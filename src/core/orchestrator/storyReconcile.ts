@@ -61,7 +61,13 @@ export class StoryReconciliation {
       publication.region,
       ledger.published?.region,
       ...(priorHere?.written ?? []),
-      ...(priorHere?.storyAlone ? [priorHere.region] : []),
+      ...(ledger.reconciled
+        ? ledger.reconciled.story
+          ? [ledger.reconciled.region]
+          : []
+        : priorHere?.storyAlone
+          ? [priorHere.region]
+          : []),
     ];
     if (found && (publication.number === undefined || publication.number === found.number)) {
       const region = readPresentationRegion(found.body ?? "", regionTaskId, written);
