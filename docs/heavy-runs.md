@@ -38,8 +38,8 @@ Disposable native checks use the same compiled helper.
 The waiting wrapper prints line facts on standard error, leaving the admitted program's standard output intact.
 They include `waitedMinutes`, the whole minutes since the run joined the line; the wrapper prints the whole answer again only when the rest of it changes, and otherwise one `waitedMinutes` line at each fifth minute, so a long quiet wait still says how long it has waited.
 When a run that waited starts, the wrapper prints one `state: running` line naming the whole minutes it waited, counted to its admission, before the program starts, so a crewmate reading the last line never takes a started run for one still waiting; a run admitted at its first claim prints no start line.
-When a run's program has started and then ends, however it ends, the outer wrapper prints one last line on standard error after everything the program printed: the run's peak memory as the line measured it beside its declaration, such as `peak memory 3994 MiB measured of 2048 MiB declared (summed resident memory of the run's processes, highest of 41 readings, one every 2 seconds)`.
-On a Mac the line reads what the run's programs hold instead, and says so: `(summed memory, graphics and compressed memory included, of the run's processes, …)` ("What a program holds").
+When a run's program has started and then ends, however it ends, the outer wrapper prints one last line on standard error after everything the program printed: the run's peak memory as the line measured it beside its declaration, and what that figure leaves out, such as `peak memory 3994 MiB measured of 2048 MiB declared (summed resident memory of the run's own process group, highest of 41 readings, one every 2 seconds); not in this figure: programs outside that group, such as a simulator the run booted or a virtual machine or container the system started for it, and memory the system compressed or swapped out; a later declaration of the same work must cover them too`.
+On a Mac the line reads what the run's programs hold instead, and says so: `(summed memory, graphics and compressed memory included, of the run's own process group, …)` ("What a program holds").
 The line keeps the most memory each running hold's programs held together from every reading that lists its group,
 the same figure measured Use counts,
 and how many readings measured it;
@@ -47,6 +47,13 @@ the figure is in memory only,
 so after a restart a run counts from its first reading,
 and its release entry and ended record say so (`countedSinceRestart`,
 "The journal").
+The figure counts only the processes in the run's own process group, as resident memory, so it leaves out memory the system compressed or swapped out and every program outside the group.
+A booted iOS or iPadOS simulator's `launchd_sim` is a child of the system's launcher in a group of its own, as is each of the hundreds of programs it starts; a virtual machine or container that the system's launcher starts is outside the run's group the same way.
+The line names these after every measured figure, since its credit for memory outside a run's group stops at the run's declaration ("Capacity and pressure"), so a declaration sized from the figure alone reserves nothing for them.
+It does not add a task's tied machines (`docs/helper.md`, "A task's machines") to the figure, for three reasons.
+A tie names a task, not which of its runs started the machine, and another owner's simulator can boot during the same run.
+A simulator that a check creates in the default device set under a name of its own, as this repository's phone gate does, has no tie at all.
+And summed resident memory counts each page a simulator's programs share once per program, so for a simulator's two hundred or more programs it reads well above their physical footprint.
 A run that ended before any reading measured it says `peak memory not measured`, naming its declaration, and never prints a made-up figure.
 The wrapper asks with `peak --caller` and its own process number, the run's recorded caller (on Windows the number it named in its claims), the app answers it without a command process, as it answers claims ([AXI commands](axi-commands.md), "The command process"), and the line answers only the asking task's run.
 A cancelled run's release keeps the cancel as its reason whichever request or pass sees its group end first.
@@ -59,7 +66,7 @@ and a running run far past its ask,
 or one that fills the graphics chip,
 is told to its crewmate ("A run past its ask",
 "A run that fills the graphics chip");
-the served load words say a later declaration of the same work may use it.
+the served load words say a later declaration of the same work may start from it but must cover what it leaves out.
 Claim requests bypass the shell's kept-answer mechanism; the waiting wrapper is itself the shell job.
 Waiting is cheap, so a long line leaves the processors it waits for (INF-8835): the app answers a claim itself, with no command process ([AXI commands](axi-commands.md), "The command process").
 A run's first claim answers at once, so the wrapper shows where it waits.
@@ -281,6 +288,7 @@ A run with no measured memory reserves its declaration with nothing added back.
 This arithmetic keeps resident memory where the line reads what programs hold too, since resident memory is the figure the available-memory reading lacks.
 Memory a run uses outside its own processes' resident memory,
 such as a local model server running in another process group,
+a simulator it booted,
 compressed memory or memory the graphics chip filled,
 is in the reading but not in the group's measurement (INF-7518).
 So the line remembers, when it first sees each run running with a readable process table, the memory counted as used outside every held group, and credits growth in that figure back to running runs, each up to its declaration less its resident memory.
