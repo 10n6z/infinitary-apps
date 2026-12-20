@@ -446,19 +446,6 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
         items?.map((number) => `item:${number}`),
       );
     },
-    reviewFollowup(alias: string, prNumber: number, parent?: string) {
-      add(
-        alias,
-        {
-          title: `Review outside pull request #${prNumber}`,
-          goal: `Review pull request #${prNumber} by docs/outside-intake.md, "The review".`,
-          status: "queued",
-          startPolicy: "on-request",
-          ...(parent ? { parentId: ids[parent] } : {}),
-        },
-        [`review:${prNumber}`],
-      );
-    },
     reviewTask(alias: string, prNumber: number, status: "idle" | "queued" = "idle") {
       add(
         alias,
