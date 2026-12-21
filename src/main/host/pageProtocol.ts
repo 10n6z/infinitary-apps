@@ -24,7 +24,6 @@ import {
   type HostBrowserOpen,
   type HostBrowserPage,
   type HostBrowserViewport,
-  type HostChosen,
   type HostCookie,
   type HostDialogAnswer,
   type HostPageEvents,
@@ -32,6 +31,7 @@ import {
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
 import { CHOOSE_OPTION } from "./pageChoose";
+import { CHOOSE_OPTION, chosenWords } from "./pageChoose";
 import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument";
 import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
@@ -1342,7 +1342,10 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       const objectId = await objectOf(target);
       if (!objectId) return { kind: "not-a-list" };
       const { sessionId } = placed(target);
-      const { result } = await sendTo<{ result?: { value?: unknown; objectId?: string } }>(
+      const { result, exceptionDetails } = await sendTo<{
+        result?: { subtype?: string; value?: unknown; objectId?: string };
+        exceptionDetails?: unknown;
+      }>(
         "Runtime.callFunctionOn",
         {
           objectId,
@@ -1351,9 +1354,11 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         },
         sessionId,
       );
+      // A script the page made throw picked nothing: its result is the error.
+      if (exceptionDetails) return { kind: "not-a-list" };
       // A string is the page's own answer; an element is the option to press.
-      if (typeof result?.value === "string") return JSON.parse(result.value) as HostChosen;
-      if (!result?.objectId) return { kind: "not-a-list" };
+      if (typeof result?.value === "string") return chosenWords(result.value);
+      if (result?.subtype !== "node" || !result.objectId) return { kind: "not-a-list" };
       const { node } = await sendTo<{ node: { backendNodeId: number } }>(
         "DOM.describeNode",
         { objectId: result.objectId },
