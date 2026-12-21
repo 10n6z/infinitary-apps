@@ -48,7 +48,7 @@ so after a restart a run counts from its first reading,
 and its release entry and ended record say so (`countedSinceRestart`,
 "The journal").
 The figure counts only the processes in the run's own process group, as resident memory, so it leaves out memory the system compressed or swapped out and every program outside the group.
-A booted iOS or iPadOS simulator's `launchd_sim` is a child of the system's launcher in a group of its own, as is each of the hundreds of programs it starts; a virtual machine or container that the system's launcher starts is outside the run's group the same way.
+A booted iOS or iPadOS simulator's `launchd_sim` is a child of the system's launcher and leads a group of its own, and the hundreds of programs it starts are its children, each leading a group of its own or sharing `launchd_sim`'s; a virtual machine or container that the system's launcher starts is outside the run's group the same way.
 The line names these after every measured figure, since its credit for memory outside a run's group stops at the run's declaration ("Capacity and pressure"), so a declaration sized from the figure alone reserves nothing for them.
 It does not add a task's tied machines (`docs/helper.md`, "A task's machines") to the figure, for three reasons.
 A tie names a task, not which of its runs started the machine, and another owner's simulator can boot during the same run.
@@ -66,7 +66,8 @@ and a running run far past its ask,
 or one that fills the graphics chip,
 is told to its crewmate ("A run past its ask",
 "A run that fills the graphics chip");
-the served load words say a later declaration of the same work may start from it but must cover what it leaves out.
+the load command's `run` help says a later declaration of the same work may use it,
+and the end line and that help say the declaration must also cover what the figure leaves out.
 Claim requests bypass the shell's kept-answer mechanism; the waiting wrapper is itself the shell job.
 Waiting is cheap, so a long line leaves the processors it waits for (INF-8835): the app answers a claim itself, with no command process ([AXI commands](axi-commands.md), "The command process").
 A run's first claim answers at once, so the wrapper shows where it waits.
