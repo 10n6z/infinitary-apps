@@ -7,7 +7,9 @@ import { fenced } from "@shared/outsideData";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { dueRule, rewrite } from "../integrations/outsideDataFiles";
+import { appPathsFor, crewmatePlacedDir } from "../paths";
 import { type CallLine, PlacedLedger } from "./placedLedger";
+import { loadPlaced, type PlacedHome } from "./placedState";
 
 setFlagsFromString("--expose-gc");
 const collect = runInNewContext("gc") as () => void;
@@ -50,6 +52,17 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     return handle;
   }) as typeof real.open;
   return { ...real, default: { ...real, open }, open };
+});
+
+/** Each file read whole on the calling thread, which the log thread's reads are not. */
+const wholeReads = vi.hoisted(() => [] as string[]);
+vi.mock("node:fs", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs")>();
+  const readFileSync = ((...args: Parameters<typeof real.readFileSync>) => {
+    wholeReads.push(String(args[0]));
+    return real.readFileSync(...args);
+  }) as typeof real.readFileSync;
+  return { ...real, default: { ...real, readFileSync }, readFileSync };
 });
 
 /** Runs `ask`, resolving once the sync it asks for is held. */
@@ -149,6 +162,22 @@ async function openedFiles(dir: string) {
   await handle.close();
   const { appendFile } = opened;
   return { writes: vi.spyOn(opened, "appendFile"), appendFile };
+}
+
+/** A report's kept answer, as `reportOf` keeps it. */
+function report(callId: string, after: number): CallLine {
+  return {
+    callId,
+    channel: "inf:work:report",
+    after,
+    answer: { text: "Reported." },
+    report: { text: `Report ${callId}.` },
+  };
+}
+
+/** The calls.jsonl files read whole on the calling thread since `wholeReads` was last emptied. */
+function callsReadWhole(): string[] {
+  return wholeReads.filter((file) => file.endsWith("calls.jsonl"));
 }
 
 /** The code of the error `read` throws in the same step, before any promise it answers settles. */
@@ -474,13 +503,6 @@ describe("a placed task's kept answers", () => {
   it("lists the reports given since a turn's end, in the order they were kept", async () => {
     const dir = join(scratchDir("placed-ledger-"), "placed");
     const ledger = new PlacedLedger(dir);
-    const report = (callId: string, after: number): CallLine => ({
-      callId,
-      channel: "inf:work:report",
-      after,
-      answer: { text: "Reported." },
-      report: { text: `Report ${callId}.` },
-    });
     await ledger.keep(report("report-before", 2));
     await ledger.keep(report("report-at", 5));
     await ledger.keep(listing("listing-after", 6));
@@ -554,4 +576,55 @@ describe("a placed task's begun changes", () => {
     }
     syncs.none = false;
   }, 30_000);
+});
+
+/**
+ * A home's restart loads each task placed on a computer as that computer is
+ * heard, and parsed each one's whole calls.jsonl on its main thread: the
+ * alpha.247 freeze record held it 420 to 987 ms at each start. A load now
+ * reads the file on the log thread, and what waits for it - the reports a
+ * conversation's open replays, a callback asked again - reads nothing whole
+ * on the main thread.
+ */
+describe("loading a placed task", () => {
+  function home(): PlacedHome {
+    return {
+      paths: appPathsFor(scratchDir("placed-load-")),
+      devices: {} as PlacedHome["devices"],
+      now: () => 0,
+    };
+  }
+
+  it("reads none of its kept answers on the main thread, and replays the reports kept since its turn's end once the log thread read them", async () => {
+    const at = home();
+    const ledger = new PlacedLedger(crewmatePlacedDir(at.paths, "t-load"));
+    await ledger.keep(report("report-before", 2));
+    await ledger.keep(listing("listing-kept", 4));
+    await ledger.keep(report("report-after", 5));
+    ledger.keepPlace(4, 4);
+    wholeReads.length = 0;
+
+    const placed = loadPlaced(new Map(), "t-load", "work-computer", at, () => {}, 1);
+    expect(callsReadWhole()).toEqual([]);
+    await placed.ledgerRead;
+    expect(placed.replays).toEqual([report("report-after", 5)]);
+    await placed.ledger.indexed();
+    expect(await placed.ledger.answered("listing-kept")).toEqual(listing("listing-kept", 4));
+    expect(callsReadWhole()).toEqual([]);
+  });
+
+  it("keeps the reports a count taken up set while the log thread read them", async () => {
+    const at = home();
+    const dir = crewmatePlacedDir(at.paths, "t-count");
+    const ledger = new PlacedLedger(dir);
+    await ledger.keep(report("report-earlier", 5));
+    ledger.keepPlace(4, 4);
+
+    const placed = loadPlaced(new Map(), "t-count", "work-computer", at, () => {}, 1);
+    // As `PlacedSessions.takeCount` does: the earlier conversation's answers go aside, and its reports with them.
+    placed.ledger.setAside(`${dir}-before-1`);
+    placed.replays = [];
+    await placed.ledgerRead;
+    expect(placed.replays).toEqual([]);
+  });
 });
