@@ -101,7 +101,6 @@ Lire Google Chat n’en demande pas.
 
 1. Appuyez sur **Ouvrir la page de l’application Chat** dans **Configurer votre propre connexion Google**, ou ouvrez [la page de l’application Chat de Google](https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat) dans le projet Google Cloud qui contient votre client.
 2. Saisissez un nom d’application, une description et cette URL d’avatar : `https://developers.google.com/chat/images/quickstart-app-avatar.png`.
-   Google affiche le nom de l’application sur chaque message envoyé par Infinitary.
 3. Désactivez « Enable Interactive features » et appuyez sur Save.
 
 La ligne Google indique quand la connexion a besoin de vous :

@@ -101,7 +101,6 @@ Google chỉ gửi tin nhắn Google Chat từ một dự án có ứng dụng C
 
 1. Nhấn **Mở trang ứng dụng Chat** trong **Thiết lập kết nối Google của riêng bạn**, hoặc mở [trang ứng dụng Chat của Google](https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat) trong dự án Google Cloud chứa ứng dụng khách của bạn.
 2. Nhập tên ứng dụng, mô tả và URL ảnh đại diện này: `https://developers.google.com/chat/images/quickstart-app-avatar.png`.
-   Google hiển thị tên ứng dụng trên mỗi tin nhắn Infinitary gửi.
 3. Tắt “Enable Interactive features” rồi nhấn Save.
 
 Hàng Google cho biết khi nào kết nối cần đến bạn:
