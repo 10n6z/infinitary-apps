@@ -53,7 +53,7 @@ import { APP_GIT_IDENTITY, git, isGitRepo } from "../workspace/git";
 import {
   type CompiledModule,
   compilePersonalModule,
-  type KeptFiles,
+  type ParsedFiles,
   PERSONAL_ENTRY_FILES,
   PersonalCompileError,
 } from "./compiler";
@@ -205,7 +205,7 @@ type Loaded = {
   manifest: PersonalManifest;
   panel: CompiledModule | null;
   /** Its files as last parsed, so a rescan parses only the changed ones. */
-  kept: KeptFiles;
+  parsed: ParsedFiles;
   server: PanelRuntime | null;
   serverHash: string | null;
   /** The host stopped its background work, and the stop still holds (INF-2205 piece B). */
@@ -1220,7 +1220,7 @@ export class PersonalExtensions {
       views: [],
       manifest: {},
       panel: null,
-      kept: previous?.kept ?? new Map(this.loaded.get(id)?.kept),
+      parsed: previous?.parsed ?? new Map(this.loaded.get(id)?.parsed),
       server: previous?.server ?? null,
       serverHash: previous?.serverHash ?? null,
       stopped: null,
@@ -1248,7 +1248,7 @@ export class PersonalExtensions {
           extensionDir: dir,
           kind: "panel",
           cacheRoot: this.options.cacheRoot,
-          kept: next.kept,
+          parsed: next.parsed,
         });
       } catch (error) {
         next.error ??= compileError("panel", id, "panel.tsx", error);
@@ -1284,7 +1284,7 @@ export class PersonalExtensions {
           extensionDir: dir,
           kind: "server",
           cacheRoot: this.options.cacheRoot,
-          kept: next.kept,
+          parsed: next.parsed,
         });
         const wanted = generation === this.generation;
         if (wanted && (compiled.hash !== next.serverHash || !next.server)) {
@@ -1366,7 +1366,7 @@ export class PersonalExtensions {
       views: [],
       manifest: {},
       panel: null,
-      kept: this.loaded.get(panel.id)?.kept ?? new Map(),
+      parsed: this.loaded.get(panel.id)?.parsed ?? new Map(),
       server: null,
       serverHash: null,
       stopped: null,
@@ -1375,7 +1375,7 @@ export class PersonalExtensions {
       slice: panel.slice ?? panel.id,
       builder: null,
     };
-    Object.assign(next, await checkFramed(panel, grants, installed.cacheRoot, next.kept));
+    Object.assign(next, await checkFramed(panel, grants, installed.cacheRoot, next.parsed));
     if (!this.enabled || this.disposed || generation !== this.generation) return;
     this.loaded.set(panel.id, next);
   }

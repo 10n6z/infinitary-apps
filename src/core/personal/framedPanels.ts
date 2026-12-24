@@ -6,7 +6,7 @@ import {
   type PluginCapabilities,
 } from "@shared/plugins/manifest";
 import { checkPluginTree } from "../plugins/installTree";
-import type { KeptFiles } from "./compiler";
+import type { ParsedFiles } from "./compiler";
 
 /*
  * The panels the panel service serves as added panels are
@@ -131,7 +131,7 @@ export async function checkFramed(
   panel: FramedPanel,
   grants: FramedGrants,
   cacheRoot: string,
-  kept?: KeptFiles,
+  parsed?: ParsedFiles,
 ): Promise<FramedCheck> {
   const result: FramedCheck = {
     manifest: {},
@@ -146,7 +146,7 @@ export async function checkFramed(
     inRunbook: panel.runbook !== null && !panel.project,
     ...(panel.project ? { inProject: true } : {}),
     ...(panel.fromFolder ? { fromFolder: true } : {}),
-    ...(kept ? { kept } : {}),
+    ...(parsed ? { parsed } : {}),
   });
   if ("refusal" in checked) {
     result.error = { stage: "manifest", message: `${panel.id}: ${checked.refusal}` };
