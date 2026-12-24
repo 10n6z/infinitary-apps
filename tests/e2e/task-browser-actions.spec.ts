@@ -35,6 +35,49 @@ item.onmousedown=()=>{from=frames;over=false};
 onmousemove=event=>{if(from<0)return;cancelAnimationFrame(next);next=requestAnimationFrame(()=>{over=document.elementFromPoint(event.clientX,event.clientY)===shelf})};
 onmouseup=()=>{if(from<0)return;cancelAnimationFrame(next);put.textContent='${name} item '+(over?'on the shelf':'dropped')+' after '+(frames-from)+' frames';from=-1};</script>`;
 
+/**
+ * A message box that lists people after @, as a chat page does (issue #2335):
+ * the list follows real key presses, never text put in. The draft selects
+ * all it holds when it gets the focus, and the note moves the focus to Pay
+ * once it holds three characters.
+ */
+const MESSAGE = `<!doctype html><meta charset="utf-8"><title>Team chat</title>
+<style>body{font:20px sans-serif;padding:24px}input,button{font:inherit}label{display:block;margin:12px 0}#message{border:2px solid #888;padding:10px;min-height:28px;white-space:pre-wrap}#people{border:1px solid #888;margin:4px 0;padding:0;list-style:none;width:320px}#people:empty{display:none}#people li{padding:6px 10px}#people [aria-selected=true]{background:#cfe3ff}#message span{background:#cfe3ff;border-radius:4px}</style>
+<h1>Write to the team</h1><form id="form"><div id="message" contenteditable="true" role="textbox" aria-label="Message"></div><ul id="people" role="listbox" aria-label="People"></ul>
+<label>Draft <input id="draft" value="Kept draft"></label><label>Password <input id="password" type="password"></label><label>Note <input id="note"></label>
+<button id="pay">Pay</button></form><p id="paid">0 paid</p><p id="keys">0 down, 0 up</p>
+<script>
+const names = ['Amara Ekhator', 'Amina Rao', 'Ben Okafor'];
+let query = null, at = 0, down = 0, up = 0, paid = 0;
+const found = () => query === null ? [] : names.filter((name) => name.toLowerCase().startsWith(query));
+const draw = () => { people.innerHTML = found().map((name, place) => '<li role="option" aria-selected="' + (place === at) + '">' + name + '</li>').join(''); };
+const typed = (e) => e.isTrusted && [...e.key].length === 1;
+message.addEventListener('keydown', (e) => {
+  if (typed(e)) {
+    down += 1;
+    if (e.key === '@') query = ''; else if (query !== null) query += e.key.toLowerCase();
+    at = 0;
+  } else if (found().length && e.key === 'ArrowDown') { e.preventDefault(); at = (at + 1) % found().length; }
+  else if (found().length && e.key === 'Enter') {
+    e.preventDefault();
+    const text = getSelection().anchorNode;
+    const chip = document.createElement('span');
+    chip.contentEditable = 'false';
+    chip.textContent = '@' + found()[at];
+    text.data = text.data.slice(0, -(query.length + 1));
+    message.append(chip, ' ');
+    getSelection().selectAllChildren(message);
+    getSelection().collapseToEnd();
+    query = null;
+  }
+  draw();
+});
+message.addEventListener('keyup', (e) => { if (typed(e)) up += 1; keys.textContent = down + ' down, ' + up + ' up'; });
+draft.addEventListener('focus', () => draft.select());
+note.addEventListener('input', () => { if (note.value.length === 3) pay.focus(); });
+form.addEventListener('submit', (e) => { e.preventDefault(); paid += 1; document.getElementById('paid').textContent = paid + ' paid'; });
+</script>`;
+
 // This journey exercises the real core delegate and Electron host inside the
 // hermetic launcher, not a stand-in. The small bundle is test-only and gives
 // the test no new production IPC or model tool.
@@ -64,6 +107,7 @@ test("guarded browser actions use real input and photograph one element", async 
   let port = 0;
   const server = createServer((req, res) => {
     if (req.url === "/frame-list") return res.end(slowList("Frame"));
+    if (req.url === "/message") return res.end(MESSAGE);
     if (req.url !== "/list") return res.end(SITE);
     res.end(
       slowList(
@@ -197,6 +241,47 @@ test("guarded browser actions use real input and photograph one element", async 
         expect(Number(frames), outline).toBeLessThanOrEqual(3);
       }
     }
+
+    const says = (id: string, read?: "value") => pageSays(launched.app, `${url}message`, id, read);
+    outline = (await call("navigate", { url: `${url}message` })).text;
+    // Text put in opens no list: only the keys do.
+    outline = (await call("act", { action: "set", ref: ref("Message"), text: "@Am" })).text;
+    expect(await says("people")).toBe("");
+    outline = (await call("act", { action: "set", ref: ref("Message"), text: "" })).text;
+    // An answer names only the lines that changed, so each field's ref comes from a fresh look.
+    const typeAt = async (name: string, text: string) => {
+      outline = (await call("inspect")).text;
+      const input = { action: "type", ref: ref(name), text, at: "cursor" };
+      outline = (await call("act", input)).text;
+    };
+    await typeAt("Message", "Hi @Am");
+    expect(outline).toContain("Amara Ekhator, Amina Rao");
+    await call("capture", { name: "mention-list" });
+    await call("act", { action: "press", key: "ArrowDown" });
+    await call("act", { action: "press", key: "Enter" });
+    await typeAt("Message", "and José, please look 🎉");
+    expect(await says("message")).toBe("Hi @Amina Rao and José, please look 🎉");
+    expect(await says("keys")).toBe("29 down, 29 up");
+    await call("capture", { name: "mention-message" });
+
+    // What a field holds stays, though the page selected all of it.
+    await typeAt("Draft", "!");
+    expect(await says("draft", "value")).toBe("Kept draft!");
+    outline = (await call("act", { action: "press", key: "Home", ref: ref("Draft") })).text;
+    await typeAt("Draft", "My ");
+    expect(await says("draft", "value")).toBe("My Kept draft!");
+
+    await typeAt("Password", "secret");
+    expect(outline).toContain("is a password field, so nothing was typed");
+    expect(await says("password", "value")).toBe("");
+
+    // A space on Pay would press it, and a line break in a field would send its form.
+    await typeAt("Note", "a line\nbreak");
+    expect(outline).toContain("Nothing was typed");
+    await typeAt("Note", "a b c d");
+    expect(outline).toContain("Stopped after 3 of 7 characters");
+    expect(await says("note", "value")).toBe("a b");
+    expect(await says("paid")).toBe("0 paid");
     await call("close");
   } finally {
     writeFileSync(info.outputPath("actions-transcript.txt"), transcript.join("\n\n"));
