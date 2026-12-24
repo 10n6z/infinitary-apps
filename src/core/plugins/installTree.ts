@@ -16,6 +16,7 @@ import { zodRefusal } from "@shared/zodRefusal";
 import { ZodError } from "zod";
 import {
   compilePersonalModule,
+  type KeptFiles,
   PERSONAL_ENTRY_FILES,
   PersonalCompileError,
 } from "../personal/compiler";
@@ -261,7 +262,10 @@ export async function checkPluginTree(
   dir: string,
   id: string,
   cacheRoot: string,
-  options: PanelTreeOptions = {},
+  options: PanelTreeOptions & {
+    /** The panel's files as its last check parsed them (`KeptFiles`). */
+    kept?: KeptFiles;
+  } = {},
 ): Promise<CheckedPlugin | TreeRefusal> {
   let raw: unknown;
   try {
@@ -345,6 +349,7 @@ export async function checkPluginTree(
       extensionDir: dir,
       kind: "panel",
       cacheRoot,
+      ...(options.kept ? { kept: options.kept } : {}),
     });
     // Every card, button and command it names is one it has.
     const unnamed = panelCardsProblem(manifest, compiled.views, id);
