@@ -2,12 +2,11 @@ import { isUtf8 } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
+import type { AddedListing, AddedUpdateAnswer } from "@shared/addedItems";
 import type { Card } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import { said, saidLine } from "@shared/i18n/said";
 import {
-  type AddedListing,
-  type AddedUpdateAnswer,
   type ListedAddAnswer,
   type ListedLook,
   type ListedRefusal,

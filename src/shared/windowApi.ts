@@ -1,4 +1,5 @@
 import type { AccountView } from "./accounts";
+import type { AddedPanelView, AddedUpdateAnswer } from "./addedItems";
 import type { AdminOffer, AdminResult, AdminSource } from "./adminStep";
 import type { AllowanceReaderCheck } from "./allowanceReader";
 import type { ApprovalMode, CrewActionsView } from "./approvalMode";
@@ -132,7 +133,7 @@ import type { MainCommandId, PanelCommand, PanelCommandId, ShellCommandId } from
 import type { KeymapSnapshot, SavedKeymap } from "./keymap";
 import type { LastTurn } from "./lastTurn";
 import type { ShareItem, ShareStart } from "./listingShare";
-import type { AddedPanelView, AddedUpdateAnswer, ListingsApi } from "./listings";
+import type { ListingsApi } from "./listings";
 import type {
   CallLive,
   CallMoved,
