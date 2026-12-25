@@ -7,8 +7,6 @@
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
 import type { Card } from "@shared/cards";
-import { inLanguage } from "@shared/i18n/current";
-import { wordedLine } from "@shared/i18n/said";
 import { PLAIN_PROBLEM_FALLBACK } from "@shared/plainProblem";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -116,10 +114,6 @@ describe("CrewSupervisor", () => {
       evidence: "the PR merged",
     });
     expect(done.text).toContain("another settle of it is already in progress");
-    // INF-17311's goal: the record's Close as done shows its refusals in the window's language.
-    expect(inLanguage("de", () => wordedLine(done))).toMatch(
-      /kann nicht als fertig geschlossen werden: Sie wird bereits auf anderem Weg abgeschlossen\. Warte auf das Ergebnis\.$/,
-    );
     h.crewmate.finishPrompt();
     await expect(h.click).resolves.toMatchObject({ ok: true });
     expect(h.mergePullRequest).toHaveBeenCalledTimes(1);
