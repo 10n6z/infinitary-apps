@@ -27800,6 +27800,8 @@ ${events}` : prompt;
       homeSettings: literal(true).optional(),
       /** The first mate there starts sharing a panel or runbook (`inf:settings:share`, docs/listing-share.md). */
       sharesListings: literal(true).optional(),
+      /** The home answers Settings, Community's lists (the `community-lists` contract change). */
+      communityLists: literal(true).optional(),
       /** The home checks the steps this computer can run over its own SSH. */
       adminSteps: literal(true).optional(),
       /**
