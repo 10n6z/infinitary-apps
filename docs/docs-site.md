@@ -200,7 +200,9 @@ The built site's `favicon.svg` is the skill's `assets/app-icon.svg`, copied at b
 
 - Write for someone who has never opened a terminal, in the project's vocabulary (`docs/vocabulary.md` and the design skill's `copy/Vocabulary.prompt.md`), one sentence per line.
 - Check every claim against the app and the project page that owns the subject.
-- Link to the [public downloads page](https://getinfinitary.com/downloads/) for stable desktop releases, not directly to versioned files or to the private alpha page; a translated page links to the same page in its language's segment (`/ru/downloads/`) where the landing page serves it.
+- Link to the [public downloads page](https://getinfinitary.com/downloads/) for stable desktop releases,
+  not directly to versioned files or to the private alpha page;
+  a translated page links to the same page in its language's segment (`/ru/downloads/`) where the landing page serves it.
 - Link to the App Store listing for Infinitary on iPhone and iPad (`APP_STORE_PAGE` in `src/shared/sitePages.ts`),
   offer the public no way to join TestFlight,
   which is kept for internal development,
