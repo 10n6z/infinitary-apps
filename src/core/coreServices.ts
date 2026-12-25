@@ -5,6 +5,7 @@ import type { AppCostLimitView, CostLimit } from "@shared/costLimit";
 import type { DeviceChip, DeviceInvite, DeviceInviteRequest, DeviceSystem } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import type { ForgeChangesView } from "@shared/forges";
+import type { AddedPanelView, AddedUpdateAnswer } from "@shared/listings";
 import type { ModelCheck } from "@shared/modelCheck";
 import type { OffPanel, PanelRemoveAnswer } from "@shared/personal/panelRemoval";
 import type { ComputerDirected } from "@shared/placement";
@@ -268,6 +269,13 @@ export type CoreServices = {
   removePanel: (id: string, confirmed?: OffPanel) => Promise<PanelRemoveAnswer>;
   /** Removes an added runbook through the installer's queue, as the first mate's remove does (`inf:settings:runbooks:remove`). */
   removeRunbook: (id: string) => Promise<string>;
+  /** The rows of what was added from elsewhere (docs/personal-panels.md, "Updates and withdrawals"). */
+  added: {
+    panels: () => Promise<AddedPanelView[]>;
+    removePanel: (id: string) => Promise<PanelRemoveAnswer>;
+    update: (id: string) => Promise<AddedUpdateAnswer>;
+    turnOn: (id: string) => Promise<void>;
+  };
   /** The public list of shared panels and runbooks (docs/personal-panels.md, "Adding a listed one"). */
   listings: CommunityLists;
   /** Starts, or finds, the task that prepares one of the captain's own panels or runbooks for others (`inf:settings:share`). */

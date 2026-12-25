@@ -132,7 +132,7 @@ import type { MainCommandId, PanelCommand, PanelCommandId, ShellCommandId } from
 import type { KeymapSnapshot, SavedKeymap } from "./keymap";
 import type { LastTurn } from "./lastTurn";
 import type { ShareItem, ShareStart } from "./listingShare";
-import type { ListingsApi } from "./listings";
+import type { AddedPanelView, AddedUpdateAnswer, ListingsApi } from "./listings";
 import type {
   CallLive,
   CallMoved,
@@ -1178,6 +1178,13 @@ export type FirstmateApi = {
     removeRunbook: (id: string) => Promise<RunbookView[]>;
     /** Starts the task that prepares one of the captain's own panels or runbooks for others (docs/listing-share.md). */
     share: (item: ShareItem) => Promise<ShareStart>;
+    /** The panels added from elsewhere, with what the public list last said of each. */
+    getAddedPanels: () => Promise<AddedPanelView[]>;
+    removeAddedPanel: (id: string) => Promise<AddedPanelView[]>;
+    /** Asks for the newest listed version of an added panel or runbook. */
+    updateAdded: (id: string) => Promise<AddedUpdateAnswer>;
+    /** Turns back on an added panel or runbook a harmful withdrawal stopped. */
+    turnAddedOn: (id: string) => Promise<{ ok: true }>;
     getPersonalResources: () => Promise<boolean>;
     setPersonalResources: (enabled: boolean) => Promise<boolean>;
     /** The app's own cost limit for each task (docs/usage.md, "The cost limit"). */
