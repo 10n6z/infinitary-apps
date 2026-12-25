@@ -2149,6 +2149,7 @@ devicesBrowserMakeFailed
 devicesBrowserNameOn	browser,system	
 devicesBrowserNotAllowed		
 devicesBrowserOpen		
+devicesBrowserPageBlocked		
 devicesBrowserPageExpired		
 devicesBrowserPageNoKeys		
 devicesBrowserPageNotPaired		
