@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { Card } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
-import { saidLine } from "@shared/i18n/said";
+import { said, saidLine } from "@shared/i18n/said";
 import {
   type AddedListing,
   type AddedUpdateAnswer,
@@ -27,12 +27,7 @@ import { panelAddedLine, panelUpdatedLine } from "../personal/panelLines";
 import type { PersonalStore } from "../personal/personalStore";
 import { checkRunbookFiles } from "../runbooks/runbookFiles";
 import type { Runbooks } from "../runbooks/runbooks";
-import {
-  runbookAddedLine,
-  runbookConsentTitle,
-  runbookRemovedLine,
-  runbookUpdatedLine,
-} from "../runbooks/words";
+import { runbookAddedLine, runbookConsentTitle, runbookRemovedLine } from "../runbooks/words";
 import { withdrawnCardId } from "./addedListings";
 import { changedFiles } from "./changedFiles";
 import {
@@ -749,7 +744,13 @@ export class PluginInstaller {
       if (listedUpdate) {
         this.options.broadcast({
           type: "personalized",
-          text: runbookUpdatedLine(staged.title, staged.name, staged.version),
+          ...saidLine(
+            said("feedRunbookUpdated", {
+              title: staged.title,
+              author: staged.name,
+              version: staged.version,
+            }),
+          ),
         });
         await this.options.refresh();
         return;
