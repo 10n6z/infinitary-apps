@@ -177840,6 +177840,43 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Give secrets to ${count} programs?`;
     }
   }
+  function secretsSealAccess(input2) {
+    const computer = input2.computer;
+    const user = input2.user;
+    switch (currentLanguage()) {
+      case "ar":
+        return `للفتح التلقائي، أضف ${user} إلى مجموعة tss على ${computer}. يمنح ذلك الحساب وصولًا كاملًا إلى شريحة TPM. ويمكن لأعضاء tss الآخرين فتح الأسرار إذا حصلوا على الملفات المختومة.`;
+      case "cs":
+        return `Pro automatické odemykání přidejte účet ${user} do skupiny tss na počítači ${computer}. Účet tak získá přístup k celému TPM. Pokud se k zapečetěným souborům dostanou další členové tss, mohou tajné údaje otevřít i oni.`;
+      case "de":
+        return `Füge für die automatische Entsperrung auf ${computer} das Konto ${user} der Gruppe tss hinzu. Damit erhält das Konto Zugriff auf das gesamte TPM. Andere Mitglieder von tss könnten die Geheimnisse öffnen, wenn sie an die versiegelten Dateien gelangen.`;
+      case "es":
+        return `Para el desbloqueo automático, añade la cuenta ${user} al grupo tss en ${computer}. Así tendrá acceso a todo el TPM. Otros miembros de tss podrían abrir Secretos si consiguen los archivos sellados.`;
+      case "fr":
+        return `Pour le déverrouillage automatique, ajoutez le compte ${user} au groupe tss sur ${computer}. Le compte aura alors accès à l’ensemble du TPM. Les autres membres de tss pourraient ouvrir les secrets s’ils obtenaient les fichiers scellés.`;
+      case "ja":
+        return `自動でロックを解除するには、${computer} で ${user} を tss グループに追加します。このアカウントは TPM 全体にアクセスできるようになります。tss の他のメンバーも、封印されたファイルを入手すればシークレットを開ける可能性があります。`;
+      case "ko":
+        return `자동으로 잠금을 해제하려면 ${computer}에서 ${user} 계정을 tss 그룹에 추가하세요. 이 계정은 TPM 전체에 접근할 수 있게 돼요. 다른 tss 구성원도 봉인된 파일을 얻으면 비밀 정보를 열 수 있어요.`;
+      case "pl":
+        return `Aby włączyć automatyczne odblokowywanie, dodaj konto ${user} do grupy tss na komputerze ${computer}. Konto uzyska dostęp do całego modułu TPM. Inni członkowie tss też mogą otworzyć sekrety, jeśli zdobędą zapieczętowane pliki.`;
+      case "pt-BR":
+        return `Para desbloquear automaticamente, adicione a conta ${user} ao grupo tss em ${computer}. Isso dá à conta acesso a todo o TPM. Outros membros do grupo tss poderão abrir os segredos se obtiverem os arquivos selados.`;
+      case "ru":
+        return `Для автоматической разблокировки добавьте учётную запись ${user} в группу tss на компьютере ${computer}. Это даст ей доступ ко всему модулю TPM. Другие участники tss тоже смогут открыть секреты, если получат запечатанные файлы.`;
+      case "vi":
+        return `Để tự động mở khóa, hãy thêm tài khoản ${user} vào nhóm tss trên ${computer}. Tài khoản này sẽ có quyền truy cập toàn bộ TPM. Các thành viên khác của tss cũng có thể mở Bí mật nếu có được các tệp đã niêm phong.`;
+      case "zh-Hans":
+        return `要自动解锁，请在 ${computer} 上将 ${user} 加入 tss 组。该账户将能访问整个 TPM。tss 组的其他成员如果拿到封存的文件，也可能打开机密。`;
+      case "zh-Hant":
+        return `若要自動解鎖，請在 ${computer} 上將 ${user} 加入 tss 群組。這個帳號將能存取整個 TPM。tss 群組的其他成員若取得封存的檔案，也可能開啟機密。`;
+      case "en-XA":
+        return `[Ƒöŕ áûţöɱáţîç ûñļöçķ, áðð ${user} ţö ţĥé ţšš ĝŕöûþ öñ ${computer}. Ţĥîš ĝîṽéš ţĥé áççöûñţ áççéšš ţö ţĥé éñţîŕé ŢÞṀ. Öţĥéŕ ţšš ɱéɱƀéŕš çöûļð öþéñ Šéçŕéţš îƒ ţĥéý ĝéţ ţĥé šéáļéð ƒîļéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮For automatic unlock, add ‬${user}‮ to the tss group on ‬${computer}‮. This gives the account access to the entire TPM. Other tss members could open Secrets if they get the sealed files.‬`;
+    }
+    return `For automatic unlock, add ${user} to the tss group on ${computer}. This gives the account access to the entire TPM. Other tss members could open Secrets if they get the sealed files.`;
+  }
   function secretsSealAction() {
     switch (currentLanguage()) {
       case "ar":
@@ -177909,6 +177946,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮The keyring is locked. Unlock it so Infinitary can update the recovery copy, then try again.‬`;
     }
     return `The keyring is locked. Unlock it so Infinitary can update the recovery copy, then try again.`;
+  }
+  function secretsSealGranted(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أصبح للحساب إذن باستخدام شريحة TPM. أعد تشغيل ${computer} وافتح سلسلة المفاتيح مرة واحدة ليتم الفتح تلقائيًا عند إعادة التشغيل لاحقًا.`;
+      case "cs":
+        return `Účet teď má oprávnění používat TPM. Restartujte počítač ${computer} a jednou odemkněte klíčenku. Při dalších restartech se tajné údaje odemknou automaticky.`;
+      case "de":
+        return `Das Konto darf jetzt das TPM verwenden. Starte ${computer} neu und entsperre den Schlüsselbund einmal, damit die Geheimnisse bei weiteren Neustarts automatisch entsperrt werden.`;
+      case "es":
+        return `La cuenta ya tiene permiso para usar el TPM. Reinicia ${computer} y desbloquea el llavero una vez para que Secretos se desbloquee automáticamente en los siguientes reinicios.`;
+      case "fr":
+        return `Le compte a maintenant l’autorisation d’utiliser le TPM. Redémarrez ${computer} et déverrouillez le trousseau une fois pour que les secrets se déverrouillent automatiquement aux prochains redémarrages.`;
+      case "ja":
+        return `このアカウントに TPM の使用権限が付与されました。${computer} を再起動し、キーリングのロックを一度解除してください。次回の再起動からはシークレットのロックが自動で解除されます。`;
+      case "ko":
+        return `이제 계정에 TPM 사용 권한이 있어요. ${computer}을(를) 다시 시작하고 키링 잠금을 한 번 해제하세요. 그다음부터는 다시 시작할 때 비밀 정보의 잠금이 자동으로 해제돼요.`;
+      case "pl":
+        return `Konto ma już uprawnienia do korzystania z modułu TPM. Uruchom komputer ${computer} ponownie i raz odblokuj bazę kluczy, aby przy kolejnych uruchomieniach sekrety odblokowywały się automatycznie.`;
+      case "pt-BR":
+        return `A conta já tem permissão para usar o TPM. Reinicie ${computer} e desbloqueie o chaveiro uma vez para que os segredos sejam desbloqueados automaticamente nas próximas reinicializações.`;
+      case "ru":
+        return `Теперь у учётной записи есть разрешение на использование модуля TPM. Перезагрузите компьютер ${computer} и один раз разблокируйте связку ключей, чтобы при следующих перезагрузках секреты открывались автоматически.`;
+      case "vi":
+        return `Tài khoản hiện có quyền sử dụng TPM. Hãy khởi động lại ${computer} và mở khóa chuỗi khóa một lần để Bí mật tự động mở khóa trong những lần khởi động lại sau.`;
+      case "zh-Hans":
+        return `此账户现已获得使用 TPM 的权限。请重启 ${computer}，再解锁一次密钥环。此后每次重启，机密都会自动解锁。`;
+      case "zh-Hant":
+        return `此帳號現已取得使用 TPM 的權限。請重新啟動 ${computer}，再解鎖一次金鑰圈。之後每次重新啟動，機密都會自動解鎖。`;
+      case "en-XA":
+        return `[Ţĥé áççöûñţ ñöŵ ĥáš þéŕɱîššîöñ ţö ûšé ţĥé ŢÞṀ. Ŕéšţáŕţ ${computer} áñð ûñļöçķ ţĥé ķéýŕîñĝ öñçé ƒöŕ áûţöɱáţîç ûñļöçķ öñ ļáţéŕ ŕéšţáŕţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The account now has permission to use the TPM. Restart ‬${computer}‮ and unlock the keyring once for automatic unlock on later restarts.‬`;
+    }
+    return `The account now has permission to use the TPM. Restart ${computer} and unlock the keyring once for automatic unlock on later restarts.`;
   }
   function secretsSealGroup() {
     switch (currentLanguage()) {
@@ -178015,6 +178088,43 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `The TPM couldn’t open Secrets. Without a usable keyring copy, use a backup or start over in Settings, Secrets.`;
   }
+  function secretsSealPackages(input2) {
+    const computer = input2.computer;
+    const packages = input2.packages;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لكي تتمكن شريحة TPM من فتح الأسرار، ثبّت الحزم التالية على ${computer}: ${packages}. ثم أعد تشغيل الكمبيوتر.`;
+      case "cs":
+        return `Aby TPM mohl otevřít tajné údaje, nainstalujte na počítači ${computer} tyto balíčky: ${packages}. Poté počítač restartujte.`;
+      case "de":
+        return `Damit das TPM die Geheimnisse öffnen kann, installiere auf ${computer} diese Pakete: ${packages}. Starte den Computer anschließend neu.`;
+      case "es":
+        return `Para que el TPM pueda abrir Secretos, instala estos paquetes en ${computer}: ${packages}. Después, reinicia el equipo.`;
+      case "fr":
+        return `Pour que le TPM puisse ouvrir les secrets, installez ces paquets sur ${computer} : ${packages}. Redémarrez ensuite l’ordinateur.`;
+      case "ja":
+        return `TPM でシークレットを開けるようにするには、${computer} に次のパッケージをインストールしてください：${packages}。その後、コンピュータを再起動してください。`;
+      case "ko":
+        return `TPM으로 비밀 정보를 열려면 ${computer}에 다음 패키지를 설치하세요: ${packages}. 그런 다음 컴퓨터를 다시 시작하세요.`;
+      case "pl":
+        return `Aby moduł TPM mógł otwierać sekrety, zainstaluj na komputerze ${computer} pakiety: ${packages}. Następnie uruchom komputer ponownie.`;
+      case "pt-BR":
+        return `Para que o TPM possa abrir os segredos, instale estes pacotes em ${computer}: ${packages}. Depois, reinicie o computador.`;
+      case "ru":
+        return `Чтобы модуль TPM мог открыть секреты, установите на компьютере ${computer} пакеты: ${packages}. Затем перезагрузите компьютер.`;
+      case "vi":
+        return `Để TPM có thể mở Bí mật, hãy cài các gói sau trên ${computer}: ${packages}. Sau đó khởi động lại máy tính.`;
+      case "zh-Hans":
+        return `要让 TPM 打开机密，请在 ${computer} 上安装以下软件包：${packages}。然后重启电脑。`;
+      case "zh-Hant":
+        return `若要讓 TPM 開啟機密，請在 ${computer} 上安裝以下套件：${packages}。然後重新啟動電腦。`;
+      case "en-XA":
+        return `[Ţö ļéţ ţĥé ŢÞṀ öþéñ Šéçŕéţš, îñšţáļļ ţĥéšé þáçķáĝéš öñ ${computer}: ${packages}. Ţĥéñ ŕéšţáŕţ ţĥé çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮To let the TPM open Secrets, install these packages on ‬${computer}‮: ‬${packages}‮. Then restart the computer.‬`;
+    }
+    return `To let the TPM open Secrets, install these packages on ${computer}: ${packages}. Then restart the computer.`;
+  }
   function secretsSealRecover() {
     switch (currentLanguage()) {
       case "ar":
@@ -178049,6 +178159,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮The TPM couldn’t open Secrets. Infinitary locks the keyring to check your password. A wrong password leaves it locked. Recovery keeps your values but resets saved permissions, Always allowed and approving devices.‬`;
     }
     return `The TPM couldn’t open Secrets. Infinitary locks the keyring to check your password. A wrong password leaves it locked. Recovery keeps your values but resets saved permissions, Always allowed and approving devices.`;
+  }
+  function secretsSealRestart(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `بعد نجاح الأمر، أعد تشغيل ${computer} وافتح سلسلة المفاتيح مرة واحدة. بعدها يمكن لشريحة TPM فتح الأسرار عند كل إعادة تشغيل.`;
+      case "cs":
+        return `Po úspěšném provedení příkazu restartujte počítač ${computer} a jednou odemkněte klíčenku. Při dalších restartech už může tajné údaje otevřít TPM.`;
+      case "de":
+        return `Wenn der Befehl erfolgreich war, starte ${computer} neu und entsperre den Schlüsselbund einmal. Bei weiteren Neustarts kann das TPM die Geheimnisse öffnen.`;
+      case "es":
+        return `Si el comando se ejecuta correctamente, reinicia ${computer} y desbloquea el llavero una vez. En los siguientes reinicios, el TPM podrá abrir Secretos.`;
+      case "fr":
+        return `Si la commande réussit, redémarrez ${computer} et déverrouillez le trousseau une fois. Le TPM pourra alors ouvrir les secrets lors des prochains redémarrages.`;
+      case "ja":
+        return `コマンドが成功したら、${computer} を再起動し、キーリングのロックを一度解除してください。次回の再起動からは TPM でシークレットを開けます。`;
+      case "ko":
+        return `명령이 성공하면 ${computer}을(를) 다시 시작하고 키링 잠금을 한 번 해제하세요. 그다음부터는 다시 시작할 때 TPM이 비밀 정보를 열 수 있어요.`;
+      case "pl":
+        return `Jeśli polecenie się powiedzie, uruchom komputer ${computer} ponownie i raz odblokuj bazę kluczy. Przy kolejnych uruchomieniach sekrety będzie mógł otwierać moduł TPM.`;
+      case "pt-BR":
+        return `Se o comando for concluído com sucesso, reinicie ${computer} e desbloqueie o chaveiro uma vez. Nas próximas reinicializações, o TPM poderá abrir os segredos.`;
+      case "ru":
+        return `Если команда выполнена успешно, перезагрузите компьютер ${computer} и один раз разблокируйте связку ключей. При следующих перезагрузках секреты сможет открывать модуль TPM.`;
+      case "vi":
+        return `Sau khi lệnh thành công, hãy khởi động lại ${computer} và mở khóa chuỗi khóa một lần. Từ lần khởi động lại tiếp theo, TPM có thể mở Bí mật.`;
+      case "zh-Hans":
+        return `命令执行成功后，请重启 ${computer}，再解锁一次密钥环。此后每次重启，TPM 都能自动打开机密。`;
+      case "zh-Hant":
+        return `指令執行成功後，請重新啟動 ${computer}，再解鎖一次金鑰圈。之後每次重新啟動，TPM 都能自動開啟機密。`;
+      case "en-XA":
+        return `[Åƒţéŕ ţĥé çöɱɱáñð šûççééðš, ŕéšţáŕţ ${computer} áñð ûñļöçķ ţĥé ķéýŕîñĝ öñçé. Ţĥé ŢÞṀ çáñ ţĥéñ öþéñ Šéçŕéţš öñ ļáţéŕ ŕéšţáŕţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮After the command succeeds, restart ‬${computer}‮ and unlock the keyring once. The TPM can then open Secrets on later restarts.‬`;
+    }
+    return `After the command succeeds, restart ${computer} and unlock the keyring once. The TPM can then open Secrets on later restarts.`;
   }
   function secretsSealRestored() {
     switch (currentLanguage()) {
@@ -332450,12 +332596,16 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     secretsRowsOnce,
     secretsRowsTicked,
     secretsRowsTitle,
+    secretsSealAccess,
     secretsSealAction,
     secretsSealCopyLocked,
+    secretsSealGranted,
     secretsSealGroup,
     secretsSealLibraries,
     secretsSealNoCopy,
+    secretsSealPackages,
     secretsSealRecover,
+    secretsSealRestart,
     secretsSealRestored,
     secretsSealStarted,
     secretsSealStorage,
@@ -340809,12 +340959,16 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secretsRowsOnce": [],
     "secretsRowsTicked": [],
     "secretsRowsTitle": ["count"],
+    "secretsSealAccess": ["computer", "user"],
     "secretsSealAction": [],
     "secretsSealCopyLocked": [],
+    "secretsSealGranted": ["computer"],
     "secretsSealGroup": [],
     "secretsSealLibraries": [],
     "secretsSealNoCopy": [],
+    "secretsSealPackages": ["computer", "packages"],
     "secretsSealRecover": [],
+    "secretsSealRestart": ["computer"],
     "secretsSealRestored": [],
     "secretsSealStarted": [],
     "secretsSealStorage": [],

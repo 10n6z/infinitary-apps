@@ -29,6 +29,7 @@ export const sealSetupSchema = z.discriminatedUnion("kind", [
 export type SealSetup = z.infer<typeof sealSetupSchema>;
 
 export function tssCommand(user: string): string {
+  // i18n-exempt: the copied shell command must match the command reviewed and granted over SSH.
   return `sudo usermod -aG tss ${tssUserSchema.parse(user)}`;
 }
 
