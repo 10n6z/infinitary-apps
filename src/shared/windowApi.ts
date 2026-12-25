@@ -1178,6 +1178,8 @@ export type FirstmateApi = {
     removeRunbook: (id: string) => Promise<RunbookView[]>;
     /** Starts the task that prepares one of the captain's own panels or runbooks for others (docs/listing-share.md). */
     share: (item: ShareItem) => Promise<ShareStart>;
+    /** What the public list says of an added panel or runbook changed. */
+    onAddedChange: (listener: () => void) => () => void;
     /** The panels added from elsewhere, with what the public list last said of each. */
     getAddedPanels: () => Promise<AddedPanelView[]>;
     removeAddedPanel: (id: string) => Promise<AddedPanelView[]>;
