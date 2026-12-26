@@ -54145,6 +54145,76 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `task, record, tab, open`;
   }
+  function commandCardsShowSection() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الانتقال إلى قسم من هذه البطاقة`;
+      case "cs":
+        return `Přejít na oddíl této karty`;
+      case "de":
+        return `Zu einem Abschnitt dieser Karte gehen`;
+      case "es":
+        return `Ir a una sección de esta tarjeta`;
+      case "fr":
+        return `Aller à une section de cette carte`;
+      case "ja":
+        return `このカードのセクションに移動`;
+      case "ko":
+        return `이 카드의 섹션으로 이동`;
+      case "pl":
+        return `Przejdź do sekcji tej karty`;
+      case "pt-BR":
+        return `Ir para uma seção deste cartão`;
+      case "ru":
+        return `Перейти к разделу этой карточки`;
+      case "vi":
+        return `Đi tới một phần của thẻ này`;
+      case "zh-Hans":
+        return `前往此卡片的某个部分`;
+      case "zh-Hant":
+        return `前往這張卡片的某個部分`;
+      case "en-XA":
+        return `[Ĝö ţö á šéçţîöñ îñ ţĥîš çáŕð ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Go to a section in this card‬`;
+    }
+    return `Go to a section in this card`;
+  }
+  function commandCardsShowSectionWords() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تمرير, انتقال, عرض, جزء, عنوان, مطوي, سؤال, شكل`;
+      case "cs":
+        return `posunout, skočit, zobrazit, část, nadpis, sbalený, otázka, obrázek`;
+      case "de":
+        return `scrollen, springen, zeigen, Teil, Überschrift, ausklappen, Frage, Abbildung`;
+      case "es":
+        return `desplazar, saltar, mostrar, parte, encabezado, plegada, pregunta, figura`;
+      case "fr":
+        return `défiler, atteindre, afficher, partie, titre, replié, question, figure`;
+      case "ja":
+        return `スクロール, ジャンプ, 表示, 部分, 見出し, 折りたたみ, 質問, 図`;
+      case "ko":
+        return `스크롤, 건너뛰기, 보기, 부분, 제목, 접힌, 질문, 그림`;
+      case "pl":
+        return `przewiń, skocz, pokaż, część, nagłówek, zwinięta, pytanie, rysunek`;
+      case "pt-BR":
+        return `rolar, saltar, mostrar, parte, título, recolhida, pergunta, figura`;
+      case "ru":
+        return `прокрутить, перейти, показать, часть, заголовок, свёрнутый, вопрос, рисунок`;
+      case "vi":
+        return `cuộn, nhảy, hiện, phần, tiêu đề, thu gọn, câu hỏi, hình`;
+      case "zh-Hans":
+        return `滚动, 跳转, 显示, 部分, 标题, 折叠, 问题, 图`;
+      case "zh-Hant":
+        return `捲動, 跳至, 顯示, 部分, 標題, 摺疊, 問題, 圖`;
+      case "en-XA":
+        return `[šçŕöļļ, ĵûɱþ, šĥöŵ, þáŕţ, ĥéáðîñĝ, ƒöļð, ǫûéšţîöñ, ƒîĝûŕé ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮scroll, jump, show, part, heading, fold, question, figure‬`;
+    }
+    return `scroll, jump, show, part, heading, fold, question, figure`;
+  }
   function commandCardsShowTimeline() {
     switch (currentLanguage()) {
       case "ar":
@@ -174023,6 +174093,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `That tab is already shown`;
   }
+  function refuseTheCardDoesNotShowSection() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا تعرض البطاقة هذا القسم الآن`;
+      case "cs":
+        return `Karta teď tento oddíl nezobrazuje`;
+      case "de":
+        return `Die Karte zeigt diesen Abschnitt gerade nicht`;
+      case "es":
+        return `La tarjeta no muestra esta sección ahora`;
+      case "fr":
+        return `La carte n’affiche pas cette section pour le moment`;
+      case "ja":
+        return `カードは今このセクションを表示していません`;
+      case "ko":
+        return `카드에 지금 이 섹션이 표시되지 않아요`;
+      case "pl":
+        return `Karta nie pokazuje teraz tej sekcji`;
+      case "pt-BR":
+        return `O cartão não mostra esta seção agora`;
+      case "ru":
+        return `Карточка сейчас не показывает этот раздел`;
+      case "vi":
+        return `Thẻ hiện không hiển thị phần này`;
+      case "zh-Hans":
+        return `卡片现在没有显示这一部分`;
+      case "zh-Hant":
+        return `卡片現在沒有顯示這個部分`;
+      case "en-XA":
+        return `[Ţĥé çáŕð ðöéš ñöţ šĥöŵ ţĥîš šéçţîöñ ñöŵ ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The card does not show this section now‬`;
+    }
+    return `The card does not show this section now`;
+  }
   function refuseThereIsNoOtherTabToGo() {
     switch (currentLanguage()) {
       case "ar":
@@ -174477,6 +174582,41 @@ var PhoneCardCatalog = (function(exports) {
         return `‮This card has no Done or Got it‬`;
     }
     return `This card has no Done or Got it`;
+  }
+  function refuseThisCardHasNoSections() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ليس في هذه البطاقة أقسام يمكن الانتقال إليها`;
+      case "cs":
+        return `Tato karta nemá oddíly, na které by šlo přejít`;
+      case "de":
+        return `Diese Karte hat keine Abschnitte`;
+      case "es":
+        return `Esta tarjeta no tiene secciones a las que ir`;
+      case "fr":
+        return `Cette carte n’a aucune section où aller`;
+      case "ja":
+        return `このカードには移動できるセクションがありません`;
+      case "ko":
+        return `이 카드에는 이동할 섹션이 없어요`;
+      case "pl":
+        return `Ta karta nie ma sekcji, do których można przejść`;
+      case "pt-BR":
+        return `Este cartão não tem seções para onde ir`;
+      case "ru":
+        return `В этой карточке нет разделов, к которым можно перейти`;
+      case "vi":
+        return `Thẻ này không có phần nào để đi tới`;
+      case "zh-Hans":
+        return `这张卡片没有可前往的部分`;
+      case "zh-Hant":
+        return `這張卡片沒有可前往的部分`;
+      case "en-XA":
+        return `[Ţĥîš çáŕð ĥáš ñö šéçţîöñš ţö ĝö ţö ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This card has no sections to go to‬`;
+    }
+    return `This card has no sections to go to`;
   }
   function refuseThisCardHasNoSuchChoice() {
     switch (currentLanguage()) {
@@ -323112,6 +323252,289 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `holds still while you talk.`;
   }
+  function shellSectionFigure() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `شكل`;
+      case "cs":
+        return `Obrázek`;
+      case "de":
+        return `Abbildung`;
+      case "es":
+        return `Figura`;
+      case "fr":
+        return `Figure`;
+      case "ja":
+        return `図`;
+      case "ko":
+        return `그림`;
+      case "pl":
+        return `Rysunek`;
+      case "pt-BR":
+        return `Figura`;
+      case "ru":
+        return `Рисунок`;
+      case "vi":
+        return `Hình`;
+      case "zh-Hans":
+        return `图`;
+      case "zh-Hant":
+        return `圖`;
+      case "en-XA":
+        return `[Ƒîĝûŕé ~~]`;
+      case "ar-XB":
+        return `‮Figure‬`;
+    }
+    return `Figure`;
+  }
+  function shellSectionFold() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قسم مطوي`;
+      case "cs":
+        return `Sbalitelný oddíl`;
+      case "de":
+        return `Eingeklappter Abschnitt`;
+      case "es":
+        return `Sección plegada`;
+      case "fr":
+        return `Section repliée`;
+      case "ja":
+        return `折りたたみセクション`;
+      case "ko":
+        return `접힌 섹션`;
+      case "pl":
+        return `Zwijana sekcja`;
+      case "pt-BR":
+        return `Seção recolhida`;
+      case "ru":
+        return `Сворачиваемый раздел`;
+      case "vi":
+        return `Phần thu gọn`;
+      case "zh-Hans":
+        return `折叠部分`;
+      case "zh-Hant":
+        return `摺疊部分`;
+      case "en-XA":
+        return `[Ƒöļðéð šéçţîöñ ~~~~~]`;
+      case "ar-XB":
+        return `‮Folded section‬`;
+    }
+    return `Folded section`;
+  }
+  function shellSectionHeading() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عنوان`;
+      case "cs":
+        return `Nadpis`;
+      case "de":
+        return `Überschrift`;
+      case "es":
+        return `Encabezado`;
+      case "fr":
+        return `Titre`;
+      case "ja":
+        return `見出し`;
+      case "ko":
+        return `제목`;
+      case "pl":
+        return `Nagłówek`;
+      case "pt-BR":
+        return `Título`;
+      case "ru":
+        return `Заголовок`;
+      case "vi":
+        return `Tiêu đề`;
+      case "zh-Hans":
+        return `标题`;
+      case "zh-Hant":
+        return `標題`;
+      case "en-XA":
+        return `[Ĥéáðîñĝ ~~~]`;
+      case "ar-XB":
+        return `‮Heading‬`;
+    }
+    return `Heading`;
+  }
+  function shellSectionNth(input) {
+    const kind = input.kind;
+    const nth = input.nth;
+    const of = input.of;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${kind}، ${nth} من ${of}`;
+      case "cs":
+        return `${kind}, ${nth} z ${of}`;
+      case "de":
+        return `${kind}, ${nth} von ${of}`;
+      case "es":
+        return `${kind}, ${nth} de ${of}`;
+      case "fr":
+        return `${kind}, ${nth} sur ${of}`;
+      case "ja":
+        return `${kind}、${of} 件中 ${nth} 件目`;
+      case "ko":
+        return `${kind}, ${of}개 중 ${nth}번째`;
+      case "pl":
+        return `${kind}, ${nth} z ${of}`;
+      case "pt-BR":
+        return `${kind}, ${nth} de ${of}`;
+      case "ru":
+        return `${kind}, ${nth} из ${of}`;
+      case "vi":
+        return `${kind}, ${nth} trên ${of}`;
+      case "zh-Hans":
+        return `${kind}，第 ${nth} 个，共 ${of} 个`;
+      case "zh-Hant":
+        return `${kind}，第 ${nth} 個，共 ${of} 個`;
+      case "en-XA":
+        return `[${kind}, ${nth} öƒ ${of} ~~]`;
+      case "ar-XB":
+        return `${kind}‮, ‬${nth}‮ of ‬${of}`;
+    }
+    return `${kind}, ${nth} of ${of}`;
+  }
+  function shellSectionQuestion() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `سؤال`;
+      case "cs":
+        return `Otázka`;
+      case "de":
+        return `Frage`;
+      case "es":
+        return `Pregunta`;
+      case "fr":
+        return `Question`;
+      case "ja":
+        return `質問`;
+      case "ko":
+        return `질문`;
+      case "pl":
+        return `Pytanie`;
+      case "pt-BR":
+        return `Pergunta`;
+      case "ru":
+        return `Вопрос`;
+      case "vi":
+        return `Câu hỏi`;
+      case "zh-Hans":
+        return `问题`;
+      case "zh-Hant":
+        return `問題`;
+      case "en-XA":
+        return `[Ǫûéšţîöñ ~~~]`;
+      case "ar-XB":
+        return `‮Question‬`;
+    }
+    return `Question`;
+  }
+  function shellSectionSearchGroup() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الأقسام`;
+      case "cs":
+        return `Oddíly`;
+      case "de":
+        return `Abschnitte`;
+      case "es":
+        return `Secciones`;
+      case "fr":
+        return `Sections`;
+      case "ja":
+        return `セクション`;
+      case "ko":
+        return `섹션`;
+      case "pl":
+        return `Sekcje`;
+      case "pt-BR":
+        return `Seções`;
+      case "ru":
+        return `Разделы`;
+      case "vi":
+        return `Các phần`;
+      case "zh-Hans":
+        return `各部分`;
+      case "zh-Hant":
+        return `各部分`;
+      case "en-XA":
+        return `[Šéçţîöñš ~~~]`;
+      case "ar-XB":
+        return `‮Sections‬`;
+    }
+    return `Sections`;
+  }
+  function shellSectionSearchHint() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مفاتيح الأسهم للاختيار · Enter للانتقال · Escape للرجوع`;
+      case "cs":
+        return `Šipky vybírají · Enter tam přejde · Escape vrátí zpět`;
+      case "de":
+        return `Pfeiltasten wählen · Enter springt hin · Esc geht zurück`;
+      case "es":
+        return `Las flechas eligen · Enter va allí · Escape vuelve`;
+      case "fr":
+        return `Flèches pour choisir · Enter pour y aller · Esc pour revenir`;
+      case "ja":
+        return `矢印キーで選択 · Enter で移動 · Escape で戻る`;
+      case "ko":
+        return `화살표 키로 고르기 · Enter로 이동 · Escape로 돌아가기`;
+      case "pl":
+        return `Strzałki wybierają · Enter przechodzi · Escape cofa`;
+      case "pt-BR":
+        return `Setas escolhem · Enter vai até lá · Esc volta`;
+      case "ru":
+        return `Стрелки — выбор · Enter — перейти · Escape — назад`;
+      case "vi":
+        return `Phím mũi tên để chọn · Enter để đi tới · Escape để quay lại`;
+      case "zh-Hans":
+        return `方向键选择 · Enter 前往 · Escape 返回`;
+      case "zh-Hant":
+        return `方向鍵選擇 · Enter 前往 · Escape 返回`;
+      case "en-XA":
+        return `[Åŕŕöŵ ķéýš çĥööšé · Éñţéŕ ĝöéš ţĥéŕé · Éšçáþé ĝöéš ƀáçķ ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Arrow keys choose · Enter goes there · Escape goes back‬`;
+    }
+    return `Arrow keys choose · Enter goes there · Escape goes back`;
+  }
+  function shellSectionSearchLabel() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `البحث في أقسام هذه البطاقة`;
+      case "cs":
+        return `Hledat v oddílech této karty`;
+      case "de":
+        return `Abschnitte dieser Karte suchen`;
+      case "es":
+        return `Buscar las secciones de esta tarjeta`;
+      case "fr":
+        return `Rechercher les sections de cette carte`;
+      case "ja":
+        return `このカードのセクションを検索`;
+      case "ko":
+        return `이 카드의 섹션 검색`;
+      case "pl":
+        return `Szukaj w sekcjach tej karty`;
+      case "pt-BR":
+        return `Buscar as seções deste cartão`;
+      case "ru":
+        return `Поиск разделов этой карточки`;
+      case "vi":
+        return `Tìm các phần của thẻ này`;
+      case "zh-Hans":
+        return `搜索此卡片的各部分`;
+      case "zh-Hant":
+        return `搜尋這張卡片的各部分`;
+      case "en-XA":
+        return `[Šéáŕçĥ ţĥîš çáŕð'š šéçţîöñš ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Search this card's sections‬`;
+    }
+    return `Search this card's sections`;
+  }
   function shellSettingSearchGroup() {
     switch (currentLanguage()) {
       case "ar":
@@ -355400,6 +355823,8 @@ var PhoneCardCatalog = (function(exports) {
     commandCardsShowFilesWords,
     commandCardsShowInfo,
     commandCardsShowInfoWords,
+    commandCardsShowSection,
+    commandCardsShowSectionWords,
     commandCardsShowTimeline,
     commandCardsShowTimelineWords,
     commandCardsSound,
@@ -358527,6 +358952,7 @@ var PhoneCardCatalog = (function(exports) {
     refuseShowATaggableTasksRecordFirst,
     refuseTabIsOnComputer,
     refuseThatTabIsAlreadyShown,
+    refuseTheCardDoesNotShowSection,
     refuseThereIsNoOtherTabToGo,
     refuseThereIsOnlyOneProject,
     refuseTheseAreTheFirstComputers,
@@ -358540,6 +358966,7 @@ var PhoneCardCatalog = (function(exports) {
     refuseThisCardHasNoButtons,
     refuseThisCardHasNoChangeLinks,
     refuseThisCardHasNoDoneOrGot,
+    refuseThisCardHasNoSections,
     refuseThisCardHasNoSuchChoice,
     refuseThisCardHasNoSuchTab,
     refuseThisCardHasNoTabs,
@@ -362470,6 +362897,14 @@ var PhoneCardCatalog = (function(exports) {
     shellReducedMotionMateText,
     shellReducedMotionWaveformSubject,
     shellReducedMotionWaveformText,
+    shellSectionFigure,
+    shellSectionFold,
+    shellSectionHeading,
+    shellSectionNth,
+    shellSectionQuestion,
+    shellSectionSearchGroup,
+    shellSectionSearchHint,
+    shellSectionSearchLabel,
     shellSettingSearchGroup,
     shellSettingSearchHint,
     shellSettingSearchLabel,
@@ -364606,6 +365041,8 @@ var PhoneCardCatalog = (function(exports) {
     "commandCardsShowFilesWords": [],
     "commandCardsShowInfo": [],
     "commandCardsShowInfoWords": [],
+    "commandCardsShowSection": [],
+    "commandCardsShowSectionWords": [],
     "commandCardsShowTimeline": [],
     "commandCardsShowTimelineWords": [],
     "commandCardsSound": [],
@@ -367733,6 +368170,7 @@ var PhoneCardCatalog = (function(exports) {
     "refuseShowATaggableTasksRecordFirst": [],
     "refuseTabIsOnComputer": ["computer", "tab"],
     "refuseThatTabIsAlreadyShown": [],
+    "refuseTheCardDoesNotShowSection": [],
     "refuseThereIsNoOtherTabToGo": [],
     "refuseThereIsOnlyOneProject": [],
     "refuseTheseAreTheFirstComputers": [],
@@ -367746,6 +368184,7 @@ var PhoneCardCatalog = (function(exports) {
     "refuseThisCardHasNoButtons": [],
     "refuseThisCardHasNoChangeLinks": [],
     "refuseThisCardHasNoDoneOrGot": [],
+    "refuseThisCardHasNoSections": [],
     "refuseThisCardHasNoSuchChoice": [],
     "refuseThisCardHasNoSuchTab": [],
     "refuseThisCardHasNoTabs": [],
@@ -371676,6 +372115,14 @@ var PhoneCardCatalog = (function(exports) {
     "shellReducedMotionMateText": [],
     "shellReducedMotionWaveformSubject": [],
     "shellReducedMotionWaveformText": [],
+    "shellSectionFigure": [],
+    "shellSectionFold": [],
+    "shellSectionHeading": [],
+    "shellSectionNth": ["kind", "nth", "of"],
+    "shellSectionQuestion": [],
+    "shellSectionSearchGroup": [],
+    "shellSectionSearchHint": [],
+    "shellSectionSearchLabel": [],
     "shellSettingSearchGroup": [],
     "shellSettingSearchHint": [],
     "shellSettingSearchLabel": [],
@@ -373817,6 +374264,8 @@ var PhoneCardCatalog = (function(exports) {
     commandCardsShowFilesWords,
     commandCardsShowInfo,
     commandCardsShowInfoWords,
+    commandCardsShowSection,
+    commandCardsShowSectionWords,
     commandCardsShowTimeline,
     commandCardsShowTimelineWords,
     commandCardsSound,
@@ -376944,6 +377393,7 @@ var PhoneCardCatalog = (function(exports) {
     refuseShowATaggableTasksRecordFirst,
     refuseTabIsOnComputer,
     refuseThatTabIsAlreadyShown,
+    refuseTheCardDoesNotShowSection,
     refuseThereIsNoOtherTabToGo,
     refuseThereIsOnlyOneProject,
     refuseTheseAreTheFirstComputers,
@@ -376957,6 +377407,7 @@ var PhoneCardCatalog = (function(exports) {
     refuseThisCardHasNoButtons,
     refuseThisCardHasNoChangeLinks,
     refuseThisCardHasNoDoneOrGot,
+    refuseThisCardHasNoSections,
     refuseThisCardHasNoSuchChoice,
     refuseThisCardHasNoSuchTab,
     refuseThisCardHasNoTabs,
@@ -380887,6 +381338,14 @@ var PhoneCardCatalog = (function(exports) {
     shellReducedMotionMateText,
     shellReducedMotionWaveformSubject,
     shellReducedMotionWaveformText,
+    shellSectionFigure,
+    shellSectionFold,
+    shellSectionHeading,
+    shellSectionNth,
+    shellSectionQuestion,
+    shellSectionSearchGroup,
+    shellSectionSearchHint,
+    shellSectionSearchLabel,
     shellSettingSearchGroup,
     shellSettingSearchHint,
     shellSettingSearchLabel,
