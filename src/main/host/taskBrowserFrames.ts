@@ -236,6 +236,13 @@ export class PageFrames {
     return [...this.bySession.keys()];
   }
 
+  /** The session of a frame from another site held by a session's document, or none for a frame it shares. */
+  sessionOf(frameId: string, parent: string | undefined): string | undefined {
+    for (const frame of this.bySession.values())
+      if (frame.frameId === frameId && frame.parent === parent) return frame.sessionId;
+    return undefined;
+  }
+
   /**
    * The session of the innermost frame from another site under a point of
    * the page, or none when the page's own document is there. Each document

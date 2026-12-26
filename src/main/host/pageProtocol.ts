@@ -30,8 +30,10 @@ import {
   type HostPageStorage,
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
+import { focusedField } from "./pageField";
 import { pickerGuard } from "./pageGuard";
 import { answerScript, type Holding, holdPage, holdReady, newHolding } from "./pageHold";
+import { stillFrame, takeStill, WATCH_QUALITY } from "./pageStill";
 import { cropPng } from "./pngCrop";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 import { type ProtocolSend, wheelScroll } from "./wheelScroll";
@@ -46,9 +48,6 @@ import { type ProtocolSend, wheelScroll } from "./wheelScroll";
 
 /** The tallest whole-page picture, so one long page cannot make an unreadable one. */
 const FULL_PAGE_MAX_HEIGHT = 8_000;
-/** The watched page's pictures: sharp enough to read, small enough to stream. */
-const WATCH_QUALITY = 80;
-
 type KeyDef = { key: string; code: string; keyCode: number; text?: string };
 
 const KEYS: Record<BrowserKey, KeyDef> = {
@@ -277,6 +276,10 @@ export type ProtocolState = {
   /** The captain's last input to reach the page, which the next one waits for. */
   inputs: Promise<void>;
   frames: PageFrames;
+  /** A sharp still being taken (`./pageStill.ts`), which a resize and a crewmate's picture wait for. */
+  still?: Promise<void>;
+  /** The crewmate's last picture, which a still waits for. */
+  captured: Promise<unknown>;
   /** A picture's stream (`streamPicture`): every frame goes to it, none to the watcher. */
   picture?: (png: Buffer) => void;
 };
@@ -343,6 +346,7 @@ export function protocolState(
       beforeWrite: new Set(),
     },
     inputs: Promise.resolve(),
+    captured: Promise.resolve(),
     frames: new PageFrames(
       page.sendTo,
       (sessionId) => prepareDocument(page, state, sessionId),
@@ -493,6 +497,8 @@ export function protocolMessage(
       return true;
     }
     const metadata = params.metadata as { deviceWidth?: number; deviceHeight?: number };
+    // A still draws the page larger for a moment, and the stream may catch it.
+    if (stillFrame(state.size, metadata)) return true;
     state.watcher?.({
       data: String(params.data ?? ""),
       width: Math.round(metadata?.deviceWidth ?? state.size.width),
@@ -970,6 +976,8 @@ export type ProtocolCommands = Pick<
   | "choose"
   | "capture"
   | "input"
+  | "still"
+  | "field"
   | "allowCopies"
   | "revokeAsks"
 >;
@@ -1428,6 +1436,17 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         copying.beforeWrite.delete(beforeWrite);
       }
     },
+    still: () =>
+      takeStill(send, state, {
+        layOut: () => layOut(send, state),
+        restream: async () => {
+          if (!state.watcher) return;
+          // Sooner, the stream's first frame is one scaled down from the still.
+          await pageDrawn(send);
+          await restream(send, state);
+        },
+      }),
+    field: () => focusedField(page, state, (target) => boxOf(target, false)),
     allowCopies: () => {
       page.grants.holdWrites();
       void holdPage(page, state, true);

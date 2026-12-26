@@ -69,6 +69,7 @@ import {
   streamCapture,
   withinCapture,
 } from "./pageProtocol";
+import { besideStill, stillDone } from "./pageStill";
 import type { SessionSend } from "./taskBrowserFrames";
 
 /**
@@ -908,10 +909,14 @@ async function drivePage(
     },
     capture: (options) =>
       withinCapture((signal) =>
-        PICTURES_FROM_STREAM
-          ? streamCapture(send, state, commands.box, options, signal)
-          : commands.capture(options),
+        besideStill(state, () =>
+          PICTURES_FROM_STREAM
+            ? streamCapture(send, state, commands.box, options, signal)
+            : commands.capture(options),
+        ),
       ),
+    // Where the browser may never answer a screenshot of a hidden window, nothing asks for one.
+    still: async () => (PICTURES_FROM_STREAM ? undefined : commands.still()),
     watch: (onFrame) => {
       state.watcher = onFrame;
       screencast(send, state);
@@ -924,6 +929,7 @@ async function drivePage(
       };
     },
     resize: async (next) => {
+      await stillDone(state);
       if (closed || contents.isDestroyed()) return;
       if (next.width === state.size.width && next.height === state.size.height) return;
       state.size = { width: next.width, height: next.height };
