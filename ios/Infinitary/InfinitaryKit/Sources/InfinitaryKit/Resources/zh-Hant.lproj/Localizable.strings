@@ -5160,6 +5160,8 @@
 "recordNoteCrewPersonalRead" = "已在 %1$@ 讀取個人指示和技能，版本 %2$@。";
 "recordNoteCrewPlacedOnRail" = "已放到側欄：%1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "在處理「%2$@」（%1$@）時開始";
+"recordNoteCrewProjectFilesHeld" = "讀取 %1$@ 花費過久，所以這個對話開啟時缺少專案自己的部分指示和技能。";
+"recordNoteCrewProjectFilesOutside" = "未載入，因為連結指向專案之外：%1$@。要在這裡使用，請在專案內放一份副本。";
 "recordNoteCrewQueuedGuidanceDelivered" = "已送出原本等待這一輪結束的引導訊息";
 "recordNoteCrewQuietFor" = "%1$@ 分鐘沒有動靜";
 "recordNoteCrewQuietInsideCall" = "已在 %1$@ 中停留 %2$@";

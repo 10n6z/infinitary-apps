@@ -6198,6 +6198,8 @@
     <string name="recordNoteCrewPersonalRead">Leyó las instrucciones y habilidades personales, versión %2$s, en %1$s.</string>
     <string name="recordNoteCrewPlacedOnRail">se colocó en la barra: %1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">se inició mientras trabajaba en «%2$s» (%1$s)</string>
+    <string name="recordNoteCrewProjectFilesHeld">Leer %1$s tardó demasiado, así que esta conversación se abrió sin algunas de las instrucciones y habilidades propias del proyecto.</string>
+    <string name="recordNoteCrewProjectFilesOutside">No se cargó porque un enlace lleva fuera del proyecto: %1$s. Para usarlo aquí, pon una copia dentro del proyecto.</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">Se entregó la orientación que esperaba a que terminara su turno</string>
     <string name="recordNoteCrewQuietFor">sin actividad durante %1$s min</string>
     <string name="recordNoteCrewQuietInsideCall">en %1$s desde hace %2$s</string>

@@ -22,7 +22,7 @@ import { isCustomApiProvider } from "@shared/customApi";
 import type { BashOutcome } from "../jobs/jobManager";
 import { requestTimeoutErrorMessage } from "../session/bounds";
 import { personalPluginSource, personalResources } from "../session/personalResources";
-import { projectSkillFolders } from "../session/projectResources";
+import { projectSkillNames } from "../session/projectResources";
 import {
   admits,
   LOCAL_MACHINE_ID,
@@ -357,7 +357,7 @@ async function openCoding(
   const read = spec.personalResources
     ? personalResources(
         spec.personalRoot,
-        new Set(projectSkillFolders(spec).map((skill) => skill.name)),
+        await projectSkillNames(spec),
         await personalPluginSource(spec),
       )
     : undefined;
@@ -383,6 +383,7 @@ async function openCoding(
     runbookSkills,
     cwd: spec.cwd,
     ...(spec.noRepositorySkills ? { noRepositorySkills: true as const } : {}),
+    ...(spec.projectFilesSkipped ? { projectFilesSkipped: spec.projectFilesSkipped } : {}),
     ...(personal ? { personal } : {}),
   });
   await resourceLoader.reload();

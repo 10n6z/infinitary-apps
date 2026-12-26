@@ -5160,6 +5160,8 @@
 "recordNoteCrewPersonalRead" = "Прочитаны личные инструкции и навыки версии %2$@ (%1$@).";
 "recordNoteCrewPlacedOnRail" = "размещено в колонке: %1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "запущена во время работы над задачей «%2$@» (%1$@)";
+"recordNoteCrewProjectFilesHeld" = "Чтение %1$@ заняло слишком много времени, поэтому этот разговор открылся без части инструкций и навыков самого проекта.";
+"recordNoteCrewProjectFilesOutside" = "Не загружено, потому что ссылка ведёт за пределы проекта: %1$@. Чтобы использовать это здесь, поместите копию внутрь проекта.";
 "recordNoteCrewQueuedGuidanceDelivered" = "Доставлены сообщения, ждавшие окончания его хода";
 "recordNoteCrewQuietFor" = "нет активности %1$@ мин";
 "recordNoteCrewQuietInsideCall" = "в вызове %1$@ уже %2$@";

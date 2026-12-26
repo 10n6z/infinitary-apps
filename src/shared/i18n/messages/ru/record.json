@@ -449,6 +449,8 @@
   "recordNoteCrewPersonalRead": "Прочитаны личные инструкции и навыки версии {version} ({computer}).",
   "recordNoteCrewPlacedOnRail": "размещено в колонке: {placed}",
   "recordNoteCrewProgramStartedWhileWorking": "запущена во время работы над задачей «{title}» ({key})",
+  "recordNoteCrewProjectFilesHeld": "Чтение {files} заняло слишком много времени, поэтому этот разговор открылся без части инструкций и навыков самого проекта.",
+  "recordNoteCrewProjectFilesOutside": "Не загружено, потому что ссылка ведёт за пределы проекта: {files}. Чтобы использовать это здесь, поместите копию внутрь проекта.",
   "recordNoteCrewQueuedGuidanceDelivered": "Доставлены сообщения, ждавшие окончания его хода",
   "recordNoteCrewQuietFor": "нет активности {minutes} мин",
   "recordNoteCrewQuietInsideCall": "в вызове {tool} уже {waited}",

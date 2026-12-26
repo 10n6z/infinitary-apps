@@ -5160,6 +5160,8 @@
 "recordNoteCrewPersonalRead" = "Instructions et compétences personnelles lues, version %2$@, sur %1$@.";
 "recordNoteCrewPlacedOnRail" = "placé dans la colonne : %1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "démarrée pendant le travail sur « %2$@ » (%1$@)";
+"recordNoteCrewProjectFilesHeld" = "La lecture de %1$@ a pris trop de temps : cette conversation s’est ouverte sans une partie des instructions et compétences du projet.";
+"recordNoteCrewProjectFilesOutside" = "Non chargé, car un lien mène hors du projet : %1$@. Pour l’utiliser ici, placez une copie dans le projet.";
 "recordNoteCrewQueuedGuidanceDelivered" = "Instructions remises : elles attendaient la fin de son tour";
 "recordNoteCrewQuietFor" = "aucune activité depuis %1$@ minutes";
 "recordNoteCrewQuietInsideCall" = "dans %1$@ depuis %2$@";

@@ -5991,6 +5991,8 @@
     <string name="recordNoteCrewPersonalRead">Read the personal instructions and skills, version %2$s, on %1$s.</string>
     <string name="recordNoteCrewPlacedOnRail">placed on the rail: %1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">started while working on \"%2$s\" (%1$s)</string>
+    <string name="recordNoteCrewProjectFilesHeld">Reading %1$s took too long, so this conversation opened without some of the project\'s own instructions and skills.</string>
+    <string name="recordNoteCrewProjectFilesOutside">Not loaded, because a link leads outside the project: %1$s. To use it here, put a copy inside the project.</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">Delivered guidance that waited for its turn to end</string>
     <string name="recordNoteCrewQuietFor">quiet for %1$s minutes</string>
     <string name="recordNoteCrewQuietInsideCall">inside %1$s for %2$s</string>

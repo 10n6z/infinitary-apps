@@ -5160,6 +5160,8 @@
 "recordNoteCrewPersonalRead" = "%1$@에서 개인 지침과 스킬을 읽었어요 (버전 %2$@).";
 "recordNoteCrewPlacedOnRail" = "레일에 놓았어요: %1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "\"%2$@\" (%1$@) 작업 중에 시작했어요";
+"recordNoteCrewProjectFilesHeld" = "%1$@ 읽기가 너무 오래 걸려서, 이 대화는 프로젝트의 지침과 스킬 일부 없이 열렸어요.";
+"recordNoteCrewProjectFilesOutside" = "링크가 프로젝트 밖으로 이어져서 불러오지 않았어요: %1$@. 여기서 쓰려면 프로젝트 안에 사본을 두세요.";
 "recordNoteCrewQueuedGuidanceDelivered" = "차례가 끝나기를 기다리던 안내를 전달했어요";
 "recordNoteCrewQuietFor" = "%1$@분 동안 조용해요";
 "recordNoteCrewQuietInsideCall" = "%1$@ 실행 중 (%2$@)";

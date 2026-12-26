@@ -15,7 +15,7 @@ import {
   personalPluginSource,
   personalResources,
 } from "../session/personalResources";
-import { projectSkillFolders } from "../session/projectResources";
+import { projectSkillNames } from "../session/projectResources";
 import {
   type ContractStamp,
   type ModelSession,
@@ -189,7 +189,7 @@ type Life = "open" | "disposing" | "disposed" | "retired";
 
 type OpeningInstructions = {
   id: string;
-  kept: Pick<ClaudeProjectResources, "instructions" | "personalInstructions">;
+  kept: Pick<ClaudeProjectResources, "instructions" | "skippedText" | "personalInstructions">;
 };
 
 /** What a rolling session runs on, resolved at open. */
@@ -570,7 +570,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     const current = this.spec.personalResources
       ? personalResources(
           claudePersonalHome(this.spec, this.config.env),
-          new Set(projectSkillFolders(this.spec).map((skill) => skill.name)),
+          await projectSkillNames(this.spec),
           await personalPluginSource(this.spec),
         ).digests
       : undefined;
@@ -885,14 +885,20 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       // opened with, as the installed client restores its recorded opening
       // prompt; the SDK's client takes what this attach sends, and a changed
       // file would otherwise rewrite a prompt the cache and history depend on.
-      const { instructions: _instructions, personalInstructions: _personal, ...staged } = project;
+      const {
+        instructions: _instructions,
+        skippedText: _skipped,
+        personalInstructions: _personal,
+        ...staged
+      } = project;
       return { ...staged, ...opening.kept };
     }
-    const { instructions, personalInstructions } = project;
+    const { instructions, skippedText, personalInstructions } = project;
     this.candidate = {
       id: this.id,
       kept: {
         ...(instructions ? { instructions } : {}),
+        ...(skippedText ? { skippedText } : {}),
         ...(personalInstructions !== undefined ? { personalInstructions } : {}),
       },
     };

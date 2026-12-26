@@ -6819,6 +6819,8 @@
     <string name="recordNoteCrewPersonalRead">قُرئت التعليمات والمهارات العامة، النسخة %2$s، على %1$s.</string>
     <string name="recordNoteCrewPlacedOnRail">الوضع على الشريط: %1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">بدأت أثناء العمل على «%2$s» (%1$s)</string>
+    <string name="recordNoteCrewProjectFilesHeld">استغرقت قراءة %1$s وقتًا أطول من اللازم، لذا فُتحت هذه المحادثة دون بعض تعليمات المشروع ومهاراته.</string>
+    <string name="recordNoteCrewProjectFilesOutside">لم يُحمَّل لأن رابطًا يقود إلى خارج المشروع: %1$s. لاستخدامه هنا، ضع نسخة داخل المشروع.</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">سُلّمت إرشادات انتظرت انتهاء دورها</string>
     <string name="recordNoteCrewQuietFor">بلا نشاط منذ %1$s دقيقة</string>
     <string name="recordNoteCrewQuietInsideCall">داخل %1$s منذ %2$s</string>

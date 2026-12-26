@@ -5160,6 +5160,8 @@
 "recordNoteCrewPersonalRead" = "Odczytano osobiste instrukcje i umiejętności w wersji %2$@ (%1$@).";
 "recordNoteCrewPlacedOnRail" = "umieszczono na pasku bocznym: %1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "uruchomione podczas pracy nad zadaniem „%2$@” (%1$@)";
+"recordNoteCrewProjectFilesHeld" = "Odczyt %1$@ trwał zbyt długo, więc ta rozmowa otworzyła się bez części własnych instrukcji i umiejętności projektu.";
+"recordNoteCrewProjectFilesOutside" = "Nie wczytano, ponieważ link prowadzi poza projekt: %1$@. Aby użyć tego tutaj, umieść kopię w projekcie.";
 "recordNoteCrewQueuedGuidanceDelivered" = "Dostarczono wskazówki, które czekały na koniec jego tury";
 "recordNoteCrewQuietFor" = "bez aktywności od %1$@ min";
 "recordNoteCrewQuietInsideCall" = "w wywołaniu %1$@ od %2$@";

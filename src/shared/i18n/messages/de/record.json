@@ -417,6 +417,8 @@
   "recordNoteCrewPersonalRead": "Globale Anweisungen und Skills in Version {version} auf {computer} gelesen.",
   "recordNoteCrewPlacedOnRail": "auf der Leiste platziert: {placed}",
   "recordNoteCrewProgramStartedWhileWorking": "bei der Arbeit an „{title}“ ({key}) gestartet",
+  "recordNoteCrewProjectFilesHeld": "Das Lesen von {files} hat zu lange gedauert, deshalb wurde diese Unterhaltung ohne einen Teil der eigenen Anweisungen und Skills des Projekts geöffnet.",
+  "recordNoteCrewProjectFilesOutside": "Nicht geladen, weil ein Link aus dem Projekt herausführt: {files}. Lege eine Kopie im Projekt ab, um den Inhalt hier zu verwenden.",
   "recordNoteCrewQueuedGuidanceDelivered": "Hinweise zugestellt, die auf das Ende ihres Durchgangs gewartet haben",
   "recordNoteCrewQuietFor": "seit {minutes} Minuten still",
   "recordNoteCrewQuietInsideCall": "seit {waited} in {tool}",

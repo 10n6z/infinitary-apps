@@ -5366,6 +5366,8 @@ recordNoteCrewPersonalCommitFailed	reason
 recordNoteCrewPersonalRead	computer,version	
 recordNoteCrewPlacedOnRail	placed	
 recordNoteCrewProgramStartedWhileWorking	key,title	
+recordNoteCrewProjectFilesHeld	files	
+recordNoteCrewProjectFilesOutside	files	
 recordNoteCrewQueuedGuidanceDelivered		
 recordNoteCrewQuietFor	minutes	
 recordNoteCrewQuietInsideCall	tool,waited	

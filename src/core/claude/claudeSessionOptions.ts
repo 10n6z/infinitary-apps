@@ -448,6 +448,7 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
               ...(project?.instructions
                 ? [claudeProjectInstructionsText(project.instructions)]
                 : []),
+              ...(project?.skippedText ? [project.skippedText] : []),
               ...(project?.personalInstructions ? [project.personalInstructions] : []),
             ].join("\n\n"),
           }
@@ -542,7 +543,12 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
         attachment.toolGate,
         fenced ? claudeFenceHook(spec.cwd) : undefined,
         attachment.shellFolder,
-        staged && !hooksOff ? claudeSkillHooksGate(skillPlugins) : undefined,
+        staged && !hooksOff
+          ? claudeSkillHooksGate(
+              skillPlugins,
+              project?.skillsPlugin ? { plugin: project.skillsPlugin, cwd: spec.cwd } : undefined,
+            )
+          : undefined,
         coding && !fenced && typeof spec.providerSearch === "function"
           ? claudeWebSearchGate(spec.providerSearch)
           : undefined,

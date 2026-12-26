@@ -5784,6 +5784,8 @@
     <string name="recordNoteCrewPersonalRead">已在 %1$s 讀取個人指示和技能，版本 %2$s。</string>
     <string name="recordNoteCrewPlacedOnRail">已放到側欄：%1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">在處理「%2$s」（%1$s）時開始</string>
+    <string name="recordNoteCrewProjectFilesHeld">讀取 %1$s 花費過久，所以這個對話開啟時缺少專案自己的部分指示和技能。</string>
+    <string name="recordNoteCrewProjectFilesOutside">未載入，因為連結指向專案之外：%1$s。要在這裡使用，請在專案內放一份副本。</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">已送出原本等待這一輪結束的引導訊息</string>
     <string name="recordNoteCrewQuietFor">%1$s 分鐘沒有動靜</string>
     <string name="recordNoteCrewQuietInsideCall">已在 %1$s 中停留 %2$s</string>

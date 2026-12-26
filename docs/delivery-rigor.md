@@ -21,6 +21,28 @@ A served sentence that restates what the host enforces is its refusal's text ins
 
 Every crewmate's coding session receives the working copy's own instruction file and skills (FI3-789), so the prompt tells the crewmate to read the instructions before anything else and follow the project's gate.
 `projectResources.ts` reads the first available root instruction file (`AGENTS.md`, otherwise `CLAUDE.md`) and discovers skills directly under `.claude/skills` and `.agents/skills`, from the working copy alone.
+Every link on the way to a file or folder is followed before it is read (`InsideReads`,
+`src/core/session/insideReads.ts`):
+one that stays inside the working copy is served,
+such as a `CLAUDE.md` linked to `AGENTS.md`,
+and one that leads outside is left out,
+so a project's own instructions and skills are only ever files of that project.
+The file read is the very file that was checked (`openFound`, `src/core/files/noFollow.ts`), so a link put in its place in between is left out too.
+The reads run off the app's main thread,
+one at a time,
+each within the folder read limit (`docs/macos-privacy.md`);
+the first one still held at the limit ends them,
+and the conversation opens without the rest.
+The crewmate is told in its instructions what was left out and why,
+and the task's timeline names each such file once for the person (`src/core/orchestrator/skippedProjectFiles.ts`);
+a computer that runs work says it in the conversation's state (`project-files-skipped.md`).
+To share one file between projects, a person keeps a copy in each, or turns on the global instructions and skills (`docs/personal-resources.md`).
+The rule holds the same on Linux,
+macOS and Windows,
+where a junction is followed as a link is;
+Windows has no open that refuses a link,
+so there the opened file's identity is compared with the path's afterwards.
+The rule is about what the app serves: the Claude client and the Antigravity program open files of their own beside it (`docs/claude-client.md`, `docs/antigravity-client.md`).
 Pi serves the instruction file through its resource loader's `agentsFiles` and exposes the project skills through its skill loader; Claude stages the project skills as a local plugin and appends the project instructions to its prompt (`piResourceLoader.ts`, `claudeProjectResources.ts`, `claude/claudeSessionOptions.ts`).
 These are project resources, not the person's machine-wide instructions, skills, or agent configuration; Claude's empty `settingSources` does not prevent the app from supplying the working copy's own resources.
 The prompt's core carries the consent rule and the facts every crewmate needs; the Rigor levels runbook's sections follow by the care's name - its Default section when care is standard or reviewed, its Careful section beside that when care is reviewed, and its Quick sentence when care is quick (`resources/runbooks/care/runbook.json`, `docs/runbooks.md`).

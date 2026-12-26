@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -157,6 +157,57 @@ describe("a Pi crewmate's working copy", () => {
     expect(system).not.toContain("project_instructions");
     expect(system).not.toContain("available_skills");
     expect(system).not.toContain("Planted");
+  });
+});
+
+// The project's own instructions and skills are the ones inside its working
+// copy (docs/delivery-rigor.md); a fenced session reads nothing past it
+// (docs/agents-reach.md, "An unsafe data reader").
+describe.each([
+  { who: "an unsafe data reader", extra: { fenced: true as const } },
+  { who: "an ordinary crewmate", extra: {} },
+])("$who whose working copy links its instructions and skills", ({ extra }) => {
+  const outside = async () => {
+    const made = await world();
+    const shared = join(made.home, "shared");
+    put(join(shared, "rules.md"), "Rules kept outside the project.\n");
+    plantSkill(shared, "polish", "A skill kept outside the project.");
+    mkdirSync(join(made.cwd, ".claude", "skills"), { recursive: true });
+    return { ...made, shared };
+  };
+
+  it("is served none that lead out of it, and is told which were left out", async () => {
+    const { cwd, served, shared } = await outside();
+    symlinkSync(join(shared, "rules.md"), join(cwd, "AGENTS.md"));
+    symlinkSync(join(shared, "polish"), join(cwd, ".claude", "skills", "polish"), "junction");
+    const skipped: unknown[] = [];
+    const system = await served(false, {
+      ...extra,
+      projectFilesSkipped: (files) => skipped.push(...files),
+    });
+    expect(system).not.toContain("Rules kept outside the project.");
+    expect(system).not.toContain("A skill kept outside the project.");
+    expect(system).toContain("AGENTS.md, .claude/skills/polish");
+    expect(skipped).toEqual([
+      { path: "AGENTS.md", why: "outside" },
+      { path: ".claude/skills/polish", why: "outside" },
+    ]);
+  });
+
+  it("is served those that stay inside it", async () => {
+    const { cwd, served } = await outside();
+    put(join(cwd, "docs", "rules.md"), "Rivets are counted in pairs.\n");
+    plantSkill(join(cwd, "tools"), "polish", "Project polish.");
+    symlinkSync(join("docs", "rules.md"), join(cwd, "AGENTS.md"));
+    symlinkSync(join(cwd, "tools", "polish"), join(cwd, ".claude", "skills", "polish"), "junction");
+    const skipped: unknown[] = [];
+    const system = await served(false, {
+      ...extra,
+      projectFilesSkipped: (files) => skipped.push(...files),
+    });
+    expect(system).toContain("Rivets are counted in pairs.");
+    expect(system).toContain("Project polish.");
+    expect(skipped).toEqual([]);
   });
 });
 

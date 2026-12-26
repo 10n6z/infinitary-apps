@@ -6405,6 +6405,8 @@
     <string name="recordNoteCrewPersonalRead">Прочитаны личные инструкции и навыки версии %2$s (%1$s).</string>
     <string name="recordNoteCrewPlacedOnRail">размещено в колонке: %1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">запущена во время работы над задачей «%2$s» (%1$s)</string>
+    <string name="recordNoteCrewProjectFilesHeld">Чтение %1$s заняло слишком много времени, поэтому этот разговор открылся без части инструкций и навыков самого проекта.</string>
+    <string name="recordNoteCrewProjectFilesOutside">Не загружено, потому что ссылка ведёт за пределы проекта: %1$s. Чтобы использовать это здесь, поместите копию внутрь проекта.</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">Доставлены сообщения, ждавшие окончания его хода</string>
     <string name="recordNoteCrewQuietFor">нет активности %1$s мин</string>
     <string name="recordNoteCrewQuietInsideCall">в вызове %1$s уже %2$s</string>

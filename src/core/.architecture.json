@@ -1842,6 +1842,21 @@
       "why": "reads providers and work requests"
     },
     {
+      "from": "session",
+      "to": "workspace",
+      "why": "reads a project's own instructions and skills inside its working copy, within the folder read limit"
+    },
+    {
+      "from": "session",
+      "to": "files",
+      "why": "opens a checked file without following a link"
+    },
+    {
+      "from": "claude",
+      "to": "workspace",
+      "why": "reads staged skills within the folder read limit"
+    },
+    {
       "from": "sharing",
       "to": "shared",
       "why": "reads the diagnostic events, data terms and provider catalog"

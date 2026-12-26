@@ -5160,6 +5160,8 @@
 "recordNoteCrewPersonalRead" = "Đã đọc chỉ dẫn và kỹ năng cá nhân, phiên bản %2$@, trên %1$@.";
 "recordNoteCrewPlacedOnRail" = "đã đặt lên thanh bên: %1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "đã khởi chạy trong lúc làm “%2$@” (%1$@)";
+"recordNoteCrewProjectFilesHeld" = "Đọc %1$@ mất quá nhiều thời gian, nên cuộc trò chuyện này mở ra mà thiếu một số chỉ dẫn và kỹ năng của chính dự án.";
+"recordNoteCrewProjectFilesOutside" = "Không tải vì liên kết dẫn ra ngoài dự án: %1$@. Để dùng ở đây, hãy đặt một bản sao bên trong dự án.";
 "recordNoteCrewQueuedGuidanceDelivered" = "Đã gửi hướng dẫn vốn chờ đến khi lượt của nó kết thúc";
 "recordNoteCrewQuietFor" = "im lặng %1$@ phút";
 "recordNoteCrewQuietInsideCall" = "đang ở trong %1$@ suốt %2$@";

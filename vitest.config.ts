@@ -70,6 +70,9 @@ const isolatedUnit = [
   "src/core/tasks/crewTranscript.readAhead.test.ts",
   // Holds one folder's read by autospying node:fs/promises, whose spies stay on Node's own fs objects.
   "src/core/workspace/heldReads.test.ts",
+  // Holds a read, or changes a file just after its check, by autospying
+  // node:fs/promises, whose spies stay on Node's own fs objects.
+  "src/core/session/projectResources.test.ts",
   // Autospies node:fs, whose spies stay on Node's own fs objects for the rest
   // of a shared worker and leave its read streams unopened (tests/helpers/pureProject.ts).
   "src/core/integrations/savedOutsideData.test.ts",
@@ -172,6 +175,7 @@ const isolatedUnit = [
   "src/core/helper/sessionHostPersonal.test.ts",
   "src/core/helper/sessionHostPolicy.test.ts",
   "src/core/helper/sessionHostRestarts.test.ts",
+  "src/core/helper/sessionHostSkippedFiles.test.ts",
   "src/core/helper/sessionHostUnexpectedEnd.test.ts",
   "src/core/helper/sessionHostUpdateSave.test.ts",
   "src/core/helper/sessionHostWebSearch.test.ts",

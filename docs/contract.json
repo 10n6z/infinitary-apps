@@ -191365,6 +191365,29 @@
                                         "since",
                                         "files"
                                       ]
+                                    },
+                                    "skippedProjectFiles": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "path": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "why": {
+                                            "type": "string",
+                                            "enum": [
+                                              "outside",
+                                              "held"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "path",
+                                          "why"
+                                        ]
+                                      }
                                     }
                                   },
                                   "required": [
@@ -222058,6 +222081,29 @@
                           "since",
                           "files"
                         ]
+                      },
+                      "skippedProjectFiles": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "why": {
+                              "type": "string",
+                              "enum": [
+                                "outside",
+                                "held"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "path",
+                            "why"
+                          ]
+                        }
                       }
                     },
                     "required": [
@@ -222935,6 +222981,29 @@
                     "since",
                     "files"
                   ]
+                },
+                "skippedProjectFiles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "outside",
+                          "held"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "why"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -224275,6 +224344,29 @@
                     "since",
                     "files"
                   ]
+                },
+                "skippedProjectFiles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "outside",
+                          "held"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "why"
+                    ]
+                  }
                 }
               },
               "required": [

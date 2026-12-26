@@ -481,6 +481,8 @@
   "recordNoteCrewPersonalRead": "قُرئت التعليمات والمهارات العامة، النسخة {version}، على {computer}.",
   "recordNoteCrewPlacedOnRail": "الوضع على الشريط: {placed}",
   "recordNoteCrewProgramStartedWhileWorking": "بدأت أثناء العمل على «{title}» ({key})",
+  "recordNoteCrewProjectFilesHeld": "استغرقت قراءة {files} وقتًا أطول من اللازم، لذا فُتحت هذه المحادثة دون بعض تعليمات المشروع ومهاراته.",
+  "recordNoteCrewProjectFilesOutside": "لم يُحمَّل لأن رابطًا يقود إلى خارج المشروع: {files}. لاستخدامه هنا، ضع نسخة داخل المشروع.",
   "recordNoteCrewQueuedGuidanceDelivered": "سُلّمت إرشادات انتظرت انتهاء دورها",
   "recordNoteCrewQuietFor": "بلا نشاط منذ {minutes} دقيقة",
   "recordNoteCrewQuietInsideCall": "داخل {tool} منذ {waited}",
