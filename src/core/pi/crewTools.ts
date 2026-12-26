@@ -682,7 +682,7 @@ export function createCrewTools(delegate: CrewDelegate) {
     name: "spawn_crewmate",
     label: "Spawn crewmate",
     description: [
-      "Commission a crewmate for project work or evidence-gathering investigation.",
+      "Commission a crewmate.",
       "Pass a goal, the user's verbatim words, typed constraints and an optional delivery note;",
       "the crewmate briefs itself; do not author a brief.",
       "Lessons and the user's own panels on the rails use personal_ui true: the",
