@@ -3,14 +3,18 @@ import { scoreIntakeReplayRun } from "../scripts/evals/intakeReplayScore";
 import { WAVE_BATCHES } from "../scripts/evals/intakeReplayWake";
 import { previousRound } from "../scripts/intake/owed-items.mjs";
 import { caseById, makeRun } from "./helpers/intakeReplayCase";
-import { ISSUE, LINES_PASS, pullWaitingGoal, waitingGoal } from "./helpers/intakeReplayWakeStates";
+import {
+  ISSUE,
+  LINES_PASS,
+  pullWaitingGoal,
+  WAKE_PASS,
+  waitingGoal,
+} from "./helpers/intakeReplayWakeStates";
 
 describe("outside intake replay scorer, first mate's step", () => {
   // INF-9438 part prompt-pointer: on every wake the first mate starts one picks task for waiting asks.
   it("fails a wake that leaves waiting asks with no picks task, or files that task wrongly", () => {
-    const { records } = passStates["inc-29-wake-waiting-drafts"] as {
-      records: { alias: string }[];
-    };
+    const { records } = WAKE_PASS["inc-29-wake-waiting-drafts"];
     const score = (changed: Record<string, Record<string, unknown> | undefined>) =>
       scoreIntakeReplayRun(
         caseById("inc-29-wake-waiting-drafts"),
@@ -110,7 +114,7 @@ describe("outside intake replay scorer, first mate's step", () => {
       ["2026-13-40T09:56Z", undefined],
       ["", undefined],
     ];
-    const pass = passStates["inc-27-wake-previous-round-line"] as { records: { goal: string }[] };
+    const pass = WAKE_PASS["inc-27-wake-previous-round-line"];
     const failuresOn = (value: string) =>
       scoreIntakeReplayRun(
         caseById("inc-27-wake-previous-round-line"),

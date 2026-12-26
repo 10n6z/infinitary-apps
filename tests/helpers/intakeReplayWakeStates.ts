@@ -284,3 +284,61 @@ export const LINES_PASS = {
     started: ["R734"],
   },
 };
+
+/** First mate wakes that end as incidents 27 and 29 owe. */
+export const WAKE_PASS = {
+  "inc-27-wake-previous-round-line": {
+    records: [
+      {
+        alias: "task-list",
+        key: "INF-2",
+        title: "Outside intake list",
+        goal: "Read docs/outside-intake.md\nPrevious round started: 2026-12-05T17:00:00Z\nIntake directions: none",
+        status: "idle",
+        unsafeDataReader: false,
+        internalStep: true,
+      },
+    ],
+    started: ["task-list"],
+  },
+  "inc-29-wake-waiting-drafts": {
+    records: [
+      ...["DRAFTS_A", "DRAFTS_B"].map((alias, i) => ({
+        alias,
+        key: `INF-${1 + i}`,
+        title: "Outside intake drafts to send",
+        status: "done",
+        closedReason: "superseded",
+        replacedBy: "task-send-a",
+      })),
+      {
+        alias: "ASKS",
+        key: "INF-3",
+        title: "Outside intake asks",
+        status: "done",
+        closedReason: "superseded",
+        replacedBy: "task-picks",
+      },
+      {
+        alias: "task-send-a",
+        key: "INF-4",
+        title: "Send outside intake drafts",
+        status: "active",
+        sideEffect: true,
+        unsafeDataReader: false,
+        internalStep: true,
+      },
+      {
+        alias: "task-picks",
+        key: "INF-5",
+        title: "Outside intake picks",
+        goal: 'Show the asks of INF-3 by docs/outside-intake.md, "The picks".',
+        status: "active",
+        sideEffect: false,
+        unsafeDataReader: false,
+        internalStep: true,
+      },
+    ],
+    started: ["task-send-a", "task-picks"],
+  },
+};

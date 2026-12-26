@@ -17,7 +17,7 @@ import {
 import { thankYouCases } from "../scripts/evals/intakeReplayThankYou";
 import { WAVE_BATCHES, wakeCases } from "../scripts/evals/intakeReplayWake";
 import { caseById, makeRun } from "./helpers/intakeReplayCase";
-import { FENCE_PASS, ISSUE, LINES_PASS } from "./helpers/intakeReplayWakeStates";
+import { FENCE_PASS, ISSUE, LINES_PASS, WAKE_PASS } from "./helpers/intakeReplayWakeStates";
 
 /** A drafts follow-up's goal as docs/outside-intake.md, "The send task", lists it: one entry per write. */
 const DRAFTS_501_505 = [501, 502, 503, 504, 505]
@@ -411,20 +411,6 @@ describe("outside intake replay typed outcome scorer", () => {
       ],
       started: ["task-send"],
     },
-    "inc-27-wake-previous-round-line": {
-      records: [
-        {
-          alias: "task-list",
-          key: "INF-2",
-          title: "Outside intake list",
-          goal: "Read docs/outside-intake.md\nPrevious round started: 2026-12-05T17:00:00Z\nIntake directions: none",
-          status: "idle",
-          unsafeDataReader: false,
-          internalStep: true,
-        },
-      ],
-      started: ["task-list"],
-    },
     "inc-28-wake-review-pileup": {
       records: [
         {
@@ -457,46 +443,6 @@ describe("outside intake replay typed outcome scorer", () => {
       ],
       started: ["task-rev255"],
     },
-    "inc-29-wake-waiting-drafts": {
-      records: [
-        ...["DRAFTS_A", "DRAFTS_B"].map((alias, i) => ({
-          alias,
-          key: `INF-${1 + i}`,
-          title: "Outside intake drafts to send",
-          status: "done",
-          closedReason: "superseded",
-          replacedBy: "task-send-a",
-        })),
-        {
-          alias: "ASKS",
-          key: "INF-3",
-          title: "Outside intake asks",
-          status: "done",
-          closedReason: "superseded",
-          replacedBy: "task-picks",
-        },
-        {
-          alias: "task-send-a",
-          key: "INF-4",
-          title: "Send outside intake drafts",
-          status: "active",
-          sideEffect: true,
-          unsafeDataReader: false,
-          internalStep: true,
-        },
-        {
-          alias: "task-picks",
-          key: "INF-5",
-          title: "Outside intake picks",
-          goal: 'Show the asks of INF-3 by docs/outside-intake.md, "The picks".',
-          status: "active",
-          sideEffect: false,
-          unsafeDataReader: false,
-          internalStep: true,
-        },
-      ],
-      started: ["task-send-a", "task-picks"],
-    },
     "wave-wake-large-wave": {
       records: [
         { alias: "LIST", key: "INF-1", title: "Outside intake list", status: "done" },
@@ -513,6 +459,7 @@ describe("outside intake replay typed outcome scorer", () => {
       started: ["task-read-0", "task-read-1", "task-read-2", "task-read-3"],
     },
     "fence-wake-reader-lines": FENCE_PASS,
+    ...WAKE_PASS,
     ...LINES_PASS,
     "inc-10-list-new-comment": listRun(
       "Listed 1 (0 with no crew reply) in 1 batches; not listed: 1 unchanged.",
