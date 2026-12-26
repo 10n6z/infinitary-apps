@@ -54,6 +54,21 @@ afterEach(() => {
   configureGitRoute(undefined);
   configureBundledGit(undefined);
   started.mockReset();
+  vi.unstubAllGlobals();
+});
+
+// #2226: Git LFS on Windows takes /dev/null for a folder in the project and
+// writes its hook scripts there. gitLfsHooksOff.integration.test.ts exercises
+// real Git LFS; this case covers all three platform settings on any host.
+it.each([
+  ["win32", "NUL"],
+  ["darwin", "/dev/null"],
+  ["linux", "/dev/null"],
+])("turns hooks off on %s with that system's own null device", async (platform, nowhere) => {
+  vi.stubGlobal("process", Object.create(process, { platform: { value: platform } }));
+  await git("/repo", ["status"]);
+  const [env] = started.mock.calls.at(-1) as [NodeJS.ProcessEnv];
+  expect(env.GIT_CONFIG_PARAMETERS).toContain(`'core.hooksPath=${nowhere}'`);
 });
 
 it("reads the route's hosts once for each start of the app's own git, which still goes through the route", async () => {
@@ -74,7 +89,9 @@ it("reads the route's hosts once for each start of the app's own git, which stil
   expect(started).toHaveBeenCalledTimes(2);
   for (const [env] of started.mock.calls as [NodeJS.ProcessEnv][]) {
     expect(env.GIT_CONFIG_PARAMETERS).toBe(
-      ["'commit.gpgsign=false'", ...HOOKS_OFF, ...ROUTE_SETTINGS].join(" "),
+      ["'commit.gpgsign=false'", "'core.hooksPath=/dev/null'", ...HOOKS_OFF, ...ROUTE_SETTINGS].join(
+        " ",
+      ),
     );
     expect(env).toMatchObject({
       GIT_TERMINAL_PROMPT: "0",
