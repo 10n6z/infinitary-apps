@@ -102,8 +102,11 @@ async function flag(
   const before = host.served.length;
   host.supervisor.cardActions.replyToCard(crewmateCardId(build, CARD), REPLIES[test.reply].text);
   const flagged = () => host.served.slice(before).find((turn) => turn.includes(FLAGGED));
-  for (let wait = 0; !flagged() && wait < 250; wait++)
+  // The app's own watch passes queued rows on every few seconds; its clock stands still here.
+  for (let wait = 0; !flagged() && wait < 250; wait++) {
+    host.firstmate.pokeInbox();
     await new Promise((resolve) => setTimeout(resolve, 20));
+  }
   const served = flagged();
   const inputId = Number(served?.match(/; input: (\d+)\./)?.[1]);
   if (!served || !corrections.consumer.input(inputId)) {
