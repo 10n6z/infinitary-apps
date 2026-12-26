@@ -51,6 +51,7 @@ const REPORT_FACT: Record<keyof FactsOf<"report">, "now" | "waits" | "beside"> =
   rule: "beside",
   cards: "beside",
   reviewCards: "beside",
+  reviewed: "beside",
   refused: "beside",
   withdrawn: "beside",
   reportCall: "beside",

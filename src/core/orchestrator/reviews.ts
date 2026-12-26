@@ -70,7 +70,7 @@ import {
   standingAuthorization,
 } from "./mergeAuthorization";
 import { fixFindings, fixOnce } from "./repeatedFixes";
-import type { ReviewReturn, ReviewVerdictFacts } from "./reportWakes";
+import type { ReviewReturn, ReviewVerdictFacts, WakeReviewed } from "./reportWakes";
 import { readingBasesOf, reviewCoversHead, sameFilesOf } from "./reviewCarry";
 import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory";
 import { type ReviewPick, reviewPick, reviewPickSaid } from "./reviewPick";
@@ -875,7 +875,9 @@ export class Reviews {
    * Firstmate then refs the builder, because the next move is on it and
    * a wake naming a closed task would be purged with it. Findings and
    * blocked leave the reviewer idle and steerable for a re-review, and
-   * the wake refs the review task.
+   * the wake refs the review task. What the report asks of the Firstmate
+   * is a wake of its own beside findings or blocked; a pass waits for its
+   * answer, with the review left open (#2386).
    */
   async settleReview(
     task: TaskRuntime,
@@ -912,6 +914,25 @@ export class Reviews {
         "crewmate-report",
         task.id,
       );
+    const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
+      ?.declared.needsFirstmate;
+    const wakeOnAsk = (ask: string, reviewed?: WakeReviewed) =>
+      this.host.notifyOp(
+        {
+          facts: {
+            kind: "report",
+            task: builderTask,
+            crewmate: task.crewmate,
+            excerpt,
+            filed: [],
+            cards: this.host.cards.shownCards(task.id),
+            needsFirstmate: ask,
+            ...(reviewed ? { reviewed } : {}),
+          },
+        },
+        "crewmate-report",
+        builder.id,
+      );
     // The typed review record on the turn's report is the verdict
     // (INF-1875). A report without one states nothing (captain ruling,
     // 2026-09-19): a reviewer's acknowledgment - "standing by", "no new
@@ -923,24 +944,7 @@ export class Reviews {
       // card's turn or an answer under it, at the version its verdict read.
       // A declared needs_firstmate still reaches the first mate, and a turn
       // assigned a newer version that ends with no verdict is unstated.
-      const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
-        ?.declared.needsFirstmate;
-      if (needsFirstmate)
-        this.host.notifyOp(
-          {
-            facts: {
-              kind: "report",
-              task: builderTask,
-              crewmate: task.crewmate,
-              excerpt,
-              filed: [],
-              cards: this.host.cards.shownCards(task.id),
-              needsFirstmate,
-            },
-          },
-          "crewmate-report",
-          builder.id,
-        );
+      if (needsFirstmate) wakeOnAsk(needsFirstmate);
       else {
         const asRead = this.assignedAsRead(review, builder);
         if (!this.reviewCardOpen(task.id) || !asRead)
@@ -990,33 +994,9 @@ export class Reviews {
       reviewedAt: at,
     };
     if (verdict === "findings") this.takeBackRead(review, builder);
-    const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
-      ?.declared.needsFirstmate;
-    if (needsFirstmate) {
-      this.options.tasks.delivery.recordChangeEvidence(builder.id, facts, {
-        kind: "review",
-        text: `review ${verdict} at ${shortSha}, ${riskText}`,
-        feed: false,
-        data: { reviewTaskId: task.id },
-      });
-      this.host.notifyOp(
-        {
-          facts: {
-            kind: "report",
-            task: builderTask,
-            crewmate: task.crewmate,
-            excerpt,
-            filed: [],
-            cards: this.host.cards.shownCards(task.id),
-            needsFirstmate,
-          },
-        },
-        "crewmate-report",
-        builder.id,
-      );
-      return;
-    }
-    if (verdict === "pass") {
+    // A pass whose report asks for a decision waits for it: the builder would
+    // deliver the change on that pass.
+    if (verdict === "pass" && !needsFirstmate) {
       // INF-2672: whether the builder's live proof is accepted here decides
       // the next step the wake names - prove once, read it, or push.
       const validation = this.options.tasks.get(builder.id)?.delivery?.liveValidation;
@@ -1093,6 +1073,8 @@ export class Reviews {
       feed: false,
       data: { reviewTaskId: task.id },
     });
+    if (needsFirstmate) wakeOnAsk(needsFirstmate, { verdict, head: sha });
+    if (verdict === "pass") return;
     const history = earlierHistory(
       reviewHistory(this.options.tasks, this.options.tasks.get(builder.id) ?? builder),
     );
