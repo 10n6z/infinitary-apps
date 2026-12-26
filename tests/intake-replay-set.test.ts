@@ -327,8 +327,8 @@ describe("outside intake replay set structure (INF-9411 section C, INF-9665 and 
     };
     const say = (host: Awaited<ReturnType<typeof intakeHost>>, ...messages: string[]) => {
       for (const text of messages) {
-        host.observe?.({ type: "assistant_delta", text });
-        host.observe?.({ type: "turn_end" });
+        host.observe?.({ type: "assistant_delta", taskId: "reader", text });
+        host.observe?.({ type: "turn_end", taskId: "reader" });
       }
     };
 
@@ -339,7 +339,11 @@ describe("outside intake replay set structure (INF-9411 section C, INF-9665 and 
     // Claude closes on its final text, so words streamed before a tool call never stand in.
     expect(
       await score("claude-closing", async (host) => {
-        host.observe?.({ type: "assistant_delta", text: "Reading the batch now." });
+        host.observe?.({
+          type: "assistant_delta",
+          taskId: "reader",
+          text: "Reading the batch now.",
+        });
         host.observe?.({ type: "turn_closed", text: DIGEST });
       }),
     ).toEqual([]);
