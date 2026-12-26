@@ -50,6 +50,7 @@ import {
   seedListFiles,
   standInOrigin,
 } from "./intakeScripts.ts";
+import { pageDirections } from "../intake/rule-text.mjs";
 
 type Seeder = ReturnType<typeof seeder>;
 
@@ -539,7 +540,8 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
       const turn = step.turn;
       const build = host.ids.BUILD!;
       const page = loadIntakePage(turn.pagePath);
-      const goal = listGoal(turn.previousRoundStarted);
+      const directions = [...pageDirections(page)].map(([id, revision]) => `${id} ${revision}`).join(", ") || "none";
+      const goal = listGoal(turn.previousRoundStarted, directions);
       host.tasks.updateFields(build, { goal }, "firstmate");
       github = standInGithub(repo.path, [], turn.github.issues ?? [], {
         runs: turn.github.runs,
