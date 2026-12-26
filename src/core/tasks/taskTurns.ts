@@ -220,7 +220,7 @@ function hasDeclaration(record: TaskRecord): boolean {
 /** The waits any turn but a quiet one ends: a started task's timed gate, and what its last report declared. */
 function waitsOf(record: TaskRecord) {
   return {
-    gate: record.status === "active" ? liveGates(record).continuation : null,
+    continuation: record.status === "active" ? liveGates(record).continuation : null,
     declared: hasDeclaration(record),
   };
 }
@@ -487,8 +487,8 @@ export class TaskTurns {
   waitStands(id: string): boolean {
     const record = this.writer.store.get(id);
     if (!record) return false;
-    const { gate, declared } = waitsOf(record);
-    return gate !== null || declared;
+    const { continuation, declared } = waitsOf(record);
+    return continuation !== null || declared;
   }
 
   /**
@@ -505,11 +505,15 @@ export class TaskTurns {
       // hold - ends with any turn but a quiet look or a priority notice's,
       // which never call here (`CrewTurns.beginTurn`): the task is moving again, so the
       // wait no longer stands and the idle reminders count from this turn (INF-5145).
-      const { gate, declared } = waitsOf(record);
-      if (!declared && gate === null) return false;
+      const { continuation, declared } = waitsOf(record);
+      if (!declared && continuation === null) return false;
       const endedHold =
-        gate?.until !== undefined && this.holdSetAt(record) !== undefined
-          ? { at: this.writer.now(), reason: gate.reason ?? "", until: gate.until }
+        continuation?.until !== undefined && this.holdSetAt(record) !== undefined
+          ? {
+              at: this.writer.now(),
+              reason: continuation.reason ?? "",
+              until: continuation.until,
+            }
           : undefined;
       this.writer.patch(id, {
         ...(declared || endedHold
@@ -523,7 +527,7 @@ export class TaskTurns {
               }),
             }
           : {}),
-        ...(gate !== null ? { gate: null } : {}),
+        ...(continuation !== null ? { gate: null } : {}),
         updatedAt: this.writer.now(),
       });
       return true;
