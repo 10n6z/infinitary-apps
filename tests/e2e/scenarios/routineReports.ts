@@ -41,7 +41,7 @@ export const routineReportsScenario: Scenario = () => (request) => {
     const steers = JSON.parse(orders.slice(0, orders.lastIndexOf("]") + 1)) as {
       task_id: string;
       message: string;
-      response_mode: string;
+      response_mode: "guidance-only";
     }[];
     return { calls: steers.map((args) => ({ name: "steer_crewmate", args })) };
   }
