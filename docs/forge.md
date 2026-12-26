@@ -1858,6 +1858,9 @@ A crewmate may also move its branch onto another task's version by itself, and t
 So each combine that takes changes from the line first reads what every change there that names no base sits on (`UnnamedBases.mark`):
 the nearest version of another task's change that its branch holds and the branch work goes into does not,
 where that work goes in on an approval of its own, into the branch this change goes into (`unnamedBase`).
+One task's versions there may be on separate lines,
+as when it wrote its newer version again from the default branch and this change's branch merged it,
+so the nearest is the task whose versions there hold the newest of each other task's (`nearestTask`).
 That change is the task's own, or another's pull request at the version its merge approval covered, never one the task only reviewed.
 One going into another branch never reaches this one by itself, so its work stays with the change that carries it.
 A request stacked on another task's branch, the change's own included, goes where that task's own change goes, also once that one merged (`workEndsIn`).
@@ -1870,6 +1873,10 @@ A repair's approved version is read by the same owner (`otherVersionsUnder`; doc
 The change is then marked with that task and its branch, as one whose record names them is, and every rule below holds for it.
 A branch that holds the commit that landed that task was brought up to date with it and goes as a change of its own;
 where the merge's receipt names no such commit, the default branch's own history tells (`landedUnder`, below).
+One that also holds an earlier version of that task may bring back work the merged one dropped (`beyondMerged`),
+so it is marked all the same where no other task's version is there to wait behind:
+a branch without the merged version is left out as built on an earlier one,
+and one with it only when it brings such work back.
 The mark stays with that version of the change:
 a task that closes without merging while the change waits is a base that closed,
 while the work of one that had closed before counts as the change's own.

@@ -71,6 +71,8 @@ const STARTS = [
   "the approved version",
   "the approved version, brought up to date by a merge of the default branch",
   "an earlier pushed version",
+  "an earlier pushed version, with the approved version merged in",
+  "an earlier pushed version, brought up to date by a merge of the default branch",
   "a third task's version, built on the approved version",
 ] as const;
 type Start = (typeof STARTS)[number];
@@ -195,6 +197,11 @@ function project(landing?: string, untouched?: "untouched"): Project {
     "the approved version": [approved],
     "the approved version, brought up to date by a merge of the default branch": [approved, later],
     "an earlier pushed version": [first],
+    "an earlier pushed version, with the approved version merged in": [first, approved],
+    "an earlier pushed version, brought up to date by a merge of the default branch": [
+      first,
+      later,
+    ],
     "a third task's version, built on the approved version": [third],
   };
   const heads = Object.fromEntries(
@@ -222,12 +229,18 @@ const THIRD = "export: src/export.ts";
 const OWN = "panel: src/panel.ts";
 const nothing: Outcome = { batch: [], leftOut: [], waits: [] };
 
+/** The starts whose branch holds the earlier version and not the approved one. */
+const BEHIND: readonly Start[] = [
+  "an earlier pushed version",
+  "an earlier pushed version, brought up to date by a merge of the default branch",
+];
+
 /** What the rule says, worked out from what each branch holds and what became of the other task. */
 function expected({ first, approved }: Project, start: Start, state: State): Outcome {
+  const behind = BEHIND.includes(start);
   const becomes =
     // The reviewed pull request's approval covered the approved version alone.
-    start === "an earlier pushed version" &&
-    state === "approved as the outside pull request its task reviewed, out of the line"
+    behind && state === "approved as the outside pull request its task reviewed, out of the line"
       ? "part of the change"
       : BECOMES[state];
   const inLine = becomes === "ahead of it";
@@ -257,18 +270,16 @@ function expected({ first, approved }: Project, start: Start, state: State): Out
       };
     return { ...nothing, batch: [THIRD, OWN] };
   }
-  const held = start === "an earlier pushed version" ? first : approved;
+  // Where the branch holds both, the batch names the first it finds, in the order they were pushed.
+  const held = start.startsWith("an earlier pushed version") ? first : approved;
   // The batch that formed left it out for the version it sits on, until its crewmate rebuilds it.
-  if (
-    start === "an earlier pushed version" &&
-    state === "its approval ended once the batch had formed"
-  )
+  if (behind && state === "its approval ended once the batch had formed")
     return { ...nothing, leftOut: [`panel: ${LEFT_OUT_WORDS.behindBase(approved)}`] };
   if (waiting) return { ...nothing, waits: ["panel behind parser"] };
   if (itsOwn) return { ...nothing, batch: ["panel: src/panel.ts src/parser.ts"] };
   if (droppedSince) return { ...nothing, leftOut: [`panel: ${LEFT_OUT_WORDS.baseClosed(held)}`] };
   const ahead = inLine ? [OTHER] : [];
-  return start === "an earlier pushed version"
+  return behind
     ? { ...nothing, batch: ahead, leftOut: [`panel: ${LEFT_OUT_WORDS.behindBase(approved)}`] }
     : { ...nothing, batch: [...ahead, OWN] };
 }
@@ -428,6 +439,8 @@ async function outcome(
     "the approved version": approved,
     "the approved version, brought up to date by a merge of the default branch": approved,
     "an earlier pushed version": first,
+    "an earlier pushed version, with the approved version merged in": approved,
+    "an earlier pushed version, brought up to date by a merge of the default branch": first,
     "a third task's version, built on the approved version": third,
   };
   task(panel, slug(start), moved ? movedOnto(under[start], panel.head) : {});
@@ -561,71 +574,173 @@ describe("a change whose record names no base, moved onto another task's version
 /**
  * Intent: INF-18534's goal, "a change built on another change's earlier version goes into the batch
  * without what the newer version dropped, or is left out", for a change whose record names no base:
- * docs/forge.md holds it to every rule for one whose record does. The kinds of dropped work are
- * combine.droppedWork.bounded.test.ts's.
+ * docs/forge.md holds it to every rule for one whose record does. The other task wrote its newer
+ * version again from the default branch, so the two are on separate lines. The kinds of dropped work
+ * are combine.droppedWork.bounded.test.ts's.
  */
-it("leaves out a moved change that brings back what the other task's approved version dropped", async () => {
+it.each([
+  ["while that task is ahead of it in line", false],
+  ["once that task merged and the branch was brought up to date", true],
+])(
+  "leaves out a moved change that brings back what the other task's approved version dropped, %s",
+  async (_when, merged) => {
+    const lives = host();
+    run(lives.home, "config", `url.${lives.bare}.insteadOf`, "https://github.com/acme/meter.git");
+    const commit = (path: string, text: string) => {
+      write(lives.work, path, text);
+      run(lives.work, "add", "-A");
+      run(lives.work, "commit", "--quiet", "-m", `wip: write ${path}`);
+      return run(lives.work, "rev-parse", "HEAD");
+    };
+    const push = (branch: string) =>
+      run(lives.work, "push", "--quiet", "origin", `HEAD:refs/heads/${branch}`);
+    const start = run(lives.home, "rev-parse", "origin/main");
+    run(lives.work, "checkout", "--quiet", "--detach", start);
+    const approved = commit("src/parser.ts", APPROVED);
+    push(branchOf(PARSER));
+    run(lives.work, "checkout", "--quiet", "--detach", start);
+    const landed = merged ? commit("src/parser.ts", APPROVED) : undefined;
+    if (landed) push("main");
+    run(lives.work, "checkout", "--quiet", "--detach", start);
+    commit("src/parser.ts", FIRST);
+    const earlier = commit("src/zones.ts", "export const zones = ['UTC'];\n");
+    commit("src/panel.ts", "export const p = 1;\n");
+    for (const newer of [approved, ...(landed ? [landed] : [])])
+      run(lives.work, "merge", "--quiet", "--no-edit", "-X", "theirs", newer);
+    const head = run(lives.work, "rev-parse", "HEAD");
+    push(branchOf(LEGEND));
+    run(lives.home, "fetch", "--quiet", "origin");
+    const lines = run(lives.home, "merge-base", "--independent", approved, earlier).split("\n");
+    expect(lines.toSorted()).toEqual([approved, earlier].toSorted());
+
+    const at = home(
+      (forge) => {
+        const { unnamedBase: _none, ...standIn } = standInGit(forge);
+        return { ...standIn, combine };
+      },
+      { path: lives.home, startsAt: AT },
+    );
+    insertTask(at.tasks, { id: PARSER.id, repoId: REPO, branch: branchOf(PARSER) });
+    insertTask(at.tasks, { id: LEGEND.id, repoId: REPO, branch: branchOf(LEGEND) });
+    seedDelivery(at.tasks, PARSER.id, { headSha: earlier });
+    await at.batches().control(REPO, { control: "pause" });
+    const parser = { ...PARSER, head: approved };
+    const panel = { ...LEGEND, head };
+    seedDelivery(at.tasks, PARSER.id, {
+      headSha: approved,
+      mergeAuthorization: approvalOf(
+        parser,
+        landed ? { status: "consumed", receipt: { head: approved, sha: landed, at: 5 } } : {},
+      ),
+    });
+    seedDelivery(at.tasks, LEGEND.id, { headSha: head, mergeAuthorization: approvalOf(panel) });
+    if (landed) at.tasks.close(PARSER.id, { status: "done", reason: "merged", actor: "host" });
+    for (const [n, change] of [...(landed ? [] : [parser]), panel].entries())
+      await at.enqueue({
+        taskId: change.id,
+        branch: branchOf(change),
+        head: change.head,
+        title: change.title,
+        body: "",
+        at: n + 1,
+      });
+    await at.batches().control(REPO, { control: "resume" });
+    await at.pass();
+
+    expect(at.members() ?? []).toEqual(landed ? [] : [PARSER.id]);
+    expect(at.record().leftOut.map(({ taskId, reason }) => [taskId, reason])).toEqual([
+      [
+        LEGEND.id,
+        LEFT_OUT_WORDS.parentDropped({ version: earlier, files: ["src/zones.ts"] }, approved),
+      ],
+    ]);
+  },
+);
+
+/**
+ * Intent: the independent review's finding on INF-18663: one task's versions on separate lines, as
+ * when it wrote its change again from the default branch, are still one task to wait behind, while
+ * docs/forge.md leaves a branch unmarked where two tasks' versions are on separate lines.
+ */
+it("names the task whose versions hold the newest of each other task's under a moved change", async () => {
   const lives = host();
-  run(lives.home, "config", `url.${lives.bare}.insteadOf`, "https://github.com/acme/meter.git");
-  const commit = (path: string, text: string) => {
-    write(lives.work, path, text);
+  const at = home(standInGit, { path: lives.home, startsAt: AT });
+  const start = run(lives.home, "rev-parse", "origin/main");
+  let written = 0;
+  const commit = (...from: string[]) => {
+    run(lives.work, "checkout", "--quiet", "--detach", from[0] ?? start);
+    for (const other of from.slice(1)) run(lives.work, "merge", "--quiet", "--no-edit", other);
+    written += 1;
+    write(lives.work, `src/part${written}.ts`, "export {};\n");
     run(lives.work, "add", "-A");
-    run(lives.work, "commit", "--quiet", "-m", `wip: write ${path}`);
+    run(lives.work, "commit", "--quiet", "-m", `wip: write part ${written}`);
     return run(lives.work, "rev-parse", "HEAD");
   };
-  const push = (branch: string) =>
-    run(lives.work, "push", "--quiet", "origin", `HEAD:refs/heads/${branch}`);
-  const start = run(lives.home, "rev-parse", "origin/main");
-  run(lives.work, "checkout", "--quiet", "--detach", start);
-  const approved = commit("src/parser.ts", APPROVED);
-  push(branchOf(PARSER));
-  run(lives.work, "checkout", "--quiet", "--detach", start);
-  commit("src/parser.ts", APPROVED);
-  const earlier = commit("src/zones.ts", "export const zones = ['UTC'];\n");
-  commit("src/panel.ts", "export const p = 1;\n");
-  run(lives.work, "merge", "--quiet", "--no-edit", approved);
-  const head = run(lives.work, "rev-parse", "HEAD");
-  push(branchOf(LEGEND));
-  run(lives.home, "fetch", "--quiet", "origin");
-
-  const at = home(
-    (forge) => {
-      const { unnamedBase: _none, ...standIn } = standInGit(forge);
-      return { ...standIn, combine };
-    },
-    { path: lives.home, startsAt: AT },
-  );
-  insertTask(at.tasks, { id: PARSER.id, repoId: REPO, branch: branchOf(PARSER) });
+  const versions = (change: Change, ...heads: string[]) => {
+    insertTask(at.tasks, { id: change.id, repoId: REPO, branch: branchOf(change) });
+    for (const head of heads)
+      seedDelivery(at.tasks, change.id, {
+        headSha: head,
+        mergeAuthorization: approvalOf({ ...change, head }),
+      });
+  };
+  const [parser, parserAgain] = [commit(), commit()];
+  const [onParser, onParserAgain, alone] = [commit(parser), commit(parserAgain), commit()];
+  versions(PARSER, parser, parserAgain);
+  versions(EXPORT, onParser, onParserAgain, alone);
   insertTask(at.tasks, { id: LEGEND.id, repoId: REPO, branch: branchOf(LEGEND) });
-  seedDelivery(at.tasks, PARSER.id, { headSha: earlier });
-  await at.batches().control(REPO, { control: "pause" });
-  for (const [n, change] of [
-    { ...PARSER, head: approved },
-    { ...LEGEND, head },
-  ].entries()) {
-    seedDelivery(at.tasks, change.id, {
-      headSha: change.head,
-      mergeAuthorization: approvalOf(change),
-    });
-    await at.enqueue({
-      taskId: change.id,
-      branch: branchOf(change),
-      head: change.head,
-      title: change.title,
-      body: "",
-      at: n + 1,
-    });
-  }
-  await at.batches().control(REPO, { control: "resume" });
-  await at.pass();
+  const record = at.tasks.get(LEGEND.id);
+  if (!record) throw new Error("the change's task was seeded");
+  const under = async (...from: string[]) => {
+    const head = commit(...from);
+    run(lives.home, "fetch", "--quiet", lives.work, head);
+    return (await unnamedBase(at.tasks, record, lives.home, head, at.repos))?.after;
+  };
 
-  expect(at.members()).toEqual([PARSER.id]);
-  expect(at.record().leftOut.map(({ taskId, reason }) => [taskId, reason])).toEqual([
-    [
-      LEGEND.id,
-      LEFT_OUT_WORDS.parentDropped({ version: earlier, files: ["src/zones.ts"] }, approved),
-    ],
-  ]);
+  const open = {
+    "both versions of one task": await under(parser, parserAgain),
+    "a version on the other's newer one, beside the other's older": await under(
+      parser,
+      onParserAgain,
+    ),
+    "an older version on the other's, beside its newer one on none": await under(onParser, alone),
+    "a version on the other's older one, beside the other's newer": await under(
+      onParser,
+      parserAgain,
+    ),
+    "a version of each on none": await under(parserAgain, alone),
+  };
+  // The other task merges at its newer version, and each branch then takes in the default branch.
+  const landed = commit();
+  run(lives.work, "push", "--quiet", "origin", `${landed}:refs/heads/main`);
+  run(lives.home, "fetch", "--quiet", "origin");
+  seedDelivery(at.tasks, PARSER.id, {
+    mergeAuthorization: approvalOf(
+      { ...PARSER, head: parserAgain },
+      { status: "consumed", receipt: { head: parserAgain, sha: landed, at: 5 } },
+    ),
+  });
+  at.tasks.close(PARSER.id, { status: "done", reason: "merged", actor: "host" });
+
+  expect({
+    ...open,
+    "the merged version": await under(parserAgain, landed),
+    "the version before the merged one": await under(parser, landed),
+    "the version before the merged one, beside one of an open task": await under(
+      parser,
+      landed,
+      alone,
+    ),
+  }).toEqual({
+    "both versions of one task": PARSER.id,
+    "a version on the other's newer one, beside the other's older": EXPORT.id,
+    "an older version on the other's, beside its newer one on none": EXPORT.id,
+    "a version on the other's older one, beside the other's newer": undefined,
+    "a version of each on none": undefined,
+    "the merged version": undefined,
+    "the version before the merged one": PARSER.id,
+    "the version before the merged one, beside one of an open task": EXPORT.id,
+  });
 });
 
 /**

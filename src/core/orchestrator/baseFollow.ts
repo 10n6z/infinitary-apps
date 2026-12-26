@@ -279,11 +279,11 @@ export async function stackedOnVersions(
 /**
  * The other task a change in line sits on though its own record names none,
  * and that task's branch: what the line then goes by as it goes by a recorded
- * base (docs/forge.md, "Batches of your own"). It is the nearest version its
- * branch holds and the branch work goes into does not (`otherVersionsUnder`).
- * Undefined for a change whose record names its base, for none held, and for
- * two held on separate lines, since the line waits behind one task. Throws
- * where git cannot read the branch.
+ * base (docs/forge.md, "Batches of your own"). It is the task of the nearest
+ * versions its branch holds and the branch work goes into does not
+ * (`otherVersionsUnder`, `nearestTask`). Undefined for a change whose record
+ * names its base, for none held, and for two tasks' held on separate lines,
+ * since the line waits behind one task. Throws where git cannot read the branch.
  */
 export async function unnamedBase(
   tasks: TaskService,
@@ -307,6 +307,7 @@ export async function unnamedBase(
   ].map((version) => version.head);
   const workBranch = await reviewDiffBase(repoDir, undefined, project?.workingBranch);
   const held: TaskVersion[] = [];
+  const left: TaskVersion[] = [];
   for (const version of await otherVersionsUnder(
     tasks,
     { id, shape, repoId },
@@ -317,9 +318,44 @@ export async function unnamedBase(
     { movedOnto, batches },
   ))
     if (await lineFollows(tasks, version, repoDir, head, workBranch, movedOnto)) held.push(version);
-  const nearest = await nearestOf(repoDir, [...new Set(held.map((version) => version.head))]);
-  const on = held.find((version) => version.head === nearest);
+    else if (await beyondMerged(tasks, version, repoDir, head)) left.push(version);
+  // A task whose work is in already never keeps the change from waiting behind one whose is not.
+  const on = await nearestTask(repoDir, held.length ? held : left);
   return on ? { after: on.taskId, base: on.change.head.branch } : undefined;
+}
+
+/**
+ * Of the versions `held` under a head, the newest of the task whose versions
+ * there hold the newest of each other task's. One task's may lie on separate
+ * lines, as when it wrote its change again from the default branch, so any of
+ * them may hold another's. Undefined when no task's do.
+ */
+async function nearestTask(
+  repoDir: string,
+  held: readonly TaskVersion[],
+): Promise<TaskVersion | undefined> {
+  const pushed = ({ change, head }: TaskVersion) =>
+    change.versions.findIndex((version) => version.head === head);
+  const newest = held.filter(
+    (version) =>
+      !held.some(
+        (other) => other.change.id === version.change.id && pushed(other) > pushed(version),
+      ),
+  );
+  for (const on of newest) {
+    const its = held.filter(({ taskId }) => taskId === on.taskId);
+    let nearest = true;
+    for (const { taskId, head } of newest) {
+      if (taskId === on.taskId) continue;
+      const under = await Promise.all(its.map((version) => holds(repoDir, version.head, head)));
+      if (!under.includes(true)) {
+        nearest = false;
+        break;
+      }
+    }
+    if (nearest) return on;
+  }
+  return undefined;
 }
 
 /**
@@ -341,7 +377,8 @@ function repairBases(record: TaskRecord, head: string): string[] {
  * task to close, or it closed by a merge whose commit on `workBranch` `head`
  * does not hold, or it closed unmerged after a repair moved the change onto it,
  * which leaves the change out. A branch that holds that commit was brought up
- * to date with it, so its own difference is already the one from that branch.
+ * to date with it, so its own difference is already the one from that branch,
+ * but for what a version beyond the merged one left there (`beyondMerged`).
  * The receipt names the commit; where it names none, or one `head` does not
  * hold, that branch's own history says whether the work was on it by then.
  */
@@ -362,6 +399,23 @@ async function lineFollows(
   const landed = approval?.receipt?.sha;
   if (landed && (await holds(repoDir, head, landed))) return false;
   return !(await landedUnder(repoDir, head, merged, workBranch));
+}
+
+/**
+ * Whether `version` may hold work its task's merged version dropped, on a
+ * branch at `head` brought up to date with that merge: git keeps what only
+ * this one had, unless the branch holds the merged version and that holds it.
+ */
+async function beyondMerged(
+  tasks: TaskService,
+  version: TaskVersion,
+  repoDir: string,
+  head: string,
+): Promise<boolean> {
+  const task = tasks.get(version.taskId);
+  const merged = task && TaskGraph.mergedAt(task);
+  if (!merged) return false;
+  return !((await holds(repoDir, head, merged)) && (await holds(repoDir, merged, version.head)));
 }
 
 /**
