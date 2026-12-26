@@ -8,6 +8,7 @@ The home's place in the task's events (`state.json`) is saved there too, unsynce
   A restart loads every task placed on a computer as that computer is heard, and parsing their files on the main thread would hold it for up to a second.
   So a load reads `calls.jsonl` on a thread of its own (`AppendLogThread`), which hands back where each line sits without its answer.
   A conversation's open, its events and every callback wait for that read before they go on (`PlacedLedger.indexed`, `Placed.ledgerRead`).
+  A move can commit during the wait, so callbacks and events are judged again after it as at the door (`PlacedRequests.refusalOf`).
 - **In order.**
   Each file's lines are written in the order they were asked.
   While a begun mark waits for the disk, the task's callbacks asked after it and its events sent after it wait too, so each starts in the order it came (`PlacedLedger.begin`, `allBegun`).
@@ -17,6 +18,7 @@ The home's place in the task's events (`state.json`) is saved there too, unsynce
   one written between its last look at the file and its rename would be lost.
   The answers sit elsewhere in the file then, so the next callback has the log thread read it again,
   and callbacks and events that come during that read wait for it, so each still starts in the order it came (`PlacedLedger.indexed`).
+  Events need none of those answers, so they never start that read themselves (`PlacedLedger.indexUnderWay`).
 - **A place is written over the one before it.**
   One write, always of the same 64 bytes, covers the whole earlier place, so a stop leaves one or the other and never part of each.
   Making a new file and renaming it waits for a sync under way, as a write that makes a file longer does; writing over the file seldom does, so a crash seldom finds the older place.

@@ -370,6 +370,11 @@ export class PlacedLedger {
     return this.indexing;
   }
 
+  /** The end of the read under way (`indexed`), if any, whether or not it could be done; starts none. */
+  async indexUnderWay(): Promise<void> {
+    await this.indexing?.catch(() => undefined);
+  }
+
   private async index(): Promise<void> {
     for (;;) {
       const [log] = this.unread;

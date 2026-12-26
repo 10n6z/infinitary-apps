@@ -737,4 +737,122 @@ describe("loading a placed task", () => {
     expect(await lines).toEqual([answered]);
     expect(order).toEqual(["first", "second"]);
   });
+
+  /** The home's side of one task on `work-computer` in stay 1, which a check moves by changing `at`. */
+  function requestsOf(task: string) {
+    const paths = home();
+    const at = { deviceId: "work-computer", status: "active", stay: 1 };
+    const known = new Map<string, Placed>();
+    const exits: string[] = [];
+    const recounts: number[] = [];
+    const load = (name: string, deviceId: string) =>
+      loadPlaced(known, name, deviceId, paths, () => {}, at.stay);
+    const requests = new PlacedRequests(
+      {
+        tasks: { get: () => at, placement: { stayOf: () => ({ stay: at.stay }) } },
+      } as unknown as ConstructorParameters<typeof PlacedRequests>[0],
+      {
+        load,
+        host: () => undefined,
+        log: () => {},
+        nameOf: () => "Work computer",
+        numbersStays: () => true,
+        recount: async (_placed: Placed, first: number) => void recounts.push(first),
+        callbackReach: {
+          host: () => ({
+            jobExit: (_task: string, exit: { jobId: string }) => exits.push(exit.jobId),
+          }),
+        },
+      } as unknown as RequestsReach,
+    );
+    return { at, dir: crewmatePlacedDir(paths.paths, task), exits, load, recounts, requests };
+  }
+
+  const jobExit = (task: string) => ({
+    task,
+    stay: 1,
+    callId: "job-exit-1",
+    exit: { jobId: "job-1", command: "pnpm test", exitCode: 0, durationMs: 61_000, tail: "ok" },
+  });
+  const eventsFrom = (task: string, ...seqs: number[]) => ({
+    task,
+    stay: 1,
+    events: seqs.map((seq) => ({
+      seq,
+      at: READ_AT,
+      event: { type: "background_work_changed" as const },
+    })),
+  });
+
+  // Rule (docs/helper.md, "A task's stay"): what an ended stay asks is refused,
+  // and its events are dropped. A move can commit while the ask waits for the
+  // log thread, after the door let it in.
+  it.each([
+    { ends: "is on another computer", to: { deviceId: "other-computer", stay: 2 } },
+    { ends: "is back in a later stay", to: { stay: 3 } },
+    { ends: "is closed", to: { status: "done" } },
+  ])(
+    "wakes nothing for a job's exit let in before the read when the task $ends after it",
+    async ({ to }) => {
+      const { at, dir, exits, requests } = requestsOf("t-left");
+      await new PlacedLedger(dir).keep(answered);
+      const exit = requests.answer("work-computer", "inf:work:job-exit", jobExit("t-left"));
+      Object.assign(at, to);
+      await expect(exit).rejects.toThrow(
+        to.stay === 3
+          ? "Refused: this is stay 1 of task t-left, which ended; the task is in stay 3 now."
+          : to.stay === 2
+            ? "No task of this home runs on that computer."
+            : "That task is closed on",
+      );
+      expect(exits).toEqual([]);
+    },
+  );
+
+  it("hears a job's exit that waited for the read while its task stayed", async () => {
+    const { dir, exits, requests } = requestsOf("t-stayed");
+    await new PlacedLedger(dir).keep(answered);
+    await requests.answer("work-computer", "inf:work:job-exit", jobExit("t-stayed"));
+    expect(exits).toEqual(["job-1"]);
+  });
+
+  it("drops the events let in before the read when their stay ends during it, counting none", async () => {
+    const { at, dir, recounts, requests } = requestsOf("t-dropped");
+    await new PlacedLedger(dir).keep(answered);
+    const taken = requests.answer(
+      "work-computer",
+      "inf:work:events",
+      eventsFrom("t-dropped", 98_370, 98_371),
+    );
+    at.stay = 3;
+    await expect(taken).resolves.toEqual({ through: 98_371, kept: 98_371 });
+    expect(recounts).toEqual([]);
+  });
+
+  // Rule (docs/helper/kept-answers-off-the-main-thread.md, "A rewrite takes its
+  // turn"): events need no kept answer, and every task's reads share one thread.
+  it("has events that come after words were cleared start no read of the answers", async () => {
+    const { dir, load, requests } = requestsOf("t-events");
+    const words = fenced("The invoice is attached.", {
+      label: "google-data",
+      value: "6b1f0c9e2a4d7385",
+      at: READ_AT,
+    });
+    const before = new PlacedLedger(dir);
+    await before.keep(report("report-mail", 1, words));
+    before.keepPlace(4, 4);
+    const placed = load("t-events", "work-computer");
+    await placed.ledgerRead;
+    expect(await placed.ledger.rewriteCalls((file) => rewrite(file, GOOGLE_DUE, []))).toBe(1);
+    // An earlier check's spy still stands, its calls with it.
+    const outlines = vi.spyOn(AppendLog.prototype, "outlines").mockClear();
+
+    await expect(
+      requests.answer("work-computer", "inf:work:events", eventsFrom("t-events", 3, 4)),
+    ).resolves.toEqual({ through: 4, kept: 4 });
+    expect(outlines).not.toHaveBeenCalled();
+    // The next callback has it read again.
+    await placed.ledger.indexed();
+    expect(outlines).toHaveBeenCalledTimes(1);
+  });
 });
