@@ -371,6 +371,7 @@ export class SessionHostOpen {
         ...(spec.fenced ? { fenced: true as const } : {}),
         ...(spec.runsIn ? { runsIn: spec.runsIn } : {}),
         tools,
+        ...(split.commands.length > 0 ? { appCommands: split.commands } : {}),
         ...(hosted.providerSearch !== undefined ? { providerSearch: hosted.providerSearch } : {}),
         ...(commitName
           ? { shell: withCommitName(baseShell, commitName) }
