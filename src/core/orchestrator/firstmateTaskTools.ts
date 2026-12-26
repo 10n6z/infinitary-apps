@@ -179,6 +179,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
   };
   return {
     checkInto: intoChecker({ repos: host.options.repos, tasks }),
+    namedWords: () => host.asks.namedWords(),
     plan: ({ captainStop, waitsFor, ...input }) => {
       let record: TaskRecord;
       // A side-effect task's outside event is watched as a plan part's is: filed waiting with

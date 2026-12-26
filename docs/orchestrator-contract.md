@@ -30,6 +30,18 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   `spawn_crewmate` carries a structured intent (goal, verbatim user_words, typed constraints, delivery_note), with its work-shape facts in `shape` and its waits in `start_after`; the HOST renders the fixed brief template (`orchestrator/intentBrief.ts`) and the crewmate self-briefs on turn 1.
   Builder and reviewer briefs put the captain's verbatim words before the goal so their precedence over every elaboration below includes the goal.
   A check the project requires before a push holds the push, never the reviewer's code clearance: a code round names it owed and the read before the push confirms it at that exact head (`docs/delivery-rigor.md`, "The review").
+  One plain fix or change in a known project is one `spawn_crewmate` call,
+  which the core shows whole and which stands in for the plans and sequences guides;
+  `spawn_crewmate` is its command rather than `create_task` because a spawn is its own go,
+  while filed work waits for one (`docs/task-graph.md`,
+  "A queued task's go").
+  A call that leaves `user_words` out and names messages with `ask_id` carries those messages whole and unchanged (`filledWords`,
+  `src/core/pi/handOver.ts`),
+  on `create_task` too,
+  so the first mate never retypes them;
+  a step,
+  a review and a retry are never filled,
+  and empty `user_words` say the captain gave none.
   `user_words` holds only the captain's words for that task or the ask it is a step of: a step the first mate started on its own omits it, and its brief opens with the plain fact that the captain gave no words for it and its goal stands in (`NO_WORDS_FOR_THIS_TASK`), never with another task's words (INF-1939 friction 5).
   A brief with the captain's words also says when its task was filed, in the captain's time zone (`renderFiledAtLine`), since a resumed crewmate's wakes carry no times and a card resuming the captain's ask names when it was made.
   A program's parts carry no words either: each part's own goal is its ask.

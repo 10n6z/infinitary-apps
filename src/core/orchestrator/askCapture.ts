@@ -232,6 +232,20 @@ export class AskCapture {
   }
 
   /**
+   * The whole text of every message the running action named with `ask_id`,
+   * in the order it named them, or undefined when it named none with words.
+   * It is the text the first mate read, so a pasted file's preview and its
+   * pointer to the kept copy stay with it.
+   */
+  namedWords(): string | undefined {
+    const texts = this.namedAsks().flatMap((id) => {
+      const text = this.tasks.capture.getAsk(id)?.text;
+      return text?.trim() ? [text] : [];
+    });
+    return texts.length > 0 ? texts.join("\n\n") : undefined;
+  }
+
+  /**
    * The messages the running action's delivery is saved for: those it named;
    * none when it gives `ask_id` "" (INF-8248) or names an origin and no
    * message (INF-8162), since that work answers none of the captain's
