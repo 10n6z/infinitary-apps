@@ -222,11 +222,11 @@ describe.each([
     });
   });
 
-  it("leaves the folder as it was when the held branch's own name ends in index", async () => {
+  it("leaves the folder as it was when the held branch is itself named index", async () => {
     const { dir, land } = await project(mainMoved, 0);
-    await git(dir, ["branch", "--move", "main", "search-index"]);
+    await git(dir, ["branch", "--move", "main", "team/index"]);
     const before = await folderOf(dir);
-    write(dir, ".git/refs/heads/search-index.lock", "");
+    write(dir, ".git/refs/heads/team/index.lock", "");
 
     await expect(land()).rejects.toThrow("Another program is using git");
     expect(await folderOf(dir)).toEqual(before);
