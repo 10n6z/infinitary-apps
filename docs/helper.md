@@ -2625,7 +2625,7 @@ a `keep` that names a later Remove than the files kept for that task first takes
 it answers once those deletes end,
 and why the first that refused stayed (`src/shared/contract-changes/kept-files-refused.md`).
 A computer that does not list `kept-files-there` gets no `keep` and keeps nothing apart.
-A removal, or leaving a home that is gone, deletes `kept-files/` with the rest (above, "Removed"), since no home sends its order after that.
+A removal, or leaving a home that is gone, deletes `kept-files/` with the rest (above, "Removed"), since no home sends its order after that; a hand-over to a first mate living there moves it into that first mate's own (`docs/task-retention.md`, "Kept files a hand-over brings").
 
 ## Source on the executing computer
 
