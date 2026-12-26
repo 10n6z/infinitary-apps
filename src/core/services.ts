@@ -1194,6 +1194,7 @@ async function buildServices(
     ownKeyAt: (address) => devices.ownKeyPlacedIn(address),
     homeComputerName: homeName,
     host,
+    standIns,
     runbooks,
     paths,
     inbox,

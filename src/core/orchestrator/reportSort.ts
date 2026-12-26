@@ -440,8 +440,10 @@ export type ReportSortFacts = Witnesses & {
 export type ReportSortResult = {
   rule: ReportSortRule;
   verdict: ReportVerdict;
-  /** Wake the Firstmate now, with the report's own words. */
+  /** Wake the Firstmate with the report's own words. */
   wake: boolean;
+  /** Only the last rows answered: no fact asks anything of the first mate (`stopped` on the wake). */
+  nothingElse?: true;
   /** The record's summary: why this report was sorted the way it was. */
   reason: string;
 };
@@ -693,6 +695,7 @@ export function sortReport(facts: ReportSortFacts): ReportSortResult {
       rule: "stopped",
       verdict: "captain",
       wake: true,
+      nothingElse: true,
       reason: "the crewmate stopped with nothing running and nothing queued; nobody's turn.",
     };
   }
@@ -700,6 +703,7 @@ export function sortReport(facts: ReportSortFacts): ReportSortResult {
     rule: "cannot-tell",
     verdict: "captain",
     wake: true,
+    nothingElse: true,
     reason:
       "nothing the host sees holds its turn, though it cannot watch all of this backend's work.",
   };
