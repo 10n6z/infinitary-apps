@@ -1100,15 +1100,19 @@ export class CustomApiAccountOwner {
         context: stated.context || saved?.context || 0,
         output: stated.output || saved?.output || 0,
       };
-      const sameReasoning =
+      const retention = model.cacheRetention ?? customDefaultCacheRetention(input.protocol);
+      // A changed cache setting takes a fresh snapshot, so a line saved before
+      // `longCacheTtl` existed and switched to long asks for 12 hours; an
+      // unchanged one keeps the request it was checked with.
+      const keepSnapshot =
         saved &&
         saved.reasoningProfile === model.reasoningProfile &&
-        JSON.stringify(saved.statedReasoning) === JSON.stringify(model.statedReasoning);
+        JSON.stringify(saved.statedReasoning) === JSON.stringify(model.statedReasoning) &&
+        (saved.cacheRetention ?? customDefaultCacheRetention(input.protocol)) === retention;
       try {
-        const snapshot = sameReasoning
+        const snapshot = keepSnapshot
           ? live.stored.capabilities?.[model.id]
           : capabilitiesOf(input, model, catalog);
-        const retention = model.cacheRetention ?? customDefaultCacheRetention(input.protocol);
         if (!customCacheRetentions(input.protocol, snapshot).includes(retention))
           throw new CustomApiError("incompatible");
         if (snapshot) capabilities[model.id] = snapshot;

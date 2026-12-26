@@ -352,9 +352,22 @@ function restoreUnknownUsage(
   calculateCost({ ...model, cost: rates }, usage);
   // Pi prices every write at the listed cacheWrite rate, OpenAI's 30-minute
   // one (1.25 times input); OpenAI bills a 12-hour write at 2.5 times input.
+  // The rates are the line's own, never the zero-filled ones above: an unknown
+  // input price leaves 12-hour writes unknown, and an unknown cacheWrite price
+  // touches only the 30-minute share. Pi's tier rule picks the rates.
   const long = Math.min(longWrites, usage.cacheWrite);
   if (long > 0) {
-    usage.cost.cacheWrite += (long * (rates.input * 2.5 - rates.cacheWrite)) / 1_000_000;
+    const tokens = usage.input + usage.cacheRead + usage.cacheWrite;
+    let active: { input: number; cacheWrite: number } = model.cost;
+    let above = -1;
+    for (const tier of model.cost.tiers ?? [])
+      if (tokens > tier.inputTokensAbove && tier.inputTokensAbove > above) {
+        active = tier;
+        above = tier.inputTokensAbove;
+      }
+    const short = usage.cacheWrite - long;
+    usage.cost.cacheWrite =
+      ((short > 0 ? short * active.cacheWrite : 0) + long * active.input * 2.5) / 1_000_000;
     usage.cost.total =
       usage.cost.input + usage.cost.output + usage.cost.cacheRead + usage.cost.cacheWrite;
   }

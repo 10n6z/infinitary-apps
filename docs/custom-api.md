@@ -646,7 +646,7 @@ There Short sends none, and Long sends `{ "ttl": "12h" }` in place of Pi's `{ "t
 These models already cache for 30 minutes unasked, so Pi's value would make Long the same as Short.
 OpenAI bills a 12-hour cache write at 2.5 times the input price, and the listed `cacheWrite` price is the 30-minute one.
 So the writes a Responses reply counts in `input_tokens_details.cache_write_tokens_details.ttl_12h_tokens` are priced at 2.5 times the line's input price, and the rest at `cacheWrite`.
-The 12-hour lifetime comes from the capability snapshot (`longCacheTtl`), so a line checked before it was added keeps sending `{ "ttl": "30m" }` until it is checked again.
+The 12-hour lifetime comes from the capability snapshot (`longCacheTtl`), so a line saved before it was added keeps sending `{ "ttl": "30m" }` until it is saved again or its cache setting changes.
 The request policy removes Pi's `{ "mode": "explicit" }` at None, so a line saved at None keeps the server's automatic caching.
 A connection with no profile never has the mode on, so it sends nothing.
 It is not refused in a saved connection, so one saved with it before still loads.

@@ -352,7 +352,7 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
     expect(await send("openai-responses", "short")).not.toHaveProperty("prompt_cache_options");
   });
 
-  it("keeps a line checked before the 12-hour lifetime on Pi's 30 minutes", async () => {
+  it("keeps a line saved before the 12-hour lifetime on Pi's 30 minutes", async () => {
     const { longCacheTtl: _, ...checkedBefore } = customCapabilities(
       "openai-responses",
       explicitProfile ?? "",
@@ -372,26 +372,53 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
     expect(body.prompt_cache_options).toEqual({ ttl: "12h" });
   });
 
-  // Usage the gateway returned for one gpt-6.2-sol request at each lifetime;
-  // prices are the line's own per million tokens. OpenAI bills a 12-hour cache
-  // write at 2.5 times input, the 30-minute one at the listed cacheWrite.
+  // The gateway's usage for one gpt-6.2-sol request (3,867 input tokens, 3,864
+  // of them cache writes, 5 output), and the catalog's gpt-6.2-sol prices per
+  // million tokens, with its tier above 272,000 input tokens. OpenAI bills a
+  // 12-hour cache write at 2.5 times input, a 30-minute one at cacheWrite.
+  const sol = {
+    input: 2,
+    output: 10,
+    cacheRead: 0.1,
+    cacheWrite: 2.5,
+    tiers: [{ inputTokensAbove: 272_000, input: 4, output: 15, cacheRead: 0.2, cacheWrite: 5 }],
+  };
   it.each([
-    ["12h", { ttl_30m_tokens: 0, ttl_12h_tokens: 3864 }, 3864, 0.01932],
-    ["30m", { ttl_30m_tokens: 3864, ttl_12h_tokens: 0 }, 3864, 0.00966],
-  ] as const)("prices %s cache writes from the reply's split", async (_, split, written, cost) => {
+    ["12-hour writes", sol, 3867, 3864, 3864, 0.01932, 0.019376],
+    ["30-minute writes", sol, 3867, 3864, 0, 0.00966, 0.009716],
+    ["12-hour writes above the 272,000 tier", sol, 300_003, 300_000, 300_000, 3, 3.000087],
+    [
+      "12-hour writes with no cacheWrite price",
+      { ...sol, cacheWrite: Number.NaN },
+      3867,
+      3864,
+      3864,
+      0.01932,
+      0.019376,
+    ],
+    [
+      "12-hour writes with no input price",
+      { ...sol, input: Number.NaN },
+      3864,
+      3864,
+      3864,
+      Number.NaN,
+      Number.NaN,
+    ],
+  ] as const)("prices %s", async (_, cost, inputTokens, written, long, writeCost, totalCost) => {
     const usage = {
-      input_tokens: 3867,
+      input_tokens: inputTokens,
       input_tokens_details: {
         cached_tokens: 0,
         cache_write_tokens: written,
-        cache_write_tokens_details: split,
+        cache_write_tokens_details: { ttl_30m_tokens: written - long, ttl_12h_tokens: long },
       },
       output_tokens: 5,
       output_tokens_details: { reasoning_tokens: 0 },
-      total_tokens: 3872,
+      total_tokens: inputTokens + 5,
     };
-    const reply = customResponsesText(token, { input: 3867, output: 5 }).replace(
-      JSON.stringify({ input_tokens: 3867, output_tokens: 5 }),
+    const reply = customResponsesText(token, { input: 1, output: 1 }).replace(
+      JSON.stringify({ input_tokens: 1, output_tokens: 1 }),
       JSON.stringify(usage),
     );
     const transport: CustomApiTransport = {
@@ -404,20 +431,26 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
     const message = await generateCustomApi(transport, {
       protocol: "openai-responses",
       model: "r",
-      limits: { context: 32_768, output: 4_096 },
+      limits: { context: 400_000, output: 4_096 },
       storage: { kind: "no-store" },
       capabilities: customCapabilities("openai-responses", explicitProfile ?? ""),
       cacheRetention: "long",
       reasoning: "low",
       sessionId: "session-1",
-      cost: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+      cost,
       context: normalizeContext({
         systemPrompt: "Synthetic instructions.",
         messages: [{ role: "user", content: "Synthetic request.", timestamp: 0 }],
       }),
     });
     expect(message.usage.cacheWrite).toBe(written);
-    expect(message.usage.cost.cacheWrite).toBeCloseTo(cost, 10);
+    if (Number.isNaN(writeCost)) {
+      expect(message.usage.cost.cacheWrite).toBeNaN();
+      expect(message.usage.cost.total).toBeNaN();
+    } else {
+      expect(message.usage.cost.cacheWrite).toBeCloseTo(writeCost, 10);
+      expect(message.usage.cost.total).toBeCloseTo(totalCost, 10);
+    }
   });
 
   it.each([

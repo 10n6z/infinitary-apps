@@ -35,7 +35,7 @@ export type CustomCapabilities = {
    * The lifetime Long asks for on a Responses profile with explicit cache
    * mode, in place of Pi's 30 minutes, which OpenAI already gives without
    * asking. Absent on a snapshot saved before it, so a line keeps the request
-   * it was checked with until it is checked again.
+   * it was checked with until it is saved again.
    */
   longCacheTtl?: "12h";
 };
