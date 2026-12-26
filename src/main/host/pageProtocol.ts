@@ -278,8 +278,10 @@ export type ProtocolState = {
   frames: PageFrames;
   /** A sharp still being taken (`./pageStill.ts`), which a resize and a crewmate's picture wait for. */
   still?: Promise<void>;
-  /** The crewmate's last picture, which a still waits for. */
-  captured: Promise<unknown>;
+  /** The page's size as the last still began. */
+  stillOf?: HostBrowserViewport;
+  /** The crewmate's picture being taken, which a still waits for. */
+  captured?: Promise<unknown>;
   /** A picture's stream (`streamPicture`): every frame goes to it, none to the watcher. */
   picture?: (png: Buffer) => void;
 };
@@ -346,7 +348,6 @@ export function protocolState(
       beforeWrite: new Set(),
     },
     inputs: Promise.resolve(),
-    captured: Promise.resolve(),
     frames: new PageFrames(
       page.sendTo,
       (sessionId) => prepareDocument(page, state, sessionId),
@@ -498,7 +499,7 @@ export function protocolMessage(
     }
     const metadata = params.metadata as { deviceWidth?: number; deviceHeight?: number };
     // A still draws the page larger for a moment, and the stream may catch it.
-    if (stillFrame(state.size, metadata)) return true;
+    if (stillFrame(state, metadata)) return true;
     state.watcher?.({
       data: String(params.data ?? ""),
       width: Math.round(metadata?.deviceWidth ?? state.size.width),

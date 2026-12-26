@@ -803,8 +803,8 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     },
     ...commands,
     capture: (options) =>
-      withinCapture((signal) =>
-        besideStill(state, () =>
+      besideStill(state, () =>
+        withinCapture((signal) =>
           input.pictureFromStream
             ? streamCapture(send, state, commands.box, options, signal)
             : commands.capture(options),
@@ -850,7 +850,8 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       };
     },
     resize: async (next) => {
-      await stillDone(state);
+      const still = stillDone(state);
+      if (still) await still;
       if (closed) return;
       if (next.width === state.size.width && next.height === state.size.height) return;
       // Chrome's own bars take part of its window, so the page is sized, never the window.

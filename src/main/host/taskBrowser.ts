@@ -908,8 +908,8 @@ async function drivePage(
       return commands.drag(source, destination);
     },
     capture: (options) =>
-      withinCapture((signal) =>
-        besideStill(state, () =>
+      besideStill(state, () =>
+        withinCapture((signal) =>
           PICTURES_FROM_STREAM
             ? streamCapture(send, state, commands.box, options, signal)
             : commands.capture(options),
@@ -929,7 +929,8 @@ async function drivePage(
       };
     },
     resize: async (next) => {
-      await stillDone(state);
+      const still = stillDone(state);
+      if (still) await still;
       if (closed || contents.isDestroyed()) return;
       if (next.width === state.size.width && next.height === state.size.height) return;
       state.size = { width: next.width, height: next.height };

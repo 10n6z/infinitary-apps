@@ -1,4 +1,3 @@
-import type { HostBrowserViewport } from "@core/host";
 import type { ProtocolState } from "./pageProtocol";
 import type { ProtocolSend } from "./wheelScroll";
 
@@ -18,35 +17,48 @@ const STILL_SCALE = 2;
 /** How long a resize or a crewmate's picture waits for a still, which takes well under this unless the page is stopped. */
 const STILL_WAIT_MS = 1_000;
 
-/** Whether a frame of the page's stream caught a still being drawn: it is that much larger than the page. */
+/** Whether a frame of the page's stream caught the last still being drawn: it is that much larger than the page was. */
 export function stillFrame(
-  size: HostBrowserViewport,
+  state: Pick<ProtocolState, "size" | "stillOf">,
   frame: { deviceWidth?: number; deviceHeight?: number } | undefined,
 ): boolean {
+  const { size, stillOf } = state;
+  if (!stillOf || (frame?.deviceWidth === size.width && frame.deviceHeight === size.height))
+    return false;
   return (
-    frame?.deviceWidth === size.width * STILL_SCALE &&
-    frame.deviceHeight === size.height * STILL_SCALE
+    frame?.deviceWidth === stillOf.width * STILL_SCALE &&
+    frame.deviceHeight === stillOf.height * STILL_SCALE
   );
 }
 
-/** Once no still runs, or soon: a page stopped on a dialog may never finish one. */
-export async function stillDone(state: ProtocolState): Promise<void> {
-  if (!state.still) return;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    state.still,
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, STILL_WAIT_MS);
-    }),
-  ]);
-  clearTimeout(timer);
+/**
+ * Waits until no still runs, but not long: a page stopped on a dialog may
+ * never finish one. Nothing to wait for when none runs, so a caller goes on
+ * at once and no still slips in before it.
+ */
+export function stillDone(state: ProtocolState): Promise<void> | undefined {
+  const { still } = state;
+  if (!still) return undefined;
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, STILL_WAIT_MS);
+    void still.then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
-/** Takes a crewmate's picture, never beside a still. */
+/** Takes a crewmate's picture, never beside a still; `take` always ends, answered or not. */
 export async function besideStill<T>(state: ProtocolState, take: () => Promise<T>): Promise<T> {
-  await stillDone(state);
+  const waiting = stillDone(state);
+  if (waiting) await waiting;
   const taking = take();
-  state.captured = taking.catch(() => undefined);
+  const captured = taking
+    .catch(() => undefined)
+    .then(() => {
+      if (state.captured === captured) state.captured = undefined;
+    });
+  state.captured = captured;
   return taking;
 }
 
@@ -56,13 +68,15 @@ export async function takeStill(
   state: ProtocolState,
   after: { layOut: () => Promise<unknown>; restream: () => Promise<unknown> },
 ): Promise<string | undefined> {
-  await state.captured;
+  // Nothing is awaited when no picture runs, so whatever is asked for next finds this still.
+  while (state.captured) await state.captured;
   if (state.still) return undefined;
   let done = (): void => undefined;
   state.still = new Promise((resolve) => {
     done = resolve;
   });
   const size = state.size;
+  state.stillOf = size;
   try {
     const { cssVisualViewport: view } = await send<{
       cssVisualViewport: { pageX: number; pageY: number };
@@ -80,8 +94,11 @@ export async function takeStill(
     });
     return state.size === size ? data : undefined;
   } finally {
-    // A resize that stopped waiting for this one was undone as it ended.
-    if (state.size !== size) await after.layOut().catch(() => undefined);
+    // One that stopped waiting for this still ran beside it. A resize was
+    // undone as the still ended; a picture may leave the page at the still's scale.
+    const beside = state.captured;
+    if (beside) await beside;
+    if (beside || state.size !== size) await after.layOut().catch(() => undefined);
     state.still = undefined;
     done();
     // What the page drew as the still began may have reached the stream at the

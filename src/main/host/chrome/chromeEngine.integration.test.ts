@@ -206,6 +206,9 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
       }
       const [picture] = await Promise.all([page.capture({ fullPage: false }), page.still()]);
       expect(picture).toMatchObject({ width: 1280, height: 800 });
+      await until(() => last === resting || undefined);
+      // No still reached the stream at its own size, and the stream goes on after one beside a crewmate's picture.
+      expect([...streamed].sort()).toEqual(["1280x800", "390x640"]);
       // A change drawn as a still begins reaches the stream too, whose last picture is the page now.
       const painted = (color: string) =>
         reading?.evaluate(`void (document.body.style.background = "${color}")`);
