@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { basename, join } from "node:path";
 import {
   createRecognizerHandler,
@@ -88,7 +89,11 @@ const handle = createRecognizerHandler(async () => {
   env.customCache = {
     match: async (key: string) => {
       const file = join(modelsDir, WHISPER_MODEL_ID, "onnx", basename(key));
-      return file.endsWith(".onnx") && existsSync(file) ? file : undefined;
+      if (!file.endsWith(".onnx")) return undefined;
+      return access(file).then(
+        () => file,
+        () => undefined,
+      );
     },
     put: async () => {},
   };
