@@ -523,7 +523,7 @@ export class TaskTurns {
               }),
             }
           : {}),
-        ...(timed ? { gate: null } : {}),
+        ...(gate !== null ? { gate: null } : {}),
         updatedAt: this.writer.now(),
       });
       return true;
