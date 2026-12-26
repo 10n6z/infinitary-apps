@@ -228,7 +228,7 @@ describe.each([
     const before = await folderOf(dir);
     write(dir, ".git/refs/heads/search-index.lock", "");
 
-    await expect(land()).rejects.toThrow("search-index.lock");
+    await expect(land()).rejects.toThrow("Another program is using git");
     expect(await folderOf(dir)).toEqual(before);
   });
 
