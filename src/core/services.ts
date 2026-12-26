@@ -563,6 +563,7 @@ async function buildServices(
     standIns,
     policy,
     localYes: yesAtHome.localYes,
+    computer: homeDevices.computer,
     emit,
   });
   const {
