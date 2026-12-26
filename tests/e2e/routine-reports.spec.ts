@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { REQUESTED_RESPONSE_OPENING } from "../../src/core/orchestrator/reportWakes";
 import { FIRSTMATE_PERSONA } from "../../src/core/pi/piResources";
 import { DecisionStore } from "../../src/core/storage/decisionStore";
 import { FIRSTMATE_RECIPIENT } from "../../src/core/storage/inboxStore";
@@ -23,9 +24,10 @@ import {
  * Outside request #1748, end to end through the real app at the limits it
  * ships: while the first mate is busy a routine report starts no turn and
  * goes with the next one, with the third waiting, two minutes after the last
- * turn ended, or at once after a restart; an ask never waits behind it. The
- * models are the stand-in (`scenarios/routineReports.ts`); the tools, the
- * sort, the inbox, the lane and the restart are the app's own.
+ * turn ended, or at once after a restart; an ask and an answer the first mate
+ * asked for never wait behind it. The models are the stand-in
+ * (`scenarios/routineReports.ts`); the tools, the sort, the inbox, the lane
+ * and the restart are the app's own.
  */
 
 const SECOND = 1_000;
@@ -80,6 +82,24 @@ const saying = (words: string) => (segment: string) => segment.includes(`": ${wo
 const turnsWith = (words: string) =>
   requests.filter((request) => request.starts && request.segments.some(saying(words)));
 
+/** The turns that opened with the saved answer `words` to a question of the first mate's. */
+const answered = (words: string) =>
+  requests.filter(
+    (request) =>
+      request.starts &&
+      request.segments.some(
+        (segment) =>
+          segment.startsWith(REQUESTED_RESPONSE_OPENING) &&
+          segment.includes(`\nResponse: ${words}`),
+      ),
+  );
+
+/** When the app saved that answer, if it has. */
+const answeredAt = (words: string) =>
+  readSavedData(userDataDir, (db) =>
+    db.prepare("SELECT at FROM crew_responses WHERE text = ?").pluck().get(words),
+  ) as number | undefined;
+
 /** When the sort sent that report to the first mate, if it has. */
 const arrived = (words: string): number | undefined =>
   readSavedData(
@@ -101,7 +121,7 @@ async function heldPastTheWindow(words: string): Promise<void> {
 }
 
 test("routine reports ride with the first mate's next turn, and never past their limit", async () => {
-  test.setTimeout(8 * 60_000);
+  test.setTimeout(9 * 60_000);
   const record: Record<string, unknown> = {};
   try {
     for (const title of CREW_TITLES) await send(`${SPAWN_PROMPT_MARKER} ${title}`);
@@ -113,11 +133,16 @@ test("routine reports ride with the first mate's next turn, and never past their
       const { tasks } = await window.infinitary.tasks.board();
       return titles.map((title) => tasks.find((task) => task.title === title)?.id ?? "");
     }, CREW_TITLES);
-    const order = (crew: number, afterMs: number, says: string, asks?: true): Order => ({
+    const order = (
+      crew: number,
+      afterMs: number,
+      says: string,
+      kind: Order["kind"] = "plain",
+    ): Order => ({
       task: ids[crew] ?? "",
       afterMs,
       says,
-      ...(asks ? { asks } : {}),
+      kind,
     });
 
     // Rides along: no turn of its own, then the captain's next message carries it whole.
@@ -150,13 +175,30 @@ test("routine reports ride with the first mate's next turn, and never past their
     // An ask behind a waiting report goes at once and takes it along.
     const behind = "The east charts wait for a frame.";
     const ask = "The south charts have two scales.";
-    await send(passOn([order(2, SECOND, behind), order(1, 10 * SECOND, ask, true)]));
+    await send(passOn([order(2, SECOND, behind), order(1, 10 * SECOND, ask, "asks")]));
     await heldPastTheWindow(behind);
     await expect.poll(() => turnsWith(ask).length, { timeout: 60_000 }).toBe(1);
     const askTurn = turnsWith(ask)[0];
     expect(askTurn?.segments.some(saying(behind))).toBe(true);
     expect((askTurn?.at ?? 0) - (arrived(ask) ?? 0)).toBeLessThan(15 * SECOND);
     record.askWithHeld = { arrived: arrived(ask), turn: askTurn };
+
+    // So does an answer the first mate asked for. It asks in a crew report's
+    // turn: an answer a captain's message waits on is served alone.
+    const beside = "The north charts are rolled up.";
+    const answer = "The south charts use one scale.";
+    const question = passOn([order(0, SECOND, beside), order(1, 12 * SECOND, answer, "answers")]);
+    await send(passOn([order(2, SECOND, question, "asks")]));
+    await heldPastTheWindow(beside);
+    await expect.poll(() => answered(answer).length, { timeout: 60_000 }).toBe(1);
+    const answerTurn = answered(answer)[0];
+    expect(answerTurn?.segments.some(saying(beside))).toBe(true);
+    expect((answerTurn?.at ?? 0) - (answeredAt(answer) ?? 0)).toBeLessThan(15 * SECOND);
+    expect(arrived(answer)).toBeUndefined();
+    record.answerWithHeld = { arrived: answeredAt(answer), turn: answerTurn };
+
+    // Its crewmate's own report comes when that turn ends, and the next message takes it.
+    await expect.poll(() => arrived(answer), { timeout: 60_000 }).toBeDefined();
 
     // Nothing else happens: two minutes after the last turn ended, it goes by itself.
     const alone = "The north charts need a new box.";
@@ -183,8 +225,9 @@ test("routine reports ride with the first mate's next turn, and never past their
 
     // None is left, and none came twice.
     await expect.poll(waitingRows, { timeout: 30_000 }).toBe(0);
-    for (const words of [ride, first, second, third, behind, ask, alone, across])
+    for (const words of [ride, first, second, third, behind, ask, beside, answer, alone, across])
       expect(turnsWith(words), words).toHaveLength(1);
+    expect(answered(answer)).toHaveLength(1);
   } finally {
     const evidence = test.info().outputPath("evidence");
     mkdirSync(evidence, { recursive: true });

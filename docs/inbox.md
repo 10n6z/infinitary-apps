@@ -375,6 +375,9 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   The five-minute limit starts no turn over a running one: a report that passes it then goes as that turn ends.
 - **A card click keeps its turn alone.**
   A closing choice on a card is its own captain turn, so no report borrows its authority; the reports it left go by their own times.
+  So is an answer a captain's message still waits on (`docs/task-capture.md`, "Waiting for an answer"): it goes at once and alone.
+- **A close takes its waiting report with it.**
+  Closing a task deletes the rows still waiting for it (`InboxStore.purgeTask`), as it always has, so a report whose task closes before its turn is never read.
 - **At once means at once.**
   Each row is due on its own and the earliest wins (`laneDue`), so a waiting report never moves another row's time.
   The lane reads every pending row, and a turn takes at most twenty: when more wait, both sorts have a share (`turnRows`), so neither keeps the other out.

@@ -19,6 +19,9 @@ import type { WakeFacts } from "./wakes";
  * - a report that goes at once never waits for a routine one;
  * - a routine report alone starts no turn before its time.
  *
+ * One exception, which these orders leave out: closing a task deletes its
+ * waiting report unread, as it deletes every row about it.
+ *
  * Bounded checks over the real lane and the real inbox on SQLite. The turn
  * itself, which the agent runs, and the clock are the test's own.
  */

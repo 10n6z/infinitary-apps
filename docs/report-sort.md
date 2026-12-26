@@ -874,7 +874,22 @@ Its ledger rows live in `decisions`; Observe does not open the retired session, 
 Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 
 - The whose-turn rule (S7c, captain call C7 A "heuristics only", 2026-09-20; `docs/report-sort.md` is the one home; `src/core/orchestrator/reportSort.ts` + `CrewTurns.sortReport` and `CrewWatch.reconcileIdle`).
-  A crewmate's report is sorted in CODE from typed state at its call site, never by reading its prose: (0) the captain wrote the newest message in one of the task's card threads - the crewmate's turn, above the card branch because the captain has spoken since that card went up - no wake; (1) an open DECISION card for the task is the captain's turn - a note never holds it, since `cardWord` derives the word from the actions alone - no wake; (2) filings this turn wake; (3) a running job, rows pending on the task's lane or a `pendingSettle` is the crewmate's turn - no wake; (4) none of those and the host can see ALL of this backend's work: nobody's turn, wake NOW with the report's own words; (5) it cannot: wake now too (INF-11), the rule's name keeping that the host could not tell.
+  A crewmate's report is sorted in CODE from typed state at its call site,
+  never by reading its prose:
+  (0) the captain wrote the newest message in one of the task's card threads - the crewmate's turn,
+  above the card branch because the captain has spoken since that card went up - no wake;
+  (1) an open DECISION card for the task is the captain's turn - a note never holds it,
+  since `cardWord` derives the word from the actions alone - no wake;
+  (2) filings this turn wake;
+  (3) a running job,
+  rows pending on the task's lane or a `pendingSettle` is the crewmate's turn - no wake;
+  (4) none of those and the host can see ALL of this backend's work:
+  nobody's turn,
+  wake with the report's own words,
+  which may wait for the next turn while the first mate is busy ("When a wake may wait" above);
+  (5) it cannot:
+  wake the same way (INF-11),
+  the rule's name keeping that the host could not tell.
   Observability is DECLARED, not guessed - `ControlProfile.backgroundWork` is `host` for Pi (its crewmate's bash is the host's own tool, so a job is in the registry and its exit is a lane row) and `client` for Claude, as it is for a task whose transport is gone.
   The stall check it once armed was replaced by the idle ladder (2026-09-26, "The idle ladder" above): one reconciler over every idle record, on a durable clock.
   Every sort is one `supervision_outcomes` row through the `recordSort` seam with `model = "rule:<id>"` where the retired model's name sat - verdicts stay `routine | captain`, so C3, C2, G1 and the replay scorer keep reading one ledger - and the wake rides the store's transaction.

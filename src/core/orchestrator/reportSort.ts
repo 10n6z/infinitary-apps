@@ -98,12 +98,13 @@ import type { CarefulReviewOwed, UnstartedReview } from "./carefulReview";
  *  4b. A declared internal step has reported its answer, with no witness
  *     holding its turn: the FIRSTMATE's turn. Wake on any backend so it
  *     can start the next step; the report is the step's deliverable.
- *  5. The crewmate is provably stopped: NOBODY's turn. Wake now, with the
- *     report's own words. This is the stuck, blocked, and
+ *  5. The crewmate is provably stopped: NOBODY's turn. Wake, with the
+ *     report's own words; one that asks nothing of a busy first mate rides
+ *     with its next turn (`./routineWakes`). This is the stuck, blocked, and
  *     finished-with-no-card case - the one the captain named.
  *  6. The host cannot tell, because the backend runs its own background
- *     work (Claude, or any crewmate on a computer that runs work): wake now
- *     too (INF-11). Its own count of that work, when it gives one, is
+ *     work (Claude, or any crewmate on a computer that runs work): wake
+ *     as at step 5 (INF-11). Its own count of that work, when it gives one, is
  *     already the job witness at step 3, so what is left is a crewmate that
  *     stopped as far as the host can see - and the one way a report that
  *     needs the captain or the Firstmate is never filed routine is that

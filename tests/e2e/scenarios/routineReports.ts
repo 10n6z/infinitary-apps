@@ -5,7 +5,8 @@ import { calledTool, sinceLastUser } from "../providerRequest";
  * Crewmates that report when the journey says, so it places each report
  * against the first mate's turns (outside request #1748). The captain's words
  * carry the steers of one first mate turn as JSON, and each steer says how
- * long its crewmate takes, whether it asks for the first mate, and its report.
+ * long its crewmate takes, what kind of report it makes, and the report. A
+ * report may hold such words too, so the first mate steers in that turn.
  */
 export const CREW_TITLES = [
   "Sort the north charts",
@@ -16,17 +17,31 @@ export const SETUP_REPORT = "The charts are open and nothing is sorted yet.";
 
 const PASS_ON = "Pass these on, one steer each: ";
 
-export type Order = { task: string; afterMs: number; asks?: true; says: string };
+/** What a report is: plain, one that asks for the first mate, or the answer to its steer. */
+const KINDS = {
+  plain: "Report plainly",
+  asks: "Ask the first mate",
+  answers: "Answer the first mate",
+} as const;
+const ORDER = new RegExp(`(${Object.values(KINDS).join("|")}) after (\\d+) ms: ([^\\n]+)`);
 
-/** The captain's message that has the first mate steer each crewmate in one turn. */
+/**
+ * An answer's crewmate works on this long. Its turn's end sends an ordinary
+ * report too, and as the third one waiting that would hide an answer made to wait.
+ */
+export const WORKS_ON_AFTER_ANSWER = 25_000;
+
+export type Order = { task: string; afterMs: number; kind: keyof typeof KINDS; says: string };
+
+/** Words that have the first mate steer each crewmate in the turn that reads them. */
 export const passOn = (orders: readonly Order[]): string =>
   PASS_ON +
   JSON.stringify(
-    orders.map(({ task, afterMs, asks, says }) => ({
+    orders.map(({ task, afterMs, kind, says }) => ({
       task_id: task,
-      message: `${asks ? "Ask the first mate" : "Report plainly"} after ${afterMs} ms: ${says}`,
+      message: `${KINDS[kind]} after ${afterMs} ms: ${says}`,
       // A steer that expects an answer sends a wake of its own, at once, when none comes.
-      response_mode: "guidance-only",
+      ...(kind === "answers" ? {} : { response_mode: "guidance-only" }),
     })),
   );
 
@@ -35,27 +50,41 @@ export const routineReportsScenario: Scenario = () => (request) => {
   if (!wantsStream) return undefined;
   const turn = sinceLastUser(body);
   if (isFirstmate) {
-    const orders = turn.user.split(PASS_ON)[1];
-    if (!orders) return undefined;
+    const at = turn.user.indexOf(PASS_ON);
+    if (at < 0) return undefined;
+    const orders = turn.user.slice(at + PASS_ON.length);
     if (turn.results.length > 0) return { text: "Passed on." };
-    const steers = JSON.parse(orders.slice(0, orders.lastIndexOf("]") + 1)) as {
+    const steers = JSON.parse(orders.slice(0, orders.lastIndexOf("}]") + 2)) as {
       task_id: string;
       message: string;
-      response_mode: "guidance-only";
+      response_mode?: "guidance-only";
     }[];
     return { calls: steers.map((args) => ({ name: "steer_crewmate", args })) };
   }
   if (!CREW_TITLES.some((title) => body.includes(title))) return undefined;
-  if (turn.results.length > 0) return { text: "Reported." };
-  const order = /(Ask the first mate|Report plainly) after (\d+) ms: ([^\n]+)/.exec(turn.user);
+  const order = ORDER.exec(turn.user);
+  if (turn.results.length > 0)
+    return order?.[1] === KINDS.answers
+      ? { text: "Reported.", afterMs: WORKS_ON_AFTER_ANSWER }
+      : { text: "Reported." };
   if (order) {
     const text = order[3] ?? "";
-    const asks = order[1] === "Ask the first mate";
+    const request = /Response requested: ([\w-]+)\./.exec(turn.user)?.[1];
     return {
       calls: [
         {
           name: "report",
-          args: asks ? { text, needs_firstmate: "Choose the next chart." } : { text },
+          args: {
+            text,
+            ...(order[1] === KINDS.asks ? { needs_firstmate: "Choose the next chart." } : {}),
+            ...(order[1] === KINDS.answers
+              ? {
+                  responses: [
+                    { request_id: request, response_id: `answer-${request}`, status: "answered" },
+                  ],
+                }
+              : {}),
+          },
         },
       ],
       afterMs: Number(order[2]),
