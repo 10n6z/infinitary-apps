@@ -109,7 +109,10 @@ export class FirstmateLane {
   private coalesceTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly coalesceMs: number;
   private readonly reportHold: ReportHold | null;
-  /** When this process last ended a turn; undefined before its first and after a refused one, so nothing waits then. */
+  /**
+   * When this process last ended a turn; undefined before its first and
+   * after a refused one, so nothing waits then.
+   */
   private lastTurnEnd: number | undefined;
   /** Rows older than this process waited through a restart and go at once. */
   private readonly startedAt: number;

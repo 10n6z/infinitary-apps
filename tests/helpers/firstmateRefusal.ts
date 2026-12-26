@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import { FIRSTMATE_FAILURE_CARD_ID } from "../../src/core/orchestrator/hostCards";
+import type { ReportHold } from "../../src/core/orchestrator/routineWakes";
 import {
   FIRSTMATE_RECIPIENT,
   InboxStore,
@@ -33,7 +34,9 @@ export const notServed = (model: Model) =>
  * the test refuses or fails. A caller calls `fakeClockEachTest()`; with `db`
  * it is that app, restarted.
  */
-export function refusedInstall(options: { available?: Model[]; db?: HarnessDatabase } = {}) {
+export function refusedInstall(
+  options: { available?: Model[]; db?: HarnessDatabase; reportHold?: ReportHold } = {},
+) {
   const sessions: FakeSession[] = [];
   const f = setup({
     availableModels: () => options.available ?? [SOL, TERRA],
@@ -45,6 +48,7 @@ export function refusedInstall(options: { available?: Model[]; db?: HarnessDatab
       return opened;
     },
     ...(options.db ? { db: options.db } : {}),
+    ...(options.reportHold ? { reportHold: options.reportHold } : {}),
   });
   const rows = () => new InboxStore(f.db).allFor(FIRSTMATE_RECIPIENT);
   const last = () => {
