@@ -486,7 +486,7 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:settings:share": [
     "not-a-setting",
     "The captain's Share on a panel's or runbook's row starts the task the first mate starts itself when asked to share one (the Share runbook)",
-    ],
+  ],
   "inf:settings:added-panels:remove": [
     "destructive",
     "Deletes an added panel's files and saved data on the captain's Remove in Settings → Panels; the first mate removes one through personalize",
