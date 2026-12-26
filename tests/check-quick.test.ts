@@ -81,7 +81,7 @@ describe("check:quick's steps", () => {
         const actual = groups
           .flat()
           .map(({ args }) => args[0])
-          .filter((path) => observed.has(path))
+          .filter((path) => path !== undefined && observed.has(path))
           .sort();
         const expected = [
           ...always,
