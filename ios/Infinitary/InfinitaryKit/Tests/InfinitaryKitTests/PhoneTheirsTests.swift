@@ -46,7 +46,8 @@ struct PhoneTheirsTests {
             var theirs: [String: Any] = ["handle": "octo-crew", "host": "github.com", "request": "pull"]
             if let story { theirs["story"] = story }
             return try PhoneCard(json([
-                "id": "merge-footer-fix", "title": "Merge the footer fix", "body": body, "offerId": "offer-1", "theirs": theirs,
+                "id": "merge-footer-fix", "author": "crewmate", "title": "Merge the footer fix", "body": body,
+                "actions": [[String: Any]](), "offerId": "offer-1", "theirs": theirs,
             ] as [String: Any])).faceID
         }
         let plain = try face("<p>The crew's story.</p>", story: nil)
