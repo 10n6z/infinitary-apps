@@ -25,6 +25,8 @@ export const passOn = (orders: readonly Order[]): string =>
     orders.map(({ task, afterMs, asks, says }) => ({
       task_id: task,
       message: `${asks ? "Ask the first mate" : "Report plainly"} after ${afterMs} ms: ${says}`,
+      // A steer that expects an answer sends a wake of its own, at once, when none comes.
+      response_mode: "guidance-only",
     })),
   );
 
@@ -39,6 +41,7 @@ export const routineReportsScenario: Scenario = () => (request) => {
     const steers = JSON.parse(orders.slice(0, orders.lastIndexOf("]") + 1)) as {
       task_id: string;
       message: string;
+      response_mode: string;
     }[];
     return { calls: steers.map((args) => ({ name: "steer_crewmate", args })) };
   }

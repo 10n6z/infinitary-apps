@@ -105,7 +105,9 @@ test("routine reports ride with the first mate's next turn, and never past their
   const record: Record<string, unknown> = {};
   try {
     for (const title of CREW_TITLES) await send(`${SPAWN_PROMPT_MARKER} ${title}`);
-    await expect.poll(() => turnsWith(SETUP_REPORT).length, { timeout: 60_000 }).toBeGreaterThan(0);
+    const setupsTaken = () =>
+      turnsWith(SETUP_REPORT).flatMap((turn) => turn.segments.filter(saying(SETUP_REPORT))).length;
+    await expect.poll(setupsTaken, { timeout: 60_000 }).toBe(CREW_TITLES.length);
     await expect.poll(waitingRows, { timeout: 60_000 }).toBe(0);
     const ids = await launched.page.evaluate(async (titles) => {
       const { tasks } = await window.infinitary.tasks.board();
