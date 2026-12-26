@@ -392,7 +392,6 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
 - **Busy.**
   A turn of any kind ended in the last two minutes (`REPORT_HOLD.afterTurnMs`).
   A first mate that has been quiet longer is woken by any report as soon as the three-second window closes.
-  A turn its provider refused does not count, so the reports it kept go as soon as the captain presses Move ("The first mate stuck on a refused model" above).
 - **What may wait** (`mayWait`).
   A report on a task that other started work waits on,
   a report made while the task's review stands at findings,

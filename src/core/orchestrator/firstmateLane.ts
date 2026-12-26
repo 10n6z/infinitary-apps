@@ -109,10 +109,7 @@ export class FirstmateLane {
   private coalesceTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly coalesceMs: number;
   private readonly reportHold: ReportHold | null;
-  /**
-   * When this process last ended a turn; undefined before its first and
-   * after a refused one, so nothing waits then.
-   */
+  /** When this process last ended a turn; undefined before its first, so nothing waits then. */
   private lastTurnEnd: number | undefined;
   /** Rows older than this process waited through a restart and go at once. */
   private readonly startedAt: number;
@@ -128,13 +125,9 @@ export class FirstmateLane {
     this.startedAt = host.now();
   }
 
-  /**
-   * A turn of any kind ended: routine reports wait from here (`./routineWakes`).
-   * Not from a turn the provider refused: Move gives the kept rows their
-   * failures back (`endOutage`), so a kept report would wait out the press.
-   */
-  turnEnded(refused = false): void {
-    this.lastTurnEnd = refused ? undefined : this.host.now();
+  /** A turn of any kind ended: routine reports wait from here (`./routineWakes`). */
+  turnEnded(): void {
+    this.lastTurnEnd = this.host.now();
   }
 
   /**

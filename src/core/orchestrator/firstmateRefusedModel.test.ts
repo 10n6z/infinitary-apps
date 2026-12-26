@@ -21,7 +21,6 @@ import {
 } from "../../../tests/helpers/firstmateRefusal";
 import { FIRSTMATE_RECIPIENT, STUCK_REFUSAL_LIMIT } from "../storage/inboxStore";
 import { FIRSTMATE_FAILURE_CARD_ID } from "./hostCards";
-import { REPORT_HOLD } from "./routineWakes";
 
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
@@ -81,34 +80,6 @@ describe("the first mate on a model its account refuses", () => {
     expect(t.card()).toBeUndefined();
     await t.answer("Two tasks are open.");
     expect(t.rows()).toEqual([]);
-  });
-
-  it("serves a kept routine report on the other model as soon as the captain presses Move", async () => {
-    const t = refusedInstall({ reportHold: REPORT_HOLD });
-    t.agent.notifyOp(
-      {
-        facts: {
-          kind: "report",
-          task: { id: "aa11", title: "Fix the meter" },
-          crewmate: "crewmate 1",
-          excerpt: "Stopped with the draft saved.",
-          filed: [],
-          cards: [],
-          stopped: true,
-        },
-      },
-      "crewmate-report",
-      "aa11",
-    );
-    await tick();
-    await t.refuseUntilStuck(SOL);
-
-    t.press("move-flagship");
-    await tick();
-
-    expect(t.last().modelRef()).toEqual(TERRA);
-    expect(t.last().prompts).toHaveLength(1);
-    expect(t.last().prompts[0]).toContain("Stopped with the draft saved.");
   });
 
   it("never offers a model the account refused, and points to Settings when none is left", async () => {
