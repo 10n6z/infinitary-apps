@@ -127,6 +127,9 @@ Appuyez ensuite sur **Obtenir le certificat**.
 Le certificat de Tailscale inscrit le nom de cet ordinateur dans des journaux publics de certificats, que tout le monde peut lire.
 Tant que Tailscale intégré est activé, le second lien utilise son propre nom, qui commence par `infinitary-`.
 
+Sur un téléphone, ou dans toute fenêtre de navigateur de moins de 960 pixels de large, vous retrouvez les écrans d’Infinitary sur iPhone : **Accueil**, **Tâches**, **Activité** et **Panneaux**, avec Réglages en haut.
+Balayez une carte pour voir la suivante.
+
 Un navigateur n’a ni dictée, ni raccourci qui affiche les cartes par-dessus les autres apps, ni mises à jour propres.
 
 Un navigateur peut vous avertir des nouvelles cartes et des réponses à vos messages, même quand sa page est fermée.

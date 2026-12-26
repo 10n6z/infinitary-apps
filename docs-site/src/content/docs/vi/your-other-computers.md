@@ -127,6 +127,9 @@ Sau đó nhấn **Lấy chứng chỉ**.
 Chứng chỉ của Tailscale đưa tên máy tính đó vào nhật ký chứng chỉ công khai, mà ai cũng đọc được.
 Khi Tailscale tích hợp đang bật, liên kết thứ hai dùng tên riêng của nó, bắt đầu bằng `infinitary-`.
 
+Trên điện thoại, hoặc trong bất kỳ cửa sổ trình duyệt nào hẹp hơn 960 pixel, bạn thấy các màn hình của Infinitary trên iPhone: **Trang chủ**, **Tác vụ**, **Hoạt động** và **Bảng**, với Cài đặt ở trên cùng.
+Vuốt một thẻ để xem thẻ tiếp theo.
+
 Trình duyệt không có đọc chính tả, phím hiện thẻ phía trên ứng dụng khác hay bản cập nhật riêng.
 
 Trình duyệt có thể thông báo cho bạn về thẻ mới và câu trả lời cho phản hồi của bạn, ngay cả khi trang của nó đã đóng.

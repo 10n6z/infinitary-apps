@@ -127,6 +127,9 @@ Luego presiona **Obtener el certificado**.
 El certificado de Tailscale pone el nombre de esa computadora en registros públicos de certificados, que cualquiera puede leer.
 Mientras Tailscale integrado está activado, el segundo enlace usa su propio nombre, que empieza por `infinitary-`.
 
+En un teléfono, o en cualquier ventana de navegador de menos de 960 píxeles de ancho, ves las pantallas de Infinitary en el iPhone: **Inicio**, **Tareas**, **Actividad** y **Paneles**, con Configuración arriba.
+Desliza una tarjeta para ver la siguiente.
+
 Un navegador no tiene dictado, tecla que muestre tarjetas sobre otras apps ni actualizaciones propias.
 
 Un navegador puede avisarte de tarjetas nuevas y de respuestas a tus mensajes, incluso con su página cerrada.

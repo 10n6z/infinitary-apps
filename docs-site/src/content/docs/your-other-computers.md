@@ -127,6 +127,9 @@ Then press **Get the certificate**.
 Tailscale's certificate puts that computer's name in public certificate logs, which anyone can read.
 While built-in Tailscale is on, the second link uses its own name, which starts with `infinitary-`.
 
+On a phone, or in any browser window narrower than 960 pixels, you get the screens of Infinitary on iPhone: **Home**, **Tasks**, **Activity** and **Panels**, with Settings at the top.
+Swipe a card to see the next one.
+
 A browser has no dictation, card overlay key or updates of its own.
 
 A browser can notify you of new cards, and of answers to your replies, even while its page is closed.
