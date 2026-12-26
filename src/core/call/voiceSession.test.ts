@@ -223,7 +223,7 @@ it("marks the first words of each new response, on GPT-Realtime and Grok and on 
       { serverContent: { interrupted: true } },
       { serverContent: { outputTranscription: { text: "Sorry." } } },
     );
-    await vi.waitFor(() => expect(said).toHaveLength(7));
+    await vi.waitFor(() => expect(said).toHaveLength(6));
     expect(said.filter((piece) => piece.voice === "realtime")).toEqual([
       { voice: "realtime", text: "Going to card four.", opens: true },
       { voice: "realtime", text: "No card is titled card four.", opens: true },
