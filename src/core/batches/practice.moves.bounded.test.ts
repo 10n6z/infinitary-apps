@@ -45,6 +45,7 @@ vi.mock("./combine", async (importOriginal) => {
     fetchDefault: waited("fetchDefault", actual.fetchDefault),
     readable: waited("readable", actual.readable),
     versionsClash: waited("versionsClash", actual.versionsClash),
+    versionsClashEach: waited("versionsClashEach", actual.versionsClashEach),
     deleteRef: waited("deleteRef", actual.deleteRef),
     // Asked by the version alone: each practice publishes under a name of its own.
     pushRef: (input: Parameters<typeof actual.pushRef>[0]) =>
