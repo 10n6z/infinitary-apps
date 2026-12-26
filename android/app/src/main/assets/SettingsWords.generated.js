@@ -29263,7 +29263,7 @@ ${events}` : prompt;
   });
   const KEPT_FILES_LENGTHS = ["week", "30-days", "90-days", "year", "forever"];
   const keptFilesLengthSchema = _enum(KEPT_FILES_LENGTHS);
-  strictObject({
+  const keptFilesViewSchema = strictObject({
     length: keptFilesLengthSchema,
     bytes: number().int().nonnegative(),
     tasks: number().int().nonnegative(),
@@ -29275,6 +29275,7 @@ ${events}` : prompt;
       forever: number().int().nonnegative()
     })
   });
+  keptFilesViewSchema.extend({ refused: string().optional() });
   object({
     key: string().min(1).max(200),
     title: string().max(1e3),

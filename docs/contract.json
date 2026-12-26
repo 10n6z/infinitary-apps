@@ -93995,6 +93995,9 @@
               "year",
               "forever"
             ]
+          },
+          "refused": {
+            "type": "string"
           }
         },
         "required": [

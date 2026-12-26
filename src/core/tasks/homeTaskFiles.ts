@@ -1,10 +1,12 @@
 import { dirname, join } from "node:path";
 import { type DeviceView, deviceRunsWork } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
+import { failureLine } from "@shared/i18n/saidError";
 import {
   KEPT_FILES_LENGTHS,
   type KeptFilesComputers,
   type KeptFilesLength,
+  type KeptFilesSaved,
   type KeptFilesView,
 } from "@shared/keptFiles";
 import type { WorkOrderResponse } from "@shared/work";
@@ -34,9 +36,9 @@ export type KeptFilesControl = {
   view(): KeptFilesView;
   /**
    * Saves the length, then runs every pass, so a shorter time deletes what it
-   * ends at once; throws what refused once the rest is gone, the length saved.
+   * ends at once; the answer says what refused once the rest is gone.
    */
-  setLength(length: KeptFilesLength): Promise<KeptFilesView>;
+  setLength(length: KeptFilesLength): Promise<KeptFilesSaved>;
   /**
    * Deletes every kept file for good, here and on each computer in reach that
    * runs work now, and on the others at their next pass (Remove, and a purge);
@@ -245,14 +247,20 @@ export function startHomeTaskFiles(
     for (const length of KEPT_FILES_LENGTHS) goes[length] += here.goes[length];
     return { ...here, goes };
   };
-  // This computer's refusal leads; another's says which computer it is on.
-  const sayRefused = (here: readonly unknown[], there: readonly KeptFilesRefusal[]): void => {
-    if (here.length > 0) throw here[0];
-    const [refused] = there;
-    if (!refused) return;
-    const computer =
-      devices.list().find((device) => device.id === refused.deviceId)?.name ?? refused.deviceId;
-    throw new Error(m.settingsGeneralKeptFilesRefusedOn({ computer, reason: refused.reason }));
+  // The first refusal in the person's words, naming its computer; this one's leads.
+  const refusedWords = (
+    here: readonly unknown[],
+    there: readonly KeptFilesRefusal[],
+  ): string | undefined => {
+    const names = new Map(devices.list().map((device) => [device.id, device.name]));
+    const [refused] = [
+      ...here.map((caught) => ({ computer: homeName(), reason: failureLine(caught).text })),
+      ...there.map(({ deviceId, reason }) => ({
+        computer: names.get(deviceId) ?? deviceId,
+        reason,
+      })),
+    ];
+    return refused && m.settingsGeneralKeptFilesRefusedOn(refused);
   };
   return {
     view,
@@ -264,16 +272,18 @@ export function startHomeTaskFiles(
         closedTaskFiles.sweep(),
         taskTempFiles.sweep(),
       ]);
-      sayRefused(here, there);
-      return view();
+      const refused = refusedWords(here, there);
+      return { ...view(), ...(refused === undefined ? {} : { refused }) };
     },
     removeAll: async () => {
       const here = await kept.removeAll().then(
         () => [],
-        (refused: unknown) => [refused],
+        (refused: NodeJS.ErrnoException) => [refused],
       );
       // Whatever refused here, each other computer hears the Remove now.
-      sayRefused(here, await elsewhere.sweep());
+      const refused = refusedWords(here, await elsewhere.sweep());
+      if (refused !== undefined)
+        throw Object.assign(new Error(refused, { cause: here[0] }), { code: here[0]?.code });
       return view();
     },
     folder: () => kept.folder(),

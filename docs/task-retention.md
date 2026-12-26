@@ -316,8 +316,13 @@ Remove is that order with the Remove's time, so it deletes each task's kept fold
 A task's folder that refuses removal leaves the rest of it and the other tasks' to go (`removePastRefusals`), and stays listed for the next pass.
 Remove,
 and a shorter time that ends some kept files,
-wait for their deletes in the trash and answer the first refusal once every other computer in reach has had the order too;
+wait for their deletes in the trash,
+and once every other computer in reach has had the order too say the first refusal in one sentence that names its computer (`refusedWords` in `src/core/tasks/homeTaskFiles.ts`);
 the hourly pass logs it.
+Remove fails with that sentence.
+A shorter time is saved whatever its deletes did,
+so it answers the new view with the sentence beside it (`refused`),
+and leaves its line and operation like any applied change (`docs/orchestrator-contract.md`).
 A task closed again keeps its earlier kept files under its newest close.
 
 The Settings row shows what is kept now, by computer once another computer keeps any, Open folder in the first mate's own window, and Remove, which deletes every kept file on every computer after one question.
@@ -342,7 +347,7 @@ The computer answers what it keeps and what went,
 once its deletes end,
 and why the first that refused stayed (`refused`,
 `src/shared/contract-changes/kept-files-refused.md`),
-which Remove and a shorter time say with that computer's name;
+which Remove and a shorter time say in the same sentence;
 the home notes each removal on the task's timeline (`keptRemoved`) and keeps each computer's last answer for the Settings row,
 which then names each computer with its size and tasks.
 It saves those answers in the settings table (`kept-files-there`), so after a restart a computer not yet heard from still counts in the row and in what a shorter choice says goes before it asks.

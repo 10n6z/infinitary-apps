@@ -444,22 +444,36 @@ describe("a closed task's working files kept longer", () => {
   );
 
   // INF-18986: "one that still cannot be deleted is said where the person asked for the delete",
-  // on another computer's kept files too, whose refusal only that computer's log held.
-  it.each(["Remove", "a shorter time"])(
-    "name the computer whose files %s could not delete, once the rest there is gone",
-    async (asked) => {
+  // on another computer's kept files too, whose refusal only that computer's log held. A shorter
+  // time is saved whatever its deletes did, so it answers its view; a Remove did not finish, so it fails.
+  it.each(
+    ["Studio", "Mini"].flatMap((computer) =>
+      ["Remove", "a shorter time"].map((asked) => ({ computer, asked })),
+    ),
+  )(
+    "name $computer when $asked could not delete a file there, once the rest is gone",
+    async ({ computer, asked }) => {
+      const home = setup("forever");
       const there = scratchDir("infinitary-kept-there-");
-      onTestFinished(() => void removeAll(there));
-      onTestFinished(() => takeBack(there));
       const mini = new PlacedTasks(there);
-      for (const [task, key] of [
-        ["a1b2c3d4", "HUL-1"],
-        ["e5f6a7b8", "HUL-2"],
-      ] as const) {
-        const { root } = mini.folders(task);
-        mkdirSync(join(root, "evidence"), { recursive: true });
-        writeFileSync(join(root, "evidence", "after.png"), "x".repeat(3000));
-        await mini.kept.keepLeftovers(task, root, ["evidence"], {
+      const [store, dir] =
+        computer === "Mini"
+          ? [mini.kept, there]
+          : [
+              new KeptFilesStore(
+                home.paths.keptFilesDir,
+                home.paths.worktreeTrashDir,
+                removeUnlocking,
+              ),
+              home.paths.userData,
+            ];
+      onTestFinished(() => void removeAll(dir));
+      onTestFinished(() => takeBack(dir));
+      for (const key of ["HUL-1", "HUL-2"]) {
+        const folder = join(scratchDir("infinitary-kept-from-"), key);
+        mkdirSync(join(folder, "evidence"), { recursive: true });
+        writeFileSync(join(folder, "evidence", "after.png"), "x".repeat(3000));
+        await store.keepLeftovers(`task-${key}`, folder, ["evidence"], {
           key,
           title: "Rivet the hull",
           closedAt: 1,
@@ -467,19 +481,28 @@ describe("a closed task's working files kept longer", () => {
           at: 1,
         });
       }
-      giveToAnother(join(there, "kept-files", "HUL-1", "evidence"));
-      chmodSync(join(there, "kept-files", "HUL-2", "evidence"), 0o555);
-      const { control, settings } = settingsRow(setup("forever"), (args) => mini.kept.answer(args));
+      giveToAnother(join(dir, "kept-files", "HUL-1", "evidence"));
+      chmodSync(join(dir, "kept-files", "HUL-2", "evidence"), 0o555);
+      const { control, settings } = settingsRow(home, (args) => mini.kept.answer(args));
+      home.pass(8 * DAY);
 
-      await expect(
-        asked === "Remove" ? control.removeAll() : control.setLength("week"),
-      ).rejects.toThrow(/^Mini could not delete some of the files: .*HUL-1.*after\.png/);
+      const said =
+        asked === "Remove"
+          ? await control.removeAll().then(
+              () => undefined,
+              (caught: Error) => caught.message,
+            )
+          : (await control.setLength("week")).refused;
 
+      expect(said).toMatch(
+        new RegExp(`^${computer} could not delete some of the files: .*HUL-1.*after\\.png`),
+      );
       expect(settings.getKeptFilesLength()).toBe(asked === "Remove" ? "forever" : "week");
-      expect(mini.kept.list()).toEqual([]);
-      const left = readdirSync(join(there, "worktree-trash"), { recursive: true }) as string[];
+      expect(store.list()).toEqual([]);
+      const left = readdirSync(join(dir, "worktree-trash"), { recursive: true }) as string[];
       expect(left.filter((name) => name.endsWith(".png"))).toHaveLength(1);
-      expect(control.view().tasks).toBe(0);
+      expect(control.view()).toMatchObject({ tasks: 0 });
+      expect(control.view()).not.toHaveProperty("refused");
     },
   );
 

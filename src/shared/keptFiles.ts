@@ -50,6 +50,13 @@ export const keptFilesViewSchema = z.strictObject({
 export type KeptFilesView = z.infer<typeof keptFilesViewSchema>;
 
 /**
+ * The answer to a chosen length, which is saved whatever its deletes did:
+ * `refused` says in the person's words what a shorter one could not delete.
+ */
+export const keptFilesSavedSchema = keptFilesViewSchema.extend({ refused: z.string().optional() });
+export type KeptFilesSaved = z.infer<typeof keptFilesSavedSchema>;
+
+/**
  * A closed task's files to keep apart instead of deleting them on the
  * computer that runs it (docs/task-retention.md, "On a computer that runs
  * work"; `kept-files-there.md`): sent with `inf:session:clean-temp` at the
