@@ -483,7 +483,7 @@ describe("a folder a run cannot simply remove", () => {
     const shut = join(project, ".git", "infinitary-merge-411ecb3a", "ignored");
     mkdirSync(join(shut, "folder-to-file"), { recursive: true });
     writeFileSync(join(shut, "keys.env"), "");
-    symlinkSync(outside, join(project, "outside"));
+    symlinkSync(outside, join(shut, "outside"));
     chmodSync(shut, 0o555);
     try {
       const runs = await Promise.all([startFixture(shared), startFixture(shared)]);
