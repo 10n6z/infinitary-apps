@@ -209,7 +209,7 @@ describe("following the part under it", () => {
         headRepo: "contributor/meter",
         base: "main",
         branch: "new-badge",
-        method: "merge",
+        method: "squash",
         title: "feat: open the next new card",
       },
     });
