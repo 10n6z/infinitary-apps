@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import * as m from "@shared/i18n/messages.generated";
 import { KeyedTurns } from "../keyedTurns";
@@ -28,6 +29,9 @@ export class LocalMergeConflict extends Error {
 /** The branch moved, by a program outside the app, while its merge ran. */
 class BranchMoved extends Error {}
 
+/** The folder check refused while another program held the index, whose half-written files it may have read. */
+class FolderBusy extends Error {}
+
 /** The folder still holds part of a merge, so running the land again would only refuse it for that. */
 class FolderNotPutBack extends Error {}
 
@@ -52,7 +56,8 @@ export async function landInTurn<T>(
 ): Promise<T> {
   return landTurns.run(await gitFolderOf(repoDir), () =>
     pastHeldLocks(land, waitMs).catch((caught: unknown) => {
-      if (!heldElsewhere(caught)) throw caught;
+      // Past the wait, a busy folder's changes are as likely the person's own, so its words stand.
+      if (!heldElsewhere(caught) || caught instanceof FolderBusy) throw caught;
       throw new Error(
         // i18n-exempt: the first mate's settle result; Activity uses the catalog.
         `Another program is using git in ${repoDir}, so nothing was merged. Merge again once it is done. ${gitFailure(caught)}`,
@@ -61,13 +66,17 @@ export async function landInTurn<T>(
   );
 }
 
-/** Runs `run` again while git finds a lock held, and throws its last failure past `waitMs`. */
+/**
+ * Runs `run` again while git finds a lock held, and throws its last failure
+ * `waitMs` after the first, so a slow merge gets its second try too.
+ */
 async function pastHeldLocks<T>(run: () => Promise<T>, waitMs = HELD_LOCK_WAIT_MS): Promise<T> {
-  const until = performance.now() + waitMs;
+  let until: number | undefined;
   for (;;) {
     try {
       return await run();
     } catch (caught) {
+      until ??= performance.now() + waitMs;
       if (!heldElsewhere(caught) || performance.now() >= until) throw caught;
       await delay(HELD_LOCK_LOOK_MS);
     }
@@ -79,8 +88,28 @@ function heldElsewhere(caught: unknown): boolean {
   if (caught instanceof FolderNotPutBack) return false;
   return (
     caught instanceof BranchMoved ||
+    caught instanceof FolderBusy ||
     /Unable to create '.+\.lock': File exists|cannot lock ref '.+': is at \S+ but expected/.test(
       String(caught),
+    )
+  );
+}
+
+/**
+ * Whether git refused before it wrote a file: it takes the index's lock and
+ * checks every path first. Every error must say so, since a project's filter
+ * can print the same words partway through.
+ */
+function refusedBeforeWriting(caught: unknown): boolean {
+  const errors = String((caught as { stderr?: unknown }).stderr ?? "")
+    .split("\n")
+    .filter((line) => /^(error|fatal):/.test(line));
+  return (
+    errors.length > 0 &&
+    errors.every((line) =>
+      /Unable to create '.+index\.lock': File exists|(unable to|could not) write index|: stash failed$|would be overwritten by merge/i.test(
+        line,
+      ),
     )
   );
 }
@@ -147,7 +176,8 @@ type MergeInput = {
  * Lands `head` on the branch the folder has checked out: a fast-forward when
  * `target` is its merge base, a merge commit otherwise. The folder must hold
  * nothing the merge could lose (`requireFolderTakesMerge`), and a merge that
- * fails after it wrote files leaves the folder as it was (`MergeUndo`).
+ * fails after it wrote files leaves the folder as it was, or says that it
+ * could not be put back (`MergeUndo`).
  * `check` runs before each write.
  */
 export async function landInFolder(
@@ -156,9 +186,16 @@ export async function landInFolder(
   const { repoDir, into, target, head, base, check } = input;
   const forward = base === target;
   const tree = forward ? head : await checkLocalMergeTree(repoDir, into, target, head);
-  await requireFolderTakesMerge(repoDir, base, head);
+  const heldBefore = await indexHeld(repoDir);
+  try {
+    await requireFolderTakesMerge(repoDir, base, head);
+  } catch (caught) {
+    if (heldBefore || (await indexHeld(repoDir)))
+      throw new FolderBusy(caught instanceof Error ? caught.message : String(caught));
+    throw caught;
+  }
   check();
-  const undo = await MergeUndo.before(repoDir, target, head);
+  const undo = await MergeUndo.before(repoDir, target, head, tree);
   try {
     if (!forward) check();
     // The commits this merge names as landed, and what an undo goes back to, both start at `target`.
@@ -176,7 +213,7 @@ export async function landInFolder(
       { env: GIT_SAYS_ENGLISH },
     );
   } catch (caught) {
-    throw await undoneMerge(input, undo, tree, caught);
+    throw await undoneMerge(input, undo, caught);
   }
   const sha = forward ? head : await git(repoDir, ["rev-parse", "HEAD"]);
   await undo.done();
@@ -184,22 +221,17 @@ export async function landInFolder(
 }
 
 /** Puts the folder back after `caught` ended its merge, and answers what to refuse with. */
-async function undoneMerge(
-  input: MergeInput,
-  undo: MergeUndo,
-  tree: string | undefined,
-  caught: unknown,
-): Promise<unknown> {
+async function undoneMerge(input: MergeInput, undo: MergeUndo, caught: unknown): Promise<unknown> {
   const { repoDir, branch, into, target, head } = input;
+  // What stands in the folder after such a refusal is another program's, even where it matches the merge.
+  const untouched = refusedBeforeWriting(caught) && !(await undo.merging());
   // Older Git cannot preflight, so its conflicts are read here, and undoing
   // the merge removes the unmerged entries that tell one from another failure.
-  const files = await paths(repoDir, ["diff", "--name-only", "--diff-filter=U", "-z"]).catch(
-    () => [],
-  );
+  const files = untouched ? [] : await unmergedPaths(repoDir).catch(() => []);
   const moved = (await git(repoDir, ["rev-parse", "HEAD"])) !== target;
   const said = caught instanceof Error ? caught.message : String(caught);
   try {
-    await pastHeldLocks(() => undo.run(tree));
+    if (!untouched) await pastHeldLocks(() => undo.run(files.length > 0));
   } catch (left) {
     return new FolderNotPutBack(
       // i18n-exempt: the first mate's settle result; Activity uses the catalog.
@@ -351,6 +383,15 @@ export async function requireFolderTakesMerge(
   const more = Math.max(0, inTheWay.length - 5);
   throw new Error(
     `The repository has uncommitted changes: the merge would overwrite untracked ${named}${more ? ` and ${more} more` : ""}; move or commit them first.`,
+  );
+}
+
+const unmergedPaths = (repoDir: string) =>
+  paths(repoDir, ["diff", "--name-only", "--diff-filter=U", "-z"]);
+
+async function indexHeld(repoDir: string): Promise<boolean> {
+  return existsSync(
+    await git(repoDir, ["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]),
   );
 }
 

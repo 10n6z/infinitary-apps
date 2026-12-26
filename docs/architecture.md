@@ -218,6 +218,11 @@ never as a conflict.
 A merge that fails after it wrote files puts back what it wrote and nothing else:
 a file edited meanwhile stays,
 and an ignored file the merge replaced comes back (`MergeUndo` in `src/core/workspace/mergeUndo.ts`).
+A merge git refused before it wrote anything undoes nothing.
+Two things can stop the folder being put back:
+another program that takes a git lock during the undo and keeps it,
+and a git older than 2.38, which cannot say what a merge commit was writing.
+The refusal then says the folder was not put back and where copies of the replaced ignored files are.
 A direct-pr finish on GitHub goes in with `merge-pr` (`GitHubForge.putIn`), which calls GitHub's merge endpoint (`PUT /repos/{owner}/{repo}/pulls/{n}/merge`, squash); a plain host pushes the checked head to that same branch instead (`PlainGitForge.putIn`).
 The session factory is the seam a session placed on another computer opens through, without rearchitecting (decision D-11, §9).
 

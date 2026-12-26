@@ -1198,7 +1198,7 @@ export class WorkspaceService {
    * never a forge API. With that branch checked out the merge runs in the
    * folder (`landInFolder`); on any other branch the folder is never
    * touched (`landBesideFolder`). A refusal gives the concrete reason and
-   * leaves the project exactly as found. Lands of one repository take turns,
+   * leaves the project as found, or says the folder could not be put back. Lands of one repository take turns,
    * so every read here, `beforeDispatch` included, runs once this one's turn
    * comes (`landInTurn`).
    */

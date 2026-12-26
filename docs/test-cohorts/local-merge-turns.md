@@ -7,4 +7,4 @@ Its budget is 15 s per case (Mac slowest case 4.6 s, on a loaded host).
 `src/core/workspace/localLandRefused.bounded.test.ts` runs every case of the rule that a refused local merge leaves the project folder as it was,
 a real git project a case,
 and the git locks that another program holds.
-Its budget is 15 s per case (Mac slowest case 3.5 s, on a loaded host).
+Its budget is 15 s per case (Mac slowest case 5.7 s, on a loaded host).

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { cp, lstat, mkdir, rm, rmdir, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { git } from "./git";
+import { git, gitFailure } from "./git";
 
 /**
  * For a git whose failure is read: git and the system's own words untranslated.
@@ -29,14 +29,23 @@ export class MergeUndo {
     readonly scratch: string,
     private readonly from: string,
     private readonly head: string,
+    /** What the merge writes; undefined when git is too old to say (`checkLocalMergeTree`). */
+    private readonly tree: string | undefined,
     private readonly ignored: readonly string[],
+    /** The folder's own status, read only when no tree can tell what the merge wrote. */
+    private readonly status: string | undefined,
   ) {}
 
   /**
    * Taken before the merge: keeps a copy of each ignored file where the
    * merge writes, since git replaces those without asking and holds no copy.
    */
-  static async before(repoDir: string, from: string, head: string): Promise<MergeUndo> {
+  static async before(
+    repoDir: string,
+    from: string,
+    head: string,
+    tree: string | undefined,
+  ): Promise<MergeUndo> {
     const root = await git(repoDir, ["rev-parse", "--show-toplevel"]);
     const scratch = await git(root, [
       "rev-parse",
@@ -58,7 +67,8 @@ export class MergeUndo {
       const inTheWay = await firstInTheWay(root, path);
       if (inTheWay) ignored.add(inTheWay);
     }
-    const undo = new MergeUndo(root, scratch, from, head, [...ignored]);
+    const status = tree ? undefined : await statusOf(root);
+    const undo = new MergeUndo(root, scratch, from, head, tree, [...ignored], status);
     try {
       for (const path of ignored) await copy(join(root, path), join(undo.kept, path));
     } catch (caught) {
@@ -72,20 +82,36 @@ export class MergeUndo {
     return join(this.scratch, "ignored");
   }
 
-  /** `tree` is what the merge was writing; undefined when git is too old to say. */
-  async run(tree: string | undefined): Promise<void> {
-    // Another merge's MERGE_HEAD is the person's own, not this merge's to end.
+  /** Whether this merge stopped at its commit. Another merge's MERGE_HEAD is the person's own. */
+  async merging(): Promise<boolean> {
     const merging = await git(this.root, ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]).catch(
       () => "",
     );
-    if (merging === this.head)
-      await git(this.root, ["merge", "--abort"], { env: GIT_SAYS_ENGLISH });
-    if (tree) await this.putBack(tree);
+    return merging === this.head;
+  }
+
+  /** `conflicted` when the merge left unmerged paths, which only git's own abort clears. */
+  async run(conflicted: boolean): Promise<void> {
+    const merging = await this.merging();
+    // An abort refuses the whole folder over one file edited meanwhile, so
+    // where the tree is known the merge is only forgotten and `putBack` goes file by file.
+    if (merging)
+      await git(this.root, ["merge", this.tree && !conflicted ? "--quit" : "--abort"], {
+        env: GIT_SAYS_ENGLISH,
+      });
+    if (this.tree) await this.putBack(this.tree);
+    // Without a tree nothing tells the merge's files from the person's, so none is touched.
+    else if ((await statusOf(this.root)) !== this.status || (!merging && this.ignored.length > 0))
+      // i18n-exempt: part of the first mate's settle result; Activity uses the catalog.
+      throw new Error("this git is older than 2.38, which cannot say what the merge wrote");
     for (const path of this.ignored) await copy(join(this.kept, path), join(this.root, path));
   }
 
+  /** Never fails the merge it follows: a copy left behind costs only its space. */
   async done(): Promise<void> {
-    await rm(this.scratch, { recursive: true, force: true });
+    await rm(this.scratch, { recursive: true, force: true }).catch((caught: unknown) =>
+      console.warn(`[workspace] ${this.scratch} stays: ${gitFailure(caught)}`),
+    );
   }
 
   private async putBack(tree: string): Promise<void> {
@@ -176,6 +202,9 @@ const ABSENT = "000000";
 const SUBMODULE = "160000";
 
 const list = (entries: readonly Entry[]) => entries.map((entry) => `${entry.path}\0`).join("");
+
+const statusOf = (root: string) =>
+  git(root, ["status", "--porcelain", "--untracked-files=all", "-z"], { trim: false });
 
 const stat = (root: string, path: string) => lstat(join(root, path)).catch(() => undefined);
 
