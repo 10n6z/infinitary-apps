@@ -80,6 +80,22 @@ describe("a command to a frame that goes away", () => {
     expect(reading.is).toBe("failed");
   });
 
+  // The app crashed in this change's own journey: the reading let its objects
+  // go in the frame's session while Electron was still taking it down.
+  it("sends nothing while the frame's session is being taken down", async () => {
+    const { held, reach, attach, leaves } = electron();
+    await attach("sign-in", "sign-in-frame");
+    void reach
+      .send("Runtime.evaluate", {}, "sign-in")
+      .catch(() => reach.send("Runtime.releaseObjectGroup", {}, "sign-in"));
+    await leaves("sign-in");
+    // Every promise already settled has run by now, as when the browser's event returns.
+    await new Promise((resolve) => process.nextTick(resolve));
+    expect(held).toHaveLength(1);
+    await settle();
+    expect(held).toHaveLength(2);
+  });
+
   it("ends what a frame inside it held too, and leaves another frame's waiting", async () => {
     const { reach, attach, leaves } = electron();
     await attach("shop", "shop-frame");

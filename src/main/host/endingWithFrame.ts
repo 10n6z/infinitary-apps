@@ -40,8 +40,14 @@ export function endingWithFrame(send: SessionSend): {
       }
     },
     ended: (attached) => {
-      for (const [sessionId, held] of [...waiting])
-        if (!attached.includes(sessionId)) for (const end of [...held]) end();
+      const ends = [...waiting].flatMap(([sessionId, held]) =>
+        attached.includes(sessionId) ? [] : [...held],
+      );
+      // A turn later: whoever waited may send again at once, and a command sent
+      // while Electron still takes the frame's session down crashes the app.
+      setImmediate(() => {
+        for (const end of ends) end();
+      });
     },
   };
 }
