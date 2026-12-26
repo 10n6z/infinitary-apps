@@ -343,6 +343,24 @@ the browser's fact carries it as `reach` (`browser-reach` in `src/shared/contrac
   a worker's by its own script's origin,
   and no page for a request whose maker it does not know (`chromePage.ts`),
   as the built-in engine names the request's initiator.
+  Chrome pauses a request in its own process,
+  while the page's process tells of its documents and their requests,
+  and nothing orders the two:
+  a new page's first call can be paused before Chrome tells of the page.
+  So the host never judges a call by the address the page rests on.
+  It reads the call's maker off the page's own word on that request (`Network.requestWillBeSent`),
+  which names the document and comes after it,
+  heard from every frame and worker of the page (`requestMakers.ts`).
+  A request some pages may make and others may not (`makerDecides`) waits for that word,
+  at most `MAKER_WAIT_MS`;
+  every other request is decided at once.
+  Chrome never tells of what a page sends as it leaves:
+  after that wait it is judged by the origin Chrome sends with it,
+  and refused as from no page when it carries none,
+  as an image asked for while leaving does.
+  A worker made from a `data:` address has no site,
+  so it never uses Allow once.
+  A frame's own document load is judged by the page the frame was made in.
   A frame's own document load never uses Allow once and never raises its row, on either engine, so a frame cannot move itself or a frame inside it to the port.
   A websocket,
   which Chrome's pausing never sees,
@@ -1576,6 +1594,16 @@ It first reads both browsers' program files once, since a hosted Windows machine
 `pageProtocol.picture.test.ts` holds the picture stream's pictures against a stand-in engine: the first PNG frame at the page's size is the picture, a watcher gets only JPEG frames at the page's own size, a whole page scrolls to its top before it takes its picture's size, and a size the core asked for meanwhile is kept; `pngCrop.test.ts` holds the cut against a real Chrome frame and a picture whose rows use every PNG filter.
 `chromeEngine.integration.test.ts` also holds the requests of a frame inside a frame from another site, and of its worker, refused by the core, and websockets reaching only the port on this computer the browser opened, from a page there and from one off it.
 `chromeEngine.profiles.integration.test.ts` also holds the three reasons the built-in engine opens instead, with stand-ins for a Chrome too old and one that does not start, and Chrome stopped after an open that failed.
+`requestMakers.bounded.test.ts` holds who made each call to a program,
+through the real Chrome page and `decidePageRequest`,
+in every order the page's events and Chrome's pauses can come:
+a page before,
+on and after the allowed one,
+a frame that moves to another site,
+a frame's own load,
+a worker whose page moved on,
+the check before a call to another site,
+and what a page sends as it leaves.
 `pageFrameIds.test.ts` holds the frames a Chrome page owns for its downloads: every tree of up to three frames under the page, each in the page's process or its own, in every order Chrome tells of them, and each frame's removal.
 `chromeEngine.test.ts` holds the oldest version driven on each platform, where Chrome would keep a profile's cache outside it on a Mac, on Linux and on Windows, and the removal of those caches leaving the rest of the cache folder.
 `findChrome.test.ts`,

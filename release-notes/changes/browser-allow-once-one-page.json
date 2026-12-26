@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "browser-allow-once-one-page",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Allow once in a crewmate's browser stays with the site you gave it to",
+      "body": "In Google Chrome or Microsoft Edge on a busy computer, letting a site reach a program on your computer with Allow once could also let the next site the page moved to reach that program with its first request, and could refuse the first request of the site you allowed. The browser now checks which page made each request, so your answer covers that site alone.",
+      "noPicture": "Nothing on screen changes: the browser decides which page's requests go through.",
+      "noDocsSite": "The page on the crew's browser already says Allow once lets that site reach the program; the fix makes it hold every time.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}
