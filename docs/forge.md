@@ -1271,11 +1271,15 @@ The owner's verdict: git is bundled with the app, the GitHub Desktop model, beca
   each configured hook is turned off by its name,
   read before the command.
   The app's own git must therefore stay at 2.55 or newer (`tests/release-contract.test.ts`); only a git from the search path is asked its version.
-  Three limits:
+  Four limits:
   git 2.55 and newer refuse a configuration that gives a hook an event's name (`[hook "pre-push"]` with an `event`),
   so most commands,
   the app's own included,
   end with git's `collides with a known event name` until the person renames that hook;
+  a `command` or `parallel` line under an event's name,
+  with no `event` line beside it,
+  makes git 2.55 and newer read that name as a hook's and not turn the event off,
+  so another hook set for the event runs in the app's own steps until the person deletes those lines;
   on git 2.54 a clone misses a hook that only an `includeIf` for the new folder sets;
   and a push to a folder on the same computer still runs the hooks for the receiving side (`pre-receive`,
   `update`),

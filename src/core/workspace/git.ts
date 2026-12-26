@@ -16,7 +16,7 @@ import {
   packLeftLooseObjects,
   WITHOUT_WORKTREE_PRUNING,
 } from "./gitCleanup";
-import { HOOKS_OFF, hooksGoByName, namedHooksOff } from "./gitHooksOff";
+import { HOOKS_OFF, searchPathHooksOff } from "./gitHooksOff";
 import { removeLeftOverLocks } from "./gitLeftOverLocks";
 import { runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
@@ -472,19 +472,19 @@ function runGit(
   options: Parameters<typeof startGit>[2],
 ): Promise<string> {
   // The whole start waits its turn, the environment it builds included: that is half its cost.
-  const start = (hooksOff: readonly string[] = []) =>
+  const start = (hooksOff: readonly string[]) =>
     gitStarts.start(() => startGit(repoDir, args, options, hooksOff));
   // The app's own git is newer than the one version that needs its hooks named
   // (tests/release-contract.test.ts), so only the search path's git is asked.
-  if (bundledGit()) return start();
+  if (bundledGit()) return start([]);
   // Read as the command itself will read them: its folder, and its environment's settings.
   const env = () => ({ ...hostEnv({ GIT_CONFIG_PARAMETERS: undefined }), ...options.env });
-  const byName = hooksGoByName(options.env?.PATH ?? hostPath(), env);
-  if (byName === false) return start();
   const { signal } = options;
-  return Promise.resolve(byName).then(async (named) =>
-    start(named ? await namedHooksOff(repoDir, { env: env(), ...(signal ? { signal } : {}) }) : []),
-  );
+  return searchPathHooksOff(repoDir, {
+    path: options.env?.PATH ?? hostPath(),
+    env,
+    ...(signal ? { signal } : {}),
+  }).then(start);
 }
 
 async function startGit(

@@ -1,4 +1,5 @@
 import { runGitProcess } from "./gitProcess";
+import { gitStarts } from "./gitStarts";
 
 /**
  * How the app's own git steps skip the hooks a person has: a commit, a push
@@ -8,16 +9,18 @@ import { runGitProcess } from "./gitProcess";
  * `core.hooksPath` turns off hook files on every git, and nothing else. Git
  * 2.54 brought in hooks set in the configuration, `hook.<name>.event`, which
  * it does not reach. From 2.55 `hook.<event>.enabled=false` turns off every
- * hook of an event. Git 2.54 itself reads that key as a hook called
- * `<event>`, so there each configured hook is turned off by its own name.
- * An older git ignores both.
+ * hook of an event, unless the configuration has a `command` or `parallel`
+ * under that event's name: a known exception, since naming each hook there
+ * would start a second git for every command. Git 2.54 itself reads that key
+ * as a hook called `<event>`, so there each configured hook is turned off by
+ * its own name. An older git ignores both.
  */
 
 /**
  * Every event git runs hooks for, as githooks(5) lists them: the same in
  * 2.54.0, 2.55.0 and 2.56.1. An event a later git adds belongs here.
  */
-export const GIT_HOOK_EVENTS = [
+const GIT_HOOK_EVENTS = [
   "applypatch-msg",
   "pre-applypatch",
   "post-applypatch",
@@ -69,43 +72,53 @@ function namedHookOff(name: string): string {
  */
 const VERSION_STANDS_MS = 10 * 60 * 1000;
 
-type VersionRead = { at: number; byName: boolean | undefined; reading: Promise<boolean> };
-const versions = new Map<string, VersionRead>();
+/** By search path, whether its git needs each hook named; a read that failed is not kept. */
+const byName = new Map<string, Promise<boolean>>();
 
-/**
- * Whether the git on the search path `path` needs its hooks turned off by
- * name: known at once after the first read, so a later start waits for nothing.
- */
-export function hooksGoByName(
-  path: string,
-  env: () => NodeJS.ProcessEnv,
-): boolean | Promise<boolean> {
-  const known = versions.get(path);
-  if (known && Date.now() - known.at < VERSION_STANDS_MS) return known.byName ?? known.reading;
-  const reading = runGitProcess("git", ["--version"], { env: env(), maxBuffer: 64 * 1024 }).then(
-    (said) => /^git version 2\.54\b/.test(said),
-    // The command this read is for then meets the same failure, and says it.
-    () => false,
-  );
-  const read: VersionRead = { at: Date.now(), byName: undefined, reading };
-  versions.set(path, read);
-  void reading.then((byName) => {
-    read.byName = byName;
-  });
+function needsNames(path: string, env: () => NodeJS.ProcessEnv): Promise<boolean> {
+  const known = byName.get(path);
+  if (known) return known;
+  const reading = gitStarts
+    .start(() => runGitProcess("git", ["--version"], { env: env(), maxBuffer: 64 * 1024 }))
+    .then(
+      (said) => {
+        setTimeout(() => byName.delete(path), VERSION_STANDS_MS).unref();
+        return /^git version 2\.54\b/.test(said);
+      },
+      () => {
+        byName.delete(path);
+        // Every other git ignores the names, so an unknown one is given them.
+        return true;
+      },
+    );
+  byName.set(path, reading);
   return reading;
 }
 
-/** The entries that turn off, by name, each hook the configuration read from `repoDir` sets. */
-export async function namedHooksOff(
+/**
+ * The entries a git from the search path needs beside `HOOKS_OFF`: on 2.54,
+ * one for each hook the configuration read from `repoDir` sets. Each read
+ * waits its turn among the app's git starts, as the command itself does.
+ */
+export async function searchPathHooksOff(
   repoDir: string,
-  options: { env: NodeJS.ProcessEnv; signal?: AbortSignal },
+  options: { path: string; env: () => NodeJS.ProcessEnv; signal?: AbortSignal },
 ): Promise<string[]> {
-  const listed = await runGitProcess(
-    "git",
-    ["-C", repoDir, "config", "--null", "--name-only", "--get-regexp", "^hook\\..*\\.event$"],
-    { ...options, maxBuffer: 1024 * 1024 },
-    // Git ends 1 when none is set, and says what else is wrong again in the command itself.
-  ).catch(() => "");
+  const { path, env, signal } = options;
+  if (!(await needsNames(path, env))) return [];
+  const listed = await gitStarts
+    .start(() =>
+      runGitProcess(
+        "git",
+        ["-C", repoDir, "config", "--null", "--name-only", "--get-regexp", "^hook\\..*\\.event$"],
+        { env: env(), maxBuffer: 1024 * 1024, ...(signal ? { signal } : {}) },
+      ),
+    )
+    .catch((error: Error & { code?: unknown }) => {
+      // Git ends 1 when no hook is set. Any other failure fails the command, which would run the hooks.
+      if (error.code === 1) return "";
+      throw error;
+    });
   const names = listed
     .split("\0")
     .filter(Boolean)

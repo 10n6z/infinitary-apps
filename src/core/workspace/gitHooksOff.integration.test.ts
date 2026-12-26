@@ -6,7 +6,6 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { configureBundledGit, hostEnv } from "../hostEnv";
 import { resolveBundledGit } from "./bundledGit";
 import { git } from "./git";
-import { GIT_HOOK_EVENTS } from "./gitHooksOff";
 
 // This file chains real git and is not about the utility-QoS clamp (tests/helpers/unclampedQos.ts).
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -17,7 +16,8 @@ vi.mock("../utilityQos", async (importOriginal) =>
  * Outside issue #2635: a hook a person set in their Git configuration to
  * refuse a push never ran for a crewmate on a Mac. The rules: such a hook
  * runs in a crewmate's shell, and whatever hooks the configuration sets, for
- * whichever of git's events, none runs in the app's own git steps.
+ * whichever of git's events, none runs in the app's own git steps, but for
+ * the limits docs/forge.md, "Hooks", names.
  *
  * Everything here is a real git and a hook that refuses: the app's own where
  * this checkout has it, which must read such hooks, else the search path's,
@@ -29,6 +29,38 @@ const appGit = resolveBundledGit({ packaged: false, appDir: REPO_ROOT, resources
 const said = spawnSync(appGit?.binary ?? "git", ["--version"], { encoding: "utf8" }).stdout;
 const [, major = 0, minor = 0] = (/(\d+)\.(\d+)/.exec(said) ?? []).map(Number);
 const nothingToShow = !appGit && (major < 2 || (major === 2 && minor < 54));
+
+/** The events of githooks(5), typed from its page for 2.56.1 and not read from the code under test. */
+const EVENTS = [
+  "applypatch-msg",
+  "pre-applypatch",
+  "post-applypatch",
+  "pre-commit",
+  "pre-merge-commit",
+  "prepare-commit-msg",
+  "commit-msg",
+  "post-commit",
+  "pre-rebase",
+  "post-checkout",
+  "post-merge",
+  "pre-push",
+  "pre-receive",
+  "update",
+  "proc-receive",
+  "post-receive",
+  "post-update",
+  "reference-transaction",
+  "push-to-checkout",
+  "pre-auto-gc",
+  "post-rewrite",
+  "sendemail-validate",
+  "fsmonitor-watchman",
+  "p4-changelist",
+  "p4-prepare-changelist",
+  "p4-post-changelist",
+  "p4-pre-submit",
+  "post-index-change",
+];
 
 /** Names a person may give a hook, with every character that has a meaning where the app writes them. */
 const NAMES = [
@@ -93,7 +125,7 @@ function world(hooks: readonly { name: string; events: readonly string[] }[]) {
  * for a hook called `<event>`: the event settings are dropped before it reads
  * them, so only what turns a hook off by its own name can.
  */
-function gitThatNeedsNames(): string {
+function gitThatNeedsNames(version = 'echo "git version 2.54.0"'): string {
   const dir = scratchDir("infinitary-git-254-");
   const parts = Object.entries(appGit?.env ?? {}).map(
     ([key, value]) => `export ${key}='${value}'\n`,
@@ -104,7 +136,7 @@ function gitThatNeedsNames(): string {
   writeFileSync(
     join(dir, "git"),
     `#!/bin/sh
-[ "$1" = --version ] && { echo "git version 2.54.0"; exit; }
+[ "$1" = --version ] && { ${version}; exit; }
 ${parts.join("")}GIT_CONFIG_PARAMETERS=$(printf %s "$GIT_CONFIG_PARAMETERS" | sed "s/'hook[.][a-z0-9-]*[.]enabled=false'//g")
 export GIT_CONFIG_PARAMETERS
 exec '${real}' "$@"
@@ -156,16 +188,21 @@ describe.skipIf(nothingToShow)("a hook set in the person's Git configuration", (
     });
 
     it("runs none of them in the app's own steps, whatever its event and name", async () => {
-      const { repo, shell, hookRan } = world(
-        NAMES.map((name) => ({ name, events: GIT_HOOK_EVENTS })),
-      );
+      const { repo, shell, hookRan } = world(NAMES.map((name) => ({ name, events: EVENTS })));
       // `git hook run` starts an event's hooks as the command that owns the event does.
-      for (const event of GIT_HOOK_EVENTS)
-        await git(repo, ["hook", "run", "--ignore-missing", event]);
+      for (const event of EVENTS) await git(repo, ["hook", "run", "--ignore-missing", event]);
       expect(hookRan()).toBe(false);
       expect(shell("git hook run pre-push").stderr.match(/refused by my hook/g)).toHaveLength(
         NAMES.length,
       );
     });
+  });
+
+  it("runs none in the app's own commit when the git cannot say its version", async () => {
+    vi.stubEnv("PATH", [gitThatNeedsNames("exit 1"), process.env.PATH].join(delimiter));
+    configureBundledGit(undefined);
+    const { repo, hookRan } = world([{ name: "guard", events: ["pre-commit"] }]);
+    await git(repo, ["commit", "--quiet", "-m", "two"]);
+    expect(hookRan()).toBe(false);
   });
 });
