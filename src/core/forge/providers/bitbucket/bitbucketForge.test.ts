@@ -265,8 +265,8 @@ describe("a Bitbucket Cloud pull request", () => {
   it("reads a page of 100 pipelines whose whole answer is too large to read", async () => {
     const named = new URL(PIPELINE_LIST, API).searchParams.get("fields")?.split(",") ?? [];
     const pick = (whole: unknown, path: string[]): unknown => {
-      if (!path.length || whole === null || typeof whole !== "object") return whole;
       const [key, ...rest] = path;
+      if (key === undefined || whole === null || typeof whole !== "object") return whole;
       const inner = pick((whole as Record<string, unknown>)[key], rest);
       return inner === undefined ? undefined : { [key]: inner };
     };
