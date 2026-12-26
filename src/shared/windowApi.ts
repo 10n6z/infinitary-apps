@@ -132,7 +132,7 @@ import type { MainCommandId, PanelCommand, PanelCommandId, ShellCommandId } from
 import type { KeymapSnapshot, SavedKeymap } from "./keymap";
 import type { LastTurn } from "./lastTurn";
 import type { ShareItem, ShareStart } from "./listingShare";
-import type { ListedAddAnswer, ListedLook, ListingsView } from "./listings";
+import type { ListingsApi } from "./listings";
 import type {
   CallLive,
   CallMoved,
@@ -1324,13 +1324,7 @@ export type FirstmateApi = {
     onChange: (listener: (view: ReleaseNotesView) => void) => () => void;
   };
   /** The public list of shared panels and runbooks, as the first mate's computer keeps it; `fresh` asks for it again first. */
-  listings: {
-    get: (fresh?: boolean) => Promise<ListingsView>;
-    /** What a listed runbook's files say or a listed panel reaches, read there and added nowhere. */
-    look: (id: string) => Promise<ListedLook>;
-    /** Ask to add a listed item: its consent card comes up, as when asking the first mate. */
-    add: (id: string) => Promise<ListedAddAnswer>;
-  };
+  listings: ListingsApi;
   /** The star on the project, for Settings → Community (docs/release-notes.md "The star ask"). */
   star: {
     get: () => Promise<StarView>;

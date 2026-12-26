@@ -214,6 +214,15 @@ export const listedAddAnswerSchema = z.discriminatedUnion("state", [
 
 export type ListedAddAnswer = z.infer<typeof listedAddAnswerSchema>;
 
+/** The window's requests about the public list (`FirstmateApi.listings`). */
+export type ListingsApi = {
+  get: (fresh?: boolean) => Promise<ListingsView>;
+  /** What a listed runbook's files say or a listed panel reaches, read there and added nowhere. */
+  look: (id: string) => Promise<ListedLook>;
+  /** Ask to add a listed item: its consent card comes up, as when asking the first mate. */
+  add: (id: string) => Promise<ListedAddAnswer>;
+};
+
 /** GitHub's page of exactly the files a version lists. */
 export function listedFilesPage(repository: string, commit: string, folder?: string): string {
   // Its author names the folder, so "%2e%2e" in one is a name, never a way to another page.
