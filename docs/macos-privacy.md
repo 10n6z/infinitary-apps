@@ -185,16 +185,19 @@ It holds the microphone and the camera; another device is one more entry there a
    the watch acts on that too,
    except for a program from the app's own bundle.
 3. The program is paused (`SIGSTOP`) before anything else is read.
-   A program whose file is in the app's own bundle is looked up first instead, so dictation never pauses.
+   A program whose file is in the app's own bundle is looked up first instead, so dictation and a card's camera never pause.
 4. It is let go when it is the app's own:
    a helper the app started directly for no task,
    or anything under the task browser's Chrome,
    where a site gets a device only on a person's yes (`ProcessRoots.addOwnBrowser`).
-   A program started with Chromium's switch for a made-up microphone, `--use-fake-device-for-media-stream`, with or without a value, is let go too, as the captain chose:
+   A program started with Chromium's switch for a made-up microphone and camera, `--use-fake-device-for-media-stream`, with or without a value, is let go too, as the captain chose:
    macOS logs a real request for it, but it takes in no sound or picture, and a crewmate's test of a voice feature would fail without it.
    A program that carries the switch on purpose is therefore not stopped.
    Where the process table cannot be read, the program's parents are read one at a time.
 5. It is let go when macOS refused the request.
+   One pause covers every device a program opens,
+   so a program refused one device stays paused while another is judged,
+   and goes on only once none of them is.
 6. Otherwise its task is found by what the app started, else by its working folder, and the program is ended (`SIGKILL`), named or not.
 
 The stop travels in that computer's load reading (`captureStops`) for ten minutes.
