@@ -2071,11 +2071,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `Claude 로그인에 실패했어요. ${here}의 인터넷 연결을 확인한 다음 다시 시도해 주세요.`;
       case "pl":
-        return `Claude nie zdołał się zalogować. Sprawdź połączenie z internetem na ${here}, a potem spróbuj ponownie.`;
+        return `Claude nie zdołał się zalogować. Sprawdź, czy ${here} ma połączenie z internetem, a potem spróbuj ponownie.`;
       case "pt-BR":
         return `O Claude não conseguiu fazer login. Verifique se ${here} está conectado à internet e tente de novo.`;
       case "ru":
-        return `Не удалось войти в Claude. Проверьте подключение к интернету на ${here}, затем попробуйте снова.`;
+        return `Не удалось войти в Claude. Проверьте, что ${here} подключён к интернету, затем попробуйте снова.`;
       case "vi":
         return `Không thể đăng nhập Claude. Hãy kiểm tra kết nối mạng trên ${here}, rồi thử lại.`;
       case "zh-Hans":
@@ -2107,9 +2107,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `Infinitary가 ${here}의 Claude 로그인을 읽지 못해서 그 위에 새 로그인을 시작하지 않았어요. 다시 시도해 주세요. 계속 이러면 Infinitary를 종료하고 Dock에서 다시 열어 주세요.`;
       case "pl":
-        return `Infinitary nie mogło odczytać logowania Claude na ${here}, więc nie rozpoczęło nowego logowania w jego miejsce. Spróbuj ponownie – jeśli to się powtarza, zakończ Infinitary i otwórz je z Docka.`;
+        return `Infinitary nie mogło odczytać logowania Claude, które zapisał ${here}, więc nie rozpoczęło nowego logowania w jego miejsce. Spróbuj ponownie – jeśli to się powtarza, zakończ Infinitary i otwórz je z Docka.`;
       case "pt-BR":
-        return `O Infinitary não conseguiu ler o login do Claude em ${here}, então não iniciou um novo login por cima dele. Tente de novo; se continuar acontecendo, encerre o Infinitary e abra-o pelo Dock.`;
+        return `O Infinitary não conseguiu ler o login do Claude que ${here} guarda, então não iniciou um novo login por cima dele. Tente de novo; se continuar acontecendo, encerre o Infinitary e abra-o pelo Dock.`;
       case "ru":
         return `Infinitary не смог прочитать вход в Claude, который хранит ${here}, поэтому не стал начинать поверх него новый вход. Попробуйте снова — если это повторяется, завершите работу Infinitary и откройте его из Dock.`;
       case "vi":
@@ -2143,9 +2143,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `Infinitary가 ${here}의 Claude 로그인을 읽지 못해서 그 위에 새 로그인을 시작하지 않았어요. 다시 시도해 주세요. 계속 이러면 Infinitary를 종료하고 다시 열어 주세요.`;
       case "pl":
-        return `Infinitary nie mogło odczytać logowania Claude na ${here}, więc nie rozpoczęło nowego logowania w jego miejsce. Spróbuj ponownie – jeśli to się powtarza, zakończ Infinitary i otwórz je ponownie.`;
+        return `Infinitary nie mogło odczytać logowania Claude, które zapisał ${here}, więc nie rozpoczęło nowego logowania w jego miejsce. Spróbuj ponownie – jeśli to się powtarza, zakończ Infinitary i otwórz je ponownie.`;
       case "pt-BR":
-        return `O Infinitary não conseguiu ler o login do Claude em ${here}, então não iniciou um novo login por cima dele. Tente de novo; se continuar acontecendo, encerre o Infinitary e abra-o novamente.`;
+        return `O Infinitary não conseguiu ler o login do Claude que ${here} guarda, então não iniciou um novo login por cima dele. Tente de novo; se continuar acontecendo, encerre o Infinitary e abra-o novamente.`;
       case "ru":
         return `Infinitary не смог прочитать вход в Claude, который хранит ${here}, поэтому не стал начинать поверх него новый вход. Попробуйте снова — если это повторяется, завершите работу Infinitary и откройте его снова.`;
       case "vi":
@@ -28428,7 +28428,7 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         return `Nie uruchamia w aplikacji własnego kodu i nie wysyła niczego poza ${here}.`;
       case "pt-BR":
-        return `Ele não executa código próprio no app e não envia nada para fora de ${here}.`;
+        return `Ele não executa código próprio no app e não envia nada para outro lugar: tudo fica com ${here}.`;
       case "ru":
         return `Она не запускает в приложении собственный код, и данные не покидают ${here}.`;
       case "vi":
@@ -28464,7 +28464,7 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         return `Nie uruchamia w aplikacji własnego kodu i nie wysyła niczego poza ${here} inaczej niż przez te integracje.`;
       case "pt-BR":
-        return `Ele não executa código próprio no app e não envia nada para fora de ${here}, exceto por essas integrações.`;
+        return `Ele não executa código próprio no app e não envia nada para outro lugar: tudo fica com ${here}, exceto o que passa por essas integrações.`;
       case "ru":
         return `Она не запускает в приложении собственный код, и данные не покидают ${here}, кроме как через эти интеграции.`;
       case "vi":
@@ -28806,11 +28806,11 @@ var PhoneCardCatalog = (function(exports) {
       case "pt-BR":
         switch (pluralCategory(input.count)) {
           case "one":
-            return `Ao adicioná-lo, você também concorda com o painel dele. Ele não executa código próprio no app e não envia nada para fora de ${here}.`;
+            return `Ao adicioná-lo, você também concorda com o painel dele. Ele não executa código próprio no app e não envia nada para outro lugar: tudo fica com ${here}.`;
           case "many":
-            return `Ao adicioná-lo, você também concorda com os painéis dele. Eles não executam código próprio no app e não enviam nada para fora de ${here}.`;
+            return `Ao adicioná-lo, você também concorda com os painéis dele. Eles não executam código próprio no app e não enviam nada para outro lugar: tudo fica com ${here}.`;
           default:
-            return `Ao adicioná-lo, você também concorda com os painéis dele. Eles não executam código próprio no app e não enviam nada para fora de ${here}.`;
+            return `Ao adicioná-lo, você também concorda com os painéis dele. Eles não executam código próprio no app e não enviam nada para outro lugar: tudo fica com ${here}.`;
         }
       case "ru":
         switch (pluralCategory(input.count)) {
@@ -28939,11 +28939,11 @@ var PhoneCardCatalog = (function(exports) {
       case "pt-BR":
         switch (pluralCategory(input.count)) {
           case "one":
-            return `Ao adicioná-lo, você também concorda com o painel dele. Ele não executa código próprio no app e não envia nada para fora de ${here}, exceto por essas integrações.`;
+            return `Ao adicioná-lo, você também concorda com o painel dele. Ele não executa código próprio no app e não envia nada para outro lugar: tudo fica com ${here}, exceto o que passa por essas integrações.`;
           case "many":
-            return `Ao adicioná-lo, você também concorda com os painéis dele. Eles não executam código próprio no app e não enviam nada para fora de ${here}, exceto por essas integrações.`;
+            return `Ao adicioná-lo, você também concorda com os painéis dele. Eles não executam código próprio no app e não enviam nada para outro lugar: tudo fica com ${here}, exceto o que passa por essas integrações.`;
           default:
-            return `Ao adicioná-lo, você também concorda com os painéis dele. Eles não executam código próprio no app e não enviam nada para fora de ${here}, exceto por essas integrações.`;
+            return `Ao adicioná-lo, você também concorda com os painéis dele. Eles não executam código próprio no app e não enviam nada para outro lugar: tudo fica com ${here}, exceto o que passa por essas integrações.`;
         }
       case "ru":
         switch (pluralCategory(input.count)) {
@@ -68949,7 +68949,7 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         return `${computer} potwierdzi przeniesienie`;
       case "pt-BR":
-        return `${computer} confirmar a mudança`;
+        return `${computer} confirma a mudança`;
       case "ru":
         return `${computer} подтвердит перенос`;
       case "vi":
@@ -71400,9 +71400,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `일등항해사는 ${computer}에 남아요. 그 컴퓨터는 그곳에서 연 Infinitary에서 일등항해사를 조작할 수 있고, 작업은 맡지 않아요.`;
       case "pl":
-        return `Twój pierwszy oficer zostaje na komputerze ${computer}. Tamten komputer może nim sterować z otwartego na nim Infinitary i nie przyjmuje pracy.`;
+        return `Domem twojego pierwszego oficera pozostaje ${computer}. Tamten komputer może nim sterować z otwartego na nim Infinitary i nie przyjmuje pracy.`;
       case "pt-BR":
-        return `Seu imediato fica em ${computer}. Aquele computador pode controlá-lo pelo Infinitary aberto lá e não aceita trabalho.`;
+        return `Seu imediato continua com ${computer}. Aquele computador pode controlá-lo pelo Infinitary aberto lá e não aceita trabalho.`;
       case "ru":
         return `Ваш старпом не покинет ${computer}. Тот компьютер сможет управлять им из открытого там Infinitary и не будет брать работу.`;
       case "vi":
@@ -71542,9 +71542,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `일등항해사는 ${computer}에 남아요. 그 컴퓨터는 맡긴 프로젝트만 실행하고, 일등항해사를 조작할 수 없어요.`;
       case "pl":
-        return `Twój pierwszy oficer zostaje na komputerze ${computer}. Tamten komputer uruchamia tylko projekty, które mu przydzielisz, i nie może sterować twoim pierwszym oficerem.`;
+        return `Domem twojego pierwszego oficera pozostaje ${computer}. Tamten komputer uruchamia tylko projekty, które mu przydzielisz, i nie może sterować twoim pierwszym oficerem.`;
       case "pt-BR":
-        return `Seu imediato fica em ${computer}. Aquele computador executa só os projetos que você der a ele e não pode controlar seu imediato.`;
+        return `Seu imediato continua com ${computer}. Aquele computador executa só os projetos que você der a ele e não pode controlar seu imediato.`;
       case "ru":
         return `Ваш старпом не покинет ${computer}. Тот компьютер будет выполнять только проекты, которые вы ему дадите, и не сможет управлять старпомом.`;
       case "vi":
@@ -71719,11 +71719,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `이 주소에는 계정 이름이 없어서 ${computer}의 사용자 이름으로 로그인할게요. 그곳의 계정 이름이 다르면 먼저 알려 주세요.`;
       case "pl":
-        return `Ten adres nie wskazuje konta, więc loguję się twoją nazwą użytkownika z komputera ${computer}. Jeśli twoje konto tam nazywa się inaczej, najpierw daj mi znać.`;
+        return `Ten adres nie wskazuje konta, więc loguję się nazwą użytkownika, pod którą zna cię ${computer}. Jeśli twoje konto tam nazywa się inaczej, najpierw daj mi znać.`;
       case "pt-BR":
-        return `Este endereço não indica nenhuma conta, então entro com seu nome de usuário em ${computer}. Se sua conta lá tiver outro nome, me diga antes.`;
+        return `Este endereço não indica nenhuma conta, então entro com o nome de usuário pelo qual ${computer} conhece você. Se sua conta lá tiver outro nome, me diga antes.`;
       case "ru":
-        return `В этом адресе не указан аккаунт, поэтому я войду на компьютер ${computer} под вашим именем пользователя. Если ваш аккаунт там называется иначе, сначала скажите мне.`;
+        return `В этом адресе не указан аккаунт, поэтому я войду под тем именем пользователя, под которым вас знает ${computer}. Если ваш аккаунт там называется иначе, сначала скажите мне.`;
       case "vi":
         return `Địa chỉ này không ghi tên tài khoản, nên tôi sẽ đăng nhập bằng tên người dùng của bạn trên ${computer}. Nếu tài khoản của bạn ở đó có tên khác, hãy cho tôi biết trước.`;
       case "zh-Hans":
@@ -71791,11 +71791,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `일등항해사는 ${computer}에 남고, ${address}의 컴퓨터가 그 작업을 실행해요. 추가한 뒤에는 일등항해사를 그곳으로 옮겨 드릴 수도 있어요.`;
       case "pl":
-        return `Twój pierwszy oficer zostaje na komputerze ${computer}, a komputer pod adresem ${address} wykonuje dla niego pracę. Po jego dodaniu mogę zamiast tego przenieść tam twojego pierwszego oficera.`;
+        return `Domem twojego pierwszego oficera pozostaje ${computer}, a komputer pod adresem ${address} wykonuje dla niego pracę. Po jego dodaniu mogę zamiast tego przenieść tam twojego pierwszego oficera.`;
       case "pt-BR":
-        return `Seu imediato fica em ${computer}, e o computador em ${address} faz trabalho para ele. Depois que ele for adicionado, posso mover seu imediato para lá em vez disso.`;
+        return `Seu imediato continua com ${computer}, e o computador em ${address} faz trabalho para ele. Depois que ele for adicionado, posso mover seu imediato para lá em vez disso.`;
       case "ru":
-        return `Ваш старпом останется на компьютере ${computer}, а компьютер по адресу ${address} будет выполнять для него работу. Когда компьютер будет добавлен, я смогу перенести старпома туда.`;
+        return `Ваш старпом не покинет ${computer}, а компьютер по адресу ${address} будет выполнять для него работу. Когда компьютер будет добавлен, я смогу перенести старпома туда.`;
       case "vi":
         return `Thuyền phó của bạn vẫn ở trên ${computer}, còn máy tính tại ${address} sẽ chạy công việc cho thuyền phó. Sau khi thêm xong, tôi có thể chuyển thuyền phó của bạn sang đó.`;
       case "zh-Hans":
@@ -73314,11 +73314,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `연락 닿지 않는 컴퓨터의 작업이 ${to}에서 이어지며, 그 항목은 목록에서 빠졌습니다.`;
       case "pl":
-        return `Zadania komputera poza zasięgiem są kontynuowane na komputerze ${to}, a tamten wpis zniknął z twojej listy.`;
+        return `Zadania komputera poza zasięgiem przejmuje teraz ${to}, a tamten wpis zniknął z twojej listy.`;
       case "pt-BR":
-        return `As tarefas de um computador fora de alcance continuam em ${to}, e essa entrada saiu da sua lista.`;
+        return `As tarefas de um computador fora de alcance passam para ${to}, e essa entrada saiu da sua lista.`;
       case "ru":
-        return `Задачи компьютера вне досягаемости продолжаются на компьютере ${to}, а его запись убрана из вашего списка.`;
+        return `Задачи компьютера вне досягаемости теперь продолжает ${to}, а его запись убрана из вашего списка.`;
       case "vi":
         return `Các tác vụ của máy tính đang ngoài tầm với tiếp tục trên ${to}, và mục đó đã được gỡ khỏi danh sách của bạn.`;
       case "zh-Hans":
@@ -90614,7 +90614,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `وجد ${device} ${computer} مجددًا. يشغّل العمل كما من قبل.`;
       case "cs":
-        return `Počítač ${device} znovu našel počítač ${computer}. Spouští práci jako dřív.`;
+        return `Počítač ${device} znovu našel ${computer}. Spouští práci jako dřív.`;
       case "de":
         return `${device} hat sich wieder mit ${computer} verbunden. Er führt Arbeit aus wie zuvor.`;
       case "es":
@@ -90651,7 +90651,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `وجد ${device} ${computer} مجددًا. يشغّل العمل كما من قبل. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${device} znovu našel počítač ${computer}. Spouští práci jako dřív. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${device} znovu našel ${computer}. Spouští práci jako dřív. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${device} hat sich wieder mit ${computer} verbunden. Er führt Arbeit aus wie zuvor. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -90663,7 +90663,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${device}이(가) ${computer}을(를) 다시 찾았어요. 전처럼 작업을 실행해요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${device} ponownie odnalazł ${computer}. Wykonuje pracę tak jak wcześniej. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${device} ponownie odnalazł ${computer}. Wykonuje pracę tak jak wcześniej. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
         return `${device} encontrou ${computer} de novo. Ele roda trabalho como antes. Ele chegou a ${computer} por esta rede.`;
       case "ru":
@@ -90688,7 +90688,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `وجد ${device} ${computer} مجددًا. يشغّل العمل كما من قبل. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${device} znovu našel počítač ${computer}. Spouští práci jako dřív. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${device} znovu našel ${computer}. Spouští práci jako dřív. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${device} hat sich wieder mit ${computer} verbunden. Er führt Arbeit aus wie zuvor. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -90700,7 +90700,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${device}이(가) ${computer}을(를) 다시 찾았어요. 전처럼 작업을 실행해요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${device} ponownie odnalazł ${computer}. Wykonuje pracę tak jak wcześniej. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${device} ponownie odnalazł ${computer}. Wykonuje pracę tak jak wcześniej. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
         return `${device} encontrou ${computer} de novo. Ele roda trabalho como antes. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
@@ -90725,7 +90725,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `وجد ${device} ${computer} مجددًا. يمكنه التحكم في نائب القبطان.`;
       case "cs":
-        return `Počítač ${device} znovu našel počítač ${computer}. Může ovládat vašeho prvního důstojníka.`;
+        return `Počítač ${device} znovu našel ${computer}. Může ovládat vašeho prvního důstojníka.`;
       case "de":
         return `${device} hat sich wieder mit ${computer} verbunden. Er kann deinen ersten Offizier steuern.`;
       case "es":
@@ -90762,7 +90762,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `وجد ${device} ${computer} مجددًا. يمكنه التحكم في نائب القبطان. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${device} znovu našel počítač ${computer}. Může ovládat vašeho prvního důstojníka. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${device} znovu našel ${computer}. Může ovládat vašeho prvního důstojníka. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${device} hat sich wieder mit ${computer} verbunden. Er kann deinen ersten Offizier steuern. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -90774,7 +90774,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${device}이(가) ${computer}을(를) 다시 찾았어요. 일등항해사를 조작할 수 있어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${device} ponownie odnalazł ${computer}. Może sterować twoim pierwszym oficerem. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${device} ponownie odnalazł ${computer}. Może sterować twoim pierwszym oficerem. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
         return `${device} encontrou ${computer} de novo. Ele pode controlar seu imediato. Ele chegou a ${computer} por esta rede.`;
       case "ru":
@@ -90799,7 +90799,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `وجد ${device} ${computer} مجددًا. يمكنه التحكم في نائب القبطان. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${device} znovu našel počítač ${computer}. Může ovládat vašeho prvního důstojníka. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${device} znovu našel ${computer}. Může ovládat vašeho prvního důstojníka. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${device} hat sich wieder mit ${computer} verbunden. Er kann deinen ersten Offizier steuern. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -90811,7 +90811,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${device}이(가) ${computer}을(를) 다시 찾았어요. 일등항해사를 조작할 수 있어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${device} ponownie odnalazł ${computer}. Może sterować twoim pierwszym oficerem. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${device} ponownie odnalazł ${computer}. Może sterować twoim pierwszym oficerem. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
         return `${device} encontrou ${computer} de novo. Ele pode controlar seu imediato. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
@@ -90836,7 +90836,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان ولا يأخذ أي عمل. وتبقى مهام نائب القبطان ومحادثته على ${computer}.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a nepřijímá práci. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a nepřijímá práci. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern und übernimmt keine Arbeit. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}.`;
       case "es":
@@ -90848,9 +90848,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작할 수 있고 작업은 맡지 않아요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i nie przyjmuje pracy. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i nie przyjmuje pracy. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato e não aceita trabalho. As tarefas e a conversa do seu imediato ficam em ${computer}.`;
+        return `${name} entrou. Ele pode controlar seu imediato e não aceita trabalho. As tarefas e a conversa do seu imediato continuam com ${computer}.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом и не берёт работу. Задачи и разговор старпома по-прежнему хранит ${computer}.`;
       case "vi":
@@ -90873,7 +90873,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان ولا يأخذ أي عمل. وتبقى مهام نائب القبطان ومحادثته على ${computer}. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a nepřijímá práci. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a nepřijímá práci. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern und übernimmt keine Arbeit. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -90885,9 +90885,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작할 수 있고 작업은 맡지 않아요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i nie przyjmuje pracy. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i nie przyjmuje pracy. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato e não aceita trabalho. As tarefas e a conversa do seu imediato ficam em ${computer}. Ele chegou a ${computer} por esta rede.`;
+        return `${name} entrou. Ele pode controlar seu imediato e não aceita trabalho. As tarefas e a conversa do seu imediato continuam com ${computer}. Ele chegou a ${computer} por esta rede.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом и не берёт работу. Задачи и разговор старпома по-прежнему хранит ${computer}. Он нашёл ${computer} в этой сети.`;
       case "vi":
@@ -90910,7 +90910,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان ولا يأخذ أي عمل. وتبقى مهام نائب القبطان ومحادثته على ${computer}. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a nepřijímá práci. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a nepřijímá práci. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern und übernimmt keine Arbeit. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -90922,9 +90922,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작할 수 있고 작업은 맡지 않아요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i nie przyjmuje pracy. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i nie przyjmuje pracy. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato e não aceita trabalho. As tarefas e a conversa do seu imediato ficam em ${computer}. Ele chegou a ${computer} pela sua rede privada.`;
+        return `${name} entrou. Ele pode controlar seu imediato e não aceita trabalho. As tarefas e a conversa do seu imediato continuam com ${computer}. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом и не берёт работу. Задачи и разговор старпома по-прежнему хранит ${computer}. Он нашёл ${computer} через вашу частную сеть.`;
       case "vi":
@@ -90983,7 +90983,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -90995,7 +90995,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele chegou a ${computer} por esta rede.`;
       case "ru":
@@ -91020,7 +91020,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91032,7 +91032,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
@@ -91093,7 +91093,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. لديه Claude Code، ولا git ولا تسجيلات دخول بعد. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. Má Claude Code, ale zatím nemá git ani přihlášení. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Má Claude Code, ale zatím nemá git ani přihlášení. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat Claude Code, aber noch kein git und keine Anmeldungen. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91105,7 +91105,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. Claude Code가 있고, 아직 git이나 로그인은 없어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Ma Claude Code, ale nie ma jeszcze narzędzia git ani logowań. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Ma Claude Code, ale nie ma jeszcze narzędzia git ani logowań. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele tem Claude Code, e ainda não tem git nem logins. Ele chegou a ${computer} por esta rede.`;
       case "ru":
@@ -91130,7 +91130,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. لديه Claude Code، ولا git ولا تسجيلات دخول بعد. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. Má Claude Code, ale zatím nemá git ani přihlášení. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Má Claude Code, ale zatím nemá git ani přihlášení. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat Claude Code, aber noch kein git und keine Anmeldungen. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91142,7 +91142,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. Claude Code가 있고, 아직 git이나 로그인은 없어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Ma Claude Code, ale nie ma jeszcze narzędzia git ani logowań. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Ma Claude Code, ale nie ma jeszcze narzędzia git ani logowań. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele tem Claude Code, e ainda não tem git nem logins. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
@@ -91239,7 +91239,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. لديه git وClaude Code، ولا تسجيلات دخول بعد. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. Má git a Claude Code, ale zatím žádná přihlášení. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Má git a Claude Code, ale zatím žádná přihlášení. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat git und Claude Code, aber noch keine Anmeldungen. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91251,7 +91251,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. git과 Claude Code가 있고, 아직 로그인은 없어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Ma git i Claude Code, ale nie ma jeszcze logowań. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Ma git i Claude Code, ale nie ma jeszcze logowań. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele tem git e Claude Code, e ainda não tem logins. Ele chegou a ${computer} por esta rede.`;
       case "ru":
@@ -91276,7 +91276,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. لديه git وClaude Code، ولا تسجيلات دخول بعد. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. Má git a Claude Code, ale zatím žádná přihlášení. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Má git a Claude Code, ale zatím žádná přihlášení. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat git und Claude Code, aber noch keine Anmeldungen. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91288,7 +91288,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. git과 Claude Code가 있고, 아직 로그인은 없어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Ma git i Claude Code, ale nie ma jeszcze logowań. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Ma git i Claude Code, ale nie ma jeszcze logowań. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele tem git e Claude Code, e ainda não tem logins. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
@@ -91313,7 +91313,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. لديه git، ولا Claude Code ولا تسجيلات دخول بعد. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. Má git, ale zatím nemá Claude Code ani přihlášení. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Má git, ale zatím nemá Claude Code ani přihlášení. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat git, aber noch kein Claude Code und keine Anmeldungen. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91325,7 +91325,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. git이 있고, 아직 Claude Code나 로그인은 없어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Ma git, ale nie ma jeszcze Claude Code ani logowań. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Ma git, ale nie ma jeszcze Claude Code ani logowań. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele tem git, e ainda não tem Claude Code nem logins. Ele chegou a ${computer} por esta rede.`;
       case "ru":
@@ -91350,7 +91350,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. لديه git، ولا Claude Code ولا تسجيلات دخول بعد. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. Má git, ale zatím nemá Claude Code ani přihlášení. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Má git, ale zatím nemá Claude Code ani přihlášení. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat git, aber noch kein Claude Code und keine Anmeldungen. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91362,7 +91362,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. git이 있고, 아직 Claude Code나 로그인은 없어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Ma git, ale nie ma jeszcze Claude Code ani logowań. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Ma git, ale nie ma jeszcze Claude Code ani logowań. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele tem git, e ainda não tem Claude Code nem logins. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
@@ -91423,7 +91423,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. ليس لديه git ولا Claude Code ولا تسجيلات دخول بعد. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. Zatím nemá git, Claude Code ani přihlášení. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Zatím nemá git, Claude Code ani přihlášení. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat noch kein git, kein Claude Code und keine Anmeldungen. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91435,7 +91435,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. 아직 git, Claude Code, 로그인이 없어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Nie ma jeszcze narzędzia git, Claude Code ani logowań. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Nie ma jeszcze narzędzia git, Claude Code ani logowań. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele ainda não tem git, Claude Code nem logins. Ele chegou a ${computer} por esta rede.`;
       case "ru":
@@ -91460,7 +91460,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name} إلى أجهزتك. ليس لديه git ولا Claude Code ولا تسجيلات دخول بعد. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil k vašim zařízením. Zatím nemá git, Claude Code ani přihlášení. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil k vašim zařízením. Zatím nemá git, Claude Code ani přihlášení. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist deinen Geräten beigetreten. Er hat noch kein git, kein Claude Code und keine Anmeldungen. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91472,7 +91472,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 기기에 참여했어요. 아직 git, Claude Code, 로그인이 없어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył do twoich urządzeń. Nie ma jeszcze narzędzia git, Claude Code ani logowań. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył do twoich urządzeń. Nie ma jeszcze narzędzia git, Claude Code ani logowań. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
         return `${name} entrou nos seus dispositivos. Ele ainda não tem git, Claude Code nem logins. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
@@ -91497,7 +91497,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان وتشغيل عمله. وتبقى مهام نائب القبطان ومحادثته على ${computer}.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a spouštět jeho práci. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a spouštět jeho práci. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern und seine Arbeit ausführen. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}.`;
       case "es":
@@ -91509,9 +91509,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작하고 그 작업을 실행할 수 있어요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i wykonywać jego pracę. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i wykonywać jego pracę. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato e rodar o trabalho dele. As tarefas e a conversa do seu imediato ficam em ${computer}.`;
+        return `${name} entrou. Ele pode controlar seu imediato e rodar o trabalho dele. As tarefas e a conversa do seu imediato continuam com ${computer}.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом и выполнять его работу. Задачи и разговор старпома по-прежнему хранит ${computer}.`;
       case "vi":
@@ -91534,7 +91534,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان وتشغيل عمله. وتبقى مهام نائب القبطان ومحادثته على ${computer}. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a spouštět jeho práci. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a spouštět jeho práci. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern und seine Arbeit ausführen. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91546,9 +91546,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작하고 그 작업을 실행할 수 있어요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i wykonywać jego pracę. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i wykonywać jego pracę. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato e rodar o trabalho dele. As tarefas e a conversa do seu imediato ficam em ${computer}. Ele chegou a ${computer} por esta rede.`;
+        return `${name} entrou. Ele pode controlar seu imediato e rodar o trabalho dele. As tarefas e a conversa do seu imediato continuam com ${computer}. Ele chegou a ${computer} por esta rede.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом и выполнять его работу. Задачи и разговор старпома по-прежнему хранит ${computer}. Он нашёл ${computer} в этой сети.`;
       case "vi":
@@ -91571,7 +91571,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان وتشغيل عمله. وتبقى مهام نائب القبطان ومحادثته على ${computer}. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a spouštět jeho práci. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka a spouštět jeho práci. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern und seine Arbeit ausführen. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91583,9 +91583,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작하고 그 작업을 실행할 수 있어요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i wykonywać jego pracę. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem i wykonywać jego pracę. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato e rodar o trabalho dele. As tarefas e a conversa do seu imediato ficam em ${computer}. Ele chegou a ${computer} pela sua rede privada.`;
+        return `${name} entrou. Ele pode controlar seu imediato e rodar o trabalho dele. As tarefas e a conversa do seu imediato continuam com ${computer}. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом и выполнять его работу. Задачи и разговор старпома по-прежнему хранит ${computer}. Он нашёл ${computer} через вашу частную сеть.`;
       case "vi":
@@ -91644,7 +91644,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان. وتبقى مهام نائب القبطان ومحادثته على ${computer}.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}.`;
       case "es":
@@ -91656,9 +91656,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작할 수 있어요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato. As tarefas e a conversa do seu imediato ficam em ${computer}.`;
+        return `${name} entrou. Ele pode controlar seu imediato. As tarefas e a conversa do seu imediato continuam com ${computer}.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом. Задачи и разговор старпома по-прежнему хранит ${computer}.`;
       case "vi":
@@ -91681,7 +91681,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان. وتبقى مهام نائب القبطان ومحادثته على ${computer}. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91693,9 +91693,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작할 수 있어요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato. As tarefas e a conversa do seu imediato ficam em ${computer}. Ele chegou a ${computer} por esta rede.`;
+        return `${name} entrou. Ele pode controlar seu imediato. As tarefas e a conversa do seu imediato continuam com ${computer}. Ele chegou a ${computer} por esta rede.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом. Задачи и разговор старпома по-прежнему хранит ${computer}. Он нашёл ${computer} в этой сети.`;
       case "vi":
@@ -91718,7 +91718,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يمكنه التحكم في نائب القبطان. وتبقى مهام نائب القبطان ومحادثته على ${computer}. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka. Úkoly a konverzace vašeho prvního důstojníka zůstávají na počítači ${computer}. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil. Může ovládat vašeho prvního důstojníka. Úkoly a konverzace vašeho prvního důstojníka dál uchovává ${computer}. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist beigetreten. Er kann deinen ersten Offizier steuern. Die Aufgaben und die Unterhaltung deines ersten Offiziers bleiben auf ${computer}. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91730,9 +91730,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 일등항해사를 조작할 수 있어요. 일등항해사의 작업과 대화는 ${computer}에 그대로 있어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem. Zadania i rozmowa twojego pierwszego oficera pozostają na komputerze ${computer}. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył. Może sterować twoim pierwszym oficerem. Zadania i rozmowę twojego pierwszego oficera nadal przechowuje ${computer}. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
-        return `${name} entrou. Ele pode controlar seu imediato. As tarefas e a conversa do seu imediato ficam em ${computer}. Ele chegou a ${computer} pela sua rede privada.`;
+        return `${name} entrou. Ele pode controlar seu imediato. As tarefas e a conversa do seu imediato continuam com ${computer}. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
         return `Компьютер ${name} подключился. Он может управлять старпомом. Задачи и разговор старпома по-прежнему хранит ${computer}. Он нашёл ${computer} через вашу частную сеть.`;
       case "vi":
@@ -91791,7 +91791,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يأخذ العمل فقط ولا يمكنه التحكم في نائب القبطان. وصل إلى ${computer} على هذه الشبكة.`;
       case "cs":
-        return `Počítač ${name} se připojil. Přijímá jen práci a nemůže ovládat vašeho prvního důstojníka. K počítači ${computer} se dostal přes tuto síť.`;
+        return `Počítač ${name} se připojil. Přijímá jen práci a nemůže ovládat vašeho prvního důstojníka. Na ${computer} se dostal přes tuto síť.`;
       case "de":
         return `${name} ist beigetreten. Er übernimmt nur Arbeit und kann deinen ersten Offizier nicht steuern. Er hat sich in diesem Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91803,7 +91803,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 작업만 맡고 일등항해사는 조작할 수 없어요. 이 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Tylko przyjmuje pracę i nie może sterować twoim pierwszym oficerem. Połączył się z komputerem ${computer} w tej sieci.`;
+        return `Komputer ${name} dołączył. Tylko przyjmuje pracę i nie może sterować twoim pierwszym oficerem. Znalazł ${computer} w tej sieci.`;
       case "pt-BR":
         return `${name} entrou. Ele só aceita trabalho e não pode controlar seu imediato. Ele chegou a ${computer} por esta rede.`;
       case "ru":
@@ -91828,7 +91828,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `انضم ${name}. يأخذ العمل فقط ولا يمكنه التحكم في نائب القبطان. وصل إلى ${computer} على شبكتك الخاصة.`;
       case "cs":
-        return `Počítač ${name} se připojil. Přijímá jen práci a nemůže ovládat vašeho prvního důstojníka. K počítači ${computer} se dostal přes vaši soukromou síť.`;
+        return `Počítač ${name} se připojil. Přijímá jen práci a nemůže ovládat vašeho prvního důstojníka. Na ${computer} se dostal přes vaši soukromou síť.`;
       case "de":
         return `${name} ist beigetreten. Er übernimmt nur Arbeit und kann deinen ersten Offizier nicht steuern. Er hat sich in deinem privaten Netzwerk mit ${computer} verbunden.`;
       case "es":
@@ -91840,7 +91840,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name} 컴퓨터가 참여했어요. 작업만 맡고 일등항해사는 조작할 수 없어요. 개인 네트워크로 ${computer}에 연결했어요.`;
       case "pl":
-        return `Komputer ${name} dołączył. Tylko przyjmuje pracę i nie może sterować twoim pierwszym oficerem. Połączył się z komputerem ${computer} w twojej sieci prywatnej.`;
+        return `Komputer ${name} dołączył. Tylko przyjmuje pracę i nie może sterować twoim pierwszym oficerem. Znalazł ${computer} w twojej sieci prywatnej.`;
       case "pt-BR":
         return `${name} entrou. Ele só aceita trabalho e não pode controlar seu imediato. Ele chegou a ${computer} pela sua rede privada.`;
       case "ru":
@@ -96011,7 +96011,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `대신 ${here} 실행하려면 ${project}의 실행 위치를 ${computer}(으)로 설정하세요.`;
       case "pl":
-        return `Aby zamiast tego uruchomić je ${here}, ustaw projekt ${project} tak, by działał na komputerze ${computer}.`;
+        return `Aby zamiast tego uruchomić je ${here}, ustaw dla projektu ${project} opcję „Działa na” na ${computer}.`;
       case "pt-BR":
         return `Para rodá-la ${here}, defina ${computer} como o computador de ${project}.`;
       case "ru":
@@ -96049,7 +96049,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `대신 ${here} 실행하려면 일등항해사에게 ${task}을(를) ${computer}에서 실행해 달라고 하세요.`;
       case "pl":
-        return `Aby zamiast tego uruchomić je ${here}, poproś swojego pierwszego oficera o uruchomienie zadania ${task} na komputerze ${computer}.`;
+        return `Aby zamiast tego uruchomić je ${here}, poproś swojego pierwszego oficera o przeniesienie zadania ${task} na ${computer}.`;
       case "pt-BR":
         return `Para rodá-la ${here}, peça ao seu imediato para rodar ${task} usando ${computer}.`;
       case "ru":
@@ -96149,7 +96149,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `يعمل ${name} الآن على ${computer}. تبدأ مهمته التالية ${here}.`;
       case "cs":
-        return `Projekt ${name} teď běží na počítači ${computer}. Jeho další úkol se spustí ${here}.`;
+        return `U projektu ${name} je teď „Běží na“ nastaveno na ${computer}. Jeho další úkol se spustí ${here}.`;
       case "de":
         return `${name} läuft jetzt auf ${computer}. Seine nächste Aufgabe startet ${here}.`;
       case "es":
@@ -96161,7 +96161,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${name}은(는) 이제 ${computer}에서 실행돼요. 다음 작업은 ${here} 시작해요.`;
       case "pl":
-        return `Projekt ${name} działa teraz na komputerze ${computer}. Jego następne zadanie uruchomi się ${here}.`;
+        return `Projekt ${name} ma teraz ustawione „Działa na”: ${computer}. Jego następne zadanie uruchomi się ${here}.`;
       case "pt-BR":
         return `O computador de ${name} agora é ${computer}. A próxima tarefa começa ${here}.`;
       case "ru":
@@ -96275,13 +96275,13 @@ var PhoneCardCatalog = (function(exports) {
       case "cs":
         switch (pluralCategory(input.minutes)) {
           case "one":
-            return `${computer}: v Infinitary ${minutes} minutu nic neběželo a probuzení nepomohlo, proto byla aplikace restartována.`;
+            return `V aplikaci Infinitary, kterou spouští ${computer}, ${minutes} minutu nic neběželo a probuzení nepomohlo, proto byla aplikace restartována.`;
           case "few":
-            return `${computer}: v Infinitary ${minutes} minuty nic neběželo a probuzení nepomohlo, proto byla aplikace restartována.`;
+            return `V aplikaci Infinitary, kterou spouští ${computer}, ${minutes} minuty nic neběželo a probuzení nepomohlo, proto byla aplikace restartována.`;
           case "many":
-            return `${computer}: v Infinitary ${minutes} minuty nic neběželo a probuzení nepomohlo, proto byla aplikace restartována.`;
+            return `V aplikaci Infinitary, kterou spouští ${computer}, ${minutes} minuty nic neběželo a probuzení nepomohlo, proto byla aplikace restartována.`;
           default:
-            return `${computer}: v Infinitary ${minutes} minut nic neběželo a probuzení nepomohlo, proto byla aplikace restartována.`;
+            return `V aplikaci Infinitary, kterou spouští ${computer}, ${minutes} minut nic neběželo a probuzení nepomohlo, proto byla aplikace restartována.`;
         }
       case "de":
         switch (pluralCategory(input.minutes)) {
@@ -96321,33 +96321,33 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         switch (pluralCategory(input.minutes)) {
           case "one":
-            return `${computer}: przez ${minutes} minutę nic w Infinitary nie działało, a wybudzenie nie pomogło, więc aplikacja została uruchomiona ponownie.`;
+            return `W aplikacji Infinitary, którą uruchamia ${computer}, przez ${minutes} minutę nic nie działało, a wybudzenie nie pomogło, więc aplikacja została uruchomiona ponownie.`;
           case "few":
-            return `${computer}: przez ${minutes} minuty nic w Infinitary nie działało, a wybudzenie nie pomogło, więc aplikacja została uruchomiona ponownie.`;
+            return `W aplikacji Infinitary, którą uruchamia ${computer}, przez ${minutes} minuty nic nie działało, a wybudzenie nie pomogło, więc aplikacja została uruchomiona ponownie.`;
           case "many":
-            return `${computer}: przez ${minutes} minut nic w Infinitary nie działało, a wybudzenie nie pomogło, więc aplikacja została uruchomiona ponownie.`;
+            return `W aplikacji Infinitary, którą uruchamia ${computer}, przez ${minutes} minut nic nie działało, a wybudzenie nie pomogło, więc aplikacja została uruchomiona ponownie.`;
           default:
-            return `${computer}: przez ${minutes} minuty nic w Infinitary nie działało, a wybudzenie nie pomogło, więc aplikacja została uruchomiona ponownie.`;
+            return `W aplikacji Infinitary, którą uruchamia ${computer}, przez ${minutes} minuty nic nie działało, a wybudzenie nie pomogło, więc aplikacja została uruchomiona ponownie.`;
         }
       case "pt-BR":
         switch (pluralCategory(input.minutes)) {
           case "one":
-            return `Nada do Infinitary foi executado em ${computer} por ${minutes} minuto, e despertá-lo não adiantou. Por isso ele foi reiniciado.`;
+            return `Nada do Infinitary que ${computer} roda foi executado por ${minutes} minuto, e despertá-lo não adiantou. Por isso ele foi reiniciado.`;
           case "many":
-            return `Nada do Infinitary foi executado em ${computer} por ${minutes} minutos, e despertá-lo não adiantou. Por isso ele foi reiniciado.`;
+            return `Nada do Infinitary que ${computer} roda foi executado por ${minutes} minutos, e despertá-lo não adiantou. Por isso ele foi reiniciado.`;
           default:
-            return `Nada do Infinitary foi executado em ${computer} por ${minutes} minutos, e despertá-lo não adiantou. Por isso ele foi reiniciado.`;
+            return `Nada do Infinitary que ${computer} roda foi executado por ${minutes} minutos, e despertá-lo não adiantou. Por isso ele foi reiniciado.`;
         }
       case "ru":
         switch (pluralCategory(input.minutes)) {
           case "one":
-            return `${computer}: в Infinitary ничего не выполнялось ${minutes} минуту, и возобновить работу не удалось, поэтому Infinitary перезапущен.`;
+            return `В Infinitary, который запускает ${computer}, ничего не выполнялось ${minutes} минуту, и возобновить работу не удалось, поэтому Infinitary перезапущен.`;
           case "few":
-            return `${computer}: в Infinitary ничего не выполнялось ${minutes} минуты, и возобновить работу не удалось, поэтому Infinitary перезапущен.`;
+            return `В Infinitary, который запускает ${computer}, ничего не выполнялось ${minutes} минуты, и возобновить работу не удалось, поэтому Infinitary перезапущен.`;
           case "many":
-            return `${computer}: в Infinitary ничего не выполнялось ${minutes} минут, и возобновить работу не удалось, поэтому Infinitary перезапущен.`;
+            return `В Infinitary, который запускает ${computer}, ничего не выполнялось ${minutes} минут, и возобновить работу не удалось, поэтому Infinitary перезапущен.`;
           default:
-            return `${computer}: в Infinitary ничего не выполнялось ${minutes} минуты, и возобновить работу не удалось, поэтому Infinitary перезапущен.`;
+            return `В Infinitary, который запускает ${computer}, ничего не выполнялось ${minutes} минуты, и возобновить работу не удалось, поэтому Infinitary перезапущен.`;
         }
       case "vi":
         switch (pluralCategory(input.minutes)) {
@@ -96408,13 +96408,13 @@ var PhoneCardCatalog = (function(exports) {
       case "cs":
         switch (pluralCategory(input.minutes)) {
           case "one":
-            return `${computer}: systém pozastavil Infinitary na ${minutes} minutu. Aplikace byla probuzena a pokračovala tam, kde přestala.`;
+            return `Systém na ${minutes} minutu pozastavil aplikaci Infinitary, kterou spouští ${computer}. Aplikace byla probuzena a pokračovala tam, kde přestala.`;
           case "few":
-            return `${computer}: systém pozastavil Infinitary na ${minutes} minuty. Aplikace byla probuzena a pokračovala tam, kde přestala.`;
+            return `Systém na ${minutes} minuty pozastavil aplikaci Infinitary, kterou spouští ${computer}. Aplikace byla probuzena a pokračovala tam, kde přestala.`;
           case "many":
-            return `${computer}: systém pozastavil Infinitary na ${minutes} minuty. Aplikace byla probuzena a pokračovala tam, kde přestala.`;
+            return `Systém na ${minutes} minuty pozastavil aplikaci Infinitary, kterou spouští ${computer}. Aplikace byla probuzena a pokračovala tam, kde přestala.`;
           default:
-            return `${computer}: systém pozastavil Infinitary na ${minutes} minut. Aplikace byla probuzena a pokračovala tam, kde přestala.`;
+            return `Systém na ${minutes} minut pozastavil aplikaci Infinitary, kterou spouští ${computer}. Aplikace byla probuzena a pokračovala tam, kde přestala.`;
         }
       case "de":
         switch (pluralCategory(input.minutes)) {
@@ -96454,33 +96454,33 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         switch (pluralCategory(input.minutes)) {
           case "one":
-            return `${computer}: system wstrzymał Infinitary na ${minutes} minutę. Aplikacja została wybudzona i działa dalej od miejsca, w którym stanęła.`;
+            return `System wstrzymał na ${minutes} minutę aplikację Infinitary, którą uruchamia ${computer}. Aplikacja została wybudzona i działa dalej od miejsca, w którym stanęła.`;
           case "few":
-            return `${computer}: system wstrzymał Infinitary na ${minutes} minuty. Aplikacja została wybudzona i działa dalej od miejsca, w którym stanęła.`;
+            return `System wstrzymał na ${minutes} minuty aplikację Infinitary, którą uruchamia ${computer}. Aplikacja została wybudzona i działa dalej od miejsca, w którym stanęła.`;
           case "many":
-            return `${computer}: system wstrzymał Infinitary na ${minutes} minut. Aplikacja została wybudzona i działa dalej od miejsca, w którym stanęła.`;
+            return `System wstrzymał na ${minutes} minut aplikację Infinitary, którą uruchamia ${computer}. Aplikacja została wybudzona i działa dalej od miejsca, w którym stanęła.`;
           default:
-            return `${computer}: system wstrzymał Infinitary na ${minutes} minuty. Aplikacja została wybudzona i działa dalej od miejsca, w którym stanęła.`;
+            return `System wstrzymał na ${minutes} minuty aplikację Infinitary, którą uruchamia ${computer}. Aplikacja została wybudzona i działa dalej od miejsca, w którym stanęła.`;
         }
       case "pt-BR":
         switch (pluralCategory(input.minutes)) {
           case "one":
-            return `O sistema pausou o Infinitary em ${computer} por ${minutes} minuto. Ele foi despertado e continuou de onde parou.`;
+            return `O sistema pausou por ${minutes} minuto o Infinitary que ${computer} roda. Ele foi despertado e continuou de onde parou.`;
           case "many":
-            return `O sistema pausou o Infinitary em ${computer} por ${minutes} minutos. Ele foi despertado e continuou de onde parou.`;
+            return `O sistema pausou por ${minutes} minutos o Infinitary que ${computer} roda. Ele foi despertado e continuou de onde parou.`;
           default:
-            return `O sistema pausou o Infinitary em ${computer} por ${minutes} minutos. Ele foi despertado e continuou de onde parou.`;
+            return `O sistema pausou por ${minutes} minutos o Infinitary que ${computer} roda. Ele foi despertado e continuou de onde parou.`;
         }
       case "ru":
         switch (pluralCategory(input.minutes)) {
           case "one":
-            return `${computer}: система приостановила Infinitary на ${minutes} минуту. Работа возобновлена с того места, где остановилась.`;
+            return `Система приостановила на ${minutes} минуту Infinitary, который запускает ${computer}. Работа возобновлена с того места, где остановилась.`;
           case "few":
-            return `${computer}: система приостановила Infinitary на ${minutes} минуты. Работа возобновлена с того места, где остановилась.`;
+            return `Система приостановила на ${minutes} минуты Infinitary, который запускает ${computer}. Работа возобновлена с того места, где остановилась.`;
           case "many":
-            return `${computer}: система приостановила Infinitary на ${minutes} минут. Работа возобновлена с того места, где остановилась.`;
+            return `Система приостановила на ${minutes} минут Infinitary, который запускает ${computer}. Работа возобновлена с того места, где остановилась.`;
           default:
-            return `${computer}: система приостановила Infinitary на ${minutes} минуты. Работа возобновлена с того места, где остановилась.`;
+            return `Система приостановила на ${minutes} минуты Infinitary, который запускает ${computer}. Работа возобновлена с того места, где остановилась.`;
         }
       case "vi":
         switch (pluralCategory(input.minutes)) {
@@ -129851,11 +129851,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `지침에 따라 턴이 끝나면 ${from}에서 ${to}(으)로 옮겨요: “${direction}”.`;
       case "pl":
-        return `Na koniec swojej tury przeniesie się z ${from} na ${to}, jak mówi twoja stała wytyczna: „${direction}”.`;
+        return `Na koniec swojej tury opuści ${from} i przeniesie się na ${to}, jak mówi twoja stała wytyczna: „${direction}”.`;
       case "pt-BR":
-        return `Passa de ${from} para ${to} no fim do turno, como diz sua diretriz permanente: “${direction}”.`;
+        return `No fim do turno, deixa ${from} e passa para ${to}, como diz sua diretriz permanente: “${direction}”.`;
       case "ru":
-        return `В конце своего хода перейдёт с ${from} на ${to}, как говорит ваше постоянное указание: «${direction}».`;
+        return `В конце своего хода покинет ${from} и перейдёт на ${to}, как говорит ваше постоянное указание: «${direction}».`;
       case "vi":
         return `Chuyển từ ${from} sang ${to} khi hết lượt, như chỉ dẫn cố định của bạn nói: “${direction}”.`;
       case "zh-Hans":
@@ -129888,11 +129888,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `턴이 끝나면 ${from}에서 ${to}(으)로 옮겨요. 지침이 이제 ${from}을(를) 허락하지 않아요.`;
       case "pl":
-        return `Na koniec swojej tury przeniesie się z ${from} na ${to}: twoje stałe wytyczne nie pozwalają teraz na ${from}.`;
+        return `Na koniec swojej tury opuści ${from} i przeniesie się na ${to}: twoje stałe wytyczne nie pozwalają teraz na ${from}.`;
       case "pt-BR":
-        return `Passa de ${from} para ${to} no fim do turno: suas diretrizes permanentes não permitem mais ${from} agora.`;
+        return `No fim do turno, deixa ${from} e passa para ${to}: suas diretrizes permanentes não permitem mais ${from} agora.`;
       case "ru":
-        return `В конце своего хода перейдёт с ${from} на ${to}: ваши постоянные указания больше не разрешают ${from} сейчас.`;
+        return `В конце своего хода покинет ${from} и перейдёт на ${to}: ваши постоянные указания больше не разрешают ${from} сейчас.`;
       case "vi":
         return `Chuyển từ ${from} sang ${to} khi hết lượt: các chỉ dẫn cố định của bạn không còn cho phép ${from} lúc này.`;
       case "zh-Hans":
@@ -129926,11 +129926,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `지침에 따라 ${from}에서 ${to}(으)로 옮겼어요: “${direction}”.`;
       case "pl":
-        return `Przeniesiono z ${from} na ${to}, jak mówi twoja stała wytyczna: „${direction}”.`;
+        return `Zadanie opuściło ${from} i przeniosło się na ${to}, jak mówi twoja stała wytyczna: „${direction}”.`;
       case "pt-BR":
-        return `Passou de ${from} para ${to}, como diz sua diretriz permanente: “${direction}”.`;
+        return `Deixou ${from} e passou para ${to}, como diz sua diretriz permanente: “${direction}”.`;
       case "ru":
-        return `Перешла с ${from} на ${to}, как говорит ваше постоянное указание: «${direction}».`;
+        return `Покинула ${from} и перешла на ${to}, как говорит ваше постоянное указание: «${direction}».`;
       case "vi":
         return `Đã chuyển từ ${from} sang ${to}, như chỉ dẫn cố định của bạn nói: “${direction}”.`;
       case "zh-Hans":
@@ -129963,11 +129963,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${from}에서 ${to}(으)로 옮겼어요. 지침이 이제 ${from}을(를) 허락하지 않아요.`;
       case "pl":
-        return `Przeniesiono z ${from} na ${to}: twoje stałe wytyczne nie pozwalają teraz na ${from}.`;
+        return `Zadanie opuściło ${from} i przeniosło się na ${to}: twoje stałe wytyczne nie pozwalają teraz na ${from}.`;
       case "pt-BR":
-        return `Passou de ${from} para ${to}: suas diretrizes permanentes não permitem mais ${from} agora.`;
+        return `Deixou ${from} e passou para ${to}: suas diretrizes permanentes não permitem mais ${from} agora.`;
       case "ru":
-        return `Перешла с ${from} на ${to}: ваши постоянные указания больше не разрешают ${from} сейчас.`;
+        return `Покинула ${from} и перешла на ${to}: ваши постоянные указания больше не разрешают ${from} сейчас.`;
       case "vi":
         return `Đã chuyển từ ${from} sang ${to}: các chỉ dẫn cố định của bạn không còn cho phép ${from} lúc này.`;
       case "zh-Hans":
@@ -130000,11 +130000,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `지침이 다른 컴퓨터에 맡기도록 허락할 때까지 ${computer}에서 일시 중지했어요: “${direction}”. 이 작업에 보내는 메시지는 기다려요.`;
       case "pl":
-        return `Wstrzymano na ${computer}, aż twoja stała wytyczna pozwoli komputerowi ją przejąć: „${direction}”. Wiadomości do niej czekają.`;
+        return `Wstrzymano – trzyma je ${computer}, aż twoja stała wytyczna pozwoli komputerowi je przejąć: „${direction}”. Wiadomości do niego czekają.`;
       case "pt-BR":
-        return `Pausada em ${computer} até sua diretriz permanente deixar um computador assumir: “${direction}”. As mensagens para ela aguardam.`;
+        return `Pausada – ${computer} fica com ela até sua diretriz permanente deixar um computador assumir: “${direction}”. As mensagens para ela aguardam.`;
       case "ru":
-        return `Приостановлена на ${computer}, пока ваше постоянное указание не позволит компьютеру взять её: «${direction}». Сообщения ей ждут.`;
+        return `Приостановлена — её держит ${computer}, пока ваше постоянное указание не позволит компьютеру взять её: «${direction}». Сообщения ей ждут.`;
       case "vi":
         return `Tạm dừng trên ${computer} đến khi chỉ dẫn cố định của bạn cho phép một máy tính nhận việc: “${direction}”. Tin nhắn gửi đến nó sẽ chờ.`;
       case "zh-Hans":
@@ -130036,11 +130036,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `지침이 다른 컴퓨터에 맡기도록 허락할 때까지 ${computer}에서 일시 중지했어요. 이 작업에 보내는 메시지는 기다려요.`;
       case "pl":
-        return `Wstrzymano na ${computer}, aż twoje stałe wytyczne pozwolą komputerowi ją przejąć. Wiadomości do niej czekają.`;
+        return `Wstrzymano – trzyma je ${computer}, aż twoje stałe wytyczne pozwolą komputerowi je przejąć. Wiadomości do niego czekają.`;
       case "pt-BR":
-        return `Pausada em ${computer} até suas diretrizes permanentes deixarem um computador assumir. As mensagens para ela aguardam.`;
+        return `Pausada – ${computer} fica com ela até suas diretrizes permanentes deixarem um computador assumir. As mensagens para ela aguardam.`;
       case "ru":
-        return `Приостановлена на ${computer}, пока ваши постоянные указания не позволят компьютеру взять её. Сообщения ей ждут.`;
+        return `Приостановлена — её держит ${computer}, пока ваши постоянные указания не позволят компьютеру взять её. Сообщения ей ждут.`;
       case "vi":
         return `Tạm dừng trên ${computer} đến khi các chỉ dẫn cố định của bạn cho phép một máy tính nhận việc. Tin nhắn gửi đến nó sẽ chờ.`;
       case "zh-Hans":
@@ -130072,11 +130072,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${computer}에서 계속해요. 지침이 다시 그곳에서 허락해요.`;
       case "pl":
-        return `Kontynuuje na ${computer}: twoje stałe wytyczne znów na to pozwalają.`;
+        return `Wznowiono – prowadzi je ${computer}: twoje stałe wytyczne znów na to pozwalają.`;
       case "pt-BR":
-        return `Continua em ${computer}: suas diretrizes permanentes voltam a permitir lá.`;
+        return `Retomada – ${computer} continua com ela: suas diretrizes permanentes voltam a permitir isso.`;
       case "ru":
-        return `Продолжает на ${computer}: ваши постоянные указания снова это разрешают.`;
+        return `Возобновлена — её ведёт ${computer}: ваши постоянные указания снова это разрешают.`;
       case "vi":
         return `Tiếp tục trên ${computer}: các chỉ dẫn cố định của bạn lại cho phép ở đó.`;
       case "zh-Hans":
@@ -130815,6 +130815,41 @@ var PhoneCardCatalog = (function(exports) {
         return `‮on the other computer‬`;
     }
     return `on the other computer`;
+  }
+  function placeOnThisComputer() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `على هذا الحاسوب`;
+      case "cs":
+        return `na tomto počítači`;
+      case "de":
+        return `auf diesem Computer`;
+      case "es":
+        return `en esta computadora`;
+      case "fr":
+        return `sur cet ordinateur`;
+      case "ja":
+        return ` このコンピューター で`;
+      case "ko":
+        return `이 컴퓨터에서`;
+      case "pl":
+        return `na tym komputerze`;
+      case "pt-BR":
+        return `neste computador`;
+      case "ru":
+        return `на этом компьютере`;
+      case "vi":
+        return `trên máy tính này`;
+      case "zh-Hans":
+        return `在 这台电脑 上`;
+      case "zh-Hant":
+        return `在 這台電腦 上`;
+      case "en-XA":
+        return `[öñ ţĥîš çöɱþûţéŕ ~~~~~~]`;
+      case "ar-XB":
+        return `‮on this computer‬`;
+    }
+    return `on this computer`;
   }
   function placeOneTaskWait() {
     switch (currentLanguage()) {
@@ -131730,11 +131765,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${from}이(가) 앱이 보내는 작업을 맡는 시간이 끝나서 턴이 끝나면 ${from}에서 ${to}(으)로 옮겨요.`;
       case "pl":
-        return `Na koniec swojej tury przeniesie się z ${from} na ${to}: skończyły się godziny, w których ${from} przyjmuje pracę, którą aplikacja mu wysyła.`;
+        return `Na koniec swojej tury opuści ${from} i przeniesie się na ${to}: skończyły się godziny, w których ${from} przyjmuje pracę, którą aplikacja mu wysyła.`;
       case "pt-BR":
-        return `Passa de ${from} para ${to} no fim do turno: o horário em que ${from} aceita o trabalho que o app envia para ele acabou.`;
+        return `No fim do turno, deixa ${from} e passa para ${to}: o horário em que ${from} aceita o trabalho que o app envia para ele acabou.`;
       case "ru":
-        return `В конце своего хода перейдёт с ${from} на ${to}: часы, когда ${from} берёт работу, которую ему отправляет приложение, закончились.`;
+        return `В конце своего хода покинет ${from} и перейдёт на ${to}: часы, когда ${from} берёт работу, которую ему отправляет приложение, закончились.`;
       case "vi":
         return `Chuyển từ ${from} sang ${to} khi hết lượt: khung giờ ${from} nhận công việc ứng dụng gửi cho nó đã kết thúc.`;
       case "zh-Hans":
@@ -131767,11 +131802,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${from}이(가) 앱이 보내는 작업을 맡는 시간이 끝나서 ${from}에서 ${to}(으)로 옮겼어요.`;
       case "pl":
-        return `Przeniesiono z ${from} na ${to}: skończyły się godziny, w których ${from} przyjmuje pracę, którą aplikacja mu wysyła.`;
+        return `Zadanie opuściło ${from} i przeniosło się na ${to}: skończyły się godziny, w których ${from} przyjmuje pracę, którą aplikacja mu wysyła.`;
       case "pt-BR":
-        return `Passou de ${from} para ${to}: o horário em que ${from} aceita o trabalho que o app envia para ele tinha acabado.`;
+        return `Deixou ${from} e passou para ${to}: o horário em que ${from} aceita o trabalho que o app envia para ele tinha acabado.`;
       case "ru":
-        return `Перешла с ${from} на ${to}: часы, когда ${from} берёт работу, которую ему отправляет приложение, закончились.`;
+        return `Покинула ${from} и перешла на ${to}: часы, когда ${from} берёт работу, которую ему отправляет приложение, закончились.`;
       case "vi":
         return `Đã chuyển từ ${from} sang ${to}: khung giờ ${from} nhận công việc ứng dụng gửi cho nó đã kết thúc.`;
       case "zh-Hans":
@@ -131803,11 +131838,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `어느 컴퓨터든 앱이 보내는 작업을 맡는 시간이 될 때까지 ${computer}에서 일시 중지했어요. 이 작업에 보내는 메시지는 기다려요.`;
       case "pl":
-        return `Wstrzymano na ${computer}, aż zaczną się godziny, w których jakiś komputer przyjmuje pracę, którą aplikacja mu wysyła. Wiadomości do niej czekają.`;
+        return `Wstrzymano – trzyma je ${computer}, aż zaczną się godziny, w których jakiś komputer przyjmuje pracę, którą aplikacja mu wysyła. Wiadomości do niego czekają.`;
       case "pt-BR":
-        return `Pausada em ${computer} até abrir o horário de um computador para o trabalho que o app envia para ele. As mensagens para ela aguardam.`;
+        return `Pausada – ${computer} fica com ela até abrir o horário de um computador para o trabalho que o app envia para ele. As mensagens para ela aguardam.`;
       case "ru":
-        return `Приостановлена на ${computer}, пока не начнутся часы, когда какой-либо компьютер берёт работу, которую ему отправляет приложение. Сообщения ей ждут.`;
+        return `Приостановлена — её держит ${computer}, пока не начнутся часы, когда какой-либо компьютер берёт работу, которую ему отправляет приложение. Сообщения ей ждут.`;
       case "vi":
         return `Tạm dừng trên ${computer} đến khi một máy tính tới khung giờ nhận công việc ứng dụng gửi cho nó. Tin nhắn gửi đến nó sẽ chờ.`;
       case "zh-Hans":
@@ -131839,11 +131874,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${computer}에서 계속해요. 앱이 보내는 작업을 맡는 시간이 다시 시작됐어요.`;
       case "pl":
-        return `Kontynuuje na ${computer}: znów trwają jego godziny na pracę, którą aplikacja mu wysyła.`;
+        return `Wznowiono – prowadzi je ${computer}: znów trwają jego godziny na pracę, którą aplikacja mu wysyła.`;
       case "pt-BR":
-        return `Continua em ${computer}: o horário dele para o trabalho que o app envia para ele está aberto de novo.`;
+        return `Retomada – ${computer} continua com ela: o horário dele para o trabalho que o app envia para ele está aberto de novo.`;
       case "ru":
-        return `Продолжает на ${computer}: снова идут его часы для работы, которую ему отправляет приложение.`;
+        return `Возобновлена — её ведёт ${computer}: снова идут его часы для работы, которую ему отправляет приложение.`;
       case "vi":
         return `Tiếp tục trên ${computer}: khung giờ nhận công việc ứng dụng gửi cho nó đã mở lại.`;
       case "zh-Hans":
@@ -155105,7 +155140,7 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         return `Odczytano osobiste instrukcje i umiejętności w wersji ${version} (${computer}).`;
       case "pt-BR":
-        return `Leu as instruções e habilidades pessoais, versão ${version}, em ${computer}.`;
+        return `Leu as instruções e habilidades pessoais, versão ${version}, que ${computer} guarda.`;
       case "ru":
         return `Прочитаны личные инструкции и навыки версии ${version} (${computer}).`;
       case "vi":
@@ -174167,7 +174202,7 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         return `Komputer ${device} znów jest dostępny, ale nie ma tej samej wersji Infinitary co ${computer}.`;
       case "pt-BR":
-        return `${device} voltou, mas não roda a versão do Infinitary de ${computer}.`;
+        return `${device} voltou, mas não roda a mesma versão do Infinitary que ${computer}.`;
       case "ru":
         return `${device} снова на связи, но работает не на той же версии Infinitary, что и ${computer}.`;
       case "vi":
@@ -174593,7 +174628,7 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         return `Komputer ${name} ma już tę samą wersję Infinitary co ${computer}.`;
       case "pt-BR":
-        return `${name} já roda a versão do Infinitary de ${computer}.`;
+        return `${name} já roda a mesma versão do Infinitary que ${computer}.`;
       case "ru":
         return `${name} уже работает на той же версии Infinitary, что и ${computer}.`;
       case "vi":
@@ -177770,9 +177805,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${address}은(는) Infinitary가 ${computer}에서 이미 실행 중인 사용자예요.`;
       case "pl":
-        return `Infinitary już działa jako użytkownik ${address} na komputerze ${computer}.`;
+        return `Infinitary już działa jako użytkownik ${address}, którego ma ${computer}.`;
       case "pt-BR":
-        return `${address} é o usuário com que o Infinitary já roda, em ${computer}.`;
+        return `${address} é o usuário com que o Infinitary já roda, e ele pertence a ${computer}.`;
       case "ru":
         return `${address} — это тот же пользователь, от имени которого Infinitary уже работает (компьютер: ${computer}).`;
       case "vi":
@@ -177806,9 +177841,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${computer}의 다른 사용자나 다른 컴퓨터를 추가하세요.`;
       case "pl":
-        return `Dodaj innego użytkownika na komputerze ${computer} albo inny komputer.`;
+        return `Dodaj innego użytkownika, którego ma ${computer}, albo inny komputer.`;
       case "pt-BR":
-        return `Adicione outro usuário em ${computer}, ou outro computador.`;
+        return `Adicione outro usuário que ${computer} tenha, ou outro computador.`;
       case "ru":
         return `Добавьте другого пользователя (компьютер: ${computer}) или другой компьютер.`;
       case "vi":
@@ -178868,7 +178903,7 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         return `Komputer ${device} ma teraz tę samą wersję Infinitary co ${computer} i uruchomi ją, ${when}.`;
       case "pt-BR":
-        return `${device} agora tem a versão do Infinitary de ${computer} e a inicia ${when}.`;
+        return `${device} agora tem a mesma versão do Infinitary que ${computer} e a inicia ${when}.`;
       case "ru":
         return `Теперь на компьютере ${device} та же версия Infinitary, на которой работает ${computer}, и он запустит её ${when}.`;
       case "vi":
@@ -178905,7 +178940,7 @@ var PhoneCardCatalog = (function(exports) {
       case "pl":
         return `Komputer ${device} ma teraz tę samą wersję Infinitary co ${computer} i zacznie jej używać po ponownym uruchomieniu tam Infinitary.`;
       case "pt-BR":
-        return `${device} agora tem a versão do Infinitary de ${computer} e a roda quando ele for iniciado lá de novo.`;
+        return `${device} agora tem a mesma versão do Infinitary que ${computer} e a roda quando ele for iniciado lá de novo.`;
       case "ru":
         return `Теперь на компьютере ${device} та же версия Infinitary, на которой работает ${computer}; она заработает, когда её снова запустят там.`;
       case "vi":
@@ -222252,7 +222287,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `هل تريد إيقاف الاحتفاظ بنسخة على ${device}؟ لن يتمكن بعد ذلك من التولي ما دام ${home} خارج المتناول.`;
       case "cs":
-        return `Přestat uchovávat kopii na počítači ${device}? Pak už nebude moci převzít vašeho prvního důstojníka, když bude počítač ${home} mimo dosah.`;
+        return `Přestat uchovávat kopii na počítači ${device}? Pak už nebude moci převzít vašeho prvního důstojníka, když bude ${home} mimo dosah.`;
       case "de":
         return `Keine Kopie mehr auf ${device} behalten? Es kann dann nicht mehr übernehmen, solange ${home} außer Reichweite ist.`;
       case "es":
@@ -222264,11 +222299,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${device}에 사본 두기를 중지할까요? ${home}에 연락이 닿지 않는 동안 더 이상 이어받을 수 없어요.`;
       case "pl":
-        return `Przestać przechowywać kopię na komputerze ${device}? Nie będzie on już mógł przejąć pracy, gdy komputer ${home} jest poza zasięgiem.`;
+        return `Przestać przechowywać kopię na komputerze ${device}? Nie będzie on już mógł przejąć pracy, gdy ${home} jest poza zasięgiem.`;
       case "pt-BR":
         return `Parar de manter uma cópia em ${device}? Ele não poderá mais assumir enquanto ${home} estiver fora de alcance.`;
       case "ru":
-        return `Перестать хранить копию на компьютере ${device}? Он больше не сможет принять роль, пока компьютер ${home} вне досягаемости.`;
+        return `Перестать хранить копию на компьютере ${device}? Он больше не сможет принять роль, пока ${home} вне досягаемости.`;
       case "vi":
         return `Ngừng giữ bản sao trên ${device}? Máy sẽ không thể tiếp quản nữa trong khi ${home} đang ngoài tầm với.`;
       case "zh-Hans":
@@ -224870,7 +224905,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `ليس على Tailscale. من شبكة أخرى، لا يصل ${device} إلى ${home}.`;
       case "cs":
-        return `Není v Tailscale. Z jiné sítě se zařízení ${device} nedostane k počítači ${home}.`;
+        return `Není v Tailscale. Z jiné sítě se ${device} na ${home} nedostane.`;
       case "de":
         return `Nicht mit Tailscale verbunden. In einem anderen Netzwerk erreicht ${device} ${home} nicht.`;
       case "es":
@@ -224882,7 +224917,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `Tailscale에 없습니다. 다른 네트워크에서는 ${device}이(가) ${home}에 연결할 수 없습니다.`;
       case "pl":
-        return `Poza Tailscale. Z innej sieci urządzenie ${device} nie połączy się z komputerem ${home}.`;
+        return `Poza Tailscale. Z innej sieci ${device} i ${home} nie połączą się ze sobą.`;
       case "pt-BR":
         return `Fora do Tailscale. Em outra rede, ${device} não consegue alcançar ${home}.`;
       case "ru":
@@ -224906,7 +224941,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `ليس على Tailscale. من شبكة أخرى، لا تصل أجهزتك الأخرى إلى ${home}.`;
       case "cs":
-        return `Není v Tailscale. Z jiné sítě se vaše ostatní zařízení k počítači ${home} nedostanou.`;
+        return `Není v Tailscale. Z jiné sítě se vaše ostatní zařízení na ${home} nedostanou.`;
       case "de":
         return `Nicht mit Tailscale verbunden. In einem anderen Netzwerk erreichen deine anderen Geräte ${home} nicht.`;
       case "es":
@@ -224918,7 +224953,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `Tailscale에 없습니다. 다른 네트워크에서는 다른 기기가 ${home}에 연결할 수 없습니다.`;
       case "pl":
-        return `Poza Tailscale. Z innej sieci twoje pozostałe urządzenia nie połączą się z komputerem ${home}.`;
+        return `Poza Tailscale. Z innej sieci twoje pozostałe urządzenia i ${home} nie połączą się ze sobą.`;
       case "pt-BR":
         return `Fora do Tailscale. Em outra rede, seus outros dispositivos não conseguem alcançar ${home}.`;
       case "ru":
@@ -225299,7 +225334,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `على شبكة Tailscale أخرى، ${tailnet}. من شبكة أخرى، لا يصل ${device} إلى ${home}.`;
       case "cs":
-        return `V jiné síti Tailscale (${tailnet}). Z jiné sítě se zařízení ${device} nedostane k počítači ${home}.`;
+        return `V jiné síti Tailscale (${tailnet}). Z jiné sítě se ${device} na ${home} nedostane.`;
       case "de":
         return `In einem anderen Tailscale-Netzwerk, ${tailnet}. In einem anderen Netzwerk erreicht ${device} ${home} nicht.`;
       case "es":
@@ -225311,7 +225346,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `다른 Tailscale 네트워크(${tailnet})에 있습니다. 다른 네트워크에서는 ${device}이(가) ${home}에 연결할 수 없습니다.`;
       case "pl":
-        return `W innej sieci Tailscale: ${tailnet}. Z innej sieci urządzenie ${device} nie połączy się z komputerem ${home}.`;
+        return `W innej sieci Tailscale: ${tailnet}. Z innej sieci ${device} i ${home} nie połączą się ze sobą.`;
       case "pt-BR":
         return `Em outra rede Tailscale, ${tailnet}. Em outra rede, ${device} não consegue alcançar ${home}.`;
       case "ru":
@@ -225371,7 +225406,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `شغّله في Infinitary على ${device}، في صفحة ${home} ضمن الإعدادات.`;
       case "cs":
-        return `Zapněte ho v aplikaci Infinitary na zařízení ${device}, na stránce počítače ${home} v Nastavení.`;
+        return `Zapněte ho v aplikaci Infinitary na zařízení ${device}, v Nastavení na stránce „${home}“.`;
       case "de":
         return `Schalte es in Infinitary auf ${device} ein, auf der Seite von ${home} unter Einstellungen.`;
       case "es":
@@ -225383,9 +225418,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${device}의 Infinitary에서 설정의 ${home} 페이지에서 켜세요.`;
       case "pl":
-        return `Włącz go w Infinitary na urządzeniu ${device}, na stronie komputera ${home} w Ustawieniach.`;
+        return `Włącz go w Infinitary na urządzeniu ${device}, w Ustawieniach na stronie „${home}”.`;
       case "pt-BR":
-        return `Ative no Infinitary em ${device}, na página de ${home} em Ajustes.`;
+        return `Ative no Infinitary em ${device}, na página “${home}” em Ajustes.`;
       case "ru":
         return `Включите его в Infinitary на устройстве ${device}: в Настройках откройте страницу «${home}».`;
       case "vi":
@@ -229057,7 +229092,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `التوقف عن إعطاء ${device} عملًا؟ المهام الموجودة هناك تنتهي هناك. لا تبدأ أي مهمة جديدة هناك.`;
       case "cs":
-        return `Přestat přidělovat práci počítači ${device}? Úkoly, které tam už jsou, se tam dokončí. Žádný nový úkol se tam nespustí.`;
+        return `Má ${device} přestat přijímat práci? Úkoly, které tam už jsou, se tam dokončí. Žádný nový úkol se tam nespustí.`;
       case "de":
         return `${device} keine Arbeit mehr geben? Aufgaben, die schon dort sind, enden dort. Keine neue Aufgabe startet dort.`;
       case "es":
@@ -229069,11 +229104,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${device} 컴퓨터에 작업 주기를 멈출까요? 이미 있는 작업은 그곳에서 끝나요. 새 작업은 그곳에서 시작하지 않아요.`;
       case "pl":
-        return `Przestać przydzielać pracę komputerowi ${device}? Zadania, które już tam są, zostaną tam dokończone. Żadne nowe zadanie się tam nie uruchomi.`;
+        return `Czy ${device} ma przestać przyjmować pracę? Zadania, które już tam są, zostaną tam dokończone. Żadne nowe zadanie się tam nie uruchomi.`;
       case "pt-BR":
         return `Parar de dar trabalho a ${device}? As tarefas que já estão lá terminam lá. Nenhuma tarefa nova começa lá.`;
       case "ru":
-        return `Больше не давать задачи компьютеру ${device}? Задачи, которые уже там, там и завершатся. Новые задачи там не начнутся.`;
+        return `Больше не давать задачи? Их перестанет получать ${device}. Задачи, которые уже там, там и завершатся. Новые задачи там не начнутся.`;
       case "vi":
         return `Ngừng giao việc cho ${device}? Các tác vụ đã ở đó sẽ hoàn tất ở đó. Không tác vụ mới nào bắt đầu ở đó.`;
       case "zh-Hans":
@@ -229094,7 +229129,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `تبدأ المهام الجديدة لـ ${projects} على ${home} بدلًا من ذلك.`;
       case "cs":
-        return `Nové úkoly pro ${projects} se místo toho spustí na počítači ${home}.`;
+        return `Nové úkoly pro ${projects} místo toho spustí ${home}.`;
       case "de":
         return `Neue Aufgaben für ${projects} starten stattdessen auf ${home}.`;
       case "es":
@@ -229106,11 +229141,11 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${projects}의 새 작업은 대신 ${home}에서 시작돼요.`;
       case "pl":
-        return `Nowe zadania projektów ${projects} będą uruchamiane na komputerze ${home}.`;
+        return `Nowe zadania projektów ${projects} będzie uruchamiać ${home}.`;
       case "pt-BR":
-        return `Novas tarefas de ${projects} começam em ${home} no lugar.`;
+        return `Em vez disso, ${home} passa a iniciar as novas tarefas de ${projects}.`;
       case "ru":
-        return `Новые задачи проектов ${projects} будут начинаться на компьютере ${home}.`;
+        return `Новые задачи проектов ${projects} будет запускать ${home}.`;
       case "vi":
         return `Các tác vụ mới của ${projects} sẽ bắt đầu trên ${home} thay vào đó.`;
       case "zh-Hans":
@@ -234426,6 +234461,507 @@ var PhoneCardCatalog = (function(exports) {
         return `‮Resetting…‬`;
     }
     return `Resetting…`;
+  }
+  function settingsGeneralSetAside() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `نسخ قديمة من عملية نقل`;
+      case "cs":
+        return `Staré kopie po přesunu`;
+      case "de":
+        return `Alte Kopien von einem Umzug`;
+      case "es":
+        return `Copias antiguas de una mudanza`;
+      case "fr":
+        return `Anciennes copies d’un déplacement`;
+      case "ja":
+        return `移動で残った古いコピー`;
+      case "ko":
+        return `옮기면서 남은 이전 사본`;
+      case "pl":
+        return `Stare kopie po przeniesieniu`;
+      case "pt-BR":
+        return `Cópias antigas de uma mudança`;
+      case "ru":
+        return `Старые копии после переноса`;
+      case "vi":
+        return `Bản sao cũ từ một lần chuyển`;
+      case "zh-Hans":
+        return `搬移留下的旧副本`;
+      case "zh-Hant":
+        return `搬移留下的舊副本`;
+      case "en-XA":
+        return `[Öļð çöþîéš ƒŕöɱ á ɱöṽé ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Old copies from a move‬`;
+    }
+    return `Old copies from a move`;
+  }
+  function settingsGeneralSetAsideConfirm() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حذف نهائي`;
+      case "cs":
+        return `Smazat natrvalo`;
+      case "de":
+        return `Endgültig löschen`;
+      case "es":
+        return `Eliminar para siempre`;
+      case "fr":
+        return `Supprimer définitivement`;
+      case "ja":
+        return `完全に削除`;
+      case "ko":
+        return `완전히 삭제`;
+      case "pl":
+        return `Usuń trwale`;
+      case "pt-BR":
+        return `Excluir para sempre`;
+      case "ru":
+        return `Удалить безвозвратно`;
+      case "vi":
+        return `Xóa vĩnh viễn`;
+      case "zh-Hans":
+        return `永久删除`;
+      case "zh-Hant":
+        return `永久刪除`;
+      case "en-XA":
+        return `[Ðéļéţé ƒöŕ ĝööð ~~~~~]`;
+      case "ar-XB":
+        return `‮Delete for good‬`;
+    }
+    return `Delete for good`;
+  }
+  function settingsGeneralSetAsideDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عندما ينتقل نائب القبطان إلى حاسوب آخر أو يتولّى العمل على حاسوب، يوضع ما كان هناك من قبل جانبًا ولا يُحذف. بعد اكتمال النقل لا يستخدمه شيء.`;
+      case "cs":
+        return `Když se váš první důstojník přesune na jiný počítač nebo na něm převezme práci, to, co tam bylo předtím, se odloží stranou a nesmaže se. Po dokončení přesunu to už nic nepoužívá.`;
+      case "de":
+        return `Wenn dein erster Offizier auf einen anderen Computer umzieht oder dort die Arbeit übernimmt, wird beiseitegelegt, was vorher dort war, nicht gelöscht. Nach dem Umzug benutzt es nichts mehr.`;
+      case "es":
+        return `Cuando tu primer oficial se muda a otra computadora o toma el relevo del trabajo en una, lo que había allí antes se aparta, no se elimina. Terminada la mudanza, nada lo usa.`;
+      case "fr":
+        return `Quand votre second se déplace vers un autre ordinateur ou y reprend le travail, ce qui s’y trouvait avant est mis de côté, pas supprimé. Une fois le déplacement terminé, rien ne s’en sert.`;
+      case "ja":
+        return `一等航海士が別のコンピューターへ移ったり、そこの作業を引き継いだりすると、前からあったものは削除せず別に取っておきます。移動が終わったあとは、何にも使われません。`;
+      case "ko":
+        return `일등항해사가 다른 컴퓨터로 옮기거나 그곳의 작업을 이어받으면, 전에 있던 것은 삭제하지 않고 따로 보관해요. 옮기기가 끝나면 아무것도 사용하지 않아요.`;
+      case "pl":
+        return `Gdy twój pierwszy oficer przenosi się na inny komputer lub przejmuje na nim pracę, to, co było tam wcześniej, jest odkładane na bok, a nie usuwane. Po zakończeniu przeniesienia nic z tego nie korzysta.`;
+      case "pt-BR":
+        return `Quando seu imediato se muda para outro computador ou assume o trabalho em um, o que havia lá antes é posto de lado, não excluído. Concluída a mudança, nada usa isso.`;
+      case "ru":
+        return `Когда ваш старпом переходит на другой компьютер или принимает на нём работу, то, что там было раньше, откладывается в сторону, а не удаляется. Когда перенос завершён, этим ничто не пользуется.`;
+      case "vi":
+        return `Khi thuyền phó của bạn chuyển sang máy tính khác hoặc tiếp quản công việc trên một máy, những gì có ở đó trước đây được để riêng, không bị xóa. Khi chuyển xong, không có gì dùng đến nữa.`;
+      case "zh-Hans":
+        return `大副搬到另一台电脑，或接手某台电脑上的工作时，那里原有的内容会另外存放，不会删除。搬移完成后，不再有任何地方用到它。`;
+      case "zh-Hant":
+        return `大副搬到另一台電腦，或接手某台電腦上的工作時，那裡原有的內容會另外存放，不會刪除。搬移完成後，不再有任何地方用到它。`;
+      case "en-XA":
+        return `[Ŵĥéñ ýöûŕ ƒîŕšţ ɱáţé ɱöṽéš ţö áñöţĥéŕ çöɱþûţéŕ öŕ ţáķéš öṽéŕ ţĥé ŵöŕķ öñ öñé, ŵĥáţ ŵáš ţĥéŕé ƀéƒöŕé îš šéţ ášîðé, ñöţ ðéļéţéð. Öñçé ţĥé ɱöṽé îš ðöñé, ñöţĥîñĝ ûšéš îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮When your first mate moves to another computer or takes over the work on one, what was there before is set aside, not deleted. Once the move is done, nothing uses it.‬`;
+    }
+    return `When your first mate moves to another computer or takes over the work on one, what was there before is set aside, not deleted. Once the move is done, nothing uses it.`;
+  }
+  function settingsGeneralSetAsideFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّرت إزالة النسخة القديمة. حاول مرة أخرى.`;
+      case "cs":
+        return `Starou kopii se nepodařilo odstranit. Zkuste to znovu.`;
+      case "de":
+        return `Die alte Kopie konnte nicht entfernt werden. Versuche es noch einmal.`;
+      case "es":
+        return `No se pudo eliminar la copia antigua. Inténtalo de nuevo.`;
+      case "fr":
+        return `Impossible de retirer l’ancienne copie. Réessayez.`;
+      case "ja":
+        return `古いコピーを削除できませんでした。もう一度お試しください。`;
+      case "ko":
+        return `이전 사본을 지우지 못했어요. 다시 시도하세요.`;
+      case "pl":
+        return `Nie udało się usunąć starej kopii. Spróbuj ponownie.`;
+      case "pt-BR":
+        return `Não foi possível remover a cópia antiga. Tente de novo.`;
+      case "ru":
+        return `Не удалось удалить старую копию. Попробуйте ещё раз.`;
+      case "vi":
+        return `Không thể xóa bản sao cũ. Hãy thử lại.`;
+      case "zh-Hans":
+        return `无法移除旧副本。请再试一次。`;
+      case "zh-Hant":
+        return `無法移除舊副本。請再試一次。`;
+      case "en-XA":
+        return `[Ţĥé öļð çöþý çöûļð ñöţ ƀé ŕéɱöṽéð. Ţŕý áĝáîñ. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The old copy could not be removed. Try again.‬`;
+    }
+    return `The old copy could not be removed. Try again.`;
+  }
+  function settingsGeneralSetAsideKeep() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الاحتفاظ بها`;
+      case "cs":
+        return `Ponechat`;
+      case "de":
+        return `Behalten`;
+      case "es":
+        return `Conservarla`;
+      case "fr":
+        return `La garder`;
+      case "ja":
+        return `残す`;
+      case "ko":
+        return `보관하기`;
+      case "pl":
+        return `Zachowaj ją`;
+      case "pt-BR":
+        return `Mantê-la`;
+      case "ru":
+        return `Оставить`;
+      case "vi":
+        return `Giữ lại`;
+      case "zh-Hans":
+        return `保留它`;
+      case "zh-Hant":
+        return `保留它`;
+      case "en-XA":
+        return `[Ķééþ îţ ~~~]`;
+      case "ar-XB":
+        return `‮Keep it‬`;
+    }
+    return `Keep it`;
+  }
+  function settingsGeneralSetAsideMeasuring(input) {
+    const computer = input.computer;
+    const date = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${computer}، ${date}: يجري قياس الحجم`;
+      case "cs":
+        return `${computer}, ${date}: zjišťuje se velikost`;
+      case "de":
+        return `${computer}, ${date}: Größe wird gemessen`;
+      case "es":
+        return `${computer}, ${date}: midiendo su tamaño`;
+      case "fr":
+        return `${computer}, ${date} : mesure de sa taille`;
+      case "ja":
+        return `${computer}、${date}：サイズを測定中`;
+      case "ko":
+        return `${computer}, ${date}: 크기 측정 중`;
+      case "pl":
+        return `${computer}, ${date}: mierzenie rozmiaru`;
+      case "pt-BR":
+        return `${computer}, ${date}: medindo o tamanho`;
+      case "ru":
+        return `${computer}, ${date}: измеряется размер`;
+      case "vi":
+        return `${computer}, ${date}: đang đo dung lượng`;
+      case "zh-Hans":
+        return `${computer}，${date}：正在测量大小`;
+      case "zh-Hant":
+        return `${computer}，${date}：正在測量大小`;
+      case "en-XA":
+        return `[${computer}, ${date}: ɱéášûŕîñĝ îţš šîžé ~~~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮, ‬${date}‮: measuring its size‬`;
+    }
+    return `${computer}, ${date}: measuring its size`;
+  }
+  function settingsGeneralSetAsideNeeded() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ما زال النقل يحتاج إليها`;
+      case "cs":
+        return `Přesun ji ještě potřebuje`;
+      case "de":
+        return `Der Umzug braucht sie noch`;
+      case "es":
+        return `La mudanza aún la necesita`;
+      case "fr":
+        return `Le déplacement en a encore besoin`;
+      case "ja":
+        return `移動でまだ必要です`;
+      case "ko":
+        return `옮기는 데 아직 필요해요`;
+      case "pl":
+        return `Przeniesienie wciąż jej potrzebuje`;
+      case "pt-BR":
+        return `A mudança ainda precisa dela`;
+      case "ru":
+        return `Она ещё нужна для переноса`;
+      case "vi":
+        return `Lần chuyển vẫn cần bản này`;
+      case "zh-Hans":
+        return `搬移仍需要它`;
+      case "zh-Hant":
+        return `搬移仍需要它`;
+      case "en-XA":
+        return `[Ţĥé ɱöṽé šţîļļ ñééðš îţ ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The move still needs it‬`;
+    }
+    return `The move still needs it`;
+  }
+  function settingsGeneralSetAsideNeededError() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ما زال النقل يحتاج إلى هذه النسخة، لذا تبقى الآن.`;
+      case "cs":
+        return `Přesun tuto kopii ještě potřebuje, takže zatím zůstává.`;
+      case "de":
+        return `Der Umzug braucht diese Kopie noch, deshalb bleibt sie vorerst.`;
+      case "es":
+        return `La mudanza aún necesita esta copia, así que se queda por ahora.`;
+      case "fr":
+        return `Le déplacement a encore besoin de cette copie, elle reste donc pour l’instant.`;
+      case "ja":
+        return `移動でまだこのコピーが必要なため、今は残します。`;
+      case "ko":
+        return `옮기는 데 이 사본이 아직 필요해서 지금은 남겨 둬요.`;
+      case "pl":
+        return `Przeniesienie wciąż potrzebuje tej kopii, więc na razie zostaje.`;
+      case "pt-BR":
+        return `A mudança ainda precisa desta cópia, então ela fica por enquanto.`;
+      case "ru":
+        return `Эта копия ещё нужна для переноса, поэтому пока остаётся.`;
+      case "vi":
+        return `Lần chuyển vẫn cần bản sao này nên tạm thời giữ lại.`;
+      case "zh-Hans":
+        return `搬移仍需要这份副本，所以暂时保留。`;
+      case "zh-Hant":
+        return `搬移仍需要這份副本，所以暫時保留。`;
+      case "en-XA":
+        return `[Ţĥé ɱöṽé šţîļļ ñééðš ţĥîš çöþý, šö îţ šţáýš ƒöŕ ñöŵ. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The move still needs this copy, so it stays for now.‬`;
+    }
+    return `The move still needs this copy, so it stays for now.`;
+  }
+  function settingsGeneralSetAsideQuestionRecord(input) {
+    const computer = input.computer;
+    const date = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `حذف النسخة القديمة على ${computer} من ${date}؟ تضم السجل الكامل لنائب قبطان حتى ذلك الوقت: مهامه ومحادثاته وملفاته. ما لا يوجد إلا فيها يزول نهائيًا.`;
+      case "cs":
+        return `Smazat starou kopii na počítači ${computer} (${date})? Obsahuje celý záznam prvního důstojníka do té doby: jeho úkoly, konverzace a soubory. Co je jen v ní, zmizí natrvalo.`;
+      case "de":
+        return `Die alte Kopie auf ${computer} vom ${date} löschen? Sie enthält das ganze Protokoll eines ersten Offiziers bis dahin: seine Aufgaben, Unterhaltungen und Dateien. Was nur sie enthält, ist endgültig weg.`;
+      case "es":
+        return `¿Eliminar la copia antigua en ${computer} del ${date}? Contiene el registro completo de un primer oficial hasta entonces: sus tareas, conversaciones y archivos. Lo que solo está en ella se pierde para siempre.`;
+      case "fr":
+        return `Supprimer l’ancienne copie sur ${computer} du ${date} ? Elle contient tout l’historique d’un second jusque-là : ses tâches, conversations et fichiers. Ce qui n’existe que dans cette copie est perdu définitivement.`;
+      case "ja":
+        return `${computer} の ${date} の古いコピーを削除しますか？その時点までの一等航海士の記録全体（タスク、会話、ファイル）が入っています。ここにしかないものは二度と戻りません。`;
+      case "ko":
+        return `${computer}의 ${date} 이전 사본을 삭제할까요? 그때까지의 일등항해사 기록 전체(작업, 대화, 파일)가 들어 있어요. 여기에만 있는 것은 되돌릴 수 없어요.`;
+      case "pl":
+        return `Usunąć starą kopię na komputerze ${computer} (${date})? Zawiera cały dziennik pierwszego oficera do tego dnia: jego zadania, rozmowy i pliki. To, co jest tylko w niej, zniknie na zawsze.`;
+      case "pt-BR":
+        return `Excluir a cópia antiga em ${computer} de ${date}? Ela contém o registro completo de um imediato até então: suas tarefas, conversas e arquivos. O que só existe nela se perde para sempre.`;
+      case "ru":
+        return `Удалить старую копию на компьютере ${computer} (${date})? В ней весь журнал старпома до этого дня: его задачи, разговоры и файлы. То, что есть только в ней, исчезнет навсегда.`;
+      case "vi":
+        return `Xóa bản sao cũ trên ${computer} từ ${date}? Bản này chứa toàn bộ hồ sơ của một thuyền phó đến lúc đó: tác vụ, cuộc trò chuyện và tệp. Những gì chỉ có ở đây sẽ mất vĩnh viễn.`;
+      case "zh-Hans":
+        return `要删除 ${computer} 上 ${date} 的旧副本吗？它包含一位大副截至当时的全部记录：任务、对话和文件。只存在于其中的内容将永久消失。`;
+      case "zh-Hant":
+        return `要刪除 ${computer} 上 ${date} 的舊副本嗎？它包含一位大副截至當時的全部紀錄：任務、對話和檔案。只存在於其中的內容將永久消失。`;
+      case "en-XA":
+        return `[Ðéļéţé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date}? Îţ ĥöļðš á ƒîŕšţ ɱáţé'š ŵĥöļé ŕéçöŕð ûþ ţö ţĥéñ: îţš ţášķš, çöñṽéŕšáţîöñš áñð ƒîļéš. Ŵĥáţ öñļý îţ ĥöļðš îš ĝöñé ƒöŕ ĝööð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Delete the old copy on ‬${computer}‮ from ‬${date}‮? It holds a first mate's whole record up to then: its tasks, conversations and files. What only it holds is gone for good.‬`;
+    }
+    return `Delete the old copy on ${computer} from ${date}? It holds a first mate's whole record up to then: its tasks, conversations and files. What only it holds is gone for good.`;
+  }
+  function settingsGeneralSetAsideQuestionWork(input) {
+    const computer = input.computer;
+    const date = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `حذف النسخة القديمة على ${computer} من ${date}؟ تضم مجلدات مشاريع وملفات أفراد الطاقم من قبل ذلك الوقت. الفروع التي لا توجد إلا فيها تزول نهائيًا.`;
+      case "cs":
+        return `Smazat starou kopii na počítači ${computer} (${date})? Obsahuje složky projektů a soubory členů posádky z doby předtím. Větve, které jsou jen v ní, zmizí natrvalo.`;
+      case "de":
+        return `Die alte Kopie auf ${computer} vom ${date} löschen? Sie enthält Projektordner und Dateien der Crewmitglieder aus der Zeit davor. Branches, die es nur dort gibt, sind endgültig weg.`;
+      case "es":
+        return `¿Eliminar la copia antigua en ${computer} del ${date}? Contiene carpetas de proyectos y archivos de los tripulantes de antes de esa fecha. Las ramas que solo existen allí se pierden para siempre.`;
+      case "fr":
+        return `Supprimer l’ancienne copie sur ${computer} du ${date} ? Elle contient des dossiers de projets et des fichiers des équipiers d’avant cette date. Les branches qui n’existent que là sont perdues définitivement.`;
+      case "ja":
+        return `${computer} の ${date} の古いコピーを削除しますか？それ以前のプロジェクトフォルダと乗組員のファイルが入っています。ここにしかないブランチは二度と戻りません。`;
+      case "ko":
+        return `${computer}의 ${date} 이전 사본을 삭제할까요? 그 전의 프로젝트 폴더와 선원의 파일이 들어 있어요. 여기에만 있는 분기는 되돌릴 수 없어요.`;
+      case "pl":
+        return `Usunąć starą kopię na komputerze ${computer} (${date})? Zawiera foldery projektów i pliki członków załogi sprzed tego dnia. Gałęzie, które istnieją tylko tam, znikną na zawsze.`;
+      case "pt-BR":
+        return `Excluir a cópia antiga em ${computer} de ${date}? Ela contém pastas de projetos e arquivos dos tripulantes de antes dessa data. Branches que só existem ali se perdem para sempre.`;
+      case "ru":
+        return `Удалить старую копию на компьютере ${computer} (${date})? В ней папки проектов и файлы членов экипажа за время до этого дня. Ветки, которые есть только там, исчезнут навсегда.`;
+      case "vi":
+        return `Xóa bản sao cũ trên ${computer} từ ${date}? Bản này chứa thư mục dự án và tệp của các thủy thủ từ trước đó. Các nhánh chỉ có ở đây sẽ mất vĩnh viễn.`;
+      case "zh-Hans":
+        return `要删除 ${computer} 上 ${date} 的旧副本吗？它包含那之前的项目文件夹和船员的文件。只存在于其中的分支将永久消失。`;
+      case "zh-Hant":
+        return `要刪除 ${computer} 上 ${date} 的舊副本嗎？它包含那之前的專案資料夾和船員的檔案。只存在於其中的分支將永久消失。`;
+      case "en-XA":
+        return `[Ðéļéţé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date}? Îţ ĥöļðš þŕöĵéçţ ƒöļðéŕš áñð çŕéŵɱáţéš' ƒîļéš ƒŕöɱ ƀéƒöŕé ţĥéñ. Ɓŕáñçĥéš ţĥáţ éẋîšţ öñļý ţĥéŕé áŕé ĝöñé ƒöŕ ĝööð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Delete the old copy on ‬${computer}‮ from ‬${date}‮? It holds project folders and crewmates' files from before then. Branches that exist only there are gone for good.‬`;
+    }
+    return `Delete the old copy on ${computer} from ${date}? It holds project folders and crewmates' files from before then. Branches that exist only there are gone for good.`;
+  }
+  function settingsGeneralSetAsideRemove() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إزالة`;
+      case "cs":
+        return `Odstranit`;
+      case "de":
+        return `Entfernen`;
+      case "es":
+        return `Eliminar`;
+      case "fr":
+        return `Retirer`;
+      case "ja":
+        return `削除`;
+      case "ko":
+        return `지우기`;
+      case "pl":
+        return `Usuń`;
+      case "pt-BR":
+        return `Remover`;
+      case "ru":
+        return `Удалить`;
+      case "vi":
+        return `Xóa`;
+      case "zh-Hans":
+        return `移除`;
+      case "zh-Hant":
+        return `移除`;
+      case "en-XA":
+        return `[Ŕéɱöṽé ~~]`;
+      case "ar-XB":
+        return `‮Remove‬`;
+    }
+    return `Remove`;
+  }
+  function settingsGeneralSetAsideRemoveNamed(input) {
+    const computer = input.computer;
+    const date = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `إزالة النسخة القديمة على ${computer} من ${date}`;
+      case "cs":
+        return `Odstranit starou kopii na počítači ${computer} (${date})`;
+      case "de":
+        return `Die alte Kopie auf ${computer} vom ${date} entfernen`;
+      case "es":
+        return `Eliminar la copia antigua en ${computer} del ${date}`;
+      case "fr":
+        return `Retirer l’ancienne copie sur ${computer} du ${date}`;
+      case "ja":
+        return `${computer} の ${date} の古いコピーを削除`;
+      case "ko":
+        return `${computer}의 ${date} 이전 사본 지우기`;
+      case "pl":
+        return `Usuń starą kopię na komputerze ${computer} (${date})`;
+      case "pt-BR":
+        return `Remover a cópia antiga em ${computer} de ${date}`;
+      case "ru":
+        return `Удалить старую копию на компьютере ${computer} (${date})`;
+      case "vi":
+        return `Xóa bản sao cũ trên ${computer} từ ${date}`;
+      case "zh-Hans":
+        return `移除 ${computer} 上 ${date} 的旧副本`;
+      case "zh-Hant":
+        return `移除 ${computer} 上 ${date} 的舊副本`;
+      case "en-XA":
+        return `[Ŕéɱöṽé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date} ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Remove the old copy on ‬${computer}‮ from ‬${date}`;
+    }
+    return `Remove the old copy on ${computer} from ${date}`;
+  }
+  function settingsGeneralSetAsideRemoved() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُزيلت. تعود المساحة مع حذف ملفاتها.`;
+      case "cs":
+        return `Odstraněno. Místo se uvolňuje, jak se mažou její soubory.`;
+      case "de":
+        return `Entfernt. Der Platz wird frei, während ihre Dateien gelöscht werden.`;
+      case "es":
+        return `Eliminada. El espacio vuelve a medida que se borran sus archivos.`;
+      case "fr":
+        return `Retirée. L’espace revient à mesure que ses fichiers sont supprimés.`;
+      case "ja":
+        return `削除しました。ファイルが消えるにつれて空き容量が戻ります。`;
+      case "ko":
+        return `지웠어요. 파일이 삭제되는 대로 공간이 돌아와요.`;
+      case "pl":
+        return `Usunięto. Miejsce wraca w miarę usuwania jej plików.`;
+      case "pt-BR":
+        return `Removida. O espaço volta à medida que os arquivos dela são excluídos.`;
+      case "ru":
+        return `Удалено. Место освобождается по мере удаления её файлов.`;
+      case "vi":
+        return `Đã xóa. Dung lượng trống dần trở lại khi các tệp được xóa.`;
+      case "zh-Hans":
+        return `已移除。随着文件删除，空间会逐渐释放。`;
+      case "zh-Hant":
+        return `已移除。隨著檔案刪除，空間會逐漸釋出。`;
+      case "en-XA":
+        return `[Ŕéɱöṽéð. Ţĥé šþáçé çöɱéš ƀáçķ áš îţš ƒîļéš áŕé ðéļéţéð. ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Removed. The space comes back as its files are deleted.‬`;
+    }
+    return `Removed. The space comes back as its files are deleted.`;
+  }
+  function settingsGeneralSetAsideSize(input) {
+    const computer = input.computer;
+    const date = input.date;
+    const size = input.size;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${computer}، ${date}: حتى ${size}`;
+      case "cs":
+        return `${computer}, ${date}: až ${size}`;
+      case "de":
+        return `${computer}, ${date}: bis zu ${size}`;
+      case "es":
+        return `${computer}, ${date}: hasta ${size}`;
+      case "fr":
+        return `${computer}, ${date} : jusqu’à ${size}`;
+      case "ja":
+        return `${computer}、${date}：最大 ${size}`;
+      case "ko":
+        return `${computer}, ${date}: 최대 ${size}`;
+      case "pl":
+        return `${computer}, ${date}: do ${size}`;
+      case "pt-BR":
+        return `${computer}, ${date}: até ${size}`;
+      case "ru":
+        return `${computer}, ${date}: до ${size}`;
+      case "vi":
+        return `${computer}, ${date}: tối đa ${size}`;
+      case "zh-Hans":
+        return `${computer}，${date}：最多 ${size}`;
+      case "zh-Hant":
+        return `${computer}，${date}：最多 ${size}`;
+      case "en-XA":
+        return `[${computer}, ${date}: ûþ ţö ${size} ~~~~]`;
+      case "ar-XB":
+        return `${computer}‮, ‬${date}‮: up to ‬${size}`;
+    }
+    return `${computer}, ${date}: up to ${size}`;
   }
   function settingsGeneralShowInDock() {
     switch (currentLanguage()) {
@@ -239857,9 +240393,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${computer}에 있는 내 프로그램과 AI 에이전트가 내 이름으로 카드와 작업을 읽고 처리할 수 있어요.`;
       case "pl":
-        return `Pozwala twoim własnym programom i agentom AI na komputerze ${computer} odczytywać twoje karty i zadania i działać na nich jako ty.`;
+        return `Pozwala twoim własnym programom i agentom AI, które uruchamia ${computer}, odczytywać twoje karty i zadania i działać na nich jako ty.`;
       case "pt-BR":
-        return `Permite que seus próprios programas e agentes de IA em ${computer} leiam seus cartões e tarefas e ajam sobre eles como você.`;
+        return `Permite que seus próprios programas e agentes de IA que ${computer} executa leiam seus cartões e tarefas e ajam sobre eles como você.`;
       case "ru":
         return `Позволяет вашим собственным программам и ИИ-агентам, которые запускает ${computer}, читать ваши карточки и задачи и работать с ними от вашего имени.`;
       case "vi":
@@ -256041,9 +256577,9 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `${computer}와 작업을 실행하는 컴퓨터의 저장된 모든 대화에서 일등항해사와 선원들이 읽은 ${what}를 메모로 바꿔요. 읽은 지 ${days}일이 지나면 저절로 지워지기도 해요.`;
       case "pl":
-        return `Zastępuje notatką dane (${what}) odczytane przez twojego pierwszego oficera i załogę – w każdej zapisanej rozmowie, na komputerze ${computer} i na komputerach, na których działa twoja praca. Dane znikają też same po ${days} dniach od odczytania.`;
+        return `Zastępuje notatką dane (${what}) odczytane przez twojego pierwszego oficera i załogę – w każdej zapisanej rozmowie, którą przechowują ${computer} i komputery, na których działa twoja praca. Dane znikają też same po ${days} dniach od odczytania.`;
       case "pt-BR":
-        return `Substitui por uma nota o ${what} que seu imediato e sua tripulação leram, em cada conversa salva, em ${computer} e nos computadores que executam seu trabalho. Ele também some sozinho ${days} dias depois de ser lido.`;
+        return `Substitui por uma nota o ${what} que seu imediato e sua tripulação leram, em cada conversa salva que ${computer} e os computadores que executam seu trabalho guardam. Ele também some sozinho ${days} dias depois de ser lido.`;
       case "ru":
         return `Заменяет ${what}, которое прочитали старпом и экипаж, примечанием во всех сохранённых разговорах, которые хранят ${computer} и компьютеры, выполняющие вашу работу. Кроме того, оно удаляется само через ${days} дн. после прочтения.`;
       case "vi":
@@ -263746,37 +264282,37 @@ var PhoneCardCatalog = (function(exports) {
   function settingsPrivateSitesLead() {
     switch (currentLanguage()) {
       case "ar":
-        return `مواقع على شبكة مكتبك أو منزلك أو شبكتك الافتراضية الخاصة يجوز لمتصفحات المهام فتحها.`;
+        return `مواقع على شبكة مكتبك أو منزلك أو شبكتك الافتراضية الخاصة يجوز لمتصفحات المهام والروابط في البطاقات فتحها.`;
       case "cs":
-        return `Weby ve vaší kancelářské, domácí nebo VPN síti, které smějí otevírat prohlížeče úkolů.`;
+        return `Weby ve vaší kancelářské, domácí nebo VPN síti, které smějí otevírat prohlížeče úkolů a odkazy na kartách.`;
       case "de":
-        return `Websites im Netz deines Büros, deines Zuhauses oder deines VPN, die Aufgabenbrowser öffnen dürfen.`;
+        return `Websites im Netz deines Büros, deines Zuhauses oder deines VPN, die Aufgabenbrowser und Links auf Karten öffnen dürfen.`;
       case "es":
-        return `Sitios de la red de tu oficina, tu casa o tu VPN que los navegadores de tareas pueden abrir.`;
+        return `Sitios de la red de tu oficina, tu casa o tu VPN que los navegadores de tareas y los enlaces de las tarjetas pueden abrir.`;
       case "fr":
-        return `Les sites du réseau de votre bureau, de votre domicile ou de votre VPN que les navigateurs des tâches peuvent ouvrir.`;
+        return `Les sites du réseau de votre bureau, de votre domicile ou de votre VPN que les navigateurs des tâches et les liens des cartes peuvent ouvrir.`;
       case "ja":
-        return `タスクのブラウザーが開いてよい、オフィス、自宅、VPN のネットワーク上のサイトです。`;
+        return `タスクのブラウザーとカードのリンクが開いてよい、オフィス、自宅、VPN のネットワーク上のサイトです。`;
       case "ko":
-        return `작업 브라우저가 열 수 있는 사무실, 집, VPN 네트워크의 사이트예요.`;
+        return `작업 브라우저와 카드의 링크가 열 수 있는 사무실, 집, VPN 네트워크의 사이트예요.`;
       case "pl":
-        return `Strony w twojej sieci firmowej, domowej lub VPN, które mogą otwierać przeglądarki zadań.`;
+        return `Strony w twojej sieci firmowej, domowej lub VPN, które mogą otwierać przeglądarki zadań i linki na kartach.`;
       case "pt-BR":
-        return `Sites da rede do seu escritório, da sua casa ou da sua VPN que os navegadores das tarefas podem abrir.`;
+        return `Sites da rede do seu escritório, da sua casa ou da sua VPN que os navegadores das tarefas e os links dos cartões podem abrir.`;
       case "ru":
-        return `Сайты в вашей офисной, домашней сети или в сети VPN, которые могут открывать браузеры задач.`;
+        return `Сайты в вашей офисной, домашней сети или в сети VPN, которые могут открывать браузеры задач и ссылки на карточках.`;
       case "vi":
-        return `Các trang trong mạng văn phòng, gia đình hoặc VPN mà trình duyệt tác vụ được phép mở.`;
+        return `Các trang trong mạng văn phòng, gia đình hoặc VPN mà trình duyệt tác vụ và liên kết trên thẻ được phép mở.`;
       case "zh-Hans":
-        return `任务浏览器可以打开的、位于你的办公室、家庭或 VPN 网络上的网站。`;
+        return `任务浏览器和卡片上的链接可以打开的、位于你的办公室、家庭或 VPN 网络上的网站。`;
       case "zh-Hant":
-        return `任務瀏覽器可以開啟的、位於你的辦公室、家庭或 VPN 網路上的網站。`;
+        return `任務瀏覽器和卡片上的連結可以開啟的、位於你的辦公室、家庭或 VPN 網路上的網站。`;
       case "en-XA":
-        return `[Šîţéš öñ ýöûŕ öƒƒîçé, ĥöɱé öŕ ṼÞÑ ñéţŵöŕķ ţĥáţ ţášķ ƀŕöŵšéŕš ɱáý öþéñ. ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Šîţéš öñ ýöûŕ öƒƒîçé, ĥöɱé öŕ ṼÞÑ ñéţŵöŕķ ţĥáţ ţášķ ƀŕöŵšéŕš áñð ļîñķš öñ çáŕðš ɱáý öþéñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Sites on your office, home or VPN network that task browsers may open.‬`;
+        return `‮Sites on your office, home or VPN network that task browsers and links on cards may open.‬`;
     }
-    return `Sites on your office, home or VPN network that task browsers may open.`;
+    return `Sites on your office, home or VPN network that task browsers and links on cards may open.`;
   }
   function settingsPrivateSitesOpen() {
     switch (currentLanguage()) {
@@ -286526,37 +287062,37 @@ var PhoneCardCatalog = (function(exports) {
   function settingsSteppedDownKept() {
     switch (currentLanguage()) {
       case "ar":
-        return `يضع هذا الحاسوب سجله الخاص بتلك الفترة جانبًا، ولا شيء يفتحه مرة أخرى.`;
+        return `وضع هذا الحاسوب سجله الخاص بتلك الفترة جانبًا، ولا شيء يفتحه مرة أخرى.`;
       case "cs":
-        return `Tento počítač si vlastní záznam z té doby uchová stranou a nic ho znovu neotevře.`;
+        return `Tento počítač odložil vlastní záznam z té doby stranou a nic ho znovu neotevře.`;
       case "de":
-        return `Dieser Computer legt sein eigenes Protokoll dieser Zeit beiseite, und nichts öffnet es wieder.`;
+        return `Dieser Computer hat sein eigenes Protokoll dieser Zeit beiseitegelegt, und nichts öffnet es wieder.`;
       case "es":
-        return `Esta computadora aparta su propio registro de ese tiempo, y nada lo vuelve a abrir.`;
+        return `Esta computadora apartó su propio registro de ese tiempo, y nada lo vuelve a abrir.`;
       case "fr":
-        return `Cet ordinateur met de côté sa propre fiche de cette période, et rien ne la rouvre.`;
+        return `Cet ordinateur a mis de côté sa propre fiche de cette période, et rien ne la rouvre.`;
       case "ja":
-        return `このコンピューターはその間の自分の記録を別に取っておき、二度と開きません。`;
+        return `このコンピューターはその間の自分の記録を別の場所に移しました。その記録が再び開かれることはありません。`;
       case "ko":
-        return `이 컴퓨터는 그 기간의 자기 기록을 따로 보관하고, 다시 열지 않아요.`;
+        return `이 컴퓨터는 그 기간의 자기 기록을 따로 옮겨 두었고, 다시 열지 않아요.`;
       case "pl":
-        return `Ten komputer przechowuje osobno własny zapis z tamtego czasu i nic go już nie otworzy.`;
+        return `Ten komputer odłożył na bok własny zapis z tamtego czasu i nic go już nie otworzy.`;
       case "pt-BR":
-        return `Este computador guarda à parte o próprio registro desse período, e nada o abre de novo.`;
+        return `Este computador pôs de lado o próprio registro desse período, e nada o abre de novo.`;
       case "ru":
-        return `Этот компьютер хранит собственную запись о том времени отдельно, и ничто её больше не откроет.`;
+        return `Этот компьютер отложил собственную запись о том времени в сторону, и ничто её больше не откроет.`;
       case "vi":
-        return `Máy tính này giữ riêng hồ sơ của khoảng thời gian đó ở một bên, và không có gì mở lại nữa.`;
+        return `Máy tính này đã để riêng hồ sơ của khoảng thời gian đó, và không có gì mở lại nữa.`;
       case "zh-Hans":
-        return `这台电脑把那段时间自己的记录另外存放，不会再打开。`;
+        return `这台电脑已把那段时间自己的记录移到一旁，不会再打开。`;
       case "zh-Hant":
-        return `這台電腦把那段時間自己的紀錄另外存放，不會再打開。`;
+        return `這台電腦已把那段時間自己的紀錄移到一旁，不會再打開。`;
       case "en-XA":
-        return `[Ţĥîš çöɱþûţéŕ ķééþš îţš öŵñ ŕéçöŕð öƒ ţĥáţ ţîɱé šéţ ášîðé, áñð ñöţĥîñĝ öþéñš îţ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš çöɱþûţéŕ šéţ îţš öŵñ ŕéçöŕð öƒ ţĥáţ ţîɱé ášîðé, áñð ñöţĥîñĝ öþéñš îţ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮This computer keeps its own record of that time set aside, and nothing opens it again.‬`;
+        return `‮This computer set its own record of that time aside, and nothing opens it again.‬`;
     }
-    return `This computer keeps its own record of that time set aside, and nothing opens it again.`;
+    return `This computer set its own record of that time aside, and nothing opens it again.`;
   }
   function settingsSteppedDownLabel() {
     switch (currentLanguage()) {
@@ -304809,6 +305345,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `On ${computer}`;
   }
+  function settingsWebsiteSignInsOnHere() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `على هذا الحاسوب`;
+      case "cs":
+        return `Na tomto počítači`;
+      case "de":
+        return `Auf diesem Computer`;
+      case "es":
+        return `En esta computadora`;
+      case "fr":
+        return `Sur cet ordinateur`;
+      case "ja":
+        return `このコンピューター`;
+      case "ko":
+        return `이 컴퓨터`;
+      case "pl":
+        return `Na tym komputerze`;
+      case "pt-BR":
+        return `Neste computador`;
+      case "ru":
+        return `На этом компьютере`;
+      case "vi":
+        return `Trên máy tính này`;
+      case "zh-Hans":
+        return `这台电脑 上`;
+      case "zh-Hant":
+        return `這台電腦 上`;
+      case "en-XA":
+        return `[Öñ ţĥîš çöɱþûţéŕ ~~~~~~]`;
+      case "ar-XB":
+        return `‮On this computer‬`;
+    }
+    return `On this computer`;
+  }
   function settingsWebsiteSignInsRemove() {
     switch (currentLanguage()) {
       case "ar":
@@ -304921,7 +305492,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ar":
         return `تؤدي «إزالة الكل» إلى تسجيل خروج ${computer} من كل المواقع، بما فيها تسجيلات الدخول التي لم تُضف إلى هذه القائمة قط.`;
       case "cs":
-        return `„Odebrat vše“ odhlásí počítač ${computer} ze všech webů, včetně přihlášení, která v tomto seznamu nikdy nebyla.`;
+        return `„Odebrat vše“ odhlásí ${computer} ze všech webů, včetně přihlášení, která v tomto seznamu nikdy nebyla.`;
       case "de":
         return `„Alle entfernen“ meldet ${computer} bei jeder Website ab, auch bei Anmeldungen, die nie in dieser Liste standen.`;
       case "es":
@@ -304933,7 +305504,7 @@ var PhoneCardCatalog = (function(exports) {
       case "ko":
         return `모두 제거하면 이 목록에 추가되지 않은 로그인까지 포함해 ${computer}의 모든 사이트에서 로그아웃돼요.`;
       case "pl":
-        return `„Usuń wszystkie” wylogowuje komputer ${computer} ze wszystkich stron, także tych, których logowań nigdy nie dodano do tej listy.`;
+        return `„Usuń wszystkie” wylogowuje ${computer} ze wszystkich stron, także tych, których logowań nigdy nie dodano do tej listy.`;
       case "pt-BR":
         return `Remover tudo desconecta ${computer} de todos os sites, incluindo logins que nunca entraram nesta lista.`;
       case "ru":
@@ -355183,6 +355754,7 @@ var PhoneCardCatalog = (function(exports) {
     placeNamedModelWait,
     placeOn,
     placeOnOther,
+    placeOnThisComputer,
     placeOneTaskWait,
     placeOther,
     placePickedAwayWait,
@@ -357827,6 +358399,20 @@ var PhoneCardCatalog = (function(exports) {
     settingsGeneralResetQuestionBoth,
     settingsGeneralResetUnreached,
     settingsGeneralResetting,
+    settingsGeneralSetAside,
+    settingsGeneralSetAsideConfirm,
+    settingsGeneralSetAsideDescription,
+    settingsGeneralSetAsideFailed,
+    settingsGeneralSetAsideKeep,
+    settingsGeneralSetAsideMeasuring,
+    settingsGeneralSetAsideNeeded,
+    settingsGeneralSetAsideNeededError,
+    settingsGeneralSetAsideQuestionRecord,
+    settingsGeneralSetAsideQuestionWork,
+    settingsGeneralSetAsideRemove,
+    settingsGeneralSetAsideRemoveNamed,
+    settingsGeneralSetAsideRemoved,
+    settingsGeneralSetAsideSize,
     settingsGeneralShowInDock,
     settingsGeneralStartAtLogin,
     settingsGeneralTasksPurged,
@@ -359700,6 +360286,7 @@ var PhoneCardCatalog = (function(exports) {
     settingsWebsiteSignInsAutomaticFailed,
     settingsWebsiteSignInsEmpty,
     settingsWebsiteSignInsOn,
+    settingsWebsiteSignInsOnHere,
     settingsWebsiteSignInsRemove,
     settingsWebsiteSignInsRemoveAll,
     settingsWebsiteSignInsRemoveAllFailed,
@@ -364325,6 +364912,7 @@ var PhoneCardCatalog = (function(exports) {
     "placeNamedModelWait": ["model"],
     "placeOn": ["computer"],
     "placeOnOther": [],
+    "placeOnThisComputer": [],
     "placeOneTaskWait": [],
     "placeOther": [],
     "placePickedAwayWait": ["computer"],
@@ -366969,6 +367557,20 @@ var PhoneCardCatalog = (function(exports) {
     "settingsGeneralResetQuestionBoth": ["home"],
     "settingsGeneralResetUnreached": ["home"],
     "settingsGeneralResetting": [],
+    "settingsGeneralSetAside": [],
+    "settingsGeneralSetAsideConfirm": [],
+    "settingsGeneralSetAsideDescription": [],
+    "settingsGeneralSetAsideFailed": [],
+    "settingsGeneralSetAsideKeep": [],
+    "settingsGeneralSetAsideMeasuring": ["computer", "date"],
+    "settingsGeneralSetAsideNeeded": [],
+    "settingsGeneralSetAsideNeededError": [],
+    "settingsGeneralSetAsideQuestionRecord": ["computer", "date"],
+    "settingsGeneralSetAsideQuestionWork": ["computer", "date"],
+    "settingsGeneralSetAsideRemove": [],
+    "settingsGeneralSetAsideRemoveNamed": ["computer", "date"],
+    "settingsGeneralSetAsideRemoved": [],
+    "settingsGeneralSetAsideSize": ["computer", "date", "size"],
     "settingsGeneralShowInDock": [],
     "settingsGeneralStartAtLogin": [],
     "settingsGeneralTasksPurged": ["count"],
@@ -368842,6 +369444,7 @@ var PhoneCardCatalog = (function(exports) {
     "settingsWebsiteSignInsAutomaticFailed": ["place"],
     "settingsWebsiteSignInsEmpty": [],
     "settingsWebsiteSignInsOn": ["computer"],
+    "settingsWebsiteSignInsOnHere": [],
     "settingsWebsiteSignInsRemove": [],
     "settingsWebsiteSignInsRemoveAll": [],
     "settingsWebsiteSignInsRemoveAllFailed": ["place"],
@@ -373472,6 +374075,7 @@ var PhoneCardCatalog = (function(exports) {
     placeNamedModelWait,
     placeOn,
     placeOnOther,
+    placeOnThisComputer,
     placeOneTaskWait,
     placeOther,
     placePickedAwayWait,
@@ -376116,6 +376720,20 @@ var PhoneCardCatalog = (function(exports) {
     settingsGeneralResetQuestionBoth,
     settingsGeneralResetUnreached,
     settingsGeneralResetting,
+    settingsGeneralSetAside,
+    settingsGeneralSetAsideConfirm,
+    settingsGeneralSetAsideDescription,
+    settingsGeneralSetAsideFailed,
+    settingsGeneralSetAsideKeep,
+    settingsGeneralSetAsideMeasuring,
+    settingsGeneralSetAsideNeeded,
+    settingsGeneralSetAsideNeededError,
+    settingsGeneralSetAsideQuestionRecord,
+    settingsGeneralSetAsideQuestionWork,
+    settingsGeneralSetAsideRemove,
+    settingsGeneralSetAsideRemoveNamed,
+    settingsGeneralSetAsideRemoved,
+    settingsGeneralSetAsideSize,
     settingsGeneralShowInDock,
     settingsGeneralStartAtLogin,
     settingsGeneralTasksPurged,
@@ -377989,6 +378607,7 @@ var PhoneCardCatalog = (function(exports) {
     settingsWebsiteSignInsAutomaticFailed,
     settingsWebsiteSignInsEmpty,
     settingsWebsiteSignInsOn,
+    settingsWebsiteSignInsOnHere,
     settingsWebsiteSignInsRemove,
     settingsWebsiteSignInsRemoveAll,
     settingsWebsiteSignInsRemoveAllFailed,
