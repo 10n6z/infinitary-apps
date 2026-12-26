@@ -17,6 +17,7 @@ const EXPECTED: Record<keyof typeof HOME_TAKES_BY_NAME, string> = {
   signInAttempts: "integration-sign-in-attempts",
   mcpOwnApps: "mcp-own-app",
   xIntegration: "x-integration",
+  forgetClient: "integration-forget-client",
   homeUsageTaskSort: "usage-task-sort",
 };
 
