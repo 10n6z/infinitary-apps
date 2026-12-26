@@ -2165,7 +2165,6 @@ public enum PhoneMessages {
     public static func `devicesBrowserPageUsed`() -> String { PhoneWords.format("devicesBrowserPageUsed", []) }
     public static func `devicesBrowserPaired`(`date`: String) -> String { PhoneWords.format("devicesBrowserPaired", [`date`]) }
     public static func `devicesBrowserPanelHere`() -> String { PhoneWords.format("devicesBrowserPanelHere", []) }
-    public static func `devicesBrowserPanelLabel`() -> String { PhoneWords.format("devicesBrowserPanelLabel", []) }
     public static func `devicesBrowserPanelTailscale`() -> String { PhoneWords.format("devicesBrowserPanelTailscale", []) }
     public static func `devicesBrowserPortHeld`() -> String { PhoneWords.format("devicesBrowserPortHeld", []) }
     public static func `devicesBrowserRemove`() -> String { PhoneWords.format("devicesBrowserRemove", []) }
@@ -12945,7 +12944,6 @@ extension PhoneWords {
         "devicesBrowserPageUsed": [],
         "devicesBrowserPaired": ["date"],
         "devicesBrowserPanelHere": [],
-        "devicesBrowserPanelLabel": [],
         "devicesBrowserPanelTailscale": [],
         "devicesBrowserPortHeld": [],
         "devicesBrowserRemove": [],
