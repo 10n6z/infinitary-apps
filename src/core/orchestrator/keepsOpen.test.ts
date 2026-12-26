@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  askedOn,
   endTurn,
   fakeCrewmate,
   fakeCrewTimersEachTest,
@@ -226,7 +227,7 @@ describe("the first mate's own drop while a card still asks", () => {
 });
 
 describe("a builder briefed from a task whose cards were answered one by one", () => {
-  type Home = Pick<ReturnType<typeof setup>, "supervisor" | "tasks"> & {
+  type Home = Pick<ReturnType<typeof setup>, "supervisor" | "tasks" | "specs" | "cardStore"> & {
     crewmate: ReturnType<typeof fakeCrewmate>;
     taskId: string;
   };
@@ -247,7 +248,19 @@ describe("a builder briefed from a task whose cards were answered one by one", (
   const answeredClose = (h: Home) =>
     expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "answered" });
 
-  async function planThenQuestion(declared: Record<string, unknown>) {
+  /** Decides the card by a reply the crewmate reads as its answer, with no button pressed. */
+  async function answerInWords(h: Home, cardId: string) {
+    h.supervisor.cardActions.replyToCard(cardId, "yes, do that");
+    await h.specs[0]?.onReply?.({
+      cardId,
+      text: "It is settled.",
+      answersMessage: askedOn(h.supervisor, cardId),
+      settles: "do that",
+    });
+    expect(h.cardStore.ending(cardId)).toMatchObject({ how: "settled", by: "crewmate" });
+  }
+
+  async function planThenQuestion(declared: Record<string, unknown>, inWords = false) {
     const h = await plannerWithPlanCard(declared);
     // The question is the task's newer card, and its answer the newer choice.
     vi.setSystemTime(Date.now() + 1_000);
@@ -255,10 +268,12 @@ describe("a builder briefed from a task whose cards were answered one by one", (
     await endTurn(h.crewmate, h.taskId, "The question is up too.");
     await settle();
     const question = h.cardStore.listOpen().find((card) => card.title === PRIVATE.title);
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+    if (inWords) await answerInWords(h, h.plan.id);
+    else h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
     await settle();
     await endTurn(h.crewmate, h.taskId, "The question stays up.");
-    h.supervisor.cardActions.act(question?.id as string, "make-private");
+    if (inWords) await answerInWords(h, question?.id as string);
+    else h.supervisor.cardActions.act(question?.id as string, "make-private");
     await settle();
     answeredClose(h);
     return h;
@@ -282,6 +297,22 @@ describe("a builder briefed from a task whose cards were answered one by one", (
     expect(other).toContain('by choosing "Approve and build"');
     expect(handedCard(other).file).toContain(`${key}-2.html`);
     expect(handedCard(other).body).toContain("Part 1 adds the guard.");
+  });
+
+  it("hands over both cards they answered in words", async () => {
+    const { cards } = await briefOn(await planThenQuestion({}, true));
+    expect(cards.map((part) => handedCard(part).body)).toEqual([
+      expect.stringContaining("You asked me to make it private."),
+      expect.stringContaining("Part 1 adds the guard."),
+    ]);
+  });
+
+  it("hands over the plan the offer names when they answered both cards in words", async () => {
+    const { cards } = await briefOn(
+      await planThenQuestion({ parts: [GUARD], required_actions: [] }, true),
+    );
+    expect(cards).toHaveLength(1);
+    expect(handedCard(cards[0] ?? "").body).toContain("Part 1 adds the guard.");
   });
 
   it("hands over the plan they approved, never an earlier one marked continues whose parts were offered", async () => {

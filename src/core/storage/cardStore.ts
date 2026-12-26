@@ -806,9 +806,10 @@ export class CardStore {
    *
    * An answer task stays open while another of its cards asks, so several of
    * its cards can each have answered it, and the newest may not be the plan.
-   * Its caller passes `answered`, the rule for that, and once a choice
-   * answered it exactly the cards that did come, newest first; `offered`, the
-   * card the plan's own offer names, comes alone when it is one of them.
+   * Its caller passes `answered`, the rule for that, and every card that did
+   * comes, newest first; `offered`, the card the plan's own offer names, comes
+   * alone when it is one of them. A single card answered in words never comes
+   * this way, so a prototype the captain chose still wins over a later note.
    */
   answersForTask(
     taskId: string,
@@ -830,7 +831,7 @@ export class CardStore {
     });
     const answers = cards.filter(({ card }) => !isMergeDecision(card.actions));
     const answering = answers.filter(({ card, ending }) => ending && answered?.(card, ending));
-    if (answering.some(({ ending }) => ending?.how === "chose")) {
+    if (answering.length > 1 || answering[0]?.ending?.how === "chose") {
       const plan = answering.filter(({ card }) => card.id === offered);
       return (plan.length > 0 ? plan : answering).map(({ card }) => card);
     }

@@ -130,7 +130,8 @@ The host judges nothing: no dispatch rule reads a row's children.
   a reply that settled it or Done,
   never a card marked `continues` or a put-off (`endingAnswers`,
   `src/core/orchestrator/answerTaskResponse.ts`).
-  Once a choice answered such a task,
+  When a choice answered such a task,
+  or more than one card did in any way,
   the card the plan's own offer names (`requiredActionOffer.cardId`) goes alone when it is one of those,
   and otherwise each of them goes,
   newest first,
