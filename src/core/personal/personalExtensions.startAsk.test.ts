@@ -33,7 +33,7 @@ describe("a panel's first asks as its server loads", () => {
     h.write("meter/panel.tsx", PANEL);
     h.write(
       "meter/server.ts",
-      `import type { ServerContext } from "@firstmate/contracts";
+      `import type { ServerContext } from "@infinitary/contracts";
 export const actions = {};
 export const background = {
   read: {
