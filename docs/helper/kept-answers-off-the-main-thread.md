@@ -4,6 +4,10 @@ The home writes and syncs a task's kept answers (`calls.jsonl`) and begun marks 
 The write waits there as well as the sync, because on macOS a write that makes a file longer waits for any sync under way on that disk, another program's included, for up to seconds.
 The home's place in the task's events (`state.json`) is saved there too, unsynced (`PlacedLedger.keepPlace`, `src/core/storage/awayFile.ts`).
 
+- **Read on a thread.**
+  A restart loads every task placed on a computer as that computer is heard, and parsing their files on the main thread would hold it for up to a second.
+  So a load reads `calls.jsonl` on a thread of its own (`AppendLogThread`), which hands back where each line sits without its answer.
+  A conversation's open, its events and every callback wait for that read before they go on (`PlacedLedger.indexed`, `Placed.ledgerRead`).
 - **In order.**
   Each file's lines are written in the order they were asked.
   While a begun mark waits for the disk, the task's callbacks asked after it and its events sent after it wait too, so each starts in the order it came (`PlacedLedger.begin`, `allBegun`).

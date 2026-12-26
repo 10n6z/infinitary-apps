@@ -729,10 +729,12 @@ describe("loading a placed task", () => {
     const ledger = new PlacedLedger(dir);
     const order: string[] = [];
     const first = ledger.indexed().then(() => order.push("first"));
-    expect(await ledger.lines()).toEqual([answered]);
+    // Reads the file before it returns, so the second finds nothing left to read.
+    const lines = ledger.lines();
     const second = ledger.indexed().then(() => order.push("second"));
     await Promise.all([first, second]);
 
+    expect(await lines).toEqual([answered]);
     expect(order).toEqual(["first", "second"]);
   });
 });
