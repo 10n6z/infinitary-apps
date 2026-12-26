@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import * as m from "@shared/i18n/messages.generated";
 import { KeyedTurns } from "../keyedTurns";
@@ -392,8 +392,15 @@ const unmergedPaths = (repoDir: string) =>
   paths(repoDir, ["diff", "--name-only", "--diff-filter=U", "-z"]);
 
 async function indexHeld(repoDir: string): Promise<boolean> {
-  return existsSync(
-    await git(repoDir, ["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]),
+  const lock = await git(repoDir, [
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-path",
+    "index.lock",
+  ]);
+  return access(lock).then(
+    () => true,
+    () => false,
   );
 }
 
