@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 import { type CardNote, cardNoteSchema } from "../../src/shared/cardNotes";
 import { withNoteWhere } from "../../src/shared/cardNoteWhere";
@@ -69,7 +69,9 @@ beforeAll(async () => {
     actions: ["a"],
     width: "regular",
   });
-  await expect.poll(() => drawn).toBe(true);
+  await vi.waitFor(() => {
+    if (!drawn) throw new Error("the body never drew");
+  });
   window.phoneCard.annotate({ mode: false, queued: [] });
 });
 
