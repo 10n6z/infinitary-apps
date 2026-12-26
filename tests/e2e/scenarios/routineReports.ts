@@ -69,7 +69,7 @@ export const routineReportsScenario: Scenario = () => (request) => {
       : { text: "Reported." };
   if (order) {
     const text = order[3] ?? "";
-    const request = /Response requested: ([\w-]+)\./.exec(turn.user)?.[1];
+    const request = /Response requested: ([\w-]+)\./.exec(turn.user)?.[1] ?? "";
     return {
       calls: [
         {
