@@ -552,7 +552,7 @@ Persistence:
   or on the other card too,
   the window says the graphics card lacks the memory (`shellTranscribeGraphicsMemory`) instead of that the recording could not be transcribed;
   `inf:voice:transcribe` answers that reason as `{ failure: "graphics-memory" }`.
-- **A graphics card without 16-bit shaders** (#1366, #1545): the fp16 encoder needs WebGPU's `shader-f16`, which some cards with WebGPU lack, such as NVIDIA's GTX 10 series.
+- **A graphics card without 16-bit shaders** (#1366, #1545): the fp16 encoder needs WebGPU's `shader-f16`, which some cards with WebGPU lack (both reports name an NVIDIA GTX 10 series card).
   ONNX Runtime makes the session on such a card and fails at the first pass, so dictation would be offered and then fail on every try.
   So before anything is offered or downloaded,
   the helper that lists the providers runs the encoder's first step alone on the card,
