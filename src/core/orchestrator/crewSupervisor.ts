@@ -432,10 +432,9 @@ export class CrewSupervisor {
       cardSlices: options.cardSlices,
       syncCaptainGate: (taskId, at) => {
         this.ladder.syncCaptainGate(taskId, at);
-        // A card about the task moved: a merge kept for the captain's answers
+        // A card about the task moved: a merge kept for the review's answers
         // looks again (INF-5396's audit, finding 2).
-        const waiting = standingAuthorization(options.tasks.get(taskId)?.delivery)?.waiting?.on;
-        if (waiting === "questions" || waiting === "decisions")
+        if (standingAuthorization(options.tasks.get(taskId)?.delivery)?.waiting?.on === "questions")
           this.settling.locks.retryWhenFree(taskId);
       },
       closeAnsweredTask: (card, resolved, by, carried) =>
