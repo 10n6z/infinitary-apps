@@ -643,7 +643,7 @@ export async function approvalHost(
             },
           }
         : {}),
-      ...(test.letRowsWait ? { letRowsWait: test.letRowsWait } : {}),
+      ...(test.letRowsWait ? { letRowsWait: () => test.letRowsWait } : {}),
     },
   );
   if (test.replyChecks && knowledge)
