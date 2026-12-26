@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { STANDBY_DROP_ORDER } from "@shared/standby";
 import { FolderBusyError, lockFolder } from "../helper/lock";
@@ -19,7 +19,7 @@ import { STANDBY_DIR, StandbyKeeper } from "./keeper";
  */
 export async function dropLeftCopy(homeData: string, log: (line: string) => void): Promise<void> {
   const workDir = join(homeData, "work");
-  if (!existsSync(join(workDir, STANDBY_DIR))) return;
+  if (!(await isThere(join(workDir, STANDBY_DIR)))) return;
   let release: () => void;
   try {
     release = lockFolder(workDir);
@@ -29,11 +29,23 @@ export async function dropLeftCopy(homeData: string, log: (line: string) => void
   }
   try {
     // Read under the lock, so no run starts on a grant written meanwhile.
-    if (existsSync(join(workDir, "home.json")) || existsSync(join(homeData, JOINING_FILE))) return;
+    if (await isThere(join(workDir, "home.json"))) return;
+    if (await isThere(join(homeData, JOINING_FILE))) return;
     await new StandbyKeeper({ workDir, log }).answer(STANDBY_DROP_ORDER, []);
     // i18n-exempt: a line of the app's own log, never shown
     log("deleted the copy of the record a work service here once kept");
   } finally {
     release();
+  }
+}
+
+/** Throws on any answer but found or missing, so the copy stays when the disk cannot say. */
+async function isThere(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
   }
 }
