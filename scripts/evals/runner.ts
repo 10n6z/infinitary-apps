@@ -1322,6 +1322,7 @@ export async function runEvaluation(
             if (comparison || workspace) background = new BackgroundWork(session);
             unsubscribe = session.subscribe((event) => {
               background?.observe(event);
+              host.observe?.(event);
               if (event.type === "turn_end") turnUsages.push(turnUsage(event.usage));
               if (event.type === "request_started") {
                 requestsBegun++;
