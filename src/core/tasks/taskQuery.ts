@@ -666,16 +666,13 @@ async function timelineRead(
   // One projection a turn: the tasks a turn's lines name are each read once.
   const turns: TurnOptions = { turn: (run) => step(() => tasks.readProjection(run)) };
   const record = tasks.get(id);
-  const [ahead] = await Promise.all([
-    record && reach.ahead?.(record),
-    inTurns(timeline.ahead(id), turns),
-  ]);
+  // Only the rows `reach.ahead` leaves in memory matter here: its turns are for the time, which this row leaves out.
+  await Promise.all([record && reach.ahead?.(record), inTurns(timeline.ahead(id), turns)]);
   function* row() {
     const read = tasks.get(id);
     const entries = read ? yield* agentTimelineParts(tasks, read, timeline) : undefined;
     yield;
     return queryTasks(tasks, input, repoName, cardBody, resolution, reach, undefined, {
-      ...ahead,
       ...(entries ? { timeline: entries } : {}),
     });
   }
@@ -766,6 +763,9 @@ export function queryTasks(
         });
       })();
   const projectKeys = new Map(tasks.projects.list().map((entry) => [entry.id, entry.key]));
+  // A timeline read serves that field alone, and the card's words and the time
+  // take tens of milliseconds of one turn to work out on a long record.
+  const timelineOnly = one && input.field === "timeline" ? reach.timeline : undefined;
   // One projection composes each task once for the whole page: a row and
   // the parents, blockers and follow-ups its neighbours share (INF-3412).
   const rows = tasks.readProjection(
@@ -788,14 +788,16 @@ export function queryTasks(
             ...row,
             ...(one
               ? {
-                  ...(input.field === "timeline" && reach.timeline
-                    ? { timeline: timeline ?? agentTimeline(tasks, record, reach.timeline) }
+                  ...(timelineOnly
+                    ? { timeline: timeline ?? agentTimeline(tasks, record, timelineOnly) }
                     : {}),
                   ...(reach.pendingResponses
                     ? { response_requests: reach.pendingResponses(record.id) }
                     : {}),
-                  ...cardWordsOf(row.card, reach.cardWords?.(record.id)),
-                  ...(reach.time ? { time: reach.time(record, { events, ...ahead }) } : {}),
+                  ...(timelineOnly ? {} : cardWordsOf(row.card, reach.cardWords?.(record.id))),
+                  ...(reach.time && !timelineOnly
+                    ? { time: reach.time(record, { events, ...ahead }) }
+                    : {}),
                   sessions: tasks.archive.sessions(record.id, reach.sessionFolderOf?.(record)),
                   ...(record.shape?.escalate_from
                     ? {

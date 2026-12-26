@@ -4,7 +4,7 @@ import { CardService } from "../orchestrator/cardService";
 import { CardStore } from "../storage/cardStore";
 import type { SourcedAction } from "./crewActions";
 import { seedTask } from "./seedTask";
-import { queryTasks, queryTasksAsync } from "./taskQuery";
+import { queryTasks, queryTasksAsync, type TaskQueryReach } from "./taskQuery";
 import { TaskService } from "./taskService";
 import { TaskTimeline } from "./taskTimeline";
 
@@ -96,20 +96,22 @@ function world() {
   const cardId = show("scale");
   cards.addMessage(cardId, "captain", "Which one reads better?");
   const read = (id: string) => ({ key: id, field: "timeline" });
+  const cardBody = (id: string) => cardStore.newestForTask(id)?.body;
   return {
     tasks,
     cards,
     cardId,
     show,
     act,
-    atOnce: () =>
+    atOnce: (reach: TaskQueryReach = {}) =>
       JSON.stringify(
-        queryTasks(tasks, read(RECORD), undefined, undefined, undefined, { timeline }),
+        queryTasks(tasks, read(RECORD), undefined, cardBody, undefined, { ...reach, timeline }),
       ),
     /** The read over turns, `atTurn` before each of them. */
-    overTurns: async (atTurn: () => void) =>
+    overTurns: async (atTurn: () => void, reach: TaskQueryReach = {}) =>
       JSON.stringify(
-        await queryTasksAsync(tasks, read(RECORD), undefined, undefined, undefined, {
+        await queryTasksAsync(tasks, read(RECORD), undefined, cardBody, undefined, {
+          ...reach,
           timeline,
           step: (run) => {
             atTurn();
@@ -198,6 +200,24 @@ describe("an agent's read of a task's timeline, over the main thread's turns", (
     expect(changedEachRead).toEqual(
       Object.keys(CHANGES).filter((name) => name !== "an action in its session"),
     );
+  });
+
+  it("works out no card's words and no time, which its answer leaves out and take long on one turn", async () => {
+    const w = world();
+    const workedOut: string[] = [];
+    const reach = {
+      cardWords: () => {
+        workedOut.push("card words");
+        return "Which scale should the chart use?";
+      },
+      time: () => {
+        workedOut.push("time");
+        return { from: 0, to: 0, open: true, lanes: [] };
+      },
+    };
+    expect(await w.overTurns(() => {}, reach)).toBe(w.atOnce(reach));
+    expect(workedOut).toEqual([]);
+    w.end();
   });
 
   it("gives the turn back at least every eight entries of a long timeline, at a millisecond an entry", async () => {

@@ -318,7 +318,7 @@ Other lanes may overlap: a review often runs beside the checks.
 Only the newest approval keeps its recorded end, so an older one ends at the merge or the next approval.
 A live heavy run counts only while its task is open, and an ended one counts once the home kept it (`docs/heavy-runs.md`, "A run that ended"); a run on a computer with an older app is never kept, so its stretch reads Nothing recorded.
 A run on a computer whose System resource scheduler is off starts at its first claim, so it reads Checks with no Waiting in line before it (`docs/heavy-runs.md`, "When the scheduler is off").
-The Timeline tab draws it (`docs/task-card-tabs.md`, "The Timeline tab"), and the crew's `tasks` key read carries the same read as `time`; a list read leaves it out.
+The Timeline tab draws it (`docs/task-card-tabs.md`, "The Timeline tab"), and the crew's `tasks` key read carries the same read as `time`; a list read and a read of the `timeline` field leave it out.
 
 ### What a by-key read reads ahead
 
@@ -564,6 +564,8 @@ read again when an event or a card observation arrives between its parts (`TaskT
 `atOneMoment`,
 `src/core/tasks/timelineRead.bounded.test.ts`).
 A session action that arrives once the session was read waits for the next read.
+Its row leaves out the card's words and the task's time,
+which that field's reader is not served and which took up to 55 ms of one turn.
 Ordinary by-key reads do not load or include timeline bodies.
 The query tool retains its most recent incomplete timeline read by offset under the task's canonical id, so its key and id share a captured cut.
 Completing that read releases it; starting another timeline read replaces it, and a superseded continuation explicitly asks to restart from the first offset rather than combining cuts.
