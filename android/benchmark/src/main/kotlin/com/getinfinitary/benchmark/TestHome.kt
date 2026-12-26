@@ -63,10 +63,18 @@ object TestHome {
         val question = device.wait(Until.findObject(By.text(Pattern.compile("Join [^?]+"))), 30_000)
         checkNotNull(question) { "The app never asked to join this test home" }.click()
         joined = true
-        check(device.wait(Until.hasObject(By.res("settings-button")), 15_000)) { "Home never showed after joining" }
-        // A first join asks once about card alerts where Play services are there; its dialog would take the journeys'
-        // taps, and an alert ask belongs to no timed screen.
-        device.wait(Until.findObject(By.res("push-not-now")), 5_000)?.click()
+        // A first join asks once about card alerts where Play services are there. Its dialog can come before Home's
+        // settings button is in reach or a few seconds after it; it would take the journeys' taps, and an alert ask
+        // belongs to no timed screen.
+        val home = By.res("settings-button")
+        val notNow = By.res("push-not-now")
+        val until = System.currentTimeMillis() + 30_000
+        var asked = false
+        while (System.currentTimeMillis() < until && !device.hasObject(home)) {
+            device.wait(Until.findObject(notNow), 1_000)?.let { it.click(); asked = true }
+        }
+        check(device.hasObject(home)) { "Home never showed after joining" }
+        if (!asked) device.wait(Until.findObject(notNow), 5_000)?.click()
     }
 
     private var swipes = false
