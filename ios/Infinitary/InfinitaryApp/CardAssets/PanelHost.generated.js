@@ -25921,6 +25921,8 @@ ${FRAME_KEYBOARD_SCRIPT}
     keepCrashHold: literal(true).optional(),
     /** A carry-on move (`MoveAsk.carryOn`), which runs at its turn's end by the same rule. */
     carryOn: literal(true).optional(),
+    /** A move off a refused model (`MoveAsk.offRefused`), which runs at its turn's end by the same rule. */
+    offRefused: literal(true).optional(),
     /** With `carryOn`: the spent allowance it moves off, for its lines. */
     ranOut: spentHoldSchema.optional()
   });
