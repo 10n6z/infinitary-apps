@@ -389488,9 +389488,9 @@ ${FRAME_KEYBOARD_SCRIPT}
   const setAsideThereSchema = object({
     move: setAsideMoveSchema,
     /** When it went aside, on that computer's clock. */
-    at: number(),
+    at: number$1(),
     /** What removing it frees at most; null while it is still being measured. */
-    bytes: number().int().nonnegative().nullable(),
+    bytes: number$1().int().nonnegative().nullable(),
     /** It holds a first mate's own record, not only old work folders. */
     record: boolean(),
     /** Something may still read it or put it back, so it stays for now. */
