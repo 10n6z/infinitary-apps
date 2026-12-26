@@ -286,6 +286,10 @@ export class PlacedRequests {
     records: readonly PlacedEventRecord[],
   ): Promise<{ through: number; kept: number }> {
     await placed.ledgerRead;
+    // A callback asked before these events may wait for its answers' file to be
+    // read again (`PlacedLedger.indexed`), so these wait for that read too: it
+    // starts first. A file that cannot be read fails that callback, not these.
+    await placed.ledger.indexed().catch(() => undefined);
     const first = records[0]?.seq;
     // A stay's place that has taken nothing yet starts at that stay's first
     // event, which a computer that held the task unnumbered may count past 1.

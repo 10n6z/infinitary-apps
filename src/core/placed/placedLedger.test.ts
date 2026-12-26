@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { dueRule, rewrite } from "../integrations/outsideDataFiles";
 import { appPathsFor, crewmatePlacedDir } from "../paths";
+import { AppendLog } from "../storage/appendLog";
 import { type CallLine, PlacedLedger } from "./placedLedger";
 import { PlacedRequests, type RequestsReach } from "./placedRequests";
 import { loadPlaced, type Placed, type PlacedHome } from "./placedState";
@@ -166,13 +167,13 @@ async function openedFiles(dir: string) {
 }
 
 /** A report's kept answer, as `reportOf` keeps it. */
-function report(callId: string, after: number): CallLine {
+function report(callId: string, after: number, text = `Report ${callId}.`): CallLine {
   return {
     callId,
     channel: "inf:work:report",
     after,
     answer: { text: "Reported." },
-    report: { text: `Report ${callId}.` },
+    report: { text },
   };
 }
 
@@ -663,5 +664,75 @@ describe("loading a placed task", () => {
     placed.replays = [];
     await placed.ledgerRead;
     expect(placed.replays).toEqual([]);
+  });
+
+  // Rule (docs/helper.md, "Work requests"): an answer kept is answered from
+  // its file, never done again. A stay can end while the log thread has yet to
+  // read that file, which is no longer at the place it was told by then.
+  it("finds its answers where their folder went when their stay ends before the log thread reads them", async () => {
+    const root = scratchDir("placed-load-");
+    const dir = join(root, "placed");
+    await new PlacedLedger(dir).keep(answered);
+    const ledger = new PlacedLedger(dir);
+    let moved = () => {};
+    const moving = new Promise<void>((resolve) => {
+      moved = resolve;
+    });
+    vi.spyOn(AppendLog.prototype, "outlines").mockImplementationOnce(async function (
+      this: AppendLog,
+      ...asked
+    ) {
+      const { file } = this;
+      await moving;
+      return new AppendLog(file).outlines(...asked);
+    });
+    const indexed = ledger.indexed();
+    const to = join(root, "placed-before");
+    expect(new PlacedLedger(dir).leave(to, () => {})).toBe(true);
+    ledger.left(to);
+    moved();
+    await indexed;
+
+    expect(await ledger.answered(answered.callId)).toEqual(answered);
+  });
+
+  // Rule (docs/task-retention.md, "Words from outside"): words a delete
+  // cleared are gone, so a report read before the clearing is not replayed.
+  it("replays no words cleared from a report after the log thread read it", async () => {
+    const dir = join(scratchDir("placed-load-"), "placed");
+    const words = fenced("The invoice is attached.", {
+      label: "google-data",
+      value: "6b1f0c9e2a4d7385",
+      at: READ_AT,
+    });
+    await new PlacedLedger(dir).keep(report("report-mail", 1, words));
+    const ledger = new PlacedLedger(dir);
+    const { outlines } = AppendLog.prototype;
+    vi.spyOn(AppendLog.prototype, "outlines").mockImplementationOnce(async function (
+      this: AppendLog,
+      ...asked
+    ) {
+      const lines = await outlines.apply(this, asked);
+      expect(await ledger.rewriteCalls((file) => rewrite(file, GOOGLE_DUE, []))).toBe(1);
+      return lines;
+    });
+    await ledger.indexed();
+
+    expect(ledger.reports(0)).toEqual([report("report-mail", 1, GONE)]);
+  });
+
+  // Rule (docs/helper/kept-answers-off-the-main-thread.md): callbacks start in
+  // the order they came, one that comes once its answers are read included.
+  it("lets one asked during a read go on first, though the answers were read meanwhile for another", async () => {
+    const dir = join(scratchDir("placed-load-"), "placed");
+    await new PlacedLedger(dir).keep(answered);
+    const ledger = new PlacedLedger(dir);
+    const order: string[] = [];
+    const first = ledger.indexed().then(() => order.push("first"));
+    expect(await ledger.lines()).toEqual([answered]);
+    const second = ledger.indexed().then(() => order.push("second"));
+    await Promise.all([first, second]);
+
+    expect(order).toEqual(["first", "second"]);
   });
 });

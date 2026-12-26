@@ -13,6 +13,7 @@ import {
 import { crewmatePlacedDir } from "../paths";
 import { AppendLog } from "../storage/appendLog";
 import { seedTask } from "../tasks/seedTask";
+import { PlacedLedger } from "./placedLedger";
 import { PlacedSession } from "./placedSession";
 
 /**
@@ -248,7 +249,11 @@ describe("a task that runs on a computer that runs work", () => {
   // INF-18706: a change's begun mark waits for the disk off the main thread,
   // where the turn goes on sending (docs/helper/kept-answers-off-the-main-thread.md): what
   // happened after the change was asked is still heard after it.
-  it("takes the turn's next events only after a change whose begun mark still waits for the disk", async () => {
+  // The wait for its answers' file to be read again is the same (`PlacedLedger.indexed`).
+  it.each([
+    "begun mark still waits for the disk",
+    "answers' file is still being read again",
+  ] as const)("takes the turn's next events only after a change whose %s", async (waits) => {
     const at = await world();
     const slow = gate();
     const disk = gate();
@@ -265,8 +270,16 @@ describe("a task that runs on a computer that runs work", () => {
       this: AppendLog,
       values,
     ) {
-      if (this.file.endsWith("begun.jsonl")) await disk.held;
+      if (waits === "begun mark still waits for the disk" && this.file.endsWith("begun.jsonl"))
+        await disk.held;
       return appendAway.call(this, values);
+    });
+    const { indexed } = PlacedLedger.prototype;
+    vi.spyOn(PlacedLedger.prototype, "indexed").mockImplementation(async function (
+      this: PlacedLedger,
+    ) {
+      if (waits === "answers' file is still being read again") await disk.held;
+      return indexed.call(this);
     });
     const order: string[] = [];
     const noteProgress = home.tasks.noteProgress.bind(home.tasks);

@@ -11,6 +11,8 @@ The home's place in the task's events (`state.json`) is saved there too, unsynce
   Clearing words from outside writes `calls.jsonl` again in place,
   so it runs among the answers' writes and none is written while it runs (`PlacedLedger.rewriteCalls`):
   one written between its last look at the file and its rename would be lost.
+  The answers sit elsewhere in the file then, so the next callback has the log thread read it again,
+  and callbacks and events that come during that read wait for it, so each still starts in the order it came (`PlacedLedger.indexed`).
 - **A place is written over the one before it.**
   One write, always of the same 64 bytes, covers the whole earlier place, so a stop leaves one or the other and never part of each.
   Making a new file and renaming it waits for a sync under way, as a write that makes a file longer does; writing over the file seldom does, so a crash seldom finds the older place.
