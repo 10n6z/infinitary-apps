@@ -8,12 +8,13 @@
  *   outer   waits for inner, and takes over when inner is killed
  *   inner   the program's parent, and each leftover's
  *
- * All three are child subreapers. Outer and inner share a process group of their
- * own, which the app's signals to the program's group never reach, and stay while
- * a leftover runs. Asked to stop, a keeper ends the leftovers and not the program.
- * Killed outright, the one that is left ends them at once, before a second kill
- * could reach what stands above, and keeps none past the program's end. Once all
- * three are killed outright, one after another, nothing stands between any more. */
+ * All three are child subreapers. Outer and inner each lead a process group of
+ * their own, which the app's signals to the program's group never reach and no one
+ * kill of a group ends both of, and stay while a leftover runs. Asked to stop, a
+ * keeper ends the leftovers and not the program. Killed outright, the one that is
+ * left ends them at once, before a second kill could reach what stands above, and
+ * keeps none past the program's end. Only kills that end every keeper before that,
+ * all three or, once front is gone, outer and inner, leave nothing between. */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -33,9 +34,6 @@
 #define GRACE_MS 5000
 /* No wait status is negative. */
 #define STARTED (-1)
-/* In place of a start time: leftovers whenever they started. */
-#define EVERY (-1LL)
-
 extern char __executable_start, _end;
 
 static pid_t *program; /* Shared by the three; 0 until inner has started it. */
@@ -54,14 +52,6 @@ static long long number(const char *text) {
   long long value = 0;
   for (; *text >= '0' && *text <= '9'; text++) value = value * 10 + (*text - '0');
   return value;
-}
-
-/* In the ticks since boot that /proc counts a process's start in. */
-static long long ticks_now(void) {
-  struct timespec at;
-  long rate = sysconf(_SC_CLK_TCK);
-  clock_gettime(CLOCK_BOOTTIME, &at);
-  return at.tv_sec * (long long)rate + at.tv_nsec / (1000000000L / rate);
 }
 
 struct row { pid_t pid, parent; long long start; char state; };
@@ -102,8 +92,7 @@ static struct row *read_table(size_t *count) {
   return rows;
 }
 
-/* Each one the last SIGTERM reached. The start times tell one asked from one left
- * since, but for the few that started in the same tick as the ask. */
+/* Each one the last SIGTERM reached, by number and start, since a number comes back. */
 static struct row *reached;
 static size_t reached_count, reached_room;
 
@@ -124,9 +113,9 @@ static int was_reached(struct row row) {
   return 0;
 }
 
-/* Signals each leftover asked at `asked`, or EVERY one, with all that is under
- * it, and answers how many took it. */
-static int signal_leftovers(int sig, long long asked) {
+/* Signals every leftover, or only what the last SIGTERM reached, with all that is
+ * under it, and answers how many took it. */
+static int signal_leftovers(int sig, int every) {
   size_t count = 0;
   int took = 0;
   pid_t self = getpid();
@@ -134,14 +123,15 @@ static int signal_leftovers(int sig, long long asked) {
   for (size_t i = 0; i < count; i++) {
     pid_t at = rows[i].pid;
     if (rows[i].state == 'Z') continue;
+    int one = every;
     /* The bound ends a walk through a table that changed while it was read. */
     for (int depth = 0; depth < 1024; depth++) {
       if (at == *program || at == below) break;
       size_t k = 0;
       while (k < count && rows[k].pid != at) k++;
       if (k == count) break;
+      if (!one) one = was_reached(rows[k]);
       if (rows[k].parent == self) {
-        int one = asked == EVERY || rows[k].start < asked || was_reached(rows[k]);
         if (one && kill(rows[i].pid, sig) == 0) {
           took++;
           if (sig == SIGTERM) reach(rows[i]);
@@ -159,22 +149,22 @@ static void tell_front(int report, int word) {
   while (write(report, &word, sizeof(word)) < 0 && errno == EINTR) {}
 }
 
-/* Whether none that started before `asked` is left; past `kill_at`, kills them. */
-static int none_left(long kill_at, long long asked) {
-  return signal_leftovers(now_ms() < kill_at ? 0 : SIGKILL, asked) == 0;
+/* Whether none of those is left; past `kill_at`, kills them. */
+static int none_left(long kill_at, int every) {
+  return signal_leftovers(now_ms() < kill_at ? 0 : SIGKILL, every) == 0;
 }
 
 /* Outer's and inner's life: until nothing they are the parent of is left. */
 static void keep(int report, pid_t above) {
   int front_gone = 0, last = 0; /* Last: the other keeper was killed. */
   long kill_at = 0; /* When leftovers asked to stop are killed; 0 while none are. */
-  long long asked = EVERY; /* Which those are: one left since then was not asked. */
+  int every = 1; /* Whether that takes all, or only what the ask reached. */
   for (;;) {
     int lost = 0;
     /* Looked at before any that ended is reaped, so that a leftover started once
      * they are gone from the system's table is never taken for one of them. What
      * one of them had started is here by the time its own end is told. */
-    if (kill_at && none_left(kill_at, asked)) kill_at = 0;
+    if (kill_at && none_left(kill_at, every)) kill_at = 0;
     for (;;) {
       /* The program stays a zombie until front is gone, so that front never
        * signals a number the system has given to another program. */
@@ -205,8 +195,8 @@ static void keep(int report, pid_t above) {
     }
     if (lost) last = 1;
     if (lost || (last && front_gone)) {
-      asked = EVERY;
-      kill_at = none_left(0, asked) ? 0 : now_ms();
+      every = 1;
+      kill_at = none_left(0, every) ? 0 : now_ms();
     }
     /* Front was killed before the program ended, which killed the program itself
      * when the app started it with nothing between. */
@@ -230,17 +220,16 @@ static void keep(int report, pid_t above) {
           above = 0;
           last = 1;
           kill_at = now_ms();
-          asked = EVERY;
+          every = 1;
         }
         break;
       case SIGTERM: case SIGINT: case SIGHUP: case SIGQUIT:
         if (below) kill(below, SIGTERM);
-        else if (!kill_at || asked != EVERY) {
-          long long at = ticks_now();
+        else if (!kill_at || !every) {
           reached_count = 0;
-          if (signal_leftovers(SIGTERM, EVERY) > 0) {
+          if (signal_leftovers(SIGTERM, 1) > 0) {
             kill_at = now_ms() + GRACE_MS;
-            asked = at;
+            every = 0;
           }
         }
         break;
@@ -292,12 +281,10 @@ int main(int argc, char **argv) {
   if (program == MAP_FAILED || pipe2(report, O_CLOEXEC) < 0 || pipe2(go, O_CLOEXEC) < 0 ||
       (signals = signalfd(-1, &all, SFD_CLOEXEC | SFD_NONBLOCK)) < 0 ||
       prctl(PR_SET_CHILD_SUBREAPER, 1) < 0) {
-    /* The program without a keeper is better than no program. */
-    sigaction(SIGCHLD, &was, NULL);
-    sigprocmask(SIG_SETMASK, &old, NULL);
-    execvp(argv[1], argv + 1);
-    perror(argv[1]);
-    return errno == ENOENT ? 127 : 126;
+    /* Never the program without a keeper: the app tries one at startup, and a try
+     * that passed here would have it count on what is not there. */
+    perror("infinitary-keeper");
+    return 126;
   }
 
   pid_t outer = fork();
@@ -311,6 +298,7 @@ int main(int argc, char **argv) {
     pid_t inner = fork();
     if (inner < 0) { perror("fork"); _exit(126); }
     if (inner == 0) {
+      setpgid(0, 0);
       prctl(PR_SET_CHILD_SUBREAPER, 1);
       prctl(PR_SET_PDEATHSIG, SIGUSR1);
       pid_t child = fork();
@@ -356,11 +344,11 @@ int main(int argc, char **argv) {
     if (alone) {
       int status;
       pid_t pid;
-      if (forcing) forcing = signal_leftovers(SIGKILL, EVERY) > 0;
+      if (forcing) forcing = signal_leftovers(SIGKILL, 1) > 0;
       while ((pid = waitpid(-1, &status, WNOHANG)) > 0)
         if (pid == *program) {
           *program = 0;
-          signal_leftovers(SIGKILL, EVERY);
+          signal_leftovers(SIGKILL, 1);
           return end_as(status);
         }
       if (pid < 0 && errno == ECHILD) return end_as(SIGKILL);

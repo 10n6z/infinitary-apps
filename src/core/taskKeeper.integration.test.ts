@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildTaskKeeper } from "../../scripts/build-load-supervisor";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
@@ -15,14 +15,15 @@ import { asTaskProgram, keepTaskProgramsThrough, resetTaskKeeper } from "./taskP
  * one under the real `asTaskProgram`, with real shells and real signals.
  */
 
-type Row = { parent: number; name: string; state: string };
+type Row = { parent: number; group: number; name: string; state: string };
 
 function row(pid: number): Row | undefined {
   try {
     const text = readFileSync(`/proc/${pid}/stat`, "utf8");
     const end = text.lastIndexOf(")");
-    const [state = "", parent = "0"] = text.slice(end + 2).split(" ");
-    return { name: text.slice(text.indexOf("(") + 1, end), state, parent: Number(parent) };
+    const [state = "", parent = "0", group = "0"] = text.slice(end + 2).split(" ");
+    const name = text.slice(text.indexOf("(") + 1, end);
+    return { name, state, parent: Number(parent), group: Number(group) };
   } catch {
     return undefined;
   }
@@ -84,12 +85,12 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
 
   /**
    * The rule: whatever order a crewmate's program leaves leftovers, ends their parent (asked or
-   * by force) and ends itself in, no leftover's parent is ever a process that stands above the
-   * keepers. Every order of up to five of those steps runs, less the ones where a step finds
+   * by force, alone or with its whole process group) and ends itself in, no leftover's parent is
+   * ever a process that stands above the keepers. Every order of up to five of those steps runs, less the ones where a step finds
    * nothing to act on. A leftover left before a step that ended its parent has ended with it.
    */
   it("holds every leftover, or has ended it, after each order of up to five steps", async () => {
-    type Step = "leave" | "ask" | "force" | "end";
+    type Step = "leave" | "ask" | "force" | "force group" | "end";
     const orders: Step[][] = [];
     const grow = (order: Step[], held: boolean, running: boolean, forced: boolean) => {
       if (order.length === 5 || (!running && !held)) {
@@ -99,11 +100,12 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
       if (running) grow([...order, "leave"], true, true, forced);
       if (held) grow([...order, "ask"], false, running, forced);
       if (held) grow([...order, "force"], false, running, true);
+      if (held) grow([...order, "force group"], false, running, true);
       if (running) grow([...order, "end"], held && !forced, false, forced);
     };
     grow([], false, true, false);
-    // By hand: 45 orders open with a leftover, and one ends the program at once.
-    expect(orders).toHaveLength(46);
+    // By hand: 20 with no force, 22 with one and 4 with two, each force done in two ways.
+    expect(orders).toHaveLength(20 + 22 * 2 + 4 * 4);
 
     const run = async (order: Step[]) => {
       const shell = crewShell();
@@ -112,15 +114,19 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
       const at = (step: number) => `${order.slice(0, step + 1).join(", ")}`;
       for (const [index, step] of order.entries()) {
         if (step === "leave") held.push(await shell.leave());
-        if (step === "ask" || step === "force") {
-          process.kill(keeperOf(held[0] as number), step === "ask" ? "SIGTERM" : "SIGKILL");
-          forced ||= step === "force";
+        if (step === "ask" || step === "force" || step === "force group") {
+          const keeper = keeperOf(held[0] as number);
+          const group = row(keeper)?.group as number;
+          // Never the test's own group: the one signalled is led by a keeper.
+          expect(row(group)?.name).toBe("infinitary-keep");
+          process.kill(step === "force group" ? -group : keeper, step === "ask" ? "SIGTERM" : 9);
+          forced ||= step !== "ask";
         }
         if (step === "end") {
           shell.say("exit 7");
           expect(await shell.exited, at(index)).toEqual([7, null]);
         }
-        if (step === "ask" || step === "force" || (step === "end" && forced)) {
+        if ((step !== "leave" && step !== "end") || (step === "end" && forced)) {
           await expect
             .poll(() => held.filter(row), { message: at(index), interval: 5, timeout: 4_000 })
             .toEqual([]);
@@ -154,6 +160,32 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
     expect(lives(pid)).toBe(false);
     await new Promise((done) => setTimeout(done, 200));
     expect(lives(since)).toBe(true);
+    shell.say("exit 0");
+    expect(await shell.exited).toEqual([0, null]);
+  });
+
+  it("lets one a stop never reached run on, though it is left while another is being ended", async () => {
+    const shell = crewShell();
+    const stubborn = Number(
+      await shell.answer(
+        `p=$(bash -c 'trap "" TERM; echo $$; exec >/dev/null; while :; do sleep 1; done' 2>/dev/null &); echo $p`,
+      ),
+    );
+    leftovers.push(stubborn);
+    // As a Claude crewmate's next command: under the program at the stop, left two seconds after it.
+    const later = Number(
+      await shell.answer(
+        "bash -c 'sleep 300 >/dev/null 2>&1 & echo $!; exec >/dev/null; sleep 2; :' &",
+      ),
+    );
+    leftovers.push(later);
+    process.kill(keeperOf(stubborn), "SIGTERM");
+    expect(row(parentOf(later))?.name).toBe("bash");
+    await expect.poll(() => row(parentOf(later))?.name, { timeout: 4_000 }).toBe("infinitary-keep");
+    expect(lives(stubborn)).toBe(true);
+    await expect.poll(() => lives(stubborn), { timeout: 8_000 }).toBe(false);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(lives(later)).toBe(true);
     shell.say("exit 0");
     expect(await shell.exited).toEqual([0, null]);
   });
@@ -225,6 +257,24 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
       await expect.poll(() => row(keeper)).toBeUndefined();
     } finally {
       jobs.disposeAll();
+    }
+  });
+
+  it("is off, with the reason logged, where the system refuses a call it needs", async () => {
+    // A system with no open file to spare, as the kernel itself refuses it.
+    const appDir = scratchDir("infinitary-keeper-refused-");
+    const wrapper = join(appDir, "vendor/load-bin/infinitary-keeper");
+    const real = resolve(__dirname, "../../vendor/load-bin/infinitary-keeper");
+    mkdirSync(join(wrapper, ".."), { recursive: true });
+    writeFileSync(wrapper, `#!/bin/sh\nulimit -n 4\nexec "${real}" "$@"\n`);
+    chmodSync(wrapper, 0o755);
+    const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await keepTaskProgramsThrough({ packaged: false, resourcesDir: "", appDir });
+      expect(asTaskProgram("/bin/true", []).kept).toBeUndefined();
+      expect(logged.mock.calls.flat().join()).toMatch(/^\[task-keeper\] off: .*open files/s);
+    } finally {
+      logged.mockRestore();
     }
   });
 });

@@ -575,9 +575,9 @@ export class JobManager {
    * What a stop reaches, from one reading of the table: the groups, other
    * than the job's own, whose leader descends from the job's shell, each
    * with its leader's birth stamp, and every living process in the job's
-   * group or one of those. The keeper's own group is not among them: it is
-   * no program of the job's, and a kill would leave what it still holds with
-   * the person's service manager. On Windows no group is below: every process in
+   * group or one of those. The two groups the keeper leads are not among them:
+   * it is no program of the job's, and a kill would leave what it still holds
+   * with the person's service manager. On Windows no group is below: every process in
    * the job the shell leads, a heavy run's job inside it included, and
    * with no such job each one the shell started by its parents. Undefined
    * when the table could not be read.
@@ -604,6 +604,8 @@ export class JobManager {
         (row.pid === root || descendsFrom(row.pid, root, byPid) === true);
       return { below: [], found: rows.filter((row) => inJob(row) || underShell(row)) };
     }
+    const isKeeper = (row: ProcessReading | undefined) =>
+      job.kept === true && row?.parent === root && row.group === row.pid;
     // A shell that ended, even while the table was read, may have its
     // number given to another program, whose descendants are not this job's.
     const below =
@@ -614,7 +616,8 @@ export class JobManager {
               (row) =>
                 row.group === row.pid &&
                 row.group !== root &&
-                !(job.kept && row.parent === root) &&
+                !isKeeper(row) &&
+                !isKeeper(byPid.get(row.parent)) &&
                 !row.exited &&
                 descendsFrom(row.pid, root, byPid) === true,
             )
