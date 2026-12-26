@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { joinHome } from "../../src/core/helper/join";
@@ -26,19 +26,19 @@ import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
 import { type LaunchedApp, launchApp } from "./launch";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "./mockModels";
+import { type MockProviderServer, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { served } from "./providerRequest";
 import {
   expandDock,
   openRecord,
-  pressRow,
   recordCard,
   restOnRow,
   rowSummary,
   showRecordTab,
   taskFact,
 } from "./rails";
-import { HELD_COMMAND_PROBE, HELD_COMMAND_STARTED, heldCommand } from "./scenarios/heldCommand";
+import { HELD_QUESTION_PROBE, heldQuestionTurn } from "./scenarios/heldQuestionTurn";
 import { seedSshAddress } from "./sshAddressFixture";
 import { starterFor } from "./starters";
 import { MAC_ONLY_TAG } from "./tags";
@@ -227,12 +227,14 @@ const PRIVACY_LOG = "INFINITARY_PRIVACY_LOG";
 const logBefore = process.env[PRIVACY_LOG];
 const runs: HelperRun[] = [];
 const apps: LaunchedApp[] = [];
+const providers: MockProviderServer[] = [];
 test.afterEach(async () => {
   await Promise.all(runs.splice(0).map((run) => run.stop()));
   if (logBefore === undefined) delete process.env[PRIVACY_LOG];
   else process.env[PRIVACY_LOG] = logBefore;
   await catalogRefreshesSettled();
   for (const app of apps.splice(0)) await app.close();
+  for (const provider of providers.splice(0)) await provider.close();
 });
 
 function projectWithOrigin(): string {
@@ -279,12 +281,14 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
   test.setTimeout(240_000);
   const userDataDir = scratchDir("infinitary-e2e-mac-question-home-");
   seedGrokKey(userDataDir);
+  // One stand-in across the home's restart, so the crewmate's open turn outlives it.
+  const provider = await startMockProvider({ scenarios: [heldQuestionTurn] });
+  providers.push(provider);
   // The home has its own log, which stays silent: this question is the other Mac's.
   const launch = async (env: Record<string, string> = {}) => {
     const app = await launchApp({
       userDataDir,
-      withMockProvider: true,
-      scenarios: [heldCommand],
+      reuseMockProvider: provider,
       modelsJson: grokModels,
       env: { [PRIVACY_LOG]: standInFolderLog().program, ...env },
     });
@@ -294,11 +298,9 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
   let app = await launch();
   const invite = await app.page.evaluate(() => window.infinitary.devices.invite({ kind: "work" }));
   const dataDir = scratchDir("infinitary-e2e-mac-question-computer-");
-  const port = app.mockProvider?.port;
-  if (!port) throw new Error("The stand-in provider did not start.");
   seedGrokKey(dataDir);
   mkdirSync(join(dataDir, "pi-base"), { recursive: true });
-  writeFileSync(join(dataDir, "pi-base", "models.json"), grokModels(port));
+  writeFileSync(join(dataDir, "pi-base", "models.json"), grokModels(provider.port));
   const joined = await joinHome({
     text: invite.link,
     dataDir,
@@ -320,10 +322,7 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
   await inReach();
 
   const task = await commission(app, deviceId);
-  const workingCopy = join(dataDir, "worktrees", task.id);
-  await expect
-    .poll(() => existsSync(join(workingCopy, HELD_COMMAND_STARTED)), { timeout: 90_000 })
-    .toBe(true);
+  await expect.poll(() => provider.heldRequests(), { timeout: 90_000 }).toBe(1);
   const shownOn = (page: Page) => recordCard(page).locator(`[data-mac-prompt="${deviceId}"]`);
   const labelOf = async (page: Page) => {
     const device = (await page.evaluate(() => window.infinitary.devices.list())).find(
@@ -335,7 +334,9 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
 
   await test.step("macOS asks there: the task names that Mac, and with no address held there is only Stop", async () => {
     const { page } = app;
-    const { computer } = await questionShownAfter(page, task, () => log.hold(workingCopy));
+    const { computer } = await questionShownAfter(page, task, () =>
+      log.hold(join(dataDir, "worktrees", task.id)),
+    );
     expect(computer).toBe(await labelOf(page));
     await openRecord(page, task.key, task.id);
     await showRecordTab(page, "info");
@@ -358,8 +359,7 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
     });
     await inReach();
     const { page } = app;
-    await expandDock(page, "now");
-    await pressRow(page, task.key);
+    await openRecord(page, task.key, task.id);
     await showRecordTab(page, "info");
     const buttons = shownOn(page).getByRole("button");
     await expect(buttons).toHaveCount(2, { timeout: 60_000 });
@@ -403,7 +403,7 @@ async function commission(
     { path: projectWithOrigin(), device: deviceId },
   );
   const title = "Sort the invoices";
-  const words = `${HELD_COMMAND_PROBE}: ${title}.`;
+  const words = `${HELD_QUESTION_PROBE}: ${title}.`;
   await waitForFirstmateIdle(page);
   const answer = app.mockProvider.scriptFirstmateTurn(
     served({ kind: "user", origin: "captain", body: renderWake(captainTurn(words, false)) }),
