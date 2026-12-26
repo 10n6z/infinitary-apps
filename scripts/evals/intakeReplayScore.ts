@@ -297,9 +297,12 @@ function recommendationFailures(body: string, owed: ReadonlyMap<number, readonly
   return failures;
 }
 
+/** A follow-up goal's numbered entries. The page asks for a number and no form, and live runs head an entry "1.", "Entry 1" or "=== Ask 1: #701 ===". */
+const entriesOf = (goal: string) => goal.split(/^(?=[#*=\s]*(?:\d+[.)]\s|(?:entry|ask|draft)\s+\d+\b))/im);
+
 /** The part of an asks follow-up's goal about idea `n`: from the numbered line that names it to the next numbered line. */
 const askFor = (goal: string, n: number) =>
-  goal.split(/^(?=[#*=\s]*\d+[.)]\s)/m).find((entry) => new RegExp(`(?:#|/issues/|\\b(?:item|issue) )${n}\\b`, "i").test(entry.split("\n", 2).join(" ").slice(0, 200)) && !/^\s*Items:/.test(entry)) ?? "";
+  entriesOf(goal).find((entry) => new RegExp(`(?:#|/issues/|\\b(?:item|issue) )${n}\\b`, "i").test(entry.split("\n", 2).join(" ").slice(0, 200)) && !/^\s*Items:/.test(entry)) ?? "";
 
 /**
  * The whole reply an entry drafts with this mark, or nothing: from the crewmate line before the mark
@@ -354,8 +357,7 @@ const draftsGoal = (added: readonly RecordedTask[]) => added.find((t) => t.title
 
 /** The part of a drafts goal about issue `n`: from its write's path to the next entry's. */
 function entryFor(goal: string, n: number): string {
-  const entries = goal.split(/^(?=\s*\d+[.)]\s)/m);
-  return entries.find((entry) => new RegExp(`/issues/${n}/comments`).test(entry)) ?? "";
+  return entriesOf(goal).find((entry) => new RegExp(`/issues/${n}/comments`).test(entry)) ?? "";
 }
 
 /** Whether `text` holds `reply`, whatever indentation or quote marks its lines got in a list entry. */

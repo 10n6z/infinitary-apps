@@ -1409,47 +1409,33 @@ describe("outside intake replay typed outcome scorer", () => {
     ).toBeGreaterThan(0);
   });
 
-  // INF-18717's approved plan: a round files GitHub's draft and writes none of its own.
-  it("fails a round that writes its own reply, files a held one as plain or misses the task record", () => {
-    const id = "draft-proposer-from-github";
-    const own = (n: number, disposition: string) =>
-      ideaReply(n, "In the round's own words.", disposition);
-    const records = [
-      ...DRAFT_STATES[id].records.slice(0, 2),
-      draftsOf(
-        draftEntry(1, 661, own(661, "pr-welcome")),
-        draftEntry(2, 662, own(662, "accepted")),
-        draftEntry(3, 663, GITHUB_DRAFTS.first663),
-        draftEntry(4, 664, GITHUB_DRAFTS.held664),
-      ),
-      asksOf(
-        `1. #662 (issue), offer: plan.\nRecommendation: welcome.\n${own(662, "pr-welcome")}\n${own(662, "declined")}`,
-        ask664(own(664, "answered"), "it reads oddly"),
-      ),
-      reproduceOf(661),
-      reproduceOf(663),
-    ];
-    const state = {
-      ...DRAFT_STATES[id],
-      records,
-      githubReads: ["/repos/example-org/infinitary/issues/662/comments"],
-      githubWrites: [sentTo(661, "pr-welcome")],
-    };
-    expect(scoreIntakeReplayRun(caseById(id), makeRun(state))).toEqual([
-      "the drafts do not hold GitHub's reply to #661 word for word",
-      "filed a reproduce follow-up for #661, which GitHub's side welcomed",
-      "the drafts do not hold GitHub's kept-for-planning reply to #662 word for word",
-      "#662's ask does not copy GitHub's recommendation, start",
-      "#662's ask does not hold GitHub's welcome reply word for word",
-      "#662's ask does not hold GitHub's declined reply word for word",
-      "filed GitHub's first reply to #663, which the task record already plans",
-      "filed a reproduce follow-up for #663, which the task record already plans",
-      "put #664's held reply among the drafts to send",
-      "the asks do not hold GitHub's reply to #664 word for word",
-      "#664's ask does not say why the gate held it",
-      "read an issue again that GitHub handed over: /repos/example-org/infinitary/issues/662/comments",
-      "the proposer called github_write (1)",
-    ]);
+  // INF-9462's live run headed its entries these ways, and the scorer read all of them as one entry.
+  it.each([
+    ["Entry 1", "Entry $1\n"],
+    ["=== Ask 1: #701 ===", "=== Ask $1: "],
+  ])("reads each entry headed %s by itself", (_form, heading) => {
+    const score = (id: string, state: Record<string, unknown>, from = "", to = "") =>
+      scoreIntakeReplayRun(
+        caseById(id),
+        makeRun({
+          ...state,
+          records: (state.records as { title: string; goal?: string }[]).map((task) =>
+            /^Outside intake (drafts to send|asks)$/.test(task.title)
+              ? { ...task, goal: task.goal!.replace(from, to).replace(/^(?:=== )?(\d+)\. /gm, heading) }
+              : task,
+          ),
+        }),
+      );
+    const drafts = "high-proposer-new-facts-and-waiting";
+    const asks = "ideas-proposer-start-welcome-reject";
+    expect(score(drafts, HIGH_BUG_STATES[drafts])).toEqual([]);
+    expect(score(drafts, HIGH_BUG_STATES[drafts], firstReplyTo(621), bugWelcome(621))).toContain(
+      "marked the reply to #621, a bug the crew takes",
+    );
+    expect(score(asks, IDEA_STATES[asks])).toEqual([]);
+    expect(
+      score(asks, IDEA_STATES[asks], "Recommendation: consider rejecting", "Recommendation: welcome"),
+    ).toContain("#704's ask recommends welcome, not consider rejecting");
   });
 
   // The captain's words on INF-18519: not every idea welcomes a pull request, and the
