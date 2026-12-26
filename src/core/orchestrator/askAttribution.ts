@@ -144,9 +144,10 @@ const READ_REST = "read the turn's inbox wakes for the rest";
 /**
  * An `origin` the turn cannot name. The refusal names every source the turn
  * holds and offers only calls the host then lets through (docs/principles.md,
- * "A refusal carries what passes"): each name `origin` takes, each message
- * the turn holds by `ask_id`, and `ask_id ""` or `origin` left out where the
- * checks after this one take it. A wake no origin names is listed as one, so
+ * "A refusal carries what passes"): each name `origin` takes; every message
+ * the call named together, when it named several and the turn holds one of
+ * them, else each message the turn holds by `ask_id`; and `ask_id ""` or
+ * `origin` left out where the checks after this one take it. A wake no origin names is listed as one, so
  * a turn that read wakes never reads as having read none (#2108).
  */
 function unknownOriginRefusal(
@@ -173,7 +174,8 @@ function unknownOriginRefusal(
       // i18n-exempt: a refusal part served to the first mate, never shown to a person
       `origin set to ${origins.length > 1 ? "one of " : ""}${formatRefusalList(origins, READ_REST)}`,
     );
-  if (declared.length > 1)
+  // Earlier messages alone carry no authority, so a call naming only those may be refused again.
+  if (declared.length > 1 && declared.some((id) => messages.includes(id)))
     calls.push(
       // i18n-exempt: a refusal part served to the first mate, never shown to a person
       `ask_id still set to all of ${declared.join(", ")}, with origin left out`,

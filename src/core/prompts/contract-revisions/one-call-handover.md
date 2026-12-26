@@ -7,7 +7,7 @@ What the first mate is now told:
 
 - The core's new paragraph, "ONE PLAIN FIX OR CHANGE", shows the whole `spawn_crewmate` call and says no guide, help or task list comes before it. A first mate on commands reads it as the full command line, a flag for each argument (`inSeatCommands`). Several asks, something to settle first, words on how to work, listed work and a standing direction on such work keep the rules they had. Home: the core.
 - `user_words` may be left out where `ask_id` names a message this turn holds: the app copies every message it names whole and unchanged, in the order sent, so an earlier ask goes before its correction, without its own line about an attached file, into a step of that ask too (`src/core/pi/handOver.ts`). Every other call for the captain's ask passes the words. Home: the `user_words` parameter. The call's answer says when it copied them, and when it copied none because every message named is from an earlier turn.
-- A call refused for an `origin` this turn never read is told to keep every message its `ask_id` named, where it was told to name one.
+- A call refused for an `origin` this turn never read is told to keep every message its `ask_id` named, when it named several and the turn holds at least one of them. Any other is still offered each message the turn holds.
 - The call templates show `--user-words` as optional.
 
 It is `spawn_crewmate` and not `create_task` because a spawn is its own go, while filed work waits for one.
