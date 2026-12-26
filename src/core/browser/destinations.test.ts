@@ -479,16 +479,6 @@ describe('Open over http (docs/task-browser.md, "Open over http")', () => {
   });
 });
 
-/**
- * Intent: the approved plan's part "browser-native rules" and the captain's
- * answer "pages-only": the organization's lists refuse a crewmate's open, the
- * captain's typed address and a page's or frame's own load, naming the
- * organization; a picture or script a page loads from a blocked address
- * still loads, as Chrome's own URLBlocklist leaves it; a site two header
- * rules give different values is refused for every request; and with Open
- * over http removed, the captain's http address for a public website is
- * refused.
- */
 describe("a request whose maker decides it", () => {
   /**
    * Intent: Allow once lets one page's calls through and no other's
@@ -532,6 +522,16 @@ describe("a request whose maker decides it", () => {
   });
 });
 
+/**
+ * Intent: the approved plan's part "browser-native rules" and the captain's
+ * answer "pages-only": the organization's lists refuse a crewmate's open, the
+ * captain's typed address and a page's or frame's own load, naming the
+ * organization; a picture or script a page loads from a blocked address
+ * still loads, as Chrome's own URLBlocklist leaves it; a site two header
+ * rules give different values is refused for every request; and with Open
+ * over http removed, the captain's http address for a public website is
+ * refused.
+ */
 describe("an organization's rules (docs/task-browser.md, \"An organization's rules\")", () => {
   const rules = (over: Partial<BrowserRules>): BrowserRules => ({ ...NO_BROWSER_RULES, ...over });
   const blocked = rules({ blocked: ["example.com/admin"] });

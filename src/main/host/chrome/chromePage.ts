@@ -229,7 +229,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   // Whether Chrome tells the page of a certificate error before it ends the request.
   let certificatesHeard = false;
   const frames = new PageFrameIds(targetId);
-  const makers = new RequestMakers(targetId, () => url);
+  const makers = new RequestMakers(targetId);
   const documents = new Set<string>();
   const requestUrls = new Map<string, string>();
   const loadWaits = new Set<LoadWait>();
@@ -496,11 +496,18 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   /**
    * Hear a frame or worker tell of the requests it makes, which names their
    * maker (`requestMakers.ts`). One that cannot tell still runs: its requests
-   * are then judged by the origin Chrome sends with them. A request's body is
-   * never read, and one byte is the least there is (`prepareProtocolPage`).
+   * are then judged by the origin Chrome sends with them. No body is ever
+   * read: one byte is the least a request's can be (`prepareProtocolPage`),
+   * and without a limit of none Chrome keeps up to 200 MB of answers for each.
    */
   const hearRequests = (from: string): Promise<unknown> =>
-    pipe.send("Network.enable", { maxPostDataSize: 1 }, from).catch(() => undefined);
+    pipe
+      .send(
+        "Network.enable",
+        { maxPostDataSize: 1, maxTotalBufferSize: 0, maxResourceBufferSize: 0 },
+        from,
+      )
+      .catch(() => undefined);
 
   /** Hear a session's requests and sign-ins: this page's own, or a frame's or worker's under it. */
   const intercept = (from: string): Promise<unknown> =>

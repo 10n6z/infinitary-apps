@@ -47,20 +47,23 @@ const sends = (id: string, frameId: string, loaderId: string, documentURL: strin
     request: { url: PROGRAM, method: "GET" },
   },
 ];
-/** A paused call, named by its path; an image's call carries no origin. */
+/**
+ * A paused call, named by its path; an image's call carries no origin, and
+ * one its page made as it left has no `networkId`.
+ */
 const pauses = (
   id: string,
   frameId: string,
-  over: { resourceType?: string; origin?: string; url?: string } = {},
+  over: { resourceType?: string; origin?: string; leaving?: true } = {},
 ): Event => [
   "Fetch.requestPaused",
   {
     requestId: `paused-${id}`,
-    networkId: id,
+    ...(over.leaving ? {} : { networkId: id }),
     frameId,
     resourceType: over.resourceType ?? "Image",
     request: {
-      url: over.url ?? `${PROGRAM}/${id}`,
+      url: `${PROGRAM}/${id}`,
       method: "GET",
       headers: over.origin ? { Origin: over.origin } : {},
     },
@@ -80,7 +83,11 @@ function* orders(page: Event[], browser: Event[]): Generator<Event[]> {
 }
 
 /** The page's answer to each call after one order: whether it reached the program. */
-async function answers(events: Event[], reached: string[] = []): Promise<Record<string, boolean>> {
+async function answers(
+  events: Event[],
+  reached: string[] = [],
+  closes = false,
+): Promise<Record<string, boolean>> {
   const answered: Record<string, boolean> = {};
   const pipe = {
     send: async (method: string, params: Record<string, unknown> = {}) => {
@@ -117,6 +124,15 @@ async function answers(events: Event[], reached: string[] = []): Promise<Record<
     close: () => undefined,
   } as unknown as ChromePageInput);
   for (const [method, params, session] of events) page.message(method, params, session ?? PAGE);
+  if (closes) {
+    // Chrome sends on what is still unanswered once the page's session ends.
+    page.page.close();
+    for (const [method, params] of events) {
+      const id = String(params.requestId).replace("paused-", "");
+      if (method === "Fetch.requestPaused") answered[id] ??= true;
+    }
+    return answered;
+  }
   await vi.advanceTimersByTimeAsync(MAKER_WAIT_MS);
   page.gone("closed");
   return answered;
@@ -187,16 +203,59 @@ describe("who made a page's call to a program, in every order Chrome can tell of
         sends("first", TOP, "L2", `${ALLOWED}/page`),
       ],
       [
-        pauses("leaving-image", TOP, { resourceType: "Ping" }),
-        pauses("leaving-beacon", TOP, { resourceType: "Ping", origin: OTHER }),
+        pauses("leaving-image", TOP, { resourceType: "Ping", leaving: true }),
+        pauses("leaving-beacon", TOP, { resourceType: "Ping", origin: OTHER, leaving: true }),
         pauses("first", TOP),
       ],
       { "leaving-image": false, "leaving-beacon": false, first: true },
     );
     await everyOrder(
       [commit(TOP, ALLOWED, "L1"), commit(TOP, OTHER, "L2")],
-      [pauses("leaving-beacon", TOP, { resourceType: "Ping", origin: ALLOWED })],
+      [pauses("leaving-beacon", TOP, { resourceType: "Ping", origin: ALLOWED, leaving: true })],
       { "leaving-beacon": true },
+    );
+  });
+
+  it("answers what a page sends as it leaves at once", async () => {
+    const leaving = { resourceType: "Ping", leaving: true } as const;
+    const got = await answers(
+      [
+        commit(TOP, OTHER, "L1"),
+        commit(TOP, ALLOWED, "L2"),
+        pauses("image", TOP, leaving),
+        pauses("beacon", TOP, { ...leaving, origin: ALLOWED }),
+      ],
+      [],
+      true,
+    );
+    expect(got).toEqual({ image: false, beacon: true });
+  });
+
+  it("lets no waiting call of another page through when the app closes the page", async () => {
+    const page = [
+      commit(TOP, ALLOWED, "L1"),
+      commit(TOP, OTHER, "L2"),
+      sends("image", TOP, "L2", `${OTHER}/page`),
+    ];
+    for (const told of [0, 1, 2, 3])
+      expect(await answers([...page.slice(0, told), pauses("image", TOP)], [], true)).toEqual({
+        image: false,
+      });
+  });
+
+  it("judges a call of a document Chrome never told of by the document its event names", async () => {
+    await everyOrder([sends("allowed", TOP, "L0", `${ALLOWED}/page`)], [pauses("allowed", TOP)], {
+      allowed: true,
+    });
+    await everyOrder(
+      [
+        sends("other", TOP, "L0", `${OTHER}/page`),
+        sends("blank", TOP, "L0", "about:blank"),
+        sends("browser", TOP, "L0", PROGRAM),
+      ],
+      [pauses("other", TOP), pauses("blank", TOP), pauses("browser", TOP)],
+      { other: false, blank: false, browser: false },
+      [PROGRAM],
     );
   });
 
@@ -212,12 +271,19 @@ describe("who made a page's call to a program, in every order Chrome can tell of
       },
     ];
     await everyOrder(
-      [commit(TOP, ALLOWED, "L1"), check("allowed"), commit(TOP, OTHER, "L2"), check("other")],
+      [
+        commit(TOP, ALLOWED, "L1"),
+        check("allowed"),
+        check("no-site"),
+        commit(TOP, OTHER, "L2"),
+        check("other"),
+      ],
       [
         pauses("allowed", TOP, { resourceType: "XHR", origin: ALLOWED }),
+        pauses("no-site", TOP, { resourceType: "XHR", origin: "null" }),
         pauses("other", TOP, { resourceType: "XHR", origin: OTHER }),
       ],
-      { allowed: true, other: false },
+      { allowed: true, "no-site": false, other: false },
       [`${PROGRAM}`],
     );
   });

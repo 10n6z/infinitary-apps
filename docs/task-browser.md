@@ -351,13 +351,21 @@ the browser's fact carries it as `reach` (`browser-reach` in `src/shared/contrac
   It reads the call's maker off the page's own word on that request (`Network.requestWillBeSent`),
   which names the document and comes after it,
   heard from every frame and worker of the page (`requestMakers.ts`).
-  A request some pages may make and others may not (`makerDecides`) waits for that word,
-  at most `MAKER_WAIT_MS`;
-  every other request is decided at once.
-  Chrome never tells of what a page sends as it leaves:
-  after that wait it is judged by the origin Chrome sends with it,
-  and refused as from no page when it carries none,
+  Of the requests some pages may make and others may not (`makerDecides`),
+  one that Chrome sent its maker's origin with is judged by that at once,
+  and any other waits for that word,
+  at most `MAKER_WAIT_MS`:
+  an image, a script, a `no-cors` read or a frame's own document.
+  Every other request is decided at once.
+  Chrome never tells of what a page sends as it leaves and pauses it with no `networkId`,
+  so that never waits either:
+  it is judged by its origin,
+  and as from no page when it carries none,
   as an image asked for while leaving does.
+  Chrome sends a request it still holds on its way when its page closes,
+  so the host answers what waits before it closes a page.
+  A page that closes itself can be faster than any answer:
+  a call it makes just before that can still reach a port the guard carries.
   A worker made from a `data:` address has no site,
   so it never uses Allow once.
   A frame's own document load is judged by the page the frame was made in.
@@ -1603,7 +1611,9 @@ a frame that moves to another site,
 a frame's own load,
 a worker whose page moved on,
 the check before a call to another site,
-and what a page sends as it leaves.
+what a page sends as it leaves,
+a document Chrome never told of,
+and a page the app closes while its calls wait.
 `pageFrameIds.test.ts` holds the frames a Chrome page owns for its downloads: every tree of up to three frames under the page, each in the page's process or its own, in every order Chrome tells of them, and each frame's removal.
 `chromeEngine.test.ts` holds the oldest version driven on each platform, where Chrome would keep a profile's cache outside it on a Mac, on Linux and on Windows, and the removal of those caches leaving the rest of the cache folder.
 `findChrome.test.ts`,

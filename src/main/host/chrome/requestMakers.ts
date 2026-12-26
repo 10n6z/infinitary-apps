@@ -10,13 +10,18 @@
  * So a request's maker is read off the event the page's own process tells of
  * it (`Network.requestWillBeSent`), which names the document's loader and
  * always follows that document's own navigation, since one process tells of
- * both in order. A request whose event has not come waits for it.
+ * both in order. A request Chrome sent an origin with is judged by that at
+ * once; any other whose event has not come waits for it.
+ *
+ * Chrome sends a request it still holds on its way when its page's session
+ * ends, so what waits is answered before the app closes the page. A page can
+ * close itself first: only the shortness of the wait bounds that.
  */
 
 /**
- * How long a paused request waits for the page's word on who made it. Only
- * what a page sends as it leaves is never told of, and nobody waits for its
- * answer; on a busy computer the word itself comes late.
+ * How long a paused request waits for the page's word on who made it: on a
+ * busy computer the word comes late. What a page sends as it leaves is never
+ * told of, and Chrome pauses it with no `networkId`, so it never waits.
  */
 export const MAKER_WAIT_MS = 5_000;
 
@@ -54,11 +59,7 @@ export class RequestMakers {
   private readonly waiting = new Map<string, Set<() => void>>();
   private closed = false;
 
-  constructor(
-    private readonly top: string,
-    /** The page's address before Chrome told of its first document. */
-    private readonly first: () => string,
-  ) {}
+  constructor(private readonly top: string) {}
 
   /** A worker, by its own script's address. */
   worker(session: string, address: string | undefined): void {
@@ -94,8 +95,8 @@ export class RequestMakers {
    * Answer with the address a paused request is judged by: for a frame's own
    * document, its page's; for any other, the document or worker that made it,
    * a page's by its address and a frame's or worker's by its site. At once
-   * when that is known, otherwise once Chrome tells of it. One Chrome never
-   * tells of is judged by the origin Chrome sent with it, or by no address.
+   * when that is known or Chrome sent its site as the origin, otherwise once
+   * Chrome tells of it. One Chrome never tells of is judged by no address.
    */
   judge(params: Params, session: string, answer: (address: string | undefined) => void): void {
     const known = this.read(params, session);
@@ -104,8 +105,9 @@ export class RequestMakers {
       return;
     }
     const frame = params.resourceType === "Document";
-    if (!frame && params.networkId === undefined) {
-      answer(sentOrigin(params)?.site);
+    const site = frame ? undefined : sentOrigin(params)?.site;
+    if (site || this.closed || (!frame && params.networkId === undefined)) {
+      answer(site);
       return;
     }
     const key = String(frame ? params.frameId : params.networkId);
@@ -115,15 +117,13 @@ export class RequestMakers {
       clearTimeout(timer);
       waits.delete(settle);
       if (waits.size === 0) this.waiting.delete(key);
-      if (this.closed) return;
-      const told = this.read(params, session);
-      answer(told ? told.address : frame ? undefined : sentOrigin(params)?.site);
+      answer(this.read(params, session)?.address);
     };
     const timer = setTimeout(settle, MAKER_WAIT_MS);
     waits.add(settle);
   }
 
-  /** The page is gone: what still waits is never answered. */
+  /** The page is closing or gone: what still waits is answered by what is known now. */
   close(): void {
     this.closed = true;
     for (const key of [...this.waiting.keys()]) this.tell(key);
@@ -152,9 +152,11 @@ export class RequestMakers {
       this.told.set(id, { address: document.address });
     } else if (params.loaderId) {
       // The page's first document can be one it had before its events were
-      // heard, and only that one was never told of.
+      // heard, and only that one was never told of. A request the browser
+      // itself makes names its own address as its document.
       const first = params.frameId === this.top && !this.current;
-      this.told.set(id, { address: first ? this.first() || undefined : undefined });
+      const own = params.documentURL === (params.request as { url?: string } | undefined)?.url;
+      this.told.set(id, { address: first && !own ? siteOrigin(params.documentURL) : undefined });
     } else {
       // Chrome's own part of a page's request has no loader: the check before
       // a call to another site, which carries its maker's origin, and a
