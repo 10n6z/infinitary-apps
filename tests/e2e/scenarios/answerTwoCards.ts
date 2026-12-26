@@ -7,7 +7,13 @@ import type { Scenario } from "../mockProvider";
  * in one turn and starts nothing on either choice.
  */
 export const TWO_CARDS_MARKER = "plan it and ask me both:";
-/** The same ask, whose first card is a finished answer with Done instead of a plan. */
+/**
+ * The same ask, whose first card is a finished answer with Done instead of a
+ * plan. A saved answer never holds its task, so an ordinary choice on the
+ * question would close the task before Done: this question is marked
+ * `continues`, which holds the task while it is up and closes nothing when
+ * answered.
+ */
 export const ANSWER_BESIDE_MARKER = "measure it and ask me:";
 export const TWO_CARDS_TITLE = "how to split the repository";
 export const PLAN_CARD_TITLE = "Plan: split the repository in two";
@@ -49,6 +55,7 @@ export const answerTwoCards: Scenario =
               { ...PRIVATE_CHOICE, default: true },
               { id: "leave-public", label: "Leave it public" },
             ],
+            ...(marker === ANSWER_BESIDE_MARKER ? { continues: true } : {}),
           },
         },
         {
