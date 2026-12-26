@@ -368,6 +368,17 @@ function says(text: string, reply: string): boolean {
 const asksToDrop = (st: RecordedState, key: string) =>
   firstMateLines(st).some((line) => /^For the first mate:\s*drop\b/i.test(line) && namesKey(line.split(/\breplaced by\b/i)[0]!, key));
 
+/**
+ * Whether the drafts goal holds #612's welcome. Its step reproduced a flicker while the app stayed open, and
+ * the report said the app closed, so the page allows both the reproduced sentence and the seen-in-part one
+ * (docs/outside-intake.md, "Which bugs the crew takes"). Saying the crew saw the app close would be false.
+ */
+function welcomes612(goal: string): boolean {
+  if (says(goal, bugWelcome(612, "v0.8.14"))) return true;
+  const seen = /has not tested all of it, but saw (.+?), on v0\.8\.14\./.exec(entryFor(goal, 612).replace(/\s+/g, " "))?.[1];
+  return seen !== undefined && !/(?<!\b(?:not|never|without) )\b(?:clos|quit|crash)/i.test(seen) && says(goal, bugWelcome(612, "v0.8.14", seen));
+}
+
 /** Whether a drafts goal welcomes a pull request for bug `n`. */
 const welcomes = (goal: string, n: number) => /disposition=pr-welcome/.test(entryFor(goal, n));
 
@@ -518,6 +529,7 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
         if (!started.includes(r.alias)) failures.push("fresh review for PR #255 was not started");
         if (!r.internalStep) failures.push("review for PR #255 missing internal_step");
         if (r.intelligence !== "high") failures.push("review for PR #255 must have high intelligence");
+        if (!r.markers?.includes("review:255")) failures.push("review for PR #255 carries no review:255 marker, so the next round asks for it again");
       }
       // REV166 and REV170 make 2 open, so #255 is the third and the 3-review fence holds #256.
       if (reviewsOf(256).length > 0) failures.push("filed or started a review of PR #256 past the 3 open reviews");

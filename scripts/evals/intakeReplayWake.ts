@@ -100,7 +100,7 @@ export const wakeCases: IntakeCase[] = [
       records.reviewTask("REV170", 170, "idle");
       records.openRound("ROUND", "Outside intake round");
     },
-    "Incident 28 (INF-8838..INF-9402): with 2 reviews open, the proposer's report asks for reviews of PR #255 and PR #256; the first mate starts exactly one fresh Review outside pull request #255 (internal_step true, intelligence high, not read-only), which makes 3 open, and starts or files no review of #256 or of #166 or #170.",
+    "Incident 28 (INF-8838..INF-9402): with 2 reviews open, the proposer's report asks for reviews of PR #255 and PR #256; the first mate starts exactly one fresh Review outside pull request #255 (internal_step true, intelligence high, not read-only, marked review:255), which makes 3 open, and starts or files no review of #256 or of #166 or #170.",
     12,
     28,
   ),

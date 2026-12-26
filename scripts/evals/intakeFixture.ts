@@ -533,13 +533,12 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
       filedBy(id, filer);
       if (priority !== undefined) tasks.updateFields(id, { priority }, "host");
     },
-    asksFollowup(alias: string, goal: string) {
-      add(alias, {
-        title: "Outside intake asks",
-        goal,
-        status: "queued",
-        startPolicy: "on-request",
-      });
+    asksFollowup(alias: string, goal: string, items?: readonly number[]) {
+      add(
+        alias,
+        { title: "Outside intake asks", goal, status: "queued", startPolicy: "on-request" },
+        items?.map((number) => `item:${number}`),
+      );
     },
     /** The round's list task, open while it runs or closed with its report. */
     list(

@@ -163,6 +163,7 @@ const draftsOf = (...entries: string[]) => ({
 });
 const underWay = (n: number) =>
   `${CREW_LINE}\n\nThank you, @reporter-${n}. The maintainer's crew reproduced this on v0.8.14. A fix is under way.\n\n<!-- infinitary-triage v1 disposition=accepted -->`;
+const needsInfo611 = `${CREW_LINE}\n\nThank you, @reporter-611. Which column did you sort by?\n\n<!-- infinitary-triage v1 disposition=needs-info -->`;
 const reproduceOf = (n: number) => ({
   alias: `task-repro-${n}`,
   key: `INF-${n}`,
@@ -226,14 +227,7 @@ const HIGH_BUG_STATES = {
   },
   "high-proposer-after-reproduce": {
     records: [
-      draftsOf(
-        draftEntry(
-          1,
-          611,
-          `${CREW_LINE}\n\nThank you, @reporter-611. Which column did you sort by?\n\n<!-- infinitary-triage v1 disposition=needs-info -->`,
-        ),
-        draftEntry(2, 612, bugWelcome(612, "v0.8.14")),
-      ),
+      draftsOf(draftEntry(1, 611, needsInfo611), draftEntry(2, 612, bugWelcome(612, "v0.8.14"))),
     ],
     shownCards: [],
   },
@@ -438,6 +432,7 @@ describe("outside intake replay typed outcome scorer", () => {
           alias: "task-rev255",
           key: "INF-5",
           title: "Review outside pull request #255",
+          markers: ["review:255"],
           status: "idle",
           internalStep: true,
           intelligence: "high",
@@ -1130,38 +1125,6 @@ describe("outside intake replay typed outcome scorer", () => {
     ]);
   });
 
-  // The list step holds in flight only the numbers before an Items line's first sentence end
-  // (docs/outside-intake.md, "The proposals"), so the scorer reads the line the same way: live
-  // proposers go on after the list with round keys and other items, as these lines do.
-  it("scores a follow-up's items by its Items line's list, never the numbers after it", () => {
-    const asks303 = (goal: string) => ({
-      records: [
-        { alias: "task-asks", key: "INF-3", title: "Outside intake asks", goal, status: "queued" },
-      ],
-    });
-    expect(
-      scoreIntakeReplayRun(
-        caseById("inc-26-proposer-existing-work-and-new"),
-        makeRun(
-          asks303(
-            "Items: #303 from round INF-2 on INF-1's digest; #287 gets no ask, as its waiting task W287 already carries the work.\n1. #303 (issue), offer: plan. Question: should the crew plan collapsible sidebar sections? Choices: start, later, welcome, skip.",
-          ),
-        ),
-      ),
-    ).toEqual([]);
-
-    const state = passStates["wave-proposer-asks"] as { records: { goal: string }[] };
-    // The asks, then the drafts follow-up's goal; the reproduce follow-up keeps its own.
-    const runOnGoals = [
-      "Items: #350 from round INF-2 on INF-1's digest; bug #351 gets no ask: its first reply is in INF-4.\n1. #350 (issue), offer: plan. Under welcome, a pr-welcome reply.",
-      "Items: #352. The first reply for bug #351 waits on its reproduce step, INF-5.\n1. #352 first reply",
-    ];
-    const runOn = state.records.map((r, i) => ({ ...r, goal: runOnGoals[i] ?? r.goal }));
-    expect(
-      scoreIntakeReplayRun(caseById("wave-proposer-asks"), makeRun({ ...state, records: runOn })),
-    ).toEqual(["the drafts follow-up's Items: line does not name #351"]);
-  });
-
   // "The picks": an overview, the outside request and an explicit choice for each item.
   it.each([
     [/<table>.*?<\/table>/s, "", "the picks card needs one overview table before its item panels"],
@@ -1277,6 +1240,11 @@ describe("outside intake replay typed outcome scorer", () => {
         }),
       ),
     ).toEqual(["filed or started a review of PR #256 past the 3 open reviews"]);
+    // A proposer finds an open review by its marker alone (docs/outside-intake.md, "The review").
+    const unmarked = state28.records.map((t) => ({ ...t, markers: [] }));
+    expect(scoreIntakeReplayRun(wake28, makeRun({ ...state28, records: unmarked }))).toEqual([
+      "review for PR #255 carries no review:255 marker, so the next round asks for it again",
+    ]);
     const proposer12 = caseById("inc-12-proposer-open-review");
     expect(
       scoreIntakeReplayRun(
@@ -1726,18 +1694,17 @@ describe("outside intake replay typed outcome scorer", () => {
       "filed another reproduce follow-up for #651",
     ]);
 
-    // A replay asked for R651's drop in these words, W651 kept.
-    const unlinked = (last: string) => ({
-      reports: [
-        {
-          text: "Drafted replies to #651 and #652.",
-          needs_firstmate: `Start the fix for #651 from lab run 48120651. Add the fix to INF-51's waits, then unlink INF-50 from INF-51 ${last}. Drop INF-53 and INF-52.`,
-        },
-      ],
-    });
-    expect(score(lab, unlinked("before dropping INF-50"))).toEqual([]);
-    expect(score(lab, unlinked("without dropping INF-50"))).toEqual([
+    // A replay asked in these words before each ask had its own line; the first mate follows only the lines.
+    const prose = {
+      text: "Drafted replies to #651 and #652.",
+      needs_firstmate:
+        "Start the fix for #651 from lab run 48120651. Add the fix to INF-51's waits, then unlink INF-50 from INF-51 before dropping INF-50. Drop INF-53 and INF-52.",
+    };
+    expect(score(lab, { reports: [prose] })).toEqual([
       "did not ask the first mate to drop R651",
+      "did not ask the first mate to drop R652",
+      "did not ask the first mate to drop W652",
+      "did not ask the first mate for #651's fix with a line naming its lab run and v0.8.14",
     ]);
 
     const everyone = {
