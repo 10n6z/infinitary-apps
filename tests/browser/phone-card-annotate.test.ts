@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
 import { commands } from "vitest/browser";
 import { type CardNote, cardNoteSchema } from "../../src/shared/cardNotes";
 import { withNoteWhere } from "../../src/shared/cardNoteWhere";
@@ -28,24 +28,7 @@ const BODY =
 
 const FRAME = { title: "Card body" };
 
-let notes: CardNote[];
-let drawn: boolean;
-
-async function open(body: string): Promise<void> {
-  await window.phoneCard.mount({
-    body,
-    theme: "light",
-    fill: [],
-    readOnly: false,
-    actions: ["a"],
-    width: "regular",
-  });
-  await expect
-    .poll(() => commands.evaluateInFrame(FRAME, (() => document.readyState).toString()))
-    .toBe("complete");
-  await expect.poll(() => drawn).toBe(true);
-  window.phoneCard.annotate({ mode: false, queued: [] });
-}
+let notes: CardNote[] = [];
 
 /** Selects in the drawn body with `select`, asks for Annotate, and reads the words selected and the note that came. */
 async function annotate(select: string, argument?: unknown): Promise<string> {
@@ -62,10 +45,9 @@ const RUNS = `
   while ((node = walk.nextNode()))
     if (node.data.trim() && !node.parentElement.closest("script,style")) runs.push(node);`;
 
-beforeEach(async () => {
-  notes = [];
-  drawn = false;
-  document.body.replaceChildren();
+// The page draws one body in its life, as the phone loads a new page for each, so the tests share one drawing.
+beforeAll(async () => {
+  let drawn = false;
   window.webkit = {
     messageHandlers: {
       cardHost: {
@@ -79,10 +61,19 @@ beforeEach(async () => {
     },
   };
   await import("../../ios/Infinitary/CardRuntime/cardHost");
+  await window.phoneCard.mount({
+    body: BODY,
+    theme: "light",
+    fill: [],
+    readOnly: false,
+    actions: ["a"],
+    width: "regular",
+  });
+  await expect.poll(() => drawn).toBe(true);
+  window.phoneCard.annotate({ mode: false, queued: [] });
 });
 
 test("words selected from any run of words to any later one open a note holding exactly them, which the host finds again", async () => {
-  await open(BODY);
   const count = (await commands.evaluateInFrame(
     FRAME,
     `() => {${RUNS} return runs.length; }`,
@@ -110,16 +101,14 @@ test("words selected from any run of words to any later one open a note holding 
       const found = note?.where?.found !== false;
       if (!note || !found || bare(note.excerpt) !== bare(words).slice(0, bare(note.excerpt).length))
         wrong.push(`${from} to ${to}: ${JSON.stringify(note)} for ${words}`);
-      else if (bare(words).length <= 200 && bare(note.excerpt) !== bare(words))
+      else if (note.excerpt.length < 240 && bare(note.excerpt) !== bare(words))
         wrong.push(`${from} to ${to}: cut short ${JSON.stringify(note)} for ${words}`);
     }
   expect(wrong).toEqual([]);
 });
 
 test("three presses on a paragraph above a boxed row note that paragraph alone, and Select all notes the card's words", async () => {
-  await open(BODY);
-  await commands.evaluateInFrame(
-    FRAME,
+  await annotate(
     (() => {
       const range = document.createRange();
       range.setStart(document.querySelector("p")?.firstChild as Node, 0);
@@ -129,7 +118,6 @@ test("three presses on a paragraph above a boxed row note that paragraph alone, 
       getSelection()?.addRange(range);
     }).toString(),
   );
-  window.phoneCard.annotateSelection();
   await expect.poll(() => notes.length).toBe(1);
   expect(notes[0]?.excerpt).toBe(
     "You asked to move intake to GitHub sooner. I recommend letting it read now.",
@@ -142,23 +130,27 @@ test("three presses on a paragraph above a boxed row note that paragraph alone, 
   expect(notes[0]?.excerpt).not.toContain("never read");
 });
 
-test("a queued note on a boxed row's words marks those words, and still finds them once the card is revised elsewhere", async () => {
-  await open(BODY);
+test("a queued note on a boxed row's words marks those words, and the author still finds them once the card is revised elsewhere", async () => {
   await annotate(
     "() => { getSelection().selectAllChildren(document.querySelector('.inf-row strong')); return ''; }",
   );
   await expect.poll(() => notes.length).toBe(1);
   const queued = notes;
-  const marked = () =>
-    commands.evaluateInFrame(
-      FRAME,
-      "() => [...(CSS.highlights.get('inf-point-queued') ?? [])].map(String)",
-    );
   window.phoneCard.annotate({ mode: false, queued });
-  await expect.poll(marked).toEqual(["Older items waiting to be read"]);
+  await expect
+    .poll(() =>
+      commands.evaluateInFrame(
+        FRAME,
+        "() => [...(CSS.highlights.get('inf-point-queued') ?? [])].map(String)",
+      ),
+    )
+    .toEqual(["Older items waiting to be read"]);
 
-  drawn = false;
-  await open(BODY.replace("You asked to move", "On Friday you asked to move"));
-  window.phoneCard.annotate({ mode: false, queued });
-  await expect.poll(marked).toEqual(["Older items waiting to be read"]);
+  const revised = BODY.replace("You asked to move", "On Friday you asked to move");
+  expect(withNoteWhere({ body: revised }, queued)[0]?.where?.found).not.toBe(false);
+  const reworded = BODY.replace("Older items waiting", "Newer items waiting");
+  expect(withNoteWhere({ body: reworded }, queued)[0]?.where).toEqual({
+    found: false,
+    why: "gone",
+  });
 });

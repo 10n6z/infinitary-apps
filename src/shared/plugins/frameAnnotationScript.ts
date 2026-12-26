@@ -143,7 +143,8 @@ export const FRAME_ANNOTATION_SCRIPT = `
     if (!pieces.length) return false;
     var first = pieces[0], end = pieces[pieces.length - 1];
     var el = annotationWordsPart(first.node), last = annotationWordsPart(end.node);
-    if (el === document.body || last === document.body) el = last = document.body;
+    // An end inside the other's block is counted in that block, since the host reads a start's block to its foot.
+    if (el.contains(last)) last = el; else if (last.contains(el)) el = last;
     var span = {start:annotationOffset(el, first.node, first.from),end:annotationOffset(last, end.node, end.to)};
     if (last !== el) span.endPart = annotationStart(last);
     annotation.offered = focusComment !== true;
