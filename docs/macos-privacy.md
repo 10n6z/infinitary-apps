@@ -151,14 +151,15 @@ A path has one read at a time: a later ask joins the held read instead of holdin
 The question watch above sees these questions too.
 No task owns the app's own read, so its line is in the general Activity and in Settings → Devices.
 
-## A crewmate's program and the microphone
+## A crewmate's program, the microphone and the camera
 
 macOS gives a permission to a whole app and holds Infinitary responsible for every program it starts.
-So once a person allows Infinitary the microphone for dictation and calls, any program a crewmate runs could open it with no question.
-The app stops such a program as soon as macOS's log names it (`CaptureWatch`, `src/core/privacy/captureWatch.ts`), on the home and on every Mac that runs work for it.
+So once a person allows Infinitary the microphone for dictation and calls, or the camera for a card, any program a crewmate runs could open it with no question.
+**The app acts after the microphone or camera has opened, never before: a program can take in sound or pictures until it is paused.**
+It stops such a program as soon as macOS's log names it (`CaptureWatch`, `src/core/privacy/captureWatch.ts`), on the home and on every Mac that runs work for it.
 
 `CAPTURE_DEVICES` (`src/shared/captureDevices.ts`) is the one list of what is watched: macOS's name for the permission, the wake's word and the Activity lines.
-Another device is one more entry there and its two catalog messages.
+It holds the microphone and the camera; another device is one more entry there and its two catalog messages.
 
 1. A request's context line names its service and whether it is a state check.
    `preflight=yes` only asks whether the permission is held,
@@ -166,7 +167,11 @@ Another device is one more entry there and its two catalog messages.
    and is passed over;
    `preflight=no` asks for the device. macOS logs a program's own question for access (`AVCaptureDevice.requestAccess`) the same way as an opening,
    so a program that only asks is stopped too.
-2. Its attribution line names the responsible process and the program.
+   Until a person has answered macOS about the camera, such an ask can put macOS's question on the screen in Infinitary's name;
+   the program is stopped, and the question may stay.
+2. Its attribution line names the responsible process and the program:
+   as `accessing` for the microphone,
+   and as `requesting` alone for the camera.
    The watch acts only when the responsible process is this app's own background process and the program is another one.
    Once the background process that started a program has ended,
    as at an update,
@@ -181,7 +186,7 @@ Another device is one more entry there and its two catalog messages.
    or anything under the task browser's Chrome,
    where a site gets a device only on a person's yes (`ProcessRoots.addOwnBrowser`).
    A program started with Chromium's switch for a made-up microphone, `--use-fake-device-for-media-stream`, with or without a value, is let go too, as the captain chose:
-   macOS logs a real request for it, but it takes in no sound, and a crewmate's test of a voice feature would fail without it.
+   macOS logs a real request for it, but it takes in no sound or picture, and a crewmate's test of a voice feature would fail without it.
    A program that carries the switch on purpose is therefore not stopped.
    Where the process table cannot be read, the program's parents are read one at a time.
 5. It is let go when macOS refused the request.
@@ -197,8 +202,8 @@ A program started again in a loop is stopped every time and named once in ten mi
 
 What it does not do:
 
-- It acts after the device has opened, never before: a program can take in sound until its request is read from the log and it is paused.
-  Only a signed helper of its own for the app's recording, so that macOS never gives the crew's programs the permission, would prevent the opening itself; it is not built.
+- It does not prevent the opening.
+  Only a signed helper of its own for the app's recording and for cards' pictures, so that macOS never gives the crew's programs the permission, would prevent the opening itself; it is not built.
 - `log stream` needs an administrator account.
   On a standard account nothing is watched.
 - A program that opens the device while the log reader is being begun again is not seen.
