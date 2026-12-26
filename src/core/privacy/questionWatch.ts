@@ -15,7 +15,8 @@ import {
 } from "../placed/processResources";
 import { type ProcessRoots, processRoots } from "../placed/processRoots";
 import type { ShellGroups } from "../placed/shellGroups";
-import { ANSWER_WAIT_MS, bundleOf, ownerIn, startedHere, taskOfProgram } from "./captureWatch";
+import { programsRunning } from "../programThread";
+import { ANSWER_WAIT_MS, bundleOf, startedHere, taskOfProgram } from "./captureWatch";
 import { heldInOpen } from "./heldInOpen";
 import {
   type PrivacyAnswer,
@@ -566,21 +567,35 @@ function isRunning(pid: number): boolean {
 
 /**
  * Whether a program named as a task's is no command of its crewmate: its own
- * model client, or one the app runs for itself, such as its git, which only
- * the working copy it works in names. The app starts every command of a crewmate
- * through something it registers, so an unregistered program below the app is
- * the app's own. One whose parents cannot be read may be, so it counts as one.
+ * model client, or one the app runs for itself in the task's working copy, or
+ * a program that one started. A program whose parents cannot be read counts as
+ * the app's while the app runs such work: the next look reads them again.
  */
 export function onlyShown(
   pid: number,
   rows: readonly ProcessReading[],
-  self: number,
-  started: Pick<ProcessRoots, "read" | "readGroups" | "sessions">,
-  shells: Pick<ShellGroups, "of">,
+  started: Pick<ProcessRoots, "sessions" | "readOwnWork">,
 ): boolean {
-  if (started.sessions().has(pid)) return true;
-  if (ownerIn(pid, rows, started.read(), started.readGroups(), shells)) return false;
-  return descendsFrom(pid, self, new Map(rows.map((row) => [row.pid, row]))) !== false;
+  const own = started.readOwnWork();
+  if (started.sessions().has(pid) || own.has(pid)) return true;
+  const byPid = new Map(rows.map((row) => [row.pid, row]));
+  return [...own].some((root) => descendsFrom(pid, root, byPid) !== false);
+}
+
+/**
+ * `onlyShown` as the app stands now. Its own work is what it marked
+ * (`processRoots.addOwnWork`) and what the programs' thread runs, such as its
+ * git; when that cannot be told, the program is only shown.
+ */
+export async function readOnlyShown(pid: number): Promise<boolean> {
+  const rows = await readProcesses();
+  const onThread = await programsRunning();
+  if (!rows || !onThread) return true;
+  const own = new Set([...processRoots.readOwnWork(), ...onThread]);
+  return onlyShown(pid, rows, {
+    sessions: () => processRoots.sessions(),
+    readOwnWork: () => own,
+  });
 }
 
 export type RunningQuestionWatch = Pick<QuestionWatch, "reading" | "stopCommand" | "stop">;
@@ -605,10 +620,7 @@ export function startQuestionWatch(options: {
     },
     held: heldInOpen,
     someoneUsing: options.someoneUsing,
-    onlyShown: async (pid) => {
-      const rows = await readProcesses();
-      return !rows || onlyShown(pid, rows, process.pid, processRoots, options.shellGroups);
-    },
+    onlyShown: readOnlyShown,
     ...(options.changed ? { changed: options.changed } : {}),
   });
   const running = options.log({ line: (text) => watch.heard(text), ended: () => watch.unheard() });
