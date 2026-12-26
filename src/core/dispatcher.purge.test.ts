@@ -363,4 +363,32 @@ describe("a purge past every read-only folder a task left", () => {
     // Its row went with the first purge, so the next start removes it (`purgedFolders.ts`).
     expect(left()).toEqual(anothers.filter((place) => place === "the task's folder"));
   });
+
+  // "Purge task data ends the links of the cards it removes" (docs/card-links.md): a quit while the
+  // purge waits for its deletes would leave them open, so they end first, and whatever one of them
+  // answers, the deletes still run.
+  it("ends the removed cards' links before it waits for its deletes", async () => {
+    const { cardLinks, keptFiles, workspace } = core.services;
+    const steps: string[] = [];
+    const spies = [
+      vi.spyOn(cardLinks, "endWhereCardGone").mockImplementation(async () => {
+        await new Promise(setImmediate);
+        steps.push("links ended");
+        throw new Error("The links could not be read.");
+      }),
+      vi.spyOn(keptFiles, "removeAll").mockImplementation(async () => {
+        steps.push("kept files");
+        return keptFiles.view();
+      }),
+      vi.spyOn(workspace, "emptyTrash").mockImplementation(async () => {
+        steps.push("trash");
+        return [];
+      }),
+    ];
+    const said = await purge();
+    for (const spy of spies) spy.mockRestore();
+
+    expect(steps).toEqual(["links ended", "kept files", "trash"]);
+    expect(said).toBe("The links could not be read.");
+  });
 });

@@ -193,6 +193,7 @@ So what a session still closing when the app quits wrote after the removal goes 
 A start removes no folder the purge did not hold, whatever record it lacks.
 A folder that refuses removal leaves every other task, every row and the rest of the purge to finish, and the purge then answers that refusal.
 What stands beside the file or folder that refuses goes too (`removePastRefusals`), and a folder left read-only in a task's folder, working copy or kept files goes with them.
+The links of the cards it removed end before it waits on the deletes below (`docs/card-links.md`), so a quit during that wait never keeps one from ending.
 The purge also waits for what moved to `worktree-trash/`, its own tasks' working copies and what an earlier delete left there included, and answers what refused there (`WorkspaceService.emptyTrash`).
 A task on another computer is deleted there after the purge answers, so a refusal there is only in that computer's log.
 The purge answers only once its deletes have ended, so none takes what is written there next.
