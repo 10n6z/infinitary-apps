@@ -36,7 +36,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   while filed work waits for one (`docs/task-graph.md`,
   "A queued task's go").
   A call that leaves `user_words` out and names messages with `ask_id`, at least one of them held by the running turn, carries every one it names,
-  in that order, whole and unchanged (`carriedWords`,
+  in the order they were sent, whole and unchanged (`carriedWords`,
   `src/core/pi/handOver.ts`),
   on `create_task` too and on a step of their ask,
   so the first mate never retypes them;

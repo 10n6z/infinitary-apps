@@ -154,6 +154,7 @@ function unknownOriginRefusal(
   held: HeldSources,
   capture: AskCapture,
   filing: boolean,
+  declared: readonly string[],
 ): string {
   const given = typeof named === "string" ? `"${named}"` : String(named);
   const origins = [...new Set([...capture.readSourceNames(), ...capture.toldChoiceNames()])];
@@ -172,7 +173,12 @@ function unknownOriginRefusal(
       // i18n-exempt: a refusal part served to the first mate, never shown to a person
       `origin set to ${origins.length > 1 ? "one of " : ""}${formatRefusalList(origins, READ_REST)}`,
     );
-  if (messages.length > 0)
+  if (declared.length > 1)
+    calls.push(
+      // i18n-exempt: a refusal part served to the first mate, never shown to a person
+      `ask_id still set to all of ${declared.join(", ")}, with origin left out`,
+    );
+  else if (messages.length > 0)
     calls.push(
       // i18n-exempt: a refusal part served to the first mate, never shown to a person
       `ask_id set to ${messages.length > 1 ? "one of " : ""}${messages.join(", ")} for the captain's message`,
@@ -322,7 +328,8 @@ export function withAskAttribution<Tool extends BoundTool>(
       }
       const runs = answered || !filing ? [] : capture.severalRuns();
       if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
-      if (!answered) throw new Error(unknownOriginRefusal(named, held(), capture, filing));
+      if (!answered)
+        throw new Error(unknownOriginRefusal(named, held(), capture, filing, declaredIds));
       return capture.withAsk(askId, () => tool.run(input, signal), answered, declares, also);
     },
   } as unknown as AttributedTool<Tool>;

@@ -234,7 +234,7 @@ export class AskCapture {
 
   /**
    * The words of the messages the running action named with `ask_id`, in the
-   * order it named them, or undefined when it named none. One among `held`, the
+   * order they were sent, or undefined when it named none. One among `held`, the
    * messages the running turn holds, brings the earlier ones named with it, such
    * as the ask it corrects; with none held, the call gets no words.
    * A pasted file's preview and its pointer to the kept copy stay with the
@@ -244,10 +244,11 @@ export class AskCapture {
     const named = this.namedAsks();
     if (named.length === 0) return undefined;
     if (!named.some((id) => held.includes(id))) return { earlier: true };
-    const texts = named.flatMap((id) => {
-      const text = this.tasks.capture.getAsk(id)?.text;
-      return text?.trim() ? [withoutFirstmateHint(text)] : [];
-    });
+    // A correction reads after the ask it changes, whichever the call named first.
+    const texts = named
+      .flatMap((id) => this.tasks.capture.getAsk(id) ?? [])
+      .sort((one, other) => one.at - other.at)
+      .flatMap(({ text }) => (text.trim() ? [withoutFirstmateHint(text)] : []));
     return { ...(texts.length > 0 ? { words: texts.join("\n\n") } : {}), earlier: false };
   }
 

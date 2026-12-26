@@ -100,6 +100,8 @@ async function seat() {
     /** One captain message, as the first mate's open_asks names it. */
     says: async (turn: Parameters<typeof h.agent.converse>[0]) => {
       await h.agent.converse(turn);
+      // Messages a person sends never share one millisecond, as the still test clock has them do.
+      await tick();
       const ask = h.tasks.capture.listOpenAsks().at(-1);
       if (!ask) throw new Error("The message opened no ask");
       return ask.id;
@@ -121,7 +123,7 @@ async function seat() {
 }
 
 describe("work handed over with no words of its own", () => {
-  it("keeps every message the call names whole and unchanged, in the order named", async () => {
+  it("keeps every message the call names whole and unchanged, in the order sent", async () => {
     const next = seededRandom(SEED);
     const h = await seat();
     let appLines = 0;
@@ -148,7 +150,7 @@ describe("work handed over with no words of its own", () => {
         goal: "The fault the message describes is gone",
         ask_id: count === 1 ? sent[0]?.id : named.map(({ id }) => id),
       });
-      expect(filed.words, `round ${round}`).toBe(named.map(({ text }) => text).join("\n\n"));
+      expect(filed.words, `round ${round}`).toBe(sent.map(({ text }) => text).join("\n\n"));
     }
     expect(appLines).toBeGreaterThan(10);
   }, 60_000);
@@ -202,7 +204,7 @@ describe("work handed over with no words of its own", () => {
       const filed = await h.files(tool, {
         title: "Fix the import button",
         goal: "The import button works",
-        ask_id: [ask, correction],
+        ask_id: [correction, ask],
       });
       expect(filed.words).toBe(
         "the export button does nothing, fix it\n\nsorry, i meant the import button",
@@ -210,6 +212,19 @@ describe("work handed over with no words of its own", () => {
       expect(filed.answer).not.toContain("earlier turn");
     },
   );
+
+  it("names every message again when it refuses an origin beside an ask and its correction", async () => {
+    const h = await seat();
+    const ids = [await h.says("fix the export button"), await h.says("sorry, the import button")];
+    const call = { title: "Fix the button", goal: "The button works", ask_id: ids };
+    // INF-18950's live run: told to call again with one id, the first mate dropped the ask.
+    await expect(h.run("spawn_crewmate", { ...call, origin: "card-which-button" })).rejects.toThrow(
+      `ask_id still set to all of ${ids.join(", ")}, with origin left out`,
+    );
+    expect((await h.files("spawn_crewmate", call)).words).toBe(
+      "fix the export button\n\nsorry, the import button",
+    );
+  });
 
   it("leaves a retry the words its task was first asked with", async () => {
     const h = await seat();
