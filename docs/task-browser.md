@@ -362,6 +362,8 @@ the browser's fact carries it as `reach` (`browser-reach` in `src/shared/contrac
   it is judged by its origin,
   and as from no page when it carries none,
   as an image asked for while leaving does.
+  Only the icon of a page left before the icon loads was seen to wait in full,
+  and nothing waits for it.
   Chrome sends a request it still holds on its way when its page closes,
   so the host answers what waits before it closes a page.
   A site that closes its own page can still reach a port the guard carries:

@@ -21,7 +21,8 @@
 /**
  * How long a paused request waits for the page's word on who made it: on a
  * busy computer the word comes late. What a page sends as it leaves is never
- * told of, and Chrome pauses it with no `networkId`, so it never waits.
+ * told of, and Chrome pauses it with no `networkId`, so it does not wait. The
+ * icon of a page left before it loads can wait in full; nothing needs it.
  */
 export const MAKER_WAIT_MS = 5_000;
 
