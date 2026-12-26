@@ -603,7 +603,7 @@ describe("loading a placed task", () => {
     await ledger.keep(report("report-before", 2));
     await ledger.keep(listing("listing-kept", 4));
     await ledger.keep(report("report-after", 5));
-    ledger.keepPlace(4, 4);
+    await ledger.keepPlace(4, 4);
     wholeReads.length = 0;
 
     const placed = loadPlaced(new Map(), "t-load", "work-computer", at, () => {}, 1);
@@ -656,7 +656,7 @@ describe("loading a placed task", () => {
     const dir = crewmatePlacedDir(at.paths, "t-count");
     const ledger = new PlacedLedger(dir);
     await ledger.keep(report("report-earlier", 5));
-    ledger.keepPlace(4, 4);
+    await ledger.keepPlace(4, 4);
 
     const placed = loadPlaced(new Map(), "t-count", "work-computer", at, () => {}, 1);
     // As `PlacedSessions.takeCount` does: the earlier conversation's answers go aside, and its reports with them.
@@ -820,7 +820,7 @@ describe("loading a placed task", () => {
     const before = new PlacedLedger(dir);
     await before.keep(answered);
     // Past the batch, so events judged by this place would be answered with its count, not theirs.
-    before.keepPlace(98_400, 98_400);
+    await before.keepPlace(98_400, 98_400);
     const taken = requests.answer(
       "work-computer",
       "inf:work:events",
@@ -842,7 +842,7 @@ describe("loading a placed task", () => {
     });
     const before = new PlacedLedger(dir);
     await before.keep(report("report-mail", 1, words));
-    before.keepPlace(4, 4);
+    await before.keepPlace(4, 4);
     const placed = load("t-events", "work-computer");
     await placed.ledgerRead;
     expect(await placed.ledger.rewriteCalls((file) => rewrite(file, GOOGLE_DUE, []))).toBe(1);
