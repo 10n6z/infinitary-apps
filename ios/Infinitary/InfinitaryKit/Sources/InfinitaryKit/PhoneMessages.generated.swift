@@ -1652,6 +1652,7 @@ public enum PhoneMessages {
     public static func `commandNoticeUnreachable`() -> String { PhoneWords.format("commandNoticeUnreachable", []) }
     public static func `commandNoticeWait`() -> String { PhoneWords.format("commandNoticeWait", []) }
     public static func `commandNoticeWindowCrashed`() -> String { PhoneWords.format("commandNoticeWindowCrashed", []) }
+    public static func `commandNoticeWindowHeld`() -> String { PhoneWords.format("commandNoticeWindowHeld", []) }
     public static func `commandNoticeWindowNotAnswering`() -> String { PhoneWords.format("commandNoticeWindowNotAnswering", []) }
     public static func `commandNoticeWindowRestarting`() -> String { PhoneWords.format("commandNoticeWindowRestarting", []) }
     public static func `commandNoticeWindowStartFailed`() -> String { PhoneWords.format("commandNoticeWindowStartFailed", []) }
@@ -1713,6 +1714,8 @@ public enum PhoneMessages {
     public static func `commandRegionsRightWords`() -> String { PhoneWords.format("commandRegionsRightWords", []) }
     public static func `commandRegionsUp`() -> String { PhoneWords.format("commandRegionsUp", []) }
     public static func `commandRegionsUpWords`() -> String { PhoneWords.format("commandRegionsUpWords", []) }
+    public static func `commandRunUnasked`(`signal`: String) -> String { PhoneWords.format("commandRunUnasked", [`signal`]) }
+    public static func `commandRunUnaskedHeld`(`signal`: String) -> String { PhoneWords.format("commandRunUnaskedHeld", [`signal`]) }
     public static func `commandRunbooksOpenFolder`() -> String { PhoneWords.format("commandRunbooksOpenFolder", []) }
     public static func `commandRunbooksOpenFolderWords`() -> String { PhoneWords.format("commandRunbooksOpenFolderWords", []) }
     public static func `commandSecretsMove`() -> String { PhoneWords.format("commandSecretsMove", []) }
@@ -2733,6 +2736,8 @@ public enum PhoneMessages {
     public static func `feedServerWoken`(`computer`: String, `minutes`: Int) -> String { PhoneWords.format("feedServerWoken", [`computer`, `minutes`]) }
     public static func `feedSignedOff`() -> String { PhoneWords.format("feedSignedOff", []) }
     public static func `feedStarted`() -> String { PhoneWords.format("feedStarted", []) }
+    public static func `feedStopUnasked`() -> String { PhoneWords.format("feedStopUnasked", []) }
+    public static func `feedStopUnaskedHeld`() -> String { PhoneWords.format("feedStopUnaskedHeld", []) }
     public static func `feedStopped`() -> String { PhoneWords.format("feedStopped", []) }
     public static func `feedTagCheckFinished`(`count`: Int, `project`: String) -> String { PhoneWords.format("feedTagCheckFinished", [`count`, `project`]) }
     public static func `feedTagCheckFinishedMissed`(`count`: Int, `missed`: String, `project`: String) -> String { PhoneWords.format("feedTagCheckFinishedMissed", [`count`, `missed`, `project`]) }
@@ -6770,6 +6775,7 @@ public enum PhoneMessages {
     public static func `settingsCommandStopDescription`() -> String { PhoneWords.format("settingsCommandStopDescription", []) }
     public static func `settingsCommandStopFailed`() -> String { PhoneWords.format("settingsCommandStopFailed", []) }
     public static func `settingsCommandStopTitle`() -> String { PhoneWords.format("settingsCommandStopTitle", []) }
+    public static func `settingsCommandStopUnwritten`() -> String { PhoneWords.format("settingsCommandStopUnwritten", []) }
     public static func `settingsCommandStopping`() -> String { PhoneWords.format("settingsCommandStopping", []) }
     public static func `settingsCommunityDiscord`() -> String { PhoneWords.format("settingsCommunityDiscord", []) }
     public static func `settingsCommunityDiscordLine`() -> String { PhoneWords.format("settingsCommunityDiscordLine", []) }
@@ -12325,6 +12331,7 @@ extension PhoneWords {
         "commandNoticeUnreachable": [],
         "commandNoticeWait": [],
         "commandNoticeWindowCrashed": [],
+        "commandNoticeWindowHeld": [],
         "commandNoticeWindowNotAnswering": [],
         "commandNoticeWindowRestarting": [],
         "commandNoticeWindowStartFailed": [],
@@ -12386,6 +12393,8 @@ extension PhoneWords {
         "commandRegionsRightWords": [],
         "commandRegionsUp": [],
         "commandRegionsUpWords": [],
+        "commandRunUnasked": ["signal"],
+        "commandRunUnaskedHeld": ["signal"],
         "commandRunbooksOpenFolder": [],
         "commandRunbooksOpenFolderWords": [],
         "commandSecretsMove": [],
@@ -13406,6 +13415,8 @@ extension PhoneWords {
         "feedServerWoken": ["computer", "minutes"],
         "feedSignedOff": [],
         "feedStarted": [],
+        "feedStopUnasked": [],
+        "feedStopUnaskedHeld": [],
         "feedStopped": [],
         "feedTagCheckFinished": ["count", "project"],
         "feedTagCheckFinishedMissed": ["count", "missed", "project"],
@@ -17443,6 +17454,7 @@ extension PhoneWords {
         "settingsCommandStopDescription": [],
         "settingsCommandStopFailed": [],
         "settingsCommandStopTitle": [],
+        "settingsCommandStopUnwritten": [],
         "settingsCommandStopping": [],
         "settingsCommunityDiscord": [],
         "settingsCommunityDiscordLine": [],
