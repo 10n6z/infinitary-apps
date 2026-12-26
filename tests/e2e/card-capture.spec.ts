@@ -300,6 +300,20 @@ test("one unchanged file of standard web code says the same as a website and in 
   await saysOf(page, "ready").toBe("yes");
   await start(page);
   await saysOf(page, "checks").toBe("done");
+  // The approved plan (INF-17658): pictures "up to 1280x720". The stand-in camera has a larger size.
+  expect(
+    await cardBody(page, GAME)
+      .locator("video")
+      .evaluate((video: HTMLVideoElement) =>
+        (video.srcObject as MediaStream)
+          .getVideoTracks()[0]
+          ?.applyConstraints({ width: { exact: 1920 }, height: { exact: 1080 } })
+          .then(
+            () => "ok",
+            (error) => error.name,
+          ),
+      ),
+  ).toBe("OverconstrainedError");
   await clickInBody(cardBody(page, GAME).locator("#end"));
   await saysOf(page, "after stop()").toBe("ended");
   // The stand-in website's permissions answer only yes or no, where a browser and a card say prompt first.
