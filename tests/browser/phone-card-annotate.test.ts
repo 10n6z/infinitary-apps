@@ -30,12 +30,11 @@ const FRAME = { title: "Card body" };
 
 let notes: CardNote[] = [];
 
-/** Selects in the drawn body with `select`, asks for Annotate, and reads the words selected and the note that came. */
-async function annotate(select: string, argument?: unknown): Promise<string> {
+/** Selects in the drawn body with `select`, and asks for Annotate. */
+async function annotate(select: string): Promise<void> {
   notes = [];
-  const words = (await commands.evaluateInFrame(FRAME, select, argument)) as string;
+  await commands.evaluateInFrame(FRAME, select);
   window.phoneCard.annotateSelection();
-  return words;
 }
 
 /** The runs of words a person can select, numbered in document order. */
@@ -76,36 +75,47 @@ beforeAll(async () => {
 });
 
 test("words selected from any run of words to any later one open a note holding exactly them, which the host finds again", async () => {
-  const count = (await commands.evaluateInFrame(
+  // The frame selects the next pair itself once the card script has read the last: a trip through the browser's driver
+  // for each of the 190 took longer on a busy runner than one test may.
+  const selected = (await commands.evaluateInFrame(
     FRAME,
-    `() => {${RUNS} return runs.length; }`,
-  )) as number;
-  // Every run the body above writes, so a run the page stops drawing cannot leave the loop unseen.
-  expect(count).toBe(19);
+    `() => {${RUNS}
+      const pairs = runs.flatMap((_, from) => runs.slice(from).map((_, more) => [from, from + more]));
+      const select = ([from, to]) => {
+        const first = runs[from], last = runs[to], range = document.createRange();
+        range.setStart(first, first.data.search(/\\S/));
+        range.setEnd(last, last.data.trimEnd().length);
+        getSelection().removeAllRanges(); getSelection().addRange(range);
+      };
+      let shown = 0;
+      select(pairs[0]);
+      addEventListener("message", function step(event) {
+        if (event.data?.type !== "annotate-selection") return;
+        if (++shown < pairs.length) select(pairs[shown]);
+        else removeEventListener("message", step);
+      });
+      return pairs.map(([from, to]) => ({
+        name: from + " to " + to,
+        words: from === to ? runs[from].data.trim()
+          : runs[from].data.trimStart() + runs.slice(from + 1, to).map((run) => run.data).join("") + runs[to].data.trimEnd(),
+      }));
+    }`,
+  )) as { name: string; words: string }[];
+  // Every pair of the 19 runs the body above writes, so a run the page stops drawing cannot leave the loop unseen.
+  expect(selected.length).toBe(190);
   const wrong: string[] = [];
-  for (let from = 0; from < count; from++)
-    for (let to = from; to < count; to++) {
-      const words = await annotate(
-        `([from, to]) => {${RUNS}
-          const first = runs[from], last = runs[to], range = document.createRange();
-          range.setStart(first, first.data.search(/\\S/));
-          range.setEnd(last, last.data.trimEnd().length);
-          getSelection().removeAllRanges(); getSelection().addRange(range);
-          return runs.slice(from, to + 1).map((run) => run === first || run === last
-            ? run.data.slice(run === first ? range.startOffset : 0, run === last ? range.endOffset : undefined)
-            : run.data).join("");
-        }`,
-        [from, to],
-      );
-      await expect.poll(() => notes.length, { message: `runs ${from} to ${to}` }).toBe(1);
-      const [note] = withNoteWhere({ body: BODY }, notes);
-      const bare = (text: string) => text.replace(/\s+/g, "");
-      const found = note?.where?.found !== false;
-      if (!note || !found || bare(note.excerpt) !== bare(words).slice(0, bare(note.excerpt).length))
-        wrong.push(`${from} to ${to}: ${JSON.stringify(note)} for ${words}`);
-      else if (note.excerpt.length < 240 && bare(note.excerpt) !== bare(words))
-        wrong.push(`${from} to ${to}: cut short ${JSON.stringify(note)} for ${words}`);
-    }
+  for (const { name, words } of selected) {
+    notes = [];
+    window.phoneCard.annotateSelection();
+    await vi.waitFor(() => expect(notes.length, `runs ${name}`).toBe(1), { interval: 1 });
+    const [note] = withNoteWhere({ body: BODY }, notes);
+    const bare = (text: string) => text.replace(/\s+/g, "");
+    const found = note?.where?.found !== false;
+    if (!note || !found || bare(note.excerpt) !== bare(words).slice(0, bare(note.excerpt).length))
+      wrong.push(`${name}: ${JSON.stringify(note)} for ${words}`);
+    else if (note.excerpt.length < 240 && bare(note.excerpt) !== bare(words))
+      wrong.push(`${name}: cut short ${JSON.stringify(note)} for ${words}`);
+  }
   expect(wrong).toEqual([]);
 });
 
@@ -126,7 +136,7 @@ test("three presses on a paragraph above a boxed row note that paragraph alone, 
   );
   expect(notes[0]?.span?.endPart).toBeUndefined();
 
-  await annotate("() => { getSelection().selectAllChildren(document.body); return ''; }");
+  await annotate("() => { getSelection().selectAllChildren(document.body); }");
   await expect.poll(() => notes.length).toBe(1);
   expect(notes[0]?.excerpt).toMatch(/^You asked to move intake to GitHub sooner\./);
   expect(notes[0]?.excerpt).not.toContain("never read");
@@ -134,7 +144,7 @@ test("three presses on a paragraph above a boxed row note that paragraph alone, 
 
 test("a queued note on a boxed row's words marks those words, and the author still finds them once the card is revised elsewhere", async () => {
   await annotate(
-    "() => { getSelection().selectAllChildren(document.querySelector('.inf-row strong')); return ''; }",
+    "() => { getSelection().selectAllChildren(document.querySelector('.inf-row strong')); }",
   );
   await expect.poll(() => notes.length).toBe(1);
   const queued = notes;
