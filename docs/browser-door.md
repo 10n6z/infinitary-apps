@@ -20,6 +20,10 @@ A browser keeps its key for one origin, so the port never moves.
   on connections that device passes the door ("At the built-in Tailscale device").
 
 It never listens on a wildcard, a public or another private address.
+While it serves the Tailscale name,
+a Linux home looks whether its own firewall may keep the port closed,
+and Settings -> Devices then shows the one command that opens it (`docs/devices.md`,
+"A home's firewall").
 A paired browser counts as another computer's window, so an administrator's policy that allows no `computer-windows` (`docs/managed-policy.md`) keeps all of them closed.
 Built-in Tailscale itself follows the policy for phones and computers that run work (`docs/devices.md`, "Built-in Tailscale"), so it can be on while the door stays closed there.
 
