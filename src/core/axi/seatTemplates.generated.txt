@@ -146,7 +146,7 @@ infinitary-crew-axi spawn ask_id: description 109 characters
 infinitary-crew-axi spawn goal: description 116 characters
 infinitary-crew-axi spawn short_title: description 156 characters
 infinitary-crew-axi spawn title: description 116 characters
-infinitary-crew-axi spawn user_words: description 261 characters
+infinitary-crew-axi spawn user_words: description 272 characters
 infinitary-forge-axi read fields: description 172 characters
 infinitary-forge-axi read path: description 92 characters
 infinitary-forge-axi write allowance: description 450 characters
@@ -156,7 +156,7 @@ infinitary-task-axi create blocked_by: description 65 characters
 infinitary-task-axi create goal: description 116 characters
 infinitary-task-axi create short_title: description 156 characters
 infinitary-task-axi create title: description 116 characters
-infinitary-task-axi create user_words: description 261 characters
+infinitary-task-axi create user_words: description 272 characters
 infinitary-task-axi followup goal: description 90 characters
 infinitary-task-axi followup why: description 126 characters
 infinitary-task-axi report needs_firstmate: description 305 characters

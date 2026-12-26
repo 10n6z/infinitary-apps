@@ -6,14 +6,14 @@ Until now the plans guide came before any filing or start, and the first mate wr
 What the first mate is now told:
 
 - The core's new paragraph, "ONE PLAIN FIX OR CHANGE", shows the whole `spawn_crewmate` call and says no guide, help or task list comes before it. A first mate on commands reads it as the full command line, a flag for each argument (`inSeatCommands`). Several asks, something to settle first, words on how to work, listed work and a standing direction on such work keep the rules they had. Home: the core.
-- `user_words` may be left out of work with no `parent`, `blocked_by` or `basis`: the app copies the messages `ask_id` names that this turn holds, whole and unchanged, without its own line about an attached file (`src/core/pi/handOver.ts`). Home: the `user_words` parameter. The call's answer says when it did, and when it left a named message out.
+- `user_words` may be left out where `ask_id` names a message this turn holds: the app copies it whole and unchanged, without its own line about an attached file, into a step of that ask too (`src/core/pi/handOver.ts`). Every other call for the captain's ask passes the words. Home: the `user_words` parameter. The call's answer says when it copied them, and when it left out a message from an earlier turn.
 - The call templates show `--user-words` as optional.
 
 It is `spawn_crewmate` and not `create_task` because a spawn is its own go, while filed work waits for one.
 A title past 64 characters is no longer refused on either tool: the app cuts it after its last whole word that fits. No served sentence said it was refused.
 
 The paragraph and the added field words cost about 180 tokens.
-The core had 9 tokens of room (29,295 of 29,304), so this change trims first and ends at 29,300; both budgets are unchanged.
+The core had 9 tokens of room (29,295 of 29,304), so this change trims first and ends at 29,304; both budgets are unchanged.
 What it trims is said in one other home, which `tests/firstmate-ledger/one-call-handover.ts` names.
 No protected sentence changes.
 

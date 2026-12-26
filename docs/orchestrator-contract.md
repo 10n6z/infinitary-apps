@@ -35,15 +35,15 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   `spawn_crewmate` is its command rather than `create_task` because a spawn is its own go,
   while filed work waits for one (`docs/task-graph.md`,
   "A queued task's go").
-  A call that leaves `user_words` out and names messages with `ask_id` carries those the running turn holds, whole and unchanged (`carriedWords`,
+  A call that leaves `user_words` out and names messages with `ask_id` carries those the running turn holds,
+  whole and unchanged (`carriedWords`,
   `src/core/pi/handOver.ts`),
-  on `create_task` too,
+  on `create_task` too and on a step of their ask,
   so the first mate never retypes them;
   the app's own line to the first mate about an attached file is left out (`withoutFirstmateHint`);
-  a message from an earlier turn is not copied,
+  a message from an earlier turn is not copied and the answer says so,
   so work begun from a report never borrows its words;
-  a call with `parent`, `blocked_by` or `basis` passes its words itself,
-  and the answer says when a message it named was not copied;
+  a call naming no message of the turn passes the captain's words itself;
   a review and a retry are never filled,
   and empty `user_words` say the captain gave none.
   `user_words` holds only the captain's words for that task or the ask it is a step of: a step the first mate started on its own omits it, and its brief opens with the plain fact that the captain gave no words for it and its goal stands in (`NO_WORDS_FOR_THIS_TASK`), never with another task's words (INF-1939 friction 5).

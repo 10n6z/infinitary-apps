@@ -135,7 +135,7 @@ describe("work handed over with no words of its own", () => {
   }, 60_000);
 
   it.each(["create_task", "spawn_crewmate"])(
-    "leaves %s's own words, empty words and steps as the call gave them",
+    "gives %s's steps their ask's words, and leaves its own and empty words as the call gave them",
     async (tool) => {
       const h = await seat();
       const ask_id = await h.says("fix the export, and later look at the import");
@@ -146,14 +146,12 @@ describe("work handed over with no words of its own", () => {
       const part = await h.files(tool, { ...call, title: "A", user_words: "fix the export" });
       expect(part.words).toBe("fix the export");
       expect((await h.files(tool, { ...call, title: "B", user_words: "" })).words).toBe("");
-      // A step says in its brief that the captain gave it no words (INF-1939 friction 5).
+      // "steps of your request keep your words" (the captain's pick on INF-1939 friction 5).
       for (const step of [{ parent: whole.id }, { blocked_by: [whole.id] }]) {
         const filed = await h.files(tool, { ...call, title: "C", ...step });
-        expect(filed.words).toBe("");
-        expect(filed.answer).toContain("The message ask_id names was not copied");
-        const worded = await h.files(tool, { ...call, title: "D", ...step, user_words: "look" });
-        expect(worded.words).toBe("look");
-        expect(worded.answer).not.toContain("not copied");
+        expect(filed.words).toBe("fix the export, and later look at the import");
+        const { ask_id: _, ...own } = { ...call, title: "D", ...step };
+        expect((await h.files(tool, own)).words).toBe("");
       }
       const { ask_id: _, ...unnamed } = call;
       const loose = await h.files(tool, { ...unnamed, title: "E" });

@@ -717,7 +717,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       user_words: Type.Optional(
         Type.String({
           description:
-            "The captain's verbatim words for this task or the ask it is a step of; outrank every elaboration downstream; else omit. Omitted with no parent, blocked_by or basis, the app copies this turn's messages ask_id names whole; pass its part of one that asks for more.",
+            "The captain's verbatim words for this task or the ask it is a step of; outrank every elaboration downstream; else omit. Omitted where ask_id names this turn's message, the app copies it whole; pass its part of one that asks for more. Without that ask_id, always pass them.",
         }),
       ),
       repo_id: Type.Optional(
