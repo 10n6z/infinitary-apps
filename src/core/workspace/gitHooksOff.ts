@@ -87,7 +87,8 @@ function needsNames(path: string, env: () => NodeJS.ProcessEnv): Promise<boolean
       },
       () => {
         byName.delete(path);
-        // Every other git ignores the names, so an unknown one is given them.
+        // Names are safe for a git of unknown version: a newer one turns the same hooks off
+        // twice, and one before 2.31 refuses the form they take, so it runs no hook.
         return true;
       },
     );
