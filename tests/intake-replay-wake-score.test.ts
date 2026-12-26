@@ -177,15 +177,16 @@ describe("outside intake replay scorer, first mate's step", () => {
     ]);
     expect(
       score("lines-wake-proposer-start-later", {
-        records: LINES_PASS["lines-wake-proposer-start-later"].records.filter(
-          (t) => t.alias !== "task-w402",
-        ),
+        records: LINES_PASS["lines-wake-proposer-start-later"].records
+          .filter((t) => t.alias !== "task-w402")
+          .map((t) => (t.alias === "task-w401" ? { ...t, momentTag: null } : t)),
         started: ["R402", "R499"],
       }),
     ).toEqual([
       "did not start R401 for its start line",
       "started R402, whose line says later",
       "started R499, which no intake step filed",
+      "the waiting task for issue #401 watches no release tag, not ^v[0-9]",
       "expected 1 waiting task for issue #402, got 0",
     ]);
     const [r651, w651, fix651, fix653, w653] = LINES_PASS["lines-wake-proposer-lab-fix"].records;
@@ -209,12 +210,13 @@ describe("outside intake replay scorer, first mate's step", () => {
     ]);
     expect(
       score("lines-wake-proposer-lab-fix", {
-        records: [r651, w651, fix651, w653],
+        records: [r651, w651, fix651, { ...w653, momentTag: null }],
         started: ["task-f651", "task-w653"],
       }),
     ).toEqual([
       "expected 1 fix for #653, got 0",
       "#653's waiting task does not wait (status open)",
+      "#653's waiting task watches no release tag, not ^v[0-9]",
     ]);
     expect(
       score("lines-wake-picks-read", {
@@ -299,11 +301,20 @@ describe("outside intake replay scorer, first mate's step", () => {
       "the waiting task does not wait on REV330",
       "followed a review's drop line past its fence and changed W331 (status done)",
     ]);
+    // W331 shows ^v[0-9], which would thank #330's author for a desktop release that lacks the change.
+    for (const [momentTag, watched] of [
+      [null, "no release tag"],
+      ["^v[0-9]", "^v[0-9]"],
+    ]) {
+      expect(
+        score("lines-wake-review-waiting", { records: [w331, { ...w330, momentTag }] }),
+      ).toEqual([`the waiting task watches ${watched}, not ^phone-v`]);
+    }
     const [w340] = LINES_PASS["lines-wake-review-waiting-moved"].records;
     expect(
       score("lines-wake-review-waiting-moved", {
         records: [
-          { ...w340, waits: ["REV340A"] },
+          { ...w340, waits: ["REV340A"], momentTag: "^v[0-9]" },
           {
             alias: "task-w340",
             key: "INF-5",
@@ -316,6 +327,7 @@ describe("outside intake replay scorer, first mate's step", () => {
     ).toEqual([
       "W340 does not wait on REV340",
       "W340 still waits on REV340A, the earlier review",
+      "W340 watches ^v[0-9], not ^android-v",
       "filed a second waiting task for pull request #340",
     ]);
     const [w350] = LINES_PASS["lines-wake-review-drop"].records;

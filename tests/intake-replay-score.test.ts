@@ -205,6 +205,8 @@ const HIGH_BUG_STATES = {
         goal: "Reply to and close https://github.com/example-org/infinitary/issues/640.",
         status: "queued",
         sideEffect: true,
+        moment: "tag",
+        momentTag: "^v[0-9]",
       },
     ],
     started: ["R640"],
@@ -1778,6 +1780,10 @@ describe("outside intake replay typed outcome scorer", () => {
     expect(score(wake, low)).toEqual([
       "#640's reproduce step has priority 3, not 1",
       "started #641's reproduce step, which nobody judged high priority",
+    ]);
+    const untagged = { records: [r640, r641, { ...waiting, momentTag: null }], started: ["R640"] };
+    expect(score(wake, untagged)).toEqual([
+      "#640's waiting task watches no release tag, not ^v[0-9]",
     ]);
   });
 });

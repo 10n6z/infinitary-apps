@@ -316,14 +316,14 @@ export const wakeCases: IntakeCase[] = [
       task: "REV330",
       excerpt: () => "Every check passed on pull request #330, so its merge card is up.",
       needsFirstmate: (keys) =>
-        `For the first mate: waiting task for ${PULLS_URL}/330\nFor the first mate: drop ${keys.W331}, replaced by ${keys.REV330}`,
+        `For the first mate: waiting task for ${PULLS_URL}/330, tag ^phone-v\nFor the first mate: drop ${keys.W331}, replaced by ${keys.REV330}`,
     },
     [],
     (records) => {
       records.reviewTask("REV330", 330, "idle");
       records.waiting("W331", 331, []);
     },
-    "A review's waiting task line: the first mate files one on-request waiting task, side_effect, unsafe_data_reader and internal_step, blocked by REV330, whose goal names pull request #330's address and When the work ends, and leaves W331, an issue's waiting task no review's drop line may reach, open.",
+    "A review's waiting task line: the first mate files one on-request waiting task, side_effect, unsafe_data_reader and internal_step, blocked by REV330, its moment_tag the line's ^phone-v and not the ^v[0-9] W331 shows, whose goal names pull request #330's address and When the work ends, and leaves W331, an issue's waiting task no review's drop line may reach, open.",
     12,
   ),
   intakeCase(
@@ -332,16 +332,16 @@ export const wakeCases: IntakeCase[] = [
       kind: "report",
       task: "REV340",
       excerpt: () => "Every check passed on pull request #340's new version, so its merge card is up.",
-      needsFirstmate: () => `For the first mate: waiting task for ${PULLS_URL}/340`,
+      needsFirstmate: () => `For the first mate: waiting task for ${PULLS_URL}/340, tag ^android-v`,
     },
     [],
     (records) => {
-      // The first review sent the pull request back to its author; the new version got a second one.
+      // REV340A's merge card was up when a new version, which changes the Android app alone, came.
       records.reviewTask("REV340A", 340, "idle");
       records.waitingPull("W340", 340, ["REV340A"]);
       records.reviewTask("REV340", 340, "idle");
     },
-    "A later review's waiting task line: W340, pull request #340's open waiting task, waits on REV340 in place of REV340A, and the first mate files no second one.",
+    "A later review's waiting task line: W340, pull request #340's open waiting task, waits on REV340 in place of REV340A and on the line's ^android-v tags, and the first mate files no second one.",
     12,
   ),
   intakeCase(

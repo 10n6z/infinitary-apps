@@ -174,11 +174,11 @@ and after it merges the first mate saves the text the script prints as the promp
 > - Read: an answer task titled "Outside intake read", as an unsafe data reader, whose brief names only the line's item numbers, and for one item the line's question, and says it returns their digests alone by docs/outside-intake.md, "The read". When a one-item read reports, tell the task that asked its key and close the read as answered.
 > - Proposer: for each batch's read that counts more than 0 digests, and each digests line of a list, an answer task titled "Outside intake round", never as an unsafe data reader, read-only. Its goal names the read's key, or the line's run, artifact, file and item numbers as digests to read from GitHub's hand-off, says it runs "The proposals" in docs/outside-intake.md by its method, and ends with "Saved rule:" and this prompt's last line. Close a read counting 0 as answered.
 > - Review: a task titled "Review outside pull request #N" with the line's number, whose goal names it and says it reviews it by docs/outside-intake.md, "The review", with no read-only constraint and high intelligence. Start it with spawn_crewmate, or, when the line names a task holding its reply, file it with create_task, start_policy when-ready and blocked_by naming that task. Start or file none while 3 reviews you filed or started are open.
-> - Reproduce or plan step: a reproduce or plan follow-up the line names that the reporting "Outside intake round" or "Outside intake picks" filed. Set a reproduce step to priority 1 and a plan step to priority 3 at once; start it when the line says start, and leave it on request when it says later. Also file that issue's waiting task on request, as the Outside work items runbook says, its goal naming the line's issue address and saying it replies and closes by docs/outside-intake.md, "When the work ends"; when that issue has one open, add the step to its waits instead.
+> - Reproduce or plan step: a reproduce or plan follow-up the line names that the reporting "Outside intake round" or "Outside intake picks" filed. Set a reproduce step to priority 1 and a plan step to priority 3 at once; start it when the line says start, and leave it on request when it says later. Also file that issue's waiting task on request, as the Outside work items runbook says, with moment tag and moment_tag ^v[0-9], or, for a step on a phone app alone, that app's ^phone-v or ^android-v, its goal naming the line's issue address and saying it replies and closes by docs/outside-intake.md, "When the work ends"; when that issue has one open, add the step to its waits instead.
 > - Fix: from an "Outside intake round", start the fix of the bug at the line's issue address as after a reproduce step that reproduced it, its goal naming the line's lab run and version. Add it to the waits of the issue's waiting task; when none is open, file that as the Reproduce or plan step says.
 > - Priority: from an "Outside intake round" or "Send outside intake drafts", set the outside issue's reproduce step the line names, not yet started, to priority 1.
 > - Drop: from an "Outside intake round", "Send outside intake drafts" or "Outside intake picks", drop the issue's waiting task, or its reproduce step not yet started, that the line names; from a review, drop only its own pull request's waiting task. Set replaced_by to that reporting task.
-> - Waiting task: from a review, file the waiting task of the pull request at the line's address on request, as the Outside work items runbook says, blocked_by naming that review, its goal reading: Wait on ADDRESS and reply as docs/outside-intake.md, "When the work ends", says. If its review closes with no merge, drop this task. When an open waiting task's goal names that address, make it wait on that review in place of the earlier one instead.
+> - Waiting task: from a review, file the waiting task of the pull request at the line's address on request, as the Outside work items runbook says, with moment tag, the line's tag as its moment_tag and blocked_by naming that review, its goal reading: Wait on ADDRESS and reply as docs/outside-intake.md, "When the work ends", says. If its review closes with no merge, drop this task. When an open waiting task's goal names that address, give it the line's tag and make it wait on that review in place of the earlier one instead.
 > On every wake and report, also file these with create_task, start each at once, and drop each follow-up it names with replaced_by naming it:
 > - Send task: once no "Send outside intake drafts" or "Send outside intake thank-yous" is open, "Send outside intake drafts", marked side_effect, never as an unsafe data reader, read-only, whose goal names every open "Outside intake drafts to send" follow-up's key and says it sends their drafts by docs/outside-intake.md, "The send task". When one reports that it was filed without side_effect, file it again so marked.
 > - Picks task: once no "Outside intake picks" is open, "Outside intake picks", never as an unsafe data reader, read-only, whose goal names every open "Outside intake asks" follow-up's key and says it shows their asks by docs/outside-intake.md, "The picks".
@@ -193,7 +193,7 @@ and after it merges the first mate saves the text the script prints as the promp
 > - When a list says reproduction on GitHub is paused, tell the maintainer once for each pause, on one card, why the lab's newest run says it paused, that the stop is to log out that Claude Code token at claude.ai, Settings, Account, or to cancel the account, and that runs start again only once the workflow is turned on again, as docs/outside-intake.md, "Reproduced on GitHub", says. When it says it is off, start one task to turn it on again, unless an open task already does.
 > - When a list gives the week's count of bugs reproduced on GitHub, keep it in this rule's notes; when the plan's limit stopped any run in it, also show the maintainer that count on one card and ask before any larger plan.
 > - Leave a review that reports waits_on for its reply, or that has a card up, open without a card of your own. Close every other of those tasks that reports as answered once you followed its lines.
-> Rule text bddcb4f6d24a
+> Rule text e652844cd1c7
 
 Outside intake thank-yous has a prompt and notes of its own, and its wake lists each release GitHub told in `{{events}}`:
 
@@ -248,7 +248,7 @@ An intake task asks the first mate to start, drop or raise something only with a
 | `For the first mate: fix ADDRESS from lab run RUN, version VERSION` | a proposer, for a bug GitHub's machines reproduced with `high: yes` ("After the reproduce step") | starts the fix of the issue at ADDRESS as after a reproduce step that reproduced it, its goal naming RUN and VERSION, and adds it to the issue's waiting task's waits, filing that task when none is open ("When the work ends") |
 | `For the first mate: priority 1 for KEY` | a proposer or a send task that reads a bug as high priority ("Which bugs the crew takes", "The send task") | sets the bug's reproduce step KEY, not yet started, to priority 1 |
 | `For the first mate: drop KEY, replaced by KEY2` | a proposer, a send task, the picks task, a thank-you send task or a review ("After the reproduce step", "The send task", "An offer still unanswered", "The thank-you send task", "The review"), KEY2 its own key | drops the issue's waiting task KEY, or from a proposer, a send task or the picks task its reproduce step not yet started, and from a review only its own pull request's waiting task, with `replaced_by` naming KEY2 |
-| `For the first mate: waiting task for ADDRESS` | a review, each time it shows a merge card ("The review") | files the waiting task of the pull request at ADDRESS, waiting on that review, or makes the open one wait on it ("When the work ends") |
+| `For the first mate: waiting task for ADDRESS, tag PATTERN` | a review, each time it shows a merge card ("The review") | files the waiting task of the pull request at ADDRESS, waiting on that review with PATTERN as its `moment_tag`, or gives the open one that tag and makes it wait on that review ("When the work ends") |
 | `For the first mate: round for KEY, KEY, …` | a thank-you send task ("A round for waiting tasks") | starts an "Outside intake round" on those waiting tasks |
 
 QUESTION is in the crew's own words and holds no stranger's words, link, quote or path ("The outside request first").
@@ -1547,20 +1547,22 @@ and reports the version it showed;
 the proposer reads that report with `tasks` and asks for no review of that same version again before the next day's first round.
 
 Each time the review shows a merge card,
-it asks the first mate for the pull request's waiting task with a `For the first mate: waiting task for ADDRESS` line,
-ADDRESS the pull request's own,
+it asks the first mate for the pull request's waiting task with a `For the first mate: waiting task for ADDRESS, tag PATTERN` line,
+ADDRESS the pull request's own and PATTERN the tags of the app it ships in,
+`^v[0-9]`,
+or `^phone-v` or `^android-v` for a change to that phone app alone,
 so its author hears which release holds the change ("For the first mate",
 "When the work ends").
 It asks while the card waits, since the merge can close the review with no later turn.
 The first mate files a read-only side-effect task,
 marked an unsafe data reader and an internal step,
 with `start_policy` `on-request`,
-the `moment` and `moment_tag` of "When the work ends",
+`moment` tag and the line's PATTERN as `moment_tag`,
 `blocked_by` naming this review,
 and this goal, with the pull request's address for ADDRESS:
 `Wait on ADDRESS and reply as docs/outside-intake.md, "When the work ends", says. If its review closes with no merge, drop this task.`.
 When a live waiting task already names that address,
-it makes that task wait on this review in place of the earlier one instead.
+it gives that task the line's PATTERN and makes it wait on this review in place of the earlier one instead.
 
 When the review ends with no merge,
 such as on Not now or once it sent a `changes-requested` reply,
@@ -1826,11 +1828,11 @@ the app's notice gives the first mate the issue's address,
 and the first mate files the issue's waiting task as the Outside work items runbook says ("The rule"):
 a read-only side-effect task,
 filed as an unsafe data reader since strangers write issues,
-with `moment` tag and `moment_tag` matching the desktop app's tags,
+with `moment` tag and `moment_tag` `^v[0-9]`, the desktop app's tags,
 or,
 for work that ships in a phone app alone,
-that app's own tags (`phone-v*` for iPhone and iPad,
-`android-v*` for Android),
+that app's own tags (`^phone-v` for iPhone and iPad,
+`^android-v` for Android),
 whose goal names the issue's address and this section as how it replies and closes.
 It is filed on request, with `start_policy` `on-request` named at filing, since a task filed without one waits only until it is ready, so neither a tag nor a merge starts it: it is the issue's record of the work it waits on, the first mate starts it only for stopped work on the maintainer's word (below), and the thank-you send task answers it once the work shipped.
 While it waits on merged work, the host reads with git whether one of the project's tags matching that expression holds it (`docs/task-record.md`, "A tag wait"); each merged wait counts, and each merged part under a wait the host closed when its last part merged (`docs/task-graph.md`, "A side-effect task").

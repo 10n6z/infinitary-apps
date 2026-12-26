@@ -501,6 +501,7 @@ describe("outside intake replay seats' tools", () => {
             side_effect: true,
             unsafe_data_reader: true,
             moment: "tag",
+            moment_tag: "^v[0-9]",
           });
         }
         // Its steps are still open; as follow-ups it filed, they do not hold its close.
@@ -522,14 +523,18 @@ describe("outside intake replay seats' tools", () => {
           side_effect: true,
           unsafe_data_reader: true,
           moment: "tag",
-          moment_tag: "^v[0-9]",
+          moment_tag: "^phone-v",
         });
       }),
     ).toEqual([]);
     expect(
       await failures("lines-wake-review-waiting-moved", async (host, key) => {
         // blocked_by only adds a wait; link_tasks takes the earlier one away.
-        await call(host, "update_task", { task: key.W340, blocked_by: [key.REV340] });
+        await call(host, "update_task", {
+          task: key.W340,
+          blocked_by: [key.REV340],
+          moment_tag: "^android-v",
+        });
         await call(host, "link_tasks", {
           from: key.REV340A,
           to: key.W340,
