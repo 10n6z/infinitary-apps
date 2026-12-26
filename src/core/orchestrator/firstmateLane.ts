@@ -11,7 +11,7 @@ import type { FirstmateAgentOptions } from "./firstmateAgentOptions";
 import type { FirstmateContext } from "./firstmateContext";
 import type { FirstmatePictures } from "./firstmatePictures";
 import type { FirstmateSeat } from "./firstmateSeat";
-import type { FirstmateTurn, TurnEnd } from "./firstmateTurn";
+import type { FirstmateTurn } from "./firstmateTurn";
 import {
   laneDue,
   mayWait,
@@ -133,8 +133,7 @@ export class FirstmateLane {
    * Not from a turn the provider refused: Move gives the kept rows their
    * failures back (`endOutage`), so a kept report would wait out the press.
    */
-  turnEnded(end: TurnEnd): void {
-    const refused = end.kind !== "clean" && end.failure.refusal !== undefined;
+  turnEnded(refused = false): void {
     this.lastTurnEnd = refused ? undefined : this.host.now();
   }
 

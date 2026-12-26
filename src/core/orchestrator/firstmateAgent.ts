@@ -1637,7 +1637,7 @@ export class FirstmateAgent {
         : { trigger, failed: false },
     );
     this.running = false;
-    this.lane.turnEnded(end);
+    this.lane.turnEnded(end.failure?.refusal !== undefined);
     this.seat.refusals.turnEnded(session, end);
     const tookIn = this.steers.redeliverUndeliveredSteers(session);
     if (recoverContext) this.seat.detach();
