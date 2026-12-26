@@ -4366,6 +4366,7 @@ phoneRecordDeliveryInPlace
 phoneRecordDeliveryLocal		
 phoneRecordDeliveryPullRequest		
 phoneRecordDeliveryRigor	care	
+phoneRecordDropOpenCard	title	
 phoneRecordDropPartsPlanned	count,keys	count
 phoneRecordDropPartsStarted	count,keys	count
 phoneRecordDropStarted	key	
@@ -5335,6 +5336,7 @@ recordDeliveryBatched
 recordDeliveryLocalMerge		
 recordDeliveryPullRequest		
 recordDropCancel		
+recordDropOpenCard	title	
 recordDropReviewStale		
 recordDropTask		
 recordEffortKeep	running	
@@ -5697,6 +5699,7 @@ recordNoteMergeWriteAnswered	call,place,status
 recordNoteMergeWriteRan	call,place	
 recordNoteMergeWriteRefused	call,why	
 recordNoteMergeWriteUnknown	call,place,why	
+recordNoteQuestionLost	title	
 recordNoteReviewAssessmentCloseFailed	error	
 recordNoteReviewBuildersComputer		
 recordNoteReviewCloseFailed	error	
