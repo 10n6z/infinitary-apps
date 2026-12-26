@@ -50,10 +50,15 @@ export function stillDone(state: ProtocolState): Promise<void> | undefined {
   });
 }
 
-/** Runs what a still would spoil, never beside one: a crewmate's picture or an input. */
+/** Runs what a still would spoil, never beside one: a crewmate's picture. */
 export async function besideStill<T>(state: ProtocolState, take: () => Promise<T>): Promise<T> {
   const waiting = stillDone(state);
   if (waiting) await waiting;
+  return holdingStill(state, take);
+}
+
+/** Runs what already waited for a still, at once, and keeps the next still until it ends. */
+function holdingStill<T>(state: ProtocolState, take: () => Promise<T>): Promise<T> {
   const taking = take();
   const ended = taking
     .catch(() => undefined)
@@ -89,7 +94,7 @@ export function inputsBesideStill(send: SessionSend, state: ProtocolState): Sess
       await turn;
       if (last === turn) last = undefined;
     }
-    return besideStill(state, () => send<T>(method, params, sessionId));
+    return holdingStill(state, () => send<T>(method, params, sessionId));
   };
 }
 

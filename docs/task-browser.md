@@ -1812,6 +1812,8 @@ and a quit's line on the strip.
 It also holds the maximized view's room: the page, its pictures and its photographs at the room and back at 1280 by 800 on restore or when that view stops watching, no size from a view that does not watch, the newest room laid out at once while a command loads, never between a click finding its control and pressing it, and a browser, a second page and Open again opening at the room.
 `browserViews.test.ts` holds a small view beside a window:
 at most ten pictures a second against every one,
+the page as it is now for a view that asks again or joins with a shorter interval,
+that interval counted from the last picture,
 one still of a resting page and two for a blinking text cursor,
 none of a page that moved on,
 the field's kind,
@@ -1822,9 +1824,14 @@ the field and the still only to a watch with options,
 after every three steps two views can take over two tasks,
 and that every spacing of five pictures keeps the interval and ends on the newest.
 `pageField.bounded.test.ts` holds that whatever a page answers of its field, only a closed kind leaves the reading.
+`endingWithFrame.test.ts` holds that a reading ends with the frame it was reading,
+a frame inside another included,
+and sends nothing while Electron takes that frame down.
+`pageStill.test.ts` holds that a press and its release beside a still that never ends go after one second, in order.
 `chromeEngine.integration.test.ts` holds,
 in the installed Chrome,
 stills the page sees no resize from with no resize lost beside one,
+every press sent beside or right after one reaching the page and a frame,
 the focused field in another site's frame,
 a closed shadow root and a frame of the page's own site,
 and the same pictures from a computer that runs work.
@@ -1832,7 +1839,12 @@ and the same pictures from a computer that runs work.
 one gets at most ten pictures a second of a page that repaints while the other's plain watch gets its stream,
 and a password pasted in another site's frame is told by its kind and box,
 with its value,
-name and label in no message.
+name and label in no message and in none of the app's files and logs,
+and later pictures keep their field after a frame leaves during a reading.
+Its second test,
+on a Mac,
+holds one sharp still of a page that rests,
+which the page sees no resize from.
 `taskFacts.test.ts`, `TaskFacts.test.tsx` and `stackActions.test.ts` hold who is driving, the record's Browser line and the view's place on the stack.
 `tests/e2e/task-browser.spec.ts` drives a real task page through the hermetic app: a crewmate types and clicks by refs on a local sign-up page that counts only a real click, the page keeps its own site data across a reload, cannot reach the app, and is refused a picture from a public name that leads to this Mac - at the connection, by its guard - one over plain http and data from another server, the picture lands in the evidence folder at 1280 by 800, closing leaves no page behind, and the next task's browser starts empty.
 Its reading journey has a crewmate click a release that opens without a full load, its old ref refused rather than used on the link that took its place, then read the long passage, the exact time and a plain-text feed.

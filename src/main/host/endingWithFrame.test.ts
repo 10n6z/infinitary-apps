@@ -80,8 +80,8 @@ describe("a command to a frame that goes away", () => {
     expect(reading.is).toBe("failed");
   });
 
-  // The app crashed in this change's own journey: the reading let its objects
-  // go in the frame's session while Electron was still taking it down.
+  // Electron closed the whole app when a reading's cleanup was sent in the
+  // same turn as the frame's leaving.
   it("sends nothing while the frame's session is being taken down", async () => {
     const { held, reach, attach, leaves } = electron();
     await attach("sign-in", "sign-in-frame");
