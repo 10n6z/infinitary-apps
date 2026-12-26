@@ -166,15 +166,16 @@ async function sweepAbandonedRoots(runsDir: string): Promise<RunLeaks> {
 /**
  * Makes this run's root. A run that closes takes the shared folder with it
  * once that is empty (`closeRunTempRoot`), at any moment, so a folder gone
- * between the two calls is made again.
+ * between the two calls is made again. The tries are counted because a TMPDIR
+ * that is a dead link answers ENOENT every time.
  */
 function makeRoot(runsDir: string, kind: string): string {
-  for (;;) {
+  for (let tries = 1; ; tries++) {
     try {
       mkdirSync(runsDir, { recursive: true });
       return mkdtempSync(join(runsDir, `${kind}-${process.pid}-`));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || tries === 100) throw error;
     }
   }
 }
