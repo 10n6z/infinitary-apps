@@ -372,6 +372,54 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
     expect(body.prompt_cache_options).toEqual({ ttl: "12h" });
   });
 
+  // Usage the gateway returned for one gpt-6.2-sol request at each lifetime;
+  // prices are the line's own per million tokens. OpenAI bills a 12-hour cache
+  // write at 2.5 times input, the 30-minute one at the listed cacheWrite.
+  it.each([
+    ["12h", { ttl_30m_tokens: 0, ttl_12h_tokens: 3864 }, 3864, 0.01932],
+    ["30m", { ttl_30m_tokens: 3864, ttl_12h_tokens: 0 }, 3864, 0.00966],
+  ] as const)("prices %s cache writes from the reply's split", async (_, split, written, cost) => {
+    const usage = {
+      input_tokens: 3867,
+      input_tokens_details: {
+        cached_tokens: 0,
+        cache_write_tokens: written,
+        cache_write_tokens_details: split,
+      },
+      output_tokens: 5,
+      output_tokens_details: { reasoning_tokens: 0 },
+      total_tokens: 3872,
+    };
+    const reply = customResponsesText(token, { input: 3867, output: 5 }).replace(
+      JSON.stringify({ input_tokens: 3867, output_tokens: 5 }),
+      JSON.stringify(usage),
+    );
+    const transport: CustomApiTransport = {
+      async request() {
+        return new Response(reply, { headers: { "Content-Type": "text/event-stream" } });
+      },
+      assertSafeOutput() {},
+      close() {},
+    };
+    const message = await generateCustomApi(transport, {
+      protocol: "openai-responses",
+      model: "r",
+      limits: { context: 32_768, output: 4_096 },
+      storage: { kind: "no-store" },
+      capabilities: customCapabilities("openai-responses", explicitProfile ?? ""),
+      cacheRetention: "long",
+      reasoning: "low",
+      sessionId: "session-1",
+      cost: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+      context: normalizeContext({
+        systemPrompt: "Synthetic instructions.",
+        messages: [{ role: "user", content: "Synthetic request.", timestamp: 0 }],
+      }),
+    });
+    expect(message.usage.cacheWrite).toBe(written);
+    expect(message.usage.cost.cacheWrite).toBeCloseTo(cost, 10);
+  });
+
   it.each([
     ["openai-responses", "short"],
     ["openai-completions", "short"],

@@ -61,6 +61,7 @@ export async function readCustomApiWithPi(
   };
   const counts = reportedCounts();
   const presence = new Set<UsageCount>();
+  let longWrites = 0;
   const model = customPiModel(input);
   if (
     input.capabilities?.reasoning &&
@@ -105,6 +106,7 @@ export async function readCustomApiWithPi(
     onProviderStreamEvent: (event) => {
       observeUsagePresence(event, presence);
       readReportedCounts(input.protocol, event, counts);
+      if (input.protocol === "openai-responses") longWrites = longCacheWrites(event) ?? longWrites;
     },
     fetch: async (request, init) => {
       try {
@@ -155,7 +157,7 @@ export async function readCustomApiWithPi(
   validateReply(message, input);
   // Signatures, thinking, tool arguments and all other retained fields are checked too.
   transport.assertSafeOutput([message]);
-  restoreUnknownUsage(message.usage, model, presence, message.stopReason === "length");
+  restoreUnknownUsage(message.usage, model, presence, message.stopReason === "length", longWrites);
   // The session's ledger reads these facts, never the raw reply. A count only
   // the protocol reader saw (usage inside a choice) is unknown in the usage
   // above, so it is no measurement either.
@@ -325,11 +327,22 @@ function observeUsagePresence(event: unknown, present: Set<UsageCount>): void {
     if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
       present.add(key as UsageCount);
 }
+/** The 12-hour cache writes a Responses reply's terminal usage counts, if it counts them. */
+function longCacheWrites(event: unknown): number | undefined {
+  const raw = record(event);
+  if (raw.type !== "response.completed" && raw.type !== "response.incomplete") return undefined;
+  const written = record(
+    record(record(record(raw.response).usage).input_tokens_details),
+  ).cache_write_tokens_details;
+  const count = record(written).ttl_12h_tokens;
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
 function restoreUnknownUsage(
   usage: Usage,
   model: Model<CustomGeneration["protocol"]>,
   present: Set<UsageCount>,
   lengthStop = false,
+  longWrites = 0,
 ): void {
   // A rate absent from the catalog is not zero. A missing rate only matters
   // for a nonzero normalized category; do arithmetic before unknown markers.
@@ -337,6 +350,14 @@ function restoreUnknownUsage(
   for (const key of ["input", "output", "cacheRead", "cacheWrite"] as const)
     if (usage[key] === 0 && !Number.isFinite(rates[key])) rates[key] = 0;
   calculateCost({ ...model, cost: rates }, usage);
+  // Pi prices every write at the listed cacheWrite rate, OpenAI's 30-minute
+  // one (1.25 times input); OpenAI bills a 12-hour write at 2.5 times input.
+  const long = Math.min(longWrites, usage.cacheWrite);
+  if (long > 0) {
+    usage.cost.cacheWrite += (long * (rates.input * 2.5 - rates.cacheWrite)) / 1_000_000;
+    usage.cost.total =
+      usage.cost.input + usage.cost.output + usage.cost.cacheRead + usage.cost.cacheWrite;
+  }
   const totalCost = usage.cost.total;
   // Keep Pi's context total before filling missing categories. NaN is falsy,
   // so `totalTokens || input + output + …` stays NaN when a missing count was
