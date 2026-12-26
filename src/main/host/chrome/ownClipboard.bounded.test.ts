@@ -28,6 +28,7 @@ const EVENTS = [
   "land", // a page's copy lands in Chrome
   "tell", // the host is told of the newest copy, landed under half a second ago
   "early", // the host is told of a copy that lands 30 ms later, once the next event began
+  "between", // a copy lands as Chrome next answers the engine's page, before the host's next ask, and is told of 1 ms later
   "computer", // the person copies in another program
   "paste", // the captain pastes: done as soon as the page pasted
   "read", // a read the captain allowed: the page keeps the clipboard for the whole second
@@ -67,7 +68,9 @@ function clipboards() {
   const computer = { words: "computer 0" };
   const written: string[] = [];
   const pages: { answers: boolean; closed: boolean }[] = [];
-  const state = { newPagesAnswer: true };
+  const state: { newPagesAnswer: boolean; answered?: (() => void) | undefined } = {
+    newPagesAnswer: true,
+  };
   const navigator = {
     clipboard: {
       write: async ([item]: ClipboardItem[]) => {
@@ -83,6 +86,9 @@ function clipboards() {
       send: async <T>(_method: string, params?: Record<string, unknown>) => {
         if (!page.answers) return new Promise<T>(() => undefined);
         const value = await run(String(params?.expression), navigator, ClipboardItem, Words);
+        const { answered } = state;
+        state.answered = undefined;
+        answered?.();
         return { result: { value } } as T;
       },
       close: () => {
@@ -120,7 +126,7 @@ afterEach(() => vi.useRealTimers());
 /** Every order of one to `BOUND` events in which each telling has a copy to tell of, and no copy lands inside another's 30 ms. */
 function* orders(before: Event[] = []): Generator<Event[]> {
   for (const event of EVENTS) {
-    if (before.at(-1) === "early" && (event === "land" || event === "early")) continue;
+    if (before.at(-1) === "early" && ["land", "early", "between"].includes(event)) continue;
     if (event === "tell") {
       const landed = before.lastIndexOf("land");
       if (landed < 0 || before.slice(landed).some((each) => each === "tell" || each === "wait"))
@@ -135,7 +141,7 @@ function* orders(before: Event[] = []): Generator<Event[]> {
 /** Runs one order and answers what broke the rule, or undefined for an order outside its last condition. */
 async function broken(order: Event[]): Promise<string[] | undefined> {
   const faults: string[] = [];
-  const { own, chrome, computer, written, pages } = clipboards();
+  const { own, chrome, computer, written, pages, state } = clipboards();
   /** The computer's words since each wait for them began. */
   const heard: Set<string>[] = [];
   /** The copies that may reach the computer: told of, or landed on one still on its way. */
@@ -183,12 +189,21 @@ async function broken(order: Event[]): Promise<string[] | undefined> {
     if (event === "land") land();
     else if (event === "tell") tell(landed);
     else if (event === "early") {
-      if (chrome.words.startsWith("copy") && !due.has(chrome.words)) {
+      if (state.answered || (chrome.words.startsWith("copy") && !due.has(chrome.words))) {
         await pass();
         return undefined;
       }
       tell(landed + 1);
       setTimeout(land, 30);
+    } else if (event === "between") {
+      state.answered = () => {
+        land();
+        const copy = landed;
+        due.add(chrome.words);
+        setTimeout(() => tell(copy), 1);
+        // A paste already underway may paste it: it is the newest copy there is.
+        for (const since of heard) since.add(chrome.words);
+      };
     } else if (event === "computer") {
       computer.words = `computer ${at + 1}`;
       for (const since of heard) since.add(computer.words);

@@ -57,22 +57,27 @@ const TAKE = `async () => {
   return held;
 }`;
 
-/** Runs in the clipboard page: fills Chrome's clipboard, and answers what it then holds, whose HTML and picture Chrome may write in its own way. */
-// i18n-exempt: a script the page runs, never words shown to a person
-const FILL = `async (forms) => { await (${PUT})(forms); return (${TAKE})(); }`;
-
 /**
- * Runs in the clipboard page: takes a page's copy out of Chrome's clipboard,
- * unless it holds nothing or only what the host left there. Read and emptied
- * in one go, since a second copy landing between two asks would be emptied unread.
+ * Runs in the clipboard page: puts `next` in Chrome's clipboard and answers
+ * what it held, and what it then holds, whose HTML and picture Chrome may
+ * write in its own way. Only `over` a page's copy, over anything but one, or
+ * over "any" words; otherwise it changes nothing. A page's copy is anything
+ * but what the host `left` there. Looked at and written in one go, since a
+ * copy landing between two asks would be written over unread.
  */
 // i18n-exempt: a script the page runs, never words shown to a person
-const MOVE = `async (left) => {
-  const held = await (${TAKE})();
-  const only = (forms) => ["text", "html", "png"].every((form) => held[form] === forms[form]);
-  if (only(left) || only({ text: "", html: "", png: "" })) return null;
-  await (${PUT})({ text: "", html: "", png: "" });
-  return held;
+const SWAP = `async ({ over, left, next }) => {
+  const take = ${TAKE};
+  const has = (held, forms) => ["text", "html", "png"].every((form) => held[form] === forms[form]);
+  const none = { text: "", html: "", png: "" };
+  const held = await take();
+  const copy = !has(held, left) && !has(held, none);
+  if (over !== "any" && copy !== (over === "copy")) return null;
+  await (${PUT})(next);
+  if (has(next, none)) return { held, now: none };
+  const now = await take();
+  // Other words are a copy that landed meanwhile, never the host's own.
+  return { held, now: now.text === next.text ? now : next };
 }`;
 
 /**
@@ -103,7 +108,7 @@ export function ownClipboard(
   const loan = queue();
   // A copy leaves in the middle of a loan, so what it reads and empties runs whole between the loan's own steps.
   const step = queue();
-  const ask = async <T>(script: string, sent?: ClipboardForms): Promise<T> => {
+  const ask = async <T>(script: string, sent: unknown): Promise<T> => {
     page ??= open();
     const used = page;
     let timer: NodeJS.Timeout | undefined;
@@ -116,7 +121,7 @@ export function ownClipboard(
           result?: { value?: T };
           exceptionDetails?: { exception?: { description?: string } };
         }>("Runtime.evaluate", {
-          expression: `(${script})(${sent ? JSON.stringify(sent) : ""})`,
+          expression: `(${script})(${JSON.stringify(sent)})`,
           awaitPromise: true,
           returnByValue: true,
           userGesture: true,
@@ -140,63 +145,61 @@ export function ownClipboard(
     }
   };
   // Asked again once, of a new page: a page that crashed while idle loses no copy and leaves no words behind.
-  const call = <T>(script: string, sent?: ClipboardForms): Promise<T> =>
+  const call = <T>(script: string, sent: unknown): Promise<T> =>
     ask<T>(script, sent).catch(() => ask<T>(script, sent));
-  const empty = async (): Promise<void> => {
-    await call(PUT, EMPTY);
-    put = EMPTY;
-  };
-  /** Whether Chrome holds a page's copy, which is anything the host did not put there. */
-  const copied = async (): Promise<boolean> => {
-    if (!put) return false;
-    const held = await call<ClipboardForms>(TAKE);
-    return !same(held, EMPTY) && !same(held, put);
+  /** Puts `next` over what Chrome holds, if that is what `over` names, and answers what it held. */
+  const swap = async (
+    over: "copy" | "rest" | "any",
+    next: ClipboardForms,
+  ): Promise<ClipboardForms | undefined> => {
+    const left = put;
+    if (!same(next, EMPTY)) put = undefined;
+    const done = await call<{ held: ClipboardForms; now: ClipboardForms } | null>(SWAP, {
+      over: left ? over : "any",
+      left: left ?? EMPTY,
+      next,
+    });
+    put = done ? done.now : left;
+    return done?.held;
   };
   const move = async (): Promise<boolean> => {
-    if (!put) await empty();
-    const copy = await call<ClipboardForms | null>(MOVE, put);
-    if (!copy) return false;
-    put = EMPTY;
-    computer.write(copy);
-    return true;
+    if (!put) await swap("any", EMPTY);
+    const copy = await swap("copy", EMPTY);
+    if (copy) computer.write(copy);
+    return Boolean(copy);
   };
-  const during = async (ms: number, use: () => Promise<boolean>): Promise<void> => {
-    const until = Date.now() + ms;
-    while ((await use()) && Date.now() < until) {
+  /** Tries every 10 ms until it is done or `TOLD_MS` passed, the last time knowing it is the last. */
+  const until = async (done: (last: boolean) => Promise<boolean>): Promise<void> => {
+    const end = Date.now() + TOLD_MS;
+    for (;;) {
+      const last = Date.now() >= end;
+      if ((await step(() => done(last))) || last) return;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   };
   /**
-   * Before the host writes over Chrome's clipboard, a copy in it leaves once
-   * the host is told of it. One nobody tells of, such as an old one, stays to
-   * be written over: moved, it would replace what the person copied since.
+   * A copy in Chrome's clipboard leaves once the host is told of it, and only
+   * then does the host write there. One nobody tells of, such as an old one,
+   * is written over: moved, it would replace what the person copied since.
    */
-  const settled = () => during(TOLD_MS, () => step(copied));
+  const replace = (next: () => ClipboardForms): Promise<void> =>
+    until(async (last) => Boolean(await swap(last ? "any" : "rest", next())));
   return {
     lend: (use) =>
       loan(async () => {
         // A paste right after a copy pastes that copy.
         await Promise.all(collecting);
-        try {
-          await settled();
-          await step(async () => {
-            const lent = computer.read();
-            put = undefined;
-            put = await call<ClipboardForms>(FILL, lent);
-          });
-        } catch {
-          // The page reads nothing of the computer's.
-        }
+        // One that fails leaves the page nothing of the computer's to read.
+        await replace(() => computer.read()).catch(() => undefined);
         await Promise.race([
           use().catch(() => undefined),
           new Promise((resolve) => setTimeout(resolve, LENT_MS)),
         ]);
         if (put && same(put, EMPTY)) return;
-        await settled().catch(() => undefined);
-        await step(empty).catch(() => undefined);
+        await replace(() => EMPTY).catch(() => undefined);
       }),
     collect: () => {
-      const moved = during(TOLD_MS, async () => !(await step(move))).catch(() => undefined);
+      const moved = until(move).catch(() => undefined);
       collecting.add(moved);
       return moved.finally(() => collecting.delete(moved));
     },

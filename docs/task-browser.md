@@ -1686,6 +1686,7 @@ and that other words there refuse nothing.
 `ownClipboard.bounded.test.ts` checks the carrying for a Chrome with its own clipboard ("Installed browser engines") over every order of up to five events:
 a copy landing in Chrome,
 the host told of it after or just before it lands,
+one landing between two of the host's asks of the engine's page,
 a copy made in another program,
 a paste,
 a read the captain allowed,
