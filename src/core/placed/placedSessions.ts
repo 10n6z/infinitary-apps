@@ -1038,6 +1038,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     await this.personal?.bring(device.id);
     if (this.stoppingCopies || device.contact !== contact) return;
     const adopting: Promise<unknown>[] = [];
+    let ahead = false;
     // Each entry's computer and close, in one read: a computer keeps every
     // task's folder for a while, thousands of them, and composing each
     // held the main thread a third of a second at every contact (INF-3040).
@@ -1066,8 +1067,6 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
         continue;
       }
       const placed = this.load(entry.task, device.id);
-      // None is ready before its read ends, and nothing else lets a quiet task's lane go then.
-      adopting.push(Promise.resolve(placed.ledgerRead));
       const earlier = this.rosterFindsEarlier(placed, entry.seq);
       if (earlier) adopting.push(this.takeCount(placed, entry.seq, entry.seq));
       this.passLetGo(placed, entry);
@@ -1082,6 +1081,15 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       } else if (session) session.adopt(entry, entry.seq >= placed.through);
       // A turn this Mac does not follow: a restart here left it running there.
       else if (entry.running) adopting.push(this.requests.live(placed).catch(() => undefined));
+      // Only a task with no open to wait for: until its conversation is open here, the
+      // rows its turn there took read as stranded, and its lane would send them again.
+      const quiet = !entry.running && (!session || entry.open);
+      if (placed.ledgerRead)
+        adopting.push(
+          placed.ledgerRead.then(() => {
+            if (quiet && device.contact === contact && this.releaseAhead(placed)) ahead = true;
+          }),
+        );
       this.heard(placed, entry, earlier ? asked : undefined);
     }
     for (const placed of this.placed.values()) {
@@ -1110,11 +1118,28 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       for (const taskId of this.options.tasks.closedPresentOn(device.id))
         if (!device.roster.tasks.has(taskId)) this.copies.forget(taskId);
     await Promise.all(adopting);
-    if (device.contact === contact) this.release(device.id);
+    if (device.contact === contact) this.release(device.id, ahead);
   }
 
-  /** Lets each of the computer's caught-up tasks go on, and says its work caught up. */
-  private release(deviceId: string): void {
+  /**
+   * Lets a caught-up task's lane go on before the computer's other tasks are
+   * caught up (`release`), so its words never wait for their ledgers; answers
+   * whether it did.
+   */
+  private releaseAhead(placed: Placed): boolean {
+    if (placed.released || this.current(placed.task) !== placed) return false;
+    if (!this.ready(placed.deviceId, placed.task)) return false;
+    placed.released = true;
+    this.host?.caughtUp([placed.task], true);
+    return true;
+  }
+
+  /**
+   * Lets each of the computer's caught-up tasks go on, and says its work
+   * caught up. `ahead` says some went before (`releaseAhead`), for whom the
+   * look at every waiting start and move is still owed.
+   */
+  private release(deviceId: string, ahead = false): void {
     const ready: string[] = [];
     let behind = false;
     // A task absent from the roster is ready too: it has no events to replay.
@@ -1143,7 +1168,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       const move = record.shape?.computer_move;
       return move?.phase === "waiting" && (move.to === deviceId || move.from === deviceId);
     });
-    if (ready.length > 0 || moving) this.host?.caughtUp(ready);
+    if (ready.length > 0 || moving || ahead) this.host?.caughtUp(ready);
     this.options.reachMoved?.();
   }
 

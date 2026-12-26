@@ -1533,8 +1533,8 @@ export class CrewSupervisor {
     this.placedSessions.placedWorkHome();
   }
 
-  placedCaughtUp(taskIds: readonly string[]): void {
-    this.placedSessions.placedCaughtUp(taskIds);
+  placedCaughtUp(taskIds: readonly string[], ahead?: boolean): void {
+    this.placedSessions.placedCaughtUp(taskIds, ahead);
   }
 
   placedSettled(taskId: string): void {

@@ -492,49 +492,73 @@ describe("reopening after a work computer restarts, when the task's model left e
     expect(couldNotOpen()).toHaveLength(1);
   });
 
-  // INF-5438 round 7 findings 6 and 12: this Mac reattaches to the live
-  // conversation its computer holds on another model than its newest routing
-  // names, so no open is confirmed; when that computer restarts, nothing
-  // reopens on the model it held, and the next words open a conversation on
-  // the model a level holds.
   // The case above failed once the ledger's first read left the main thread: words
   // claimed for an open that waited for it hid from the next sweep
   // (docs/helper/kept-answers-off-the-main-thread.md, "Read on a thread").
-  it("leaves words for a quiet task unclaimed until its ledger is read after a home restart, then sends them once", async () => {
+  it("sends a quiet task's waiting words after a home restart once its own ledger is read, never before and never held by another task's", async () => {
     const at = await world();
-    const taskId = "t-ledger-unread";
-    model([{ text: "Started on it." }, { text: "Read the next part." }]);
-    await at.start(taskId);
-    await expect.poll(() => at.home().tasks.get(taskId)?.activity).toBe("idle");
-    const disk = gate();
+    const [task, other] = ["t-ledger-first", "t-ledger-later"];
+    model([
+      { text: "Started on it." },
+      { text: "Started on the other." },
+      { text: "Read the next part." },
+      { text: "Read the other part." },
+    ]);
+    for (const id of [task, other]) {
+      await at.start(id);
+      await expect.poll(() => at.home().tasks.get(id)?.activity).toBe("idle");
+    }
+    const disks = { [task]: gate(), [other]: gate() };
+    const asked = new Set<string>();
     const { outlines } = AppendLog.prototype;
     const reads = vi.spyOn(AppendLog.prototype, "outlines").mockImplementation(async function (
       this: AppendLog,
-      ...asked
+      ...how
     ) {
-      await disk.held;
-      return outlines.apply(this, asked);
+      const id = [task, other].find((each) => this.file.includes(each));
+      if (id) {
+        asked.add(id);
+        await disks[id]?.held;
+      }
+      return outlines.apply(this, how);
     });
     onTestFinished(() => {
-      disk.open();
+      for (const disk of Object.values(disks)) disk.open();
       reads.mockRestore();
     });
 
     await at.restartHome();
     const home = at.home();
-    await expect.poll(() => reads.mock.calls.length).toBeGreaterThan(0);
+    await expect.poll(() => asked.size).toBe(2);
     const requests = api.requests.length;
-    const words = () => home.inbox.allFor(taskId);
-    await home.supervisor.steer.steerCrewmate(taskId, "Read the next part.", "captain");
-    await home.supervisor.watch.sweepTaskLane(taskId, Date.now());
-    expect(words()).toMatchObject([{ deliveredAt: null, attempts: 0 }]);
+    const words = (id: string) => home.inbox.allFor(id);
+    const unclaimed = [{ deliveredAt: null, attempts: 0 }];
+    await home.supervisor.steer.steerCrewmate(task, "Read the next part.", "captain");
+    await home.supervisor.steer.steerCrewmate(other, "Read the other part.", "captain");
+    // Not awaited: a sweep that claimed the words would wait for their open, held here.
+    const sweep = home.supervisor.watch.sweepTaskLane(task, Date.now());
+    for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve));
+    expect(words(task)).toMatchObject(unclaimed);
     expect(api.requests).toHaveLength(requests);
 
-    disk.open();
-    await expect.poll(() => home.tasks.get(taskId)?.outcome).toBe("Read the next part.");
-    expect(api.requests).toHaveLength(requests + 1);
+    disks[task]?.open();
+    await sweep;
+    await expect
+      .poll(() => home.tasks.get(task)?.outcome, { timeout: 4_000 })
+      .toBe("Read the next part.");
+    expect(words(other)).toMatchObject(unclaimed);
+    disks[other]?.open();
+    await expect
+      .poll(() => home.tasks.get(other)?.outcome, { timeout: 4_000 })
+      .toBe("Read the other part.");
+    expect(api.requests).toHaveLength(requests + 2);
   });
 
+  // INF-5438 round 7 findings 6 and 12: this Mac reattaches to the live
+  // conversation its computer holds on another model than its newest routing
+  // names, so no open is confirmed; when that computer restarts, nothing
+  // reopens on the model it held, and the next words open a conversation on
+  // the model a level holds.
   it("reopens nothing on a model it adopted live once that computer restarts", async () => {
     const at = await codexThere();
     const taskId = "t-adopted";
