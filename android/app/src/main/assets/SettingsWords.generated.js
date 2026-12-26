@@ -29291,6 +29291,11 @@ ${events}` : prompt;
     bytes: number().nonnegative()
   });
   const KEPT_FILES_ORDER = "inf:computer:kept-files";
+  object({
+    tasks: array(keptFilesThereSchema),
+    removed: array(keptFilesThereSchema),
+    refused: string().max(4e3).optional()
+  });
   ({
     [KEPT_FILES_ORDER]: {
       request: tuple([
@@ -29298,11 +29303,7 @@ ${events}` : prompt;
           closedBy: number().nullable(),
           keptBy: number().optional()
         })
-      ]),
-      response: object({
-        tasks: array(keptFilesThereSchema),
-        removed: array(keptFilesThereSchema)
-      })
+      ])
     }
   });
   array(
