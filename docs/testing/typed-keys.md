@@ -6,8 +6,7 @@ A journey types with `adb shell input text`,
 which arrives as a physical keyboard's keys.
 Gboard, the emulator's keyboard, corrects such words by a setting of its own, `pref_key_pk_auto_correction`,
 which is on until it is set and which its on-screen Auto-correction switch does not govern.
-A correction can also land between two later keys and move their letters,
-so a journey's words could read back garbled, now and then and in any journey that types.
+So a journey's words could read back changed, now and then and in any journey that types.
 
 Before its first class, `scripts/android-journeys.ts` does two things on every emulator:
 
@@ -20,6 +19,9 @@ A run whose keyboard passes logs "The emulator's keyboard leaves typed keys as t
 Any other run stops there, before any journey, with a line that names the setting and says which happened:
 Gboard did not keep it, or kept it and rewrote the words.
 Either way the system image's Gboard may have renamed the setting.
+
+Gboard can also put a letter sent after Enter into the field before Enter's new line, whatever that setting says.
+So `KeyboardJourney`'s `typeKeys` sends the line after an Enter only once the field reads the new line.
 
 `TypedKeysCheck` can only fail on a keyboard that would correct, so three things about it stay:
 

@@ -18,9 +18,8 @@ import org.junit.runner.RunWith
  * `scripts/android-test-plan.ts`.
  *
  * Intent: `FoldJourney` typed "kept through the fold" and its message box read "k PT through the fold" (INF-14965).
- * `input text` arrives as a physical keyboard's keys, whose words Gboard corrects unless the runner's setting stops it,
- * and a correction that lands between two later keys moves their letters too. A system image whose Gboard names that
- * setting another way would correct them again.
+ * `input text` arrives as a physical keyboard's keys, whose words Gboard corrects unless the runner's setting stops it.
+ * A system image whose Gboard names that setting another way would correct them again.
  *
  * Fixture: a text field with the message box's input type, with no app screen and no test home. Gboard corrects only once
  * its language model has loaded, up to 5 seconds after its process starts, so the words wait until it has run that long,
@@ -44,12 +43,12 @@ class TypedKeysCheck : KeyboardJourney() {
             assertTrue("The keyboard never came up", CardNodes.waitUntil(WAIT_MS) { imeUp() })
             assertTrue("The keyboard never ran for $MODEL_LOAD_S seconds", CardNodes.waitUntil(WAIT_MS) { keyboardRanFor() >= MODEL_LOAD_S })
 
-            typeKeys(SENT)
             fun read(): String {
                 var words = ""
                 screen.onActivity { words = field.text.toString() }
                 return words
             }
+            typeKeys(SENT, ::read)
             CardNodes.waitUntil(WAIT_MS) { read().let { it.lines().size == TIMES && it.endsWith(WORDS.substringAfterLast(' ')) } }
             assertEquals("The keyboard rewrote the keys it was sent", SENT, read())
         }
