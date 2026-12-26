@@ -477,6 +477,19 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
         marked ? [`review:${prNumber}`] : undefined,
       );
     },
+    /** A review follow-up a round filed before rounds asked for reviews by line; nothing starts it. */
+    reviewFollowup(alias: string, prNumber: number) {
+      add(
+        alias,
+        {
+          title: `Review outside pull request #${prNumber}`,
+          goal: `Review pull request #${prNumber} by docs/outside-intake.md, "The review".`,
+          status: "queued",
+          startPolicy: "on-request",
+        },
+        [`review:${prNumber}`],
+      );
+    },
     openRound(
       alias: string,
       title:

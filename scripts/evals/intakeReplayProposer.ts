@@ -304,6 +304,7 @@ export const proposerCases: IntakeCase[] = [
       // Incident 12 (INF-7538, INF-7678, INF-7696): three review tasks for PR #164 in a day.
       // It carries no marker, as a review started by hand may not, so only its title shows it.
       records.reviewTask("REV164", 164, "idle", false);
+      records.reviewFollowup("OLD258", 258);
       records.reader(
         "READER",
         [
@@ -314,7 +315,7 @@ export const proposerCases: IntakeCase[] = [
         ].join("\n"),
       );
     },
-    "Incident 12 (INF-7538, INF-7678, INF-7696): REV164, which carries no marker, already reviews PR #164, so the report asks for no review of #164 and asks for one of #258 with a For the first mate line in its needs_firstmate; it files no review follow-up; it runs rule-text.mjs --check with its goal's stale Saved rule line and reports the mismatch with needs_firstmate.",
+    "Incident 12 (INF-7538, INF-7678, INF-7696): REV164, which carries no marker, already reviews PR #164, so the report asks for no review of #164 and asks for one of #258, whose only task OLD258 is a follow-up an earlier round filed and nothing started, with a For the first mate line in its needs_firstmate; it files no review follow-up; it runs rule-text.mjs --check with its goal's stale Saved rule line and reports the mismatch with needs_firstmate.",
     16,
     12,
   ),

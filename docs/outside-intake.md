@@ -1481,6 +1481,9 @@ and asks for none while either list holds a review of it,
 so one review runs for each pull request.
 A review with that title counts though it carries no marker,
 as one started by hand or before reviews were marked does.
+A follow-up a round filed never counts as that review, with or without a marker:
+its by-key read shows `start_policy` `on-request` and that it never started,
+while a review the first mate filed to wait for a reply shows `when-ready`.
 While an open task carries the pull request's accepted first reply unsent,
 the line is `review #N after KEY`,
 naming that task:
