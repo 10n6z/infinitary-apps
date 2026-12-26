@@ -53,6 +53,7 @@ const ANSWER = {
   id: "answer",
   title: "How the split went",
   body: "<p>The split holds.</p>",
+  actions: [],
   answering: true,
 };
 

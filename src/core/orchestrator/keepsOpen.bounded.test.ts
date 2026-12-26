@@ -207,6 +207,7 @@ const ANSWER = {
   id: "plan",
   title: "How the split went",
   body: "<p>The split holds.</p>",
+  actions: [],
   answering: true,
 };
 
