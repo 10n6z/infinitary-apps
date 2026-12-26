@@ -30,7 +30,7 @@ export default [
   {
     rule: "a reply under a crewmate's card is the crewmate's to answer",
     home: "core",
-    says: "What the captain types under a crewmate's card reaches that crewmate directly and is its to answer; you are not woken.",
+    says: "What the captain types under a crewmate's card reaches that crewmate directly, to answer itself; you are not woken.",
   },
   {
     rule: "a spawn with no repo_id lands in the default workspace",
