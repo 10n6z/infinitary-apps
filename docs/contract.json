@@ -175627,6 +175627,12 @@
                       "type": "string"
                     }
                   },
+                  "leftOut": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "display": {
                     "type": "string",
                     "enum": [
