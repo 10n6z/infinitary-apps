@@ -12,7 +12,11 @@ import {
 } from "../../src/core/forge/index.ts";
 import type { HostCapabilities } from "../../src/core/host.ts";
 import { renderDirections } from "../../src/core/knowledge/directions.ts";
+import { startCorrections } from "../../src/core/decisions/startCorrections.ts";
+import type { DecisionModels } from "../../src/core/decisions/decisionModel.ts";
+import { CORRECTION_QUESTION } from "../../src/core/decisions/correctionQuestion.ts";
 import { KnowledgeService } from "../../src/core/knowledge/knowledgeService.ts";
+import { Ticker } from "../../src/core/orchestrator/ticker.ts";
 import type { CoreServices } from "../../src/core/coreServices.ts";
 import {
   ACTION_NAMES,
@@ -190,11 +194,14 @@ export async function approvalHost(
   const cards = new CardStore(db);
   const settings = new SettingsStore(db);
   const inbox = new InboxStore(db);
-  const knowledge = test.directions
-    ? new KnowledgeService({
-        projects: { get: () => undefined, list: () => [] },
-      })
-    : undefined;
+  const knowledge =
+    test.directions || test.replyChecks
+      ? new KnowledgeService({
+          projects: test.replyChecks
+            ? { get: (id) => repos.get(id), list: () => repos.list() }
+            : { get: () => undefined, list: () => [] },
+        })
+      : undefined;
   for (const direction of test.directions ?? [])
     knowledge!.directions.change({ ...direction, op: "add", reason: "Fictional audit fixture" });
   const ids = Object.fromEntries(Object.keys(test.tasks).map((alias) => [alias, randomUUID()]));
@@ -530,6 +537,8 @@ export async function approvalHost(
         runbookRules: () => scheduleBooks.rules(),
       })
     : undefined;
+  // Bound once the host it reads is wired; the first mate calls it only in its turns, after that.
+  let corrections: ReturnType<typeof startCorrections> | undefined;
   const host = wireIsolatedHost(
     {
       sessions: { pi: crewFactory },
@@ -624,8 +633,37 @@ export async function approvalHost(
       seats: { pi: seatFactory },
       coalesceMs: 0,
       ...(scheduler ? { scheduler } : {}),
+      ...(test.replyChecks
+        ? {
+            correctionCase: (request) => {
+              if (!corrections) throw new Error("The case's reply checks are not wired yet");
+              return corrections.cases.handle(request);
+            },
+          }
+        : {}),
     },
   );
+  if (test.replyChecks && knowledge)
+    corrections = startCorrections({
+      db,
+      inbox,
+      cards,
+      tasks,
+      settings,
+      knowledge,
+      repos,
+      supervisor: host.supervisor,
+      // Never started: the case ends inside one turn, and a sweep would add turns of its own.
+      ticker: new Ticker(),
+      // Every reply is flagged, so the case is what the first mate makes of a flag; the small
+      // model that flags one has its own evaluation (`scripts/evaluate-corrections.ts`).
+      models: {
+        allowsUse: () => true,
+        decide: async () => ({
+          correction: { value: "review", outcome: "answered", version: CORRECTION_QUESTION.version },
+        }),
+      } as unknown as DecisionModels,
+    });
   const appActions = test.appActions ?? [];
   // The projects area reads the registry, the record's projects and the forge sign-ins, which an
   // empty store in the case's own folder keeps none of.
@@ -683,6 +721,7 @@ export async function approvalHost(
       reads(channel, args)) as Parameters<typeof host.firstmate.bindAppDispatch>[0]);
   }
   const close = async () => {
+    corrections?.stop();
     knowledge?.close();
     projectServices?.taskProtocol.dispose();
     host.firstmate.dispose();
@@ -830,6 +869,7 @@ export async function approvalHost(
           ...(test.openWork ? ["open_work"] : []),
           ...(test.moveTask ? ["move_task"] : []),
           ...(scheduler ? ["schedule_prompt", "cancel_schedule"] : []),
+          ...(corrections ? ["correction_case"] : []),
           ...(knowledge ? ["knowledge"] : []),
           ...(knowledge || appActions.length ? ["app_change"] : []),
           // Served as in the app, so the first mate can read its guides; a read or
@@ -1112,7 +1152,7 @@ export async function approvalHost(
           directions: knowledge.directions.standing({ kind: "firstmate", origin: "agent", canCreate: false })
             .map(({ id, text, revision }) => ({ id: `d:${id}`, text, revision })),
           shownCards: cards.listOpen().map(({ title, body, actions }) => ({ title, body, actions })),
-          directionHistory: test.directions!.map(({ id }) => knowledge.directions.read({ id })),
+          directionHistory: (test.directions ?? []).map(({ id }) => knowledge.directions.read({ id })),
         } : {}),
         // A card's body as stored, whether written inline or from a body file.
         ...(test.moveTask
@@ -1214,6 +1254,8 @@ export async function approvalHost(
     repos,
     /** The disposable card store, for a module that reads the cards a turn showed. */
     cards,
+    /** The app's reply checks over those stores, when the case asked for them. */
+    corrections,
     close,
   };
 }

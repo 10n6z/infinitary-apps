@@ -67110,6 +67110,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Kept for this project: ${text}`;
   }
+  function correctionOfferAlreadyHas(input2) {
+    const task = input2.task;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لدى فرد الطاقم في ${task} هذا الرد كاملًا بالفعل.`;
+      case "cs":
+        return `Člen posádky na úkolu ${task} už má celou tuto odpověď.`;
+      case "de":
+        return `Das Crewmitglied von ${task} hat diese ganze Antwort bereits.`;
+      case "es":
+        return `El tripulante de ${task} ya tiene esta respuesta completa.`;
+      case "fr":
+        return `L’équipier de ${task} a déjà toute cette réponse.`;
+      case "ja":
+        return `${task} の乗組員には、この返信の全文がすでに届いています。`;
+      case "ko":
+        return `${task}의 선원은 이미 이 답장 전체를 받았어요.`;
+      case "pl":
+        return `Członek załogi w zadaniu ${task} ma już całą tę odpowiedź.`;
+      case "pt-BR":
+        return `O tripulante de ${task} já tem esta resposta inteira.`;
+      case "ru":
+        return `У члена экипажа задачи ${task} уже есть весь этот ответ.`;
+      case "vi":
+        return `Thủy thủ của ${task} đã có toàn bộ câu trả lời này.`;
+      case "zh-Hans":
+        return `${task} 的船员已经收到这条回复的全文。`;
+      case "zh-Hant":
+        return `${task} 的船員已經收到這則回覆的全文。`;
+      case "en-XA":
+        return `[${task}'š çŕéŵɱáţé áļŕéáðý ĥáš ţĥîš ŵĥöļé ŕéþļý. ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${task}‮'s crewmate already has this whole reply.‬`;
+    }
+    return `${task}'s crewmate already has this whole reply.`;
+  }
   function correctionOfferDecline() {
     switch (currentLanguage()) {
       case "ar":
@@ -67144,6 +67180,186 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Just this time‬`;
     }
     return `Just this time`;
+  }
+  function correctionOfferFileRetires(input2) {
+    const task = input2.task;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تكتب ${task} هذه القاعدة أيضًا في مستندات المشروع نفسه. يسري التوجيه الآن، ويوقفه التطبيق عند دمج تلك المهمة.`;
+      case "cs":
+        return `Toto pravidlo zapisuje do vlastních dokumentů projektu také úkol ${task}. Zásada platí hned a aplikace ji vyřadí, jakmile bude tento úkol sloučen.`;
+      case "de":
+        return `${task} schreibt diese Regel auch in die eigenen Dokumente des Projekts. Die Vorgabe gilt ab sofort, und die App beendet sie, sobald diese Aufgabe zusammengeführt ist.`;
+      case "es":
+        return `${task} también está escribiendo esta regla en los documentos propios del proyecto. La directriz se aplica desde ahora, y la app la retira cuando esa tarea se fusione.`;
+      case "fr":
+        return `${task} écrit aussi cette règle dans les documents du projet lui-même. La consigne s’applique dès maintenant, et l’app la retire une fois cette tâche fusionnée.`;
+      case "ja":
+        return `${task} も、このルールをプロジェクト自体のドキュメントに書き込んでいます。方針はすぐに適用され、そのタスクがマージされるとアプリが終了します。`;
+      case "ko":
+        return `${task}도 이 규칙을 프로젝트의 문서에 쓰고 있어요. 지침은 지금부터 적용되고, 그 작업이 병합되면 앱이 종료해요.`;
+      case "pl":
+        return `Zadanie ${task} też zapisuje tę regułę we własnych dokumentach projektu. Wytyczna obowiązuje od teraz, a aplikacja wycofa ją po scaleniu tego zadania.`;
+      case "pt-BR":
+        return `${task} também está escrevendo esta regra nos documentos do próprio projeto. A diretriz vale a partir de agora, e o app a encerra quando essa tarefa for mesclada.`;
+      case "ru":
+        return `Задача ${task} тоже записывает это правило в собственные документы проекта. Указание действует сразу, а после слияния этой задачи приложение его снимет.`;
+      case "vi":
+        return `${task} cũng đang viết quy tắc này vào tài liệu riêng của dự án. Chỉ dẫn áp dụng ngay, và ứng dụng ngừng dùng nó khi tác vụ đó được gộp.`;
+      case "zh-Hans":
+        return `${task} 也在把这条规则写进项目自己的文档。这条指引现在就生效，那项任务合并后应用会将其停用。`;
+      case "zh-Hant":
+        return `${task} 也在把這條規則寫進專案自己的文件。這項指引現在就生效，那項任務合併後應用程式會將其停用。`;
+      case "en-XA":
+        return `[${task} îš áļšö ŵŕîţîñĝ ţĥîš ŕûļé îñţö ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Ţĥé ðîŕéçţîöñ áþþļîéš ñöŵ, áñð ţĥé áþþ ŕéţîŕéš îţ öñçé ţĥáţ ţášķ ɱéŕĝéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${task}‮ is also writing this rule into the project's own documents. The direction applies now, and the app retires it once that task merges.‬`;
+    }
+    return `${task} is also writing this rule into the project's own documents. The direction applies now, and the app retires it once that task merges.`;
+  }
+  function correctionOfferFileStays(input2) {
+    const task = input2.task;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تكتب ${task} هذه القاعدة أيضًا في مستندات المشروع نفسه. ويبقى هذا التوجيه بعد دمجها.`;
+      case "cs":
+        return `Toto pravidlo zapisuje do vlastních dokumentů projektu také úkol ${task}. Tato zásada zůstane i po jeho sloučení.`;
+      case "de":
+        return `${task} schreibt diese Regel auch in die eigenen Dokumente des Projekts. Diese Vorgabe bleibt, nachdem das zusammengeführt ist.`;
+      case "es":
+        return `${task} también está escribiendo esta regla en los documentos propios del proyecto. Esta directriz se mantiene después de que eso se fusione.`;
+      case "fr":
+        return `${task} écrit aussi cette règle dans les documents du projet lui-même. Cette consigne reste après cette fusion.`;
+      case "ja":
+        return `${task} も、このルールをプロジェクト自体のドキュメントに書き込んでいます。それがマージされた後も、この方針は残ります。`;
+      case "ko":
+        return `${task}도 이 규칙을 프로젝트의 문서에 쓰고 있어요. 그것이 병합된 뒤에도 이 지침은 남아요.`;
+      case "pl":
+        return `Zadanie ${task} też zapisuje tę regułę we własnych dokumentach projektu. Ta wytyczna pozostanie po jego scaleniu.`;
+      case "pt-BR":
+        return `${task} também está escrevendo esta regra nos documentos do próprio projeto. Esta diretriz continua depois que isso for mesclado.`;
+      case "ru":
+        return `Задача ${task} тоже записывает это правило в собственные документы проекта. Это указание останется и после её слияния.`;
+      case "vi":
+        return `${task} cũng đang viết quy tắc này vào tài liệu riêng của dự án. Chỉ dẫn này vẫn còn sau khi tác vụ đó được gộp.`;
+      case "zh-Hans":
+        return `${task} 也在把这条规则写进项目自己的文档。那项任务合并后，这条指引仍会保留。`;
+      case "zh-Hant":
+        return `${task} 也在把這條規則寫進專案自己的文件。那項任務合併後，這項指引仍會保留。`;
+      case "en-XA":
+        return `[${task} îš áļšö ŵŕîţîñĝ ţĥîš ŕûļé îñţö ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Ţĥîš ðîŕéçţîöñ šţáýš áƒţéŕ ţĥáţ ɱéŕĝéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${task}‮ is also writing this rule into the project's own documents. This direction stays after that merges.‬`;
+    }
+    return `${task} is also writing this rule into the project's own documents. This direction stays after that merges.`;
+  }
+  function correctionOfferFollowEverywhere(input2) {
+    const keep = input2.keep;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${keep}: يتبعها نائب القبطان وكل فرد من الطاقم في كل مشروع.`;
+      case "cs":
+        return `${keep}: řídí se jí váš první důstojník a každý člen posádky ve všech projektech.`;
+      case "de":
+        return `${keep}: Dein erster Offizier und jedes Crewmitglied in jedem Projekt befolgen sie.`;
+      case "es":
+        return `${keep}: la siguen tu primer oficial y cada tripulante en todos los proyectos.`;
+      case "fr":
+        return `${keep} : votre second et chaque équipier dans chaque projet la suivent.`;
+      case "ja":
+        return `${keep}：一等航海士と、すべてのプロジェクトのすべての乗組員が従います。`;
+      case "ko":
+        return `${keep}: 일등항해사와 모든 프로젝트의 모든 선원이 따라요.`;
+      case "pl":
+        return `${keep}: stosują się do niej twój pierwszy oficer i każdy członek załogi w każdym projekcie.`;
+      case "pt-BR":
+        return `${keep}: seu imediato e todo tripulante em cada projeto a seguem.`;
+      case "ru":
+        return `«${keep}»: ему следуют ваш старпом и каждый член экипажа во всех проектах.`;
+      case "vi":
+        return `${keep}: thuyền phó và mọi thủy thủ trong mọi dự án làm theo nó.`;
+      case "zh-Hans":
+        return `${keep}：你的大副和每个项目中的每个船员都会遵循它。`;
+      case "zh-Hant":
+        return `${keep}：你的大副和每個專案中的每位船員都會遵循它。`;
+      case "en-XA":
+        return `[${keep}: ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé îñ éṽéŕý þŕöĵéçţ ƒöļļöŵ îţ. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${keep}‮: your first mate and every crewmate in every project follow it.‬`;
+    }
+    return `${keep}: your first mate and every crewmate in every project follow it.`;
+  }
+  function correctionOfferFollowFirstMate(input2) {
+    const keep = input2.keep;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${keep}: لا يتبعها إلا نائب القبطان.`;
+      case "cs":
+        return `${keep}: řídí se jí jen váš první důstojník.`;
+      case "de":
+        return `${keep}: Nur dein erster Offizier befolgt sie.`;
+      case "es":
+        return `${keep}: solo la sigue tu primer oficial.`;
+      case "fr":
+        return `${keep} : seul votre second la suit.`;
+      case "ja":
+        return `${keep}：一等航海士だけが従います。`;
+      case "ko":
+        return `${keep}: 일등항해사만 따라요.`;
+      case "pl":
+        return `${keep}: stosuje się do niej tylko twój pierwszy oficer.`;
+      case "pt-BR":
+        return `${keep}: só o seu imediato a segue.`;
+      case "ru":
+        return `«${keep}»: ему следует только ваш старпом.`;
+      case "vi":
+        return `${keep}: chỉ thuyền phó làm theo nó.`;
+      case "zh-Hans":
+        return `${keep}：只有你的大副会遵循它。`;
+      case "zh-Hant":
+        return `${keep}：只有你的大副會遵循它。`;
+      case "en-XA":
+        return `[${keep}: öñļý ýöûŕ ƒîŕšţ ɱáţé ƒöļļöŵš îţ. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${keep}‮: only your first mate follows it.‬`;
+    }
+    return `${keep}: only your first mate follows it.`;
+  }
+  function correctionOfferFollowProject(input2) {
+    const keep = input2.keep;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${keep}: يتبعها نائب القبطان وكل فرد من الطاقم في مهامه.`;
+      case "cs":
+        return `${keep}: řídí se jí váš první důstojník a každý člen posádky na úkolech tohoto projektu.`;
+      case "de":
+        return `${keep}: Dein erster Offizier und jedes Crewmitglied bei den Aufgaben dieses Projekts befolgen sie.`;
+      case "es":
+        return `${keep}: la siguen tu primer oficial y cada tripulante en sus tareas.`;
+      case "fr":
+        return `${keep} : votre second et chaque équipier sur ses tâches la suivent.`;
+      case "ja":
+        return `${keep}：一等航海士と、そのプロジェクトのタスクを担当するすべての乗組員が従います。`;
+      case "ko":
+        return `${keep}: 일등항해사와 그 프로젝트의 작업을 맡은 모든 선원이 따라요.`;
+      case "pl":
+        return `${keep}: stosują się do niej twój pierwszy oficer i każdy członek załogi w zadaniach tego projektu.`;
+      case "pt-BR":
+        return `${keep}: seu imediato e todo tripulante nas tarefas dele a seguem.`;
+      case "ru":
+        return `«${keep}»: ему следуют ваш старпом и каждый член экипажа в задачах этого проекта.`;
+      case "vi":
+        return `${keep}: thuyền phó và mọi thủy thủ làm tác vụ của dự án đó làm theo nó.`;
+      case "zh-Hans":
+        return `${keep}：你的大副和该项目任务上的每个船员都会遵循它。`;
+      case "zh-Hant":
+        return `${keep}：你的大副和該專案任務上的每位船員都會遵循它。`;
+      case "en-XA":
+        return `[${keep}: ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé öñ îţš ţášķš ƒöļļöŵ îţ. ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${keep}‮: your first mate and every crewmate on its tasks follow it.‬`;
+    }
+    return `${keep}: your first mate and every crewmate on its tasks follow it.`;
   }
   function correctionOfferFromConversation() {
     switch (currentLanguage()) {
@@ -67357,6 +67573,183 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Keep new wording`;
   }
+  function correctionOfferPlace() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات المشروع نفسه. يتبعها نائب القبطان وكل فرد من الطاقم في مهام هذا المشروع.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů projektu. Řídí se jí váš první důstojník a každý člen posádky na úkolech tohoto projektu.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten des Projekts. Dein erster Offizier und jedes Crewmitglied bei den Aufgaben dieses Projekts befolgen sie.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios del proyecto. La siguen tu primer oficial y cada tripulante en las tareas de este proyecto.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents du projet lui-même. Votre second et chaque équipier sur les tâches de ce projet la suivent.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、プロジェクト自体のドキュメントには書き込みません。一等航海士と、このプロジェクトのタスクを担当するすべての乗組員が従います。`;
+      case "ko":
+        return `앱은 이것을 프로젝트의 문서가 아니라 지침으로 보관해요. 일등항해사와 이 프로젝트의 작업을 맡은 모든 선원이 따라요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach projektu. Stosują się do niej twój pierwszy oficer i każdy członek załogi w zadaniach tego projektu.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos do próprio projeto. Seu imediato e todo tripulante nas tarefas deste projeto a seguem.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах проекта. Ему следуют ваш старпом и каждый член экипажа в задачах этого проекта.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án. Thuyền phó và mọi thủy thủ làm tác vụ của dự án này làm theo nó.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进项目自己的文档。你的大副和这个项目任务上的每个船员都会遵循它。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進專案自己的文件。你的大副和這個專案任務上的每位船員都會遵循它。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé öñ ţĥîš þŕöĵéçţ'š ţášķš ƒöļļöŵ îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in the project's own documents. Your first mate and every crewmate on this project's tasks follow it.‬`;
+    }
+    return `The app keeps it as a standing direction, not in the project's own documents. Your first mate and every crewmate on this project's tasks follow it.`;
+  }
+  function correctionOfferPlaceBoth(input2) {
+    const everywhere = input2.everywhere;
+    const keep = input2.keep;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات المشروع نفسه. ${keep}: يتبعها نائب القبطان وكل فرد من الطاقم في مهامه. ${everywhere}: يتبعها أيضًا كل فرد من الطاقم في كل مشروع.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů projektu. ${keep}: řídí se jí váš první důstojník a každý člen posádky na úkolech tohoto projektu. ${everywhere}: řídí se jí i každý člen posádky ve všech projektech.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten des Projekts. ${keep}: Dein erster Offizier und jedes Crewmitglied bei den Aufgaben dieses Projekts befolgen sie. ${everywhere}: Auch jedes Crewmitglied in jedem Projekt befolgt sie.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios del proyecto. ${keep}: la siguen tu primer oficial y cada tripulante en sus tareas. ${everywhere}: también la sigue cada tripulante en todos los proyectos.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents du projet lui-même. ${keep} : votre second et chaque équipier sur ses tâches la suivent. ${everywhere} : chaque équipier dans chaque projet la suit aussi.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、プロジェクト自体のドキュメントには書き込みません。${keep}：一等航海士と、そのプロジェクトのタスクを担当するすべての乗組員が従います。${everywhere}：すべてのプロジェクトのすべての乗組員も従います。`;
+      case "ko":
+        return `앱은 이것을 프로젝트의 문서가 아니라 지침으로 보관해요. ${keep}: 일등항해사와 그 프로젝트의 작업을 맡은 모든 선원이 따라요. ${everywhere}: 모든 프로젝트의 모든 선원도 따라요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach projektu. ${keep}: stosują się do niej twój pierwszy oficer i każdy członek załogi w zadaniach tego projektu. ${everywhere}: stosuje się do niej także każdy członek załogi w każdym projekcie.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos do próprio projeto. ${keep}: seu imediato e todo tripulante nas tarefas dele a seguem. ${everywhere}: todo tripulante em cada projeto também a segue.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах проекта. «${keep}»: ему следуют ваш старпом и каждый член экипажа в задачах этого проекта. «${everywhere}»: ему следует и каждый член экипажа во всех проектах.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án. ${keep}: thuyền phó và mọi thủy thủ làm tác vụ của dự án đó làm theo nó. ${everywhere}: mọi thủy thủ trong mọi dự án cũng làm theo.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进项目自己的文档。${keep}：你的大副和该项目任务上的每个船员都会遵循它。${everywhere}：每个项目中的每个船员也会遵循它。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進專案自己的文件。${keep}：你的大副和該專案任務上的每位船員都會遵循它。${everywhere}：每個專案中的每位船員也會遵循它。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš. ${keep}: ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé öñ îţš ţášķš ƒöļļöŵ îţ. ${everywhere}: éṽéŕý çŕéŵɱáţé îñ éṽéŕý þŕöĵéçţ ðöéš ţöö. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in the project's own documents. ‬${keep}‮: your first mate and every crewmate on its tasks follow it. ‬${everywhere}‮: every crewmate in every project does too.‬`;
+    }
+    return `The app keeps it as a standing direction, not in the project's own documents. ${keep}: your first mate and every crewmate on its tasks follow it. ${everywhere}: every crewmate in every project does too.`;
+  }
+  function correctionOfferPlaceEach() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات أي مشروع.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů žádného projektu.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten eines Projekts.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios de ningún proyecto.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents d’un projet.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、どのプロジェクトのドキュメントにも書き込みません。`;
+      case "ko":
+        return `앱은 이것을 어떤 프로젝트의 문서도 아닌 지침으로 보관해요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach żadnego projektu.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos de nenhum projeto.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах какого-либо проекта.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án nào.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进任何项目自己的文档。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進任何專案自己的文件。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ áñý þŕöĵéçţ'š öŵñ ðöçûɱéñţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in any project's own documents.‬`;
+    }
+    return `The app keeps it as a standing direction, not in any project's own documents.`;
+  }
+  function correctionOfferPlaceEverywhere() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات أي مشروع. يتبعها نائب القبطان وكل فرد من الطاقم في كل مشروع.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů žádného projektu. Řídí se jí váš první důstojník a každý člen posádky ve všech projektech.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten eines Projekts. Dein erster Offizier und jedes Crewmitglied in jedem Projekt befolgen sie.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios de ningún proyecto. La siguen tu primer oficial y cada tripulante en todos los proyectos.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents d’un projet. Votre second et chaque équipier dans chaque projet la suivent.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、どのプロジェクトのドキュメントにも書き込みません。一等航海士と、すべてのプロジェクトのすべての乗組員が従います。`;
+      case "ko":
+        return `앱은 이것을 어떤 프로젝트의 문서도 아닌 지침으로 보관해요. 일등항해사와 모든 프로젝트의 모든 선원이 따라요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach żadnego projektu. Stosują się do niej twój pierwszy oficer i każdy członek załogi w każdym projekcie.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos de nenhum projeto. Seu imediato e todo tripulante em cada projeto a seguem.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах какого-либо проекта. Ему следуют ваш старпом и каждый член экипажа во всех проектах.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án nào. Thuyền phó và mọi thủy thủ trong mọi dự án làm theo nó.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进任何项目自己的文档。你的大副和每个项目中的每个船员都会遵循它。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進任何專案自己的文件。你的大副和每個專案中的每位船員都會遵循它。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ áñý þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé îñ éṽéŕý þŕöĵéçţ ƒöļļöŵ îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in any project's own documents. Your first mate and every crewmate in every project follow it.‬`;
+    }
+    return `The app keeps it as a standing direction, not in any project's own documents. Your first mate and every crewmate in every project follow it.`;
+  }
+  function correctionOfferPlaceFirstMate() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات أي مشروع. لا يتبعها إلا نائب القبطان.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů žádného projektu. Řídí se jí jen váš první důstojník.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten eines Projekts. Nur dein erster Offizier befolgt sie.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios de ningún proyecto. Solo la sigue tu primer oficial.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents d’un projet. Seul votre second la suit.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、どのプロジェクトのドキュメントにも書き込みません。一等航海士だけが従います。`;
+      case "ko":
+        return `앱은 이것을 어떤 프로젝트의 문서도 아닌 지침으로 보관해요. 일등항해사만 따라요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach żadnego projektu. Stosuje się do niej tylko twój pierwszy oficer.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos de nenhum projeto. Só o seu imediato a segue.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах какого-либо проекта. Ему следует только ваш старпом.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án nào. Chỉ thuyền phó làm theo nó.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进任何项目自己的文档。只有你的大副会遵循它。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進任何專案自己的文件。只有你的大副會遵循它。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ áñý þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Öñļý ýöûŕ ƒîŕšţ ɱáţé ƒöļļöŵš îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in any project's own documents. Only your first mate follows it.‬`;
+    }
+    return `The app keeps it as a standing direction, not in any project's own documents. Only your first mate follows it.`;
+  }
   function correctionOfferQuestion(input2) {
     const project = input2.project;
     switch (currentLanguage()) {
@@ -67497,6 +67890,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Reply to change the wording before keeping it.‬`;
     }
     return `Reply to change the wording before keeping it.`;
+  }
+  function correctionOfferRewordOrFile() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ردّ لتغيير الصياغة، أو لوضعها في مستندات المشروع نفسه بدلًا من ذلك.`;
+      case "cs":
+        return `Odpovězte, chcete-li změnit znění nebo ho místo toho zapsat do vlastních dokumentů projektu.`;
+      case "de":
+        return `Antworte, um die Formulierung zu ändern oder sie stattdessen in die eigenen Dokumente des Projekts aufzunehmen.`;
+      case "es":
+        return `Responde para cambiar la redacción o para ponerla en los documentos propios del proyecto.`;
+      case "fr":
+        return `Répondez pour changer la formulation, ou pour la mettre plutôt dans les documents du projet lui-même.`;
+      case "ja":
+        return `文言を変えるには、または代わりにプロジェクト自体のドキュメントに書き込むには、返信してください。`;
+      case "ko":
+        return `문구를 바꾸거나 대신 프로젝트의 문서에 넣으려면 답장하세요.`;
+      case "pl":
+        return `Odpowiedz, aby zmienić brzmienie albo umieścić je zamiast tego we własnych dokumentach projektu.`;
+      case "pt-BR":
+        return `Responda para mudar a redação ou para colocá-la nos documentos do próprio projeto.`;
+      case "ru":
+        return `Ответьте, чтобы изменить формулировку или вместо этого внести её в собственные документы проекта.`;
+      case "vi":
+        return `Trả lời để đổi cách viết, hoặc để đưa nó vào tài liệu riêng của dự án thay vào đó.`;
+      case "zh-Hans":
+        return `如需修改措辞，或改为写进项目自己的文档，请回复。`;
+      case "zh-Hant":
+        return `如需修改措辭，或改為寫進專案自己的文件，請回覆。`;
+      case "en-XA":
+        return `[Ŕéþļý ţö çĥáñĝé ţĥé ŵöŕðîñĝ, öŕ ţö þûţ îţ îñ ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš îñšţéáð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Reply to change the wording, or to put it in the project's own documents instead.‬`;
+    }
+    return `Reply to change the wording, or to put it in the project's own documents instead.`;
   }
   function correctionOfferTitle() {
     switch (currentLanguage()) {
@@ -352602,17 +353030,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     correctionKeptEverywhere,
     correctionKeptFirstMate,
     correctionKeptHere,
+    correctionOfferAlreadyHas,
     correctionOfferDecline,
+    correctionOfferFileRetires,
+    correctionOfferFileStays,
+    correctionOfferFollowEverywhere,
+    correctionOfferFollowFirstMate,
+    correctionOfferFollowProject,
     correctionOfferFromConversation,
     correctionOfferFromTask,
     correctionOfferKeepEverywhere,
     correctionOfferKeepFirstMate,
     correctionOfferKeepFor,
     correctionOfferKeepWording,
+    correctionOfferPlace,
+    correctionOfferPlaceBoth,
+    correctionOfferPlaceEach,
+    correctionOfferPlaceEverywhere,
+    correctionOfferPlaceFirstMate,
     correctionOfferQuestion,
     correctionOfferQuestionEverywhere,
     correctionOfferQuestionFirstMate,
     correctionOfferReword,
+    correctionOfferRewordOrFile,
     correctionOfferTitle,
     correctionOfferUntilDone,
     correctionOfferUntilMerges,
@@ -361546,17 +361986,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "correctionKeptEverywhere": ["text"],
     "correctionKeptFirstMate": ["text"],
     "correctionKeptHere": ["text"],
+    "correctionOfferAlreadyHas": ["task"],
     "correctionOfferDecline": [],
+    "correctionOfferFileRetires": ["task"],
+    "correctionOfferFileStays": ["task"],
+    "correctionOfferFollowEverywhere": ["keep"],
+    "correctionOfferFollowFirstMate": ["keep"],
+    "correctionOfferFollowProject": ["keep"],
     "correctionOfferFromConversation": [],
     "correctionOfferFromTask": ["task"],
     "correctionOfferKeepEverywhere": [],
     "correctionOfferKeepFirstMate": [],
     "correctionOfferKeepFor": ["project"],
     "correctionOfferKeepWording": [],
+    "correctionOfferPlace": [],
+    "correctionOfferPlaceBoth": ["everywhere", "keep"],
+    "correctionOfferPlaceEach": [],
+    "correctionOfferPlaceEverywhere": [],
+    "correctionOfferPlaceFirstMate": [],
     "correctionOfferQuestion": ["project"],
     "correctionOfferQuestionEverywhere": [],
     "correctionOfferQuestionFirstMate": [],
     "correctionOfferReword": [],
+    "correctionOfferRewordOrFile": [],
     "correctionOfferTitle": [],
     "correctionOfferUntilDone": ["task", "title"],
     "correctionOfferUntilMerges": ["task"],
