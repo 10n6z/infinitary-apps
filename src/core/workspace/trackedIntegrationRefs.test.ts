@@ -5,7 +5,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { service } from "../../../tests/helpers/workspaceServices";
 import { git, inheritWorktreeRemotes, taskRemoteName } from "./git";
 
-// Integration budget (docs/test-cohorts.md): real git, as workspaceService.test.ts.
+// Integration budget (docs/test-cohorts/remote-default-branches.md): real git.
 vi.setConfig({ testTimeout: 15_000 });
 
 vi.mock("../utilityQos", async (importOriginal) =>
