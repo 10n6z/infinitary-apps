@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
 import { findFolderHolders } from "../src/core/placed/folderHolders";
 import { stopWithWorker, workerWatcher } from "./e2e/workerApps";
@@ -109,6 +109,23 @@ function endedRoot(shared: string): string {
   const root = join(shared, "infinitary-runs", `unit-${exited.pid}-KILLED`);
   mkdirSync(root, { recursive: true });
   return root;
+}
+
+/**
+ * An ended run's root as one was found: a test had made a folder in it
+ * read-only and ended before opening it again. The link to `outside` is in
+ * that folder, since a removal that fails there still takes one beside it.
+ */
+function leaveShutFolder(shared: string, outside: string): void {
+  const project = join(endedRoot(shared), "infinitary-land-refused-Z2Jv05");
+  const shut = join(project, ".git", "infinitary-merge-411ecb3a", "ignored");
+  mkdirSync(join(shut, "folder-to-file"), { recursive: true });
+  writeFileSync(join(shut, "keys.env"), "");
+  symlinkSync(outside, join(shut, "outside"));
+  chmodSync(shut, 0o555);
+  onTestFinished(() => {
+    if (existsSync(shut)) chmodSync(shut, 0o755);
+  });
 }
 
 /** A program working in `folder`; one given `also` to run keeps its channel to this test. */
@@ -473,30 +490,33 @@ describe("the run's private temp root", () => {
 });
 
 describe("a folder a run cannot simply remove", () => {
-  // Each stopped every later run on the computer at its start (INF-18343, INF-19215): a test
-  // made a folder read-only and ended before opening it again. These are the paths one left.
-  it("is opened and cleared by two runs started together, and nothing a link in it names changes", async () => {
+  // INF-18343, INF-19215: such a folder stopped every later run on the computer at its start.
+  it("is opened and cleared by the next run, and nothing a link in it names changes", () => {
     const shared = scratchDir("infinitary-shut-folder-");
     const outside = scratchDir("infinitary-shut-outside-");
     chmodSync(outside, 0o755);
-    const project = join(endedRoot(shared), "infinitary-land-refused-Z2Jv05");
-    const shut = join(project, ".git", "infinitary-merge-411ecb3a", "ignored");
-    mkdirSync(join(shut, "folder-to-file"), { recursive: true });
-    writeFileSync(join(shut, "keys.env"), "");
-    symlinkSync(outside, join(shut, "outside"));
-    chmodSync(shut, 0o555);
-    try {
-      const runs = await Promise.all([startFixture(shared), startFixture(shared)]);
+    leaveShutFolder(shared, outside);
 
-      for (const run of runs) {
-        expect(run.output).toContain("1 passed");
-        expect(run.status, run.output).toBe(0);
-      }
-      expect(readdirSync(shared)).toEqual([]);
-      expect(statSync(outside).mode & 0o777).toBe(0o755);
-    } finally {
-      if (existsSync(shut)) chmodSync(shut, 0o755);
+    const run = runFixture(shared);
+
+    expect(run.output).toContain("1 passed");
+    expect(run.status, run.output).toBe(0);
+    expect(readdirSync(shared)).toEqual([]);
+    expect(statSync(outside).mode & 0o777).toBe(0o755);
+  }, 120_000);
+
+  // INF-18365: several runs started together clear the same one.
+  it("is cleared by two runs started together", async () => {
+    const shared = scratchDir("infinitary-shut-together-");
+    leaveShutFolder(shared, scratchDir("infinitary-shut-outside-"));
+
+    const runs = await Promise.all([startFixture(shared), startFixture(shared)]);
+
+    for (const run of runs) {
+      expect(run.output).toContain("1 passed");
+      expect(run.status, run.output).toBe(0);
     }
+    expect(readdirSync(shared)).toEqual([]);
   }, 120_000);
 
   // INF-18343: the run whose test left the folder stopped at it too, before naming the leftover.
