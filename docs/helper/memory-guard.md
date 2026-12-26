@@ -22,15 +22,17 @@ which stays down until someone opens it again (#759).
 - **What it costs.**
   A crew program that keeps its pressure between the two limits for 20 seconds is stopped, where before it was slowed.
   Measured with one program on an 8 GB computer, that band was narrow:
-  from 6200 to 6400 MiB it finished in 9 of 9 runs under the 20% limit,
-  its pressure mostly under 20% with one short peak at 30%,
+  from 6200 to 6400 MiB it finished in 8 of 8 runs under the 20% limit,
+  its pressure under 20% but for two short peaks, at 21% and 30%,
   and from 6500 MiB up its pressure passed 50% and the session's own limit stopped it too.
 - **Where it changes nothing.**
   Where nothing around the session is watched the crew slice stays unwatched, so the app never brings a stop to a computer that had none.
   Before systemd 250 (Ubuntu 22.04 has 249) a person's own systemd never tells systemd-oomd about its groups, so there systemd-oomd still picks from the whole session.
   Memory pressure that the app or another program causes is still judged by the session's own limit, and can still stop the app.
 - **The next start says why the app was stopped.**
-  The person's journal keeps a line when systemd-oomd stops a group, and one when systemd ends a group because the kernel stopped a program in it for memory (`UNIT_RESULT=oom-kill`).
+  The person's journal keeps a line when systemd-oomd stops a group, and two when the kernel stops a program in a group at a memory limit:
+  one for the kernel's kill, and one when systemd has then ended the group (`UNIT_RESULT=oom-kill`).
+  Between those two the app can quit in order, so the kill's time says whether it came during the run.
   Those lines name the group and not the app,
   and a window is in two:
   Chromium moves the main process to `app-<name>-<pid>.scope` and leaves its helpers in the group that launched it,

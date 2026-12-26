@@ -27,9 +27,13 @@ export type MemoryStop = {
 /** systemd's message id for "Failed with result", whose `UNIT_RESULT` names the result. */
 const UNIT_FAILED_MESSAGE = "d9b373ed55a64feb8242e02dbe79a49c";
 
+/** systemd's message id for "A process of this unit has been killed by the OOM killer". */
+const KERNEL_KILL_MESSAGE = "fe6faa94e7774663a0da52717891d8ef";
+
 /** What `journalctl --output=json` lines say stopped `run`, or undefined when memory did not. */
 export function memoryStopIn(journal: string, run: NotedRun): MemoryStop | undefined {
   let found: MemoryStop | undefined;
+  const killedAt = new Map<string, number>();
   for (const line of journal.split("\n")) {
     if (!line.trim()) continue;
     let entry: Record<string, unknown>;
@@ -43,11 +47,17 @@ export function memoryStopIn(journal: string, run: NotedRun): MemoryStop | undef
     const unit = entry.USER_UNIT;
     if (typeof unit !== "string" || !run.units.includes(unit)) continue;
     // A terminal tab that started the app can be stopped long after the app quit.
-    if (!(at >= run.startedAt && at <= (run.endedAt ?? Infinity))) continue;
+    const during = at >= run.startedAt && at <= (run.endedAt ?? Infinity);
     // systemd also gives a scope systemd-oomd stopped the result oom-kill, a line later.
-    if (entry.MESSAGE_ID === OOMD_KILL_MESSAGE) return { by: "pressure", at };
-    if (entry.MESSAGE_ID === UNIT_FAILED_MESSAGE && entry.UNIT_RESULT === "oom-kill")
-      found ??= { by: "limit", at };
+    if (during && entry.MESSAGE_ID === OOMD_KILL_MESSAGE) return { by: "pressure", at };
+    if (during && entry.MESSAGE_ID === KERNEL_KILL_MESSAGE && !killedAt.has(unit))
+      killedAt.set(unit, at);
+    if (entry.MESSAGE_ID === UNIT_FAILED_MESSAGE && entry.UNIT_RESULT === "oom-kill") {
+      // After the kernel's kill systemd asks the rest of the group to stop, so the app can quit in
+      // order before the group fails: the kill's own time says whether it came during the run.
+      const stoppedAt = killedAt.get(unit) ?? (during ? at : undefined);
+      if (stoppedAt !== undefined) found ??= { by: "limit", at: stoppedAt };
+    }
   }
   return found;
 }
@@ -64,6 +74,7 @@ export function readMemoryStop(run: NotedRun): Promise<MemoryStop | undefined> {
         "--output=json",
         `--since=@${Math.floor(run.startedAt / 1000)}`,
         `MESSAGE_ID=${OOMD_KILL_MESSAGE}`,
+        `MESSAGE_ID=${KERNEL_KILL_MESSAGE}`,
         `MESSAGE_ID=${UNIT_FAILED_MESSAGE}`,
       ],
       { env: hostEnv(), timeout: 10_000, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },

@@ -177,8 +177,11 @@ export function statusText(status: RunStatus & { memoryStop?: StatusMemoryStop |
         : STATUS_WORDS.unknown,
   ];
   const memory = status.memoryStop;
-  // A stop on record from another run than the one memory ended came before it.
-  const lastStop = memory && status.lastStop?.pid !== memory.pid ? null : status.lastStop;
+  // A stop on record from another run than the one memory ended came before it, and an unrecorded
+  // stop of that same run is the one memory explains.
+  const replaced =
+    memory && (status.lastStop?.pid !== memory.pid || status.lastStop.reason === "unrecorded");
+  const lastStop = replaced ? null : status.lastStop;
   if (lastStop || memory)
     lines.push(
       STATUS_WORDS.lastStop,

@@ -38,6 +38,30 @@ describe("why Linux stopped the app", () => {
     expect(memoryStopIn(otherFailure, run)).toBeUndefined();
   });
 
+  // The comment on #759: under a memory limit the kernel kills one program in the app's group, systemd
+  // asks the rest to stop, and the app quits in order before systemd writes that the group failed. Lines
+  // and quit are from a run on Ubuntu 24.04 under a 5 GiB limit.
+  it("names a memory limit's stop when the app still quit in order", () => {
+    const unit = "app-infinitary-48695.scope";
+    const killed = `{"__REALTIME_TIMESTAMP":"1798280186766950","USER_UNIT":"${unit}","MESSAGE_ID":"fe6faa94e7774663a0da52717891d8ef","MESSAGE":"${unit}: A process of this unit has been killed by the OOM killer."}`;
+    const failed = `{"__REALTIME_TIMESTAMP":"1798280187319609","USER_UNIT":"${unit}","UNIT_RESULT":"oom-kill","MESSAGE_ID":"d9b373ed55a64feb8242e02dbe79a49c","MESSAGE":"${unit}: Failed with result 'oom-kill'."}`;
+    const quit: NotedRun = {
+      pid: 48695,
+      startedAt: Date.parse("2026-12-26T10:16:05.533Z"),
+      endedAt: Date.parse("2026-12-26T10:16:26.990Z"),
+      units: [unit],
+    };
+    expect(memoryStopIn(`${killed}\n${failed}`, quit)).toEqual({
+      by: "limit",
+      at: Date.parse("2026-12-26T10:16:26.766Z"),
+    });
+    // A group that outlived the kill did not take the app with it, and one stopped after the app quit did not either.
+    expect(memoryStopIn(killed, quit)).toBeUndefined();
+    expect(
+      memoryStopIn(`${killed}\n${failed}`, { ...quit, endedAt: 1_798_280_186_000 }),
+    ).toBeUndefined();
+  });
+
   it("does not blame memory for a run that began later or had already quit", () => {
     expect(memoryStopIn(OOMD_APP, { ...run, startedAt: STOPPED_AT + 1 })).toBeUndefined();
     expect(memoryStopIn(OOMD_APP, { ...run, endedAt: STOPPED_AT - 1 })).toBeUndefined();

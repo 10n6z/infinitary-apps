@@ -228,6 +228,20 @@ describe("the status command", () => {
     expect(later).toContain("the memory it may use ran out");
   });
 
+  // #759: status said the stop's time was unknown, then gave it on the next line.
+  it("names memory in place of a killed command's unknown stop", async () => {
+    const { dir } = fixture();
+    rmSync(join(dir, "SingletonLock"));
+    const dead = () => false;
+    expect(statusText(readRunStatus(dir, dead))).toContain(STATUS_WORDS.interrupted);
+    const text = statusText({
+      ...readRunStatus(dir, dead),
+      memoryStop: { pid: process.pid, stoppedAt: "2026-10-25T17:01:03.571Z", by: "limit" },
+    });
+    expect(text).toContain("2026-10-25T17:01:03.571Z");
+    expect(text).not.toContain(STATUS_WORDS.interrupted);
+  });
+
   it("keeps malformed, incompatible and unreadable records unknown instead of stopped", async () => {
     const dir = scratchDir("run-status-bad-");
     for (const value of [
