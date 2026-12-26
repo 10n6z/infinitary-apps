@@ -727,9 +727,10 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const checkout = loadCi().jobs["code-checks"]?.steps[1];
     expect(checkout?.name).toBe(BRANCH_CHECKOUT);
     const fetched = interpolated(checkout ?? {}, { github: { event_name: "push" } });
-    const jobOrder = loadCi().jobs["code-checks"]?.steps.find(
+    const jobOrderStep = loadCi().jobs["code-checks"]?.steps.find(
       (step) => step.id === "job-order",
-    )?.run;
+    );
+    const jobOrder = interpolated(jobOrderStep ?? {}, { github: { event_name: "push" } });
     expect(jobOrder).toContain('git diff --name-only --no-renames "$CHANGE_BASE" HEAD');
     expect(
       ciJobs("push", false, undefined, held, REACH_PARTS_AT_ONCE + 2).map(({ id, runs }) => [
