@@ -1068,7 +1068,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       }
       const placed = this.load(entry.task, device.id);
       const earlier = this.rosterFindsEarlier(placed, entry.seq);
-      if (earlier) adopting.push(this.takeCount(placed, entry.seq, entry.seq));
+      const counted = earlier ? this.takeCount(placed, entry.seq, entry.seq) : undefined;
       this.passLetGo(placed, entry);
       // Its row names the account that computer holds now, newer than one a let-go left here.
       placed.letGoAccount = undefined;
@@ -1084,12 +1084,12 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       // Only a task with no open to wait for: until its conversation is open here, the
       // rows its turn there took read as stranded, and its lane would send them again.
       const quiet = !entry.running && (!session || entry.open);
-      if (placed.ledgerRead)
-        adopting.push(
-          placed.ledgerRead.then(() => {
-            if (quiet && device.contact === contact && this.releaseAhead(placed)) ahead = true;
-          }),
-        );
+      // Its read may have ended before this roster came, when that computer asked first.
+      adopting.push(
+        Promise.all([counted, placed.ledgerRead]).then(() => {
+          if (quiet && device.contact === contact && this.releaseAhead(placed)) ahead = true;
+        }),
+      );
       this.heard(placed, entry, earlier ? asked : undefined);
     }
     for (const placed of this.placed.values()) {

@@ -9,7 +9,9 @@ The home's place in the task's events (`state.json`) is saved there too, unsynce
   So a load reads `calls.jsonl` on a thread of its own (`AppendLogThread`), which hands back where each line sits without its answer.
   A conversation's open, its events and every callback wait for that read before they go on (`PlacedLedger.indexed`, `Placed.ledgerRead`).
   The task is not caught up until then (`PlacedSessions.ready`), so words waiting for it stay on its lane, unclaimed.
-  A task with no conversation to open again has its lane go on as its own read ends, without waiting for the other tasks' (`PlacedSessions.releaseAhead`).
+  A task with no conversation to open again has its lane go on once its own read has ended and the roster is read,
+  whichever comes last,
+  without waiting for the other tasks' (`PlacedSessions.releaseAhead`).
   A move can commit during the wait, so callbacks and events are judged again after it as at the door (`PlacedRequests.refusalOf`).
 - **In order.**
   Each file's lines are written in the order they were asked.

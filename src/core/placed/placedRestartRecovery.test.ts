@@ -492,10 +492,8 @@ describe("reopening after a work computer restarts, when the task's model left e
     expect(couldNotOpen()).toHaveLength(1);
   });
 
-  // The case above failed once the ledger's first read left the main thread: words
-  // claimed for an open that waited for it hid from the next sweep
-  // (docs/helper/kept-answers-off-the-main-thread.md, "Read on a thread").
-  it("sends a quiet task's waiting words after a home restart once its own ledger is read, never before and never held by another task's", async () => {
+  /** Two quiet tasks there, each one's first ledger read after a home restart held until its gate opens. */
+  async function heldReads() {
     const at = await world();
     const [task, other] = ["t-ledger-first", "t-ledger-later"];
     model([
@@ -526,13 +524,22 @@ describe("reopening after a work computer restarts, when the task's model left e
       for (const disk of Object.values(disks)) disk.open();
       reads.mockRestore();
     });
+    const words = (id: string) => at.home().inbox.allFor(id);
+    const outcome = (id: string) =>
+      expect.poll(() => at.home().tasks.get(id)?.outcome, { timeout: 4_000 });
+    return { at, task, other, disks, asked, words, outcome };
+  }
+  const unclaimed = [{ deliveredAt: null, attempts: 0 }];
 
+  // The case above failed once the ledger's first read left the main thread: words
+  // claimed for an open that waited for it hid from the next sweep
+  // (docs/helper/kept-answers-off-the-main-thread.md, "Read on a thread").
+  it("sends a quiet task's waiting words after a home restart once its own ledger is read, never before and never held by another task's", async () => {
+    const { at, task, other, disks, asked, words, outcome } = await heldReads();
     await at.restartHome();
     const home = at.home();
     await expect.poll(() => asked.size).toBe(2);
     const requests = api.requests.length;
-    const words = (id: string) => home.inbox.allFor(id);
-    const unclaimed = [{ deliveredAt: null, attempts: 0 }];
     // Counted, not awaited: a send or sweep that took the words for an open held here
     // answers only once that open ends.
     let answered = 0;
@@ -547,16 +554,35 @@ describe("reopening after a work computer restarts, when the task's model left e
     expect(api.requests).toHaveLength(requests);
 
     disks[task]?.open();
-    await expect
-      .poll(() => home.tasks.get(task)?.outcome, { timeout: 4_000 })
-      .toBe("Read the next part.");
+    await outcome(task).toBe("Read the next part.");
     expect(words(other)).toMatchObject(unclaimed);
     disks[other]?.open();
-    await expect
-      .poll(() => home.tasks.get(other)?.outcome, { timeout: 4_000 })
-      .toBe("Read the other part.");
+    await outcome(other).toBe("Read the other part.");
     await Promise.all(sending);
     expect(api.requests).toHaveLength(requests + 2);
+  });
+
+  // The same page's rule in the other order: a call that computer asks again loads the
+  // task and reads its ledger before the roster that finds the task quiet.
+  it("sends a quiet task's waiting words when its ledger was read before that computer's roster, never held by another task's", async () => {
+    const { at, task, other, disks, asked, words, outcome } = await heldReads();
+    const kept = { task, callId: "progress-kept", text: "Kept before the restart." };
+    const answer = await at.home().placed.answer(at.deviceId, "inf:work:progress", kept);
+    disks[task]?.open();
+    await at.restartHome(undefined, async (home) => {
+      await expect(home.placed.answer(at.deviceId, "inf:work:progress", kept)).resolves.toEqual(
+        answer,
+      );
+      await home.supervisor.steer.steerCrewmate(task, "Read the next part.", "captain");
+      await home.supervisor.steer.steerCrewmate(other, "Read the other part.", "captain");
+      expect(words(task)).toMatchObject(unclaimed);
+      expect([...asked]).toEqual([task]);
+    });
+    await outcome(task).toBe("Read the next part.");
+    expect([...asked]).toEqual([task, other]);
+    expect(words(other)).toMatchObject(unclaimed);
+    disks[other]?.open();
+    await outcome(other).toBe("Read the other part.");
   });
 
   // INF-5438 round 7 findings 6 and 12: this Mac reattaches to the live
