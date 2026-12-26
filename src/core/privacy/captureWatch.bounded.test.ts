@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   type CaptureRequest,
@@ -16,6 +18,11 @@ import { ANSWER_WAIT_MS, CaptureWatch, NAMING_LIMIT_MS, ownerIn } from "./captur
 // calls are left alone. INF-17695 watches the camera the same way: "the app
 // names and stops a crewmate's program that opens it", and a card's own
 // capture goes on. Every case below runs on the real watch.
+//
+// The rule by device, from macOS's own log of each: a request that is no state
+// check asks for the device. For the camera, a state check that a system
+// service makes about a program is its pictures starting; one the program
+// makes itself opens nothing. For the microphone no state check opens anything.
 
 const APP = 4100;
 const OTHER_APP = 9100;
@@ -126,7 +133,12 @@ it("stops every crewmate's program macOS did not refuse, and nothing else, in ev
       "kTCCServiceCamera",
       "kTCCServiceSystemPolicyAppData",
     ])
-      for (const preflight of [false, true])
+      for (const [preflight, asksItself] of [
+        [false, false],
+        [false, true],
+        [true, false],
+        [true, true],
+      ] as const)
         for (const responsible of [APP, OTHER_APP])
           for (const answer of [2, 1, 0, undefined] as const)
             for (const answerMs of answer === undefined ? [0] : [0, 12, 200])
@@ -140,6 +152,7 @@ it("stops every crewmate's program macOS did not refuse, and nothing else, in ev
                   request: "210.7",
                   service,
                   preflight,
+                  asksItself,
                   responsible,
                   accessing: program.pid,
                   program: program.path,
@@ -152,11 +165,12 @@ it("stops every crewmate's program macOS did not refuse, and nothing else, in ev
                 const signals = signalsTo(program.pid);
                 const told = watch.reading();
                 const label = JSON.stringify({
-                  ...{ program: program.name, service, preflight, responsible },
+                  ...{ program: program.name, service, preflight, asksItself, responsible },
                   ...{ answer, answerMs, naming, table },
                 });
                 const watched = service !== "kTCCServiceSystemPolicyAppData";
-                const opened = watched && !preflight && responsible === APP;
+                const checkOpens = service === "kTCCServiceCamera" && !asksItself;
+                const opened = watched && (!preflight || checkOpens) && responsible === APP;
                 if (!opened) {
                   expect(signals, label).toEqual([]);
                   expect(told, label).toEqual([]);
@@ -179,8 +193,34 @@ it("stops every crewmate's program macOS did not refuse, and nothing else, in ev
                   expect(told, label).toEqual([]);
                 }
               }
-  // 9 programs of 1,440 cases, and the one that needs its name of 360.
-  expect(cases).toBe(9 * 1_440 + 360);
+  // 9 programs of 2,880 cases, and the one that needs its name of 720.
+  expect(cases).toBe(9 * 2_880 + 720);
+});
+
+// macOS's log of 2026-12-26 for a program that went through opening a real
+// camera one step at a time, with its names, paths and numbers replaced: it
+// read the permission (4202.1), prepared the camera (4202.2), then started its
+// pictures (210.3), the first of which came 0.6 seconds after that request.
+it("stops a program as its pictures start, never as it reads the permission or prepares the camera", async () => {
+  const log = readFileSync(
+    join(__dirname, "../../../tests/fixtures/privacy-log/camera-opening.ndjson"),
+    "utf8",
+  )
+    .split("\n")
+    .filter(Boolean);
+  const { watch, signalsTo } = lab();
+  const signals: Record<string, string[]> = {};
+  for (const request of ["4202.1", "4202.2", "210.3"]) {
+    const lines = log.filter((line) => line.includes(`msgID=${request},`));
+    expect(lines).toHaveLength(3);
+    for (const line of lines) watch.heard(line);
+    await vi.advanceTimersByTimeAsync(LONGEST_MS);
+    signals[request] = signalsTo(4202);
+  }
+  expect(signals).toEqual({ "4202.1": [], "4202.2": [], "210.3": ["SIGSTOP", "SIGKILL"] });
+  expect(watch.reading()).toMatchObject([
+    { device: "camera", program: "recorder", taskId: "task-a" },
+  ]);
 });
 
 it("leaves the app's own helper alone in every order of its lines beside a recorder's", async () => {

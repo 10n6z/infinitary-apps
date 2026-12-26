@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { type CaptureDevice, captureDeviceOf } from "@shared/captureDevices";
+import { CAPTURE_DEVICES, type CaptureDevice, captureDeviceOf } from "@shared/captureDevices";
 import type { CaptureStop } from "@shared/load";
 import { inCrewShell } from "../placed/loopbackCaller";
 import { ProcessAttribution, type ProcessReading, readProcesses } from "../placed/processResources";
@@ -27,7 +27,9 @@ import {
  * access the same way as an opening, so a program that asks is stopped too,
  * though it has opened nothing. A request that only asks whether the
  * permission is held (`preflight=yes`, which every browser makes as it
- * starts) is passed over.
+ * starts) is passed over, except the one macOS's camera service makes about
+ * a program as its pictures start (`checkedAsItOpens`): macOS logs no other
+ * line for that opening once the permission is held.
  */
 
 /** How long a stop stays in the readings, so a home that missed a few still reads it. */
@@ -57,6 +59,7 @@ const RUN = Date.now().toString(36);
 
 type Opening = {
   device: CaptureDevice;
+  check: boolean;
   answer: Promise<PrivacyAnswer>;
   answered: (answer: PrivacyAnswer) => void;
 };
@@ -121,13 +124,13 @@ export class CaptureWatch {
   private async read(line: PrivacyLogLine): Promise<void> {
     if (line.kind === "prompting") return;
     if (line.kind === "context") {
-      const device = line.preflight ? undefined : captureDeviceOf(line.service);
-      if (!device) return;
+      const device = captureDeviceOf(line.service);
+      if (!device || (line.preflight && !CAPTURE_DEVICES[device].checkedAsItOpens)) return;
       let answered: Opening["answered"] = () => {};
       const answer = new Promise<PrivacyAnswer>((done) => {
         answered = done;
       });
-      this.openings.set(line.request, { device, answer, answered });
+      this.openings.set(line.request, { device, check: line.preflight, answer, answered });
       return;
     }
     const opening = this.openings.get(line.request);
@@ -137,7 +140,7 @@ export class CaptureWatch {
       this.openings.delete(line.request);
       return;
     }
-    if (!startedHere(line, this.options)) {
+    if (!startedHere(line, this.options) || (opening.check && line.asksItself)) {
       this.openings.delete(line.request);
       return;
     }

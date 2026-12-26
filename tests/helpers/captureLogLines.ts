@@ -2,13 +2,14 @@
  * The lines macOS's privacy log prints for one request for a device, made up
  * with the shape of real ones (docs/macos-privacy.md): the fields, their
  * order and the system daemon that asks for the program are the log's; every
- * name, path and number is invented. A program that opens the camera asks
- * macOS itself, so its lines name it as `requesting` alone.
+ * name, path and number is invented.
  */
 export type CaptureRequest = {
   request: string;
   service?: string;
   preflight?: boolean;
+  /** The program asked macOS itself, so its lines name it as `requesting` alone; otherwise a system service asked about it. */
+  asksItself?: boolean;
   responsible: number;
   /** The app that started the program has ended: macOS holds the program responsible for itself, beside that app's file. */
   startedBy?: string;
@@ -33,10 +34,9 @@ export function captureAttribution(request: CaptureRequest): string {
   const app = request.startedBy ?? "/Applications/Example.app/Contents/MacOS/Example";
   const held = request.startedBy ? request.program : app;
   const program = process(request.accessing, request.program);
-  const asks =
-    request.service === "kTCCServiceCamera"
-      ? `requesting={${program}}`
-      : `accessing={${program}}, requesting={${process(210, "/usr/sbin/exampled")}}`;
+  const asks = request.asksItself
+    ? `requesting={${program}}`
+    : `accessing={${program}}, requesting={${process(210, "/usr/sbin/exampled")}}`;
   return logged(
     `AUTHREQ_ATTRIBUTION: msgID=${request.request}, attribution={responsible={${process(request.responsible, held, app)}}, ${asks}, },`,
   );

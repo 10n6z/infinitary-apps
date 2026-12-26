@@ -248,8 +248,14 @@ class World {
     if (!this.mayHear) expect(sound, `${order}: a microphone is open with no press`).toBe(0);
     if (sound > 0) expect(stage.microphone.user, `${order}: who has the microphone`).toBe("card");
     if (this.voice) expect(stage.microphone.user, order).toBe(this.voice.user);
-    // Every track a card was handed hears the end of a capture that ended.
     if (stage.view.on) return;
+    // The main process hears the end too, so macOS's answer to a capture that is over opens nothing.
+    expect(stage.running, `${order}: the main process still has a capture`).toBeNull();
+    expect(
+      stage.asked.filter(({ over }) => !over),
+      `${order}: the main process still waits for macOS`,
+    ).toEqual([]);
+    // Every track a card was handed hears the end of a capture that ended.
     expect(stage.microphone.user, `${order}: a card keeps no microphone`).not.toBe("card");
     for (const { answer } of this.answers) {
       if (!answer.ok || !("tracks" in answer)) continue;

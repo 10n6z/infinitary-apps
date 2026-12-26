@@ -95,6 +95,8 @@ export function standInRecorderLog(device: CaptureDevice = "microphone"): {
   // Numbers no process has, which the script replaces with the app's and the program's.
   const opened = {
     service: CAPTURE_DEVICES[device].service,
+    // macOS logs a camera's opening as its own service's state check (`camera-opening.ndjson`).
+    preflight: device === "camera",
     responsible: 7_000_001,
     accessing: 7_000_002,
     program: "/opt/example/recorder",

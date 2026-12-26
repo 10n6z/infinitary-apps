@@ -164,14 +164,19 @@ It holds the microphone and the camera; another device is one more entry there a
 1. A request's context line names its service and whether it is a state check.
    `preflight=yes` only asks whether the permission is held,
    as browsers and `say` do when they start,
-   and is passed over;
+   and is passed over, with one exception:
+   once the camera permission is held,
+   macOS logs a camera opening only as a state check its own camera service makes about the program,
+   written as the pictures start (`checkedAsItOpens`).
+   Reading the camera permission and preparing the camera log state checks the program makes itself, and listing cameras logs none;
+   those are left alone.
    `preflight=no` asks for the device. macOS logs a program's own question for access (`AVCaptureDevice.requestAccess`) the same way as an opening,
    so a program that only asks is stopped too.
    Until a person has answered macOS about the camera, such an ask can put macOS's question on the screen in Infinitary's name;
    the program is stopped, and the question may stay.
 2. Its attribution line names the responsible process and the program:
-   as `accessing` for the microphone,
-   and as `requesting` alone for the camera.
+   as `accessing` when a system service asks about it, as at an opening,
+   and as `requesting` alone when the program asks macOS itself.
    The watch acts only when the responsible process is this app's own background process and the program is another one.
    Once the background process that started a program has ended,
    as at an update,

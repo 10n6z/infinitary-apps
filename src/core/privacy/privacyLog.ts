@@ -37,6 +37,8 @@ export type PrivacyLogLine =
       /** The file of the app that started the program, still named once that app has ended. */
       startedBy?: string;
       accessing: number;
+      /** The program asked macOS itself; otherwise a system service asked about it. */
+      asksItself: boolean;
       program?: string;
     }
   /** macOS shows its question, now or again once the one before it is answered. */
@@ -71,9 +73,8 @@ export function readPrivacyLogLine(line: string): PrivacyLogLine | undefined {
     const responsible = held && /\bpid=(\d+)/.exec(held)?.[1];
     const startedBy = held && /\bresponsible_path=(.+?)(?:, binary_path=|$)/.exec(held)?.[1];
     // A process that asks for itself is named as `requesting` alone.
-    const reached =
-      /accessing=\{TCCDProcess: ([^}]*)\}/.exec(message)?.[1] ??
-      /requesting=\{TCCDProcess: ([^}]*)\}/.exec(message)?.[1];
+    const askedAbout = /accessing=\{TCCDProcess: ([^}]*)\}/.exec(message)?.[1];
+    const reached = askedAbout ?? /requesting=\{TCCDProcess: ([^}]*)\}/.exec(message)?.[1];
     const accessing = reached && /\bpid=(\d+)/.exec(reached)?.[1];
     if (!accessing) return undefined;
     const program = /\bbinary_path=(.+)$/.exec(reached)?.[1];
@@ -83,6 +84,7 @@ export function readPrivacyLogLine(line: string): PrivacyLogLine | undefined {
       ...(responsible ? { responsible: Number(responsible) } : {}),
       ...(startedBy ? { startedBy } : {}),
       accessing: Number(accessing),
+      asksItself: askedAbout === undefined,
       ...(program ? { program } : {}),
     };
   }
