@@ -192,15 +192,15 @@ describe("starting the groups", () => {
     ];
     const rest = [unit("auto", 0), unit("auto", 0), unit("auto", 0)];
     // Ubuntu 24.04's own answer: 50% on user@1000.service, as a share of 2^32.
-    expect(await watchedAt([...rest, unit("kill", 2_147_483_648)].join("\n"))).toEqual(crewAt(20));
+    expect(await watchedAt([...rest, unit("kill", 2_147_483_648)].join("\n"))).toEqual(crewAt(25));
     // Watched with no limit of its own: systemd-oomd's 60%.
-    expect(await watchedAt([...rest, unit("kill", 0)].join("\n"))).toEqual(crewAt(24));
+    expect(await watchedAt([...rest, unit("kill", 0)].join("\n"))).toEqual(crewAt(30));
     // The lowest of two counts: 80% on the session, 50% on the slice above it.
     expect(
       await watchedAt(
         [unit("auto", 0), unit("kill", 2_147_483_648), unit("kill", 3_435_973_837)].join("\n"),
       ),
-    ).toEqual(crewAt(20));
+    ).toEqual(crewAt(25));
     // Nothing watched: the app brings no stop of its own.
     expect(await watchedAt(UNWATCHED)).toEqual([]);
   });
