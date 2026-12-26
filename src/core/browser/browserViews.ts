@@ -15,8 +15,8 @@ import type { BrowserFrameSink } from "./taskBrowsers";
  * controls it. Its pictures go to it alone.
  */
 export type BrowserViewer = {
-  /** Answers once the picture is written, where that takes time, so a paced watch waits for it. */
-  show(frame: TaskBrowserFrame): void | Promise<void>;
+  /** A promise it answers settles once the picture is written, which a paced watch waits for. */
+  show(frame: TaskBrowserFrame): unknown;
   /**
    * Hears it go once: its window loads another document or closes, its
    * connection drops. A viewer that watches again afterwards is heard again.
@@ -129,12 +129,12 @@ export class BrowserViews {
   private newWatch(viewer: BrowserViewer, taskId: string): Watch {
     const pace = new PicturePace<PagePicture>(
       () => watch.options?.everyMs ?? 0,
-      (picture) => {
+      async (picture) => {
         if (!watch.options) return;
         const frame = pictureFor(taskId, watch.options, picture);
         if (sameFrame(watch.last, frame)) return;
         watch.last = frame;
-        return viewer.show(frame);
+        await viewer.show(frame);
       },
       this.timer,
     );

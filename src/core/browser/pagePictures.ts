@@ -1,4 +1,8 @@
-import type { TaskBrowserField, TaskBrowserWatch } from "@shared/taskBrowser";
+import {
+  type TaskBrowserField,
+  type TaskBrowserWatch,
+  taskBrowserFrameSchema,
+} from "@shared/taskBrowser";
 import type { HostBrowserFrame, HostBrowserPage } from "../host";
 
 /**
@@ -97,8 +101,6 @@ export class PicturePace<T> {
 export const PAGE_REST_MS = 250;
 /** How long a picture waits for the field reading: a page stopped on a dialog never answers it. */
 const FIELD_WAIT_MS = 300;
-/** The largest still sent, as base64; a page that large is read well enough from its stream. */
-const STILL_MAX_CHARS = 4_000_000;
 /** A page whose text cursor blinks rests in two pictures, so the stills of the last two are kept. */
 const STILLS_KEPT = 2;
 
@@ -177,7 +179,8 @@ export class PageFeed {
       this.stillAtRest();
       return;
     }
-    if (!still || still.length > STILL_MAX_CHARS) return;
+    // One the message cannot carry is left out: the page's stream already shows it.
+    if (!taskBrowserFrameSchema.shape.data.safeParse(still).success || !still) return;
     this.stills = [...this.stills, { data: frame.data, still }].slice(-STILLS_KEPT);
     this.pace.push({ ...frame, still });
   }

@@ -61,7 +61,7 @@ test("a paired phone gets at most ten pictures a second, and a password field in
   const clients: ConnectionClient[] = [];
   try {
     const { page } = app;
-    const join = async (name: string, system: string) => {
+    const join = async (name: string, system: "ios" | "android") => {
       const { link } = await page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
       const client = await connectClient(await claimLink(link, { kind: "mac", name, system }), {
         system: { system },

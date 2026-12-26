@@ -667,8 +667,7 @@ export class PlacedBrowsers implements PlacedBrowserSink {
     const deviceId = this.options.deviceOf(task);
     // A computer without the change sends its stream alone, which each watch with options paces itself.
     const streamOnly =
-      deviceId === undefined ||
-      !listsChange(this.options.devices.version(deviceId)?.changes, PACED_PICTURES);
+      !deviceId || !listsChange(this.options.devices.version(deviceId)?.changes, PACED_PICTURES);
     for (const [sink, wants] of this.watchers.get(task) ?? []) {
       if (paced ? wants.paced : wants.plain) sink(frame, paced);
       else if (streamOnly && wants.paced) sink(frame, true);
