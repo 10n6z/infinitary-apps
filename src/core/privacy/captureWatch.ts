@@ -16,11 +16,11 @@ import {
 } from "./privacyLog";
 
 /**
- * Stops a crewmate's program that opens the microphone on a Mac, or asks macOS for it
- * (docs/macos-privacy.md, "A crewmate's program and the microphone"). macOS
- * gives a permission to a whole app and holds Infinitary responsible for
- * every program it starts, so the yes a person gave for dictation and calls
- * would let any of them record without a question.
+ * Stops a crewmate's program that opens the microphone or the camera on a Mac, or asks macOS for it
+ * (docs/macos-privacy.md, "A crewmate's program, the microphone and the
+ * camera"). macOS gives a permission to a whole app and holds Infinitary
+ * responsible for every program it starts, so the yes a person gave for
+ * dictation, calls and cards would let any of them record without a question.
  *
  * The watch hears of an opening from macOS's log, so it acts after the
  * device has opened, never before. macOS logs a program's own question for
@@ -44,8 +44,8 @@ export const NAMING_LIMIT_MS = 3_000;
 
 /**
  * Chromium's switch for a made-up microphone and camera, bare or with a value
- * (`=device-count=2`), which its audio helper carries too. macOS logs a real request for it all the same, though no
- * sound is taken in, so a crewmate's test of a voice feature would fail. A
+ * (`=device-count=2`), which its audio helper carries too. macOS logs a real request for it all the same, though nothing
+ * is taken in, so a crewmate's test of a voice feature would fail. A
  * program that carries the switch on purpose goes on as well.
  */
 const MADE_UP_DEVICE_SWITCH = /(?:^|\s)--use-fake-device-for-media-stream(?:=|\s|$)/;
@@ -65,7 +65,7 @@ type Kept = Omit<CaptureStop, "agoMs"> & { at: number };
 export type CaptureWatchOptions = {
   /** The app's process, which macOS names as responsible for the programs it starts. */
   self: number;
-  /** The app's own bundle, ending in `/`; its helpers there open the microphone for dictation and calls. */
+  /** The app's own bundle, ending in `/`; its helpers there open the devices for dictation, calls and cards. */
   ownBundle: string | undefined;
   processes: () => Promise<ProcessReading[] | null>;
   /** One program's parent, read alone when `processes` could not be. */
@@ -153,8 +153,8 @@ export class CaptureWatch {
 
   /**
    * The program is held (SIGSTOP) before anything is read, so it takes in no
-   * more sound while its task is found, which needs it alive. A program from
-   * the app's own bundle is read first instead, so dictation never pauses.
+   * more sound or pictures while its task is found, which needs it alive. A program from
+   * the app's own bundle is read first instead, so dictation and a card's camera never pause.
    */
   private async opened(pid: number, path: string | undefined, opening: Opening): Promise<void> {
     const { ownBundle } = this.options;
@@ -282,7 +282,7 @@ export function bundleOf(program: string): string | undefined {
 }
 
 /**
- * The microphone watch of one computer, the same on the home and on a Mac
+ * The microphone and camera watch of one computer, the same on the home and on a Mac
  * that runs work for it: the log it hears, and how a program's task is found.
  */
 export function startCaptureWatch(options: {

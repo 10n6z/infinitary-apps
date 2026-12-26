@@ -226,8 +226,8 @@ class World {
         stage.hidden = false;
         return;
       case "the computer locks":
-        // An Allow the main process has not heard yet has nothing on to end; it is refused while locked.
-        if (stage.running !== null || stage.asked.length === 0) this.over();
+        // An Allow macOS still asks a person about is over too, whatever they answer after.
+        this.over();
         return stage.lock();
       case "the computer unlocks":
         stage.locked = false;
@@ -287,7 +287,7 @@ class World {
       stage.locked,
       stage.running !== null,
       stage.microphone.user,
-      stage.asked.map(({ wanted }) => wanted()),
+      stage.asked.map(({ wanted, over }) => [wanted(), over]),
       stage.opening.map(({ kind, wanted }) => [kind, wanted()]),
       stage.tracks.filter(({ live }) => live).map(({ kind }) => kind),
       [this.doors.one.permissions(), this.doors.two.permissions()],

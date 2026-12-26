@@ -2,7 +2,7 @@ import type { MessageName } from "./i18n/messages.generated";
 
 /**
  * What a crewmate's program on a Mac is stopped for opening
- * (docs/macos-privacy.md, "A crewmate's program and the microphone"): the
+ * (docs/macos-privacy.md, "A crewmate's program, the microphone and the camera"): the
  * permission a person gave Infinitary for its own use, which macOS passes to
  * every program the app starts. This is the one list the watch, the notice
  * and the wake read; an entry here is all another device needs, beside its
@@ -16,6 +16,13 @@ export const CAPTURE_DEVICES = {
     words: "microphone",
     stopped: "feedMicrophoneStopped",
     stoppedAny: "feedMicrophoneStoppedAny",
+  },
+  camera: {
+    service: "kTCCServiceCamera",
+    // i18n-exempt: served to the crewmate in a wake, never shown to a person
+    words: "camera",
+    stopped: "feedCameraStopped",
+    stoppedAny: "feedCameraStoppedAny",
   },
 } as const satisfies Record<
   string,

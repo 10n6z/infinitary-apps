@@ -220,7 +220,7 @@ const RESTART_MOST_MS = 5 * 60_000;
 
 /**
  * One reader of macOS's log for every watch on a computer. A reader that ends
- * is begun again, since a program could open the microphone unseen while none
+ * is begun again, since a program could open a device unseen while none
  * runs. An account that may not read the log ends it at once every time, so
  * the wait doubles until a reader has lasted as long as the longest wait.
  */

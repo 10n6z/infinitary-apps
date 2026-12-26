@@ -13,7 +13,9 @@ import { ANSWER_WAIT_MS, CaptureWatch, NAMING_LIMIT_MS, ownerIn } from "./captur
 // INF-17679: "a program a crewmate runs cannot open the microphone on the
 // strength of the permission a person gave Infinitary for dictation and calls,
 // or the app names it and stops it at once", and the app's own dictation and
-// calls are left alone. Every case below runs on the real watch.
+// calls are left alone. INF-17695 watches the camera the same way: "the app
+// names and stops a crewmate's program that opens it", and a card's own
+// capture goes on. Every case below runs on the real watch.
 
 const APP = 4100;
 const OTHER_APP = 9100;
@@ -119,7 +121,11 @@ afterEach(() => {
 it("stops every crewmate's program macOS did not refuse, and nothing else, in every case", async () => {
   let cases = 0;
   for (const program of PROGRAMS)
-    for (const service of ["kTCCServiceMicrophone", "kTCCServiceSystemPolicyAppData"])
+    for (const service of [
+      "kTCCServiceMicrophone",
+      "kTCCServiceCamera",
+      "kTCCServiceSystemPolicyAppData",
+    ])
       for (const preflight of [false, true])
         for (const responsible of [APP, OTHER_APP])
           for (const answer of [2, 1, 0, undefined] as const)
@@ -149,14 +155,17 @@ it("stops every crewmate's program macOS did not refuse, and nothing else, in ev
                   ...{ program: program.name, service, preflight, responsible },
                   ...{ answer, answerMs, naming, table },
                 });
-                const opened =
-                  service === "kTCCServiceMicrophone" && !preflight && responsible === APP;
+                const watched = service !== "kTCCServiceSystemPolicyAppData";
+                const opened = watched && !preflight && responsible === APP;
                 if (!opened) {
                   expect(signals, label).toEqual([]);
                   expect(told, label).toEqual([]);
                 } else if (program.side === "crew" && answer !== 0) {
                   expect(signals, label).toEqual(["SIGSTOP", "SIGKILL"]);
                   expect(told, label).toHaveLength(1);
+                  expect(told[0]?.device, label).toBe(
+                    service === "kTCCServiceCamera" ? "camera" : "microphone",
+                  );
                   expect(told[0]?.taskId, label).toBe(
                     naming === "found" ? OWNERS[program.pid] : undefined,
                   );
@@ -170,8 +179,8 @@ it("stops every crewmate's program macOS did not refuse, and nothing else, in ev
                   expect(told, label).toEqual([]);
                 }
               }
-  // 9 programs of 960 cases, and the one that needs its name of 240.
-  expect(cases).toBe(9 * 960 + 240);
+  // 9 programs of 1,440 cases, and the one that needs its name of 360.
+  expect(cases).toBe(9 * 1_440 + 360);
 });
 
 it("leaves the app's own helper alone in every order of its lines beside a recorder's", async () => {

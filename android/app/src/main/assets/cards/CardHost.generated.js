@@ -94891,6 +94891,77 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `First mate · `;
   }
+  function feedCameraStopped(input2) {
+    const program2 = input2.program;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أوقف Infinitary ${program2}: حاول استخدام الكاميرا`;
+      case "cs":
+        return `Infinitary zastavil program ${program2}: pokusil se použít kameru`;
+      case "de":
+        return `Infinitary hat ${program2} beendet: Zugriff auf die Kamera versucht`;
+      case "es":
+        return `Infinitary detuvo ${program2}: intentó usar la cámara`;
+      case "fr":
+        return `Infinitary a arrêté ${program2} : tentative d’utilisation de la caméra`;
+      case "ja":
+        return `Infinitary が ${program2} を停止：カメラを使おうとしたため`;
+      case "ko":
+        return `Infinitary가 ${program2} 중지: 카메라를 사용하려 했음`;
+      case "pl":
+        return `Infinitary zatrzymał ${program2}: program próbował użyć kamery`;
+      case "pt-BR":
+        return `O Infinitary parou ${program2}: tentou usar a câmera`;
+      case "ru":
+        return `Infinitary остановил ${program2}: программа пыталась использовать камеру`;
+      case "vi":
+        return `Infinitary đã dừng ${program2}: chương trình đã cố dùng camera`;
+      case "zh-Hans":
+        return `Infinitary 已停止 ${program2}：它试图使用摄像头`;
+      case "zh-Hant":
+        return `Infinitary 已停止 ${program2}：它試圖使用攝影機`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý šţöþþéð ${program2}: îţ ţŕîéð ţö ûšé ţĥé çáɱéŕá ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary stopped ‬${program2}‮: it tried to use the camera‬`;
+    }
+    return `Infinitary stopped ${program2}: it tried to use the camera`;
+  }
+  function feedCameraStoppedAny() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أوقف Infinitary برنامجًا: حاول استخدام الكاميرا`;
+      case "cs":
+        return `Infinitary zastavil program: pokusil se použít kameru`;
+      case "de":
+        return `Infinitary hat ein Programm beendet: Zugriff auf die Kamera versucht`;
+      case "es":
+        return `Infinitary detuvo un programa: intentó usar la cámara`;
+      case "fr":
+        return `Infinitary a arrêté un programme : tentative d’utilisation de la caméra`;
+      case "ja":
+        return `Infinitary がプログラムを停止：カメラを使おうとしたため`;
+      case "ko":
+        return `Infinitary가 프로그램 중지: 카메라를 사용하려 했음`;
+      case "pl":
+        return `Infinitary zatrzymał program: próbował użyć kamery`;
+      case "pt-BR":
+        return `O Infinitary parou um programa: ele tentou usar a câmera`;
+      case "ru":
+        return `Infinitary остановил программу: она пыталась использовать камеру`;
+      case "vi":
+        return `Infinitary đã dừng một chương trình: chương trình đã cố dùng camera`;
+      case "zh-Hans":
+        return `Infinitary 已停止一个程序：它试图使用摄像头`;
+      case "zh-Hant":
+        return `Infinitary 已停止一個程式：它試圖使用攝影機`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý šţöþþéð á þŕöĝŕáɱ: îţ ţŕîéð ţö ûšé ţĥé çáɱéŕá ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary stopped a program: it tried to use the camera‬`;
+    }
+    return `Infinitary stopped a program: it tried to use the camera`;
+  }
   function feedCaptainImage() {
     switch (currentLanguage()) {
       case "ar":
@@ -358397,6 +358468,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     feedByCaptain,
     feedByCaptainInPanel,
     feedByFirstMate,
+    feedCameraStopped,
+    feedCameraStoppedAny,
     feedCaptainImage,
     feedCaptainSaid,
     feedCaptainSet,
@@ -367481,6 +367554,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "feedByCaptain": [],
     "feedByCaptainInPanel": ["panel"],
     "feedByFirstMate": [],
+    "feedCameraStopped": ["program"],
+    "feedCameraStoppedAny": [],
     "feedCaptainImage": [],
     "feedCaptainSaid": ["preview"],
     "feedCaptainSet": ["text"],
