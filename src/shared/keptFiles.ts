@@ -51,7 +51,9 @@ export type KeptFilesView = z.infer<typeof keptFilesViewSchema>;
 
 /**
  * The answer to a chosen length, which is saved whatever its deletes did:
- * `refused` says in the person's words what a shorter one could not delete.
+ * `refused` says in the person's words what a shorter one could not delete,
+ * and is left out for a view that does not list `kept-files-refused`
+ * (`keptFilesSavedFor`).
  */
 export const keptFilesSavedSchema = keptFilesViewSchema.extend({ refused: z.string().optional() });
 export type KeptFilesSaved = z.infer<typeof keptFilesSavedSchema>;

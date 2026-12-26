@@ -321,7 +321,7 @@ and once every other computer in reach has had the order too say the first refus
 the hourly pass logs it.
 Remove fails with that sentence.
 A shorter time is saved whatever its deletes did,
-so it answers the new view with the sentence beside it (`refused`),
+so it answers the new view with the sentence beside it (`refused`, left out for a view from before that change, which reads the answer strictly: `src/core/connection/keptFilesCompatibility.ts`),
 and leaves its line and operation like any applied change (`docs/orchestrator-contract.md`).
 A task closed again keeps its earlier kept files under its newest close.
 
