@@ -56,10 +56,9 @@ function minimumChromeMajor(platform: NodeJS.Platform): number {
 }
 
 /**
- * Chrome on Linux never answers its own screenshot of a minimized window,
- * and on Windows it leaves a fresh page's first one unanswered and then
- * every other one (#540), so there pictures come from the page's picture
- * stream. A Mac's Chrome answers every screenshot.
+ * Chrome on Windows leaves a fresh page's first screenshot unanswered and
+ * then every other one (#540), so there pictures come from the page's
+ * picture stream, as they do on Linux. A Mac's Chrome answers every screenshot.
  */
 function pictureFromStream(platform: NodeJS.Platform): boolean {
   return platform === "linux" || platform === "win32";
@@ -993,8 +992,16 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       .catch(() => undefined);
   };
 
+  /**
+   * How a page's window opens. A windowless Chrome's is never minimized: it is
+   * on no screen already, and there Chrome draws a minimized page's first
+   * frame only sometimes, without which a press is lost and no picture comes.
+   */
+  const hidden = windowless(options.platform) ? {} : { windowState: "minimized" };
+
   /** Chrome's window for a page goes to the Dock: the page keeps drawing, nobody sees it there. */
   const minimize = async (state: Running, targetId: string): Promise<void> => {
+    if (windowless(options.platform)) return;
     try {
       const { windowId } = await state.pipe.send<{ windowId: number }>(
         "Browser.getWindowForTarget",
@@ -1180,7 +1187,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           url: "about:blank",
           newWindow: true,
           background: true,
-          windowState: "minimized",
+          ...hidden,
         });
         const page = await ready;
         await minimize(running, targetId);
@@ -1235,7 +1242,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         browserContextId,
         newWindow: true,
         background: true,
-        windowState: "minimized",
+        ...hidden,
       });
       const page = await ready;
       await minimize(running, targetId);
@@ -1415,7 +1422,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         url: address,
         newWindow: true,
         background: true,
-        windowState: "minimized",
+        ...hidden,
       }));
       const sessionId = await Promise.race([
         lent,
@@ -1522,7 +1529,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           url: () => page?.page.url() ?? "",
           evaluate: (expression: string) =>
             page ? page.evaluate(expression) : Promise.resolve(null),
-          shown: async () => (await state.dock.isOut(await windowOf())) === true,
+          shown: async () =>
+            (await state.dock.isOut(await windowOf())) === true && !windowless(options.platform),
           windowState: async () =>
             (
               await state.pipe.send<{ bounds: { windowState?: string } }>(
