@@ -33,6 +33,10 @@ function viewer() {
   return { view, seen, gone: () => go() };
 }
 
+/** The times between one picture and the next. */
+const gaps = (seen: { at: number }[]): number[] =>
+  seen.slice(1).map((frame, index) => frame.at - (seen[index]?.at ?? 0));
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 });
@@ -71,9 +75,8 @@ describe("a small view beside a desktop window", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(desktop.seen.map((frame) => frame.data)).toEqual(drawn);
     expect(desktop.seen.every((frame) => !("field" in frame) && !("sharp" in frame))).toBe(true);
-    // The first at once, then one per 100 ms: eleven pictures bound ten gaps.
     expect(phone.seen.length).toBeGreaterThan(5);
-    expect(phone.seen.length).toBeLessThanOrEqual(11);
+    expect(Math.min(...gaps(phone.seen))).toBeGreaterThanOrEqual(100);
     expect(phone.seen.at(-1)?.data).toBe(drawn.at(-1));
   });
 
@@ -205,7 +208,7 @@ describe('a page on a computer that runs work (docs/task-browser.md, "On another
 
   it("paces the phone's pictures there, with the field and the still, and streams to the window", async () => {
     const { page, phone, desktop, drawn, views } = await there(["paced-browser-pictures"]);
-    expect(phone.seen.length).toBeLessThanOrEqual(12);
+    expect(Math.min(...gaps(phone.seen))).toBeGreaterThanOrEqual(100);
     expect(phone.seen.every((frame) => frame.field?.kind === "email")).toBe(true);
     expect(phone.seen.slice(-2).map(({ data, sharp }) => ({ data, sharp }))).toEqual([
       { data: drawn.at(-1), sharp: undefined },
@@ -223,7 +226,7 @@ describe('a page on a computer that runs work (docs/task-browser.md, "On another
   it("paces a computer's plain stream at the home when it is without the change", async () => {
     const { page, phone, desktop, drawn } = await there([]);
     expect(phone.seen.length).toBeGreaterThan(5);
-    expect(phone.seen.length).toBeLessThanOrEqual(11);
+    expect(Math.min(...gaps(phone.seen))).toBeGreaterThanOrEqual(100);
     expect(phone.seen.at(-1)?.data).toBe(drawn.at(-1));
     expect(phone.seen.every((frame) => !("field" in frame) && !("sharp" in frame))).toBe(true);
     expect(desktop.seen.at(-1)?.data).toBe(drawn.at(-1));

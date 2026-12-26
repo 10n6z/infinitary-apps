@@ -32,7 +32,7 @@ it("answers one of the closed kinds or nothing, for every type, mode and autocom
           const kind = fieldKind({ tag, type, mode, autocomplete });
           expect([undefined, ...TASK_BROWSER_FIELD_KINDS]).toContain(kind);
         }
-  expect(cases).toBe(4 * 27 * 16 * 17);
+  expect(cases).toBe(4 * 29 * 16 * 17);
 });
 
 it("names what each field takes, so a phone opens its keyboard", () => {

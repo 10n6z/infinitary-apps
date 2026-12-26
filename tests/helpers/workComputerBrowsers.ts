@@ -16,6 +16,15 @@ afterEach(() => {
 });
 
 /**
+ * An order as that computer's own schema reads it: one without
+ * `paced-browser-pictures` drops the watch options it does not know.
+ */
+function heardThere(args: unknown, changes: readonly string[]): unknown {
+  if (changes.includes("paced-browser-pictures") || !Array.isArray(args)) return args;
+  return args.map(({ paced: _paced, plain: _plain, ...order }) => order);
+}
+
+/**
  * The home's view of a computer whose task browser it reaches
  * (docs/task-browser.md, "On another computer"), wired to that computer's own
  * browsers: a real `PlacedBrowsers` over a real `ComputerBrowsers`, whose
@@ -36,7 +45,7 @@ export async function workComputerBrowsers({
   let computer: ComputerBrowsers | undefined;
   const home = new PlacedBrowsers({
     devices: {
-      ask: async (_device, channel, args) => computer?.answer(channel, args),
+      ask: async (_device, channel, args) => computer?.answer(channel, heardThere(args, changes)),
       onWorkDevice: () => () => {},
       version: () => ({ contract: PROTOCOL_VERSION, takesWork: true, changes }),
     },
