@@ -753,7 +753,6 @@ describe("loading a placed task", () => {
       } as unknown as ConstructorParameters<typeof PlacedRequests>[0],
       {
         load,
-        host: () => undefined,
         log: () => {},
         nameOf: () => "Work computer",
         numbersStays: () => true,
@@ -818,7 +817,10 @@ describe("loading a placed task", () => {
 
   it("drops the events let in before the read when their stay ends during it, counting none", async () => {
     const { at, dir, recounts, requests } = requestsOf("t-dropped");
-    await new PlacedLedger(dir).keep(answered);
+    const before = new PlacedLedger(dir);
+    await before.keep(answered);
+    // Past the batch, so events judged by this place would be answered with its count, not theirs.
+    before.keepPlace(98_400, 98_400);
     const taken = requests.answer(
       "work-computer",
       "inf:work:events",
