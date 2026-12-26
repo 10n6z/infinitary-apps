@@ -1410,6 +1410,7 @@ describe("a crewmate's steer, as CrewSteer delivers it", () => {
         id: "presses",
         title: "How the meter counts presses",
         body: "<p>It counts every press.</p>",
+        actions: [],
         answering: true,
       } as never);
       const note = h.supervisor.cards.snapshot().find((card) => card.answering)?.id as string;
