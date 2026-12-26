@@ -13,7 +13,7 @@ import {
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { plainProblem } from "@shared/plainProblem";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { appPathsFor } from "../paths";
 import * as gitCommands from "./git";
@@ -253,12 +253,15 @@ it("goes in though its scratch copy cannot be removed", async () => {
       for (const path of kept()) chmodSync(path, 0o555);
     },
   });
+  // Left read-only by a failure, it would stop the next run's sweep of old scratch folders.
+  onTestFinished(() => {
+    for (const path of kept()) chmodSync(path, 0o755);
+  });
   const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
 
   expect(await land()).toMatchObject({ landed: { sha: head } });
   expect(kept()).toHaveLength(1);
   expect(warned).toHaveBeenCalledOnce();
-  for (const path of kept()) chmodSync(path, 0o755);
 });
 
 it("says the folder was not put back, never a conflict, on a git that cannot read a merge's tree", async () => {
