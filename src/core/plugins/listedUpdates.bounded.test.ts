@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import * as m from "@shared/i18n/messages.generated";
 import type { Listing } from "@shared/listings";
-import { READ_WORDS } from "@shared/vocabulary";
 import { expect, it, vi } from "vitest";
 import { authorDesk, itemFiles, listed, listedHarness } from "../../../tests/helpers/listedAdds";
 import { manifest, PANEL } from "../../../tests/helpers/pluginInstallerHarness";
@@ -23,6 +23,7 @@ vi.mock("../utilityQos", async (importOriginal) =>
 type Harness = Awaited<ReturnType<typeof listedHarness>>;
 
 const READS = ["tasks.board", "feed.recent"] as const;
+const READ_LINES = { "tasks.board": m.panelReadsTasks, "feed.recent": m.panelReadsActivity };
 const REACHES: (typeof READS)[number][][] = [[], [READS[0]], [READS[1]], [...READS]];
 
 /** What of `READS` the item's panel is served now. */
@@ -92,9 +93,7 @@ it.each(["panel", "runbook"] as const)(
             expect(card, `${label}: a card asks`).toBeDefined();
             const body = card?.body.toLowerCase() ?? "";
             for (const read of wider)
-              expect(body, `${label}: names ${read}`).toContain(
-                String(READ_WORDS[read]).toLowerCase(),
-              );
+              expect(body, `${label}: names ${read}`).toContain(READ_LINES[read]().toLowerCase());
           }
           // Until the click, what serves is no more than what was agreed to.
           if (card) expect(served(h, id), `${label}: while it asks`).toEqual([...before].sort());
