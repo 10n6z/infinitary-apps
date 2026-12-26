@@ -1534,9 +1534,16 @@ It uses its installed browser identity and does not suppress its automation indi
   formatting and picture in it;
   a page's copy or write moves to the computer's clipboard before the host counts it as done,
   one made while the page still has the computer's words included.
-  It is empty at every other time, so nothing of the person's clipboard stays where a later page or the crewmate could read it.
-  An engine's page that does not answer within five seconds is closed for a new one,
-  so a paste it was needed for reaches the page with nothing to paste rather than waiting for good.
+  Nothing of the person's clipboard stays there at any other time,
+  where a later page or the crewmate could read it.
+  Words in it that no page told of,
+  such as an old copy's,
+  never reach the computer's clipboard,
+  where they could replace newer ones:
+  the next paste's words replace them once half a second passed with nobody telling of them.
+  An engine's page that does not answer within five seconds is closed and a new one asked once,
+  and when that one does not answer either,
+  the paste reaches the page with nothing to paste rather than waiting for good.
 - Chrome adds no automation sign of its own to the page (`--disable-blink-features=AutomationControlled`), and the host sets no user agent: sites see the Chrome that is installed.
   On a Mac it uses a stand-in keychain (`--use-mock-keychain`), so Chrome's own stored passwords and keys never reach the person's keychain; the system's passkeys are still offered, as "A passkey request" says.
 - Chrome drops a pointer event that reaches a new document before its first frame, so a click, hover or drag waits up to a second for the page to draw (`pageDrawn`).
@@ -1676,11 +1683,14 @@ and that other words there refuse nothing.
 `taskBrowsers.asks.test.ts` holds a site's asks: every ask no while the crewmate drives, a permission waiting for Allow once or Not now one at a time, going when its call ends and taken back at Return control, and a passkey told no on the built-in engine, told no in Chrome away from its computer or once the captain moves away, and run behind Show Chrome window at it.
 `taskBrowsers.copy.test.ts` holds a site's copy: writes allowed from Take control until Return control, on a page a site opens while the captain holds the browser too, the page's copy carried back only for a window on another computer, and a right click left to the browser answered as `menu`; `placedBrowsers.test.ts` holds both coming back from that computer.
 `pageProtocol.copy.test.ts` holds the page's computer's side of a carried copy against a stand-in engine: a press reaches the page before anything reads the clipboard, a click that copies nothing never reads it, and a write or a copy that put words comes back even when the clipboard already held them.
-`ownClipboard.test.ts` holds the carrying for a Chrome with its own clipboard against a stand-in of it:
-a copy Chrome tells of before,
-during or after a read's loan reaches the computer's clipboard,
-a page that only reads leaves that clipboard as it was,
-and a paste is never held by an engine's page that stopped answering.
+`ownClipboard.bounded.test.ts` checks the carrying for a Chrome with its own clipboard ("Installed browser engines") over every order of up to five events:
+a copy landing in Chrome,
+the host told of it after or just before it lands,
+a copy made in another program,
+a paste,
+a read the captain allowed,
+the engine's page no longer answering,
+and a wait.
 `pageProtocol.menu.test.ts` holds the right click against a stand-in engine in every order Chromium may run a click's inputs and commands and deliver their answers and the guard's report, for one or two clicks with the menu fired at the press or the release, on the page or inside a frame from another site that runs its own commands and tells on its own channel: a release answers `menu` exactly when the document under the pointer left that click's menu to the browser.
 It walks one order of each pair of the engine's moves that commute, a run and a delivery or runs in two documents (a sleep set), which reaches every order of what the host hears.
 `tests/browser/page-guard-copy.test.ts` runs the page guard in a real Chromium page, a browser of its own, across every combination of copy or cut, what is selected, what the page's copy handler does and whether the page then removes what it selected, and checks that a copy comes back exactly when Chromium put new words on the clipboard; a copy event the page's own script dispatches is never told.
@@ -1757,7 +1767,9 @@ holds Chrome and Edge on Linux never connecting to an X server or a Wayland comp
 opens a second page and a popup,
 shows a dialog and has its picture taken,
 WebGL on the computer's card,
-and the captain's paste and copy reaching the computer's clipboard with nothing left for a later paste.
+and the captain's paste and copy reaching the computer's clipboard,
+each of ten quick copies included,
+with nothing left for a later paste.
 `chromeEngine.ownBrowser.integration.test.ts`, a probe like them, holds on a Mac a task window that a person zoomed, closed and Chrome opened zoomed in the Dock again handing the person's own browser nothing, and a Dock click on it opening it once.
 `chromeEngine.integration.test.ts` also holds a page's move to another app in each of the eleven ways a page makes one - a link, a script's move, a form, a refresh tag, a timed move, a frame a script adds, the server's redirect of the page and of a frame, a frame written in the page, a new window and a link to a new tab - refused, told to the core, and leaving the page where it was and taking input; the blank page and back running once until new input and never in a loop, never when no app claims the address but on Linux, where Chrome asks anyway, and never from a form's answer, which is sent once.
 `chromePictures.windows.integration.test.ts` (`src/main/host/chrome/`, in the Windows check's tests job, `docs/windows.md`) takes six pictures in a row of a fresh page, the third of the whole page, in the machine's own Edge and in Chrome where it is installed, and each comes back at the page's size, the first showing the page's own colour.

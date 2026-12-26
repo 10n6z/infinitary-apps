@@ -246,8 +246,8 @@ export type ClipboardForms = { text: string; html: string; png: string };
 
 /**
  * How a page pastes from the computer's clipboard and copies to it when its
- * browser's own clipboard is another one (docs/task-browser.md, "A Chrome
- * with its own clipboard"). Neither fails: a clipboard out of reach leaves
+ * browser's own clipboard is another one (docs/task-browser.md, "Installed
+ * browser engines"). Neither fails: a clipboard out of reach leaves
  * the page as one that pasted or copied nothing.
  */
 export type OwnClipboard = {

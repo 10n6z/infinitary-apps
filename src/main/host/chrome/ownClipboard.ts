@@ -1,11 +1,12 @@
 import type { ClipboardForms, ComputerClipboard, OwnClipboard } from "../pageProtocol";
 
 /**
- * A copy's words reach Chrome's clipboard a moment after the page tells of
- * them, on another channel; one that brings nothing by then, such as a site
- * writing no words, moves nothing.
+ * A copy's words reach Chrome's clipboard a moment before or after the host
+ * hears of the copy, on another channel. One that brings nothing by then, such
+ * as a site writing no words, moves nothing, and words nobody told of by then
+ * are no copy the person asked for.
  */
-const ARRIVE_MS = 500;
+const TOLD_MS = 500;
 /** The longest a page has the clipboard: a paste its page stopped, on a dialog it raised, has read it by then. */
 const LENT_MS = 1_000;
 /**
@@ -61,9 +62,23 @@ const TAKE = `async () => {
 const FILL = `async (forms) => { await (${PUT})(forms); return (${TAKE})(); }`;
 
 /**
+ * Runs in the clipboard page: takes a page's copy out of Chrome's clipboard,
+ * unless it holds nothing or only what the host left there. Read and emptied
+ * in one go, since a second copy landing between two asks would be emptied unread.
+ */
+// i18n-exempt: a script the page runs, never words shown to a person
+const MOVE = `async (left) => {
+  const held = await (${TAKE})();
+  const only = (forms) => ["text", "html", "png"].every((form) => held[form] === forms[form]);
+  if (only(left) || only({ text: "", html: "", png: "" })) return null;
+  await (${PUT})({ text: "", html: "", png: "" });
+  return held;
+}`;
+
+/**
  * The clipboard of a Chrome with no window on the desktop, which lives in
- * that Chrome alone (docs/task-browser.md, "A Chrome with its own
- * clipboard"). It stays empty but while a page pastes from it or a page's
+ * that Chrome alone (docs/task-browser.md, "Installed browser
+ * engines"). It stays empty but while a page pastes from it or a page's
  * copy waits to leave it, so nothing of the computer's clipboard rests where
  * a site or a crewmate could read it later, and whatever it holds that the
  * host did not put there is a page's copy.
@@ -88,7 +103,7 @@ export function ownClipboard(
   const loan = queue();
   // A copy leaves in the middle of a loan, so what it reads and empties runs whole between the loan's own steps.
   const step = queue();
-  const call = async <T>(script: string, sent?: ClipboardForms): Promise<T> => {
+  const ask = async <T>(script: string, sent?: ClipboardForms): Promise<T> => {
     page ??= open();
     const used = page;
     let timer: NodeJS.Timeout | undefined;
@@ -124,54 +139,64 @@ export function ownClipboard(
       clearTimeout(timer);
     }
   };
+  // Asked again once, of a new page: a page that crashed while idle loses no copy and leaves no words behind.
+  const call = <T>(script: string, sent?: ClipboardForms): Promise<T> =>
+    ask<T>(script, sent).catch(() => ask<T>(script, sent));
   const empty = async (): Promise<void> => {
     await call(PUT, EMPTY);
     put = EMPTY;
   };
-  /** Moves a page's copy to the computer's clipboard, and answers whether there was one. */
-  const move = async (): Promise<boolean> => {
-    if (!put) {
-      await empty();
-      return false;
-    }
+  /** Whether Chrome holds a page's copy, which is anything the host did not put there. */
+  const copied = async (): Promise<boolean> => {
+    if (!put) return false;
     const held = await call<ClipboardForms>(TAKE);
-    if (same(held, EMPTY) || same(held, put)) return false;
-    computer.write(held);
-    await empty();
+    return !same(held, EMPTY) && !same(held, put);
+  };
+  const move = async (): Promise<boolean> => {
+    if (!put) await empty();
+    const copy = await call<ClipboardForms | null>(MOVE, put);
+    if (!copy) return false;
+    put = EMPTY;
+    computer.write(copy);
     return true;
   };
-  const collect = async (): Promise<void> => {
-    const until = Date.now() + ARRIVE_MS;
-    while (!(await step(move)) && Date.now() < until) {
+  const during = async (ms: number, use: () => Promise<boolean>): Promise<void> => {
+    const until = Date.now() + ms;
+    while ((await use()) && Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   };
+  /**
+   * Before the host writes over Chrome's clipboard, a copy in it leaves once
+   * the host is told of it. One nobody tells of, such as an old one, stays to
+   * be written over: moved, it would replace what the person copied since.
+   */
+  const settled = () => during(TOLD_MS, () => step(copied));
   return {
     lend: (use) =>
       loan(async () => {
         // A paste right after a copy pastes that copy.
         await Promise.all(collecting);
-        await step(async () => {
-          await move();
-          const lent = computer.read();
-          put = undefined;
-          put = await call<ClipboardForms>(FILL, lent);
-        }).catch(() => undefined);
+        try {
+          await settled();
+          await step(async () => {
+            const lent = computer.read();
+            put = undefined;
+            put = await call<ClipboardForms>(FILL, lent);
+          });
+        } catch {
+          // The page reads nothing of the computer's.
+        }
         await Promise.race([
           use().catch(() => undefined),
           new Promise((resolve) => setTimeout(resolve, LENT_MS)),
         ]);
-        await step(async () => {
-          const lent = () => !put || !same(put, EMPTY);
-          if (!lent()) return;
-          // A copy made during the loan leaves before the emptying would take it.
-          await move().catch(() => undefined);
-          // Tried twice, the second time on a new page: the person's words never stay.
-          if (lent()) await empty().catch(empty);
-        }).catch(() => undefined);
+        if (put && same(put, EMPTY)) return;
+        await settled().catch(() => undefined);
+        await step(empty).catch(() => undefined);
       }),
     collect: () => {
-      const moved = collect().catch(() => undefined);
+      const moved = during(TOLD_MS, async () => !(await step(move))).catch(() => undefined);
       collecting.add(moved);
       return moved.finally(() => collecting.delete(moved));
     },

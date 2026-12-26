@@ -215,6 +215,12 @@ for (const browser of ["chrome", "edge"] as const satisfies readonly InstalledBr
         await shortcut(page, "a", "selectAll");
         await shortcut(page, "c", "copy");
         await until(() => held.text === "Friday at nine");
+        // Each copy follows the last one's words at once, while Chrome is being emptied of them.
+        for (let copy = 0; copy < 10; copy += 1) {
+          held.text = "";
+          await shortcut(page, "c", "copy");
+          await vi.waitFor(() => expect(held.text).toBe("Friday at nine"), { interval: 1 });
+        }
         await captainPress(page, "Copy the link");
         await until(() => held.text === "from the button");
 
