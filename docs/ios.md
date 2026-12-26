@@ -294,6 +294,12 @@ A change to either phone app keeps these rules, and Android keeps the same ones 
   Each card's own desk says whether it is on top (`PhoneCardStands`),
   so the card that comes up keeps its pane and draws again only what depends on being on top,
   and the one that left does not draw again on its way out.
+- **Tell the page where its card came to rest.**
+  WebKit keeps the place it last took for the page's elements,
+  which VoiceOver and a tap by element read,
+  and a card that moves with its web view already in it changes nothing WebKit watches.
+  Once the deck rests, or a card arriving or closing moves it by an edge,
+  the shown card's body and fact strip take their place again (`CardWebHost.takePlace`), about 0.4 ms on a simulator.
 - **Tell the menus only what they may offer.**
   A new `focusedSceneValue` makes the app build its menus and work out every window's traits again,
   about 20 ms on a simulator,

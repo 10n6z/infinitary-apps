@@ -334,6 +334,8 @@ struct PhoneCards<Content: View>: View {
             }
         }
         .padding(.top, CGFloat(peekCount) * PhoneSwipeDecideMotion.peekPt)
+        // A card arriving or closing elsewhere moves the resting deck by an edge; a flight's own end tells of its move.
+        .onChange(of: peekCount) { if !deck.holdsDeck { deckStops() } }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay { if reduceMotion { PhoneCardSwipeChip(deck: deck) } }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { row.width = $0 }

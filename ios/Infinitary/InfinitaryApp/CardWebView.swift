@@ -325,6 +325,17 @@ import SwiftUI
             UIAccessibility.post(notification: .layoutChanged, argument: nil)
         }
     }
+    /// VoiceOver and a tap by element find the page's elements where the web view stood when WebKit last took its place. A
+    /// card that moves with the view already in it changes nothing WebKit watches, and a layout alone is skipped as
+    /// unchanged, so the view is a point taller and back within one frame, which draws nothing.
+    func takePlace() {
+        guard let view else { return }
+        let frame = view.frame
+        view.frame.size.height += 1
+        view.layoutIfNeeded()
+        view.frame = frame
+        view.layoutIfNeeded()
+    }
     private func applyReach() {
         guard let view else { return }
         view.accessibilityIdentifier = aside ? nil : identifier

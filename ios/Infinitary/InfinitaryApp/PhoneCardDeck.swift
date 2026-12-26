@@ -779,11 +779,12 @@ extension PhoneCards {
     }
 
     /// What waited is shown once the frame that brought the card to rest was drawn, never in it.
-    private func deckStops() {
+    func deckStops() {
         deck.resting?.cancel()
         deck.resting = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(34))
             guard !Task.isCancelled else { return }
+            if let card { bodies.takePlace(card) }
             session.cardsMove(false)
         }
     }
