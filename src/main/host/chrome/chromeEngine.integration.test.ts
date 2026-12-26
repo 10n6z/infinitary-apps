@@ -173,8 +173,10 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
       const reading = running.pages()[0];
       const streamed = new Set<string>();
       let last = "";
+      let lastSize = "";
       const stop = page.watch((frame) => {
-        streamed.add(`${frame.width}x${frame.height}`);
+        lastSize = `${frame.width}x${frame.height}`;
+        streamed.add(lastSize);
         last = frame.data;
       });
       await until(() => last || undefined);
@@ -189,6 +191,7 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
         const size = round % 2 ? { width: 1280, height: 800 } : { width: 390, height: 640 };
         await Promise.all([page.still(), page.resize(size)]);
         expect(await reading?.evaluate("innerWidth")).toBe(size.width);
+        await until(() => lastSize === `${size.width}x${size.height}` || undefined);
       }
       const [picture] = await Promise.all([page.capture({ fullPage: false }), page.still()]);
       expect(picture).toMatchObject({ width: 1280, height: 800 });
