@@ -137,7 +137,7 @@ class Bridge {
           kind: "card-choice",
           to: "firstmate",
           card: { title: "Pick a course" },
-          choice: { id: "north", label: "Go north", effect: null },
+          choice: { id: "north", label: "Go north" },
         },
       },
       name,
