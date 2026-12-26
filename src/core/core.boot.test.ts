@@ -1540,7 +1540,7 @@ describe("a copy of the record left by a work service since joined", () => {
   it("goes at the first mate's next start, with the first mate's own record as it was", async () => {
     const userData = scratchDir("fm-core-left-copy-");
     const db = openDatabase(userData);
-    seedTask(new TaskService({ db }), { id: "t1", title: "Fix the title" });
+    seedTask(new TaskService({ db }), { id: "t1", title: "Fix the title", status: "queued" });
     db.close();
     mkdirSync(join(userData, "devices"), { mode: 0o700 });
     writeFileSync(
