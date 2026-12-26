@@ -2346,7 +2346,7 @@ While unmerged work is kept, or the removal has not finished, `left.json` stays 
 
 **A removal that cannot finish at once.**
 Nothing it cannot remove stops the rest: each piece goes on its own, so its sign-ins and conversations go even when a folder beside them cannot.
-A folder a build left read-only, inside what Infinitary made, is made writable to its owner and removed.
+A folder a build left read-only, inside what Infinitary made, is made writable to its owner and removed, and one another account owns stays alone.
 A route whose lock another writer holds past the two-second wait stays for the next try.
 What still stays is noted in `left.json` (`unfinished`, `JoinedHome.setUnfinished`), which the note holds from the moment the removal begins, so a removal cut off part-way is noted too.
 The agent, the copy of Infinitary it starts and `installed.json` stay while anything else does: the agent's file goes first, in one step, then the copy, then launchd lets the agent go.

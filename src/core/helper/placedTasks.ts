@@ -36,7 +36,6 @@ import { writePiece } from "../files/pieces";
 import { KeyedTurns } from "../keyedTurns";
 import { rm } from "../plainFs";
 import { removeUnlocking } from "../removePastRefusals";
-import { removeWhole } from "../removeWhole";
 import { type JobRowStore, keptExitSchema } from "../session/conversationRules";
 import { isStaging, removeStaging } from "../session/stagingFolders";
 import { AppendLog } from "../storage/appendLog";
@@ -341,10 +340,12 @@ export class PlacedTasks {
    * Removes the task's folder whole: its conversation's record, its orders
    * and its outbox. Only for a task its home no longer records here, whose
    * conversation is closed for good and whose working copy is gone
-   * (`SessionHost`, `inf:session:remove`).
+   * (`SessionHost`, `inf:session:remove`). Throws the first refusal once
+   * everything else in the folder is gone, the task still on the list.
    */
-  remove(task: string): void {
-    removeWhole(this.folders(task).root);
+  async remove(task: string): Promise<void> {
+    const refusals = await removeUnlocking(this.folders(task).root);
+    if (refusals.length > 0) throw refusals[0];
     this.unsaved.delete(task);
     this.outboxFiles.delete(task);
     this.known?.open.delete(task);
