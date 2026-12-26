@@ -4,10 +4,7 @@
  * those of the draft the hand-off carries share it.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach } from "vitest";
 import { readMethodTemplates, renderBugWelcome } from "../../scripts/intake/draft-check.mjs";
 import { dateDigest } from "../../scripts/intake/shadow/digest.mjs";
 import { fetchItems } from "../../scripts/intake/shadow/fetch-items.mjs";
@@ -15,6 +12,7 @@ import { gateBatch, JUDGES, readMetas } from "../../scripts/intake/shadow/gate.m
 import type { GitHubReader } from "../../scripts/intake/shadow/github.mjs";
 import { type Decided, postReplies } from "../../scripts/intake/shadow/post.mjs";
 import { NEEDS_TRIAGE } from "../../scripts/intake-labels.mjs";
+import { scratchDir } from "./scratchDirs";
 
 export const CREWMATE = readMethodTemplates().crewmateLine;
 export const STRATEGY = join(process.cwd(), "STRATEGY.md");
@@ -24,15 +22,7 @@ export const HOUR = 60 * MINUTE;
 export const FILED = Date.parse("2026-12-20T10:00:00Z");
 export const iso = (ms: number) => new Date(ms).toISOString();
 
-const dirs: string[] = [];
-afterEach(() => {
-  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
-});
-export const scratch = () => {
-  const dir = mkdtempSync(join(tmpdir(), "intake-sending-"));
-  dirs.push(dir);
-  return dir;
-};
+export const scratch = () => scratchDir("intake-sending-");
 
 export type Comment = { login: string; type: string; body: string; at: number };
 /** Another issue or pull request whose words name this one. */
