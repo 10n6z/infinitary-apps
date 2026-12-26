@@ -444,7 +444,7 @@ const SHAPE_FIELD_RULES = {
     "True for work continuing across turns until explicitly finished; its routine turns commit without waking you.",
   intelligence:
     "Low, medium or high; premium needs the captain's premium ask. To the captain a level is its difficulty: high Hard, medium Normal, low Simple, premium On demand.",
-  kind: "Declare kind: read-only answers use plan/retrieval/research/reproduce; changes use implement/fix/chore. The classifier sorts what you omit; review is host-owned.",
+  kind: "Read-only answers use plan/retrieval/research/reproduce; changes use implement/fix/chore. The classifier sorts what you omit; review is host-owned.",
   delivery_ask:
     "Only when the user asked in words for this task to ship as a pull request or stay local. The repository default is unchanged.",
   basis: BASIS_DESCRIPTION,
@@ -1139,7 +1139,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       stay_from: Type.Optional(
         Type.String({
           description:
-            "Instead of a move, alone: keeps this task on its computer, off the moves the app makes itself for Automatic work waiting in line: the card or d: id its wake names, or report once its crewmate's report says its next steps need that computer; a move the captain asks for still goes. Never keep for a computer's hours: the move card already skips it.",
+            "Alone, instead of a move: keeps this task on its computer, off the app's own moves of Automatic work waiting in line. The card or d: id its wake names, or report once its crewmate's report says its next steps need that computer; a move the captain asks for still goes. Never for a computer's hours: the move card skips it.",
         }),
       ),
     }),
