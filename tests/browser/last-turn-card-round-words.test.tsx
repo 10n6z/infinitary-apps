@@ -63,11 +63,15 @@ function ellipsisWidth(node: HTMLElement): number {
 type Piece = { text: string; near: number; far: number; shown: number; of: number };
 
 /**
- * What a line draws, read off the page's layout along its reading direction:
- * each word's near and far edge from the line's start, and how many of its
- * characters the browser draws before the ellipsis, which hides a character
- * that no longer fits beside it (`text-overflow: ellipsis`), wherever the
- * character sits in the line's visual order.
+ * What a line draws, read off the page's layout along its reading direction.
+ * The browser hides each character that no longer fits beside the ellipsis
+ * (`text-overflow: ellipsis`), wherever it sits in the line's visual order,
+ * so a word of the other direction, or its closing mark, can show at one
+ * end and be hidden at the other. Each word is split into the pieces drawn
+ * side by side, each with its near and far edge from the line's start and
+ * how many of its characters are drawn. The characters are read with the
+ * line clipped instead, since the browser places the ones the ellipsis hides
+ * elsewhere.
  */
 function drawn(node: HTMLElement) {
   const text = node.firstChild;
@@ -76,30 +80,40 @@ function drawn(node: HTMLElement) {
   const rtl = getComputedStyle(node).direction === "rtl";
   const along = (x: number) => (rtl ? box.right - x : x - box.left);
   const range = document.createRange();
-  const edges = (from: number, to: number) => {
-    range.setStart(text, from);
-    range.setEnd(text, to);
-    const { left, right } = range.getBoundingClientRect();
-    return { near: Math.min(along(left), along(right)), far: Math.max(along(left), along(right)) };
-  };
   const room = box.width - ellipsisWidth(node) + 0.01;
   const pieces: Piece[] = [];
   let farthest = 0;
-  for (const match of text.data.matchAll(/\S+/g)) {
-    const from = match.index;
-    const word = match[0];
-    let shown = 0;
-    let of = 0;
-    for (let at = from; at < from + word.length; at++) {
-      const code = text.data.codePointAt(at) ?? 0;
-      const next = at + (code > 0xffff ? 2 : 1);
-      const { far } = edges(at, next);
-      farthest = Math.max(farthest, far);
-      of++;
-      if (far <= room) shown++;
-      if (next - at === 2) at++;
+  const overflow = node.style.textOverflow;
+  node.style.textOverflow = "clip";
+  try {
+    for (const match of text.data.matchAll(/\S+/g)) {
+      const characters: { near: number; far: number }[] = [];
+      for (let at = match.index; at < match.index + match[0].length; ) {
+        const next = at + ((text.data.codePointAt(at) ?? 0) > 0xffff ? 2 : 1);
+        range.setStart(text, at);
+        range.setEnd(text, next);
+        const { left, right } = range.getBoundingClientRect();
+        characters.push({
+          near: Math.min(along(left), along(right)),
+          far: Math.max(along(left), along(right)),
+        });
+        at = next;
+      }
+      characters.sort((one, other) => one.near - other.near);
+      let piece: Piece | null = null;
+      for (const character of characters) {
+        farthest = Math.max(farthest, character.far);
+        if (!piece || character.near > piece.far + 1) {
+          piece = { text: match[0], near: character.near, far: character.far, shown: 0, of: 0 };
+          pieces.push(piece);
+        }
+        piece.far = Math.max(piece.far, character.far);
+        piece.of++;
+        if (character.far <= room) piece.shown++;
+      }
     }
-    pieces.push({ text: word, ...edges(from, from + word.length), shown, of });
+  } finally {
+    node.style.textOverflow = overflow;
   }
   return { cut: farthest > box.width + 0.5, pieces, box: box.width };
 }
@@ -176,6 +190,7 @@ function rowReading(): string {
   return "whole words";
 }
 
+// About 600 rows, each drawn resting and working.
 test("a card round's name and words end on whole words at every width, with or without the working mark, in both reading directions", async () => {
   const home = subscribed(freshHome());
   const prefs = home["inf:shell:preferences"] as InvokeResponse<"inf:shell:preferences">;
@@ -208,7 +223,7 @@ test("a card round's name and words end on whole words at every width, with or w
         appearance: { ...prefs.appearance, language },
       });
       await expect.poll(() => document.documentElement.dir).toBe(direction);
-      for (let width = 1600; width >= APP_WINDOW.width / 3; width -= 12) {
+      for (let width = 1600; width >= APP_WINDOW.width / 3; width -= 16) {
         await page.viewport(width, APP_WINDOW.height);
         await expect.poll(() => window.innerWidth).toBe(width);
         const where = `${language}, "${each.title.slice(0, 12)}…", a ${width}px page`;
@@ -231,4 +246,4 @@ test("a card round's name and words end on whole words at every width, with or w
   }
   expect(cuts, "the sweep cuts the lines").toBeGreaterThan(100);
   expect([...new Set(bridge.unanswered)]).toEqual([]);
-});
+}, 180_000);

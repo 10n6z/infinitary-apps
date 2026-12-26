@@ -128,7 +128,10 @@ function wholeWordWidth(line: Line, range: Range): number | null {
     const next = widthTo(nextCharacter(words, end)) - shown;
     return shown + ellipsis + next / 2;
   }
-  // Mixed directions: each word's place along the line, read from its own box.
+  // Mixed directions: each word's place along the line, read from its own
+  // boxes. A word's neutral end, such as a closing question mark, can be
+  // drawn at the far side of a run of the other direction, so each box of a
+  // word stands alone.
   const along = (x: number) => (rtl ? box.right - x : x - box.left);
   const pieces: { from: number; near: number; far: number }[] = [];
   const bounds = [0, ...ends, words.length];
@@ -137,9 +140,11 @@ function wholeWordWidth(line: Line, range: Range): number | null {
     const to = bounds[k + 1] as number;
     while (from < to && /\s/.test(words.charAt(from))) from++;
     if (from >= to) continue;
-    const { left, right } = rect(from, to);
-    const [near, far] = [along(left), along(right)].sort((a, b) => a - b) as [number, number];
-    pieces.push({ from, near, far });
+    for (const { left, right, width } of spanOf(line, range, from, to).getClientRects()) {
+      if (!(width > 0)) continue;
+      const [near, far] = [along(left), along(right)].sort((a, b) => a - b) as [number, number];
+      pieces.push({ from, near, far });
+    }
   }
   // The farthest word end the ellipsis fits after with no word lying across it.
   let cut: number | null = null;
