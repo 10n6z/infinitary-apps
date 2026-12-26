@@ -22,7 +22,6 @@ import {
   pushRef,
   readable,
   versionsClash,
-  versionsClashEach,
 } from "./combine";
 import { readingApprovals } from "./heldAnswers";
 import {
@@ -48,7 +47,7 @@ import {
   stackPracticeKey,
   stackStands,
 } from "./stackPractice";
-import { stackRefsStand } from "./stackReplay";
+import { stackRefsStand, versionsClashEach } from "./stackReplay";
 import { BATCH_WORDS } from "./words";
 
 /** Where a practice combine keeps the default branch it read and the version it wrote. */

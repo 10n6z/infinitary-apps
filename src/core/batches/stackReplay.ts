@@ -68,6 +68,26 @@ export async function mergedTrees(
   });
 }
 
+/**
+ * `versionsClash` (`combine.ts`) for each pair of versions, each read from its own merge base, in one git
+ * process. Undefined where only `versionsClash` can tell: a clash in a project whose batches
+ * regenerate, which may lie in generated files alone, and every pair when git could not merge
+ * them all, so a pair it cannot read fails its own read, which says why.
+ */
+export async function versionsClashEach(
+  repoDir: string,
+  pairs: readonly (readonly [ours: string, theirs: string])[],
+  regenerates?: boolean,
+): Promise<(boolean | undefined)[]> {
+  const trees = await mergedTrees(repoDir, pairs).catch(() => undefined);
+  return pairs.map((_, i) => {
+    const tree = trees?.[i];
+    if (tree === undefined) return undefined;
+    if (tree !== null) return false;
+    return regenerates ? undefined : true;
+  });
+}
+
 /** `mergedTree`, where a clash is no refusal: git's own tree, its clash markers left in the clashing files. */
 export async function markedTree(repoDir: string, ours: string, theirs: string): Promise<string> {
   try {

@@ -45,11 +45,19 @@ vi.mock("./combine", async (importOriginal) => {
     fetchDefault: waited("fetchDefault", actual.fetchDefault),
     readable: waited("readable", actual.readable),
     versionsClash: waited("versionsClash", actual.versionsClash),
-    versionsClashEach: waited("versionsClashEach", actual.versionsClashEach),
     deleteRef: waited("deleteRef", actual.deleteRef),
     // Asked by the version alone: each practice publishes under a name of its own.
     pushRef: (input: Parameters<typeof actual.pushRef>[0]) =>
       steps.wait(["pushRef", input.repoDir, input.head], () => actual.pushRef(input)),
+  };
+});
+
+vi.mock("./stackReplay", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./stackReplay")>();
+  return {
+    ...actual,
+    versionsClashEach: (...args: Parameters<typeof actual.versionsClashEach>) =>
+      steps.wait(["versionsClashEach", ...args], () => actual.versionsClashEach(...args)),
   };
 });
 
@@ -305,7 +313,7 @@ it("tells and keeps the reading of every change nothing touched, and only versio
             { move: other, step: at },
           ]);
     }
-  // Twelve moves at each of nineteen steps, and every two of them at every two steps.
-  expect({ steps: still.steps, cases }).toEqual({ steps: 19, cases: 24_054 });
+  // Twelve moves at each of fifteen steps, and every two of them at every two steps.
+  expect({ steps: still.steps, cases }).toEqual({ steps: 15, cases: 15_030 });
   expect(wrong).toEqual([]);
 });

@@ -25,11 +25,11 @@ import {
   LEFT_OUT_WORDS,
   PRACTICE_REF_PREFIX,
   versionsClash,
-  versionsClashEach,
 } from "./combine";
 import { combined, pruned, toldRebuild } from "./line";
 import { BatchPractice } from "./practice";
 import { BatchRebuilds } from "./rebuild";
+import { versionsClashEach } from "./stackReplay";
 import { BATCH_WORDS } from "./words";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -41,11 +41,11 @@ vi.mock("../utilityQos", async (importOriginal) =>
 // Every clash read still runs real git: the spy only counts the reads practice asks for.
 vi.mock("./combine", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./combine")>();
-  return {
-    ...actual,
-    versionsClash: vi.fn(actual.versionsClash),
-    versionsClashEach: vi.fn(actual.versionsClashEach),
-  };
+  return { ...actual, versionsClash: vi.fn(actual.versionsClash) };
+});
+vi.mock("./stackReplay", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./stackReplay")>();
+  return { ...actual, versionsClashEach: vi.fn(actual.versionsClashEach) };
 });
 
 /** Every whole-version clash read practice asked for, one at a time or many in one process. */
