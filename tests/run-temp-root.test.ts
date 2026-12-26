@@ -520,14 +520,15 @@ describe("a folder a run cannot simply remove", () => {
     () => {
       const shared = scratchDir("infinitary-kept-folder-");
       const ended = endedRoot(shared);
-      writeFileSync(join(ended, "held"), "");
+      const held = join(ended, "held");
+      writeFileSync(held, "");
 
       const run = runFixture(
         shared,
         {},
         config,
         "vitest",
-        nodeRefused(`file-write-unlink (subpath "${realpathSync(ended)}")`),
+        nodeRefused(`file-write-unlink (literal "${realpathSync(held)}")`),
       );
 
       expect(run.output).toContain("1 passed");
