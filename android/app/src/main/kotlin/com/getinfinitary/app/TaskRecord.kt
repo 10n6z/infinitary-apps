@@ -157,6 +157,8 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var dropping by remember { mutableStateOf(false) }
+    // The start Start now asked about: another computer or shortage, or none, puts the ask away.
+    var askedStart by remember { mutableStateOf<PhoneTask.RoomStart?>(null) }
     var tab by rememberSaveable(opened) { mutableStateOf("info") }
     var browser by rememberSaveable(opened) { mutableStateOf(false) }
     // Compose hands keys only to the focused node and its ancestors, so the record takes focus as it opens and as its
@@ -274,6 +276,7 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
                 // Escape answers an open drop question with Cancel, as the iPhone's cancel action does, and otherwise
                 // closes the record.
                 event.key == Key.Escape && dropping && busy == null -> { dropping = false; true }
+                event.key == Key.Escape && askedStart != null && busy == null -> { askedStart = null; true }
                 event.key == Key.Escape -> { onClose(); true }
                 // Back to Tasks, as Command-[ on the iPhone's record in the panel's place: the card beside it keeps its own keys.
                 PhoneKeyCommand.Back.matches(event) -> { onClose(); true }
@@ -349,13 +352,14 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
                         change(kind, args, "steer-task", PhoneRequest.`steer`, restore)
                     }
                 } else if (bar != null && showsBar) {
-                    RecordBar(task, bar, dropping, busy, session.canChange,
+                    RecordBar(task, bar, dropping, askedStart, busy, session.canChange,
                         drop = { end ->
                             val refusal = PhoneRecord.dropRefusal(task, end)
                             problem = refusal
                             dropping = refusal == null
                         },
                         cancelDrop = { dropping = false },
+                        askStart = { askedStart = it },
                         confirmDrop = { end ->
                             val args = mutableListOf<JsonElement>(JsonPrimitive(task.id), JsonPrimitive(end.raw))
                             task.dropEffects?.takeIf { end == PhoneRecord.End.dropTask }?.let { effects ->
@@ -383,6 +387,7 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
                                 )
                                 PhoneRecord.Next.startAgain -> run("start-again", listOf(JsonPrimitive(task.id), JsonPrimitive("start-again")))
                                 else -> {
+                                    askedStart = null
                                     val move = next.move ?: "start-task"
                                     change(PhoneIntent.Kind.Start(task.id, move), listOf(JsonPrimitive(task.id), JsonPrimitive(move)), move)
                                 }
@@ -1043,10 +1048,12 @@ internal fun RecordBar(
     task: PhoneTask,
     bar: PhoneRecord.Bar,
     dropping: Boolean,
+    askedStart: PhoneTask.RoomStart?,
     busy: String?,
     canChange: Boolean,
     drop: (PhoneRecord.End) -> Unit,
     cancelDrop: () -> Unit,
+    askStart: (PhoneTask.RoomStart?) -> Unit,
     confirmDrop: (PhoneRecord.End) -> Unit,
     dismiss: () -> Unit,
     next: (PhoneRecord.Next) -> Unit,
@@ -1059,6 +1066,15 @@ internal fun RecordBar(
             PhoneButton(PhoneRecordWords.dropCancel, enabled = busy == null, tag = "drop-cancel", onClick = cancelDrop)
             Spacer(Modifier.weight(1f))
             PhoneButton(PhoneRecordWords.dropTask, danger = true, enabled = busy == null && canChange, tag = "drop-confirm") { confirmDrop(end) }
+        }
+        return
+    }
+    if (bar.next == PhoneRecord.Next.startAnyway && askedStart != null && askedStart == task.queueWait?.startNow) {
+        Text(PhoneRecord.startAnywayAsk(askedStart), style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.testTag("start-anyway-question"))
+        Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+            PhoneButton(PhoneRecordWords.dropCancel, enabled = busy == null, tag = "start-anyway-cancel") { askStart(null) }
+            Spacer(Modifier.weight(1f))
+            PhoneButton(PhoneRecord.Next.startAnyway.label, primary = true, enabled = busy == null && canChange, tag = "start-anyway-confirm") { next(PhoneRecord.Next.startAnyway) }
         }
         return
     }
@@ -1082,7 +1098,7 @@ internal fun RecordBar(
             PhoneButton(
                 label, primary = true, tag = tag,
                 enabled = busy == null && canChange && step != PhoneRecord.Next.starting && !(bar.blocked && step in BLOCKED_STEPS),
-            ) { next(step) }
+            ) { if (step == PhoneRecord.Next.startAnyway) askStart(task.queueWait?.startNow) else next(step) }
         }
     }
 }
