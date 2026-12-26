@@ -641,7 +641,9 @@ On `anthropic-messages`, Pi ignores sampling settings and they stay listed as no
 A key the request policy owns is dropped and listed as not used, named with its path, such as `samplingParams.messages`: `model`, `stream`, `stream_options`, `messages`, `input`, `instructions`, `prompt`, `tools`, `tool_choice`, `max_tokens`, `max_completion_tokens`, `max_output_tokens`, `store`, `previous_response_id`, `conversation`, `background`, `service_tier`, `metadata`, `prompt_cache_key` and `prompt_cache_retention` (`CUSTOM_RESERVED_REQUEST_KEYS`).
 Pi merges sampling fields over the named request fields, so without this a file could replace the conversation or the output limit.
 `prompt_cache_options` is dropped and listed the same way, and `customPiModel` drops it from a saved connection's sampling fields too, so a file never chooses a cache the person did not.
-The one Pi builds itself is sent: on a profile with `supportsExplicitPromptCacheMode` (such as `openai/gpt-6.2-sol`), Short sends none and Long sends `{ "ttl": "12h" }` in place of Pi's `{ "ttl": "30m" }`, because these models already cache for 30 minutes unasked.
+The one Pi builds itself is sent on a profile with `supportsExplicitPromptCacheMode`, such as `openai/gpt-6.2-sol`.
+There Short sends none, and Long sends `{ "ttl": "12h" }` in place of Pi's `{ "ttl": "30m" }`.
+These models already cache for 30 minutes unasked, so Pi's value would make Long the same as Short.
 The 12-hour lifetime comes from the capability snapshot (`longCacheTtl`), so a line checked before it was added keeps sending `{ "ttl": "30m" }` until it is checked again.
 The request policy removes Pi's `{ "mode": "explicit" }` at None, so a line saved at None keeps the server's automatic caching.
 A connection with no profile never has the mode on, so it sends nothing.
