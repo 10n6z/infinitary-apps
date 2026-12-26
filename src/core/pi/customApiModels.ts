@@ -31,6 +31,13 @@ export type CustomCapabilities = {
   thinkingLevelMap?: ThinkingLevelMap;
   compat: OpenAICompletionsCompat | OpenAIResponsesCompat | AnthropicMessagesCompat;
   cacheRetentions: CacheRetention[];
+  /**
+   * The lifetime Long asks for on a Responses profile with explicit cache
+   * mode, in place of Pi's 30 minutes, which OpenAI already gives without
+   * asking. Absent on a snapshot saved before it, so a line keeps the request
+   * it was checked with until it is checked again.
+   */
+  longCacheTtl?: "12h";
 };
 
 const chatPolicy: OpenAICompletionsCompat = {
@@ -338,12 +345,17 @@ function snapshotOf(source: Model<CustomApiProtocol>, profile: string): CustomCa
     cacheRetentions.push("short");
   // Pi defaults this compatibility flag to true; an explicit false restricts the profile.
   if (compat.supportsLongCacheRetention !== false) cacheRetentions.push("long");
+  const explicitLong =
+    protocol === "openai-responses" &&
+    cacheRetentions.includes("long") &&
+    (compat as OpenAIResponsesCompat).supportsExplicitPromptCacheMode === true;
   return {
     profile,
     reasoning: true,
     ...(source.thinkingLevelMap ? { thinkingLevelMap: { ...source.thinkingLevelMap } } : {}),
     compat,
     cacheRetentions,
+    ...(explicitLong ? { longCacheTtl: "12h" as const } : {}),
   };
 }
 

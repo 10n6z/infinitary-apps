@@ -306,6 +306,10 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
     protocol: "openai-responses" | "openai-completions",
     cacheRetention: "none" | "short" | "long",
     requestFields?: CustomGeneration["requestFields"],
+    capabilities = customCapabilities(
+      protocol,
+      (protocol === "openai-responses" ? explicitProfile : chatProfile) ?? "",
+    ),
   ) => {
     const bodies: Record<string, unknown>[] = [];
     const transport: CustomApiTransport = {
@@ -319,13 +323,12 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
       assertSafeOutput() {},
       close() {},
     };
-    const profile = protocol === "openai-responses" ? explicitProfile : chatProfile;
     await generateCustomApi(transport, {
       protocol,
       model: "r",
       limits: { context: 32_768, output: 4_096 },
       storage: { kind: "no-store" },
-      capabilities: customCapabilities(protocol, profile ?? ""),
+      capabilities,
       cacheRetention,
       reasoning: "low",
       sessionId: "session-1",
@@ -342,9 +345,20 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
     expect([explicitProfile, chatProfile]).not.toContain(undefined);
   });
 
-  it("sends Pi's 30-minute lifetime at long and nothing at short", async () => {
-    expect((await send("openai-responses", "long")).prompt_cache_options).toEqual({ ttl: "30m" });
+  // OpenAI caches for 30 minutes without asking on these models, so Long asks
+  // for 12 hours; a gateway reply to {ttl: "12h"} counted every write as 12h.
+  it("sends a 12-hour lifetime at long and nothing at short", async () => {
+    expect((await send("openai-responses", "long")).prompt_cache_options).toEqual({ ttl: "12h" });
     expect(await send("openai-responses", "short")).not.toHaveProperty("prompt_cache_options");
+  });
+
+  it("keeps a line checked before the 12-hour lifetime on Pi's 30 minutes", async () => {
+    const { longCacheTtl: _, ...checkedBefore } = customCapabilities(
+      "openai-responses",
+      explicitProfile ?? "",
+    );
+    const body = await send("openai-responses", "long", undefined, checkedBefore);
+    expect(body.prompt_cache_options).toEqual({ ttl: "30m" });
   });
 
   it("strips Pi's explicit mode at none and sends no cache key", async () => {
@@ -355,7 +369,7 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
 
   it("never lets a file's saved sampling fields replace Pi's field at long", async () => {
     const body = await send("openai-responses", "long", saved);
-    expect(body.prompt_cache_options).toEqual({ ttl: "30m" });
+    expect(body.prompt_cache_options).toEqual({ ttl: "12h" });
   });
 
   it.each([

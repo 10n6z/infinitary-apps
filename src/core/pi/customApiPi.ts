@@ -232,7 +232,10 @@ function enforcePolicy(input: CustomGeneration, payload: unknown): Record<string
     delete body.metadata;
     delete body.service_tier;
   }
-  if ((input.cacheRetention ?? customDefaultCacheRetention(input.protocol)) === "none") {
+  const retention = input.cacheRetention ?? customDefaultCacheRetention(input.protocol);
+  if (retention === "long" && input.capabilities?.longCacheTtl && body.prompt_cache_options)
+    body.prompt_cache_options = { ttl: input.capabilities.longCacheTtl };
+  if (retention === "none") {
     // Pi's {mode: "explicit"} at none would switch the server's automatic
     // caching off for a line saved at none; a file's sampling fields never
     // reach here (customPiModel drops them), so Pi's own field is the only one.
