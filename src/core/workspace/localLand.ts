@@ -107,7 +107,9 @@ function refusedBeforeWriting(caught: unknown): boolean {
   return (
     errors.length > 0 &&
     errors.every((line) =>
-      /Unable to create '.+index\.lock': File exists|(unable to|could not) write index|: stash failed$|would be overwritten by merge/i.test(
+      // From the line's start: a branch's lock, met after the files are written,
+      // can end in `index.lock` too, behind "cannot lock ref".
+      /^\w+: (Unable to create '.+\/index\.lock': File exists|(unable to|could not) write index|stash failed$|(Your local changes|The following untracked) .+ would be overwritten by merge)/i.test(
         line,
       ),
     )
@@ -197,7 +199,7 @@ export async function landInFolder(
   check();
   const undo = await MergeUndo.before(repoDir, target, head, tree);
   try {
-    if (!forward) check();
+    check();
     // The commits this merge names as landed, and what an undo goes back to, both start at `target`.
     if ((await git(repoDir, ["rev-parse", "HEAD"])) !== target)
       // i18n-exempt: retried, then worded for the first mate by `landInTurn`.

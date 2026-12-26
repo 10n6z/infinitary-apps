@@ -24,8 +24,9 @@ import { WorkspaceService } from "./workspaceService";
  * and refused every later one): a local merge that is refused leaves the
  * project folder's branch, index and every file, the person's included, as
  * they were, and the same merge goes in once what stopped it is gone. The
- * exception: when another program holds a git lock during the undo, or git
- * is older than 2.38, the refusal says the folder was not put back.
+ * exception: when something also stops the undo, such as a held git lock, a
+ * project filter that fails on the old files too or a git older than 2.38,
+ * the refusal says the folder was not put back.
  *
  * A bounded check: every way below for git to stop, before it writes, after
  * some files or after all of them, by each way to merge, with each thing of
@@ -219,6 +220,23 @@ describe.each([
       files: { ...before.files, "a edited.md": "mine\n" },
       status: 'M "a edited.md"\n?? "my draft.md"',
     });
+  });
+
+  it("leaves the folder as it was when the held branch's own name ends in index", async () => {
+    const { dir, land } = await project(mainMoved, 0);
+    await git(dir, ["branch", "--move", "main", "search-index"]);
+    const before = await folderOf(dir);
+    write(dir, ".git/refs/heads/search-index.lock", "");
+
+    await expect(land()).rejects.toThrow("search-index.lock");
+    expect(await folderOf(dir)).toEqual(before);
+  });
+
+  it("says the folder was not put back when the project's filter fails on the old files too", async () => {
+    const { dir, land } = await project(mainMoved, 0);
+    await smudge(dir, "exit 1");
+
+    await expect(land()).rejects.toThrow("could not be put back as it was");
   });
 
   it.each([
