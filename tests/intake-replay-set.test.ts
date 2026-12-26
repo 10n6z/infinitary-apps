@@ -539,7 +539,9 @@ describe("outside intake replay seats' tools", () => {
       }),
     ).toEqual([]);
     expect(
-      await failures("lines-wake-review-drop", (host, key) => drop(host, key.W350, key.REV350)),
+      await failures("lines-wake-review-drop", async (host, key) => {
+        await drop(host, key.W350, key.REV350);
+      }),
     ).toEqual([]);
 
     expect(
