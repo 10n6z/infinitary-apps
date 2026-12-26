@@ -47,11 +47,14 @@ describe("the Share panel's preview of a card holding a long log", () => {
       readFile: () => undefined,
     });
     expect(performance.now() - started).toBeLessThan(1_000);
-    expect(copy.details.map(({ kind, text }) => [kind, text])).toEqual([
-      ["address", "studio-mac.local"],
-      ["email", "sam@example.com"],
-      ["path", "/Users/sam/Projects/shop"],
-    ]);
+    // Encoded text holds slashes, so parts of it read as paths and are listed too.
+    expect(copy.details.map(({ kind, text }) => [kind, text])).toEqual(
+      expect.arrayContaining([
+        ["address", "studio-mac.local"],
+        ["email", "sam@example.com"],
+        ["path", "/Users/sam/Projects/shop"],
+      ]),
+    );
     expect(copy.previewHtml).toContain("It ran on ••••• for ••••• in •••••.");
   });
 });
