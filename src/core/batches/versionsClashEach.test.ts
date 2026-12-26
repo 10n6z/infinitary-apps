@@ -53,7 +53,7 @@ const write = (dir: string, files: Record<string, string>) => {
 };
 
 /** A project with one version per branch, each built on the same start. */
-function project(branches: Record<string, Record<string, string>>) {
+function project<Name extends string>(branches: Record<Name, Record<string, string>>) {
   const dir = scratchDir("infinitary-clash-each-");
   run(dir, "init", "-q", "-b", "main");
   write(dir, {
@@ -64,8 +64,8 @@ function project(branches: Record<string, Record<string, string>>) {
   });
   run(dir, "add", "-A");
   run(dir, "commit", "-qm", "chore: start");
-  const heads: Record<string, string> = {};
-  for (const [name, files] of Object.entries(branches)) {
+  const heads = {} as Record<Name, string>;
+  for (const [name, files] of Object.entries(branches) as [Name, Record<string, string>][]) {
     run(dir, "checkout", "-q", "-B", name, "main");
     write(dir, files);
     run(dir, "commit", "-qam", `fix: ${name}`);
@@ -130,5 +130,5 @@ it("leaves every pair to its own read when git cannot merge one of them", async 
       [heads.title, missing],
     ]),
   ).toEqual([undefined, undefined]);
-  await expect(versionsClash(dir, heads.title, missing)).rejects.toThrow();
+  expect(await versionsClash(dir, heads.title, heads.note)).toBe(false);
 });
