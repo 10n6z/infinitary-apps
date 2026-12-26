@@ -33,7 +33,7 @@ import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
 import { focusedField } from "./pageField";
 import { pickerGuard } from "./pageGuard";
 import { answerScript, type Holding, holdPage, holdReady, newHolding } from "./pageHold";
-import { stillFrame, takeStill, WATCH_QUALITY } from "./pageStill";
+import { inputsBesideStill, stillFrame, takeStill, WATCH_QUALITY } from "./pageStill";
 import { cropPng } from "./pngCrop";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 import { type ProtocolSend, wheelScroll } from "./wheelScroll";
@@ -276,12 +276,12 @@ export type ProtocolState = {
   /** The captain's last input to reach the page, which the next one waits for. */
   inputs: Promise<void>;
   frames: PageFrames;
-  /** A sharp still being taken (`./pageStill.ts`), which a resize and a crewmate's picture wait for. */
+  /** A sharp still being taken (`./pageStill.ts`), which a resize, an input and a crewmate's picture wait for. */
   still?: Promise<void>;
   /** The page's size as the last still began. */
   stillOf?: HostBrowserViewport;
-  /** The crewmate's picture being taken, which a still waits for. */
-  captured?: Promise<unknown>;
+  /** The crewmate's pictures and the inputs not yet answered, which a still waits for. */
+  besideStill: Set<Promise<void>>;
   /** A picture's stream (`streamPicture`): every frame goes to it, none to the watcher. */
   picture?: (png: Buffer) => void;
 };
@@ -348,6 +348,7 @@ export function protocolState(
       beforeWrite: new Set(),
     },
     inputs: Promise.resolve(),
+    besideStill: new Set(),
     frames: new PageFrames(
       page.sendTo,
       (sessionId) => prepareDocument(page, state, sessionId),
@@ -984,8 +985,8 @@ export type ProtocolCommands = Pick<
 >;
 
 export function protocolCommands(page: ProtocolPage, state: ProtocolState): ProtocolCommands {
-  const { sendTo } = page;
-  const send = pageSend(page);
+  const sendTo = inputsBesideStill(page.sendTo, state);
+  const send = pageSend({ ...page, sendTo });
   const { frames } = state;
 
   /** The session and the browser's own number for the element a core number names. */

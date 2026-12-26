@@ -38,7 +38,7 @@ const gaps = (seen: { at: number }[]): number[] =>
   seen.slice(1).map((frame, index) => frame.at - (seen[index]?.at ?? 0));
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -184,6 +184,46 @@ describe("a small view beside a desktop window", () => {
     expect(phone.seen).toHaveLength(2);
     expect(page.size).toEqual({ width: 1280, height: 800 });
   });
+
+  // The page's own rule (docs/task-browser.md): a view that asks again is sent
+  // the page as it is now, and the shortest interval any view asked for counts.
+  it.each([
+    { who: "the same view asks again", joins: false },
+    { who: "a second view joins", joins: true },
+  ])("sends the page now, not after the longer interval, when $who", async ({ joins }) => {
+    const { page, views } = await opened();
+    const slow = viewer();
+    views.watch(slow.view, "t1", { everyMs: 60_000 });
+    page.paint("first");
+    await vi.advanceTimersByTimeAsync(1_000);
+    page.paint("changed");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(slow.seen.map((frame) => frame.data)).toEqual(["first"]);
+    const quick = joins ? viewer() : slow;
+    const asked = Date.now();
+    views.watch(quick.view, "t1", { everyMs: 100 });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(quick.seen.at(-1)).toMatchObject({ data: "changed" });
+    expect((quick.seen.at(-1)?.at ?? 0) - asked).toBeLessThanOrEqual(100);
+    page.paint("later");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(quick.seen.at(-1)?.data).toBe("later");
+    // The view that asked for a minute between pictures still gets its own.
+    if (joins) expect(slow.seen.map((frame) => frame.data)).toEqual(["first"]);
+  });
+
+  it("counts a shorter interval from the last picture, never from the asking", async () => {
+    const { page, views } = await opened();
+    const phone = viewer();
+    views.watch(phone.view, "t1", { everyMs: 1_000 });
+    page.paint("first");
+    await vi.advanceTimersByTimeAsync(50);
+    page.paint("changed");
+    views.watch(phone.view, "t1", { everyMs: 200 });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(phone.seen.map((frame) => frame.data)).toEqual(["first", "changed"]);
+    expect(gaps(phone.seen)).toEqual([200]);
+  });
 });
 
 // Outside request #1382's plan: orders to a computer that runs work carry the
@@ -192,7 +232,7 @@ describe('a page on a computer that runs work (docs/task-browser.md, "On another
   async function there(changes: string[]) {
     vi.useRealTimers();
     const world = await workComputerBrowsers({ url: "https://example.com/", changes });
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
     world.page.stillAnswer = "sharp";
     world.page.focused = { kind: "email" };
     const phone = viewer();

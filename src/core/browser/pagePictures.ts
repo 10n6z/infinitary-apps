@@ -59,6 +59,7 @@ export class PicturePace<T> {
   private next: { value: T } | undefined;
   private busy = false;
   private ended = false;
+  private sentAt = 0;
   private cancel: (() => void) | undefined;
 
   constructor(
@@ -71,6 +72,13 @@ export class PicturePace<T> {
     if (this.ended) return;
     this.next = { value };
     if (!this.busy) void this.run();
+  }
+
+  /** The interval changed: a wait already begun ends by the new one, still counted from the last sent. */
+  retime(): void {
+    if (!this.cancel || this.ended) return;
+    this.cancel();
+    this.wait();
   }
 
   end(): void {
@@ -90,7 +98,15 @@ export class PicturePace<T> {
       // One that could not be sent is gone; the next is newer.
     }
     if (this.ended) return;
-    this.cancel = this.timer(this.everyMs(), () => {
+    this.sentAt = performance.now();
+    this.wait();
+  }
+
+  private wait(): void {
+    // Rounded up: a timer drops the part of a millisecond, and would end the wait early.
+    const left = Math.max(0, Math.ceil(this.everyMs() - (performance.now() - this.sentAt)));
+    this.cancel = this.timer(left, () => {
+      this.cancel = undefined;
       this.busy = false;
       void this.run();
     });
@@ -130,8 +146,9 @@ export class PageFeed {
     this.unwatch = page.watch((frame) => this.drawn(frame));
   }
 
-  /** The page as it is now, for a watch with options that just began on a page that may be resting. */
+  /** The page as it is now, at the interval asked for now: a watch with options just began, maybe on a page that rests. */
   again(): void {
+    this.pace.retime();
     if (this.newest && this.wants().paced) this.offer(this.newest);
   }
 

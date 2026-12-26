@@ -850,18 +850,23 @@ A watch without options, as every window's is, gets the page's stream as it come
   so the browser's screenshot takes the still,
   scaled as it is drawn (`src/main/host/pageStill.ts`),
   and the page sees no resize and no other pixel ratio.
-  A resize and a crewmate's picture wait for a still to end, at most a second, because the browser puts back at a still's end the layout it found at its start.
+  A resize, a crewmate's picture and every input, the captain's or the crewmate's, wait for a still to end, at most a second:
+  the browser puts back at a still's end the layout it found at its start,
+  and loses most presses sent beside one.
+  A still waits for the pictures and inputs already sent.
   The page's stream is asked for again after each still, since a change drawn as one began may reach it at the still's size alone.
   A page whose text cursor blinks rests in two pictures, and each gets one still.
   Linux and Windows send none, since a hidden window there may leave a screenshot unanswered.
 - `field` on each picture says what the page's focus is in: an editable field by its kind (`TASK_BROWSER_FIELD_KINDS`) and its box on the page, or null when it is in none.
   It is absent when the page did not answer in time, as one stopped on a dialog.
+  A reading inside a frame that goes away ends with it (`src/main/host/endingWithFrame.ts`), so the next picture is read afresh.
   The reading follows the focus into frames, from another site too, and into closed shadow roots (`src/main/host/pageField.ts`).
   It asks the page for the field's type and hints, never its value, name or label, and what leaves it is one of the closed kinds.
   It goes with that viewer's pictures alone: no fact, record or log holds it.
 
 One page serves every watch: the shortest interval any of them asked for and a still when any wants one, then each viewer's own pace (`BrowserViews`).
 A view that asks again changes its options, keeps the room it gave the page, and is sent the page as it is now.
+A shorter interval counts at once, from the last picture sent.
 
 ## From a card
 

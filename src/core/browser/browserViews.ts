@@ -108,6 +108,7 @@ export class BrowserViews {
     const watch = held ?? this.newWatch(viewer, taskId);
     watch.options = options;
     watch.last = undefined;
+    watch.pace.retime();
     mine.set(taskId, watch);
     // A task that moved to another computer since is still watched where it was: both end together.
     const before = watch.unwatch;

@@ -42,6 +42,7 @@ import {
   until,
 } from "../../../../tests/helpers/chromeEngineSite";
 import { customApiCaFixture } from "../../../../tests/helpers/customApiCaFixture";
+import { jpegSize } from "../../../../tests/helpers/jpegSize";
 import {
   closeCollectors,
   collector,
@@ -67,21 +68,6 @@ import { chromeMajor } from "./chromeEngine";
 vi.setConfig({ testTimeout: 15_000 });
 
 serveChromeEngineSite();
-
-/** A JPEG's own width and height, from its start-of-frame segment. */
-function jpegSize(data: Buffer): { width: number; height: number } | undefined {
-  for (let at = 2; at + 9 < data.length; ) {
-    if (data[at] !== 0xff) return undefined;
-    const marker = data[at + 1] ?? 0;
-    const length = data.readUInt16BE(at + 2);
-    // SOF0 to SOF15, less DHT (C4), JPG (C8) and DAC (CC), which share the range.
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-      return { height: data.readUInt16BE(at + 5), width: data.readUInt16BE(at + 7) };
-    }
-    at += 2 + length;
-  }
-  return undefined;
-}
 
 describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", () => {
   it("opens a page in this computer's Chrome that sites see as Google Chrome, not automation", async () => {
@@ -224,6 +210,78 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
       stop();
       page.close();
     },
+  );
+
+  // The review of the same plan's part 1: an input beside a still was lost, by
+  // measure in Chrome every one sent 20 ms into it, on the page as in a frame.
+  it.skipIf(process.platform !== "darwin")(
+    "loses no press, click or key beside a still, on the page or in another site's frame",
+    async () => {
+      const { open } = await opening();
+      const running = engine();
+      const page = await running.open(open);
+      await page.load(local("/signs-in"));
+      await until(() => targetNamed(page, "Your vault password").catch(() => undefined));
+      const reading = running.pages()[0];
+      await reading?.evaluate(
+        "window.heard = []; for (const type of ['mousedown', 'mouseup', 'keydown']) addEventListener(type, (event) => { heard.push([type, event.key ?? [event.clientX, event.clientY].join()].join(' ')); }, true); void 0",
+      );
+      const pointer = (type: "move" | "down" | "up", x: number, y: number) =>
+        page.input({
+          kind: "pointer",
+          type,
+          x,
+          y,
+          button: type === "move" ? "none" : "left",
+          clickCount: type === "move" ? 0 : 1,
+          modifiers: 0,
+        });
+      const beside = async (intoIt: number, send: () => Promise<unknown>) => {
+        const still = page.still();
+        await new Promise((resolve) => setTimeout(resolve, intoIt));
+        await send();
+        expect(jpegSize(Buffer.from((await still) ?? "", "base64"))).toEqual({
+          width: 2560,
+          height: 1600,
+        });
+      };
+      for (const intoIt of [0, 5, 20, 40]) {
+        for (let round = 0; round < 5; round += 1) {
+          await reading?.evaluate("void (heard.length = 0)");
+          await beside(intoIt, async () => {
+            // Sent together, as a quick press is: the release never overtakes its press.
+            await Promise.all([
+              pointer("move", 700, 500),
+              pointer("down", 700, 500),
+              pointer("up", 700, 500),
+            ]);
+          });
+          await beside(intoIt, () => page.click({ x: 640, y: 420 }));
+          await beside(intoIt, () => page.press("Escape"));
+          // A still that begins while the button is held.
+          await pointer("down", 710, 510);
+          await beside(intoIt, () => pointer("up", 710, 510));
+          expect(JSON.parse(String(await reading?.evaluate("JSON.stringify(heard)")))).toEqual([
+            "mousedown 700,500",
+            "mouseup 700,500",
+            "mousedown 640,420",
+            "mouseup 640,420",
+            "keydown Escape",
+            "mousedown 710,510",
+            "mouseup 710,510",
+          ]);
+          expect(await page.field()).toBeNull();
+          await beside(intoIt, async () => {
+            await pointer("move", 130, 140);
+            await pointer("down", 130, 140);
+            await pointer("up", 130, 140);
+          });
+          expect((await page.field())?.kind).toBe("password");
+        }
+      }
+      page.close();
+    },
+    60_000,
   );
 
   // The same plan: "Never its value, name or label", also in a frame from another site.

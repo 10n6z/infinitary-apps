@@ -1,4 +1,5 @@
 import type { ProtocolState } from "./pageProtocol";
+import type { SessionSend } from "./taskBrowserFrames";
 import type { ProtocolSend } from "./wheelScroll";
 
 /**
@@ -7,14 +8,15 @@ import type { ProtocolSend } from "./wheelScroll";
  * browser's own screenshot takes it, scaled as it is drawn: the page sees no
  * resize and no other pixel ratio. While it runs the browser holds the
  * page's layout and puts back at its end the one it found, so a resize sent
- * meanwhile would be lost, and one waits for the other.
+ * meanwhile would be lost, and most presses are too, on the page as in a
+ * frame. So a still and each of these wait for one another.
  */
 
 /** The watched page's pictures: sharp enough to read, small enough to stream. */
 export const WATCH_QUALITY = 80;
 /** A still's pixels per point. */
 const STILL_SCALE = 2;
-/** How long a resize or a crewmate's picture waits for a still, which takes well under this unless the page is stopped. */
+/** How long a resize, an input or a crewmate's picture waits for a still, which takes well under this unless the page is stopped. */
 const STILL_WAIT_MS = 1_000;
 
 /** Whether a frame of the page's stream caught the last still being drawn: it is that much larger than the page was. */
@@ -48,18 +50,42 @@ export function stillDone(state: ProtocolState): Promise<void> | undefined {
   });
 }
 
-/** Takes a crewmate's picture, never beside a still; `take` always ends, answered or not. */
+/** Runs what a still would spoil, never beside one: a crewmate's picture or an input. */
 export async function besideStill<T>(state: ProtocolState, take: () => Promise<T>): Promise<T> {
   const waiting = stillDone(state);
   if (waiting) await waiting;
   const taking = take();
-  const captured = taking
+  const ended = taking
     .catch(() => undefined)
     .then(() => {
-      if (state.captured === captured) state.captured = undefined;
+      state.besideStill.delete(ended);
     });
-  state.captured = captured;
+  state.besideStill.add(ended);
   return taking;
+}
+
+/**
+ * The page's protocol with every input kept from a still, the captain's and
+ * the crewmate's. Inputs go in the order they came: while one waits, a later
+ * one waits behind it, so a release never overtakes its press.
+ */
+export function inputsBesideStill(send: SessionSend, state: ProtocolState): SessionSend {
+  let last: Promise<void> | undefined;
+  return async <T = Record<string, unknown>>(
+    method: string,
+    params?: Record<string, unknown>,
+    sessionId?: string,
+  ): Promise<T> => {
+    if (!method.startsWith("Input.")) return send<T>(method, params, sessionId);
+    const before = last ?? stillDone(state);
+    if (before) {
+      const turn = before.then(() => undefined);
+      last = turn;
+      await turn;
+      if (last === turn) last = undefined;
+    }
+    return besideStill(state, () => send<T>(method, params, sessionId));
+  };
 }
 
 /** The visible page at two pixels per point, or nothing when the page changed its size meanwhile. */
@@ -68,8 +94,8 @@ export async function takeStill(
   state: ProtocolState,
   after: { layOut: () => Promise<unknown>; restream: () => Promise<unknown> },
 ): Promise<string | undefined> {
-  // Nothing is awaited when no picture runs, so whatever is asked for next finds this still.
-  while (state.captured) await state.captured;
+  // Nothing is awaited when nothing runs, so whatever is asked for next finds this still.
+  while (state.besideStill.size > 0) await Promise.all(state.besideStill);
   if (state.still) return undefined;
   let done = (): void => undefined;
   state.still = new Promise((resolve) => {
@@ -96,8 +122,8 @@ export async function takeStill(
   } finally {
     // One that stopped waiting for this still ran beside it. A resize was
     // undone as the still ended; a picture may leave the page at the still's scale.
-    const beside = state.captured;
-    if (beside) await beside;
+    const beside = state.besideStill.size > 0;
+    if (beside) await Promise.all(state.besideStill);
     if (beside || state.size !== size) await after.layOut().catch(() => undefined);
     state.still = undefined;
     done();
