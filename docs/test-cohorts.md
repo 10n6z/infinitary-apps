@@ -261,6 +261,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `tests/naming-replacement.test.ts` | real git: a project's, the default workspace's and the personal workspace's commits, and a task branch's, at the run's own priority | 10 s (Linux fastest 1.1 s for its slowest case) |
 | `tests/wording-change-command.test.ts` | real git and node: the wording script run on a throwaway project, from a base commit and from an uncommitted edit | 5 s default |
 | `src/core/workspace/changeLines.test.ts` | real git: a change rebuilt on a batch, at the run's own priority | 5 s default |
+| `src/core/workspace/trackedIntegrationRefs.test.ts` | real git: throwaway projects with a local remote of the task's own, and git's own trace of the refs it visited, at the run's own priority | 15 s |
 | `src/core/workspace/workspaceService.test.ts` | real git, at the run's own priority | 15 s |
 | `src/core/workspace/movingTaskBranch.test.ts` | real git: every state of a moving task's branch where it arrives, 50 cases in one repository, at the run's own priority | 55 s for the bounded check (Mac fastest 10.5 s) |
 | `src/core/workspace/takeBackCopy.bounded.test.ts` | real git: every case of the rule that a start takes back a copy at its task's path only when switching it loses nothing, 128 copies in four lanes at once, at the run's own priority | 35 s for the bounded check (Mac fastest 6.6 s) |

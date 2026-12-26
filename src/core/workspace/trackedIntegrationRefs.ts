@@ -36,6 +36,9 @@ export async function trackedIntegrationRefs(
       .filter(Boolean);
     for (const remote of remotes) {
       taskRemoteRefs.add(`refs/remotes/${remote}/${branch}`);
+      // Named, never found by listing refs/remotes: git opens a file for every
+      // unpacked branch there, and each task's own remote adds a whole set (#2411).
+      candidates.add(`refs/remotes/${remote}/HEAD`);
       if (into) candidates.add(`refs/remotes/${remote}/${into}`);
     }
   } catch {
@@ -48,15 +51,6 @@ export async function trackedIntegrationRefs(
     if (upstream) candidates.add(upstream);
   } catch {
     // Detached HEAD or no upstream.
-  }
-
-  try {
-    const refs = await git(repoDir, ["for-each-ref", "--format=%(refname)", "refs/remotes"]);
-    for (const ref of refs.split("\n")) {
-      if (ref.endsWith("/HEAD")) candidates.add(ref);
-    }
-  } catch {
-    // No remote-tracking refs.
   }
 
   const integrationRefs: string[] = [];
