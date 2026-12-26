@@ -1143,7 +1143,9 @@ describe("owed-items.mjs property (every case): a workflow comment left unread n
                   return { ...bot, id: i + 1, ...(kind === "reply" ? { crewReply: true } : {}) };
                 }) as SavedComment[];
                 const comments = known.filter((c) => since === null || c.created_at >= since);
-                const ask = new Set(botCommentsToRead({ open, comments, permissions: PERMISSIONS }));
+                const ask = new Set(
+                  botCommentsToRead({ open, comments, permissions: PERMISSIONS }),
+                );
                 const listed = (seen: SavedComment[]) =>
                   owedItems({
                     since,
