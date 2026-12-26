@@ -86,7 +86,7 @@ function* orders(page: Event[], browser: Event[]): Generator<Event[]> {
 async function answers(
   events: Event[],
   reached: string[] = [],
-  closes = false,
+  until: "told" | "now" | "closed" = "told",
 ): Promise<Record<string, boolean>> {
   const answered: Record<string, boolean> = {};
   const pipe = {
@@ -124,7 +124,12 @@ async function answers(
     close: () => undefined,
   } as unknown as ChromePageInput);
   for (const [method, params, session] of events) page.message(method, params, session ?? PAGE);
-  if (closes) {
+  if (until === "now") {
+    const now = { ...answered };
+    page.gone("closed");
+    return now;
+  }
+  if (until === "closed") {
     // Chrome sends on what is still unanswered once the page's session ends.
     page.page.close();
     for (const [method, params] of events) {
@@ -226,7 +231,7 @@ describe("who made a page's call to a program, in every order Chrome can tell of
         pauses("beacon", TOP, { ...leaving, origin: ALLOWED }),
       ],
       [],
-      true,
+      "now",
     );
     expect(got).toEqual({ image: false, beacon: true });
   });
@@ -238,7 +243,7 @@ describe("who made a page's call to a program, in every order Chrome can tell of
       sends("image", TOP, "L2", `${OTHER}/page`),
     ];
     for (const told of [0, 1, 2, 3])
-      expect(await answers([...page.slice(0, told), pauses("image", TOP)], [], true)).toEqual({
+      expect(await answers([...page.slice(0, told), pauses("image", TOP)], [], "closed")).toEqual({
         image: false,
       });
   });

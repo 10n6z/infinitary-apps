@@ -14,8 +14,8 @@
  * once; any other whose event has not come waits for it.
  *
  * Chrome sends a request it still holds on its way when its page's session
- * ends, so what waits is answered before the app closes the page. A page can
- * close itself first: only the shortness of the wait bounds that.
+ * ends, so what waits is answered before the app closes the page. A site that
+ * closes its own page while a call waits still gets that call through.
  */
 
 /**
