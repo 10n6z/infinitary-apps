@@ -638,10 +638,10 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
    * macOS asks in the app's name at the first Allow, and says what a card may
    * do with the picture.
    */
-  it("asks for the camera in our own words, naming cards alone, in the release and the local app", () => {
+  it("asks for the camera in our own words, naming cards and websites, in the release and the local app", () => {
     const release = loadYamlFile("electron-builder.yml").mac as Record<string, unknown>;
     expect((release.extendInfo as Record<string, unknown>).NSCameraUsageDescription).toBe(
-      "Infinitary uses the camera only for a card you allow to use it, and only while that card is open in front of you. The card gets the picture on this computer and sends what it sees only when you press something in it. Infinitary never keeps the picture.",
+      "Infinitary uses the camera only for a card or a website you allow. A card gets the picture on this computer, only while it is open in front of you, and sends what it sees only when you press something in it. A website you allow in your crew's browser gets the picture itself. Infinitary never keeps the picture.",
     );
     expect(mac.extendInfo as Record<string, unknown>).not.toHaveProperty(
       "NSCameraUsageDescription",

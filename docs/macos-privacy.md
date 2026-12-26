@@ -154,7 +154,7 @@ No task owns the app's own read, so its line is in the general Activity and in S
 ## A crewmate's program, the microphone and the camera
 
 macOS gives a permission to a whole app and holds Infinitary responsible for every program it starts.
-So once a person allows Infinitary the microphone for dictation and calls, or the camera for a card, any program a crewmate runs could open it with no question.
+So once a person allows Infinitary the microphone for dictation and calls, or the camera for a card or a site in the crew's browser, any program a crewmate runs could open it with no question.
 **The app acts after the microphone or camera has opened, never before: a program can take in sound or pictures until it is paused.**
 It stops such a program as soon as macOS's log names it (`CaptureWatch`, `src/core/privacy/captureWatch.ts`), on the home and on every Mac that runs work for it.
 

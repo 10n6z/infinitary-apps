@@ -586,23 +586,23 @@ test("the system is asked for the camera at the first Allow, and its answer deci
   const { app, page } = await open([card("card-game", GAME, PAGE, 30)], {
     cameraAccess: "not-determined",
   });
-  const answer = (access: "granted" | "denied") =>
+  const answer = (access: "granted" | "denied" | "not-determined") =>
     app.evaluate((_electron, said) => {
       process.env.INFINITARY_CAMERA_ACCESS = said;
     }, access);
-  const waits = async (alreadyOn: string[]) => {
+  const waits = async () => {
     await expect(async () => {
       if (await allow(page).isVisible()) await pressKey(allow(page), "Enter");
       await expect(row(page)).toContainText(m.captureOpening(), { timeout: 300 });
     }).toPass();
     await frameGesturesDecided(page);
-    expect(await devicesOn(page)).toEqual(alreadyOn);
+    expect(await devicesOn(page)).toEqual([]);
   };
 
   // Stop while the system still asks: a yes that comes later turns nothing on.
   await clickInBody(cardBody(page, GAME).locator("#both"));
   await expect(row(page)).toHaveAttribute("data-card-capture", "asking");
-  await waits([]);
+  await waits();
   await pressKey(row(page).locator("[data-capture-stop]"), "Enter");
   await saysOf(page, "start").toBe("NotAllowedError");
   await answer("granted");
@@ -610,7 +610,18 @@ test("the system is asked for the camera at the first Allow, and its answer deci
   expect(await devicesOn(page)).toEqual([]);
   await expect(row(page)).toHaveCount(0);
 
+  // Don't Allow, answered while the system asks.
+  await answer("not-determined");
+  await clickInBody(cardBody(page, GAME).locator("#both"));
+  await expect(row(page)).toHaveAttribute("data-card-capture", "asking");
+  await waits();
+  await saysOf(page, "start").toBe("asked");
   await answer("denied");
+  await expect(row(page)).toContainText(m.captureShutOff());
+  await saysOf(page, "start").toBe("NotAllowedError");
+  expect(await devicesOn(page)).toEqual([]);
+
+  // Off already in the system's settings, so nobody is asked.
   await clickInBody(cardBody(page, GAME).locator("#both"));
   await expect(row(page)).toHaveAttribute("data-card-capture", "asking");
   await expect(async () => {
@@ -624,7 +635,7 @@ test("the system is asked for the camera at the first Allow, and its answer deci
   await answer("not-determined");
   await clickInBody(cardBody(page, GAME).locator("#both"));
   await expect(row(page)).toHaveAttribute("data-card-capture", "asking");
-  await waits([]);
+  await waits();
   await answer("granted");
   await saysOf(page, "start").toBe("audio live, video live");
   expect(await devicesOn(page)).toEqual(["audio", "video"]);

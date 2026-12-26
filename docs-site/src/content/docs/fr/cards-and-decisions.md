@@ -260,6 +260,7 @@ Infinitary ne garde ni images ni son d'une carte.
 Une fois que vous avez autorisé l'accès, la carte n'envoie quelque chose que lorsque vous appuyez sur un de ses éléments.
 
 Sur un Mac, macOS demande aussi une fois si Infinitary peut utiliser la caméra, la première fois que vous choisissez **Autoriser** pour une carte qui en a besoin.
+La même question peut apparaître quand vous autorisez la caméra à un site web dans le [navigateur de l’équipage](/fr/the-crews-browser/).
 Ce oui vaut pour tous les programmes que lance Infinitary : Infinitary arrête donc le programme d’un équipier qui ouvre la caméra ou le micro et le nomme dans l’Activité de la tâche.
 Il agit juste après l’ouverture, pas avant, et seulement sur un compte administrateur.
 

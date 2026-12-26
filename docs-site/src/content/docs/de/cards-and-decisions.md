@@ -260,6 +260,7 @@ Infinitary behält keine Bilder und keinen Ton aus einer Karte.
 Sobald du es erlaubt hast, sendet die Karte nur etwas, wenn du etwas in ihr drückst.
 
 Auf einem Mac fragt zusätzlich macOS einmal, ob Infinitary die Kamera verwenden darf, wenn du zum ersten Mal **Erlauben** für eine Karte wählst, die sie braucht.
+Dieselbe Frage kann erscheinen, wenn du einer Website im [Browser der Crew](/de/the-crews-browser/) die Kamera erlaubst.
 Dieses Ja gilt für jedes Programm, das Infinitary startet. Deshalb beendet Infinitary ein Programm eines Crewmitglieds, das Kamera oder Mikrofon öffnet, und nennt es in der Aktivität der Aufgabe.
 Das geschieht kurz nach dem Öffnen, nicht davor, und nur in einem Administratorkonto.
 

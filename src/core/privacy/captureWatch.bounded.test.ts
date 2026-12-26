@@ -82,7 +82,14 @@ const COMMANDS: Record<number, string> = {
 
 type Table = "read" | "unread" | "failed";
 
-function lab(options: { naming?: "found" | "none" | "throws" | "never"; table?: Table } = {}) {
+function lab(
+  options: {
+    naming?: "found" | "none" | "throws" | "never";
+    table?: Table;
+    /** A program that was ended takes no more signals, as on a Mac. */
+    staysEnded?: boolean;
+  } = {},
+) {
   const sent: { pid: number; signal: string; at: number }[] = [];
   const told = vi.fn();
   const watch = new CaptureWatch({
@@ -104,7 +111,14 @@ function lab(options: { naming?: "found" | "none" | "throws" | "never"; table?: 
       if (naming === "never") return new Promise(() => {});
       return Promise.resolve(naming === "none" ? undefined : OWNERS[pid]);
     },
-    signal: (pid, signal) => sent.push({ pid, signal, at: Date.now() }),
+    signal: (pid, signal) => {
+      if (
+        options.staysEnded &&
+        sent.some((earlier) => earlier.pid === pid && earlier.signal === "SIGKILL")
+      )
+        throw new Error("kill ESRCH");
+      sent.push({ pid, signal, at: Date.now() });
+    },
     onStop: told,
     run: "run",
   });
@@ -196,6 +210,85 @@ it("stops every crewmate's program macOS did not refuse, and nothing else, in ev
   // 9 programs of 2,880 cases, and the one that needs its name of 720.
   expect(cases).toBe(9 * 2_880 + 720);
 });
+
+// The rule for a program that opens both devices: macOS answers for each one
+// alone, and once a device it did not refuse is asked for, the program takes in
+// nothing more before it is ended. A program refused both goes on.
+it("keeps a program that opens both devices paused until every one is answered, in every case", async () => {
+  const services = ["kTCCServiceMicrophone", "kTCCServiceCamera"] as const;
+  const names = { kTCCServiceMicrophone: "microphone", kTCCServiceCamera: "camera" };
+  const answers = [2, 1, 0, undefined] as const;
+  let cases = 0;
+  for (const program of PROGRAMS)
+    for (const order of [services, services.toReversed()])
+      for (const first of answers)
+        for (const second of answers)
+          for (const gapMs of [0, 5, 60, 700])
+            for (const answerMs of [0, 12, 200])
+              for (const { naming, table } of READINGS) {
+                if (program.pid === 4205 && naming !== "found") continue;
+                cases += 1;
+                const { watch, sent, signalsTo } = lab({ naming, table, staysEnded: true });
+                const began = Date.now();
+                const asks = order.map((service, at) => ({
+                  service,
+                  request: `210.${at + 1}`,
+                  answer: at === 0 ? first : second,
+                  heardAt: at * gapMs,
+                }));
+                // A program that was ended asks for nothing more.
+                const made = new Set<string>();
+                for (const { service, request, answer, heardAt } of asks) {
+                  const asked = {
+                    ...{ request, service, preflight: service === "kTCCServiceCamera" },
+                    ...{ responsible: APP, accessing: program.pid, program: program.path },
+                  };
+                  setTimeout(() => {
+                    if (signalsTo(program.pid).includes("SIGKILL")) return;
+                    made.add(request);
+                    watch.heard(captureContext(asked));
+                    watch.heard(captureAttribution(asked));
+                  }, heardAt);
+                  if (answer !== undefined)
+                    setTimeout(
+                      () => watch.heard(captureResult(request, answer)),
+                      heardAt + answerMs,
+                    );
+                }
+                await vi.advanceTimersByTimeAsync(gapMs + answerMs + LONGEST_MS);
+                const signals = sent.map(({ signal, at }) => ({ signal, at: at - began }));
+                const label = JSON.stringify({
+                  ...{ program: program.name, order, first, second },
+                  ...{ gapMs, answerMs, naming, table, signals },
+                });
+                const opened =
+                  program.side === "crew"
+                    ? asks.filter(({ request, answer }) => made.has(request) && answer !== 0)
+                    : [];
+                const told: string[] = watch.reading().map(({ device }) => device);
+                expect(
+                  opened.map(({ service }) => names[service]),
+                  label,
+                ).toEqual(expect.arrayContaining(told));
+                expect(told.length > 0, label).toBe(opened.length > 0);
+                if (opened.length === 0) {
+                  expect(
+                    signals.map(({ signal }) => signal),
+                    label,
+                  ).not.toContain("SIGKILL");
+                  if (signals.length) expect(signals.at(-1)?.signal, label).toBe("SIGCONT");
+                  continue;
+                }
+                expect(signals.at(-1)?.signal, label).toBe("SIGKILL");
+                const from = Math.min(...opened.map(({ heardAt }) => heardAt));
+                const resumed = signals.filter(
+                  ({ signal, at }) => signal === "SIGCONT" && at > from,
+                );
+                expect(resumed, label).toEqual([]);
+              }
+  // 2 orders, 16 pairs of answers, 4 gaps, 3 waits and 12 readings for 9 programs; 3 readings for the one that needs its name.
+  expect(cases).toBe(9 * 4_608 + 1_152);
+}, 60_000);
 
 // macOS's log of 2026-12-26 for a program that went through opening a real
 // camera one step at a time, with its names, paths and numbers replaced: it

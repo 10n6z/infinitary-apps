@@ -455,9 +455,10 @@ The window reads nothing from the pictures or the sound but how loud the microph
 - A card gets 640 by 480 pictures at 30 a second unless it asks for more, up to 1280 by 720.
   The next picture is taken only once the card took the last, so a slow card misses pictures and never falls behind.
 - A card reads names of its own for the devices, and their labels only once the captain allowed them, as on the web.
-- On a Mac, Infinitary itself holds the camera permission. macOS asks for it once, at the first Allow on a card that wants the camera, and never before:
+- On a Mac, Infinitary itself holds the camera permission. macOS asks a person for it once, and Infinitary itself asks only at the first Allow on a card that wants the camera:
   opening the app or a card,
   listing devices and drawing the row only read the answer (`src/main/cameraAccess.ts`).
+  A site the captain allowed the camera in the crew's browser, or a crewmate's program that asks for it, can bring up the same question first.
   No device opens until a person answers macOS,
   and after a no the card gets `NotAllowedError` and the row says why. macOS counts a crewmate's program as Infinitary,
   so the app stops one that opens the camera,

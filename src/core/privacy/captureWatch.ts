@@ -152,12 +152,16 @@ export class CaptureWatch {
     } finally {
       this.judging.delete(judged);
     }
+    // One pause covers every device a program opens, so the last one judged lets it go.
+    const judging = [...this.judging].some((other) => other.startsWith(`${line.accessing} `));
+    if (!judging && this.held.has(line.accessing)) this.send(line.accessing, "SIGCONT");
   }
 
   /**
    * The program is held (SIGSTOP) before anything is read, so it takes in no
    * more sound or pictures while its task is found, which needs it alive. A program from
    * the app's own bundle is read first instead, so dictation and a card's camera never pause.
+   * One still held when this returns goes on.
    */
   private async opened(pid: number, path: string | undefined, opening: Opening): Promise<void> {
     const { ownBundle } = this.options;
@@ -175,19 +179,10 @@ export class CaptureWatch {
       return;
     }
     const browsers = this.options.ownBrowsers?.();
-    if (browsers && [pid, ...above].some((each) => browsers.has(each))) {
-      this.send(pid, "SIGCONT");
-      return;
-    }
+    if (browsers && [pid, ...above].some((each) => browsers.has(each))) return;
     const command = await this.options.commandOf(pid).catch(() => undefined);
-    if (command && MADE_UP_DEVICE_SWITCH.test(command)) {
-      this.send(pid, "SIGCONT");
-      return;
-    }
-    if ((await within(opening.answer, ANSWER_WAIT_MS)) === "refused") {
-      this.send(pid, "SIGCONT");
-      return;
-    }
+    if (command && MADE_UP_DEVICE_SWITCH.test(command)) return;
+    if ((await within(opening.answer, ANSWER_WAIT_MS)) === "refused") return;
     const taskId = await within(naming, NAMING_LIMIT_MS);
     this.send(pid, "SIGKILL");
     this.keep(opening.device, basename(path ?? "").slice(0, PROGRAM_NAME_MAX), taskId);
