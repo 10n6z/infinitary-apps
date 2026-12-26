@@ -229876,6 +229876,14 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 250
+                },
+                "runsIn": {
+                  "type": "string",
+                  "enum": [
+                    "docker",
+                    "podman",
+                    "container"
+                  ]
                 }
               },
               "required": [
@@ -229912,6 +229920,32 @@
                 "message": {
                   "type": "string",
                   "maxLength": 2000
+                },
+                "runtime": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "string",
+                      "enum": [
+                        "docker",
+                        "podman",
+                        "container"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "stopped",
+                        "missing",
+                        "unsupported"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "state"
+                  ]
                 }
               },
               "required": [
@@ -231518,6 +231552,14 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 255
+                },
+                "runsIn": {
+                  "type": "string",
+                  "enum": [
+                    "docker",
+                    "podman",
+                    "container"
+                  ]
                 }
               },
               "required": [

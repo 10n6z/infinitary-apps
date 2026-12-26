@@ -996,7 +996,10 @@ export type CrewSupervisorOptions = {
     scheduled?: (machine: string) => boolean;
   };
   /** This computer's task containers; absent, a task whose commands run in one is refused here. */
-  environments?: Pick<import("../environments/taskEnvironments").TaskEnvironments, "open">;
+  environments?: Pick<
+    import("../environments/taskEnvironments").TaskEnvironments,
+    "open" | "fact" | "close"
+  >;
   /**
    * Resolves once everything the app saved before it is asked is on the disk
    * (`OnDisk`), which a crewmate's answers wait for; absent, none waits.
