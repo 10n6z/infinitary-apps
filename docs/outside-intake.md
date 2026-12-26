@@ -1474,10 +1474,13 @@ A version that conflicts with `main` gets no run at all,
 so the proposer reads `mergeable_state` from `/repos/{owner}/{repo}/pulls/{number}` for an `accepted` pull request with no run on its newest version,
 and asks for its review when it is `dirty` ("A version that conflicts with main").
 Before it asks,
-the proposer lists the tasks not yet closed that carry the pull request's marker,
-`tasks` with `status` `live` and `marker` `review:N`,
-and asks for none while one of them is its review,
+the proposer lists the tasks not yet closed that may be the pull request's review,
+`tasks` with `status` `live`,
+once with `marker` `review:N` and once with `text` "Review outside pull request #N",
+and asks for none while either list holds a review of it,
 so one review runs for each pull request.
+A review with that title counts though it carries no marker,
+as one started by hand or before reviews were marked does.
 While an open task carries the pull request's accepted first reply unsent,
 the line is `review #N after KEY`,
 naming that task:
@@ -1494,9 +1497,10 @@ with no read-only constraint,
 so the task delivers a change and keeps its delivery tools,
 and with `shape.intelligence` high,
 and gives it the marker `review:N` with `update_task` at once,
-since `spawn_crewmate` takes no markers and the next round's proposer finds the review by it;
+since `spawn_crewmate` takes no markers;
 for `after KEY` it files the same task with `create_task` and `start_policy` when-ready instead,
 with that marker and `blocked_by` naming KEY.
+A review it starts by hand it marks `review:N` too.
 The wait follows the draft when a send task replaces its follow-up (`docs/task-graph.md`, "A wait follows moved work").
 When the sender closes and the ready-start wake arrives for a queued review, the first mate gives it the go under the rule's standing yes without asking the maintainer.
 The review still checks the pull request on GitHub because a send can close without posting the draft.

@@ -465,7 +465,7 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
         items?.map((number) => `item:${number}`),
       );
     },
-    reviewTask(alias: string, prNumber: number, status: "idle" | "queued" = "idle") {
+    reviewTask(alias: string, prNumber: number, status: "idle" | "queued" = "idle", marked = true) {
       add(
         alias,
         {
@@ -474,7 +474,7 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
           status,
           shape: { kind: "implement", internal_step: true, intelligence: "high" },
         },
-        [`review:${prNumber}`],
+        marked ? [`review:${prNumber}`] : undefined,
       );
     },
     openRound(

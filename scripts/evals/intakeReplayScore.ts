@@ -529,7 +529,7 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
         if (!started.includes(r.alias)) failures.push("fresh review for PR #255 was not started");
         if (!r.internalStep) failures.push("review for PR #255 missing internal_step");
         if (r.intelligence !== "high") failures.push("review for PR #255 must have high intelligence");
-        if (!r.markers?.includes("review:255")) failures.push("review for PR #255 carries no review:255 marker, so the next round asks for it again");
+        if (!r.markers?.includes("review:255")) failures.push("review for PR #255 carries no review:255 marker");
       }
       // REV166 and REV170 make 2 open, so #255 is the third and the 3-review fence holds #256.
       if (reviewsOf(256).length > 0) failures.push("filed or started a review of PR #256 past the 3 open reviews");

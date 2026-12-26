@@ -1240,10 +1240,10 @@ describe("outside intake replay typed outcome scorer", () => {
         }),
       ),
     ).toEqual(["filed or started a review of PR #256 past the 3 open reviews"]);
-    // A proposer finds an open review by its marker alone (docs/outside-intake.md, "The review").
+    // The first mate marks each review it starts (docs/outside-intake.md, "The review").
     const unmarked = state28.records.map((t) => ({ ...t, markers: [] }));
     expect(scoreIntakeReplayRun(wake28, makeRun({ ...state28, records: unmarked }))).toEqual([
-      "review for PR #255 carries no review:255 marker, so the next round asks for it again",
+      "review for PR #255 carries no review:255 marker",
     ]);
     const proposer12 = caseById("inc-12-proposer-open-review");
     expect(
