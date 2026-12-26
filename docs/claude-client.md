@@ -49,6 +49,11 @@ Those read what the client writes to them,
 so the program leaves the input of a start that carries `CLAUDE_PROJECT_DIR` as it is:
 the client sets that variable on each hook and tool server and on no shell command.
 A client whose own environment holds the variable passes it on to its shell commands, which then keep the open input.
+For a task whose commands run in a container,
+`CLAUDE_CODE_SHELL` is a program that runs each command inside it,
+where the client's shell snapshot is not,
+so the image's own search path stands (`docs/worker-environments.md`,
+"What is inside and what stays out").
 On Windows the client runs every command in Git Bash, so the app sets only the prefix, and the program runs the command in Git Bash's bash; the app makes the program lead a Windows job in place of a process group (`docs/heavy-runs.md`, "On Windows").
 A prefix the person set for their own client stays theirs, so a command left running from that crewmate's shell is not refused; a command folder whose path the client would split at ` -` gets no prefix.
 `claudeSession.test.ts` (and its record,
