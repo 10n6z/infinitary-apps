@@ -57,17 +57,22 @@ function* lists<T>(all: readonly T[], length: number): Generator<T[]> {
 }
 
 // The rule: a page's pictures go only to a view that watches that page now,
-// and its field reading and still only to one that watches with options.
+// its field reading only to one that watches with options, and its still only
+// to one whose options ask for it.
 it("sends a page only to who watches it, after every three steps two views can take", async () => {
   const { views, pages } = await twoPages();
   const tasks = ["t1", "t2"] as const;
   const steps = ([0, 1] as const).flatMap((who) => [
     ...tasks.flatMap((task) =>
-      (["plain", "paced", "unwatch"] as const).map((does) => ({ who, task, does })),
+      (["plain", "paced", "still", "unwatch"] as const).map((does) => ({ who, task, does })),
     ),
     { who, task: "t1" as const, does: "gone" as const },
   ]);
-  const paced: TaskBrowserWatch = { everyMs: 100, still: true };
+  const options: Record<"plain" | "paced" | "still", TaskBrowserWatch | undefined> = {
+    plain: undefined,
+    paced: { everyMs: 100 },
+    still: { everyMs: 100, still: true },
+  };
   let cases = 0;
   for (const taken of lists(steps, 3)) {
     cases += 1;
@@ -82,7 +87,7 @@ it("sends a page only to who watches it, after every three steps two views can t
         views.unwatch(view, task);
         watching[who].delete(task);
       } else {
-        views.watch(view, task, does === "paced" ? paced : undefined);
+        views.watch(view, task, options[does]);
         watching[who].set(task, does);
       }
     }
@@ -102,17 +107,16 @@ it("sends a page only to who watches it, after every three steps two views can t
           const how = watching[who].get(task);
           if (!how) return [];
           if (how === "plain") return [[task, `${cases} of ${task}`, undefined, undefined]];
-          return [
-            [task, `${cases} of ${task}`, "password", undefined],
-            [task, `still ${cases} of ${task}`, "password", true],
-          ];
+          const picture = [task, `${cases} of ${task}`, "password", undefined];
+          if (how === "paced") return [picture];
+          return [picture, [task, `still ${cases} of ${task}`, "password", true]];
         })
         .sort((a, b) => String(a).localeCompare(String(b)));
       expect(got, JSON.stringify(taken)).toEqual(due);
     }
     for (const { gone } of viewers) gone();
   }
-  expect(cases).toBe(14 ** 3);
+  expect(cases).toBe(18 ** 3);
 }, 60_000);
 
 // The rule: a watch with options never gets two pictures closer than its
