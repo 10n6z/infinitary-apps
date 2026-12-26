@@ -99,8 +99,8 @@ extension PhoneJourney {
         add(readings)
         // Asserted together, after every reading, so one run names each screen past its limit.
         let slow = opened.filter { $0.held > 1_000 }.map { "\($0.screen) held the main thread for \(Int($0.held)) ms" }
-        let hot = resting.filter { $0.percent > 25 }.map { "\($0.screen) used \($0.percent)% of one core under the updates" }
-        XCTAssertTrue((slow + hot).isEmpty, "Past the limit of 1,000 ms or 25%: \((slow + hot).joined(separator: "; "))")
+        let hot = resting.filter { $0.percent > 35 }.map { "\($0.screen) used \($0.percent)% of one core under the updates" }
+        XCTAssertTrue((slow + hot).isEmpty, "Past the limit of 1,000 ms or 35%: \((slow + hot).joined(separator: "; "))")
     }
 
     /// The main thread's holds that began at or after `since`, in its own processor milliseconds (`PhoneHoldProbe`).

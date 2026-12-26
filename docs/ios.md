@@ -333,7 +333,7 @@ and reads the longest stretch each held the main thread,
 in the thread's own processor time (`PhoneHoldProbe` on the iPhone,
 the looper's messages on Android).
 Then, with Panels opened once, it sends 70 task updates a minute and reads the processor time of the app and its web pages for 20 seconds with a card open and again on Tasks.
-It fails when one screen's opening holds the main thread for more than 1 second, app start not counted, or when the updates take more than 25% of one core.
+It fails when one screen's opening holds the main thread for more than 1 second, app start not counted, or when the updates take more than 35% of one core.
 
 It runs on the iPhone and the iPad in the daily run on main and before each TestFlight,
 and on a branch only where the nearby-parts rule reaches it (`docs/testing/nearby-phone-parts.md`);

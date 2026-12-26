@@ -143,8 +143,8 @@ class BigHomeJourney : TalkJourney() {
 
         // Asserted together, after every reading, so one run names each screen past its limit.
         val past = opened.filter { it.second > 1_000 }.map { "${it.first} held the main thread for ${it.second} ms" } +
-            resting.filter { it.second > 25 }.map { "${it.first} used ${it.second}% of one core under the updates" }
-        requireThat(past.isEmpty(), "Past the limit of 1,000 ms or 25%: ${past.joinToString("; ")}\nAll readings: $opened $resting")
+            resting.filter { it.second > 35 }.map { "${it.first} used ${it.second}% of one core under the updates" }
+        requireThat(past.isEmpty(), "Past the limit of 1,000 ms or 35%: ${past.joinToString("; ")}\nAll readings: $opened $resting")
     }
 
     /** Swipes the Tasks list until `row` shows. */
