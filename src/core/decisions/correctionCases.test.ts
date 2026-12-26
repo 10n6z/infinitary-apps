@@ -1462,7 +1462,7 @@ describe("where a kept rule lives, on its card", () => {
     await offer(h, { fileTask: "" });
     expect(names()).toBe(false);
     await offer(h, { fileTask: task.key });
-    h.tasks.close(task.id, { status: "cancelled", reason: "cancelled", actor: "host" });
+    h.tasks.close(task.id, { status: "dropped", reason: "cancelled", actor: "host" });
     await offer(h, { text: "Ask before adding to a review's scope." });
     expect(names()).toBe(false);
   });
