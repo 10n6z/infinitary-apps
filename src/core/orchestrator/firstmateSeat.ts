@@ -37,11 +37,10 @@ import {
   preflightModel,
   resolveModel,
 } from "./firstmateModelPick";
-import { FirstmateRefusals } from "./firstmateRefusals";
+import { FirstmateRefusals, type RefusedSeat } from "./firstmateRefusals";
 import type { buildFirstmateTools } from "./firstmateTools";
 import {
   creditsOfferSentence,
-  FIRSTMATE_FAILURE_CARD_ID,
   FIRSTMATE_MOVE_BACK_CARD_ID,
   FIRSTMATE_NO_PROVIDER_SIGN_IN_WORDS,
   FIRSTMATE_PICTURES_CARD_ID,
@@ -53,7 +52,6 @@ import {
 } from "./hostCards";
 import type { LocalOrchestratorSeat } from "./localOrchestrator";
 import type { SeatMoveReason, SeatMover, WakeSeat } from "./noticeWakes";
-import type { RefusedModels } from "./refusedModels";
 import {
   ALLOWANCE_CHECKING_WORDS,
   allowanceCheckedWords,
@@ -225,7 +223,7 @@ export class FirstmateSeat {
     private readonly host: FirstmateSeatHost,
   ) {
     this.localSeat = options.localOrchestrator;
-    this.refusals = new FirstmateRefusals(options.inbox, this);
+    this.refusals = new FirstmateRefusals(options, this);
     this.summaryPoint = new SeatSummaryPoint(options.settings);
     this.seats = options.seats ?? {
       pi: createPiSessionFactory({ agentDir: options.paths.piAgentDir }),
@@ -800,7 +798,7 @@ export class FirstmateSeat {
     const persisted = this.options.settings.getFirstmateAccount();
     if (!persisted || persisted === (this.boundAccountId ?? from)) return;
     if (!flagship.isEligible(persisted)) return;
-    this.leaveRefusal();
+    this.refusals.leave();
     if (!this.session) {
       void this.host.drain();
       return;
@@ -842,7 +840,7 @@ export class FirstmateSeat {
     }
     this.captainChoseWaitingMove();
     this.options.settings.setFirstmateBinding(model, accountId ?? null);
-    this.leaveRefusal();
+    this.refusals.leave();
     // The captain chose the seat outright: a pending way back is moot.
     if (this.options.settings.getFirstmateMovedFrom()) {
       this.options.settings.setFirstmateMovedFrom(null);
@@ -1706,10 +1704,6 @@ export class FirstmateSeat {
     });
   }
 
-  get refusedModels(): RefusedModels {
-    return this.options.supervisor.refusedModels;
-  }
-
   refusalAccount(model: { provider: string }): string {
     return this.boundAccountId ?? model.provider;
   }
@@ -1726,45 +1720,11 @@ export class FirstmateSeat {
     );
   }
 
-  /**
-   * The failure card once the lane is stuck at its provider
-   * (`FirstmateRefusals`): it offers another model of the seat's
-   * account that the account has neither refused nor holds, which only the
-   * captain's press moves to. The local seat is changed in Settings only.
-   */
-  raiseRefusedCard(error: string): void {
-    const { options } = this;
-    const current = this.session?.modelRef() ?? options.settings.getFirstmateModel();
-    if (!current) return;
-    const account = this.boundAccountId;
-    const refused = this.refusalAccount(current);
-    const other = this.boundLocal
-      ? undefined
-      : otherModelFor(
-          options,
-          current,
-          (model) =>
-            this.refusedModels.has(refused, model.id) ||
-            (account !== undefined && options.flagship?.modelHeld(account, model.id) === true),
-        );
-    const name = (ref: { provider: string; id: string }) => options.modelName?.(ref) ?? ref.id;
-    options.supervisor.cards.hostCards.addFirstmateRefusedCard({
-      model: name(current),
-      provider: this.providerNameOf(current.provider),
-      error,
-      ...(other ? { other: { ...other, name: name(other) } } : {}),
-    });
-  }
-
-  /**
-   * The captain chose another model or account, so a lane stuck at its
-   * provider goes on there with a count of its own, and its card's question
-   * is gone.
-   */
-  private leaveRefusal(): void {
-    if (!this.options.inbox.stuck(FIRSTMATE_RECIPIENT)) return;
-    this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
-    this.options.supervisor.cards.hostCards.withdrawHostCard(FIRSTMATE_FAILURE_CARD_ID, "moved");
+  refusedSeat(): RefusedSeat | undefined {
+    const model = this.session?.modelRef() ?? this.options.settings.getFirstmateModel();
+    if (!model) return undefined;
+    const provider = this.providerNameOf(model.provider);
+    return { model, provider, account: this.boundAccountId, local: Boolean(this.boundLocal) };
   }
 
   withdrawPicturesCard(reason: string): void {

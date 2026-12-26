@@ -147,23 +147,22 @@ The same provider refusal in a row is no outage that waiting ends: the retry wou
 The captain's picks (INF-4648's answer): "Ask first: one press, and the model never changes unseen", and one rule for the first mate and the crew.
 A plan can leave out a model its account lists, so the first mate's own model, the app's automatic pick included, can be one every turn is refused on.
 
-- The first mate's lane counts refusals as a whole rather than by row (`InboxStore.laneRefusals`,
-  `setLaneRefusals`),
+- The first mate's lane counts refusals as a whole rather than by row (`LaneRefusals`, `src/core/storage/laneRefusals.ts`),
   once for each turn (`FirstmateRefusals.turnEnded`),
   since every wake that arrives between two tries starts a turn of its own.
   A failure in other words starts the count again, and a turn that goes through ends it.
 - At the third refusal in a row in the same words the lane is stuck: its rows are kept, a restart included, and no wake or passing time starts another try.
   A wake that arrives meanwhile joins the kept rows (`FirstmateLane.drainInbox`).
 - Its failure card says so (`firstmateRefusedCard`) and offers "Move to <model>" beside Retry:
-  the app's pick among the other models of the same account that the account has neither refused nor holds (`FirstmateSeat.raiseRefusedCard`).
+  the app's pick among the other models of the same account that the account has neither refused nor holds (`FirstmateRefusals.raiseCard`).
   With none left it offers Open settings beside Retry.
 - Only a press changes the model.
   Move keeps the first mate on the same account, a restart included (`FirstmateSeat.moveFlagship`),
   serves the kept messages there at once and starts a count of its own,
-  as another model or account chosen in Settings does (`leaveRefusal`).
+  as another model or account chosen in Settings does (`FirstmateRefusals.leave`).
   Pressed while a try runs, it takes the kept messages once that try ends, and the refused model is not asked again.
 - Retry and a new message from the captain each give the kept messages one try, and the same refusal then stops the lane again at once.
-  Before the stop, Retry makes the kept messages due at once and keeps the count (`InboxStore.retryRefused`).
+  Before the stop, Retry makes the kept messages due at once and keeps the count (`LaneRefusals.retry`).
 - A Claude Code policy that leaves neither permission bypass nor auto mode is not counted here, since another model of that account meets it too.
 
 While a lane holds guidance a turn would serve, due or last tried within the last 15 minutes or waiting out its backoff, the idle ladder reads the task as moving (`docs/report-sort.md`, "The idle ladder").

@@ -4,6 +4,7 @@ import { SERVED_ORIGINS, type ServedOrigin, type ServedWakeOrigin } from "@share
 import type { TypedWake, WakeBody, WakeEnvelope, WakeFacts } from "../orchestrator/wakes";
 import { capWithOverflow } from "../overflow";
 import type { AppDatabase } from "./db";
+import { LaneRefusals } from "./laneRefusals";
 import { presentationRead } from "./presentationReads";
 import { prepared } from "./statements";
 
@@ -472,12 +473,15 @@ export class InboxStore {
   /** The spacing between delivery attempts: `INBOX_GRACE_MS` unless a development run shortens it. */
   private readonly graceMs: number;
 
+  readonly laneRefusals: LaneRefusals;
+
   constructor(
     private readonly db: AppDatabase,
     options: { now?: () => number; graceMs?: number } = {},
   ) {
     this.now = options.now ?? (() => Date.now());
     this.graceMs = options.graceMs ?? INBOX_GRACE_MS;
+    this.laneRefusals = new LaneRefusals(db, () => this.changed(), inboxContentHash);
   }
 
   /**
@@ -911,37 +915,6 @@ export class InboxStore {
   }
 
   /**
-   * How many refusals in a row the lane as a whole has met in these words,
-   * whichever rows each turn carried: read while the refused turn's rows are
-   * still in flight, before their release writes over what they hold.
-   */
-  laneRefusals(recipient: string, refusal: string): number {
-    const row = this.db
-      .prepare(
-        // i18n-exempt: SQL, never shown
-        "SELECT MAX(refusals) AS refusals FROM inbox WHERE recipient = ? AND escalated_at IS NULL AND refusal = ?",
-      )
-      .get(recipient, inboxContentHash(refusal)) as { refusals: number | null };
-    return row.refusals ?? 0;
-  }
-
-  /**
-   * Sets the lane's count (`laneRefusals`) on its failing rows, or clears it
-   * for a failure in no refusal's words. A row that never failed takes no
-   * count, since `endOutage` clears only failing rows.
-   */
-  setLaneRefusals(recipient: string, counted?: { words: string; inARow: number }): void {
-    this.changed();
-    this.db
-      .prepare(
-        // i18n-exempt: SQL, never shown
-        `UPDATE inbox SET refusal = ?, refusals = ?
-         WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL AND failures > 0`,
-      )
-      .run(counted ? inboxContentHash(counted.words) : null, counted?.inARow ?? 0, recipient);
-  }
-
-  /**
    * The lane is stuck at its provider (docs/inbox.md, "Stuck at its
    * provider"): every row still waiting on it stops being attempted and is
    * kept, until an answer - a steer, a fresh conversation or another model
@@ -1049,19 +1022,6 @@ export class InboxStore {
       ).get(recipient),
     ) as { failures: number | null; since: number | null };
     return { failures: row.failures ?? 0, since: row.since };
-  }
-
-  /**
-   * A lane its provider is refusing is due now, its count of refusals in a
-   * row kept, since asking sooner answers none of them. False when the lane
-   * holds no such count.
-   */
-  retryRefused(recipient: string): boolean {
-    this.changed();
-    // i18n-exempt: SQL, never shown
-    const due = `UPDATE inbox SET next_attempt_at = NULL
-      WHERE recipient = ? AND refusals > 0 AND delivered_at IS NULL AND stuck_at IS NULL`;
-    return this.db.prepare(due).run(recipient).changes > 0;
   }
 
   /**
