@@ -27,7 +27,7 @@ the app
   They hold neither the program's folder nor its output, and their command line reads `infinitary-keeper`, so `pgrep -f` and `pkill -f` never find a command that has ended.
 - **Asked to stop.**
   A keeper that gets a stop signal ends its leftovers and never the program itself.
-  One of those still there five seconds later ends by force; a program the stop did not reach runs on.
+  Those still there five seconds later end by force; a program the stop did not reach runs on.
 - **Killed outright.**
   The one that is left ends the leftovers at once, before another kill could reach what stands above, and keeps none past the program's end; the program itself runs on.
   Outer and inner lead a process group each, so killing the group of a leftover's parent ends only one of them.

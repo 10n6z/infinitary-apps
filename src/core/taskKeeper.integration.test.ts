@@ -179,6 +179,8 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
       ),
     );
     leftovers.push(later);
+    // The system counts a start in hundredths of a second: well apart, so it reads as the older.
+    await new Promise((done) => setTimeout(done, 300));
     process.kill(keeperOf(stubborn), "SIGTERM");
     expect(row(parentOf(later))?.name).toBe("bash");
     await expect.poll(() => row(parentOf(later))?.name, { timeout: 4_000 }).toBe("infinitary-keep");
