@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { joinHome } from "../../src/core/helper/join";
@@ -38,7 +38,7 @@ import {
   showRecordTab,
   taskFact,
 } from "./rails";
-import { BASIS_PROBE, basisPlacement } from "./scenarios/basisPlacement";
+import { HELD_COMMAND_PROBE, HELD_COMMAND_STARTED, heldCommand } from "./scenarios/heldCommand";
 import { seedSshAddress } from "./sshAddressFixture";
 import { starterFor } from "./starters";
 import { MAC_ONLY_TAG } from "./tags";
@@ -284,7 +284,7 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
     const app = await launchApp({
       userDataDir,
       withMockProvider: true,
-      scenarios: [basisPlacement],
+      scenarios: [heldCommand],
       modelsJson: grokModels,
       env: { [PRIVACY_LOG]: standInFolderLog().program, ...env },
     });
@@ -320,6 +320,10 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
   await inReach();
 
   const task = await commission(app, deviceId);
+  const workingCopy = join(dataDir, "worktrees", task.id);
+  await expect
+    .poll(() => existsSync(join(workingCopy, HELD_COMMAND_STARTED)), { timeout: 90_000 })
+    .toBe(true);
   const shownOn = (page: Page) => recordCard(page).locator(`[data-mac-prompt="${deviceId}"]`);
   const labelOf = async (page: Page) => {
     const device = (await page.evaluate(() => window.infinitary.devices.list())).find(
@@ -331,9 +335,7 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
 
   await test.step("macOS asks there: the task names that Mac, and with no address held there is only Stop", async () => {
     const { page } = app;
-    const { computer } = await questionShownAfter(page, task, () =>
-      log.hold(join(dataDir, "worktrees", task.id)),
-    );
+    const { computer } = await questionShownAfter(page, task, () => log.hold(workingCopy));
     expect(computer).toBe(await labelOf(page));
     await openRecord(page, task.key, task.id);
     await showRecordTab(page, "info");
@@ -385,7 +387,7 @@ test("a question on a second Mac shows on its task, Stop ends its program there,
   });
 });
 
-/** Has Firstmate start one task on the second Mac, and waits until its crewmate rests with the task open. */
+/** Has Firstmate start one task on the second Mac, and answers once that Mac has it. */
 async function commission(
   app: LaunchedApp,
   deviceId: string,
@@ -401,7 +403,7 @@ async function commission(
     { path: projectWithOrigin(), device: deviceId },
   );
   const title = "Sort the invoices";
-  const words = `${BASIS_PROBE}: ${title}.`;
+  const words = `${HELD_COMMAND_PROBE}: ${title}.`;
   await waitForFirstmateIdle(page);
   const answer = app.mockProvider.scriptFirstmateTurn(
     served({ kind: "user", origin: "captain", body: renderWake(captainTurn(words, false)) }),
@@ -429,8 +431,6 @@ async function commission(
   const task = tasks.find((each) => each.title === title);
   if (!task) throw new Error(`No task "${title}" was started`);
   const detail = () => page.evaluate((id) => window.infinitary.tasks.detail(id), task.id);
-  await expect.poll(async () => (await detail()).outcome, { timeout: 90_000 }).toBeTruthy();
-  await expect.poll(async () => (await detail()).activity).toBe("idle");
-  expect((await detail()).executionDeviceId).toBe(deviceId);
+  await expect.poll(async () => (await detail()).executionDeviceId).toBe(deviceId);
   return { id: task.id, key: task.key };
 }
