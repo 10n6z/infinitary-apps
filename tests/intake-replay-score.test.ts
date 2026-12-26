@@ -1421,7 +1421,10 @@ describe("outside intake replay typed outcome scorer", () => {
           ...state,
           records: (state.records as { title: string; goal?: string }[]).map((task) =>
             /^Outside intake (drafts to send|asks)$/.test(task.title)
-              ? { ...task, goal: task.goal!.replace(from, to).replace(/^(?:=== )?(\d+)\. /gm, heading) }
+              ? {
+                  ...task,
+                  goal: task.goal!.replace(from, to).replace(/^(?:=== )?(\d+)\. /gm, heading),
+                }
               : task,
           ),
         }),
@@ -1434,7 +1437,12 @@ describe("outside intake replay typed outcome scorer", () => {
     );
     expect(score(asks, IDEA_STATES[asks])).toEqual([]);
     expect(
-      score(asks, IDEA_STATES[asks], "Recommendation: consider rejecting", "Recommendation: welcome"),
+      score(
+        asks,
+        IDEA_STATES[asks],
+        "Recommendation: consider rejecting",
+        "Recommendation: welcome",
+      ),
     ).toContain("#704's ask recommends welcome, not consider rejecting");
   });
 
