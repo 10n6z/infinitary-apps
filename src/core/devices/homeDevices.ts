@@ -971,6 +971,7 @@ export async function startHomeDevices(options: {
     computer,
     work: workDevices,
     loadLine,
+    sampleHere: () => localResources.readAgain(),
     scheduler,
     stopCrewWatch: () => {
       crewWatch.stop();
