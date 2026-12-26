@@ -3,9 +3,9 @@ import {
   LISTED_ROWS,
   type ListedAsk,
   type Listing,
-  newestListed,
   sameLogin,
 } from "@shared/listings";
+import { newestListed } from "@shared/newestListed";
 
 /**
  * The one search of the public list (docs/personal-panels.md, "Finding one"):
