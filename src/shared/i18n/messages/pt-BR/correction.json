@@ -28,7 +28,7 @@
   "correctionOfferQuestionEverywhere": "Guardar esta instrução em todo lugar, em cada projeto?",
   "correctionOfferQuestionFirstMate": "Guardar esta instrução só para o seu imediato?",
   "correctionOfferReword": "Responda para mudar a redação antes de guardá-la.",
-  "correctionOfferRewordOrFile": "Responda para mudar a redação ou para colocá-la nos documentos do próprio projeto.",
+  "correctionOfferRewordOrFile": "Responda para mudar a redação ou, em vez disso, para colocá-la nos documentos do próprio projeto.",
   "correctionOfferTitle": "Guardar isto para trabalhos futuros?",
   "correctionOfferUntilDone": "Ela vale a partir de agora e fica até {task} ser concluída ({title}); então o app a encerra.",
   "correctionOfferUntilMerges": "Ela vale a partir de agora e fica até {task} ser mesclada; então o app a encerra.",

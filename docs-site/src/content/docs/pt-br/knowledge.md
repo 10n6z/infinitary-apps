@@ -23,7 +23,7 @@ Quando você corrige sua tripulação em uma resposta, seu imediato pode oferece
 O cartão pergunta pelo lugar que seu imediato propõe, como **Guardar para Harbor**, e pode oferecer outro, como **Guardar em todo lugar**; a regra fica guardada onde diz o botão que você apertar.
 O cartão também diz que a regra é uma diretriz permanente que o app guarda, não parte dos documentos do próprio projeto, e quem a segue.
 Quando uma tarefa está escrevendo a mesma regra nesses documentos, o cartão nomeia essa tarefa e diz se a diretriz continua ou é encerrada quando ela for mesclada.
-Escolha **Só desta vez** para não guardar nada, ou responda no cartão para mudar antes a redação ou o lugar, ou para colocar a regra nos documentos do próprio projeto.
+Escolha **Só desta vez** para não guardar nada, ou responda no cartão para mudar antes a redação ou o lugar, ou, em vez disso, para colocar a regra nos documentos do próprio projeto.
 Quando sua correção muda uma diretriz que você já tem, o cartão mostra a redação atual ao lado da proposta: as palavras removidas aparecem riscadas e as adicionadas, destacadas.
 
 Quando você quer que uma regra valha já enquanto uma tarefa a incorpora ao app, seu imediato pode guardá-la até esse trabalho ser entregue: quando a tarefa for mesclada ou, se a mudança chega a você numa versão, quando uma versão a contiver.

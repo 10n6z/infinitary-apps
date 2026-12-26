@@ -12,7 +12,7 @@ What the first mate is now told, in the flagged-correction wake:
 
 Home of each rule: the wake, `NOTICE_WORDS` in `src/core/orchestrator/noticeWakes.ts`.
 `fileTask` is served bare, as the offer's other fields are.
-The served `projectId`, the older name of `reach`, is gone from the tool; the core still reads it on a saved case.
+The served `projectId`, the older name of `reach`, is gone from the tool; the core's request still accepts it.
 
 Fixed context: `fileTask` adds about 7 tokens and `projectId` frees about 18, so the first mate's fixed text shrinks by about 11.
 The wake grows by about 145 tokens, sent only with a flagged reply.

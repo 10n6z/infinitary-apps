@@ -306,7 +306,6 @@ export class CorrectionCases {
     if (secondScope === scope)
       throw new Error("secondReach names the offer's own reach: name another, or leave it out.");
     if (input.offer?.savedRevision) throw new Error("This offer is already saved.");
-    const untilTask = this.openTask("untilTask", request.untilTask);
     // A revision that names none keeps the offer's writing task while it is open; "" drops it.
     const keptFile = input.offer?.file
       ? this.options.tasks.get(input.offer.file.taskId)
@@ -317,6 +316,14 @@ export class CorrectionCases {
           ? keptFile
           : undefined
         : this.openTask("fileTask", request.fileTask);
+    // The captain saw the card promise a retirement at that task's merge, so a revision that
+    // changes neither field keeps both; the kept task alone would turn the promise around.
+    const keepsUntil =
+      request.fileTask === undefined &&
+      request.untilTask === undefined &&
+      fileTask !== undefined &&
+      input.offer?.until?.taskId === fileTask.id;
+    const untilTask = keepsUntil ? fileTask : this.openTask("untilTask", request.untilTask);
     const cardId =
       input.offer?.cardId ??
       `${FIRSTMATE_CARD_PREFIX}${createHash("sha256")

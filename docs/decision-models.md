@@ -424,6 +424,7 @@ the fold with the captain's words says when the source task's crewmate already h
 An offer names an open task writing the same rule into a project's own documents with `fileTask`, refused when that task is closed or unknown.
 The card links that task and says the direction stays after its merge or, when `untilTask` names the same task, that the app retires it then.
 `fileTask` only draws that line and saves nothing on the direction; a revised offer keeps it while the task is open, and an empty one drops it.
+A revised offer that gives neither field also keeps an `untilTask` naming that same task, so the card's promise to retire the direction stands.
 When the offer replaces a direction, its body holds the current and the proposed wording in the old and new wording figure any card may carry (`docs/card-authoring.md`, "Old and new wording"), which every reader draws side by side, stacked on a narrow card, with the words the new wording removes struck through and the words it adds highlighted.
 A keep choice resolves the card normally but leaves that operation pending until the existing direction writer's exact identifier, wording, scope, revision and heard mark read back successfully.
 The pressed Keep binds the case to its reach: a save at any other reach is never confirmed, and while the case is open the captain's click on its card hears a direction only at that reach, so the host refuses any other, saving nothing (`CardService.keepReach`, read by `CaptainOverrides.directionWords`).

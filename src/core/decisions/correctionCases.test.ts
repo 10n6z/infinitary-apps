@@ -1467,6 +1467,23 @@ describe("where a kept rule lives, on its card", () => {
     expect(names()).toBe(false);
   });
 
+  it("keeps the retirement on a revised offer that names neither task", async () => {
+    const h = await fixture();
+    const task = writing(h);
+    const about = () => linesOf(h).filter((line) => line.includes(task.key));
+    await offer(h, { fileTask: task.key, untilTask: task.key });
+    await offer(h, { text: "Ask before changing a review's scope." });
+    expect(about()).toEqual([
+      `${task.key} is also writing this rule into the project's own documents. The direction applies now, and the app retires it once that task merges.`,
+    ]);
+    expect(h.consumer.input(h.inputId)?.offer?.until?.key).toBe(task.key);
+    await offer(h, { untilTask: "" });
+    expect(about()).toEqual([
+      `${task.key} is also writing this rule into the project's own documents. This direction stays after that merges.`,
+    ]);
+    expect(h.consumer.input(h.inputId)?.offer?.until).toBeUndefined();
+  });
+
   it.each(["crewmate-card", "crewmate-tab"] as const)(
     "says the task's crewmate already has a reply made on its %s",
     async (from) => {
