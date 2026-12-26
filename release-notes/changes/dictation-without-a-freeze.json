@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "dictation-without-a-freeze",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "Dictation no longer freezes before your words appear",
+      "body": "After a break, one of your first dictations could take 4 to 11 seconds to turn into text, even on a fast Mac. Dictation was loading a second copy of its speech model that it never used, and clearing that copy held up your words. It now loads the model once, so your words appear in about a second, and dictation takes about 1.2 GB less memory while it is loaded. These figures come from one Mac; other computers were not measured.",
+      "noPicture": "Nothing looks different; only the wait before the words appear is shorter.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

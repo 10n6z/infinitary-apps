@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   createRecognizerHandler,
   type RecognizerLogLine,
@@ -79,6 +79,19 @@ const handle = createRecognizerHandler(async () => {
   env.allowLocalModels = true;
   env.localModelPath = modelsDir;
   env.useFSCache = false;
+  // Asked only for a weights file's path, the library still opens the file and
+  // queues all of it in JavaScript memory, where nothing reads it. Freeing
+  // those 1.6 GB froze a transcription for 4 to 11 s (#2655). A path answered
+  // from its cache opens nothing; it asks by the local path, then by the web
+  // address, and needs both answered.
+  env.useCustomCache = true;
+  env.customCache = {
+    match: async (key: string) => {
+      const file = join(modelsDir, WHISPER_MODEL_ID, "onnx", basename(key));
+      return file.endsWith(".onnx") && existsSync(file) ? file : undefined;
+    },
+    put: async () => {},
+  };
   const asr = await pipeline("automatic-speech-recognition", WHISPER_MODEL_ID, {
     ...WHISPER_PIPELINE_OPTIONS,
     device,

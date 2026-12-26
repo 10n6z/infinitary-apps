@@ -249,6 +249,8 @@ const isolatedUnit = [
   // import, such as reset/screen.test.ts's through windows.ts and taskBrowser.ts.
   "src/main/host/pageClipboard.test.ts",
   "src/main/voice/voiceHelper.test.ts",
+  // Runs the voice helper's entry, which reads its process's arguments and port and replaces fetch.
+  "src/main/voice/voiceHelperEntry.test.ts",
   "src/main/voice/voiceProtocol.test.ts",
   // Its electron mock must reach windows.ts, which a shared worker may already
   // hold unmocked, with no BrowserWindow, through another file's import, such
