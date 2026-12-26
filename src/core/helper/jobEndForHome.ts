@@ -22,7 +22,17 @@ export function jobEndForHome(
   homeVersion: string | null,
   homeChanges: readonly string[] | null | undefined,
 ): InvokeRequest<"inf:work:job-exit">[0]["exit"] {
-  const { interrupted, stopped, output, outcome, unseen, paused, ownerId: _owner, ...exit } = end;
+  const {
+    interrupted,
+    stopped,
+    output,
+    outcome,
+    unseen,
+    paused,
+    startedAt,
+    ownerId: _owner,
+    ...exit
+  } = end;
   const older =
     interrupted === "client" && homeVersion !== null && !hearsClientJobEnds(homeVersion);
   const hearsStop = stopped !== undefined && listsChange(homeChanges, JOB_STOPPED_BY_OWNER);
@@ -36,6 +46,7 @@ export function jobEndForHome(
           ...(outcome ? { outcome } : {}),
           ...(unseen ? { unseen } : {}),
           ...(paused ? { paused } : {}),
+          ...(startedAt !== undefined ? { startedAt } : {}),
         }
       : {}),
   };

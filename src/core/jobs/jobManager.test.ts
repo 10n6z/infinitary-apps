@@ -617,6 +617,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
         ownerId: "t9",
         command: "make build",
         exitCode: null,
+        startedAt: 1_000,
         durationMs: 0,
         tail: "",
         interrupted: "crash",
@@ -861,7 +862,10 @@ describe("a job's exit wake", () => {
         "crewmate",
       ),
     ).toBe(
-      `[job] background job a9e93eac finished: "Survey the rivets" ended after 37s, and its result had not reached you: use it from here rather than running it again. The subagent's transcript is ${path}, on the computer that ran it: a long file, so read its end or search it. Its result:\nForty rivets.`,
+      `[job] background job a9e93eac finished: "Survey the rivets" ended after 37s. If its result has not reached you yet, use it from here rather than running it again. The subagent's transcript is ${path}, on the computer that ran it: a long file, so read its end or search it. Its result:\nForty rivets.`,
+    );
+    expect(served({ ...cut, outcome: "stopped", output: { path } }, "crewmate")).toBe(
+      `[job] background job a9e93eac was stopped earlier: "Survey the rivets" had run for 37s when it was stopped, perhaps by you. Run it again only if you still need it. Its output is in ${path}, on the computer that ran it.`,
     );
     expect(served({ ...cut, interrupted: "quit", unseen: true }, "crewmate")).toBe(
       '[job] background job a9e93eac did not report an end: "Survey the rivets" had run for 37s when Infinitary stopped on the computer running it, and nobody saw how it ended. It may have finished. No exit will come; check what it left before you run it again.',

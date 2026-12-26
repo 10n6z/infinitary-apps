@@ -78,8 +78,10 @@ export class JobStore implements JobRowStore {
       .run(at, left ? JSON.stringify(left) : null, id);
   }
 
-  forget(id: string, _ownerId: string): void {
-    this.db.prepare("DELETE FROM jobs WHERE id = ?").run(id);
+  forget(id: string, _ownerId: string, startedAt?: number): void {
+    this.db
+      .prepare("DELETE FROM jobs WHERE id = ? AND started_at = COALESCE(?, started_at)")
+      .run(id, startedAt ?? null);
   }
 
   /** A row's change and the lane row its end becomes commit together. */

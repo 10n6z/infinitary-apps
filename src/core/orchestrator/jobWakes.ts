@@ -123,7 +123,7 @@ export type JobFacts =
       /** The file its output is in, on the computer that ran it (`JobExit.output`). */
       output?: { path: string; transcript?: true };
       /** How a Claude client's task that ran to its end came out (`JobExit.outcome`). */
-      outcome?: "completed" | "failed";
+      outcome?: "completed" | "failed" | "stopped";
       /** Nobody saw how it ended (`JobExit.unseen`). */
       unseen?: true;
       /** Infinitary's pause for an update stopped it (`JobExit.paused`). */
@@ -410,9 +410,12 @@ function renderJobExit(facts: Extract<WakeFacts, { kind: "job-exit" }>): string 
   if (facts.stopped === "owner")
     // i18n-exempt: a wake served to the crewmate's model, never shown to a person
     return `${job} stopped: you stopped "${facts.command}" after ${formatJobDuration(facts.durationMs)}, and it exited ${facts.exitCode ?? "by signal"}${facts.tail !== undefined ? `. Output tail:\n${facts.tail}` : " with no output"}`;
+  if (facts.outcome === "stopped")
+    // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+    return `${job} was stopped earlier: "${facts.command}" had run for ${ran} when it was stopped, perhaps by you. Run it again only if you still need it.${facts.output ? ` ${outputWords(facts.output)}.` : ""}`;
   if (facts.outcome)
     // i18n-exempt: a wake served to the crewmate's model, never shown to a person
-    return `${job} ${facts.outcome === "completed" ? "finished" : "failed"}: "${facts.command}" ended after ${ran}, and its result had not reached you${facts.outcome === "completed" ? ": use it from here rather than running it again" : ""}.${facts.output ? ` ${outputWords(facts.output)}.` : ""}${facts.tail !== undefined ? ` Its result:\n${facts.tail}` : ""}`;
+    return `${job} ${facts.outcome === "completed" ? "finished" : "failed"}: "${facts.command}" ended after ${ran}.${facts.outcome === "completed" ? " If its result has not reached you yet, use it from here rather than running it again." : ""}${facts.output ? ` ${outputWords(facts.output)}.` : ""}${facts.tail !== undefined ? ` Its result:\n${facts.tail}` : ""}`;
   return `${job} finished: "${facts.command}" exited ${facts.exitCode ?? "by signal"} after ${formatJobDuration(facts.durationMs)}${facts.tail !== undefined ? `. Output tail:\n${facts.tail}` : " with no output"}`;
 }
 

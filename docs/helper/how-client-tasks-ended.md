@@ -9,5 +9,5 @@ A stop cut short leaves the mark, which claims no more than was seen.
 
 A task that ends while this computer's update holds the conversation is told to the home at once.
 
-Where the output is and how the task ended (`output`, `outcome`, `unseen`, `paused`) go only to a home that lists `job-real-ends`.
+Where the output is, how the task ended and when it started (`output`, `outcome`, `unseen`, `paused`, `startedAt`) go only to a home that lists `job-real-ends`.
 An older home hears the same end without them.

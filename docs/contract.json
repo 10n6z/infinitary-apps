@@ -187515,7 +187515,8 @@
                     "type": "string",
                     "enum": [
                       "completed",
-                      "failed"
+                      "failed",
+                      "stopped"
                     ]
                   },
                   "unseen": {
@@ -187525,6 +187526,11 @@
                   "paused": {
                     "type": "boolean",
                     "const": true
+                  },
+                  "startedAt": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [

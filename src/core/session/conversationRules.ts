@@ -65,6 +65,7 @@ export function keepsClient(
  * it, until its owner's home has kept its end.
  */
 export type JobRow = {
+  /** A subagent its crewmate resumes runs again under its id, so `id` with `startedAt` names one run. */
   id: string;
   /** The task, or `firstmate`, that started it. */
   ownerId: string;
@@ -92,7 +93,7 @@ export const keptExitSchema = z.object({
   /** Its owner stopped it by its id (`JobExit.stopped`). */
   stopped: z.literal("owner").optional(),
   output: z.object({ path: z.string(), transcript: z.literal(true).optional() }).optional(),
-  outcome: z.enum(["completed", "failed"]).optional(),
+  outcome: z.enum(["completed", "failed", "stopped"]).optional(),
   unseen: z.literal(true).optional(),
   paused: z.literal(true).optional(),
 });
@@ -106,9 +107,10 @@ export type KeptExit = z.infer<typeof keptExitSchema>;
 export type JobRowStore = {
   /** Every row kept now, oldest first. */
   rows(): JobRow[];
-  /** Adds the row, or replaces the one with its id. */
+  /** Adds the row, or replaces the one of the same run. */
   keep(row: JobRow): void;
-  forget(id: string, ownerId: string): void;
+  /** Lets a job's row go; with `startedAt`, only that run's. */
+  forget(id: string, ownerId: string, startedAt?: number): void;
   /**
    * The stop of the computer it runs on killed it at `at`: its end, told at
    * the next start, says so, with what it had written by then (`left`).
@@ -129,7 +131,9 @@ export function memoryJobRows(): JobRowStore {
   return {
     rows: () => [...rows.values()],
     keep: (row) => void rows.set(row.id, row),
-    forget: (id) => void rows.delete(id),
+    forget: (id, _ownerId, startedAt) => {
+      if (startedAt === undefined || rows.get(id)?.startedAt === startedAt) rows.delete(id);
+    },
     markStopped: (id, _ownerId, at, left) => {
       const row = rows.get(id);
       if (row) rows.set(id, { ...row, stoppedAt: at, ...(left ? { exit: left } : {}) });
@@ -148,6 +152,7 @@ export function jobEnd(row: JobRow): JobExit {
       jobId: row.id,
       ownerId: row.ownerId,
       command: row.command,
+      startedAt: row.startedAt,
       ...row.exit,
       ...(row.stoppedAt === undefined ? {} : { interrupted: "quit" as const }),
     };
@@ -155,6 +160,7 @@ export function jobEnd(row: JobRow): JobExit {
     jobId: row.id,
     ownerId: row.ownerId,
     command: row.command,
+    startedAt: row.startedAt,
     exitCode: null,
     durationMs: Math.max(0, (row.stoppedAt ?? row.startedAt) - row.startedAt),
     tail: "",
@@ -165,9 +171,15 @@ export function jobEnd(row: JobRow): JobExit {
 /** A client background task as its holder tracks it: its row, its end once known, and whether that end was told here. */
 type ClientTask = { row: JobRow; ended?: ClientTaskEnd; told?: true };
 
-/** A client task's end as its row keeps it, `durationMs` in. */
-function clientExit(end: ClientTaskEnd, durationMs: number, paused: boolean): KeptExit {
+/**
+ * A client task's end as its row keeps it, `durationMs` in. A stop is laid
+ * on the update's pause or on the client's end only when that is what
+ * stopped it (`by`): any other is the crewmate's own, or the client's limit.
+ */
+function clientExit(end: ClientTaskEnd, durationMs: number, saving: boolean): KeptExit {
   const output = end.output ? { output: end.output } : {};
+  if (end.status === "stopped" && !end.by)
+    return { exitCode: null, durationMs, tail: "", outcome: "stopped", ...output };
   if (end.status === "completed" || end.status === "failed")
     return {
       exitCode: end.status === "completed" ? 0 : 1,
@@ -182,7 +194,7 @@ function clientExit(end: ClientTaskEnd, durationMs: number, paused: boolean): Ke
     tail: "",
     interrupted: "client",
     ...(end.status === "unseen" ? { unseen: true as const } : {}),
-    ...(paused ? { paused: true as const } : {}),
+    ...(saving && end.by === "interrupt" ? { paused: true as const } : {}),
     ...output,
   };
 }
@@ -210,8 +222,9 @@ export const JOB_ENDS_PER_TURN = 4;
  * comment): an end is kept on its row before it is told, and the row goes
  * only once its owner's home kept it or will never take it. A row a
  * restart finds is told at the start, before anything of the new run.
- * Whoever receives an end keeps it once by its job's id, so an end told
- * again after a lost answer is kept once.
+ * Whoever receives an end keeps it once by its job's id and start, so an
+ * end told again after a lost answer is kept once, and a resumed
+ * subagent's next end is news.
  */
 export class JobEnds {
   /** The client background tasks each owner's open conversation runs, by their rows. */
@@ -271,7 +284,7 @@ export class JobEnds {
       id: exit.jobId,
       ownerId: exit.ownerId,
       command: exit.command,
-      startedAt: this.options.now() - exit.durationMs,
+      startedAt: exit.startedAt ?? this.options.now() - exit.durationMs,
       exit: {
         exitCode: exit.exitCode,
         durationMs: exit.durationMs,
@@ -314,12 +327,13 @@ export class JobEnds {
       kept.delete(id);
       if (task.told) continue;
       if (saving && task.ended) this.settle(task.row, true);
-      else this.options.store.forget(id, ownerId);
+      else this.letGo(task.row);
     }
     for (const { id, description, ended } of named) {
       let task = kept.get(id);
       // A subagent its model resumed runs again under the id it had.
       if (!task || (task.ended && !ended)) {
+        if (task && !task.told) this.letGo(task.row);
         const row = { id, ownerId, command: description, startedAt: this.options.now() };
         task = { row };
         kept.set(id, task);
@@ -329,14 +343,16 @@ export class JobEnds {
       // An end known before the save began is told now, as one known since is.
       const telling = saving && ended.status !== "unseen";
       if (task.ended?.status === ended.status && !telling) continue;
+      // An end already known keeps its time and its cause.
+      const known = task.ended?.status === ended.status;
       task.ended = ended;
       if (ended.by === "interrupt" && !saving) {
         // Whoever stopped the turn stopped this with it, and its conversation goes on.
         task.told = true;
-        this.options.store.forget(id, ownerId);
+        this.letGo(task.row);
         continue;
       }
-      task.row = { ...task.row, exit: this.exitOf(task.row, ended, saving) };
+      if (!known) task.row = { ...task.row, exit: this.exitOf(task.row, ended, saving) };
       if (telling) {
         task.told = true;
         this.settle(task.row, true);
@@ -362,14 +378,18 @@ export class JobEnds {
       const { stoppedAt, ...row } = task.row;
       this.options.store.keep({
         ...row,
-        ...(ended.status === "stopped" ? { stoppedAt } : {}),
+        ...(ended.status === "stopped" && ended.by ? { stoppedAt } : {}),
         exit: this.exitOf(row, ended, false),
       });
     }
   }
 
-  private exitOf(row: JobRow, ended: ClientTaskEnd, paused: boolean): KeptExit {
-    return clientExit(ended, Math.max(0, this.options.now() - row.startedAt), paused);
+  private exitOf(row: JobRow, ended: ClientTaskEnd, saving: boolean): KeptExit {
+    return clientExit(ended, Math.max(0, this.options.now() - row.startedAt), saving);
+  }
+
+  private letGo(row: JobRow): void {
+    this.options.store.forget(row.id, row.ownerId, row.startedAt);
   }
 
   /** The client background tasks an owner's open conversation runs now. */
@@ -449,8 +469,7 @@ export class JobEnds {
   clientClosed(ownerId: string): void {
     const kept = this.client.get(ownerId);
     this.client.delete(ownerId);
-    for (const { row, told } of kept?.values() ?? [])
-      if (!told) this.options.store.forget(row.id, ownerId);
+    for (const { row, told } of kept?.values() ?? []) if (!told) this.letGo(row);
   }
 
   /** This computer's stop is over and its store closes: a client that outlived it says nothing more here. */
@@ -475,14 +494,14 @@ export class JobEnds {
     const run = (): Told | Promise<Told> => {
       if (keep) store.keep(row);
       const told = this.options.tell(end);
-      if (told === "kept" || told === "refused") store.forget(row.id, row.ownerId);
+      if (told === "kept" || told === "refused") this.letGo(row);
       return told;
     };
     const told = store.atomically ? store.atomically(run) : run();
     if (typeof told === "string") return;
     void told.then(
       (outcome) => {
-        if (outcome !== "later") store.forget(row.id, row.ownerId);
+        if (outcome !== "later") this.letGo(row);
       },
       (error: unknown) => {
         // Its row stays, so the next start tells it again.

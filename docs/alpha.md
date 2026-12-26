@@ -205,8 +205,11 @@ The Mac updater asks once the download is done and before native installation; t
   The feed says once that the task paused while Infinitary is updated and carries on after the update, naming no computer (`updatePauseLine`).
   Nothing else is copied: the conversation, the task, its files, its approvals and its pause stay with their owners, and an idle or separately paused task gets no row.
 - **Closing.**
-  Once every turn has stopped, the shutdown waits until every conversation's client is gone (`disposeAll`), so each transcript is written before the new copy reads it.
-  A Claude client is stopped outright once it has taken 5 seconds to go (`DISPOSE_LIMIT_MS`, `docs/claude-client.md`), so background work it was running never holds the quit.
+  Once every turn has stopped, the shutdown waits, with no bound of its own, until every conversation's client is gone (`disposeAll`), so each transcript is written before the new copy reads it.
+  A Claude client is stopped outright once it has taken 5 seconds to go (`DISPOSE_LIMIT_MS`,
+  `docs/claude-client.md`),
+  so background work it was running never holds the quit;
+  the other backends' sessions have no such limit.
 - **After the restart.**
   The sweep carries each stopped turn on once from its row, before the words that waited; Settings' Version row says Resuming work until every such row is served (`resumingAfterUpdate`).
 - **Update later.**

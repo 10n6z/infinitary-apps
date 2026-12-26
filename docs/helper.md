@@ -1017,7 +1017,10 @@ The home's `CrewSupervisor` delegates adoption, reopen and lane recovery to `Cre
   A long command in the crewmate's shell is a background job here, and its end crosses as a request.
   Each job keeps a row in its task's folder while it runs (`jobs.json`, written by `PlacedTasks`, the one writer there), this computer's stop marks the row of each job it kills, and a job that exits keeps its row, with its exit, until the home answers that end.
   `SessionHost` sends each end under the job's own call id, by the rules the home keeps for its own jobs (`JobEnds`, `src/core/session/conversationRules.ts`), and forgets the row only once the home answers or refuses it; while the link is down the request waits and is asked again on each new connection, and an end left unanswered - this computer stopped, or the request's deadline withdrew it (below) - keeps its row; at the next start, before any conversation opens, every row left is sent the same way - an exit the home had not answered as that exit, and a job the last run's end cut off as an end saying it never exited (`interrupted`: `quit` when the stop killed it, `crash` when the run ended without one, so the command may have run on); an exit its crewmate's stop by id caused carries `stopped: owner`, sent only to a home that lists `job-stopped-by-owner`.
-  A stop before an answer asks again at the following start, and the home keeps each job's end once by its id, so its crewmate is told once and never waits for an exit that cannot come; a closed conversation's rows go untold.
+  A stop before an answer asks again at the following start,
+  and the home keeps each job's end once by its id and start,
+  so its crewmate is told once and never waits for an exit that cannot come;
+  a closed conversation's rows go untold.
   A Claude crewmate's background work runs inside its own client,
   which ends with this computer's stop:
   each task the client lists as running keeps a row the same way until the client's model has heard its end (`background_work_changed`'s `tasks`,

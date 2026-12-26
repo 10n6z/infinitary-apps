@@ -760,8 +760,16 @@ export class PlacedTasks {
         })),
       ),
     keep: ({ ownerId, ...row }) =>
-      this.keepJobs(ownerId, (jobs) => [...jobs.filter((job) => job.id !== row.id), row]),
-    forget: (id, ownerId) => this.keepJobs(ownerId, (jobs) => jobs.filter((job) => job.id !== id)),
+      this.keepJobs(ownerId, (jobs) => [
+        ...jobs.filter((job) => job.id !== row.id || job.startedAt !== row.startedAt),
+        row,
+      ]),
+    forget: (id, ownerId, startedAt) =>
+      this.keepJobs(ownerId, (jobs) =>
+        jobs.filter(
+          (job) => job.id !== id || (startedAt !== undefined && job.startedAt !== startedAt),
+        ),
+      ),
     markStopped: (id, ownerId, at, left) =>
       this.keepJobs(ownerId, (jobs) =>
         jobs.map((job) =>

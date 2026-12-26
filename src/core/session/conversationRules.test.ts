@@ -25,7 +25,9 @@ import type { ClientBackgroundTask, ClientTaskEnd } from "./session";
  * INF-19201 (#2320) adds that the end told is the one that happened: a
  * Claude client's task ends in its client's sight, which its model may
  * never hear once an update holds the conversation, and a computer's stop
- * hears how each task ended only while its client goes.
+ * hears how each task ended only while its client goes. So a task its
+ * crewmate stopped is never laid on the update, and a subagent its crewmate
+ * resumed, which runs again under the id it had, has each run's end told.
  */
 
 const SEED = 0x8738;
@@ -58,7 +60,15 @@ function hear(inbox: InboxStore, end: JobExit): Told {
 }
 
 /** How a job really ended, or that nobody can know. */
-type Truth = "exited" | "completed" | "failed" | "stopped" | "unseen" | "crashed" | "client-gone";
+type Truth =
+  | "exited"
+  | "completed"
+  | "failed"
+  | "stopped"
+  | "stopped-by-itself"
+  | "unseen"
+  | "crashed"
+  | "client-gone";
 
 /** What one end told its crewmate, in the same words; a cut-off is read first, as its wake's words are. */
 function said(facts: Extract<WakeFacts, { kind: "job-exit" }>): Truth {
@@ -66,6 +76,7 @@ function said(facts: Extract<WakeFacts, { kind: "job-exit" }>): Truth {
   if (facts.interrupted === "crash") return "crashed";
   if (facts.interrupted === "quit" || facts.paused) return "stopped";
   if (facts.interrupted === "client") return "client-gone";
+  if (facts.outcome === "stopped") return "stopped-by-itself";
   return facts.outcome ?? "exited";
 }
 
@@ -80,6 +91,9 @@ function heard(db: AppDatabase): Map<string, Truth[]> {
   return ends;
 }
 
+/** Ends in one order, since an earlier run's may cross after a later one's. */
+const spoken = (ends: readonly Truth[]): string => [...ends].sort().join(" and ") || "nothing";
+
 type Call = {
   end: JobExit;
   answer: (told: Told) => void;
@@ -89,8 +103,13 @@ type Call = {
 class World {
   readonly dir = scratchDir("infinitary-job-ends-");
   clock = 1_000;
-  /** What each job's crewmate is owed: how it ended, or nothing, since its client's model was told. */
+  /** What each job's crewmate is owed of its last run: how it ended, or nothing, since its client's model was told. */
   readonly owed = new Map<string, Truth | "nothing">();
+  /** The same for the runs before a resumed subagent's last. */
+  readonly owedBefore = new Map<string, Truth[]>();
+  private readonly startOf = new Map<string, number>();
+  /** Every client task that has run, by its id, with its owner. */
+  private readonly ran = new Map<string, string>();
   /** What each open client names now: its running tasks, and ended ones its model has not heard of. */
   private readonly clients = new Map<string, Map<string, ClientBackgroundTask>>();
   /** The computers whose own update holds their conversations now. */
@@ -206,6 +225,7 @@ class World {
       side.store.keep({ id, ownerId: owner, command: `pnpm job ${id}`, startedAt: this.clock });
       this.trace.push(`start ${id} for ${owner}`);
       side.running.set(id, owner);
+      this.startOf.set(id, this.clock);
       this.owed.set(id, "crashed");
     } else if (roll < 0.3) {
       const id = this.pick([...side.running.keys()]);
@@ -219,6 +239,7 @@ class World {
         ownerId: owner,
         command: `pnpm job ${id}`,
         exitCode: this.random() < 0.8 ? 0 : 1,
+        startedAt: this.startOf.get(id),
         durationMs: 10,
         tail: "done",
       });
@@ -268,7 +289,17 @@ class World {
       return;
     }
     if (roll < 0.45) {
-      const id = `c${++this.serial}`;
+      const again = this.random() < 0.4 ? this.resumable(owner, tasks) : undefined;
+      const id = again ?? `c${++this.serial}`;
+      if (again) {
+        const before = this.owed.get(again) as Truth | "nothing";
+        // Its model resumed it, so it knew the end unless the update told it.
+        const told = !tasks.has(again) || this.heldTold.delete(again);
+        if (told && before !== "nothing")
+          this.owedBefore.set(again, [...(this.owedBefore.get(again) ?? []), before]);
+        this.heldTold.delete(again);
+      }
+      this.ran.set(id, owner);
       tasks.set(id, { id, description: `task ${id}` });
       this.owed.set(id, "crashed");
       this.trace.push(`${owner}'s client starts ${id}`);
@@ -281,10 +312,7 @@ class World {
       const ended = this.taskEnd();
       tasks.set(task.id, { ...task, ended });
       // An interrupt's own cut is news only while an update holds the conversation.
-      this.owed.set(
-        task.id,
-        ended.status === "unseen" ? "unseen" : ended.by && !saving ? "nothing" : ended.status,
-      );
+      this.owed.set(task.id, ended.by && !saving ? "nothing" : this.truthOf(ended));
       this.trace.push(`${task.id} ${ended.status}${ended.by ? " by an interrupt" : ""}`);
     } else {
       const task = this.pick(over);
@@ -300,6 +328,31 @@ class World {
         if (task.ended && task.ended.status !== "unseen") this.heldTold.add(task.id);
   }
 
+  /**
+   * A task of the owner's its crewmate may resume: one it knows ended, from
+   * its client in this conversation or from its lane.
+   */
+  private resumable(
+    owner: string,
+    tasks: ReadonlyMap<string, ClientBackgroundTask>,
+  ): string | undefined {
+    const lane = heard(this.db);
+    return this.pick(
+      [...this.ran].flatMap(([id, by]) => {
+        if (by !== owner) return [];
+        const here = tasks.get(id);
+        if (here) return here.ended && here.ended.status !== "unseen" ? [id] : [];
+        const runs = (this.owedBefore.get(id)?.length ?? 0) + 1;
+        const known = this.owed.get(id) === "nothing" || (lane.get(id)?.length ?? 0) >= runs;
+        return known ? [id] : [];
+      }),
+    );
+  }
+
+  private truthOf(ended: ClientTaskEnd): Truth {
+    return ended.status === "stopped" && !ended.by ? "stopped-by-itself" : ended.status;
+  }
+
   /** Ends an update's hold told, which its client's own telling no longer changes. */
   private readonly heldTold = new Set<string>();
   private toldHere(id: string): boolean {
@@ -311,6 +364,7 @@ class World {
     const output = { path: `/tmp/tasks/${this.serial}.output` };
     if (roll < 0.4) return { status: "completed", summary: "found it", output };
     if (roll < 0.55) return { status: "failed", output };
+    if (roll < 0.7) return { status: "stopped", output };
     return { status: "stopped", by: "interrupt", output };
   }
 
@@ -334,7 +388,7 @@ class World {
     ends.clientStopping(owner);
     for (const task of [...tasks.values()].filter((each) => !each.ended)) {
       const ended = this.random() < 0.8 ? { ...this.taskEnd() } : undefined;
-      this.owed.set(task.id, ended ? ended.status : "unseen");
+      this.owed.set(task.id, ended ? this.truthOf(ended) : "unseen");
       if (ended) tasks.set(task.id, { ...task, ended });
       ends.clientNamed(owner, [...tasks.values()]);
       if (this.random() < 0.3) ends.clientNamed(owner, []);
@@ -433,6 +487,7 @@ class World {
           ownerId: owner,
           command: `pnpm job ${id}`,
           exitCode: 0,
+          startedAt: this.startOf.get(id),
           durationMs: 1,
           tail: "",
         });
@@ -487,7 +542,14 @@ describe("a background job's end", () => {
       await world.drain();
       const ends = heard(world.db);
       const wrong = [...world.owed]
-        .map(([id, owed]) => ({ id, owed, told: ends.get(id)?.join(" and ") ?? "nothing" }))
+        .map(([id, last]) => ({
+          id,
+          owed: spoken([
+            ...(world.owedBefore.get(id) ?? []),
+            ...(last === "nothing" ? [] : [last]),
+          ]),
+          told: spoken(ends.get(id) ?? []),
+        }))
         .filter(({ owed, told }) => told !== owed)
         .map(({ id, owed, told }) => `${id}: owed ${owed}, heard ${told}`);
       expect(wrong, `case ${at}: ${world.trace.join("; ")}`).toEqual([]);
@@ -506,4 +568,32 @@ describe("a background job's end", () => {
       worlds.pop();
     }
   }, 60_000);
+
+  // INF-19201 (#2320): the generated orders above reach this one too rarely
+  // to rely on: the home's answer to a first run's end lands late.
+  it("keeps a resumed subagent's run when the home's answer to its earlier run lands late", async () => {
+    const tasks = new PlacedTasks(scratchDir("job-ends-late-"));
+    tasks.writeState("t1", tasks.state("t1"));
+    const store = tasks.jobRowStore;
+    const survey = { id: "a9e93eac", ownerId: "t1", command: "Survey the rivets" };
+    store.keep({
+      ...survey,
+      startedAt: 1_000,
+      exit: { exitCode: 0, durationMs: 37_000, tail: "Forty rivets.", outcome: "completed" },
+    });
+    let answer: (told: Told) => void = () => {};
+    const ends = new JobEnds({
+      store,
+      tell: () =>
+        new Promise<Told>((go) => {
+          answer = go;
+        }),
+      now: () => 90_000,
+    });
+    ends.recover();
+    ends.clientNamed("t1", [{ id: survey.id, description: survey.command }]);
+    answer("kept");
+    await new Promise((go) => setImmediate(go));
+    expect(store.rows()).toEqual([{ ...survey, startedAt: 90_000 }]);
+  });
 });

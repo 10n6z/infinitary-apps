@@ -640,6 +640,59 @@ describe("background work an update ends with its client, on the real client (#2
     expect(Object.keys(ends(crew, taskId)).sort()).toEqual(["Count the rivets", "Survey"]);
   });
 
+  // The update used to be blamed for a command its crewmate had stopped, and
+  // a result heard earlier in the turn was told as one that never arrived.
+  it("lays neither a command its crewmate stopped nor a result it had heard on the update", async () => {
+    const b = box(crewApi);
+    let command = "";
+    let heard = "";
+    let held = false;
+    startsBackgroundWork(crewApi, "true", (request, res) => {
+      const said = JSON.stringify(request.body.messages);
+      command ||= /running in background with ID: (\w+)/.exec(said)?.[1] ?? "";
+      const stopped = said.includes("TaskStop");
+      if (stopped && said.includes("Forty rivets")) {
+        // Its model heard both, and the turn goes on.
+        heard = said;
+        held = true;
+        return;
+      }
+      beginAnthropicStream(res, 42, request.n);
+      writeAnthropicToolUse(
+        res,
+        0,
+        stopped
+          ? {
+              id: `toolu_${request.n}`,
+              name: "Bash",
+              args: { command: "sleep 0.2", description: "Wait" },
+            }
+          : { id: `toolu_${request.n}`, name: "TaskStop", args: { task_id: command } },
+      );
+      finishAnthropicStream(res, "tool_use", 7);
+    });
+    const crew = crewOn(b);
+    const { taskId } = await crew.supervisor.intake.commission({
+      title: "Count the rivets",
+      intent: { goal: "Count the rivets on the hatch.", userWords: "count the rivets" },
+    });
+    await vi.waitFor(() => expect(held).toBe(true), { timeout: 8_000 });
+    expect(heard).toContain("Forty rivets on the port hatch.");
+    expect(await crew.supervisor.updates.saveForUpdate({ limitMs: 5_000 })).toBe("saved");
+    await crew.supervisor.disposeAll();
+    crew.nextStart();
+    const told = ends(crew, taskId);
+    expect(told.Survey).toMatchObject({
+      outcome: "completed",
+      tail: "Forty rivets on the port hatch.",
+    });
+    expect(told["Count the rivets"]).toMatchObject({ outcome: "stopped" });
+    for (const facts of Object.values(told)) {
+      expect(facts).not.toHaveProperty("interrupted");
+      expect(facts).not.toHaveProperty("paused");
+    }
+  });
+
   it("names a task that finished, with its result, until the client has told its model", async () => {
     const b = box(crewApi);
     const release = join(b.cwd, "go-on");

@@ -33,7 +33,7 @@ describe("a conversation held on a computer that runs work", () => {
       .poll(() => at.home.effects.map((effect) => effect.channel))
       .toEqual(["inf:work:job-exit"]);
     expect(at.home.effects[0]).toMatchObject({
-      callId: "job:job1",
+      callId: expect.stringMatching(/^job:job1:\d+$/),
       request: { task: TASK, exit: { jobId: "job1", exitCode: 0, tail: "passed" } },
     });
   });
@@ -81,6 +81,7 @@ describe("a conversation held on a computer that runs work", () => {
       tail: "Forty rivets.",
     };
     const real = {
+      startedAt: 1_798_000_000_000,
       outcome: "completed" as const,
       output: { path: "/private/tmp/claude-501/tasks/a9e93eac.output", transcript: true as const },
     };
@@ -88,6 +89,29 @@ describe("a conversation held on a computer that runs work", () => {
     await expect
       .poll(() => at.home.effects.map((effect) => effect.request.exit))
       .toEqual([changes.length > 0 ? { ...plain, ...real } : plain]);
+  });
+
+  // INF-19201 (#2320): a subagent its crewmate resumes runs again under its
+  // id, and its second end used to be dropped as the first told twice.
+  it("tells the home each run's end of a subagent its crewmate resumed, and one run's once", async () => {
+    const at = await placed({ homeChanges: ["job-real-ends"] });
+    await at.open();
+    const run = (startedAt: number, tail: string) => ({
+      jobId: "a9e93eac",
+      ownerId: TASK,
+      command: "Survey the rivets",
+      exitCode: 0,
+      durationMs: 37_000,
+      startedAt,
+      outcome: "completed" as const,
+      tail,
+    });
+    const port = run(1_798_000_000_000, "Forty rivets on the port hatch.");
+    const starboard = run(1_798_000_060_000, "Two rivets missing on the starboard hatch.");
+    for (const end of [port, port, starboard]) at.host().jobExit(end);
+    await expect
+      .poll(() => at.home.effects.map((effect) => (effect.request.exit as typeof port).tail))
+      .toEqual([port.tail, starboard.tail]);
   });
 
   // INF-19201 (#2320): this computer's own update holds the conversation, so
@@ -256,7 +280,7 @@ describe("a conversation held on a computer that runs work", () => {
       await at.ended(1);
       exits();
       await expect
-        .poll(() => at.home.asked.some((ask) => ask.callId === "job:9b2e4f61"))
+        .poll(() => at.home.asked.some((ask) => ask.callId?.startsWith("job:9b2e4f61:")))
         .toBe(true);
       expect(tasks.jobs(TASK).map((job) => job.id)).toEqual(["9b2e4f61"]);
       told.open();
@@ -315,7 +339,8 @@ describe("a conversation held on a computer that runs work", () => {
     const at = await placed();
     await at.open();
     const told = at.home.hold("inf:work:job-exit");
-    const asks = (id: string) => at.home.asked.filter((ask) => ask.callId === `job:${id}`).length;
+    const asks = (id: string) =>
+      at.home.asked.filter((ask) => ask.callId?.startsWith(`job:${id}:`)).length;
     // The rows a run keeps while its jobs run (`JobManager`): its stop marks
     // the one it kills, and an end without its stop leaves the other as is.
     const tasks = new PlacedTasks(at.dataDir);
@@ -549,7 +574,8 @@ describe("a conversation held on a computer that runs work", () => {
       at.home.effects
         .filter((effect) => effect.channel === "inf:work:job-exit")
         .map((effect) => effect.request.exit);
-    const asks = (id: string) => at.home.asked.filter((ask) => ask.callId === `job:${id}`).length;
+    const asks = (id: string) =>
+      at.home.asked.filter((ask) => ask.callId?.startsWith(`job:${id}:`)).length;
     const endedWithClient = (id: string, description: string) => ({
       jobId: id,
       command: description,

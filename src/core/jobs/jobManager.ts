@@ -60,12 +60,16 @@ export type JobExit = {
    * How a Claude client's background task that ran to its end came out, in
    * its client's words: the client gives no exit code, so `exitCode` is 0
    * or 1 for a home that does not read this. `tail` is what it answered.
+   * `stopped`: something other than Infinitary's pause or its client's end
+   * stopped it, such as its crewmate, so no update is to blame.
    */
-  outcome?: "completed" | "failed";
+  outcome?: "completed" | "failed" | "stopped";
   /** With `interrupted`: its client went without saying how it ended, so it may have finished. */
   unseen?: true;
   /** With `interrupted`: Infinitary's pause for an update stopped it, before anything quit. */
   paused?: true;
+  /** When it started, on the clock of the computer that ran it, which tells one run of a resumed subagent from the next. */
+  startedAt?: number;
 };
 
 /** A background job's output file; `transcript` when it is a subagent's whole transcript. */
@@ -454,6 +458,7 @@ export class JobManager {
           jobId: id,
           ownerId: input.ownerId,
           command: input.command,
+          startedAt,
           exitCode: code,
           durationMs,
           tail: renderOutput(job.output),
@@ -855,8 +860,13 @@ export function jobExitWake(exit: JobExit, to: WakeLane): TypedWake {
 
 /**
  * A job's end on its crewmate's lane, which keeps it once by its job's id
- * however often the computer running it tells it (`JobEnds`).
+ * and start however often the computer running it tells it (`JobEnds`).
  */
 export function crewmateJobEndWake(end: JobExit): TypedWake & { once: string } {
-  return { ...jobExitWake(end, "crewmate"), once: `job-end:${end.jobId}` };
+  return { ...jobExitWake(end, "crewmate"), once: `job-end:${jobRun(end)}` };
+}
+
+/** One run of a job: a subagent resumed under its id is another. A computer on an earlier version names no start. */
+export function jobRun(end: Pick<JobExit, "jobId" | "startedAt">): string {
+  return end.startedAt === undefined ? end.jobId : `${end.jobId}:${end.startedAt}`;
 }
