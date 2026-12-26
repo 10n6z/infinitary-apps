@@ -173,7 +173,7 @@ private fun CardFileList(session: PhoneSession, cardId: String, files: List<Phon
 }
 
 @Composable
-private fun CardFileRow(file: PhoneCardFile, state: PhoneCardFileOpening.State, busy: Boolean, onOpen: () -> Unit, onCancel: () -> Unit) {
+internal fun CardFileRow(file: PhoneCardFile, state: PhoneCardFileOpening.State, busy: Boolean, onOpen: () -> Unit, onCancel: () -> Unit) {
     val palette = LocalPalette.current
     val received = state.reading?.takeIf { it.id == file.id }?.received
     val failure = state.failures[file.id]
