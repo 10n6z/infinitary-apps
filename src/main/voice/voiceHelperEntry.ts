@@ -27,7 +27,8 @@ import {
  * The models directory arrives as the one argument; the weights are read
  * from disk there and nowhere else. Audio arrives in messages and leaves as
  * words; nothing here writes a file or opens a connection (D-13).
- * Entry-point only - it runs on load, so nothing imports it.
+ * Entry-point only - it runs on load: the app forks it, and only its test
+ * imports it, with a stand-in port.
  */
 
 const modelsDir = process.argv.length > 2 ? (process.argv.at(-1) ?? "") : "";

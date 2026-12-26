@@ -1,4 +1,5 @@
 import fs, { mkdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, join } from "node:path";
 import {
   type RecognizerLogLine,
@@ -6,15 +7,27 @@ import {
   type RecognizerResponse,
   WHISPER_MODEL_ID,
 } from "@shared/voiceRecognizer";
-import { InferenceSession } from "onnxruntime-node";
 import { expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 
-// Linux arm64's build of the library lists no graphics provider, and without one the helper loads no model.
-vi.mock("onnxruntime-node", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("onnxruntime-node")>()),
-  listSupportedBackends: () => [{ name: "webgpu", bundled: true }],
-}));
+const createSession = vi.fn(async (_weights: string) => ({}));
+
+// ONNX Runtime ships no native build for an Intel Mac, and Linux arm64's lists no graphics provider.
+// transformers.js loads the package with Node's own loader, which vitest's mock does not reach, so
+// its stand-in goes in Node's module cache, where the helper finds it too.
+const nativeRequire = createRequire(import.meta.url);
+const onnxRuntime = nativeRequire.resolve("onnxruntime-node");
+nativeRequire.cache[onnxRuntime] = {
+  id: onnxRuntime,
+  filename: onnxRuntime,
+  loaded: true,
+  exports: {
+    InferenceSession: { create: createSession },
+    Tensor: class {},
+    env: {},
+    listSupportedBackends: () => [{ name: "webgpu", bundled: true }],
+  },
+} as unknown as NodeJS.Module;
 
 /** A models folder laid out as the download leaves it, with a few bytes for each weights file. */
 function modelsFolder(): string {
@@ -71,19 +84,17 @@ async function startAndAsk(
   return answer;
 }
 
-// The real pipeline library reads the folder; only the sessions it opens, which need the 1.6 GB
-// weights and a graphics card, are stood in.
 it("#2655: hands the speech library its weights by path and reads none of them into JavaScript memory", async () => {
   const models = modelsFolder();
   const opened = vi.spyOn(fs, "createReadStream");
-  const sessions = vi.spyOn(InferenceSession, "create").mockResolvedValue({} as InferenceSession);
 
   expect(await startAndAsk(models, { id: 1, type: "init" })).toEqual({ id: 1, type: "ready" });
 
   const onnx = join(models, WHISPER_MODEL_ID, "onnx");
-  expect(sessions.mock.calls.map(([weights]) => weights)).toEqual([
-    join(onnx, "encoder_model_fp16.onnx"),
+  // The library opens both sessions at once, so either may come first.
+  expect(createSession.mock.calls.map(([weights]) => weights).sort()).toEqual([
     join(onnx, "decoder_model_merged_q4.onnx"),
+    join(onnx, "encoder_model_fp16.onnx"),
   ]);
   const read = opened.mock.calls.map(([path]) => basename(String(path)));
   expect(read).toContain("config.json");
