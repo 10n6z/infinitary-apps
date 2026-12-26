@@ -8,6 +8,7 @@ The home's place in the task's events (`state.json`) is saved there too, unsynce
   A restart loads every task placed on a computer as that computer is heard, and parsing their files on the main thread would hold it for up to a second.
   So a load reads `calls.jsonl` on a thread of its own (`AppendLogThread`), which hands back where each line sits without its answer.
   A conversation's open, its events and every callback wait for that read before they go on (`PlacedLedger.indexed`, `Placed.ledgerRead`).
+  The task is not caught up until then (`PlacedSessions.ready`), so words waiting for it stay on its lane, unclaimed.
   A move can commit during the wait, so callbacks and events are judged again after it as at the door (`PlacedRequests.refusalOf`).
 - **In order.**
   Each file's lines are written in the order they were asked.

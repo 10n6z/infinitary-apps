@@ -112,9 +112,11 @@ export type Placed = {
   replays: CallLine[];
   /**
    * The ledger's first read, on the log thread, which fills `replays`: a
-   * conversation's open and its events wait for it. It never rejects.
+   * conversation's open and its events wait for it, and the task is not caught
+   * up until it ends (`PlacedSessions.ready`): undefined once it has. It never
+   * rejects.
    */
-  ledgerRead: Promise<void>;
+  ledgerRead: Promise<void> | undefined;
   /** The existing event lane waits for adopting report callbacks to commit. */
   replaying?: Promise<void>;
   /** The newest reopen's answer being taken, on a turn of its own: events that computer sends after it wait. */
@@ -301,7 +303,7 @@ export function loadPlaced(
     chain: Promise.resolve(),
     batches: 0,
     replays: [],
-    ledgerRead: Promise.resolve(),
+    ledgerRead: undefined,
     released: false,
     closed: false,
     openCalls: new Set(),
@@ -332,16 +334,21 @@ export function loadPlaced(
   const couldNotRead = (caught: unknown) =>
     // i18n-exempt: a log line for reading later, never shown in the window
     log(`could not read ${task}'s kept answers: ${errorText(caught)}`);
-  placed.ledgerRead = ledger.indexed().then(() => {
-    // A count taken up meanwhile (`takeCount`) set them already, and set the
-    // earlier conversation's answers aside: those reports are not this one's.
-    if (placed.replays !== unread) return;
-    try {
-      placed.replays = ledger.reports(kept.ended);
-    } catch (caught) {
-      couldNotRead(caught);
-    }
-  }, couldNotRead);
+  placed.ledgerRead = ledger
+    .indexed()
+    .then(() => {
+      // A count taken up meanwhile (`takeCount`) set them already, and set the
+      // earlier conversation's answers aside: those reports are not this one's.
+      if (placed.replays !== unread) return;
+      try {
+        placed.replays = ledger.reports(kept.ended);
+      } catch (caught) {
+        couldNotRead(caught);
+      }
+    }, couldNotRead)
+    .finally(() => {
+      placed.ledgerRead = undefined;
+    });
   return placed;
 }
 

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fenced } from "@shared/outsideData";
 import type { QuotaSnapshotView } from "@shared/quota";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { piStubRuntime } from "../../../tests/helpers/piStubRuntime";
 import type { PlacedHome } from "../../../tests/helpers/placedHome";
 import { row, snapshot } from "../../../tests/helpers/placedWorkRecord";
@@ -27,6 +27,7 @@ import { backlogLeftLine } from "../orchestrator/hostOps";
 import { restartStanding, rowsWithStanding } from "../orchestrator/restartStanding";
 import { renderWake } from "../orchestrator/wakes";
 import { crewmatePlacedDir, crewmateSessionsDir } from "../paths";
+import { AppendLog } from "../storage/appendLog";
 import { PlacedLedger } from "./placedLedger";
 import { PlacedSession } from "./placedSession";
 
@@ -496,6 +497,44 @@ describe("reopening after a work computer restarts, when the task's model left e
   // names, so no open is confirmed; when that computer restarts, nothing
   // reopens on the model it held, and the next words open a conversation on
   // the model a level holds.
+  // The case above failed once the ledger's first read left the main thread: words
+  // claimed for an open that waited for it hid from the next sweep
+  // (docs/helper/kept-answers-off-the-main-thread.md, "Read on a thread").
+  it("leaves words for a quiet task unclaimed until its ledger is read after a home restart, then sends them once", async () => {
+    const at = await world();
+    const taskId = "t-ledger-unread";
+    model([{ text: "Started on it." }, { text: "Read the next part." }]);
+    await at.start(taskId);
+    await expect.poll(() => at.home().tasks.get(taskId)?.activity).toBe("idle");
+    const disk = gate();
+    const { outlines } = AppendLog.prototype;
+    const reads = vi.spyOn(AppendLog.prototype, "outlines").mockImplementation(async function (
+      this: AppendLog,
+      ...asked
+    ) {
+      await disk.held;
+      return outlines.apply(this, asked);
+    });
+    onTestFinished(() => {
+      disk.open();
+      reads.mockRestore();
+    });
+
+    await at.restartHome();
+    const home = at.home();
+    await expect.poll(() => reads.mock.calls.length).toBeGreaterThan(0);
+    const requests = api.requests.length;
+    const words = () => home.inbox.allFor(taskId);
+    await home.supervisor.steer.steerCrewmate(taskId, "Read the next part.", "captain");
+    await home.supervisor.watch.sweepTaskLane(taskId, Date.now());
+    expect(words()).toMatchObject([{ deliveredAt: null, attempts: 0 }]);
+    expect(api.requests).toHaveLength(requests);
+
+    disk.open();
+    await expect.poll(() => home.tasks.get(taskId)?.outcome).toBe("Read the next part.");
+    expect(api.requests).toHaveLength(requests + 1);
+  });
+
   it("reopens nothing on a model it adopted live once that computer restarts", async () => {
     const at = await codexThere();
     const taskId = "t-adopted";

@@ -870,7 +870,11 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     const record = this.options.tasks.get(taskId);
     const left = record?.shape?.away_copies?.findLast((entry) => entry.from === machine);
     if (record?.deviceId !== machine && left?.kept && left.kept.removed === undefined) return true;
-    return (placed ?? this.load(taskId, machine)).through >= there.seq;
+    const held = placed ?? this.load(taskId, machine);
+    // Words claimed for an open that then waits for this read would sit unsent
+    // meanwhile, and a sweep that comes then would find nothing to send.
+    if (held.ledgerRead) return false;
+    return held.through >= there.seq;
   }
 
   conversationOpen(machine: string, taskId: string): boolean {
@@ -1062,6 +1066,8 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
         continue;
       }
       const placed = this.load(entry.task, device.id);
+      // None is ready before its read ends, and nothing else lets a quiet task's lane go then.
+      adopting.push(Promise.resolve(placed.ledgerRead));
       const earlier = this.rosterFindsEarlier(placed, entry.seq);
       if (earlier) adopting.push(this.takeCount(placed, entry.seq, entry.seq));
       this.passLetGo(placed, entry);
