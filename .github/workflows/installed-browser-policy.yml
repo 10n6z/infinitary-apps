@@ -1,11 +1,15 @@
 name: Installed browser policy
 
-# Google Chrome's own managed policy in the crew's browser under the policy
-# key disableBuiltInBrowserEngine (docs/task-browser.md, "Under the
-# organization's policy"): src/main/host/chrome/installedBrowserPolicy.integration.test.ts
-# writes a real policy file in /etc/opt/chrome/policies/managed as root and
-# drives the installed Chrome against it. That changes the computer for every
-# Chrome on it, so this runs only on GitHub's own throwaway Ubuntu, never on a
+# What of the crew's browser on Linux needs a throwaway computer. Google
+# Chrome's own managed policy, under the policy key
+# disableBuiltInBrowserEngine (docs/task-browser.md, "Under the
+# organization's policy"): installedBrowserPolicy.integration.test.ts writes a
+# real policy file in /etc/opt/chrome/policies/managed as root and drives the
+# installed Chrome against it, which changes the computer for every Chrome on
+# it. Then Chrome and Edge beside a stand-in desktop they must never reach
+# (docs/task-browser.md, "Installed browser engines"):
+# chromeEngine.linuxDesktop.integration.test.ts, since Edge on Linux is x64
+# alone. So this runs only on GitHub's own throwaway Ubuntu, never on a
 # machine of the fleet, and only when asked for: a change to the Chrome
 # engine or its policy reader requests it on the change's version
 # (docs/testing.md, "The installed browser policy check on request").
