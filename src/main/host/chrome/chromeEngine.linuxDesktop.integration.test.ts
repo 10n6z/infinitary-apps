@@ -227,6 +227,9 @@ for (const browser of ["chrome", "edge"] as const satisfies readonly InstalledBr
         held.png = "";
         await captainPress(page, "Paste for me");
         expect(await until(() => textOf(page, "read "))).toBe("read Gate 14");
+        // A page writes back while Chrome still holds what it was let read.
+        await captainPress(page, "Capitalize my words");
+        await until(() => held.text === "GATE 14" || undefined);
         expect(recorded.asks).toEqual(["clipboard"]);
         page.close();
       });

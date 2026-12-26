@@ -137,7 +137,7 @@ export type ChromePageInput = {
   grants: AskGrants;
   /**
    * Pictures come from the page's picture stream, never Chrome's screenshot,
-   * which Chrome on Linux and Windows does not answer for a minimized window.
+   * which Chrome on Windows leaves unanswered every other time.
    */
   pictureFromStream: boolean;
   /** Bring the page's own window forward, or put it back out of sight; absent where it has none. */

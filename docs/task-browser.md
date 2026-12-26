@@ -1532,15 +1532,19 @@ It uses its installed browser identity and does not suppress its automation indi
   and a clipboard read the captain allowed,
   run with the computer's words,
   formatting and picture in it;
-  a page's copy or write moves to the computer's clipboard before the host counts it as done.
+  a page's copy or write moves to the computer's clipboard before the host counts it as done,
+  one made while the page still has the computer's words included.
   It is empty at every other time, so nothing of the person's clipboard stays where a later page or the crewmate could read it.
+  An engine's page that does not answer within five seconds is closed for a new one,
+  so a paste it was needed for reaches the page with nothing to paste rather than waiting for good.
 - Chrome adds no automation sign of its own to the page (`--disable-blink-features=AutomationControlled`), and the host sets no user agent: sites see the Chrome that is installed.
   On a Mac it uses a stand-in keychain (`--use-mock-keychain`), so Chrome's own stored passwords and keys never reach the person's keychain; the system's passkeys are still offered, as "A passkey request" says.
 - Chrome drops a pointer event that reaches a new document before its first frame, so a click, hover or drag waits up to a second for the page to draw (`pageDrawn`).
 - The page is sized, never the installed browser's window, whose own bars take room of their own.
   On Windows,
   Chrome leaves a fresh page's first screenshot unanswered and then every other one (#540),
-  so there and on Linux a picture comes from the page's picture stream instead,
+  so there a picture comes from the page's picture stream instead,
+  a path Linux shares although Chrome with no window answers its own there,
   and on Windows the window stays minimized (`streamCapture` in `src/main/host/pageProtocol.ts`);
   a Mac's Chrome answers its own screenshot.
   A picture of the visible page is one PNG frame of the stream, drawn after the page's last change, and a picture of an element is cut from one (`src/main/host/pngCrop.ts`).
@@ -1672,6 +1676,11 @@ and that other words there refuse nothing.
 `taskBrowsers.asks.test.ts` holds a site's asks: every ask no while the crewmate drives, a permission waiting for Allow once or Not now one at a time, going when its call ends and taken back at Return control, and a passkey told no on the built-in engine, told no in Chrome away from its computer or once the captain moves away, and run behind Show Chrome window at it.
 `taskBrowsers.copy.test.ts` holds a site's copy: writes allowed from Take control until Return control, on a page a site opens while the captain holds the browser too, the page's copy carried back only for a window on another computer, and a right click left to the browser answered as `menu`; `placedBrowsers.test.ts` holds both coming back from that computer.
 `pageProtocol.copy.test.ts` holds the page's computer's side of a carried copy against a stand-in engine: a press reaches the page before anything reads the clipboard, a click that copies nothing never reads it, and a write or a copy that put words comes back even when the clipboard already held them.
+`ownClipboard.test.ts` holds the carrying for a Chrome with its own clipboard against a stand-in of it:
+a copy Chrome tells of before,
+during or after a read's loan reaches the computer's clipboard,
+a page that only reads leaves that clipboard as it was,
+and a paste is never held by an engine's page that stopped answering.
 `pageProtocol.menu.test.ts` holds the right click against a stand-in engine in every order Chromium may run a click's inputs and commands and deliver their answers and the guard's report, for one or two clicks with the menu fired at the press or the release, on the page or inside a frame from another site that runs its own commands and tells on its own channel: a release answers `menu` exactly when the document under the pointer left that click's menu to the browser.
 It walks one order of each pair of the engine's moves that commute, a run and a delivery or runs in two documents (a sleep set), which reaches every order of what the host hears.
 `tests/browser/page-guard-copy.test.ts` runs the page guard in a real Chromium page, a browser of its own, across every combination of copy or cut, what is selected, what the page's copy handler does and whether the page then removes what it selected, and checks that a copy comes back exactly when Chromium put new words on the clipboard; a copy event the page's own script dispatches is never told.

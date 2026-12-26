@@ -23,7 +23,7 @@ import { type ChromeDock, createChromeDock } from "./chromeDock";
 import { type ChromePage, type ChromePageInput, driveChromePage } from "./chromePage";
 import type { InstalledBrowserPolicy } from "./chromePolicy";
 import { browserNames } from "./findChrome";
-import { CLIPBOARD_SITE, type ClipboardPageSend, ownClipboard } from "./ownClipboard";
+import { CLIPBOARD_SITE, type ClipboardPage, ownClipboard } from "./ownClipboard";
 
 /**
  * Google Chrome as the task browser's second engine (docs/task-browser.md,
@@ -58,7 +58,8 @@ function minimumChromeMajor(platform: NodeJS.Platform): number {
 /**
  * Chrome on Windows leaves a fresh page's first screenshot unanswered and
  * then every other one (#540), so there pictures come from the page's
- * picture stream, as they do on Linux. A Mac's Chrome answers every screenshot.
+ * picture stream. A Mac's Chrome answers every screenshot, and so does one
+ * with no window on Linux, which shares Windows' path.
  */
 function pictureFromStream(platform: NodeJS.Platform): boolean {
   return platform === "linux" || platform === "win32";
@@ -1437,10 +1438,13 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   };
 
   /** The page Chrome's own clipboard is read and written through, at an address the engine answers itself. */
-  const clipboardPage = async (state: Running): Promise<ClipboardPageSend> => {
-    const { sessionId } = await ownPage(state);
-    const send: ClipboardPageSend = (method, params) =>
+  const clipboardPage = async (state: Running): Promise<ClipboardPage> => {
+    const { targetId, sessionId } = await ownPage(state);
+    const send: ClipboardPage["send"] = (method, params) =>
       state.pipe.send(method, params ?? {}, sessionId);
+    const close = (): void => {
+      void state.pipe.send("Target.closeTarget", { targetId }).catch(() => undefined);
+    };
     const answering = state.pipe.on((method, params, from) => {
       if (from !== sessionId || method !== "Fetch.requestPaused") return;
       void send("Fetch.fulfillRequest", {
@@ -1462,7 +1466,10 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       await send("Emulation.setFocusEmulationEnabled", { enabled: true });
       await send("Runtime.runIfWaitingForDebugger");
       await send("Page.navigate", { url: `${CLIPBOARD_SITE}/` });
-      return send;
+      return { send, close };
+    } catch (error) {
+      close();
+      throw error;
     } finally {
       answering();
     }
