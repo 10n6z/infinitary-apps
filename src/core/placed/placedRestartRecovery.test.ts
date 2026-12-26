@@ -533,16 +533,20 @@ describe("reopening after a work computer restarts, when the task's model left e
     const requests = api.requests.length;
     const words = (id: string) => home.inbox.allFor(id);
     const unclaimed = [{ deliveredAt: null, attempts: 0 }];
-    await home.supervisor.steer.steerCrewmate(task, "Read the next part.", "captain");
-    await home.supervisor.steer.steerCrewmate(other, "Read the other part.", "captain");
-    // Not awaited: a sweep that claimed the words would wait for their open, held here.
-    const sweep = home.supervisor.watch.sweepTaskLane(task, Date.now());
-    for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve));
+    // Counted, not awaited: a send or sweep that took the words for an open held here
+    // answers only once that open ends.
+    let answered = 0;
+    const sending = [
+      home.supervisor.steer.steerCrewmate(task, "Read the next part.", "captain"),
+      home.supervisor.steer.steerCrewmate(other, "Read the other part.", "captain"),
+      home.supervisor.watch.sweepTaskLane(task, Date.now()),
+    ].map((each) => Promise.resolve(each).finally(() => answered++));
+    await expect.poll(() => answered, { timeout: 2_000 }).toBe(sending.length);
     expect(words(task)).toMatchObject(unclaimed);
+    expect(words(other)).toMatchObject(unclaimed);
     expect(api.requests).toHaveLength(requests);
 
     disks[task]?.open();
-    await sweep;
     await expect
       .poll(() => home.tasks.get(task)?.outcome, { timeout: 4_000 })
       .toBe("Read the next part.");
@@ -551,6 +555,7 @@ describe("reopening after a work computer restarts, when the task's model left e
     await expect
       .poll(() => home.tasks.get(other)?.outcome, { timeout: 4_000 })
       .toBe("Read the other part.");
+    await Promise.all(sending);
     expect(api.requests).toHaveLength(requests + 2);
   });
 
