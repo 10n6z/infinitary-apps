@@ -489,6 +489,8 @@ describe("reviewed contributor changes", () => {
 
   // A fork pull request that merged at a version its published story never
   // reached has no merge card, and check_change asks for the merge's report.
+  // The card call refuses it before the story, since the review names
+  // another version.
   it("asks for the merge's report of a reviewed fork pull request merged past its published story", async () => {
     const { at } = await publishedForkStory();
     const LATER = "d4a8e2f16c0b9a8f7e6d5c4b3a2918f7e6d5c4b3";
@@ -504,7 +506,7 @@ describe("reviewed contributor changes", () => {
     expect(reading).toContain(`Nothing is left to merge. ${refused}`);
     expect(reading).not.toContain("put up your merge card");
     await expect(at.service.publication.completionPresentation(at.task.id, 1)).rejects.toThrow(
-      refused,
+      "The contributor's source or version changed.",
     );
   });
 
