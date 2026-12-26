@@ -18,7 +18,7 @@ import {
 } from "../forge";
 import type { StoryRequest } from "../storage/changeProjection";
 import type { PresentationLedger } from "./changePresentations";
-import type { PriorPublishedStory } from "./priorStory";
+import { type PriorPublishedStory, reconcilePriorContext } from "./priorStory";
 import { hostWords } from "./storyHostWords";
 
 /** An earlier publication whose outcome is unknown, settled by reading the change where the project lives. */
@@ -55,20 +55,13 @@ export class StoryReconciliation {
     const found = observed ?? (await forge.changeFor(branch, which));
     const ledger = this.host.ledgerAt(story.taskId, branch, at);
     const words = hostWords(forge);
-    const priorHere = prior && found && found.number === prior.number ? prior : undefined;
-    const regionTaskId = priorHere ? priorHere.taskId : story.taskId;
-    const written = [
+    const { priorHere, regionTaskId, written } = reconcilePriorContext(
+      story.taskId,
+      ledger,
       publication.region,
-      ledger.published?.region,
-      ...(priorHere?.written ?? []),
-      ...(ledger.reconciled
-        ? ledger.reconciled.story
-          ? [ledger.reconciled.region]
-          : []
-        : priorHere?.storyAlone
-          ? [priorHere.region]
-          : []),
-    ];
+      prior,
+      found?.number,
+    );
     if (found && (publication.number === undefined || publication.number === found.number)) {
       const region = readPresentationRegion(found.body ?? "", regionTaskId, written);
       if (region === presentationLines(publication.region)) {
