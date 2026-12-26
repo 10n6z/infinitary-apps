@@ -5,7 +5,8 @@ import { firstFrame } from "./pageProtocol";
  * Pointer input waits for a new document's first frame, once. Intent: in the
  * built-in browser on hosted Linux, 54 of 60 clicks sent the moment a page
  * loaded were lost, since Chromium drops a press that reaches a document
- * before its first frame. Waiting before every click would bring back the
+ * before its first frame. A window just made drew nothing for seconds, so a
+ * one-second wait was not enough. Waiting before every click would bring back the
  * second-long waits of a page Chromium slows to a frame a second, so only a
  * new document's first click, hover or drag waits.
  *
@@ -92,11 +93,11 @@ describe("firstFrame", () => {
     expect(await ended(next)).toBe(true);
   });
 
-  it("goes on after a second for a page that draws nothing, and does not wait there again", async () => {
+  it("goes on after ten seconds for a page that draws nothing, and does not wait there again", async () => {
     const stand = page();
     const drawn = firstFrame(stand.send);
     const first = drawn.wait();
-    await vi.advanceTimersByTimeAsync(999);
+    await vi.advanceTimersByTimeAsync(9_999);
     expect(await ended(first)).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect(await ended(first)).toBe(true);

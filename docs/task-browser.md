@@ -1355,7 +1355,7 @@ The host makes each page (`src/main/host/taskBrowser.ts`, behind `HostTaskBrowse
   `Overlay.enable`, sent to each page and each frame from another site as it is prepared (`prepareDocument`), has Chromium hand over every move at once; it draws nothing on the page.
   Chromium drops a press that reaches a new document before its first frame, though it answers it, and a frame no longer comes between a move and the press after it.
   So a new document's first click,
-  hover or drag waits up to a second for the page to draw,
+  hover or drag waits for the page to draw, up to ten seconds, since a hidden window just made on Linux X11 draws nothing for several seconds,
   and later ones go at once (`firstFrame`,
   `src/main/host/pageProtocol.ts`);
   a wait on every one would bring back the second-long waits of a page drawn once a second.
