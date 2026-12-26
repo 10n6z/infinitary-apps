@@ -1866,10 +1866,13 @@ export async function startPhoneHome(
           const title = "The release window moves to Thursday";
           const part = "The release window moves to Thursday, after the long check finishes.";
           const words = "Four builds wait in the test line behind one long check.";
+          // Words in no paragraph or list item: a boxed row's and a fold's title.
+          const row = "Builds waiting for the check";
+          const fold = "Why one long check holds four builds back";
           cardIDs.notes = core.services.supervisor.addFirstmateCard({
             id: "phone-notes",
             title,
-            body: `<p>${part}</p><p>${words}</p><ul><li>The notes for the release are ready.</li><li>Nothing else waits.</li></ul>`,
+            body: `<p>${part}</p><p>${words}</p><ul><li>The notes for the release are ready.</li><li>Nothing else waits.</li></ul><div class="inf-panel"><div class="inf-row"><span><strong>${row}</strong></span><span class="inf-mono">4</span></div></div><details><summary>${fold}</summary><p>They share one test line.</p></details>`,
             actions: [
               { id: "wait", label: "Wait for Thursday", default: true },
               { id: "now", label: "Release today" },
@@ -1877,7 +1880,7 @@ export async function startPhoneHome(
           });
           core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
           core.services.supervisor.cards.flushBroadcast();
-          result = { lead, leadLine, title, part, words };
+          result = { lead, leadLine, title, part, words, row, fold };
           break;
         }
         // INF-5608's plan, piece 2: a card whose choice carries the field's photo and note, behind no other card.
