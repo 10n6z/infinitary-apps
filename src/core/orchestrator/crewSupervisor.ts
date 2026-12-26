@@ -1029,6 +1029,7 @@ export class CrewSupervisor {
       // up leaves that card down: it comes up now, and a card up is redrawn.
       for (const record of this.options.tasks.listLive())
         this.integrationAsks.showWaiting(record.id, true);
+      this.cardActions.tellCutPresses();
       for (const record of this.options.tasks.listLive())
         this.cardActions.writeAsks.tellCutShares(record.id);
       // Before any approval runs again, so a ban not read yet holds it.
