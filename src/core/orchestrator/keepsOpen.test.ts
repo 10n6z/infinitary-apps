@@ -59,7 +59,7 @@ const settle = async () => {
   for (let turn = 0; turn < 8; turn++) await tick();
 };
 
-async function answerTask(...cards: { title: string }[]) {
+async function answerTask(...cards: { title: string; actions?: unknown[] }[]) {
   const crewmate = fakeCrewmate();
   const h = setup(crewmate);
   h.supervisor.setFirstmateHooks({
