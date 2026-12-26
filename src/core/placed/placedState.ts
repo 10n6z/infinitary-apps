@@ -337,8 +337,9 @@ export function loadPlaced(
   placed.ledgerRead = ledger
     .indexed()
     .then(() => {
-      // A count taken up meanwhile (`takeCount`) set them already, and set the
-      // earlier conversation's answers aside: those reports are not this one's.
+      // Set already meanwhile: a count taken up (`takeCount`) set the earlier
+      // conversation's reports aside, and a place moved past what that computer
+      // let go of (`passLetGo`) found them all an ended turn's.
       if (placed.replays !== unread) return;
       try {
         placed.replays = ledger.reports(kept.ended);
