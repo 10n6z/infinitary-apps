@@ -118,11 +118,39 @@ export function cardParts(body: string, media?: ReadonlyMap<string, string>): Ca
 }
 
 /** Elements that sit in a line of words, so words in one belong to the block around it. */
-const INLINE_TAGS = new Set(
-  "a abbr b bdi bdo br cite code data del dfn em font i ins kbd mark q s samp small span strike strong sub sup time tt u var wbr".split(
-    " ",
-  ),
-);
+const INLINE_TAGS = new Set([
+  "a",
+  "abbr",
+  "b",
+  "bdi",
+  "bdo",
+  "br",
+  "cite",
+  "code",
+  "data",
+  "del",
+  "dfn",
+  "em",
+  "font",
+  "i",
+  "ins",
+  "kbd",
+  "mark",
+  "q",
+  "s",
+  "samp",
+  "small",
+  "span",
+  "strike",
+  "strong",
+  "sub",
+  "sup",
+  "time",
+  "tt",
+  "u",
+  "var",
+  "wbr",
+]);
 
 /** Fields a person picks or types in: their words are never a note's (`frameAnnotationScript.ts`). */
 const FIELD_TAGS = new Set(["select", "textarea", "datalist"]);
