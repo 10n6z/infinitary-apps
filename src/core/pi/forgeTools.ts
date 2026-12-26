@@ -153,7 +153,7 @@ export function prepareChangeStoryDescription(mode?: AppToolWordsMode): string {
     "Optional sections (up to 8): {id, data} matching a runbook schema, or {title, place why|what-changed|before-after|checked|how-it-was-checked|heading, order?, body, text} (body HTML file like whatChangedPart; text 1-20 PR lines).",
     WHAT_CHANGED_PART_RULE,
     STORY_FILES_RULE,
-    `risk and requiredActions take ${appTool("emit_card", mode)}'s risk and required_actions shapes and rules; keep crew work in afterMerge.`,
+    `risk and requiredActions take ${appTool("emit_card", mode)}'s risk and required_actions shapes and rules, a step's completion as {kind: manual|device-version|terminal} with that kind's fields; keep crew work in afterMerge.`,
     "base, head and captureHead are full 40-char git rev-parse commit ids; later revisions keep the first base and kept Before media.",
     "Before media name base, After media head; another version needs applicability and is kept, not displayed. Kind new has no Before.",
     "layout adjacent needs 2 media per state.",
@@ -172,8 +172,9 @@ const SHAPE_SERVED_ELSEWHERE = { type: "object", additionalProperties: true };
 
 /**
  * The story parameter with its shape. emit_card's risk and required_actions
- * already give those two shapes in words, so a session on tools, whose
- * context holds every schema, reads them there alone and
+ * already give those two shapes in words, all but completion's kind, which
+ * the story's own description says, so a session on tools, whose context
+ * holds every schema, reads them there alone and
  * `stageChangePresentation` still parses the draft whole. A command's schema
  * is only its own help, read without emit_card's beside it, so commands keep
  * the full shape.
@@ -317,11 +318,12 @@ export function showMergeCardToolFor(mode?: AppToolWordsMode) {
       id: Type.String({
         description: "The merge card's stable kebab-case id, such as merge-footer-fix.",
       }),
-      // A tool's schema is standing context, so the full shape and its rules
-      // are served once, on prepare_change, and this object preserves the
-      // draft whole for the same parse before staging. A command's schema is
-      // only its help, read when needed, and a bare object there left the
-      // shape unread, so commands carry the shape here too.
+      // A tool's schema is standing context, so the shape and its rules are
+      // served once, on prepare_change, whose risk and requiredActions take
+      // emit_card's shapes, and this object preserves the draft whole for the
+      // same parse before staging. A command's schema is only its help, read
+      // when needed, and a bare object there left the shape unread, so
+      // commands carry the full shape here too.
       story: Type.Optional(
         (mode ?? appToolWordsMode()) === "commands"
           ? storyParameter(

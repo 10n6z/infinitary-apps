@@ -6,22 +6,22 @@ Prompt-budget run 51959650660 on main at effe5f7498c found six crewmate readings
 ## What it does
 
 - **Moved.** What only a crewmate that starts a program outliving its command needs - when stops run, where its files go, what to stop before waiting on the captain, and the browser server that needs no stop - moves from `CREWMATE_STOPS_LINE` to `infinitary-stops-axi add --help`. The line now says to read that help before starting one.
-- **Repeats removed.** `prepare_change`'s story, as a tool, served the shapes of `risk` and `requiredActions` that emit_card's descriptions already give in the same turn. It leaves them open and points there. The host still parses the whole draft and names the field it refuses, and `infinitary-change-axi prepare` and `merge-card` keep the whole shape, since a command's help is read alone.
-- **Shortened.** The other sentences below say the same thing in fewer words, or lose a fact that the answer or the refusal states itself.
-- **Left word for word.** Every `PROTECTED` sentence, and every other sentence that decides consent, merges, tests, private data, deleted files or what reaches the captain, among them the integrations line, both folders' lifetimes and the closing sentence.
+- **Repeats removed.** `prepare_change`'s story, as a tool, served the shapes of `risk` and `requiredActions` that emit_card's descriptions already give in the same turn. It leaves them open and points there, and says itself that a step's completion names its kind, the one part of those shapes emit_card's words leave out. The host still parses the whole draft and names the field it refuses, and `infinitary-change-axi prepare` and `merge-card` keep the whole shape, since a command's help is read alone.
+- **Shortened.** The other sentences below say the same thing in fewer words, or lose a display name, a gloss, an example, or a fact that the answer, the refusal or the app states itself. Each mark quotes the words that went.
+- **Left word for word.** Every `PROTECTED` sentence, and every other sentence that decides consent, merges, tests, private data, deleted files or what reaches the captain, among them the integrations line, both folders' lifetimes, app_state's words on who may act and the closing sentence.
 
 ## Sizes
 
 | Reading | Main | This change | With the four open changes | Budget |
 | --- | --- | --- | --- | --- |
-| Largest crewmate reading, characters / 4 | 33,991 | 33,070 | 33,134 | 33,792 |
-| Largest crewmate reading, real tokens | 44,031 | 42,588 | 42,661 | 43,760 |
-| First mate, characters / 4 | 21,806 | 21,715 | 21,780 | 21,820 |
-| First mate, real tokens | 29,294 | 29,192 | 29,264 | 29,304 |
+| Largest crewmate reading, characters / 4 | 33,991 | 33,091 | 33,156 | 33,792 |
+| Largest crewmate reading, real tokens | 44,031 | 42,617 | 42,689 | 43,760 |
+| First mate, characters / 4 | 21,806 | 21,736 | 21,800 | 21,820 |
+| First mate, real tokens | 29,294 | 29,216 | 29,288 | 29,304 |
 
 - The four open changes are INF-18915, INF-17181, INF-16648 and INF-18947, whose branch brings the real-token count and its budgets.
 - Neither prompt reaches its 90% target, 30,412 and 19,638. What is left is protected or held by a test, or would leave the first mate's prompt only by moving into a guide, which is a change of its own.
-- Over the 14 days before this trim the largest crewmate reading grew about 200 tokens a day and the first mate about 30, both characters / 4 and net of earlier trims. At that pace the room left after the four open changes lasts about three days for a crewmate and one for the first mate. A straight line through 14 days is a rough guide, since most growth came in a few large changes.
+- Over the 14 days before this trim the largest crewmate reading grew about 200 tokens a day and the first mate about 30, both characters / 4 and net of earlier trims. At that pace the room left after the four open changes lasts about three days for a crewmate and less than one for the first mate. A straight line through 14 days is a rough guide, since most growth came in a few large changes.
 - The budget counts the prompt with its typed tools. A build whose sessions run the app's tools as commands reads the prompt and each command's help instead, so there only the prompt's own cuts, moves and pointers shorten what is read.
 - A computer that runs work on an older app version serves its older command help until it updates.
 
@@ -29,6 +29,20 @@ Prompt-budget run 51959650660 on main at effe5f7498c found six crewmate readings
 
 From `node scripts/served-sentences.ts`' comparison of effe5f7498c with this change.
 The bridged command-help lines repeat the tool lines they bridge and carry the same marks.
+
+### Schema fields the comparison does not list
+
+The comparison reads descriptions only.
+As a tool, `prepare_change`'s `story` also stopped serving these fields of its schema, which commands still serve:
+
+- `risk`: the seven dimensions, each with `level` (low, medium or high) and `why`, every one required.
+  Mark: moved, a true repeat: emit_card's `risk` says "Key each of the seven dimensions to {level, why}" and names each dimension and level.
+- `requiredActions[]`: `id`, `sharedId`, `target`, `title`, `consequence`, `whyOnlyYou`, `instructions`, `criterion`, `prerequisites`, `completion`, `site`, `waits_for`, `terminal`, `moment`, `moment_tag` and `at_merge`, with the fields inside them.
+  Mark: moved, a true repeat: emit_card's `required_actions` names each one.
+- `requiredActions[].completion.kind`.
+  Mark: kept: emit_card's words never name this key, so the story's own sentence does: "a step's completion as {kind: manual|device-version|terminal} with that kind's fields".
+
+`crewmateTaskTools.test.ts` checks that the words served on tools name every field and fixed value of both shapes.
 
 ### Crewmate
 
@@ -75,35 +89,35 @@ The bridged command-help lines repeat the tool lines they bridge and carry the s
 11. tool emit_card · risk
    - Before: blast (Blast radius, how much of the project it touches): low narrow: one area; medium some: a few areas; high wide: shared code or many areas.
    - After: blast (how much of the project it touches): low narrow: one area; medium some: a few areas; high wide: shared code or many areas.
-   - Mark: kept: only the dimension's display name went. The key the crewmate writes, the question and the three levels are word for word.
+   - Mark: dropped: the display name "Blast radius". The key the crewmate writes, the question and the three levels are word for word.
 12. tool emit_card · risk
    - Before: behavior (Behavior, what changes for a person): low nothing, or a defect corrected; medium adds something a person opts into; high changes what happens by default.
    - After: behavior (what changes for a person): low nothing, or a defect corrected; medium adds something a person opts into; high changes what happens by default.
-   - Mark: kept: only the dimension's display name went. The key the crewmate writes, the question and the three levels are word for word.
+   - Mark: dropped: the display name "Behavior". The key the crewmate writes, the question and the three levels are word for word.
 13. tool emit_card · risk
    - Before: undo (Undo, how hard it is to take back): low revert and done; medium needs a step: saved data or settings moved; high hard: data rewritten, released or sent outside.
    - After: undo (how hard it is to take back): low revert and done; medium needs a step: saved data or settings moved; high hard: data rewritten, released or sent outside.
-   - Mark: kept: only the dimension's display name went. The key the crewmate writes, the question and the three levels are word for word.
+   - Mark: dropped: the display name "Undo". The key the crewmate writes, the question and the three levels are word for word.
 14. tool emit_card · risk
    - Before: evidence (Evidence, how well it was shown to work): low shown working end to end; medium tests only; high not shown.
    - After: evidence (how well it was shown to work): low shown working end to end; medium tests only; high not shown.
-   - Mark: kept: only the dimension's display name went. The key the crewmate writes, the question and the three levels are word for word.
+   - Mark: dropped: the display name "Evidence". The key the crewmate writes, the question and the three levels are word for word.
 15. tool emit_card · risk
    - Before: sensitivity (Sensitivity, which sensitive areas it touches): low none; medium saved data or settings; high sign-ins, keys, payments or a release.
    - After: sensitivity (which sensitive areas it touches): low none; medium saved data or settings; high sign-ins, keys, payments or a release.
-   - Mark: kept: only the dimension's display name went. The key the crewmate writes, the question and the three levels are word for word.
+   - Mark: dropped: the display name "Sensitivity". The key the crewmate writes, the question and the three levels are word for word.
 16. tool emit_card · risk
    - Before: novelty (Novelty, how new the code is): low edits well-trodden code; medium new code beside existing; high a new subsystem.
    - After: novelty (how new the code is): low edits well-trodden code; medium new code beside existing; high a new subsystem.
-   - Mark: kept: only the dimension's display name went. The key the crewmate writes, the question and the three levels are word for word.
+   - Mark: dropped: the display name "Novelty". The key the crewmate writes, the question and the three levels are word for word.
 17. tool emit_card · risk
    - Before: deps (Dependencies, what it brings in): low none; medium updates a package; high adds a package.
    - After: deps (what it brings in): low none; medium updates a package; high adds a package.
-   - Mark: kept: only the dimension's display name went. The key the crewmate writes, the question and the three levels are word for word.
+   - Mark: dropped: the display name "Dependencies". The key the crewmate writes, the question and the three levels are word for word.
 18. tool prepare_change · story
    - Before: requiredActions entries follow emit_card's required_actions rules; keep crew work in afterMerge.
-   - After: risk and requiredActions take emit_card's risk and required_actions shapes and rules; keep crew work in afterMerge.
-   - Mark: kept, and widened to risk, whose shape a session on tools now reads in emit_card's `risk` alone.
+   - After: no served sentence resembles it
+   - Mark: kept, and widened: a session on tools now reads both shapes in emit_card alone, and the sentence adds what emit_card's words leave out, that a step's completion names its kind.
 19. tool prepare_change · story · risk
    - Before: Each why: at most 100 characters.
    - After: no served sentence resembles it
@@ -134,7 +148,7 @@ The bridged command-help lines repeat the tool lines they bridge and carry the s
 1. prompt
    - Before: The emotes: greet - hello; celebrate - good news; ponder - thinking; confused - went wrong; fidget - idle; nod - instruction understood; salute - work sent out; tick - a change you made; tuck - something kept; aww - the captain's thanks or praise.
    - After: no served sentence resembles it
-   - Mark: kept: the ten names stay. A name that says its own meaning (greet, celebrate, ponder) lost its gloss; every other gloss is the same or shorter.
+   - Mark: dropped: the glosses "hello" (greet), "good news" (celebrate) and "thinking" (ponder), and "instruction" from nod's. The ten names and every other gloss stay.
 2. prompt
    - Before: - What the captain types under a crewmate's card reaches that crewmate directly; you are not woken.
    - After: - What the captain types under a crewmate's card reaches that crewmate directly, to answer itself; you are not woken, and it is no request to you.
@@ -143,47 +157,39 @@ The bridged command-help lines repeat the tool lines they bridge and carry the s
    - Before: A reply under a crewmate's card is that crewmate's to answer, not a request to you.
    - After: no served sentence resembles it
    - Mark: kept: "to answer itself" and "it is no request to you" say it in the sentence before.
-4. tool spawn_crewmate · shape
-   - Before: kind: Declare kind: read-only answers use plan/retrieval/research/reproduce; changes use implement/fix/chore.
-   - After: kind: Read-only answers use plan/retrieval/research/reproduce; changes use implement/fix/chore.
-   - Mark: kept: "Declare kind" repeated the field's name.
-5. tool move_task · stay_from
+4. tool move_task · stay_from
    - Before: Instead of a move, alone: keeps this task on its computer, off the moves the app makes itself for Automatic work waiting in line: the card or d: id its wake names, or report once its crewmate's report says its next steps need that computer; a move the captain asks for still goes.
    - After: The card or d: id its wake names, or report once its crewmate's report says its next steps need that computer; a move the captain asks for still goes.
    - Mark: kept: the same rule in two sentences.
-6. tool move_task · stay_from
+5. tool move_task · stay_from
    - Before: Never keep for a computer's hours: the move card already skips it.
    - After: Never for a computer's hours: the move card skips it.
    - Mark: kept: the same rule, shorter.
-7. tool create_task · doer
+6. tool create_task · doer
    - Before: firstmate assigns it to you, for work only you can do with your own tools, such as a change in the app: its start hands it to you and no crewmate starts on it.
    - After: firstmate: work only you can do with your own tools, such as a change in the app; its start hands it to you, and no crewmate starts on it.
    - Mark: kept: the same rule, shorter.
-8. tool create_task · moment_tag
+7. tool create_task · moment_tag
    - Before: Refused when it does not compile.
    - After: no served sentence resembles it
    - Mark: dropped: "Refused when it does not compile.", a fact the refusal states itself.
-9. tool locate_project
+8. tool locate_project
    - Before: Find a named project directory on disk when not yet managed.
    - After: no served sentence resembles it
    - Mark: dropped: "when not yet managed"; the next words say it also answers a managed project, with its repo_id.
-10. tool locate_project
+9. tool locate_project
    - Before: Up to 8 candidates, with repo_id when managed.
    - After: Find a named project's folder on disk: up to 8 candidates, with repo_id when managed.
    - Mark: kept: joined to the sentence before it.
-11. tool locate_project
+10. tool locate_project
    - Before: With the captain's sign-in, also search up to 1,000 hosted projects, by owner/name or pasted address, each with the origin app_change project-setup kind clone takes.
    - After: With the captain's sign-in, also up to 1,000 hosted projects, by owner/name or pasted address, each with the origin app_change project-setup kind clone takes.
-   - Mark: kept: only "search" went.
-12. tool flag_missed_escalation · outcome_id
+   - Mark: kept: "Find", in the sentence before, now covers it, so only its own verb "search" went.
+11. tool flag_missed_escalation · outcome_id
    - Before: The supervision_log outcome id (#N) when a specific one is meant; otherwise the task's most recent routine outcome is labelled
    - After: The supervision_log outcome id (#N) meant; omit for the task's most recent routine one
    - Mark: kept: the same rule, shorter.
-13. tool correction_case · reach
+12. tool correction_case · reach
    - Before: On offer, where the instruction applies, named on the card's question and its default Keep.
    - After: no served sentence resembles it
-   - Mark: dropped as a repeat: "where the instruction applies, named on the card's question and its default Keep". The correction-review wake, the only turn this tool is for, says "Propose the reach by what the rule is about" and "so the card offers both Keeps".
-14. tool app_state
-   - Before: Bare: each area's action names; area answers them in full: schemas, current values, who may act (captainAllowed, firstmateAllowed); action answers one's schema, current value and who may act; asked: the captain asked in any form, own-words: their typed words, judgment: your own reason, each at any wake.
-   - After: Bare: each area's action names; area answers them in full: schemas, current values, who may act (captainAllowed, firstmateAllowed); action answers one so; asked: the captain asked in any form, own-words: their typed words, judgment: your own reason, each at any wake.
-   - Mark: kept: "answers one so" is "in full: schemas, current values, who may act", said of an area just before.
+   - Mark: dropped: "named on the card's question and its default Keep". The app writes both from this field (`CORRECTION_OFFER_WORDS`, `src/shared/correctionWords.ts`), so the first mate does nothing by it.

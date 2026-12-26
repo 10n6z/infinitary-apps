@@ -10,6 +10,7 @@ import { ORDINARY_NOTE_READ_ACK, ORDINARY_NOTE_READ_GUIDANCE } from "../prompts/
 import { crewmateTool, zodParameter } from "../session/tools";
 import { CREWMATE_TOOLS, CREWMATE_TOOLS_MODULE, crewmateToolManifest } from "./crewmateTaskTools";
 import { createCrewmateTools } from "./crewmateTools";
+import { prepareChangeToolFor } from "./forgeTools";
 import { buildCrewmateSystemPrompt } from "./piResources";
 
 /**
@@ -22,6 +23,7 @@ import { buildCrewmateSystemPrompt } from "./piResources";
 
 type PiTool = ReturnType<typeof createCrewmateTools>[number];
 type ClaudeTool = ReturnType<typeof claudeCrewmateTools>[number];
+type Schema = { description?: string; properties?: Record<string, Schema> };
 
 /** A JSON Schema without the wrapper keys each library adds on its own. */
 function normalized(schema: unknown): unknown {
@@ -418,6 +420,41 @@ describe("the crewmate tool spec", () => {
       expect(delegate.calls, runtime).toEqual([]);
     }
   });
+
+  // INF-19186, "lose no rule": a review found that a story served open on tools no longer said a
+  // step's completion is keyed by kind. A command still serves the whole shape, so each name and
+  // fixed value in it must be in the words a session on tools reads instead.
+  it.each([
+    ["risk", "risk"],
+    ["requiredActions", "required_actions"],
+  ])(
+    "names all of a story's %s shape in the words served beside it on tools",
+    (part, parameter) => {
+      const names = new Set<string>();
+      const visit = (node: unknown, key = ""): void => {
+        if (Array.isArray(node)) for (const member of node) visit(member, key);
+        else if (node && typeof node === "object")
+          for (const [name, value] of Object.entries(node)) {
+            if (key === "properties") names.add(name);
+            visit(value, name);
+          }
+        else if ((key === "const" || key === "enum") && typeof node === "string") names.add(node);
+      };
+      const story = (tool: { parameters: unknown }) =>
+        (tool.parameters as Schema).properties?.story as Schema;
+      visit(story(prepareChangeToolFor("commands")).properties?.[part]);
+      expect(names.size).toBeGreaterThan(0);
+
+      const pointer = story(prepareChangeToolFor("tools"))
+        .description?.split(/(?<=\.) /)
+        .find((sentence) => sentence.includes(part));
+      const emitCard = CREWMATE_TOOLS.find((tool) => tool.name === "emit_card")?.parameters as
+        | Schema
+        | undefined;
+      const words = `${pointer} ${emitCard?.properties?.[parameter]?.description}`;
+      expect([...names].filter((name) => !new RegExp(`\\b${name}\\b`).test(words))).toEqual([]);
+    },
+  );
 
   it("carries a report's declarations to the host on both runtimes (FI3-435, FI3-710)", async () => {
     const declared: unknown[] = [];
