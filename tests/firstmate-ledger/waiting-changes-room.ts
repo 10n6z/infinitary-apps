@@ -9,11 +9,6 @@ export default [
     says: "Work needing code, files, logs, git history, builds, reproduction or evidence beyond your tools' reads is crewmate work.",
   },
   {
-    rule: "project work goes to a spawned crewmate",
-    home: "core",
-    says: "4. spawn or plan - project work or evidence. spawn_crewmate starts or queues; no card.",
-  },
-  {
     rule: "a captain's note goes only where its place names",
     home: "handoff",
     says: "A captain's note goes only to the task or item its Pointed at place names.",
