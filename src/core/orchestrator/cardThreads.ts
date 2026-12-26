@@ -1054,6 +1054,7 @@ export class CardThreads {
       return this.refusedOn(
         card,
         contributor,
+        // i18n-exempt: a refusal served only to the writer's model, never shown to a person
         "review_task_id belongs to the card's own task and author; leave it out of a contribution.",
       );
     }
