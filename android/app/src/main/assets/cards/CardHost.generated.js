@@ -67900,7 +67900,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "de":
         return `Antworte, um die Formulierung zu ändern oder sie stattdessen in die eigenen Dokumente des Projekts aufzunehmen.`;
       case "es":
-        return `Responde para cambiar la redacción o para ponerla en los documentos propios del proyecto.`;
+        return `Responde para cambiar la redacción o para ponerla, en su lugar, en los documentos propios del proyecto.`;
       case "fr":
         return `Répondez pour changer la formulation, ou pour la mettre plutôt dans les documents du projet lui-même.`;
       case "ja":
@@ -67910,7 +67910,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "pl":
         return `Odpowiedz, aby zmienić brzmienie albo umieścić je zamiast tego we własnych dokumentach projektu.`;
       case "pt-BR":
-        return `Responda para mudar a redação ou para colocá-la nos documentos do próprio projeto.`;
+        return `Responda para mudar a redação ou, em vez disso, para colocá-la nos documentos do próprio projeto.`;
       case "ru":
         return `Ответьте, чтобы изменить формулировку или вместо этого внести её в собственные документы проекта.`;
       case "vi":
