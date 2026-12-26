@@ -210,6 +210,7 @@ describe("following the part under it", () => {
         base: "main",
         branch: "new-badge",
         method: "squash",
+        at: 1,
         title: "feat: open the next new card",
       },
     });
