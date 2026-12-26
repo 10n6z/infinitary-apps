@@ -1,5 +1,4 @@
 import type { CardSection } from "@shared/cardSectionName";
-import { type CardSection, sectionKey } from "@shared/cardSectionName";
 import type { CardAnswer, CardWidth } from "@shared/cards";
 import type { MoveKey } from "@shared/keyboard";
 import {
