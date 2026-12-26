@@ -3,19 +3,19 @@ import type { LedgerEntry } from "../helpers/firstmateLedger";
 export default [
   // Taken out of the core and three tools to make room for the one-call paragraph.
   {
-    rule: "a spent or built-in direction is offered Retire or Keep, and an unmet trigger is no task",
+    rule: "a spent or built-in direction is offered Retire or Keep",
     home: { guide: "directions" },
-    says: "On new facts offer Retire/Keep with evidence for expired or fully built-in directions; Keep stands. Unmet or unknown triggers stay directions, not tasks.",
+    says: "On new facts offer Retire/Keep with evidence for expired or fully built-in directions; Keep stands.",
   },
   {
     rule: "the directions guide is read when a direction expired or is built in",
     home: "core",
-    says: "also when one expired or is built in;",
+    says: "also one expired or built in;",
   },
   {
-    rule: "a met direction starts no work of its own",
+    rule: "a met direction starts no work of its own, and an unmet trigger is no task",
     home: "core",
-    says: "Fulfilled directions apply only to authorized work.",
+    says: "Unmet or unknown triggers stay directions, not tasks; fulfilled ones apply only to authorized work.",
   },
   {
     rule: "a skill for every crewmate is a runbook a crewmate writes",
@@ -25,7 +25,7 @@ export default [
   {
     rule: "work left waiting for an agreed check reads the plans guide",
     home: "core",
-    says: "also when a choice or report leaves work waiting for an agreed future check or action;",
+    says: "or when a choice or report leaves work waiting for an agreed future check or action;",
   },
   {
     rule: "a reply under a crewmate's card is the crewmate's to answer",

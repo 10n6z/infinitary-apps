@@ -2,7 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { AttachmentRef } from "@shared/attachments";
 import { shortTaskTitle } from "@shared/taskTitle";
-import type { MessageFile } from "../overflow";
+import { type MessageFile, withoutFirstmateHint } from "../overflow";
+import type { NamedMessages } from "../pi/handOver";
 import {
   type AskAttachedVia,
   type AskImage,
@@ -232,17 +233,23 @@ export class AskCapture {
   }
 
   /**
-   * The whole text of every message the running action named with `ask_id`,
-   * in the order it named them, or undefined when it named none with words.
-   * It is the text the first mate read, so a pasted file's preview and its
-   * pointer to the kept copy stay with it.
+   * The words of the messages the running action named with `ask_id`, in the
+   * order it named them, or undefined when it named none: those among `held`,
+   * the messages the running turn holds, and whether it named an earlier one.
+   * A pasted file's preview and its pointer to the kept copy stay with the
+   * words; the app's own line to the first mate about that file does not.
    */
-  namedWords(): string | undefined {
-    const texts = this.namedAsks().flatMap((id) => {
-      const text = this.tasks.capture.getAsk(id)?.text;
-      return text?.trim() ? [text] : [];
+  namedWords(held: readonly string[]): NamedMessages | undefined {
+    const named = this.namedAsks();
+    if (named.length === 0) return undefined;
+    const texts = named.flatMap((id) => {
+      const text = held.includes(id) ? this.tasks.capture.getAsk(id)?.text : undefined;
+      return text?.trim() ? [withoutFirstmateHint(text)] : [];
     });
-    return texts.length > 0 ? texts.join("\n\n") : undefined;
+    return {
+      ...(texts.length > 0 ? { words: texts.join("\n\n") } : {}),
+      earlier: named.some((id) => !held.includes(id)),
+    };
   }
 
   /**

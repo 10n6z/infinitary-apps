@@ -86,7 +86,7 @@ const SCHEDULES_GUIDE = `schedule_prompt: every_minutes is at least 15; daily_at
 
 /** What a standing direction's copies, place and retirement ask, and where a skill for every crewmate goes; the prompt keeps that a met condition authorizes no work. */
 const DIRECTIONS_GUIDE =
-  "Same-worded directions kept for several projects: offer once on a card to keep them as one everywhere direction, retiring the copies. A crewmate puts project practices in AGENTS.md/CLAUDE.md; fleet rules stay directions. On new facts offer Retire/Keep with evidence for expired or fully built-in directions; Keep stands. Unmet or unknown triggers stay directions, not tasks.\n\nA skill for every crewmate is your runbook: send a crewmate to the personal workspace with its runbooks skill; a one-project skill stays in that project; customize a built-in starting with app_change runbook-copy.";
+  "Same-worded directions kept for several projects: offer once on a card to keep them as one everywhere direction, retiring the copies. A crewmate puts project practices in AGENTS.md/CLAUDE.md; fleet rules stay directions. On new facts offer Retire/Keep with evidence for expired or fully built-in directions; Keep stands.\n\nA skill for every crewmate is your runbook: send a crewmate to the personal workspace with its runbooks skill; a one-project skill stays in that project; customize a built-in starting with app_change runbook-copy.";
 
 export const FIRSTMATE_GUIDES = {
   plans: FIRSTMATE_PLANS_GUIDE,

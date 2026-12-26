@@ -48,7 +48,7 @@ import {
   PLACEMENT_REQUIREMENTS_PARAM,
   RESULT_SCHEMA_PARAM,
 } from "./crewTools";
-import { FILLED_WORDS_NOTE, filledWords, handOverTitle, type NamedWords } from "./handOver";
+import { carriedWords, handOverTitle, type NamedWords } from "./handOver";
 import { closingWords } from "./taskClosingWords";
 import {
   type EntryRead,
@@ -435,8 +435,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         ...(params.branch === undefined ? {} : { branch: params.branch }),
         ...(into && "into" in into && into.into ? { into: into.into } : {}),
       };
-      const filled = filledWords(params, delegate);
-      const words = params.user_words ?? filled;
+      const { words, note: wordsNote } = carriedWords(params, delegate);
       const intent = parseSpawnIntent({
         goal: params.goal,
         ...(words !== undefined ? { user_words: words } : {}),
@@ -471,7 +470,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       if (!planned.taskId) return { text: `${planned.text}${intoNote}` };
       return {
         text: [
-          `${planned.text}${filled ? FILLED_WORDS_NOTE : ""}${intoNote}`,
+          `${planned.text}${wordsNote}${intoNote}`,
           params.tags !== undefined ? tagsOf(planned.taskId, params.tags) : undefined,
           params.markers?.length ? markersOf(planned.taskId, params.markers) : undefined,
         ]

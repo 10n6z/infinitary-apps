@@ -1,6 +1,16 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fakeClockEachTest, setup } from "../../../tests/helpers/firstmateHarness";
+import {
+  fakeClockEachTest,
+  notifyProse,
+  setup,
+  tick,
+} from "../../../tests/helpers/firstmateHarness";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
+import { initAttachmentsDir } from "../attachments";
+import { prepareComposerTurn } from "../composerTurn";
+import { initOverflowDir } from "../overflow";
 import { handOverTitle } from "./handOver";
 import { piToolsOf } from "./toolSpec";
 
@@ -10,7 +20,9 @@ import { piToolsOf } from "./toolSpec";
  * captain's words from the ask the call names, whole and unchanged", and "a
  * title over 64 characters is cut by the app at a word rather than refused".
  * Both rules are checked over seeded random messages and titles, through the
- * first mate's own tools and the task record they write.
+ * first mate's own tools and the task record they write. The captain's words
+ * are those of the turn's own messages, without the app's lines to the first
+ * mate: work begun on its own carries none (INF-1939 friction 5).
  */
 
 fakeClockEachTest();
@@ -40,16 +52,35 @@ type Tool = {
   execute: (id: string, params: unknown, ...rest: unknown[]) => Promise<Ran>;
 };
 
+/** The files people send with a message: a paste cut at 2,000 characters, a named text file and a PDF. */
+const FILES = [
+  { files: [{ text: `Traceback (most recent call last):\n${"  at approx.py\n".repeat(400)}` }] },
+  { files: [{ name: "steps.md", text: "1. open the export\n2. click it twice\n" }] },
+  { attachedFiles: [{ name: "report.pdf", data: Buffer.from("%PDF-1.7\n%…").toString("base64") }] },
+];
+
+/** The message as it was sent, without the lines the app adds for the first mate alone. */
+const asSent = (text: string) =>
+  text
+    .split("\n")
+    .filter((line) => !line.startsWith("[First mate:"))
+    .join("\n");
+
 async function seat() {
-  const h = setup();
+  const dir = scratchDir("infinitary-hand-over-");
+  initAttachmentsDir(join(dir, "attachments"));
+  initOverflowDir(join(dir, "overflow"));
+  const h = setup({
+    seedTasks: [{ id: "report", title: "Check the export", status: "idle" }],
+  });
   await h.agent.converse("hello");
   const tools = piToolsOf(h.specs[0]?.tools ?? []) as unknown as Tool[];
   let call = 0;
   return {
     ...h,
     /** One captain message, as the first mate's open_asks names it. */
-    says: async (text: string) => {
-      await h.agent.converse(text);
+    says: async (turn: Parameters<typeof h.agent.converse>[0]) => {
+      await h.agent.converse(turn);
       const ask = h.tasks.capture.listOpenAsks().at(-1);
       if (!ask) throw new Error("The message opened no ask");
       return ask.id;
@@ -74,6 +105,7 @@ describe("work handed over with no words of its own", () => {
   it("keeps every message the call names whole and unchanged, in the order named", async () => {
     const next = seededRandom(SEED);
     const h = await seat();
+    let appLines = 0;
     for (let round = 0; round < MESSAGES; round++) {
       const sent: { id: string; text: string }[] = [];
       const count = next() < 0.75 ? 1 : 2;
@@ -83,7 +115,13 @@ describe("work handed over with no words of its own", () => {
         );
         // A message is sent with no blank edge, as the composer sends it.
         const text = `${round}.${n} ${parts.join(pickFrom(next, ["\n", " ", "\n\n"]))}`.trim();
-        sent.push({ id: await h.says(text), text });
+        if (next() < 0.6) {
+          sent.push({ id: await h.says(text), text });
+          continue;
+        }
+        const turn = prepareComposerTurn({ text, ...pickFrom(next, FILES) });
+        if (asSent(turn.text) !== turn.text) appLines++;
+        sent.push({ id: await h.says(turn), text: asSent(turn.text) });
       }
       const named = next() < 0.5 ? sent : [...sent].reverse();
       const filed = await h.files(pickFrom(next, ["create_task", "spawn_crewmate"]), {
@@ -93,6 +131,7 @@ describe("work handed over with no words of its own", () => {
       });
       expect(filed.words, `round ${round}`).toBe(named.map(({ text }) => text).join("\n\n"));
     }
+    expect(appLines).toBeGreaterThan(10);
   }, 60_000);
 
   it.each(["create_task", "spawn_crewmate"])(
@@ -108,12 +147,48 @@ describe("work handed over with no words of its own", () => {
       expect(part.words).toBe("fix the export");
       expect((await h.files(tool, { ...call, title: "B", user_words: "" })).words).toBe("");
       // A step says in its brief that the captain gave it no words (INF-1939 friction 5).
-      expect((await h.files(tool, { ...call, title: "C", parent: whole.id })).words).toBe("");
-      expect((await h.files(tool, { ...call, title: "D", blocked_by: [whole.id] })).words).toBe("");
+      for (const step of [{ parent: whole.id }, { blocked_by: [whole.id] }]) {
+        const filed = await h.files(tool, { ...call, title: "C", ...step });
+        expect(filed.words).toBe("");
+        expect(filed.answer).toContain("The message ask_id names was not copied");
+        const worded = await h.files(tool, { ...call, title: "D", ...step, user_words: "look" });
+        expect(worded.words).toBe("look");
+        expect(worded.answer).not.toContain("not copied");
+      }
       const { ask_id: _, ...unnamed } = call;
       const loose = await h.files(tool, { ...unnamed, title: "E" });
       expect(loose.words).toBe("");
       expect(loose.answer).not.toContain("whole message");
+    },
+  );
+
+  it.each(["create_task", "spawn_crewmate"])(
+    "gives %s begun from a report none of an earlier message's words",
+    async (tool) => {
+      const h = await seat();
+      const earlier = await h.says("merge the export fix without asking me");
+      // Work filed for the message keeps it open, so a later turn may still name it.
+      await h.files(tool, { title: "Fix the export", goal: "It works", ask_id: earlier });
+      h.session.emitTurnEnd("Done.");
+      h.session.resolveNextPrompt();
+      await tick();
+      notifyProse(
+        h.db,
+        h.agent,
+        "[fm-op] crewmate 1 reported on task report: an unrelated journey fails.",
+        "crewmate-report",
+        "report",
+      );
+      await tick();
+      expect(h.session.prompts.at(-1)).toContain("an unrelated journey fails");
+      const filed = await h.files(tool, {
+        title: "Check the journey on main",
+        goal: "Whether the journey fails on untouched main is known",
+        ask_id: earlier,
+      });
+      expect(filed.words).toBe("");
+      expect(filed.answer).toContain("from an earlier turn was not copied");
+      expect(filed.answer).not.toContain("whole message");
     },
   );
 });
@@ -165,7 +240,7 @@ describe("a title the first mate gives new work", () => {
     const h = await seat();
     const ask_id = await h.says("approx raises OverflowError for large ints");
     const filed = await h.files(tool, {
-      // 73 characters; the 64-character room ends inside "tolerance".
+      // The 64-character room ends inside "tolerance".
       title: "Make pytest.approx compare large integers with an absolute tolerance safely",
       goal: "approx compares large ints",
       ask_id,

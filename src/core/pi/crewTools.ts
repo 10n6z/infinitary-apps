@@ -17,7 +17,7 @@ import { boundTool, stringEnum } from "../session/tools";
 import type { CardRefusalReason } from "../storage/taskRecords";
 import type { SettleRefusal } from "../tasks/taskGraph";
 import { crewStatusLines } from "./crewStatusLines";
-import { FILLED_WORDS_NOTE, filledWords, handOverTitle, type NamedWords } from "./handOver";
+import { carriedWords, handOverTitle, type NamedWords } from "./handOver";
 
 export const PLACEMENT_REQUIREMENTS_PARAM = Type.Object(
   {
@@ -717,7 +717,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       user_words: Type.Optional(
         Type.String({
           description:
-            "The captain's verbatim words for this task or the ask it is a step of; outrank every elaboration downstream; else omit. Omitted on new work, the app copies the messages ask_id names whole; pass its part of one that asks for more.",
+            "The captain's verbatim words for this task or the ask it is a step of; outrank every elaboration downstream; else omit. Omitted with no parent, blocked_by or basis, the app copies this turn's messages ask_id names whole; pass its part of one that asks for more.",
         }),
       ),
       repo_id: Type.Optional(
@@ -854,8 +854,7 @@ export function createCrewTools(delegate: CrewDelegate) {
         ...(params.branch ? { branch: params.branch } : {}),
         ...(into && "into" in into && into.into ? { into: into.into } : {}),
       });
-      const filled = filledWords({ ...params, ...shapeParams }, delegate);
-      const words = params.user_words ?? filled;
+      const { words, note: wordsNote } = carriedWords({ ...params, ...shapeParams }, delegate);
       const intent = parseSpawnIntent({
         goal: params.goal,
         ...(words !== undefined ? { user_words: words } : {}),
@@ -890,7 +889,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       const fromCard = params.from_card?.trim();
       const started = fromCard ? (delegate.startedFrom?.(fromCard, taskId, queued) ?? "") : "";
       const intoNote = into && "note" in into && into.note ? ` ${into.note}` : "";
-      const line = `${filled ? FILLED_WORDS_NOTE : ""}${started}${repairsBatch ? await batchRepairLine(delegate, taskId) : ""}${intoNote}`;
+      const line = `${wordsNote}${started}${repairsBatch ? await batchRepairLine(delegate, taskId) : ""}${intoNote}`;
       // A named model routes only when it can serve, so which model took
       // the task is told once it runs, never the named one on its own
       // (FI3-444).
