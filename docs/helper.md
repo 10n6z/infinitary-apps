@@ -986,7 +986,8 @@ infinitary.slice                          CPUWeight=20
   Where it watches the person's session (Ubuntu's default),
   it watches the crew slice too,
   at half of that limit,
-  so a stop under memory pressure the crew causes falls on a task program's scope and not on the app ([helper/memory-guard.md](helper/memory-guard.md)).
+  so a stop under memory pressure the crew causes falls on a task program's scope first;
+  [helper/memory-guard.md](helper/memory-guard.md) names the cases where it can still reach the app.
   A program held at the ceiling is therefore stopped once its stall outlasts systemd-oomd's window, and the ceiling no longer holds it for minutes.
 - **Where it does not apply.**
   Without a user systemd (a container, WSL without systemd, a login with no user manager), without memory delegated to it, without `systemd-run`, or when systemd refuses the crew slice or a test scope at startup, every program starts as above with only its higher score, and the app logs which step was missing (`[crew-groups] off: <why>`).

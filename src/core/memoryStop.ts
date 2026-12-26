@@ -43,7 +43,10 @@ export function memoryStopIn(journal: string, run: NotedRun): MemoryStop | undef
       // A line cut off at the buffer's end says nothing.
       continue;
     }
-    const at = Math.floor(Number(entry.__REALTIME_TIMESTAMP) / 1000);
+    // journald can write a line over half a second after systemd sent it, while the app notes its
+    // own quit within 10 ms, so only the sent time says which came first.
+    const sent = entry._SOURCE_REALTIME_TIMESTAMP ?? entry.__REALTIME_TIMESTAMP;
+    const at = Math.floor(Number(sent) / 1000);
     const unit = entry.USER_UNIT;
     if (typeof unit !== "string" || !run.units.includes(unit)) continue;
     // A terminal tab that started the app can be stopped long after the app quit.

@@ -38,7 +38,8 @@ which stays down until someone opens it again (#759).
 - **The next start says why the app was stopped.**
   The person's journal keeps a line when systemd-oomd stops a group, and two when the kernel stops a program in a group at a memory limit:
   one for the kernel's kill, and one when systemd has then ended the group (`UNIT_RESULT=oom-kill`).
-  Between those two the app can quit in order, so the kill's time says whether it came during the run.
+  Between those two the app can quit in order, so the time systemd sent the kill's line says whether it came during the run;
+  journald can write that line over half a second later.
   Those lines name the group and not the app,
   and a window is in two:
   Chromium moves the main process to `app-<name>-<pid>.scope` and leaves its helpers in the group that launched it,

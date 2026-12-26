@@ -39,26 +39,27 @@ describe("why Linux stopped the app", () => {
   });
 
   // The comment on #759: under a memory limit the kernel kills one program in the app's group, systemd
-  // asks the rest to stop, and the app quits in order before systemd writes that the group failed. Lines
-  // and quit are from a run on Ubuntu 24.04 under a 5 GiB limit.
-  it("names a memory limit's stop when the app still quit in order", () => {
-    const unit = "app-infinitary-48695.scope";
-    const killed = `{"__REALTIME_TIMESTAMP":"1798280186766950","USER_UNIT":"${unit}","MESSAGE_ID":"fe6faa94e7774663a0da52717891d8ef","MESSAGE":"${unit}: A process of this unit has been killed by the OOM killer."}`;
-    const failed = `{"__REALTIME_TIMESTAMP":"1798280187319609","USER_UNIT":"${unit}","UNIT_RESULT":"oom-kill","MESSAGE_ID":"d9b373ed55a64feb8242e02dbe79a49c","MESSAGE":"${unit}: Failed with result 'oom-kill'."}`;
+  // asks the rest to stop, and the app quits in order before systemd writes that the group failed. The
+  // sent times and the quit are from a run on Ubuntu 24.04 under a memory limit; the 576 ms journald took
+  // to write the kill is from another run there.
+  it("names a memory limit's stop when the app quit in order before journald wrote the kill", () => {
+    const unit = "app-infinitary-84365.scope";
+    const killed = `{"__REALTIME_TIMESTAMP":"1798312631911881","_SOURCE_REALTIME_TIMESTAMP":"1798312631335881","USER_UNIT":"${unit}","MESSAGE_ID":"fe6faa94e7774663a0da52717891d8ef","MESSAGE":"${unit}: A process of this unit has been killed by the OOM killer."}`;
+    const failed = `{"__REALTIME_TIMESTAMP":"1798312632218702","_SOURCE_REALTIME_TIMESTAMP":"1798312632218691","USER_UNIT":"${unit}","UNIT_RESULT":"oom-kill","MESSAGE_ID":"d9b373ed55a64feb8242e02dbe79a49c","MESSAGE":"${unit}: Failed with result 'oom-kill'."}`;
     const quit: NotedRun = {
-      pid: 48695,
-      startedAt: Date.parse("2026-12-26T10:16:05.533Z"),
-      endedAt: Date.parse("2026-12-26T10:16:26.990Z"),
+      pid: 84365,
+      startedAt: 1_798_312_616_396,
+      endedAt: 1_798_312_631_346,
       units: [unit],
     };
     expect(memoryStopIn(`${killed}\n${failed}`, quit)).toEqual({
       by: "limit",
-      at: Date.parse("2026-12-26T10:16:26.766Z"),
+      at: 1_798_312_631_335,
     });
     // A group that outlived the kill did not take the app with it, and one stopped after the app quit did not either.
     expect(memoryStopIn(killed, quit)).toBeUndefined();
     expect(
-      memoryStopIn(`${killed}\n${failed}`, { ...quit, endedAt: 1_798_280_186_000 }),
+      memoryStopIn(`${killed}\n${failed}`, { ...quit, endedAt: 1_798_312_631_000 }),
     ).toBeUndefined();
   });
 
