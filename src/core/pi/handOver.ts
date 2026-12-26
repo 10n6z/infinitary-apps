@@ -6,7 +6,7 @@ export type NamedWords = {
   namedWords?(): NamedMessages | undefined;
 };
 
-/** The named messages' words, and whether one of them came before the running turn. */
+/** The named messages' words, and whether all of them came before the running turn. */
 export type NamedMessages = { words?: string; earlier: boolean };
 
 /** The fields that decide whose words a call carries. */
@@ -18,10 +18,11 @@ type WordFields = {
 
 /**
  * The captain's words a hand-over carries, and what its answer says of them.
- * A call that wrote none carries the messages it named that the running turn
- * holds, a step of their ask included. An earlier message names what the
- * work answers, never who asked for it now, so work begun from a report
- * never borrows its words. A review or a retry takes none here, since each
+ * A call that wrote none carries the messages it named once the running turn
+ * holds one of them, a step of their ask included: an ask and its correction
+ * go together. Earlier messages alone name what the work answers, never who
+ * asked for it now, so work begun from a report never borrows their words. A
+ * review or a retry takes none here, since each
  * keeps its own rule: a review reads its builder's words, and a retry keeps
  * the words it was first asked with. Empty `user_words` say the captain gave
  * none.
@@ -49,4 +50,4 @@ export function handOverTitle(title: string): string {
 const FILLED_WORDS_NOTE = " It carries the captain's whole message as their words.";
 // i18n-exempt: a tool answer served to the first mate, never shown to a person
 const EARLIER_NOT_COPIED_NOTE =
-  " A message ask_id names from an earlier turn was not copied as the captain's words.";
+  " ask_id names only messages from an earlier turn, so none was copied as the captain's words.";

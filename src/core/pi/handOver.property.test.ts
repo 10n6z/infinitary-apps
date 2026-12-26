@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   fakeClockEachTest,
   notifyProse,
@@ -21,8 +21,9 @@ import { piToolsOf } from "./toolSpec";
  * title over 64 characters is cut by the app at a word rather than refused".
  * Both rules are checked over seeded random messages and titles, through the
  * first mate's own tools and the task record they write. The captain's words
- * are those of the turn's own messages, without the app's lines to the first
- * mate: work begun on its own carries none (INF-1939 friction 5).
+ * are those of the messages a call names, one of them the turn's own, without
+ * the app's lines to the first mate: work begun on its own carries none
+ * (INF-1939 friction 5), and a review or a retry keeps its task's.
  */
 
 fakeClockEachTest();
@@ -66,18 +67,36 @@ const asSent = (text: string) =>
     .filter((line) => !line.startsWith("[First mate:"))
     .join("\n");
 
+const BUILT_WORDS = "the import drops the last row, fix it";
+
 async function seat() {
   const dir = scratchDir("infinitary-hand-over-");
   initAttachmentsDir(join(dir, "attachments"));
   initOverflowDir(join(dir, "overflow"));
   const h = setup({
-    seedTasks: [{ id: "report", title: "Check the export", status: "idle" }],
+    seedTasks: [
+      { id: "report", title: "Check the export", status: "idle" },
+      {
+        id: "built",
+        title: "Fix the import",
+        status: "idle",
+        difficulty: "medium",
+        shape: { kind: "fix" },
+        outcome: "The import is fixed.",
+        intent: { goal: "The import works", userWords: BUILT_WORDS, constraints: [] },
+      },
+    ],
   });
   await h.agent.converse("hello");
   const tools = piToolsOf(h.specs[0]?.tools ?? []) as unknown as Tool[];
   let call = 0;
+  const run = async (tool: string, params: Record<string, unknown>) => {
+    const ran = await tools.find(({ name }) => name === tool)?.execute(`c${call++}`, params);
+    return ran?.content[0]?.text ?? "";
+  };
   return {
     ...h,
+    run,
     /** One captain message, as the first mate's open_asks names it. */
     says: async (turn: Parameters<typeof h.agent.converse>[0]) => {
       await h.agent.converse(turn);
@@ -88,14 +107,14 @@ async function seat() {
     /** One work call, and the words and title its new task keeps. */
     files: async (tool: string, params: Record<string, unknown>) => {
       const known = new Set(h.tasks.list().map((task) => task.id));
-      const ran = await tools.find(({ name }) => name === tool)?.execute(`c${call++}`, params);
+      const answer = await run(tool, params);
       const filed = h.tasks.list().find((task) => !known.has(task.id) && task.kind === "work");
-      if (!filed) throw new Error(`${tool} filed nothing: ${ran?.content[0]?.text}`);
+      if (!filed) throw new Error(`${tool} filed nothing: ${answer}`);
       return {
         id: filed.id,
         title: filed.title,
         words: h.tasks.get(filed.id)?.intent?.userWords,
-        answer: ran?.content[0]?.text ?? "",
+        answer,
       };
     },
   };
@@ -161,6 +180,66 @@ describe("work handed over with no words of its own", () => {
   );
 
   it.each(["create_task", "spawn_crewmate"])(
+    "gives %s an earlier ask together with its correction in this turn",
+    async (tool) => {
+      const h = await seat();
+      const ask = await h.says("the export button does nothing, fix it");
+      // The question's card keeps the message open until the captain answers.
+      await h.run("emit_card", {
+        id: "which-button",
+        title: "Which button does nothing?",
+        body: "<p>You asked me to fix the export button. Two screens have one.</p>",
+        actions: [
+          { id: "list", label: "The one on the list", default: true },
+          { id: "detail", label: "The one on the detail page" },
+        ],
+        ask_id: ask,
+      });
+      h.session.emitTurnEnd("");
+      h.session.resolveNextPrompt();
+      await tick();
+      const correction = await h.says("sorry, i meant the import button");
+      const filed = await h.files(tool, {
+        title: "Fix the import button",
+        goal: "The import button works",
+        ask_id: [ask, correction],
+      });
+      expect(filed.words).toBe(
+        "the export button does nothing, fix it\n\nsorry, i meant the import button",
+      );
+      expect(filed.answer).not.toContain("earlier turn");
+    },
+  );
+
+  it("leaves a retry the words its task was first asked with", async () => {
+    const h = await seat();
+    const ask_id = await h.says("that is not good enough, try something better");
+    const filed = await h.files("spawn_crewmate", {
+      title: "Fix the import",
+      goal: "The import works",
+      ask_id,
+      shape: { escalate_from: "built" },
+    });
+    expect(filed.words).toBe(BUILT_WORDS);
+    expect(filed.answer).not.toContain("whole message");
+  });
+
+  it("hands a review on with no words, so it reads its builder's", async () => {
+    const h = await seat();
+    const ask_id = await h.says("review it carefully");
+    // Starting the review itself needs a committed change, which this seat has none of.
+    const commission = vi
+      .spyOn(h.supervisor.intake, "commission")
+      .mockRejectedValue(new Error("not started here"));
+    const review = { title: "Review", goal: "Review it", ask_id, shape: { review_of: "built" } };
+    await expect(h.run("spawn_crewmate", review)).rejects.toThrow("not started here");
+    expect(commission.mock.lastCall?.[0]).toMatchObject({
+      intent: { userWords: "" },
+      shape: { review_of: "built" },
+    });
+  });
+
+  it.each(["create_task", "spawn_crewmate"])(
     "gives %s begun from a report none of an earlier message's words",
     async (tool) => {
       const h = await seat();
@@ -185,7 +264,7 @@ describe("work handed over with no words of its own", () => {
         ask_id: earlier,
       });
       expect(filed.words).toBe("");
-      expect(filed.answer).toContain("from an earlier turn was not copied");
+      expect(filed.answer).toContain("only messages from an earlier turn");
       expect(filed.answer).not.toContain("whole message");
     },
   );

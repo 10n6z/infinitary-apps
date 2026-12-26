@@ -6,7 +6,7 @@ Until now the plans guide came before any filing or start, and the first mate wr
 What the first mate is now told:
 
 - The core's new paragraph, "ONE PLAIN FIX OR CHANGE", shows the whole `spawn_crewmate` call and says no guide, help or task list comes before it. A first mate on commands reads it as the full command line, a flag for each argument (`inSeatCommands`). Several asks, something to settle first, words on how to work, listed work and a standing direction on such work keep the rules they had. Home: the core.
-- `user_words` may be left out where `ask_id` names a message this turn holds: the app copies it whole and unchanged, without its own line about an attached file, into a step of that ask too (`src/core/pi/handOver.ts`). Every other call for the captain's ask passes the words. Home: the `user_words` parameter. The call's answer says when it copied them, and when it left out a message from an earlier turn.
+- `user_words` may be left out where `ask_id` names a message this turn holds: the app copies every message it names whole and unchanged, so an earlier ask goes with its correction, without its own line about an attached file, into a step of that ask too (`src/core/pi/handOver.ts`). Every other call for the captain's ask passes the words. Home: the `user_words` parameter. The call's answer says when it copied them, and when it copied none because every message named is from an earlier turn.
 - The call templates show `--user-words` as optional.
 
 It is `spawn_crewmate` and not `create_task` because a spawn is its own go, while filed work waits for one.
