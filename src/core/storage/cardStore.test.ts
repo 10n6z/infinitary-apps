@@ -510,19 +510,22 @@ describe("CardStore", () => {
     expect(store.answersForTask("task-2").map(({ id }) => id)).toEqual(["only-merge"]);
   });
 
-  // Outside #1940: a task stays open while another of its cards asks, so the captain may choose on several.
-  it("hands a basis the card its plan's offer names, and without an offer every card the captain chose on", () => {
+  // Outside #1940 keeps an answer task open for its other cards; every other task's basis stays its one newest card.
+  it("hands a basis one card, the newest chosen, unless its caller says which cards answered the task", () => {
     const store = new CardStore(openInMemoryDatabase());
-    store.upsert({ ...card, id: "plan", createdAt: 1000 });
-    store.upsert({ ...card, id: "private", createdAt: 2000 });
-    store.resolve("plan", "go");
-    store.resolve("private", "go");
-    const ids = (offered?: string) => store.answersForTask("task-1", offered).map(({ id }) => id);
-    expect(ids("plan")).toEqual(["plan"]);
-    expect(ids()).toEqual(["private", "plan"]);
-    // An offer on a card the captain never chose on names no answer.
-    store.upsert({ ...card, id: "redrawn", createdAt: 3000 });
-    expect(ids("redrawn")).toEqual(["private", "plan"]);
+    for (const [index, id] of ["asked-first", "plan", "private", "put-off"].entries()) {
+      store.upsert({ ...card, id, createdAt: 1000 * (index + 1) });
+      store.resolve(id, "go");
+    }
+    const ids = (...rule: [((card: { id: string }) => boolean)?, string?]) =>
+      store.answersForTask("task-1", ...rule).map(({ id }) => id);
+    expect(ids()).toEqual(["put-off"]);
+    const answered = ({ id }: { id: string }) => id === "plan" || id === "private";
+    expect(ids(answered)).toEqual(["private", "plan"]);
+    expect(ids(answered, "plan")).toEqual(["plan"]);
+    // An offer on a card that did not answer the task names no plan.
+    expect(ids(answered, "asked-first")).toEqual(["private", "plan"]);
+    expect(ids(() => false)).toEqual(["put-off"]);
   });
 
   it("hands a basis its crewmate's card the captain chose on, past later notes and other authors' cards", () => {

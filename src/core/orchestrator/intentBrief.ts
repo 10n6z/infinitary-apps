@@ -1036,13 +1036,13 @@ export type BasisBriefFacts = {
    */
   carried?: string[];
   /**
-   * The other cards the captain chose on, newest first, each with its own
-   * choice, when no plan offer names the one this work builds.
+   * The other cards that answered an answer task, newest first, each with its
+   * own choice, when no plan offer names the one this work builds.
    */
   others?: (AnsweredCardFacts & { title: string })[];
 };
 
-/** What a source hands over of one card the captain answered. */
+/** What a source hands over of one answered card. */
 export type AnsweredCardFacts = Pick<
   BasisBriefFacts,
   | "card"
@@ -1188,7 +1188,14 @@ export function basisSectionParts(
   } else if (facts.elsewhere) {
     lines.push("", codeElsewhereLine(facts.elsewhere));
   }
-  lines.push(...cardAnswerLinesOf(builderBasis ? { ...facts, carried: undefined } : facts));
+  lines.push(
+    ...cardAnswerLinesOf(
+      builderBasis ? { ...facts, carried: undefined } : facts,
+      facts.others
+        ? CARD_ANSWERS_LEAD
+        : "The captain's latest submitted settings/answers (supersede earlier values):",
+    ),
+  );
   lines.push(...otherCardLines(facts));
   if (!facts.userWords && !facts.outcome && !facts.card && !facts.cardFile && !reviewBasis) {
     lines.push("", `Read it with the ${appTool("tasks")} query, key ${facts.key}.`);
@@ -1237,7 +1244,7 @@ function cardBodyLines(facts: AnsweredCardFacts): string[] {
 }
 
 /** What was said under a source's card, the choice that closed it, its answers and what was sent with it. */
-function cardAnswerLinesOf(facts: AnsweredCardFacts): string[] {
+function cardAnswerLinesOf(facts: AnsweredCardFacts, answersLead: string): string[] {
   // i18n-exempt: served to a crewmate in its brief, stays English
   return [
     ...(facts.thread?.length
@@ -1249,26 +1256,24 @@ function cardAnswerLinesOf(facts: AnsweredCardFacts): string[] {
       : []),
     ...(facts.choice ? ["", closedByWords(facts)] : []),
     ...(facts.answers?.length
-      ? [
-          "",
-          facts.automatic
-            ? AUTOMATIC_ANSWERS_LEAD
-            : "The captain's latest submitted settings/answers (supersede earlier values):",
-          ...facts.answers,
-        ]
+      ? ["", facts.automatic ? AUTOMATIC_ANSWERS_LEAD : answersLead, ...facts.answers]
       : []),
     ...(facts.carried?.length ? ["", BRIEF_CARRIED_LEAD, ...facts.carried] : []),
   ];
 }
 
-/** Each other card the captain chose on, whole and apart, so no choice reads as another card's. */
+/** One of several answered cards' own answers, which supersede nothing on the others. */
+// i18n-exempt: served English for a model.
+const CARD_ANSWERS_LEAD = "The settings/answers the captain submitted on that card:";
+
+/** Each other card that answered the task, whole and apart, so no choice reads as another card's. */
 function otherCardLines(facts: Pick<BasisBriefFacts, "key" | "others">): string[] {
   // i18n-exempt: served to a crewmate in its brief, stays English
   return (facts.others ?? []).flatMap((other) => [
     "",
-    `The captain also chose on another card of ${facts.key}, "${other.title}". What follows is that card's own:`,
+    `Another card answered ${facts.key} too, "${other.title}". What follows is that card's own:`,
     ...cardBodyLines(other),
-    ...cardAnswerLinesOf(other),
+    ...cardAnswerLinesOf(other, CARD_ANSWERS_LEAD),
   ]);
 }
 
@@ -1339,7 +1344,11 @@ function approvalSection(
       : []),
     ...(facts.choice ? ["", closedByWords(facts)] : []),
     ...(facts.answers?.length
-      ? ["", facts.automatic ? AUTOMATIC_ANSWERS_LEAD : answersLead, ...facts.answers]
+      ? [
+          "",
+          facts.automatic ? AUTOMATIC_ANSWERS_LEAD : facts.others ? CARD_ANSWERS_LEAD : answersLead,
+          ...facts.answers,
+        ]
       : []),
     ...(facts.carried?.length ? ["", carriedLead, ...facts.carried] : []),
     ...otherCardLines(facts),

@@ -47,6 +47,7 @@ import { type CardSearchInput, type CardSearchRow, searchCards } from "../storag
 import type { CardResolution, DuplicateResult } from "../storage/cardStore";
 import type { SeenMergeAct } from "../storage/taskRecords";
 import { cardAskedOf } from "../tasks/taskOrigin";
+import { endingAnswers } from "./answerTaskResponse";
 import { CardEmits, cardEmitter, FIRSTMATE_CARD_PREFIX, type OwnCardWrite } from "./cardEmit";
 import { CardEvidence, type CardInteractionEvidence } from "./cardEvidence";
 import { CardFactsRefresh } from "./cardFactsRefresh";
@@ -420,11 +421,22 @@ export class CardService {
     return this.host.cardStore.closedByCaptain(taskId);
   }
 
-  /** The crewmate's cards the captain answered, never a merge decision: what a basis answered. */
+  /**
+   * What a basis answered, never a merge decision: each card that answered an
+   * answer task, and any other task's newest answered card alone.
+   */
   answersForTask(taskId: string): Card[] {
+    const record = this.host.tasks.get(taskId);
+    if (record?.shape?.deliverable !== "answer") return this.host.cardStore.answersForTask(taskId);
     return this.host.cardStore.answersForTask(
       taskId,
-      this.host.tasks.get(taskId)?.delivery?.requiredActionOffer?.cardId,
+      (card, ending) =>
+        endingAnswers(
+          card,
+          { how: ending.how, ...(ending.how === "chose" ? { action: ending.choice } : {}) },
+          ending.by,
+        ),
+      record.delivery?.requiredActionOffer?.cardId,
     );
   }
 

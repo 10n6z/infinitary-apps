@@ -124,14 +124,21 @@ The host judges nothing: no dispatch rule reads a row's children.
 - The card the basis section carries is the one its own crewmate answered with,
   never a merge decision while another card exists,
   and never a first mate or host card filed under the task (`CardStore.answersForTask`).
-  A task can hold several cards the captain chose on,
-  since it stays open while another of its cards asks:
-  the card the plan's own offer names (`requiredActionOffer.cardId`) goes alone once they chose on it,
-  and with no such offer every card they chose on goes,
+  An answer task stays open while another of its cards asks,
+  so several of its cards can each have answered it:
+  a choice the captain or the app made on it,
+  a reply that settled it or Done,
+  never a card marked `continues` or a put-off (`endingAnswers`,
+  `src/core/orchestrator/answerTaskResponse.ts`).
+  Once a choice answered such a task,
+  the card the plan's own offer names (`requiredActionOffer.cardId`) goes alone when it is one of those,
+  and otherwise each of them goes,
   newest first,
   each as its own file with its own thread,
   choice and answers (`BasisBriefFacts.others`).
-  With no choice on any of them, its crewmate's newest card goes.
+  In every other case one card goes:
+  the newest the captain chose an action on,
+  else its crewmate's newest card.
   A basis that prototyped and then built hands over its prototype, not its merge card or a note that came after; the thread, the choice and the submitted answers come off the card they belong to.
 - The context index nests live children under their live parent, and a parent with no crewmate says so with its children's counts; a parent and its children count as one row against the caps.
 

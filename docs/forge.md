@@ -1599,7 +1599,9 @@ A closing merge goes through the same gates and closes the task as merged.
 The captain's words on INF-2525: "if they both got raised, then we should make sure the merge card doesn't close the task directly".
 So every merged close shares one rule:
 a task closes as merged once its finishing change merged and nothing else on it is open - an open question of its crewmate's or the first mate's,
-the app's approval card while a row waiting on it would send or change something (`cardKeepingOpen`,
+the app's approval card while a row waiting on the task,
+one on a later card included,
+would send or change something (`cardKeepingOpen`,
 `src/core/orchestrator/keepsOpen.ts`,
 the rule an answer task's close reads too),
 another of its pull requests that is open or could not be read,

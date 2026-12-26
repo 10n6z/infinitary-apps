@@ -10,8 +10,10 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { firstmateUpdateTask } from "../../../tests/helpers/firstmateUpdateTask";
 import { GUARD, plannerWithPlanCard } from "../../../tests/helpers/planCards";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
+import { seedProject } from "../workspace/seedProject";
 import { renderWake } from "./wakes";
 
 /**
@@ -224,52 +226,186 @@ describe("the first mate's own drop while a card still asks", () => {
 });
 
 describe("a builder briefed from a task whose cards were answered one by one", () => {
+  type Home = Pick<ReturnType<typeof setup>, "supervisor" | "tasks"> & {
+    crewmate: ReturnType<typeof fakeCrewmate>;
+    taskId: string;
+  };
+  async function briefOn(h: Home) {
+    const key = h.tasks.get(h.taskId)?.key as string;
+    await h.supervisor.intake.commission({
+      title: "Add the guard",
+      intent: intentOf("build the guard"),
+      shape: { basis: key },
+    });
+    await settle();
+    const brief = h.crewmate.promptCalls
+      .map(String)
+      .find((call) => call.includes(`grounded in ${key}`));
+    if (!brief) throw new Error("no builder was briefed on the task");
+    return { key, brief, cards: brief.split(`Another card answered ${key} too`) };
+  }
+  const answeredClose = (h: Home) =>
+    expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "answered" });
+
   async function planThenQuestion(declared: Record<string, unknown>) {
     const h = await plannerWithPlanCard(declared);
-    const planKey = h.tasks.get(h.taskId)?.key as string;
     // The question is the task's newer card, and its answer the newer choice.
     vi.setSystemTime(Date.now() + 1_000);
     await h.specs[0]?.onCard?.(PRIVATE);
+    await endTurn(h.crewmate, h.taskId, "The question is up too.");
     await settle();
     const question = h.cardStore.listOpen().find((card) => card.title === PRIVATE.title);
     h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
     await settle();
+    await endTurn(h.crewmate, h.taskId, "The question stays up.");
     h.supervisor.cardActions.act(question?.id as string, "make-private");
     await settle();
-    expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "answered" });
-    const brief = async () => {
-      await h.supervisor.intake.commission({
-        title: "Add the guard",
-        intent: intentOf("build the guard"),
-        shape: { basis: planKey },
-      });
-      await settle();
-      return (
-        h.crewmate.promptCalls
-          .map(String)
-          .find((call) => call.includes(`grounded in ${planKey}`)) ?? ""
-      );
-    };
-    return { brief, planKey };
+    answeredClose(h);
+    return h;
   }
 
   it("hands over the plan the offer names, never the question answered after it", async () => {
-    const h = await planThenQuestion({ parts: [GUARD], required_actions: [] });
-    const brief = await h.brief();
+    const { brief } = await briefOn(
+      await planThenQuestion({ parts: [GUARD], required_actions: [] }),
+    );
     expect(handedCard(brief).body).toContain("Part 1 adds the guard.");
     expect(brief).toContain('by choosing "Approve and build"');
     expect(brief).not.toContain("Make it private");
   });
 
   it("hands over each card with its own choice when the plan offered no parts", async () => {
-    const h = await planThenQuestion({});
-    const brief = await h.brief();
-    const [newest = "", other = ""] = brief.split("The captain also chose on another card of");
+    const { key, cards } = await briefOn(await planThenQuestion({}));
+    const [newest = "", other = ""] = cards;
     expect(newest).toContain('by choosing "Make it private"');
     expect(newest).not.toContain('by choosing "Approve and build"');
     expect(handedCard(newest).body).toContain("You asked me to make it private.");
     expect(other).toContain('by choosing "Approve and build"');
-    expect(handedCard(other).file).toContain(`${h.planKey}-2.html`);
+    expect(handedCard(other).file).toContain(`${key}-2.html`);
     expect(handedCard(other).body).toContain("Part 1 adds the guard.");
+  });
+
+  it("hands over the plan they approved, never an earlier one marked continues whose parts were offered", async () => {
+    const h = await plannerWithPlanCard({
+      parts: [GUARD],
+      required_actions: [],
+      continues: true,
+    });
+    h.supervisor.cardActions.act(h.plan.id, "defer", "chrome", { answers: [] });
+    await settle();
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.specs[0]?.onCard?.({ ...PLAN, title: "Build it as one change" });
+    await endTurn(h.crewmate, h.taskId, "The new plan is up.");
+    await settle();
+    const plan = h.cardStore.listOpen().find((card) => card.title === "Build it as one change");
+    h.supervisor.cardActions.act(plan?.id as string, "approve");
+    await settle();
+    answeredClose(h);
+    const { cards } = await briefOn(h);
+    expect(cards).toHaveLength(1);
+    expect(handedCard(cards[0] ?? "").body).toContain("I recommend splitting it.");
+  });
+
+  it("hands over an answer they marked Done beside the question they chose on after it", async () => {
+    const h = await answerTask(PRIVATE, ANSWER);
+    h.supervisor.pressNote(h.idOf(ANSWER.title));
+    await settle();
+    await endTurn(h.crewmate, h.taskId, "The question stays up.");
+    h.supervisor.cardActions.act(h.idOf(PRIVATE.title), "make-private");
+    await settle();
+    answeredClose(h);
+    const { cards } = await briefOn(h);
+    expect(cards.map((part) => handedCard(part).body)).toEqual([
+      expect.stringContaining("The split holds."),
+      expect.stringContaining("You asked me to make it private."),
+    ]);
+  });
+
+  it("never hands over a card they put off", async () => {
+    const h = await answerTask(PLAN, {
+      ...PRIVATE,
+      actions: [
+        ...PRIVATE.actions,
+        { id: "later", label: "Not until I ask", until: { kind: "word" } },
+      ],
+    });
+    h.supervisor.cardActions.act(h.idOf(PRIVATE.title), "later");
+    await settle();
+    await endTurn(h.crewmate, h.taskId, "The plan stays up.");
+    h.supervisor.cardActions.act(h.idOf(PLAN.title), "approve");
+    await settle();
+    answeredClose(h);
+    const { cards } = await briefOn(h);
+    expect(cards).toHaveLength(1);
+    expect(handedCard(cards[0] ?? "").body).toContain("I recommend splitting it.");
+  });
+
+  it("hands over a change task's newest answered card alone", async () => {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate);
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Add the guard",
+      intent: intentOf("build the guard"),
+    });
+    await tick();
+    expect(h.tasks.get(taskId)?.shape?.deliverable).not.toBe("answer");
+    for (const card of [PLAN, PRIVATE]) {
+      vi.setSystemTime(Date.now() + 1_000);
+      await h.specs[0]?.onCard?.(card);
+      await endTurn(crewmate, taskId, "The card is up.");
+      await settle();
+      const up = h.cardStore.listOpen().find((open) => open.title === card.title);
+      h.supervisor.cardActions.act(up?.id as string, card.actions[0]?.id as string);
+      await settle();
+    }
+    expect(h.supervisor.cards.answersForTask(taskId).map((card) => card.title)).toEqual([
+      PRIVATE.title,
+    ]);
+  });
+
+  it("hands over a plan the app approved beside the question the captain answered, naming who chose", async () => {
+    const crewmate = fakeCrewmate();
+    const base = setup(crewmate);
+    seedProject(base.db, {
+      id: "meter",
+      name: "meter",
+      path: scratchDir("infinitary-meter-"),
+      origin: "https://github.com/meter-co/meter.git",
+      delivery: "direct-pr",
+    });
+    base.repos.configure("meter", { decisionCards: "choose" });
+    const { taskId } = await base.supervisor.intake.commission({
+      title: "Split the repository",
+      repoId: "meter",
+      intent: { ...intentOf("split it"), constraints: [{ kind: "read-only" }] },
+    });
+    await tick();
+    const h = { ...base, crewmate, taskId };
+    await h.specs[0]?.onCard?.(PLAN);
+    vi.setSystemTime(Date.now() + 1_000);
+    // Recommends no answer, so the app leaves it to the captain.
+    await h.specs[0]?.onCard?.({
+      ...PRIVATE,
+      body: `${PRIVATE.body}
+<fieldset data-inf-options-only><legend>When</legend>
+<label><input type="radio" name="when" value="now" required> Now</label>
+<label><input type="radio" name="when" value="later" required> After the split</label>
+</fieldset>`,
+    });
+    await endTurn(crewmate, taskId, "The cards are up.");
+    await settle();
+    await endTurn(crewmate, taskId, "The question stays up.");
+    const question = h.cardStore.listOpen().find((card) => card.title === PRIVATE.title);
+    h.supervisor.cardActions.act(question?.id as string, "make-private", "chrome", {
+      answers: [{ name: "when", values: ["now"], labels: ["Now"], changed: true }],
+    });
+    await settle();
+    answeredClose(h);
+    const { cards } = await briefOn(h);
+    const [newest = "", plan = ""] = cards;
+    expect(newest).toContain('The captain closed it by choosing "Make it private"');
+    expect(newest).toContain("The settings/answers the captain submitted on that card:");
+    expect(newest).not.toContain("supersede earlier values");
+    expect(plan).toContain('The app closed it by choosing "Approve and build" automatically');
+    expect(handedCard(plan).body).toContain("I recommend splitting it.");
   });
 });

@@ -6,7 +6,7 @@ A choice on one card of an answer task closed the task and took away its other c
 The first mate is now told of a choice whose task stays open by a wake of its own, `answer_task_chosen`: the same handoff as `answer_task_closed`, with the card that still asks as `still_asks` in place of `close`, and to act on the choice now without closing the task or that card.
 It names `read_card`, `open_work` with the answered card, for that card's own offer and answers, since the task's own read gives those of the card answered last.
 It says which last answer closes the task by itself, one of the crewmate's own answers, and that after any other last card the first mate closes it as answered once nothing on it asks and its crewmate has finished.
-A later task built on one whose user chose on several cards, with no plan offer naming one, is handed each of those cards in its brief, each under its own line with its own choice.
+A later task built on an answer task that several cards answered, with no plan offer naming one of them, is handed each of those cards in its brief, each under its own line with its own choice and answers.
 Its own drop of a task whose card still asks is refused, naming the card and that `confirm` passes after the user chose.
 A crewmate hears the choice with the card that still asks, and to withdraw that card when the choice settled it too.
 

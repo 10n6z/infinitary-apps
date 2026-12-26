@@ -866,9 +866,25 @@ export class CrewBrief {
     name: string,
     media: string,
   ): Promise<Facts> {
+    const write = (body: string | undefined): string | undefined => {
+      if (!body) return undefined;
+      const dir = crewmateSourceCardsDir(this.options.paths, taskId);
+      const file = join(dir, `${name}.html`);
+      try {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(file, body, "utf8");
+        return file;
+      } catch {
+        return undefined;
+      }
+    };
     const machine = this.host.machineOf(taskId);
+    if (machine === LOCAL_MACHINE_ID) {
+      const cardFile = write(facts.card);
+      return cardFile ? { ...facts, card: undefined, cardFile } : facts;
+    }
     const sourceFile = this.options.machines?.sourceFile?.bind(this.options.machines);
-    if (machine !== LOCAL_MACHINE_ID && sourceFile) {
+    if (sourceFile) {
       const replacements = new Map<string, string>();
       for (const [index, file] of [
         ...(facts.pictures ?? []),
@@ -889,16 +905,8 @@ export class CrewBrief {
         recordings: facts.recordings?.map((file) => replacements.get(file) ?? file),
       };
     }
-    if (!facts.card) return facts;
-    const dir = crewmateSourceCardsDir(this.options.paths, taskId);
-    const file = join(dir, `${name}.html`);
-    try {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(file, facts.card, "utf8");
-    } catch {
-      return facts;
-    }
-    if (machine === LOCAL_MACHINE_ID) return { ...facts, card: undefined, cardFile: file };
+    const file = write(facts.card);
+    if (!file) return facts;
     if (!sourceFile) throw new Error("The source card cannot be copied to that computer.");
     const remoteFile = await sourceFile(machine, taskId, `${name}.html`, file);
     return { ...facts, card: undefined, cardFile: remoteFile };

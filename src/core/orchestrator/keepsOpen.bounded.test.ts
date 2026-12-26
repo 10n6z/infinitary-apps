@@ -1,4 +1,4 @@
-import { splitMergeClosesLine } from "@shared/cards";
+import { type Card, splitMergeClosesLine } from "@shared/cards";
 import type { DecisionCards } from "@shared/decisionCards";
 import {
   type BuildRowAsk,
@@ -31,8 +31,8 @@ vi.mock("../utilityQos", async (importOriginal) =>
  * The rule, from the approved plan for outside #1940: a task never closes on
  * the captain's choice or merge, or on the first mate's own drop, while
  * another card on it still asks the captain. A crewmate's or first mate's
- * question asks, and so does the app's approval card when a row waiting on it
- * would send or change something. A read, a web page, a note or a card the
+ * question asks, and so does the app's approval card when a row waiting on the
+ * task, one on a later card included, would send or change something. A read, a web page, a note or a card the
  * captain put off holds no answer and no merge. An approval that only reads
  * still holds the first mate's own drop, as it holds its close as done.
  *
@@ -143,7 +143,8 @@ const putOff = async (h: Harness, taskId: string) => {
   const card = h.supervisor.cards
     .snapshot()
     .find((entry) => entry.taskId === taskId && entry.title === QUESTION.title);
-  h.supervisor.cardActions.act(card?.id as string, "later");
+  // The card service's own resolution, since a click waits for the turn that put the card up to end.
+  h.supervisor.cards.resolve(card as Card, "later", "later");
   if (h.supervisor.cards.snapshot().some((entry) => entry.id === card?.id))
     throw new Error("the card put off is still up");
 };
@@ -242,11 +243,12 @@ async function started(
   // Only a task's newest card can be its answer, and the clock stands still here.
   vi.setSystemTime(Date.now() + 1_000);
   if (given.card) await h.specs[0]?.onCard?.(given.card as never);
-  await endTurn(crewmate, taskId, "The cards are up.");
-  await tick();
+  // Read before the turn ends, when the app's automatic choice takes the card down.
   const cardId = h.supervisor.cards
     .snapshot()
     .find((card) => card.taskId === taskId && card.id !== other)?.id as string;
+  await endTurn(crewmate, taskId, "The cards are up.");
+  await tick();
   return { ...h, crewmate, taskId, cardId };
 }
 
@@ -411,7 +413,7 @@ describe("a task stays open while another card on it still asks the captain", ()
     const [first, second] = [PLAN, QUESTION].map((card) =>
       h.supervisor.cards.emitCrewmateCard("review", card, "Scripted model"),
     ) as [string, string];
-    h.supervisor.cardActions.act(first, "approve");
+    h.supervisor.cards.resolve(h.supervisor.cards.get(first) as Card, "approve", "approve");
     await settle();
     expect(h.cardStore.ending(first)).toEqual({ how: "chose", by: "captain", choice: "approve" });
     expect(h.supervisor.cards.get(second)?.title).toBe(QUESTION.title);
