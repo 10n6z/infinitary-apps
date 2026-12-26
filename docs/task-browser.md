@@ -1771,7 +1771,12 @@ WebGL on the computer's card,
 and the captain's paste and copy reaching the computer's clipboard,
 each of ten quick copies included,
 with nothing left for a later paste.
-`chromeEngine.ownBrowser.integration.test.ts`, a probe like them, holds on a Mac a task window that a person zoomed, closed and Chrome opened zoomed in the Dock again handing the person's own browser nothing, and a Dock click on it opening it once.
+`chromeEngine.ownBrowser.integration.test.ts`,
+a probe like them,
+holds on a Mac a task window that a person zoomed,
+closed and Chrome opened zoomed in the Dock again handing the person's own browser nothing,
+and a Dock click on it opening it once;
+on Linux it holds a page's window brought out handing that browser nothing and reading as not shown.
 `chromeEngine.integration.test.ts` also holds a page's move to another app in each of the eleven ways a page makes one - a link, a script's move, a form, a refresh tag, a timed move, a frame a script adds, the server's redirect of the page and of a frame, a frame written in the page, a new window and a link to a new tab - refused, told to the core, and leaving the page where it was and taking input; the blank page and back running once until new input and never in a loop, never when no app claims the address but on Linux, where Chrome asks anyway, and never from a form's answer, which is sent once.
 `chromePictures.windows.integration.test.ts` (`src/main/host/chrome/`, in the Windows check's tests job, `docs/windows.md`) takes six pictures in a row of a fresh page, the third of the whole page, in the machine's own Edge and in Chrome where it is installed, and each comes back at the page's size, the first showing the page's own colour.
 It first reads both browsers' program files once, since a hosted Windows machine reads them slowly the first time and a browser's first start there could pass the engine's 20 s bound.

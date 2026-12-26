@@ -36,6 +36,12 @@ export const installed = (browser: InstalledBrowser): string | undefined =>
 
 /** The Chrome to drive: this computer's. On Linux it needs no display, since it draws to none. */
 export const chrome = installed("chrome");
+/**
+ * A Linux computer with no display, as the checks' machines are: a case that
+ * fails there by chance for a fault of the engine's waits here for its fix.
+ */
+export const displaylessLinux =
+  process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY;
 export const site = { server: undefined as Server | undefined, port: 0 };
 /** What the local site saw: each path it was asked for, and the headers it came with. */
 export const seen: { path: string; headers?: IncomingMessage["headers"] }[] = [];
