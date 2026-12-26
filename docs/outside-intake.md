@@ -600,6 +600,8 @@ The proposer writes words of its own only where GitHub's cannot stand, and its e
 
 - `reply` is null, such as one GitHub left to the task record;
 - the task record calls for another reply;
+- its digest carries `reproduced` and no local step started or finished,
+  so its reply tells that result ("Reproduce first");
 - `draft-check.mjs` refuses the draft, or `problems` names one of an idea's replies, and then only that reply;
 - `problems` names an idea's recommendation,
   its scores or its reason:
