@@ -14,7 +14,6 @@ import {
 } from "../../src/core/runbooks/words";
 import * as m from "../../src/shared/i18n/messages.generated";
 import type { Listing } from "../../src/shared/listings";
-import { READ_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
 import { cardBody, panelBody, panelElement } from "./frames";
@@ -261,7 +260,7 @@ test("an added panel and runbook are marked, updated on a click and removed", as
       const title = panelConsentTitle(CLOCK, AUTHOR, true);
       await expect(shownCard(page, title)).toBeVisible({ timeout: 30_000 });
       await expect(cardBody(page, title).locator("dl").first()).toContainText(
-        READ_WORDS["feed.recent"] as string,
+        m.panelReadsActivity(),
       );
       expect(keptVersion(userDataDir, PANEL_ID, "manifest.json")).toBe("1.1.0");
       await pressKey(page.getByRole("button", { name: "Update it", exact: true }), "Enter");
