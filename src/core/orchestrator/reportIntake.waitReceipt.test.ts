@@ -25,6 +25,7 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import { bindTool } from "../session/tools";
 import { seedTask } from "../tasks/seedTask";
+import type { WatchedReading } from "./checkWatch";
 import type { CrewmateSpec } from "./crewSession";
 import { unseenWaitReceipt } from "./reportIntake";
 import { type ReportSortFacts, sortReport } from "./reportSort";
@@ -96,6 +97,15 @@ describe("a wait with no card up, from its receipt to its turn's end", () => {
   const WORDS = "The captain has to choose the plan's owner.";
   type Harness = Awaited<ReturnType<typeof stopped>>;
 
+  const CHECKS_RUN: WatchedReading = {
+    kind: "pending",
+    change: "#12",
+    head: HEAD,
+    pending: [{ name: "Unit tests", state: "pending" }],
+  };
+  /** Checks count as watched only in a supervisor that can read them. */
+  const watching = () => stopped({ readCheckWatch: async () => CHECKS_RUN });
+
   const watchChecks = ({ tasks, taskId }: Harness) =>
     seedDelivery(tasks, taskId, {
       headSha: HEAD,
@@ -164,7 +174,7 @@ describe("a wait with no card up, from its receipt to its turn's end", () => {
       "needs-firstmate",
     ],
   ])("while %s", async (_name, given, rule) => {
-    const told = await declares(await stopped(), given);
+    const told = await declares(await watching(), given);
     expect(told.rule).toBe(rule);
     expect(told.wakes).toHaveLength(1);
     expect(told.receipt).toMatch(WOKEN);
@@ -219,27 +229,32 @@ describe("a wait with no card up, from its receipt to its turn's end", () => {
       },
       "put-off",
     ],
-    [
-      "the captain's reply on its card still waits for an answer",
-      async (harness) => {
-        const card = await asks(harness, [
-          { id: "mine", label: "I own it", default: true },
-          { id: "yours", label: "You choose" },
-        ]);
-        harness.supervisor.cardActions.replyToCard(card, "Who owned the last one?");
-      },
-      "thread-unanswered",
-    ],
   ])("while %s, wakes nobody and says so", async (_name, opens, rule) => {
     const told = await declares(await stopped(), { opens });
     expect(told).toMatchObject({ rule, wakes: [] });
     expect(told.receipt).toMatch(NOBODY);
   });
 
+  // A replied-under card stays on the captain's screen, so this wait has its card up.
+  it("while the captain's reply on its card still waits for an answer, wakes nobody and promises no wake", async () => {
+    const told = await declares(await stopped(), {
+      opens: async (harness) => {
+        const card = await asks(harness, [
+          { id: "mine", label: "I own it", default: true },
+          { id: "yours", label: "You choose" },
+        ]);
+        harness.supervisor.cardActions.replyToCard(card, "Who owned the last one?");
+      },
+    });
+    expect(told).toMatchObject({ rule: "thread-unanswered", wakes: [] });
+    expect(told.receipt).toContain("Your task now waits on the captain");
+    expect(told.receipt).not.toMatch(WOKEN);
+  });
+
   // The fix's "no new wake for a routine report": a reviewer's question card its
   // turn has not closed out yet holds the builder's gate, and the builder asked nothing.
   it("leaves a routine report quiet while its reviewer still writes a question card", async () => {
-    const harness = await stopped();
+    const harness = await watching();
     const { supervisor, crewmate, tasks, taskId, specs, ops, sorts } = harness;
     seedTask(tasks, {
       id: "review-1",
