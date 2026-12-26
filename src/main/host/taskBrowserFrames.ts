@@ -222,11 +222,14 @@ export class PageFrames {
     }
     if (method === "Target.detachedFromTarget") {
       const gone = String(params.sessionId ?? "");
-      for (const frame of [...this.bySession.values()]) {
-        if (frame.sessionId === gone || this.chainOf(frame).some((up) => up.sessionId === gone)) {
-          this.bySession.delete(frame.sessionId);
-          this.byPlace.delete(frame.place);
-        }
+      // All found before any is dropped: a frame inside is known by the one that holds it.
+      const left = [...this.bySession.values()].filter(
+        (frame) =>
+          frame.sessionId === gone || this.chainOf(frame).some((up) => up.sessionId === gone),
+      );
+      for (const frame of left) {
+        this.bySession.delete(frame.sessionId);
+        this.byPlace.delete(frame.place);
       }
     }
   }

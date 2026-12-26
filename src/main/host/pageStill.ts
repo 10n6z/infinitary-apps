@@ -64,6 +64,11 @@ export async function besideStill<T>(state: ProtocolState, take: () => Promise<T
   return taking;
 }
 
+/** Whether a protocol command is an input: a press, a key, a wheel or typed words. */
+export function isInput(method: string): boolean {
+  return method.startsWith("Input."); // i18n-exempt: the protocol's own name for its inputs
+}
+
 /**
  * The page's protocol with every input kept from a still, the captain's and
  * the crewmate's. Inputs go in the order they came: while one waits, a later
@@ -76,7 +81,7 @@ export function inputsBesideStill(send: SessionSend, state: ProtocolState): Sess
     params?: Record<string, unknown>,
     sessionId?: string,
   ): Promise<T> => {
-    if (!method.startsWith("Input.")) return send<T>(method, params, sessionId);
+    if (!isInput(method)) return send<T>(method, params, sessionId);
     const before = last ?? stillDone(state);
     if (before) {
       const turn = before.then(() => undefined);
@@ -92,7 +97,11 @@ export function inputsBesideStill(send: SessionSend, state: ProtocolState): Sess
 export async function takeStill(
   send: ProtocolSend,
   state: ProtocolState,
-  after: { layOut: () => Promise<unknown>; restream: () => Promise<unknown> },
+  after: {
+    layOut: () => Promise<unknown>;
+    drawn: () => Promise<unknown>;
+    restream: () => Promise<unknown>;
+  },
 ): Promise<string | undefined> {
   // Nothing is awaited when nothing runs, so whatever is asked for next finds this still.
   while (state.besideStill.size > 0) await Promise.all(state.besideStill);
@@ -125,6 +134,9 @@ export async function takeStill(
     const beside = state.besideStill.size > 0;
     if (beside) await Promise.all(state.besideStill);
     if (beside || state.size !== size) await after.layOut().catch(() => undefined);
+    // Until the page is drawn at its own scale again, the browser still loses
+    // inputs, and a stream's first frame is one scaled down from the still.
+    await after.drawn();
     state.still = undefined;
     done();
     // What the page drew as the still began may have reached the stream at the

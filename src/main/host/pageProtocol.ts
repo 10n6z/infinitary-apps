@@ -1441,11 +1441,9 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     still: () =>
       takeStill(send, state, {
         layOut: () => layOut(send, state),
+        drawn: () => pageDrawn(send),
         restream: async () => {
-          if (!state.watcher) return;
-          // Sooner, the stream's first frame is one scaled down from the still.
-          await pageDrawn(send);
-          await restream(send, state);
+          if (state.watcher) await restream(send, state);
         },
       }),
     field: () => focusedField(page, state, (target) => boxOf(target, false)),

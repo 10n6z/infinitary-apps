@@ -1,3 +1,4 @@
+import { isInput } from "./pageStill";
 import type { SessionSend } from "./taskBrowserFrames";
 
 /**
@@ -26,7 +27,7 @@ export function endingWithFrame(send: SessionSend): {
       const gone = new Promise<T>((resolve, reject) => {
         end = () => {
           // A press whose click closes its own frame landed, so it is no failure.
-          if (method.startsWith("Input.")) resolve({} as T);
+          if (isInput(method)) resolve({} as T);
           else reject(new Error(`${method}: the frame it was sent to is gone`));
         };
       });

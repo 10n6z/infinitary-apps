@@ -852,7 +852,7 @@ A watch without options, as every window's is, gets the page's stream as it come
   and the page sees no resize and no other pixel ratio.
   A resize, a crewmate's picture and every input, the captain's or the crewmate's, wait for a still to end, at most a second:
   the browser puts back at a still's end the layout it found at its start,
-  and loses most presses sent beside one.
+  and loses most presses sent beside one or before the page is drawn again after it, so a still ends two drawn frames after its picture.
   A still waits for the pictures and inputs already sent.
   The page's stream is asked for again after each still, since a change drawn as one began may reach it at the still's size alone.
   A page whose text cursor blinks rests in two pictures, and each gets one still.
