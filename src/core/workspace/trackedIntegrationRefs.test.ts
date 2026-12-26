@@ -40,7 +40,9 @@ async function taskWithItsOwnRemote() {
 // answer for a name with a slash in it, which every task's own remote has.
 it("counts a task's commit as its own until its own remote's default branch holds it", async () => {
   const { workspace, repo, home, task, remote } = await taskWithItsOwnRemote();
+  // This remote declares no default branch; the tag only has the name such a ref would have.
   await git(repo, ["remote", "add", "never-fetched", home]);
+  await git(repo, ["update-ref", "refs/tags/refs/remotes/never-fetched/HEAD", task.branch]);
 
   await git(task.cwd, ["push", remote, `${task.branch}:someone-elses`]);
   await git(repo, ["fetch", remote]);

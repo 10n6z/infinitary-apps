@@ -63,6 +63,9 @@ export async function trackedIntegrationRefs(
     }
     if (taskRemoteRefs.has(candidate) || taskRemoteRefs.has(destination)) continue;
     try {
+      // Exactly this ref: when it is missing, rev-parse falls back to a tag or
+      // branch of that whole name, and unmerged work would count as merged.
+      await git(repoDir, ["show-ref", "--verify", "--quiet", candidate]);
       await git(repoDir, ["rev-parse", "--verify", "--quiet", `${candidate}^{commit}`]);
       integrationRefs.push(candidate);
     } catch {
