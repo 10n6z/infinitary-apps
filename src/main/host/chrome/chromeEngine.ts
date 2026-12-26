@@ -769,6 +769,11 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       void attached(state, params);
       return;
     }
+    if (method === "Target.targetCreated") {
+      const info = params.targetInfo as { targetId: string; type?: string };
+      if (info.type === "service_worker") state.computerCalls.serviceWorkers.add(info.targetId);
+      return;
+    }
     if (method === "Target.targetInfoChanged") {
       const info = params.targetInfo as { targetId: string; url?: string; title?: string };
       const route = state.targets.get(info.targetId);
@@ -781,7 +786,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         state.sessions.delete(String(params.sessionId));
       }
       const targetId = String(params.targetId);
-      if (method === "Target.targetDestroyed") state.computerCalls.extensions.delete(targetId);
+      if (method === "Target.targetDestroyed") state.computerCalls.ended(targetId);
       const route = state.targets.get(targetId);
       if (!route) return;
       state.targets.delete(targetId);
@@ -932,7 +937,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         sessionId,
         targetId: info.targetId,
         events: context.open,
-        open: state.computerCalls.marking(context.open),
+        open: context.open,
+        mark: state.computerCalls.mark,
         viewport: context.open.viewport,
         cookies: context.cookies,
         clipboard: options.clipboard,
@@ -969,7 +975,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       sessionId,
       targetId: info.targetId,
       events: popup.events as HostPageEvents,
-      open: state.computerCalls.marking(context.open),
+      open: context.open,
+      mark: state.computerCalls.mark,
       viewport: popup.viewport,
       cookies: context.cookies,
       clipboard: options.clipboard,
