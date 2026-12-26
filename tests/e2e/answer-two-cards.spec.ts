@@ -4,7 +4,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
 import { promptInput } from "./prompt";
 import { providerMessages } from "./providerRequest";
-import { hideRecord, openRecord, recordBarButton, recordCard } from "./rails";
+import { expectRecordBody, hideRecord, recordBarButton, recordCard } from "./rails";
 import {
   ANSWER_BESIDE_MARKER,
   ANSWER_CARD_TITLE,
@@ -17,6 +17,7 @@ import {
   TWO_CARDS_TITLE,
 } from "./scenarios/answerTwoCards";
 import { showCard, shownCard } from "./stack";
+import { runFromSearch } from "./windowKeys";
 
 /**
  * Outside request #1940, as the captain approved it: a task stays open while
@@ -116,14 +117,21 @@ test("Done on an answer promises a close only once no other card of its task ask
     const { key } = await detail();
     const promisesClose = new RegExp(key);
 
+    // The task's row brings its waiting card forward, so Show Info opens the
+    // record while the answer is up.
+    const openInfo = async () => {
+      await runFromSearch(own.app, page, "cards.show-info");
+      await expect(recordCard(page)).toHaveAttribute("data-task-record", taskId);
+      await expectRecordBody(page);
+    };
+    const recordDone = recordBarButton(page, "next");
     const done = () =>
       shownCard(page, ANSWER_CARD_TITLE).getByRole("button", { name: "Done", exact: true });
     await showCard(page, ANSWER_CARD_TITLE);
     await done().hover();
     await page.screenshot({ path: test.info().outputPath("answer-beside-1-done-hint.png") });
     await expect(done()).not.toHaveAccessibleDescription(promisesClose);
-    await openRecord(page, key, taskId);
-    const recordDone = recordBarButton(page, "next");
+    await openInfo();
     await recordDone.hover();
     await page.screenshot({ path: test.info().outputPath("answer-beside-2-record-hint.png") });
     await expect(recordDone).toContainText("Done");
@@ -137,6 +145,12 @@ test("Done on an answer promises a close only once no other card of its task ask
       .click();
     await showCard(page, ANSWER_CARD_TITLE);
     await expect(done()).toHaveAccessibleDescription(promisesClose);
+    await openInfo();
+    await expect(recordDone).toContainText("Done");
+    await expect(recordDone).toHaveAccessibleDescription(promisesClose);
+    await hideRecord(page).click();
+    await expect(recordCard(page)).toHaveCount(0);
+    await showCard(page, ANSWER_CARD_TITLE);
     expect(await detail()).toMatchObject({ status: "active", closedReason: null });
     await done().click();
     await expect
