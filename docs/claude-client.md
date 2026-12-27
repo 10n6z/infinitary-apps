@@ -681,6 +681,10 @@ Of the person's own settings the token command,
 the address and a gateway's custom headers (below) reach a session (`accessSettings` on the session deps),
 read again each time a client starts,
 and `settingSources` stays empty.
+The command and address go as the app's own flag settings,
+laid under its other flag settings,
+and the headers go in the client's environment (`carriedAccess`);
+`claudeAccess.test.ts` holds both for every kind of session and for the read that lists an account's models.
 Three other parts of that file are read:
 the proxy and certificate authority ([below](#a-proxy-and-certificate-authority));
 a company's usage reporting setup,
@@ -696,7 +700,7 @@ never a key (`readClaudeBedrockSetup`,
 `docs/subscriptions-tab.md`,
 "Amazon Bedrock");
 everything else in that file stays out.
-The organization's tier ranks above flag settings in the client, so where it sets any of these keys, its own wins.
+The organization's tier ranks above flag settings and the environment in the client, so where it sets any of these keys, its own wins.
 An address alone, with no token command, also reaches sessions, as it reaches Claude Code.
 So do the custom headers a gateway asks for (`env.ANTHROPIC_CUSTOM_HEADERS`, such as a team id), from the person's settings file or, where it sets none, their login shell, whose one-time ask (`src/core/userBin.ts`) prints that key beside the reporting keys and nothing else; `claudeAccess.integration.test.ts` holds that the header reaches the gateway from each.
 
