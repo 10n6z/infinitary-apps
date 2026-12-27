@@ -596,7 +596,7 @@ declare module "@infinitary/contracts" {
     practiceOnHeld?: boolean;
     /** Waiting-line practice ran against the early run's commit of the stale held batch ahead. */
     practiceOnTrial?: boolean;
-    /** When the check the line reads from finished, while no newer check has replaced that saved result. */
+    /** When what the line reads was last read, while no newer check has replaced that saved result. */
     practiceAt?: number;
     /** The approved changes waiting, in approval order. */
     line: (PanelBatchTask & {
@@ -611,8 +611,14 @@ declare module "@infinitary/contracts" {
       practiceClashes?: boolean;
       /** No reading: the open batch ahead is stale with no early run to count on. */
       practiceWaitsBatch?: boolean;
-      /** The branch work goes into, which this outside pull request clashes with. */
+      /** The branch work goes into, which it clashes with while no crewmate rebuilds it. */
       practiceClashesWith?: string;
+      /** Key of the change ahead it clashes with while no crewmate rebuilds it. */
+      practiceClashesKey?: string;
+      /** Its first try is under way: it has no result to show yet. */
+      practiceTrying?: boolean;
+      /** Why the batch cannot take it as approved, in the words \`leftOut\` says a reason in. */
+      practiceRefused?: string;
       /** Its pushed branch is no longer at the approved version. */
       practiceMoved?: boolean;
     })[];

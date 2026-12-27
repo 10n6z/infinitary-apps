@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "A mesclagem de %1$@ já foi enviada, então não pode mais ser parada.";
 "batchesControlStopUnread" = "O app pediu para fechar %1$@, mas não conseguiu lê-lo de volta onde o projeto fica, então não sabe se fechou. Novos lotes estão pausados, e o app lê de novo na próxima passagem.";
 "batchesPanelAfter" = "após #%1$@";
+"batchesPanelChangeClashesKey" = "Em conflito com %1$@";
 "batchesPanelChangeClashesTrial" = "Em conflito na execução antecipada de #%1$@";
 "batchesPanelChangeClashesWith" = "Em conflito com %1$@";
 "batchesPanelChangeFits" = "Encaixa";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "Alterada desde a aprovação";
 "batchesPanelChangeRebuilding" = "Reconstruindo";
 "batchesPanelChangeRebuildingAhead" = "Reconstruindo, conflito com %1$@";
+"batchesPanelChangeRefused" = "Não pode entrar: %1$@";
+"batchesPanelChangeTrying" = "Em teste agora";
 "batchesPanelChangeUnchecked" = "Ainda não verificada";
 "batchesPanelChangeWaitsBatchCombine" = "Aguarda #%1$@ ser combinado de novo";
 "batchesPanelChangeWaitsBatchRepair" = "Aguarda o reparo de #%1$@";

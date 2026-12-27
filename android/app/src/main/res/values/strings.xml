@@ -534,6 +534,7 @@
         <item quantity="one">Batch #%2$s · %1$s change</item>
         <item quantity="other">Batch #%2$s · %1$s changes</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">Clashes with %1$s</string>
     <string name="batchesPanelChangeClashesTrial">Clashes on #%1$s’s early run</string>
     <string name="batchesPanelChangeClashesWith">Clashes with %1$s</string>
     <string name="batchesPanelChangeFits">Fits</string>
@@ -541,6 +542,8 @@
     <string name="batchesPanelChangeMoved">Changed since approval</string>
     <string name="batchesPanelChangeRebuilding">Rebuilding</string>
     <string name="batchesPanelChangeRebuildingAhead">Rebuilding, clashed with %1$s</string>
+    <string name="batchesPanelChangeRefused">Can’t join: %1$s</string>
+    <string name="batchesPanelChangeTrying">Being tried now</string>
     <string name="batchesPanelChangeUnchecked">Not checked yet</string>
     <string name="batchesPanelChangeWaitsBatchCombine">Waits for #%1$s to combine again</string>
     <string name="batchesPanelChangeWaitsBatchRepair">Waits for #%1$s’s repair</string>
@@ -653,6 +656,10 @@
         <item quantity="one">%1$s clashes</item>
         <item quantity="other">%1$s clash</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="one">%1$s clashes with %2$s</item>
+        <item quantity="other">%1$s clash with %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="one">%2$s clashes with %1$s</item>
         <item quantity="other">%2$s clash with %1$s</item>
@@ -672,7 +679,15 @@
         <item quantity="one">%1$s rebuilding</item>
         <item quantity="other">%1$s rebuilding</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="one">%1$s can’t join</item>
+        <item quantity="other">%1$s can’t join</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">Checked on the early run of held #%1$s. A change that clashes there is told to rebuild only once that run becomes the batch’s version.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="one">%1$s being tried now</item>
+        <item quantity="other">%1$s being tried now</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="one">%1$s not checked yet</item>
         <item quantity="other">%1$s not checked yet</item>

@@ -564,6 +564,7 @@
         <item quantity="many">Pakiet #%2$s · %1$s zmian</item>
         <item quantity="other">Pakiet #%2$s · %1$s zmiany</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">Koliduje z zadaniem %1$s</string>
     <string name="batchesPanelChangeClashesTrial">Koliduje na wczesnym przebiegu pakietu #%1$s</string>
     <string name="batchesPanelChangeClashesWith">Koliduje z gałęzią %1$s</string>
     <string name="batchesPanelChangeFits">Pasuje</string>
@@ -571,6 +572,8 @@
     <string name="batchesPanelChangeMoved">Zmieniona od zatwierdzenia</string>
     <string name="batchesPanelChangeRebuilding">Przebudowa</string>
     <string name="batchesPanelChangeRebuildingAhead">Przebudowa, kolidowała z zadaniem %1$s</string>
+    <string name="batchesPanelChangeRefused">Nie może dołączyć: %1$s</string>
+    <string name="batchesPanelChangeTrying">Właśnie próbowana</string>
     <string name="batchesPanelChangeUnchecked">Jeszcze niesprawdzona</string>
     <string name="batchesPanelChangeWaitsBatchCombine">Czeka na ponowne połączenie pakietu #%1$s</string>
     <string name="batchesPanelChangeWaitsBatchRepair">Czeka na naprawę pakietu #%1$s</string>
@@ -691,6 +694,12 @@
         <item quantity="many">%1$s koliduje</item>
         <item quantity="other">%1$s koliduje</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="one">%1$s koliduje z zadaniem %2$s</item>
+        <item quantity="few">%1$s kolidują z zadaniem %2$s</item>
+        <item quantity="many">%1$s koliduje z zadaniem %2$s</item>
+        <item quantity="other">%1$s koliduje z zadaniem %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="one">%2$s koliduje z gałęzią %1$s</item>
         <item quantity="few">%2$s kolidują z gałęzią %1$s</item>
@@ -718,7 +727,19 @@
         <item quantity="many">%1$s w przebudowie</item>
         <item quantity="other">%1$s w przebudowie</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="one">%1$s nie może dołączyć</item>
+        <item quantity="few">%1$s nie mogą dołączyć</item>
+        <item quantity="many">%1$s nie może dołączyć</item>
+        <item quantity="other">%1$s nie może dołączyć</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">Sprawdzono na wczesnym przebiegu wstrzymanego pakietu #%1$s. Zmiana, która tam koliduje, dostanie polecenie przebudowy dopiero wtedy, gdy ten przebieg stanie się wersją pakietu.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="one">%1$s właśnie próbowana</item>
+        <item quantity="few">%1$s właśnie próbowane</item>
+        <item quantity="many">%1$s właśnie próbowanych</item>
+        <item quantity="other">%1$s właśnie próbowanej</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="one">%1$s jeszcze niesprawdzona</item>
         <item quantity="few">%1$s jeszcze niesprawdzone</item>

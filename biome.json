@@ -423,6 +423,7 @@
         "!src/core/batches/practice.test.ts",
         "!src/core/batches/practice.waits.test.ts",
         "!src/core/batches/practice.kept.test.ts",
+        "!src/core/batches/practice.shown.test.ts",
         "!src/core/batches/practice.behind.test.ts",
         "!src/core/batches/practice.moves.bounded.test.ts",
         "!src/core/batches/tip.test.ts",

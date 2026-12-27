@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "%1$@ 的合併已經送出，所以無法再停止。";
 "batchesControlStopUnread" = "應用程式已要求關閉 %1$@，但在專案所在之處讀不回來，所以無法確定它是否已關閉。新的批次已暫停，應用程式會在下一輪再讀一次。";
 "batchesPanelAfter" = "排在 #%1$@ 之後";
+"batchesPanelChangeClashesKey" = "與 %1$@ 衝突";
 "batchesPanelChangeClashesTrial" = "在 #%1$@ 的提前執行上衝突";
 "batchesPanelChangeClashesWith" = "與 %1$@ 衝突";
 "batchesPanelChangeFits" = "可加入";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "核准後有變更";
 "batchesPanelChangeRebuilding" = "正在重建";
 "batchesPanelChangeRebuildingAhead" = "正在重建（與 %1$@ 衝突）";
+"batchesPanelChangeRefused" = "無法加入：%1$@";
+"batchesPanelChangeTrying" = "正在嘗試";
 "batchesPanelChangeUnchecked" = "尚未檢查";
 "batchesPanelChangeWaitsBatchCombine" = "等待 #%1$@ 重新合併";
 "batchesPanelChangeWaitsBatchRepair" = "等待 #%1$@ 修復";

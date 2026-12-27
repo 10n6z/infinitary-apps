@@ -549,6 +549,7 @@
         <item quantity="many">Lote #%2$s · %1$s alterações</item>
         <item quantity="other">Lote #%2$s · %1$s alterações</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">Em conflito com %1$s</string>
     <string name="batchesPanelChangeClashesTrial">Em conflito na execução antecipada de #%1$s</string>
     <string name="batchesPanelChangeClashesWith">Em conflito com %1$s</string>
     <string name="batchesPanelChangeFits">Encaixa</string>
@@ -556,6 +557,8 @@
     <string name="batchesPanelChangeMoved">Alterada desde a aprovação</string>
     <string name="batchesPanelChangeRebuilding">Reconstruindo</string>
     <string name="batchesPanelChangeRebuildingAhead">Reconstruindo, conflito com %1$s</string>
+    <string name="batchesPanelChangeRefused">Não pode entrar: %1$s</string>
+    <string name="batchesPanelChangeTrying">Em teste agora</string>
     <string name="batchesPanelChangeUnchecked">Ainda não verificada</string>
     <string name="batchesPanelChangeWaitsBatchCombine">Aguarda #%1$s ser combinado de novo</string>
     <string name="batchesPanelChangeWaitsBatchRepair">Aguarda o reparo de #%1$s</string>
@@ -672,6 +675,11 @@
         <item quantity="many">%1$s em conflito</item>
         <item quantity="other">%1$s em conflito</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="one">%1$s em conflito com %2$s</item>
+        <item quantity="many">%1$s em conflito com %2$s</item>
+        <item quantity="other">%1$s em conflito com %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="one">%2$s em conflito com %1$s</item>
         <item quantity="many">%2$s em conflito com %1$s</item>
@@ -695,7 +703,17 @@
         <item quantity="many">%1$s reconstruindo</item>
         <item quantity="other">%1$s reconstruindo</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="one">%1$s não pode entrar</item>
+        <item quantity="many">%1$s não podem entrar</item>
+        <item quantity="other">%1$s não podem entrar</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">Verificado na execução antecipada do lote retido #%1$s. Uma mudança em conflito ali só é reconstruída quando essa execução virar a versão do lote.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="one">%1$s em teste agora</item>
+        <item quantity="many">%1$s em teste agora</item>
+        <item quantity="other">%1$s em teste agora</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="one">%1$s ainda não verificada</item>
         <item quantity="many">%1$s ainda não verificadas</item>

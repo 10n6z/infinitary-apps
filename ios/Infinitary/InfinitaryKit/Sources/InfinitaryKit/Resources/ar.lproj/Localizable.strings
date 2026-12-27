@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "أُرسل دمج %1$@ بالفعل، لذا لم يعد بالإمكان إيقافها.";
 "batchesControlStopUnread" = "طلب التطبيق إغلاق %1$@ لكنه لم يتمكن من قراءتها مجددًا حيث يوجد المشروع، لذا لا يعرف إن أُغلقت. الدفعات الجديدة متوقفة مؤقتًا، ويقرؤها التطبيق مجددًا في جولته التالية.";
 "batchesPanelAfter" = "بعد #%1$@";
+"batchesPanelChangeClashesKey" = "يتعارض مع %1$@";
 "batchesPanelChangeClashesTrial" = "يتعارض على التشغيل المبكر لـ #%1$@";
 "batchesPanelChangeClashesWith" = "يتعارض مع %1$@";
 "batchesPanelChangeFits" = "جاهز";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "تغيّر منذ الموافقة";
 "batchesPanelChangeRebuilding" = "قيد إعادة البناء";
 "batchesPanelChangeRebuildingAhead" = "قيد إعادة البناء، تعارض مع %1$@";
+"batchesPanelChangeRefused" = "لا يمكنه الانضمام: %1$@";
+"batchesPanelChangeTrying" = "يُجرَّب الآن";
 "batchesPanelChangeUnchecked" = "لم يُفحص بعد";
 "batchesPanelChangeWaitsBatchCombine" = "بانتظار إعادة دمج #%1$@";
 "batchesPanelChangeWaitsBatchRepair" = "بانتظار إصلاح #%1$@";

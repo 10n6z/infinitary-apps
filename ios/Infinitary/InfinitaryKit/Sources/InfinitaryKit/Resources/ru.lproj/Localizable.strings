@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "Слияние пакета %1$@ уже отправлено, поэтому его больше нельзя остановить.";
 "batchesControlStopUnread" = "Приложение попросило закрыть пакет %1$@, но не смогло прочитать его снова там, где размещён проект, поэтому не знает, закрылся ли он. Новые пакеты на паузе, и приложение снова прочитает его при следующем проходе.";
 "batchesPanelAfter" = "после #%1$@";
+"batchesPanelChangeClashesKey" = "Конфликтует с %1$@";
 "batchesPanelChangeClashesTrial" = "Конфликтует на раннем прогоне #%1$@";
 "batchesPanelChangeClashesWith" = "Конфликтует с %1$@";
 "batchesPanelChangeFits" = "Подходит";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "Изменено после одобрения";
 "batchesPanelChangeRebuilding" = "Пересобирается";
 "batchesPanelChangeRebuildingAhead" = "Пересобирается, конфликт с %1$@";
+"batchesPanelChangeRefused" = "Не может войти: %1$@";
+"batchesPanelChangeTrying" = "Пробуется сейчас";
 "batchesPanelChangeUnchecked" = "Ещё не проверено";
 "batchesPanelChangeWaitsBatchCombine" = "Ждёт повторной сборки #%1$@";
 "batchesPanelChangeWaitsBatchRepair" = "Ждёт починки #%1$@";
