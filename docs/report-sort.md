@@ -515,7 +515,7 @@ which may be half done,
 unless the look opens a new conversation (`conversation-restart`),
 which has read no assignment.
 A reviewer that answers a look with a plain report settles nothing and wakes nobody,
-while a verdict it types or a `needs_firstmate` it declares counts as in any turn.
+while a verdict it types, a `needs_firstmate` it declares or a high follow-up it files counts as in any turn.
 The builder's idle ladder reads a reviewer in a quiet turn as idle (`IdleLadder.reviewOpen`),
 so a look never holds back the builder's own nudge.
 A look its provider failed,

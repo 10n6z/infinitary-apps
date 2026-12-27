@@ -367,6 +367,28 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
     });
   });
 
+  // docs/report-sort.md: a high filing wakes the first mate from a report the app takes itself.
+  it("still wakes the first mate for a high follow-up a reviewer files in a look", async () => {
+    await withReview("findings", async (h) => {
+      const before = h.kept();
+      const ops = h.ops.length;
+      await h.lookAt(minutes(54));
+      h.specs[1]?.onFollowup?.({
+        title: "Exports lose the last page",
+        goal: "Export keeps every page.",
+        why: "The person loses the last page of each export.",
+        priority: "high",
+      });
+      h.specs[1]?.onReport?.("Filed one thing I saw beside the change.");
+      await endTurn(h.reviewer, h.reviewId);
+      await settle();
+      const woken = h.ops.slice(ops);
+      expect(woken).toHaveLength(1);
+      expect(woken[0]).toContain("Exports lose the last page");
+      expect(h.kept().reviewedAt).toBe(before.reviewedAt);
+    });
+  });
+
   it("holds back no nudge from an idle builder while its reviewer answers a look", async () => {
     await withReview("findings", async (h) => {
       // The builder ends its fix turn at 46 minutes with nothing handed back.
