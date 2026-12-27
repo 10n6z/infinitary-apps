@@ -4522,7 +4522,7 @@
     <string name="panelReadsActivity">o feed de atividades</string>
     <string name="panelReadsAllowance">a franquia dos seus planos</string>
     <string name="panelReadsAutomations">suas automações e quando elas rodam</string>
-    <string name="panelReadsClosedTasks">suas tarefas encerradas, buscadas por chave ou título</string>
+    <string name="panelReadsClosedTasks">suas tarefas encerradas, buscadas pelas palavras que contêm, com as palavras encontradas</string>
     <string name="panelReadsDirectionHistory">uma diretriz permanente e seu histórico de edições</string>
     <string name="panelReadsDirections">suas diretrizes permanentes</string>
     <string name="panelReadsKeptJobs">os processos mantidos em execução depois que a tarefa foi encerrada</string>

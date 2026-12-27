@@ -4378,7 +4378,7 @@
     <string name="panelReadsActivity">den Aktivitätsverlauf</string>
     <string name="panelReadsAllowance">die Kontingente deiner Tarife</string>
     <string name="panelReadsAutomations">deine Automatisierungen und wann sie laufen</string>
-    <string name="panelReadsClosedTasks">deine geschlossenen Aufgaben, gesucht nach Kürzel oder Titel</string>
+    <string name="panelReadsClosedTasks">deine geschlossenen Aufgaben, gesucht nach Wörtern darin, mit den gefundenen Wörtern</string>
     <string name="panelReadsDirectionHistory">eine dauerhafte Vorgabe und ihren Bearbeitungsverlauf</string>
     <string name="panelReadsDirections">deine dauerhaften Vorgaben</string>
     <string name="panelReadsKeptJobs">die Prozesse, die nach dem Schließen ihrer Aufgabe weiterlaufen</string>
