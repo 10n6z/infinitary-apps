@@ -317,9 +317,15 @@ They flag only items where the right answer is very unclear **and** a wrong choi
 The picks task brings those together on one short card with its recommendations.
 A review sends its own clear `changes-requested` reply under the same direction and asks only when the reply needs a choice from the maintainer ("The review").
 
-Use the direction only when your own crewmate brief carries it as heard from the maintainer (`docs/knowledge.md`, "Heard from the captain"). The page itself is not consent.
-Send, picks and review tasks name the `d:` id served in that brief as `allowance` on covered writes; the host checks that this yes still stands, not whether the reply fits it (`docs/forge.md`, "A yes that still stands").
-If your brief has no current heard intake direction, put every item on the approval card without trying any write first. Even with that direction, use the existing approval path for effects it does not cover.
+Use the direction only when your own crewmate brief carries it as heard from the maintainer (`docs/knowledge.md`, "Heard from the captain").
+The page itself is not consent.
+Send,
+picks and review tasks name the `d:` id served in that brief as `allowance` on covered writes;
+the host checks that this yes still stands,
+not whether the reply fits it (`docs/forge.md`,
+"A yes that still stands").
+If your brief has no current heard intake direction, put every item on the approval card without trying any write first.
+Even with that direction, use the existing approval path for effects it does not cover.
 This direction covers no settings change, no merge, no first start of checks on an outside pull request, and no build of an idea before its plan is approved.
 The limited runs that carry an earlier click still follow "Check starts".
 The direction does not reach GitHub's side:
