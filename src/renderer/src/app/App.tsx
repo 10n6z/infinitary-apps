@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { guardStrayFileDrops } from "../attachments/strayDrops";
+import { followSharedCall } from "../call/callController";
 import { closeCardFind, useCardFind } from "../cards/cardFind";
 import { LinkInputPanelHost } from "../cards/share/LinkInputPanel";
 import { SharePanelHost } from "../cards/share/SharePanel";
@@ -9,6 +10,7 @@ import { ViewPill } from "../devices/RemoteControl";
 import { PanelDrafts } from "../personal/PanelDrafts";
 import { closePanelFile, PanelFileViewer } from "../personal/PanelFileViewer";
 import { guardFrameActivation } from "../plugins/frames/frameActivation";
+import { guardFrameEntry } from "../plugins/frames/frameEntry";
 import { giveHandedFocusBack, guardFrameFocus } from "../plugins/frames/frameFocus";
 import { placeSidePanels, pluginHost, useContributions } from "../plugins/host";
 import { PanelRemoveBar } from "../plugins/PanelRemoveBar";
@@ -17,7 +19,7 @@ import { Rail } from "../plugins/Rail";
 import { useRailLayout } from "../plugins/railStore";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { CommandSearch } from "./CommandSearch";
-import { ControlOffTakeOver } from "./ControlOffTakeOver";
+import { ControlOffNotes } from "./ControlOffNotes";
 import { cardReadyForCommands, cardStage } from "./cardStage";
 import { followDictationKey } from "./dictationKey";
 import { focusLanding } from "./focusLanding";
@@ -63,8 +65,10 @@ export function App() {
       landing.stop();
     };
   }, []);
+  // Before guardFrameEntry, which lets go of the frame this one gives focus back to.
   useEffect(() => guardFrameFocus(), []);
   useEffect(() => guardFrameActivation(), []);
+  useEffect(() => guardFrameEntry(), []);
   useEffect(() => guardHeldPresses(), []);
   useEffect(() => followShellCommands(), []);
   useEffect(() => followNotTypingKeys(), []);
@@ -90,6 +94,8 @@ export function App() {
   }, [theme]);
 
   useEffect(() => followDictationKey(), []);
+  // A call the card overlay holds shows here too, and its Mute and End reach it.
+  useEffect(() => followSharedCall(), []);
 
   // Escape closes the one topmost thing that is open (docs/keyboard.md).
   useEffect(() => {
@@ -232,6 +238,20 @@ export function App() {
     }
   }, [view]);
 
+  // The last request to focus the main message that was answered. HomePrompt
+  // unmounts while Settings is open, so a count of its own would start over
+  // and answer an old request again on the way back. A request made while
+  // Settings stays open is spent at once; one that also goes home, as Go to
+  // the main message does, is left for the HomePrompt it mounts.
+  const focusHandled = useRef(0);
+  useEffect(
+    () =>
+      useShellStore.subscribe((s) => {
+        if (s.view !== "home") focusHandled.current = s.focusRequest;
+      }),
+    [],
+  );
+
   const home = view === "home";
   // A window whose Can control is off shows none of the first mate's
   // board, cached cards included, only the note saying why
@@ -314,7 +334,7 @@ export function App() {
       </div>
       {/* The panels crewmates are building, out of sight (docs/personal-panels.md, "Built apart"). */}
       {!controlOff && <PanelDrafts />}
-      {board && <HomePrompt />}
+      {board && <HomePrompt focusHandled={focusHandled} />}
       {board && <PanelRemoveBar />}
       {/* Above the rails, the cards and the input: a Tasks row's summary, or a
           task key's - in Settings too, where its keys rest the same way. */}
@@ -323,7 +343,7 @@ export function App() {
       <PeekSummary />
       {/* Why changes are off on the Mac this one controls (docs/view.md). */}
       {home && <ViewPill />}
-      {home && controlOff && <ControlOffTakeOver />}
+      {home && controlOff && <ControlOffNotes />}
       <TopBar
         view={view}
         onSettings={() => setView("settings")}

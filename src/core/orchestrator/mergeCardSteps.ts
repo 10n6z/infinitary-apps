@@ -16,7 +16,7 @@ import {
 import { currentChange } from "../storage/changeProjection";
 import { carefulRepairValidation, routineRepairReviewDeferred } from "./carefulRepair";
 import { type ChangeContext, changeWords, crewSignInText, numberLabel } from "./changeContext";
-import { type ChangePublication, LOCAL_BRANCH_WORDS } from "./changePublication";
+import { batchConfirmNotes, type ChangePublication, LOCAL_BRANCH_WORDS } from "./changePublication";
 import { type MergedStory, mergedAheadWords, mergedStory } from "./mergedStory";
 import { sameFilesOf } from "./reviewCarry";
 import { carryTakenOverReview } from "./takeoverCarry";
@@ -191,6 +191,13 @@ export class MergeCardSteps {
           LOCAL_BRANCH_WORDS.card(elsewhere.own, elsewhere.checkedOut, given !== undefined),
           "crewmate",
         );
+      }
+      try {
+        await this.publication.checkLocalMerge(taskId, head);
+      } catch (caught) {
+        const given = takeStory();
+        if (given) await presentations.discardStaged(taskId, given);
+        return stop("commit", wordsOf(caught), "crewmate");
       }
       branch = await this.publication.presentationBranch(taskId).catch(() => undefined);
     } else {
@@ -512,11 +519,12 @@ export class MergeCardSteps {
         !done(after, read)
       )
         return stop(read ? "publish" : "pull", answer, "app");
+      const notes = batchConfirmNotes(answer, branch);
       did.push(
         !hosted
           ? `Recorded ${changeWords(forge, read)} as the change; ${forge.place ?? "where the project lives"} keeps no pull requests, so the story stays on the merge card.`
           : onBranch(read)
-            ? MERGE_CARD_WORDS.batchConfirmed(branch)
+            ? [MERGE_CARD_WORDS.batchConfirmed(branch), ...(notes ? [notes] : [])].join(" ")
             : `${open ? "Published the story on" : "Opened"} ${changeWords(forge, read)}${open ? "" : " with the story"} and read it back.`,
       );
     }

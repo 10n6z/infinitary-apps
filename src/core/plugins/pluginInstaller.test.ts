@@ -17,10 +17,9 @@ import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { englishOf, said, wordSaidMarks } from "@shared/i18n/said";
 import { UNMANAGED } from "@shared/managedPolicy";
-import { PANEL_CHANGE_NAMES } from "@shared/panelChanges";
+import { PANEL_CHANGE_NAMES, panelChangeLabel } from "@shared/panelChanges";
 import { retiredGrantWords } from "@shared/plugins/manifest";
 import { runbookPanelSlice } from "@shared/runbooks";
-import { READ_WORDS, viewWords } from "@shared/vocabulary";
 import { describe, expect, it, vi } from "vitest";
 import { runbookGuidesRead } from "../../../tests/helpers/firstmateGuides";
 import {
@@ -37,7 +36,6 @@ import { ShellPreferencesService } from "../preferences/shellPreferences";
 import { Runbooks, stageRunbookSkills } from "../runbooks/runbooks";
 import { runbookAddedLine, runbookRemovedLine } from "../runbooks/words";
 import { SettingsStore } from "../storage/settingsStore";
-import { panelChangeLabel } from "./consentWords";
 import { consentCardId } from "./pluginInstaller";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -68,9 +66,7 @@ describe("PluginInstaller", () => {
         ],
       });
       // What it reads in the captain's words in the open, the exact names under Full details.
-      expect(card?.body).toContain(
-        `${m.cardConsentReads()}</dt><dd>Your tasks and ${viewWords("v_usage_v1")}</dd>`,
-      );
+      expect(card?.body).toContain(`>Your tasks and ${m.panelViewUsage()}</dd>`);
       expect(card?.body).toContain("<code>tasks.board</code>, <code>v_usage_v1</code>");
       expect(card?.body).toContain(m.cardConsentPanelNote({ here: m.placeThisComputer() }));
 
@@ -1148,6 +1144,43 @@ describe("adding runbooks through the panel installer's consent", () => {
       }
     });
   }
+  // The captain's ask that a panel pressed in once may start sound afterwards
+  // with no new press, until the panel goes (docs/live-prototype-security.md,
+  // "Sound"): removing the runbook that brings a panel is its going too.
+  it("forgets the captain's press in a runbook's panel when the runbook is removed", async () => {
+    const h = await harness();
+    const id = "studio-workflows";
+    try {
+      const dir = h.plugin(id, {
+        "runbook.json": JSON.stringify({
+          id,
+          name: "Studio workflows",
+          description: "Plan and build with the studio's guidance.",
+          author: "Studio",
+          version: "1.0.0",
+          panels: ["panels/token-watch"],
+        }),
+        "panels/token-watch/manifest.json": manifest(),
+        "panels/token-watch/panel.tsx": PANEL,
+      });
+      const add = async () => {
+        await h.installer.install({ source: "path", spec: dir });
+        h.supervisor.cardActions.act(consentCardId(id), "add");
+        await h.settled();
+      };
+      const pressed = () => h.installed().map((panel) => [panel.id, panel.pressed === true]);
+      await add();
+      expect(pressed()).toEqual([["studio-workflows-token-watch", false]]);
+      expect(h.personal.notePressed("studio-workflows-token-watch")).toBe(true);
+      expect(pressed()).toEqual([["studio-workflows-token-watch", true]]);
+      await h.installer.install({ source: "path", spec: id, action: "remove" });
+      expect(h.installed()).toEqual([]);
+      await add();
+      expect(pressed()).toEqual([["studio-workflows-token-watch", false]]);
+    } finally {
+      h.personal.dispose();
+    }
+  });
   for (const source of ["path", "git", "npm"] as const) {
     it(`pins a ${source} runbook, serves nothing before consent, and shows its agreed panel only while on, and keeps a separate panel door`, async () => {
       const h = await harness();
@@ -1217,7 +1250,7 @@ describe("adding runbooks through the panel installer's consent", () => {
         );
         expect(card?.body).toContain(
           m.cardConsentReadsList({
-            list: `${READ_WORDS["tasks.board"]} and ${viewWords("v_usage_v1")}`,
+            list: `${m.panelReadsTasks()} and ${m.panelViewUsage()}`,
           }),
         );
         // The line is saved as its catalog fact, so each reader words it in

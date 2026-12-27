@@ -1,12 +1,9 @@
 import type { CutOff } from "@shared/authFailure";
 import { checkMissingLogin } from "../accounts/loginMissing";
 import type { AntigravityHome } from "../antigravity/antigravityHome";
-import {
-  accessFlagSettings,
-  type ResolveClaudeSettings,
-  readClaudeAccess,
-} from "../claude/claudeAccess";
+import type { ResolveClaudeSettings } from "../claude/claudeAccess";
 import { claudeReportingDeps } from "../claude/claudeCostPolicy";
+import { claudePersonSetupDeps } from "../claude/claudeNetwork";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { createClaudeSessionFactory } from "../claude/session";
 import type { JobManager } from "../jobs/jobManager";
@@ -72,6 +69,8 @@ export function startHomeSessionFactories({
         speedCapabilities: (accountId, id) =>
           accountId ? served.speeds(accountId, id) : undefined,
         onServedSpeed: (accountId, id, speed) => served.noteServedSpeed(accountId, id, speed),
+        persistentOffered: (accountId, id) =>
+          accountId ? served.persistent(accountId, id) : false,
       }),
     ),
     claude: bounds.factory(
@@ -90,7 +89,7 @@ export function startHomeSessionFactories({
         },
         onBypassWithheld: addBypassCard,
         log: (line) => console.warn(`[claude-session] ${line}`),
-        accessSettings: async () => accessFlagSettings(await readClaudeAccess()),
+        ...claudePersonSetupDeps(),
         ...(resolveWorkSettings ? { resolveWorkSettings } : {}),
         ...claudeReportingDeps(),
       }),

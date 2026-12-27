@@ -87,12 +87,44 @@ The prompt grows to six lines or to the room the card has left (`useFootRoom`), 
 It reads three things and stores nothing:
 
 - `tasks.crewmate` (`inf:tasks:crewmate`) is the transcript: `CrewTranscripts` (`src/core/tasks/crewTranscript.ts`) reads every session in `crewmates/<task>/sessions/` through the one session reader, following each as it grows (`SessionFollower`, `src/core/storage/sessionReader.ts`), with the Claude client's own file standing in for the app's copy while it holds a turn's tail, as Activity does (`docs/task-record.md`, "A crewmate's actions").
+  Each session entry's built lines are kept beside the entry the follower holds (`EntryLines`),
+  so a read of a grown session builds and redacts only the entries that are new or changed (it still walks the older ones,
+  and comparing a tail still scans the lines before it),
+  and an unchanged line is the same one read after read,
+  printed once for the tails below;
+  what is kept goes when the follower lets its entries go.
   A transcript whose sessions and record did not move is the same one, and the read is not delivered again (`revision`); it re-reads on the task's events, on each call's start and end and at each turn's end, and each second while it shows, since a call's result lands in the session after the call's own event.
   Each re-read names the revision it holds, and the core answers a transcript that did not move with `{ taskId, revision, unchanged: true }` and no lines, so a long tab carries its lines across only when they changed (`crewmate-transcript-held.md`); a view on a computer whose welcome does not list that change reads without the revision and drops the whole answer as the same one.
   For each task it follows, the core keeps a print of each line of its latest few transcripts by revision (`TranscriptTails`, `src/core/tasks/crewTranscriptTails.ts`), so a re-read naming one of them after the transcript moved gets `{ taskId, base, earlier, from, lines, revision }`: the index of the first line that differs and the lines from there, and the reader keeps the lines it holds before it (`withTail`, `src/shared/crewTranscript.ts`; `crewmate-transcript-tails.md`).
   A working crewmate's new line then costs a view about its own bytes; the window on the home takes these answers, a paired view or phone only when its hello lists that change, and any other reader, or one naming an older revision, gets the whole transcript.
   A reader whose tail does not fit what it holds reads the whole transcript again.
   The revision names each session by its file's name and its follower's generation, which no other follower shares, because the client's own file and the app's copy share a name: when one stands in for the other, the transcript moves too, and never keeps lines from before the swap.
+  The merge question reads only the words of the lines the captain sent (`captainSent`), from the task's steer, interrupt and brief events alone (`TaskService.eventsOfKinds`), which the reader keeps per task with each session file's path, inode, size and last write and the record's own part of the revision; while none of them moved, a read takes those words without reading or redacting a session, even after other tasks' reads pushed the task out of the followers and transcripts the reader keeps.
+  The record's part of the revision is read without the events' words (`TaskService.transcriptMarks`):
+  the steers,
+  the newest one's id and the inputs that carried them from the `task_events_steer_reads` index,
+  and the stopped turns,
+  whose rows are short;
+  a steer's or brief's words can run to many pages,
+  which SQLite reads from the file around its cache,
+  so the events themselves are read only when the words are read again.
+  Once a session grew,
+  that read takes only its new lines:
+  `CaptainPrompts` (`src/core/tasks/captainPrompts.ts`) keeps each session's prompts whole and,
+  between them,
+  only times and a count,
+  for up to 512 session files,
+  and the captain's lines come from those through the transcript's own rules.
+  It reads the whole transcript instead when a line it shows has no time of its own, or when the transcript may pass `CREW_TRANSCRIPT_LINES_MAX`, whose earliest lines it leaves out.
+  A task whose record folder holds a session also keeps them on disk,
+  in `crewmates/<task>/captain-words.json` beside its `sessions/`,
+  written off the main thread after a read that had to read its sessions,
+  so the first read after a start takes them while nothing moved;
+  a file whose revision or format differs,
+  or that does not parse,
+  reads as none,
+  and the read reads what it does not hold of the sessions.
+  A start reads that file and how each session file stands ahead of the first read, off the main thread (`CrewTranscripts.readAhead`).
 - `tasks.crewmate.live` (`inf:tasks:crewmate:live`) is what the crewmate is writing now that its session does not hold yet, and when its running turn began: `CrewLiveText`, fed at the `broadcastEvent` seam and cleared at each call and each turn's end, and the supervisor's own turn clock.
   It is the product's own buffer, in every build: Observe's stays behind Observe's own gate (`docs/dev-observe.md`).
 - `tasks.detail`, for the chrome, the status line, the cards a card block names and the pull request a change block names.
@@ -124,7 +156,7 @@ The transcript's lines (`CrewLine`, `src/shared/crewTranscript.ts`):
 It never shows the crewmate's thinking, a system prompt, sign-ins, usage or token counts, nor the client's own notices (a background command finishing, `[Request interrupted by user]`); every string is redacted as an Observe line is (`redactObserveText`).
 The transcript keeps its newest 10,000 lines and counts the rest.
 It draws only the lines near its visible box, each measured as it draws, with the lines above and below standing as space of their height (`useWindowedRows`, [`docs/renderer.md`](renderer.md), "Long lists"), so a long session opens at its newest line as fast as a short one.
-It follows its end while the captain reads at its end, and stays where the captain scrolled otherwise.
+It follows its end while the captain reads at its end, and stays where the captain scrolled otherwise, however short their scroll up, such as a slow trackpad stroke.
 The message box under it is drawn apart from the transcript, so a streamed word never redraws the box a letter is typed into.
 A fold's whole result and a call's pictures are read when shown and let go when the tab closes, so an idle task keeps none of them in the window.
 
