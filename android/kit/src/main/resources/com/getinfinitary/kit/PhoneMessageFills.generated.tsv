@@ -4948,6 +4948,7 @@ placeOnOther
 placeOnThisComputer		
 placeOneTaskWait		
 placeOther		
+placeOtherComputer		
 placePickedAwayWait	computer	
 placePickedChose	computer	
 placePickedChoseBy	computer,model	
@@ -4966,6 +4967,7 @@ placeSpareMemoryWait
 placeTaskChosenComputerWait	title	
 placeTaskWait	title,wait	
 placeThisComputer		
+placeThisComputerLead		
 placeUncomparedWait		
 placeUseOnNoneHere		
 placeUseOnWait	project	
