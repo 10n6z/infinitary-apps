@@ -531,7 +531,7 @@ describe("a repair's answer to its project's held batch", () => {
   ])(
     "answers a fix declared while a held change stops the batch, %s, with that change, why and what ends it",
     async (_when, approved) => {
-      const at = await held();
+      const at = await held({ fixOnHeld: true });
       const before = at.forge.batchHead;
       at.conflicting.add("parser01");
       at.other("first001", "test: match the date test to the parser", AXIS_HEAD);
@@ -554,6 +554,8 @@ describe("a repair's answer to its project's held batch", () => {
       expect(answer).toContain("it no longer combines with the branch work goes into");
       expect(answer).toContain(`send ${parser} back`);
       expect(answer).not.toContain("combined again and its checks run again");
+      if (!approved) expect(answer).toContain(BATCH_WORDS.trialBlocked.refused);
+      expect(repairTrialOf(at.batches.record(REPO))).toBeUndefined();
     },
   );
 
