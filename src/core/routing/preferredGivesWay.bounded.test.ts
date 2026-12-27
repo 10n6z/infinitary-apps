@@ -6,15 +6,17 @@ import { type AccountPool, AccountSelector } from "./accountRouter";
 import { PlacedWorkScores } from "./placedWork";
 
 /**
- * The #921 ask, as one rule: for crew work, a preferred account with 10% or
- * less left gives way exactly when another crew account of the provider that
- * can serve the work, never the first mate's, has more than 10%; otherwise it
- * wins while it serves, as before. Decision-model picks and a provider with
- * one active account keep the preferred account.
+ * #921's approved plan, as one rule: for crew work, a preferred account in
+ * the near-floor band (10% or less left) gives way exactly when another crew
+ * account of the provider that can serve the work, never the first mate's, is
+ * in the room or conserve band; otherwise it wins while it serves, as before.
+ * An account with more than 10% whose score cannot be measured is in neither
+ * band. Decision-model picks and a provider with one active account keep the
+ * preferred account.
  *
  * A bounded check on the real selector (`AccountSelector`), over readings as
  * the sensor writes them and the app's own placed-work scores, with no work
- * placed: every combination of three accounts in the nine states below, with
+ * placed: every combination of three accounts in the ten states below, with
  * no first mate's account or any of the three, on a provider that spreads
  * work and one with a single active account.
  */
@@ -33,7 +35,7 @@ type State = {
   resetsIn?: number;
   heldSpent?: true;
   signedOut?: true;
-  /** Whether it can take work at all, and whether it has more than 10% to give: typed from the ask. */
+  /** Whether it can take work at all, and whether it is in the room or conserve band: typed from the plan. */
   serves: boolean;
   healthy: boolean;
 };
@@ -44,6 +46,7 @@ const STATES: readonly State[] = [
   { name: "11%, runs out", percent: 11, resetsIn: 4, serves: true, healthy: true },
   { name: "11%, lasts", percent: 11, resetsIn: 0.25, serves: true, healthy: true },
   { name: "94%", percent: 94, resetsIn: 1, serves: true, healthy: true },
+  { name: "94%, resetting now", percent: 94, resetsIn: 0, serves: true, healthy: false },
   { name: "no reading", serves: true, healthy: false },
   {
     name: "94% but held as spent",
@@ -168,10 +171,10 @@ describe("a nearly spent preferred account, across every bounded case", () => {
             );
             checked += 1;
           }
-    expect(checked).toBe(9 ** 3 * 4);
-    // By hand: 2 nearly spent states, each with 45 pairs of others holding a healthy one while the
-    // first mate's is neither (none or the preferred), and 27 while it is one of the two.
-    expect(gaveWay).toBe(2 * (2 * 45 + 2 * 27));
+    expect(checked).toBe(10 ** 3 * 4);
+    // By hand: 2 nearly spent states, each with 51 pairs of others holding a healthy one while the
+    // first mate's is neither (none or the preferred), and 30 while it is one of the two.
+    expect(gaveWay).toBe(2 * (2 * 51 + 2 * 30));
     // The states reach both bands the preferred account gives way to.
     expect([...bands]).toEqual(expect.arrayContaining(["room", "conserve", "near_floor"]));
   }, 60_000);

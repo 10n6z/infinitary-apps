@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import * as m from "../../src/shared/i18n/messages.generated";
@@ -12,8 +11,7 @@ import {
 import type { LaunchedApp } from "./launch";
 import { MOCK_KEY_PROVIDER_ID } from "./mockModels";
 import { type MockProviderServer, SPAWN_PROMPT_MARKER, startMockProvider } from "./mockProvider";
-import { regionShot } from "./pictures";
-import { activityFrame, feedLine } from "./rails";
+import { feedLine } from "./rails";
 import { readSavedData } from "./savedData";
 
 /**
@@ -42,7 +40,7 @@ test.afterEach(async () => {
   mockProvider = undefined;
 });
 
-/** Asks for a task and reads what its start chose, once it has. */
+/** Asks for a task and reads what its start chose, once its crewmate's turn has ended. */
 async function startTask(app: LaunchedApp, title: string) {
   const input = app.page.getByRole("textbox", { name: "Task prompt" });
   await expect(input).toBeEnabled({ timeout: 30_000 });
@@ -56,7 +54,9 @@ async function startTask(app: LaunchedApp, title: string) {
       title,
     );
     const task = id ? readSavedData(app.userDataDir, (db) => new TaskStore(db).get(id)) : undefined;
-    return task?.accountId ? { accountId: task.accountId, model: task.model } : null;
+    return task?.accountId && task.activity === "idle"
+      ? { accountId: task.accountId, model: task.model }
+      : null;
   };
   await expect.poll(chosen, { timeout: 45_000 }).not.toBeNull();
   return chosen();
@@ -107,12 +107,6 @@ test("crew work leaves a nearly spent preferred Claude account for the fuller on
   await expect(shown(launched.page)).toHaveCount(1);
   expect(await startTask(launched, "Coil the mooring lines")).toEqual(onFuller);
   await expect(shown(launched.page)).toHaveCount(1);
-  const evidence = process.env.FM_TASK_EVIDENCE;
-  if (evidence)
-    await regionShot(
-      activityFrame(launched.page).locator("body"),
-      join(evidence, "activity-after.png"),
-    );
   await launched.close();
 
   launched = await launch(userDataDir);

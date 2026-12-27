@@ -122,7 +122,10 @@ import { CUT_OFF_RANK, withReadableCutOff } from "./accountRecord";
 type Registry = {
   version: number;
   accounts: AccountRecord[];
-  /** Per-provider account pin: always wins selection while healthy. */
+  /**
+   * Per-provider account pin: wins selection while healthy, but for crew work
+   * gives way once nearly spent (`healthierThanPin`).
+   */
   pins: Record<string, string>;
   /** One-active providers whose pre-update accounts ran the one-time active-pin migration. */
   oneActiveMigrated?: string[];
