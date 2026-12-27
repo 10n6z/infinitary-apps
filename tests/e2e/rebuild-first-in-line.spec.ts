@@ -181,7 +181,7 @@ test("an approved change's rebuild starts after an urgent run and before high an
       if (evidence) {
         await regionShot(recordCard(page), join(evidence, "rebuild-run-row.png"));
         await heroShot(launched.app, page, {
-          region: row,
+          region: recordCard(page),
           name: "approved-rebuild-first-in-line",
           dir: evidence,
         });
