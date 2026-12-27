@@ -95,9 +95,9 @@ export async function repairHandedOver(
  * No pass over words from outside read them while they were aside, and it may
  * have settled their tasks since, so `readAgain` hears each task first.
  *
- * Their spent index and each folder that leaves empty go: an old copy the
- * person already removed held these files alone, and Settings would list it
- * again for what is left.
+ * The spent index and every folder left empty are deleted then: an old copy
+ * the person already removed held these files alone, and Settings would list
+ * it again for what is left.
  */
 export async function bringKeptAside(
   homeData: string,
