@@ -716,7 +716,7 @@ on 2.1.234 and 2.1.358, a session whose file was removed or rewritten after its 
 `claudeAccess.test.ts` holds when a client gets the file, over what the configuration file can hold and where the client keeps it,
 `claudeSettingsFile.test.ts` how long the file stands,
 and `claudeAccess.integration.test.ts` what reaches the gateway from a crewmate's session, a question and the read that lists an account's models, on the client the product would run.
-Three other parts of that file are read:
+Three other parts of the person's own settings file are read:
 the proxy and certificate authority ([below](#a-proxy-and-certificate-authority));
 a company's usage reporting setup,
 its `env` reporting keys and its `otelHeadersHelper`,
