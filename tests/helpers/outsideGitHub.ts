@@ -31,6 +31,9 @@ export type Run = {
   created_at: string;
   run_attempt: number;
   run_started_at: string;
+  updated_at: string;
+  /** Who started its newest attempt. */
+  triggering_actor: { login: string };
   /** When attempt 2 started, once there is one. */
   allowed_at?: string;
 };
@@ -101,6 +104,8 @@ export function addRun(world: World, name: string, given: Partial<Run>): Run {
     created_at: iso(world.now),
     run_attempt: 1,
     run_started_at: iso(world.now),
+    updated_at: iso(world.now),
+    triggering_actor: { login: MAINTAINER },
     ...given,
   };
   world.runs.push(run);
@@ -149,7 +154,8 @@ export const say = (world: World, number: number, body: string, user = MAINTAINE
 type Asked = Record<string, unknown>;
 /**
  * GitHub's API over `world`. `onWrite` runs just before a write lands, `refuse` answers one with 403,
- * and every write is kept in `writes`.
+ * every write is kept in `writes`, each workflow started by name in `woke`, and `reads` counts the
+ * requests.
  */
 export function outsideGitHub(
   world: World,
@@ -162,6 +168,8 @@ export function outsideGitHub(
   } = {},
 ) {
   const writes: string[] = [];
+  const woke: { workflow: unknown; ref: unknown; inputs: unknown }[] = [];
+  const reads = { count: 0 };
   const runs = (asked: Asked) =>
     world.runs
       .filter(
@@ -189,7 +197,8 @@ export function outsideGitHub(
     run.run_attempt += 1;
     run.status = "in_progress";
     run.conclusion = null;
-    run.run_started_at = iso(world.now);
+    run.run_started_at = run.updated_at = iso(world.now);
+    run.triggering_actor = { login: "github-actions[bot]" };
     if (run.run_attempt === 2) run.allowed_at = run.run_started_at;
     return { data: {} };
   };
@@ -218,6 +227,9 @@ export function outsideGitHub(
         getWorkflowRunAttempt: async ({ run_id }: Asked) => ({
           data: { run_started_at: runOf(run_id).allowed_at },
         }),
+        createWorkflowDispatch: async ({ workflow_id, ref, inputs }: Asked) => {
+          woke.push({ workflow: workflow_id, ref, inputs });
+        },
         approveWorkflowRun: async ({ run_id }: Asked) => go("approve", run_id),
         reRunWorkflowFailedJobs: async ({ run_id }: Asked) => go("rerun", run_id),
       },
@@ -272,5 +284,14 @@ export function outsideGitHub(
       ...(await list(asked)).data,
     ],
   };
-  return { github, writes };
+  for (const group of Object.values(github.rest) as Record<
+    string,
+    (asked: Asked) => Promise<unknown>
+  >[])
+    for (const [name, call] of Object.entries(group))
+      group[name] = (asked) => {
+        reads.count += 1;
+        return call(asked);
+      };
+  return { github, writes, woke, reads };
 }

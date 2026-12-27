@@ -176,6 +176,13 @@ function gitHub({
         listWorkflowRuns: async () => ({
           data: { workflow_runs: [...cancelled, ...(mainNow.length ? [{ ...mainRun }] : [])] },
         }),
+        getWorkflowRun: async ({ run_id }: { run_id: number }) => ({
+          data: {
+            ...finished().payload.workflow_run,
+            id: run_id,
+            conclusion: conclusionOf(allJobs[run_id] ?? []),
+          },
+        }),
         listJobsForWorkflowRun: async ({ run_id }: { run_id: number }) => ({
           data: allJobs[run_id] ?? [],
         }),
@@ -406,7 +413,7 @@ describe("the failed-check note", () => {
       expect(body).not.toContain("[log]");
       expect(body).not.toContain(WAITING);
       expect(body).toContain(
-        "They need nothing from you: once `main` passes, a maintainer can run them again on this version.",
+        "They need nothing from you: they run again on this version once `main` passes.",
       );
       expect([...(api.labels.get(35) ?? [])]).toEqual([]);
       // Another workflow of the version finishing with the same reading writes nothing more.
@@ -924,6 +931,29 @@ describe("the failed-check note", () => {
     const listed = body.split("\n").filter((line) => line.startsWith("- "));
     expect(listed).toHaveLength(1);
     expect(body.split("\n").some((line) => line.startsWith("All checks passed"))).toBe(false);
+  });
+
+  // INF-20445: GitHub raises no event when a run that a workflow's own token started ends, so
+  // outside-start.yml names the run, and "its author still hears of it".
+  it("writes the note for a run named by its id, as that run's own event would", async () => {
+    const api = gitHub();
+    const dispatched = {
+      repo: project,
+      serverUrl: server,
+      eventName: "workflow_dispatch",
+      payload: {},
+    };
+    expect(
+      await noteFailedChecks({
+        github: api.github,
+        context: dispatched,
+        core: core(),
+        pullNumber: "",
+        runId: String(forkCi.id),
+      }),
+    ).toBe("named 2");
+    expect(api.comments).toHaveLength(1);
+    expect([...(api.labels.get(35) ?? [])]).toEqual([WAITING]);
   });
 
   it("reads any pull request by hand as a dry run that writes nothing", async () => {

@@ -6,7 +6,7 @@ export type SharedFacts = {
   toMain: boolean;
   accepted: boolean;
   draft: boolean;
-  /** Whether a batch or release of the project's own has not ended. */
+  /** Whether a batch or release of the project's own is on its way or running. */
   busy: boolean;
   /** Other outside versions whose runs have not ended. */
   othersRunning: number;
@@ -42,7 +42,7 @@ export function readPass(body: string | null | undefined): string | null;
 export function startVerdict(facts: StartFacts): string | null;
 /** Why one ended run may not run its failed and cancelled jobs again, or null when it may. */
 export function rerunVerdict(facts: RerunFacts): string | null;
-/** Runs once and returns a line for each pull request it looked at. */
+/** Runs until nothing waits for room and no run it started is still going. */
 export function startChecks(script: {
   github: unknown;
   context: unknown;
@@ -54,4 +54,4 @@ export function startChecks(script: {
   pullNumber?: string;
   now?: () => number;
   pause?: (ms: number) => Promise<void>;
-}): Promise<string[]>;
+}): Promise<void>;

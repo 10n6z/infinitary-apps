@@ -201,8 +201,8 @@ and after it merges the first mate saves the text the script prints as the promp
 > - When a list reports a direction mismatch, go on, and that same day file one task to bring docs/outside-intake.md up to each direction it names, unless an open task already does.
 > - When a list says reproduction on GitHub is paused, tell the maintainer once for each pause, on one card, why the lab's newest run says it paused, that the stop is to log out that Claude Code token at claude.ai, Settings, Account, or to cancel the account, and that runs start again only once the workflow is turned on again, as docs/outside-intake.md, "Reproduced on GitHub", says. When it says it is off, start one task to turn it on again, unless an open task already does.
 > - When a list gives the week's count of bugs reproduced on GitHub, keep it in this rule's notes; when the plan's limit stopped any run in it, also show the maintainer that count on one card and ask before any larger plan.
-> - Leave a review that reports waits_on for its reply, or that has a card up, open without a card of your own. Close every other of those tasks that reports as answered once you followed its lines.
-> Rule text 001ab5670849
+> - Leave a review that reports a pass or waits_on for its reply, or that has a card up, open without a card of your own. Close every other of those tasks that reports as answered once you followed its lines.
+> Rule text 4e7af5cee270
 
 Outside intake thank-yous has a prompt and notes of its own, and its wake lists each release GitHub told in `{{events}}`:
 
@@ -240,7 +240,11 @@ what a later round needs to know also lives on GitHub as labels and replies.
 
 Every task the first mate files or starts for intake, a list, a read, a proposer, a picks task, a review, a send task, a thank-you send task or an issue's waiting task, is declared an internal step (`shape.internal_step`, `docs/task-graph.md`), since the maintainer asked for none of their results.
 Its crewmate reports to the first mate, which closes it as answered, and it raises no outcome card and never waits for the maintainer's Done, so one send task never holds up the next.
-A review that reports a wait on its accepted reply stays open ("The review"); a review still ends on its merge card, and a write or row that waits for the maintainer's tick still waits on its approval card.
+A review that reports its pass,
+or a wait on its accepted reply,
+stays open ("The review");
+a review still ends on its merge card,
+and a write or row that waits for the maintainer's tick still waits on its approval card.
 The picks task waits only for the choices it asks the maintainer to make, and it never counts as an open round ("The picks").
 
 ### For the first mate
@@ -1487,7 +1491,8 @@ A round never drafts a run approval and puts no run row in any follow-up or card
 
 **A version a review passed** starts with no click and no card, whoever pushed it.
 The review leaves its pass on the pull request ("The review"), and `outside-start.yml` starts that version's checks (`scripts/intake/start-checks.mjs`).
-It has no model, runs every 15 minutes and when a merge batch ends, and its only write is Actions runs.
+It has no model, and its only write is Actions runs.
+It runs when a pass is written, when main's run ends and on a timer, and then stays and looks every 10 minutes while a version waits only for room or a run it started has not ended.
 The pass is the last line of a comment, `<!-- infinitary-review-pass v1 sha=<version> -->`, and counts only from a person's account that can write to the project.
 Just before each start it reads GitHub again and starts the version only while all of these hold:
 
@@ -1496,11 +1501,15 @@ Just before each start it reads GitHub again and starts the version only while a
 - both required checks passed on that version;
 - GitHub lists all its files, and none is or was in `.github/`;
 - no other open pull request has the same branch;
-- no run of the project's own batch (`infinitary-batch/...`) or release (`release.yml`) is queued or running;
+- no run of the project's own batch (`infinitary-batch/...`),
+  main check (`main.yml`,
+  which queues the alpha last) or release (`release.yml`) is queued or running,
+  and no batch passed in the last 10 minutes,
+  while its merge is on its way;
 - fewer than two other outside versions are running, none of them by the same author;
 - fewer than 20 other outside versions started in the last 24 hours, whoever started them.
 
-A version it may not start yet waits for a later run, which needs nothing from anyone.
+A version it may not start yet waits for a later look, which needs nothing from anyone.
 A new push needs a new review and a new pass.
 
 **A version that changes `.github/`** starts on the maintainer's click on the review's run card ("The review").
@@ -1745,7 +1754,9 @@ which opens with "The outside pull request (#N)" ("The outside request first") a
 
 Its actions are Run its checks (the default), Ask for changes and Not now.
 The maintainer's click on Run its checks is the yes for those runs: the crewmate approves each run waiting on the version the card showed (`POST /repos/{owner}/{repo}/actions/runs/{run_id}/approve`) and nothing else, and a newer push needs a new review and a new card.
-While a run of the project's own batch (a branch named `infinitary-batch/...`) or of its alpha release (`release.yml`) is queued or in progress, the crewmate watches that run with `read_workflow` and approves only once it ends, so those checks still finish first.
+While a run of the project's own batch (a branch named `infinitary-batch/...`), of `main.yml` or of its alpha release (`release.yml`) is queued or in progress,
+the crewmate watches that run with `read_workflow` and approves only once it ends,
+so those checks still finish first.
 It then waits for the runs: once every check passed it shows a merge card with `asks_first`; a check that fails because of the change sends the pull request back to its author ("Check starts"), and the crewmate reports that and stops.
 GitHub reruns a failed or cancelled check up to 3 times before that,
 whether a pass or a click started it ("Check starts"),

@@ -9,6 +9,7 @@ import {
   emptyWorld,
   HOUR,
   iso,
+  MINUTE,
   NOW,
   outsideGitHub,
   type Pull,
@@ -17,7 +18,7 @@ import {
   say,
   type World,
 } from "./helpers/outsideGitHub";
-import { githubScript, loadYamlFile, root } from "./helpers/releaseWorkflows";
+import { githubScript, loadYamlFile, root, workflowValue } from "./helpers/releaseWorkflows";
 
 // Part 2 of INF-20364's approved plan, from the captain's ask to move "things like approving CI
 // checks" to GitHub, with their pick "After a review passes it; only .github/ changes still ask
@@ -40,18 +41,27 @@ const workflow = loadYamlFile(".github/workflows/outside-start.yml") as {
 };
 const job = workflow.jobs.start as (typeof workflow.jobs)[string];
 
-/** Runs the workflow's own step over `world` and gives GitHub's writes, the lines said and any failure. */
+const NEXT_LOOK = new Error("The next look");
+
+/**
+ * Runs the workflow's own step over `world` and gives GitHub's writes, the workflows it started by
+ * name, the lines said and any failure. It ends where the script would wait for its next look, unless
+ * `meanwhile` says what happens in each wait.
+ */
 async function run(
   world: World,
   {
     event = "schedule",
     pull = "",
+    meanwhile = [],
     ...options
-  }: { event?: string; pull?: string } & Partial<
+  }: { event?: string; pull?: string; meanwhile?: (() => void)[] } & Partial<
     NonNullable<Parameters<typeof outsideGitHub>[1]>
   > = {},
 ) {
-  const { github, writes } = outsideGitHub(world, options);
+  const { github, writes, woke, reads } = outsideGitHub(world, options);
+  const waits = [...meanwhile];
+  let looksAgain = false;
   const said: string[] = [];
   const failures: string[] = [];
   const summary = { addRaw: () => summary, write: async () => summary };
@@ -63,6 +73,22 @@ async function run(
   vi.stubEnv("GITHUB_WORKSPACE", root);
   vi.stubEnv("PULL", pull);
   vi.useFakeTimers({ now: world.now, toFake: ["Date"] });
+  vi.stubGlobal("setTimeout", (resume: () => void, ms: number) => {
+    const next = waits.shift();
+    if (!next) {
+      looksAgain = true;
+      stop(NEXT_LOOK);
+      return;
+    }
+    world.now += ms;
+    vi.setSystemTime(world.now);
+    next();
+    resume();
+  });
+  let stop: (why: Error) => void = () => {};
+  const stopped = new Promise<never>((_resolve, reject) => {
+    stop = reject;
+  });
   try {
     const step = githubScript(String(job.steps.at(-1)?.with?.script), [
       "github",
@@ -71,12 +97,16 @@ async function run(
       "require",
     ]);
     const { createRequire } = await import("node:module");
-    await step(github, { repo: project, eventName: event }, core, createRequire(import.meta.url));
+    const context = { repo: project, eventName: event, ref: "refs/heads/main" };
+    await Promise.race([step(github, context, core, createRequire(import.meta.url)), stopped]);
+  } catch (error) {
+    if (error !== NEXT_LOOK) throw error;
   } finally {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   }
-  return { writes, said: said.join("\n"), failures };
+  return { writes, woke, reads: reads.count, looksAgain, said: said.join("\n"), failures };
 }
 
 /** One accepted pull request whose newest version a review passed. */
@@ -210,6 +240,24 @@ describe("starting a reviewed outside version", () => {
         }),
       "waits",
     ],
+    // INF-20364's approved plan: "Your own batches and alphas still go before outside checks." GitHub
+    // recorded batch 52076604761 passing at 10:32:25, main's run for its merge starting at 10:35:29
+    // and that run queueing the alpha as its last job at 10:36:06, all on Dec 27.
+    [
+      "a batch that passed three minutes ago",
+      (world) =>
+        addRun(world, "batch", {
+          head_branch: "infinitary-batch/ab5ade24",
+          conclusion: "success",
+          updated_at: iso(NOW - 3 * MINUTE),
+        }),
+      "waits",
+    ],
+    [
+      "main's run, which queues the alpha last",
+      (world) => addRun(world, "main", { event: "push", status: "in_progress", conclusion: null }),
+      "waits",
+    ],
     [
       "the setting off on main",
       (world) => {
@@ -268,7 +316,9 @@ describe("starting a reviewed outside version", () => {
     const dry = await run(world, { event: "workflow_dispatch", pull: "1897" });
     expect(dry.writes).toEqual([]);
     for (const id of ids) expect(dry.said).toContain(String(id));
-    expect((await run(world, { event: "workflow_dispatch" })).failures).toHaveLength(1);
+    expect((await run(world, { event: "workflow_dispatch", pull: "1897x" })).failures).toHaveLength(
+      1,
+    );
   });
 });
 
@@ -328,6 +378,101 @@ describe("rerunning an outside version's failed checks", () => {
   });
 });
 
+// GitHub raises no event when an automatic alpha or a run its own token started ends, and fired this
+// project's hourly timers two to seven hours apart on Dec 26 and 27. The captain asked for checks to
+// start "without waiting on me or my local crew", and docs/public-ci.md promises the author a note.
+describe("staying until the work is done", () => {
+  const release = (world: World) =>
+    addRun(world, "release", {
+      event: "workflow_dispatch",
+      status: "in_progress",
+      conclusion: null,
+    });
+
+  it("starts a version that waited for the alpha once it ends, and leaves when nothing is left", async () => {
+    const { world, pull } = passed();
+    const alpha = release(world);
+    const { writes, woke, looksAgain } = await run(world, {
+      meanwhile: [
+        () => {},
+        () => Object.assign(alpha, { status: "completed", conclusion: "success" }),
+        () => end(world, pull.head.sha, "success"),
+      ],
+    });
+    expect(writes).toHaveLength(2);
+    expect(looksAgain).toBe(false);
+    const started = world.runs.filter((each) => each.head_sha === pull.head.sha) as [Run, Run];
+    const [ci, contributors] = started.map((each) => String(each.id));
+    // The stop of a failed attempt right after the start, and one note once the version ended.
+    expect(woke.map((each) => each.workflow)).toEqual([
+      "contributor-stop.yml",
+      "failed-checks.yml",
+    ]);
+    expect(woke[0]?.inputs).toEqual({ run: contributors, attempt: "2" });
+    expect([ci, contributors]).toContain(
+      (woke.at(-1)?.inputs as { run?: string } | undefined)?.run,
+    );
+  });
+
+  it.each(["failure", "success"])(
+    "has the note read the run that ended %s, not the cancelled one beside it",
+    async (ended) => {
+      const { world, pull } = passed();
+      const [ci, contributors] = waiting(world, pull.head.sha) as [Run, Run];
+      const main = addRun(world, "main", { event: "push", conclusion: "failure" });
+      world.jobs[main.id] = ["Main push · Desktop checks / Main push · Linux journeys"];
+      const { woke } = await run(world, {
+        meanwhile: [
+          () => {
+            end(world, pull.head.sha, ended, ended === "failure" ? [LINUX] : []);
+            // Its three reruns are used, so nothing starts again.
+            Object.assign(ci, { conclusion: "cancelled", run_attempt: 5 });
+          },
+        ],
+      });
+      expect(woke.filter((each) => each.workflow === "failed-checks.yml")).toEqual([
+        {
+          workflow: "failed-checks.yml",
+          ref: "refs/heads/main",
+          inputs: { run: String(contributors.id) },
+        },
+      ]);
+    },
+  );
+
+  it("starts itself again after five hours of waiting", async () => {
+    const { world } = passed();
+    release(world);
+    const { woke, looksAgain } = await run(world, { meanwhile: Array(60).fill(() => {}) });
+    expect(looksAgain).toBe(false);
+    expect(woke).toEqual([{ workflow: "outside-start.yml", ref: "refs/heads/main", inputs: {} }]);
+  });
+
+  it("ends at once after a refusal, so its failure shows", async () => {
+    const { world } = passed();
+    const { writes, failures, looksAgain } = await run(world, {
+      refuse: (_kind, each) => each.name === "ci",
+    });
+    // The run it did start is still going, which alone would keep it looking.
+    expect(writes).toHaveLength(1);
+    expect(failures).toHaveLength(1);
+    expect(looksAgain).toBe(false);
+  });
+
+  it("spends two reads on each passed version that already started", async () => {
+    const reads = async (count: number) => {
+      const world = emptyWorld();
+      for (let number = 1; number <= count; number++) {
+        const pull = addPull(world, number, `author${number}`);
+        say(world, number, passMark(pull.head.sha));
+        end(world, pull.head.sha, "success");
+      }
+      return (await run(world)).reads;
+    };
+    expect((await reads(12)) - (await reads(2))).toBe(20);
+  });
+});
+
 describe("the pass mark and the setting", () => {
   it("reads a mark only alone on the last line", () => {
     const sha = "e357ae4f0a68898f21b68f566e2a5958fb6e01ee";
@@ -368,8 +513,19 @@ describe("outside-start.yml", () => {
       ["actions", "write"],
     ]);
     expect(job["runs-on"]).toBe("ubuntu-24.04");
-    expect(job.if).toBe("github.ref == 'refs/heads/main'");
+    const starts = (event_name: string, ref = "refs/heads/main", event = {}) =>
+      Boolean(workflowValue(job.if, { github: { event_name, ref, event } }));
+    expect(starts("schedule")).toBe(true);
+    expect(starts("workflow_dispatch", "refs/heads/inf/a-branch")).toBe(false);
+    const comment = { issue: { pull_request: {} }, comment: { body: passMark("a".repeat(40)) } };
+    expect(starts("issue_comment", "refs/heads/main", comment)).toBe(true);
+    for (const other of [
+      { ...comment, issue: {} },
+      { ...comment, comment: { body: "Looks good." } },
+    ])
+      expect(starts("issue_comment", "refs/heads/main", other)).toBe(false);
     expect(Object.keys(workflow.on).toSorted()).toEqual([
+      "issue_comment",
       "schedule",
       "workflow_dispatch",
       "workflow_run",

@@ -55,6 +55,7 @@ An outside contributor's pull request runs only on GitHub's hosted machines, wha
 
 A failed test group, Mac lane or Linux journey group first runs its failed test files three more rounds on the same version in its own job, as the swept batch confirms its own, and passes when every round passes (`docs/testing.md`, "An outside contributor's pull request").
 When a `contributors.yml` job fails or times out, `contributor-stop.yml` stops the remaining checks in that attempt, including queued Mac jobs; a group under its confirm has not ended, so the stop waits for it.
+It starts on GitHub's event, or by `outside-start.yml` for an attempt that workflow started.
 On each outside pull request attempt it reads the attempt and its jobs from hosted Ubuntu, without checking out code or taking write permission.
 It stops each reusable workflow call through its concurrency group, keyed by run, attempt and call.
 A completed attempt needs no stop; a rerun has its own groups.
@@ -143,24 +144,38 @@ Keep fork workflow write tokens and secrets restricted at the host: an outside p
 `outside-start.yml` starts an outside version's waiting runs once a review passed it, and reruns failed or cancelled ones (`scripts/intake/start-checks.mjs`).
 The conditions it reads again before each start, and its limits, are in `docs/outside-intake.md`, "Check starts".
 
-- It runs from the default branch every 15 minutes and when a run of the project's own batch ends, on GitHub's hosted Ubuntu, one at a time.
+- It runs from the default branch on GitHub's hosted Ubuntu, one at a time: when a comment holds a review's pass, when a run of `main.yml` ends, and on a timer.
+  GitHub often fires this project's timers hours late, and raises no event when a run that a workflow's own token started ends, an automatic alpha included.
+  So while a version waits only for room, or a run it started has not ended, the job stays and looks every 10 minutes, and after five hours it starts itself again.
+- For the same reason it starts `contributor-stop.yml` for each `contributors` attempt it starts, and `failed-checks.yml` once a run it started ends and is not rerun at once ("The failed-check note").
+  A run that ends in the minute between two such jobs, or after a refused write ended one, gets no note until the version's next run ends.
 - It has no model.
   It checks out only its own scripts, never the pull request's code, reads what a contributor wrote as data and uses no secret beyond its own token.
-- Its token's only write is Actions runs, so it cannot merge, push, approve a review, comment or label.
+- Its token's only write is Actions runs, so it cannot merge, push, approve a review, comment or label; the note it starts can comment and label.
 - It approves the newest waiting run of each workflow on that version, `contributors` first, and never a run whose branch is the project's own, since GitHub also holds some of those.
 - GitHub counts an approved run as its second attempt, so its third rerun is the fifth.
-- It starts and reruns nothing beside a batch or release of the project's own, and runs at most two outside versions at once, one an author, and starts at most 20 a day.
+- It starts and reruns nothing beside a batch,
+  main check or release of the project's own or in the 10 minutes after a batch passed,
+  and runs at most two outside versions at once,
+  one an author,
+  and starts at most 20 a day.
 - When GitHub refuses a write, its job fails and names the pull request.
 - It looks for a pass among a pull request's last 100 comments; an older one needs a new comment.
 
 `GITHUB_STARTS` in `scripts/intake/sending.mjs`, read from `main` just before each version is started or rerun, turns it off.
-Started by hand with a pull request number, it is a dry run that says what it would start or rerun, and why not.
+Started by hand with a pull request number, it is a dry run that says what it would start or rerun, and why not; with none, it looks at every pull request as the timer does.
 `tests/outside-start.test.ts` runs the workflow's own step, and `tests/outside-start.bounded.test.ts` checks the rule in every combination of its facts and every order of six events.
 
 ### The failed-check note
 
 `failed-checks.yml` tells an outside pull request's author which checks failed, so the pull request goes back to them before any review starts (`scripts/failed-checks.mjs`).
-It starts when `ci`, `contributors` or `docs-site` finishes a run for a pull request from another copy of the project; the project's own branches start nothing here.
+It starts when `ci`,
+`contributors` or `docs-site` finishes a run for a pull request from another copy of the project,
+by GitHub's event or,
+for a run `outside-start.yml` started,
+by that workflow,
+which names the run;
+the project's own branches start nothing here.
 
 - It reads every job of that version's newest run of each of the three workflows and keeps the failed and timed-out ones; a run GitHub marked failed without starting a job, such as an unapproved run of a closed pull request, names nothing.
 - A run cancelled after one of its jobs failed is read as a failed run: `contributor-stop.yml` cancels the rest of a `contributors` attempt once a job fails, so such a run usually ends cancelled.
@@ -171,7 +186,7 @@ It starts when `ci`, `contributors` or `docs-site` finishes a run for a pull req
   Whenever main's newest run has any failed job, the comment adds a line saying main is failing too, so a check it names may not be the contributor's to fix.
 - It writes one comment per version, saying it was posted automatically and naming each failed job with a link to its log and then, without links, any failed job it left out because main fails it too, and edits that comment when a later workflow of the same version finishes.
 - A version whose every failed check also fails on main gets a comment naming those checks without links,
-  saying they need nothing from the author and that a maintainer can run them again once `main` passes,
+  saying they need nothing from the author and that they run again once `main` passes,
   and no label;
   `outside-start.yml` reruns them then ("Once main passes" in `docs/outside-intake.md`).
 - The version's first comment that names a check labels the pull request `waiting on author`; the author's next push takes the label off once both required checks pass ("Intake").

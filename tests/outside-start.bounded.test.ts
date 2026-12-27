@@ -109,9 +109,13 @@ const pullAt = (world: World, number: number) =>
   world.pulls.find((pull) => pull.number === number) as Pull;
 const runsAt = (world: World, pull: Pull) =>
   world.runs.filter((run) => versionOf(run) === `${pull.head.repo?.full_name}@${pull.head.sha}`);
+/** The project's own batch, then the merge it passes to, then main's run, which queues the alpha last. */
 const ownBusy = (world: World) =>
   world.runs.some(
-    (run) => run.name === "batch" && versionOf(run).startsWith(PROJECT) && active(run),
+    (run) =>
+      ["batch", "main", "release"].includes(run.name) &&
+      (active(run) ||
+        (run.name === "batch" && Date.parse(run.updated_at) > world.now - 10 * MINUTE)),
   );
 /** Outside versions other than `mine` with a run that has not ended. */
 const othersRunning = (world: World, mine: string) =>
@@ -229,11 +233,27 @@ const EVENTS: Event[] = [
     },
   ],
   [
-    "the project's batch starts or ends",
+    "the project's batch moves on: it starts, passes, its merge checks main, the alpha runs, it ends",
     (world) => {
-      const batch = world.runs.find((run) => run.name === "batch") as Run;
-      batch.status = active(batch) ? "completed" : "queued";
-      batch.conclusion = active(batch) ? null : "success";
+      const [batch, main, release] = ["batch", "main", "release"].map((name) =>
+        world.runs.find((run) => run.name === name),
+      ) as [Run, Run, Run];
+      const go = (run: Run) => Object.assign(run, { status: "in_progress", conclusion: null });
+      const pass = (run: Run) =>
+        Object.assign(run, {
+          status: "completed",
+          conclusion: "success",
+          updated_at: iso(world.now),
+        });
+      if (active(batch)) pass(batch);
+      else if (active(main)) {
+        pass(main);
+        go(release);
+      } else if (active(release)) pass(release);
+      else if (ownBusy(world)) {
+        world.now += 11 * MINUTE;
+        go(main);
+      } else go(batch);
       return true;
     },
   ],
@@ -253,7 +273,10 @@ function worldWith(earlier: number): World {
   addPull(world, TWIN, "ann");
   addPull(world, OTHER, "bob");
   addPull(world, THIRD, "cay");
-  addRun(world, "batch", { head_branch: "infinitary-batch/40753345", conclusion: "success" });
+  const ended = { conclusion: "success", updated_at: iso(world.now - HOUR) };
+  addRun(world, "batch", { ...ended, head_branch: "infinitary-batch/40753345" });
+  addRun(world, "main", { ...ended, event: "push" });
+  addRun(world, "release", { ...ended, event: "workflow_dispatch" });
   for (let index = 0; index < earlier; index++)
     addRun(world, "contributors", {
       conclusion: "success",
@@ -267,8 +290,8 @@ function worldWith(earlier: number): World {
 }
 
 /**
- * GitHub's rows with each time cut to what the rule reads of it: whether it is in the last day, and
- * for a comment whether it came after its pull request's newest version did.
+ * GitHub's rows with each time cut to what the rule reads of it: whether it is in the last day, for a
+ * batch whether it passed in the last 10 minutes, and for a comment whether it came after its pull request's newest version did.
  */
 const shapeOf = (world: World) => {
   const recent = (time?: string) => time !== undefined && Date.parse(time) >= world.now - 24 * HOUR;
@@ -282,6 +305,7 @@ const shapeOf = (world: World) => {
       run.run_attempt,
       recent(run.allowed_at),
       recent(run.run_started_at),
+      run.name === "batch" && ownBusy(world),
     ]),
     NUMBERS.map((number) =>
       (world.comments[number] ?? []).map((each) => [
@@ -293,7 +317,10 @@ const shapeOf = (world: World) => {
   ]);
 };
 
-/** Runs the real script once, judging each write as it lands, and gives what broke the rule. */
+/** Ends the script where it would wait ten minutes before it looks again. */
+const NEXT_LOOK = new Error("The next look");
+
+/** Runs one look of the real script, judging each write as it lands, and gives what broke the rule. */
 async function tick(world: World): Promise<{ broken: string[]; writes: string[] }> {
   const broken: string[] = [];
   const { github, writes } = outsideGitHub(world, {
@@ -312,12 +339,15 @@ async function tick(world: World): Promise<{ broken: string[]; writes: string[] 
   const summary = { addRaw: () => summary, write: async () => summary };
   await startChecks({
     github,
-    context: { repo: project, eventName: "schedule" },
+    context: { repo: project, eventName: "schedule", ref: "refs/heads/main" },
     core: { info: () => {}, setFailed: (why) => broken.push(why), summary },
     now: () => world.now,
-    pause: async () => {
+    pause: async (ms) => {
+      if (ms > MINUTE) throw NEXT_LOOK;
       throw new Error("The stand-in shows a run going at once.");
     },
+  }).catch((error: unknown) => {
+    if (error !== NEXT_LOOK) throw error;
   });
   for (const pull of world.pulls)
     if (
