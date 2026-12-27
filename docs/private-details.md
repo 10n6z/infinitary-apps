@@ -23,6 +23,8 @@ Names, computer names, user names, a user name at a computer's local name (`sam@
   It reads three patterns run by run (`findRuns`): an email, a local network name and an IPv6 address written short.
   Where one finds nothing, it goes on after the run of characters it read there,
   so a long word of encoded text takes time that grows with its length, not with its square.
+  Before its path patterns read the text, it marks each colon and color code inside a web address once (`markAddresses`),
+  so a long word of colons and slashes, such as `a:/b` written thousands of times, needs no look back to the word's start from each colon.
 - `onScreenDetails` finds what the screen hides, from `ON_SCREEN_PATTERNS`: keys, emails and numbered addresses.
   It reads its email and its IPv6 address written short run by run (`findRuns`), as a card's page does in its own script (`FRAME_PRIVATE_FINDER`),
   so a long word of encoded text with a sign `ON_SCREEN_HINT` names in it, such as a key's prefix, is read in milliseconds.
