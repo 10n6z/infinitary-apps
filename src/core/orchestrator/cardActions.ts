@@ -694,8 +694,8 @@ export class CardActions {
         throw new CardChoiceUnavailableError("action-changed");
       }
     }
-    // The button sends the card's answers too, and only the ones the card
-    // named say yes: a no there keeps nothing.
+    // The button sends the card's answers too, so the click alone is no yes:
+    // it keeps one only when they hold an answer the card named.
     const allowed = allowanceOffer && yesSaid(card.body, allowanceOffer.when, answers);
     // A crewmate's approval card lists the asks that joined it while it
     // waited (INF-2993 piece 2): a click answers exactly the asks of the

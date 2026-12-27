@@ -15,7 +15,11 @@ export type ListedCheck = { id: string; action: string; resources: string; cost:
  * inside it.
  */
 export type CaptainAllowance = {
-  /** The captain's click as words: the button, its card, and anything they wrote beside it (`choiceWords`). */
+  /**
+   * The captain's click as words (`choiceWords`): the button, its card, their
+   * answer to each question the mark named, a no included (`yesSaid`), and
+   * anything they wrote beside it.
+   */
   words: string;
   /** What the yes covers, as its card said it: the crewmate's words, or a check's declared resources and cost (`checkYesCovers`). */
   covers: string;
@@ -54,7 +58,7 @@ export type YesAnswer = z.infer<typeof yesAnswerSchema>;
 /** A crewmate's marked yes as its card declares it (`emit_card.allows`). */
 export type AllowsMark = { action: string; covers: string; gate?: string; when?: YesAnswer[] };
 
-/** A crewmate's card whose action, once the captain clicks it, records a yes covering `covers`. */
+/** A crewmate's card whose action records a yes covering `covers` once the captain clicks it, and with `when`, only if they picked one of its answers. */
 export type AllowanceOffer = {
   card: string;
   /** The card's offer the yes was declared on; a click on another offer records nothing. */
@@ -63,7 +67,11 @@ export type AllowanceOffer = {
   covers: string;
   /** The stopped call's action key the yes lets run once. */
   gate?: string;
-  /** The answers that say yes; absent when the card asks no question with options, so the click itself is the yes. */
+  /**
+   * The answers that say yes, any one of them enough. Absent when the click
+   * itself is the yes: the card asks no question with options, or its offer
+   * was saved before a mark had to name them.
+   */
   when?: YesAnswer[];
 };
 
@@ -88,24 +96,26 @@ export function allowanceOfferOf(
 }
 
 /**
- * The captain's own answers that say yes to a marked button, or undefined
- * when they picked none, so no yes is kept. A skip's Default is the card's
- * proposal and words under Something else are no option, so neither is a yes.
+ * Whether a click on a marked button is a yes: always with no `when`, else
+ * when the captain picked any one answer it names. A skip's Default is the
+ * card's proposal and words under Something else are no option, so neither
+ * is a yes.
  */
-export function yesAnswersPicked(
+export function answersSayYes(
   when: readonly YesAnswer[] | undefined,
   answers: readonly CardAnswer[] | undefined,
-): CardAnswer[] | undefined {
-  if (!when?.length) return [];
-  const picked = (answers ?? []).flatMap((answer) => {
-    if (answer.skipped || answer.json) return [];
-    const yes = when.filter((entry) => entry.question === answer.name);
-    const values = answer.values.filter((value) =>
-      yes.some((entry) => entry.values.includes(value)),
-    );
-    return values.length > 0 ? [{ ...answer, values }] : [];
-  });
-  return picked.length > 0 ? picked : undefined;
+): boolean {
+  if (!when?.length) return true;
+  return (answers ?? []).some(
+    (answer) =>
+      !answer.skipped &&
+      !answer.json &&
+      when.some(
+        (entry) =>
+          entry.question === answer.name &&
+          answer.values.some((value) => entry.values.includes(value)),
+      ),
+  );
 }
 
 /**

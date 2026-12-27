@@ -1,5 +1,5 @@
 import { GATE_CALL_MAX } from "@shared/actionGate";
-import { type AllowsMark, type YesAnswer, yesAnswersPicked } from "@shared/captainAllowances";
+import { type AllowsMark, answersSayYes, type YesAnswer } from "@shared/captainAllowances";
 import { anythingElseOf, type CardAnswer } from "@shared/cardAnswers";
 import { type QuestionForm, questionForms } from "@shared/cardQuestions";
 import { cardSizeRefusal } from "@shared/cardSize";
@@ -85,53 +85,64 @@ function yesWhenRefusal(body: string, when: readonly YesAnswer[]): string | unde
   return undefined;
 }
 
-/** A question's options by the words the captain reads, as one phrase; its own words lead when the card's yes spans several questions. */
-function pickedWords(
+/** A question's options by the words the captain reads, as one phrase of alternatives. */
+function optionWords(
   forms: readonly QuestionForm[],
   { question: name, values }: YesAnswer,
-  withQuestion: boolean,
 ): string {
-  const question = forms.find((entry) => entry.name === name);
-  const picks = values
-    .map((value) => question?.options.find((option) => option.value === value)?.label || value)
+  const options = forms.find((entry) => entry.name === name)?.options;
+  return values
+    .map((value) => options?.find((option) => option.value === value)?.label || value)
     .join(" / ");
-  if (!withQuestion) return picks;
-  const asked = question?.label || name;
-  return `${asked}${/[?？:：]$/.test(asked) ? "" : ":"} ${picks}`;
 }
 
-/** The answers a marked button's yes waits on, drawn in its strip; empty when the click itself is the yes. */
-function yesWhenLines(body: string, when: readonly YesAnswer[] | undefined): string {
+/** A question's own words, ready for its answer to follow. */
+function askedWords(forms: readonly QuestionForm[], name: string): string {
+  const asked = forms.find((entry) => entry.name === name)?.label || name;
+  return /[?？:：]$/.test(asked) ? asked : `${asked}:`;
+}
+
+/**
+ * The answers a marked button's yes waits on, drawn in its strip; empty when
+ * the click itself is the yes. One line for them all, because any one of
+ * them keeps the yes: a line each would read as if every one were needed.
+ */
+function yesWhenLine(body: string, when: readonly YesAnswer[] | undefined): string {
   if (!when?.length) return "";
   const forms = questionForms(body);
-  return when
+  const choice = when
     .map((entry) =>
-      saidMark(
-        said("planPartOnlyIf", { choice: pickedWords(forms, entry, when.length > 1) }),
-        "p",
-        "data-inf-yes-only-if",
-      ),
+      when.length > 1
+        ? `${askedWords(forms, entry.question)} ${optionWords(forms, entry)}`
+        : optionWords(forms, entry),
     )
-    .join("");
+    .join(" / ");
+  return saidMark(said("planPartOnlyIf", { choice }), "p", "data-inf-yes-only-if");
 }
 
 /**
  * What the captain said beside a marked button, when their answers make the
- * click a yes: the options that say it, then their own words. Undefined
- * when no answer says yes, so nothing is kept.
+ * click a yes, else undefined, so nothing is kept. It quotes their answer to
+ * every question the mark names, a no included: the kept `covers` speaks for
+ * all of them, so a later reader learns here which part was declined.
  */
 export function yesSaid(
   body: string,
   when: readonly YesAnswer[] | undefined,
   answers: readonly CardAnswer[] | undefined,
 ): { words: string } | undefined {
-  const picked = yesAnswersPicked(when, answers);
-  if (!picked) return undefined;
+  if (!answersSayYes(when, answers)) return undefined;
   const forms = questionForms(body);
+  const named = [...new Set((when ?? []).map((entry) => entry.question))];
   const words = [
-    ...picked.map((answer) => {
-      const pick = pickedWords(forms, { question: answer.name, values: answer.values }, true);
-      return answer.written ? `${pick}, ${answer.written}` : pick;
+    ...named.map((name) => {
+      const answer = answers?.find((entry) => entry.name === name && !entry.skipped);
+      const given = [
+        optionWords(forms, { question: name, values: answer?.values ?? [] }),
+        answer?.written,
+      ].filter(Boolean);
+      // i18n-exempt: the record's words, served to the model like choiceWords' click
+      return `${askedWords(forms, name)} ${given.join(", ") || "not answered"}`;
     }),
     anythingElseOf(answers),
   ];
@@ -198,7 +209,7 @@ export function yesStrip(
   body: string,
 ): string {
   const label = actions.find((action) => action.id === allows.action)?.label ?? allows.action;
-  const onlyIf = yesWhenLines(body, allows.when);
+  const onlyIf = yesWhenLine(body, allows.when);
   return stopped ? gateStrip(label, stopped, onlyIf) : allowsStrip(label, allows.covers, onlyIf);
 }
 

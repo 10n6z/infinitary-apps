@@ -1345,7 +1345,7 @@ each `{question, values}`,
 and the host refuses a mark without it (`allowsRefusal`).
 It also refuses a `when` naming a question or value the body does not offer, a value two options share, or an option that arrives picked.
 When the click itself is the yes whatever is picked, the crewmate names every option of one required question, or asks on a card of its own with no question.
-The host draws a strip under the card's body saying what the click is kept as and which answers it waits on,
+The host draws a strip under the card's body saying what the click is kept as and, on one line, the answers it waits on as alternatives,
 and keeps the offer on the task beside the card's offer (`delivery.allowanceOffers`);
 a revision without a mark offers none.
 Only the captain's own click on that action,
@@ -1353,7 +1353,8 @@ or their spoken yes on a call,
 records the yes (`delivery.captainAllowances`,
 `CaptainAllowance`):
 their click as words (`choiceWords`,
-with the options that said yes),
+with their answer to every question the `when` names,
+a no or no answer included),
 what it covers and the card.
 With a `when`,
 the click keeps a yes only when the captain picked one of its answers:

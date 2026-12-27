@@ -796,6 +796,38 @@ describe("a yes the captain gave on a crewmate's card", () => {
       ]);
     });
 
+    // The review of INF-20118: a no beside a yes must stay readable on the kept yes.
+    it.each([
+      ["a no", [{ name: "post-reply", values: ["no"], changed: true }], "No, keep it here"],
+      ["no answer", [], "not answered"],
+      [
+        "a skipped Default",
+        [{ name: "post-reply", values: ["yes"], changed: false, skipped: true as const }],
+        "not answered",
+      ],
+    ])("quotes %s to one named question beside a yes to another", async (_, other, quoted) => {
+      const h = await startedTask();
+      const reply =
+        '<fieldset data-inf-options-only><legend>Post the reply</legend><label><input type="radio" name="post-reply" value="yes" data-inf-recommended> Yes, post it</label><label><input type="radio" name="post-reply" value="no"> No, keep it here</label></fieldset>';
+      await show(
+        h,
+        [...YES, { question: "post-reply", values: ["yes"] }],
+        asking(option("yes") + option("no")) + reply,
+      );
+      await endTurn(h.crewmate, h.taskId, "Both wait on your answers.");
+      const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === h.taskId);
+      expect(card?.body).toContain(
+        `Only if you choose “${QUESTION} Yes, sign in once / Post the reply: Yes, post it”`,
+      );
+      h.supervisor.cardActions.act(card?.id ?? "", "send", "chrome", {
+        answers: [{ name: "live-check", values: ["yes"], changed: true }, ...other],
+      });
+      await tick();
+      expect(h.tasks.get(h.taskId)?.delivery?.captainAllowances?.map((yes) => yes.words)).toEqual([
+        `Send my answers, on the card "${TITLE}": ${QUESTION} Yes, sign in once; Post the reply: ${quoted}`,
+      ]);
+    });
+
     it("refuses a mark that cannot tell the yes from a no, saying what passes", async () => {
       const h = await startedTask();
       await expect(show(h)).rejects.toThrow("Name the answers that mean yes in allows.when");
