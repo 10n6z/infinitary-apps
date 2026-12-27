@@ -133,7 +133,8 @@ extension PhoneJourney {
     /// Two requests said before the first was answered stand in one bubble, which becomes the recorded message as it is.
     private func callAsksTwice() async throws {
         // Words said while the pressed turn is open join its bubble, and only the home knows when it closed.
-        try await callReads("The pressed turn takes no more words") { !$0.turnOpen }
+        let open = try await readPhoneUntil(20, interval: 1, read: { try await self.home("call-state", method: "GET")["turnOpen"] as? Bool }, until: { $0 == false })
+        XCTAssertEqual(open, false, "The pressed turn still takes words")
         try await callWrites("Name it North Harbour", item: "turn-5", settled: true)
         _ = try await home("call-ask", body: "Name it North Harbour")
         callYou("Said on a call, Name it North Harbour", exactly: true)
@@ -436,7 +437,7 @@ extension PhoneJourney {
 
     private struct CallState {
         let opened: Int, closed: Int, pieces: Int, loud: Int
-        let instructions: String, pressed: String, turnOpen: Bool
+        let instructions: String, pressed: String
     }
 
     private func callState() async throws -> CallState {
@@ -444,8 +445,7 @@ extension PhoneJourney {
         func count(_ key: String) throws -> Int { try XCTUnwrap(state[key] as? Int, "\(state)") }
         return CallState(opened: try count("opened"), closed: try count("closed"), pieces: try count("pieces"), loud: try count("loud"),
                          instructions: try XCTUnwrap(state["instructions"] as? String),
-                         pressed: try XCTUnwrap(state["pressed"] as? String),
-                         turnOpen: try XCTUnwrap(state["turnOpen"] as? Bool, "\(state)"))
+                         pressed: try XCTUnwrap(state["pressed"] as? String))
     }
 
     /// Reads the computer's side of the call once a second until it holds.
