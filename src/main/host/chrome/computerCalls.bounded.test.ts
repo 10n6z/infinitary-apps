@@ -202,8 +202,10 @@ describe("a call to a program on this computer, at Chrome's browser", () => {
   });
 
   it("leaves a call to another site whose address only names this computer as Chrome made it", () => {
-    const { paused } = calls();
-    expect(paused(`${OTHER}/?from=http://localhost:5173`, { Accept: "*/*" })).toEqual({
+    const { mark, paused } = calls();
+    const url = `${OTHER}/?from=http://localhost:5173`;
+    expect(mark(url)).toEqual({});
+    expect(paused(url, { Accept: "*/*" })).toEqual({
       method: "Fetch.continueRequest",
       headers: undefined,
     });
