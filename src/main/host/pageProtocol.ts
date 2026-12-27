@@ -33,7 +33,7 @@ import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
 import { focusedField } from "./pageField";
 import { pickerGuard } from "./pageGuard";
 import { answerScript, type Holding, holdPage, holdReady, newHolding } from "./pageHold";
-import { inputsBesideStill, stillFrame, takeStill, WATCH_QUALITY } from "./pageStill";
+import { inputsBesideStill, takeStill, WATCH_QUALITY } from "./pageStill";
 import { cropPng } from "./pngCrop";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 import { type ProtocolSend, wheelScroll } from "./wheelScroll";
@@ -302,8 +302,8 @@ export type ProtocolState = {
   frames: PageFrames;
   /** A sharp still being taken (`./pageStill.ts`), which a resize, an input and a crewmate's picture wait for. */
   still?: Promise<void>;
-  /** The page's size as the last still began. */
-  stillOf?: HostBrowserViewport;
+  /** Set while a still keeps the page's stream stopped: one asked for meanwhile starts at its end. */
+  streamHeld?: boolean;
   /** Called at the first picture of the stream asked for after a still. */
   shown?: () => void;
   /** The crewmate's pictures and the inputs not yet answered, which a still waits for. */
@@ -532,8 +532,6 @@ export function protocolMessage(
       return true;
     }
     const metadata = params.metadata as { deviceWidth?: number; deviceHeight?: number };
-    // A still draws the page larger for a moment, and the stream may catch it.
-    if (stillFrame(state, metadata)) return true;
     state.watcher?.({
       data: String(params.data ?? ""),
       width: Math.round(metadata?.deviceWidth ?? state.size.width),
@@ -770,9 +768,10 @@ export function layOut(send: ProtocolSend, state: ProtocolState): Promise<unknow
 /**
  * Ask for the page's picture stream. A stream asked for while a new
  * document commits may be lost with the old one, so a watched page asks
- * again once its document is in.
+ * again once its document is in. A still starts it at its own end.
  */
 export function screencast(send: ProtocolSend, state: ProtocolState): void {
+  if (state.streamHeld) return;
   void send("Page.startScreencast", {
     format: "jpeg",
     quality: WATCH_QUALITY,
