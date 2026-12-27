@@ -965,9 +965,11 @@ describe("running work for a home", () => {
   it("has each step of its start in its log before that step runs, up to dialing its home", async () => {
     const at = await joined();
     const steps = () =>
-      [...readFileSync(join(at.dataDir, "work.log"), "utf8").matchAll(/ \[start\] (.+) \(\d+ ms\)$/gm)].map(
-        ([, step]) => step,
-      );
+      [
+        ...readFileSync(join(at.dataDir, "work.log"), "utf8").matchAll(
+          / \[start\] (.+) \(\d+ ms\)$/gm,
+        ),
+      ].map(([, step]) => step);
     let atReporting: (string | undefined)[] = [];
     const started = startHelper({
       dataDir: at.dataDir,

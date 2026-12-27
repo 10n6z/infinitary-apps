@@ -169,6 +169,35 @@ export function stillRunning(pids: readonly number[]): number[] {
 }
 
 /**
+ * Where a program that stopped answering is held, which nothing it logs can
+ * say once its main thread is stuck: what each of its threads waits on, and
+ * their stacks in a small dump at `file`, which a debugger names with
+ * Electron's own symbols (docs/windows.md, "A program that stopped
+ * answering"). `error` when Windows would not write the dump.
+ */
+export function keepStacks(
+  pid: number,
+  file: string,
+): { readonly threads: string; readonly processorSeconds: number; readonly error: string | null } {
+  return ps(
+    `
+    Add-Type -Name Dump -Namespace InfStacks -MemberDefinition '[DllImport("dbghelp.dll", SetLastError = true)] public static extern bool MiniDumpWriteDump(IntPtr process, uint pid, Microsoft.Win32.SafeHandles.SafeFileHandle file, uint type, IntPtr exception, IntPtr user, IntPtr callback);'
+    $program = Get-Process -Id ([int]$env:STACKS_PID)
+    $stream = [IO.File]::Create($env:STACKS_FILE)
+    # Thread times, unloaded modules, per-thread data and the memory the stacks point at.
+    $written = [InfStacks.Dump]::MiniDumpWriteDump($program.Handle, [uint32]$program.Id, $stream.SafeFileHandle, 0x1160, [IntPtr]::Zero, [IntPtr]::Zero, [IntPtr]::Zero)
+    $failed = if ($written) { $null } else { 'Windows error {0:x8}' -f [Runtime.InteropServices.Marshal]::GetLastWin32Error() }
+    $stream.Dispose()
+    [pscustomobject]@{
+      threads = @($program.Threads | ForEach-Object { '{0} {1} {2} {3}' -f $_.Id, $_.ThreadState, $(if ($_.ThreadState -eq 'Wait') { $_.WaitReason }), $_.TotalProcessorTime.TotalSeconds }) -join '; '
+      processorSeconds = [double]$program.TotalProcessorTime.TotalSeconds
+      error = $failed
+    }`,
+    { STACKS_PID: String(pid), STACKS_FILE: file },
+  );
+}
+
+/**
  * Presses a button of a system dialog the process shows, by its words,
  * through Windows' accessibility tree, as a person's click would; false
  * while no such button shows. The element carrying the words may be the

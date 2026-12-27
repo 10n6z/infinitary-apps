@@ -34,6 +34,10 @@ A local update, rejoin, restart, removal or home move already under way finishes
   On another Mac, the whole app is what the one command gets from the home and keeps in the data folder's `app/` (`docs/devices.md`, "Joining by a command").
 - **Terminal shows only what it says to its person.**
   The notes its parts leave on the console go to the folder's `work.log`; an error stays on stderr.
+- **A start that goes no further names its step.**
+  From taking the folder's lock to starting the crew job, a run's start is one stretch on the main thread, and a system call that never answers there stops every timer and guard that could say so.
+  So each step writes its name to `work.log` before it runs, as `[start] <step>` with the time since the lock, up to `dialing the home` (`startSteps`, `src/core/helper/startSteps.ts`): in the log of a run that is still going but silent, the last line is the step that holds it.
+  An error that ends a run goes to `work.log` as well as stderr, since Task Scheduler keeps nothing a run writes.
 
 ## Where it keeps its data
 
