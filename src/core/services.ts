@@ -1127,8 +1127,7 @@ async function buildServices(
     preferences,
     tasks,
     ticker,
-    listingsUrl: standIns.listingsUrl,
-    made: shareHost,
+    sharing: { listUrl: standIns.listingsUrl, made: shareHost },
     addedChanged: () => emit("inf:settings:added:changed", {}),
   });
   startTimings.mark("crew-plugins");

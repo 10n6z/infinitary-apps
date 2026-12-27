@@ -43,8 +43,7 @@ export async function startHomePlugins({
   preferences,
   tasks,
   ticker,
-  listingsUrl,
-  made,
+  sharing,
   addedChanged,
 }: {
   pluginRecords: PluginRecords;
@@ -70,10 +69,12 @@ export async function startHomePlugins({
   preferences: Pick<ShellPreferencesService, "get" | "clearPanel">;
   tasks: PanelRemovalParts["tasks"];
   ticker: Pick<Ticker, "register" | "now">;
-  /** The stand-in public list an unpackaged run names (`StandIns.listingsUrl`). */
-  listingsUrl?: string;
-  /** What the captain made, and their github.com sign-in. */
-  made: Pick<ShareHost, "items" | "login">;
+  sharing: {
+    /** The stand-in public list an unpackaged run names (`StandIns.listingsUrl`). */
+    listUrl: string | undefined;
+    /** What the captain made, and their github.com sign-in. */
+    made: Pick<ShareHost, "items" | "login">;
+  };
   /** Tells every window its rows of added items read differently now. */
   addedChanged: () => void;
 }) {
@@ -99,7 +100,7 @@ export async function startHomePlugins({
   });
   const listings = new ListingIndex({
     file: paths.listingsFile,
-    ...(listingsUrl ? { url: listingsUrl } : {}),
+    ...(sharing.listUrl ? { url: sharing.listUrl } : {}),
     now: ticker.now,
     read: (listed) => added.read(listed),
   });
@@ -232,7 +233,7 @@ export async function startHomePlugins({
       listings,
       installer: pluginInstaller,
       records: pluginRecords,
-      made,
+      made: sharing.made,
       ...(pluginRecords.policy ? { policy: pluginRecords.policy } : {}),
     }),
     pluginInstaller,
