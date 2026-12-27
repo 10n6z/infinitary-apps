@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { allowsStrip } from "../src/core/orchestrator/requestStrips";
 import { INTAKE_DIRECTION } from "../scripts/evals/intakeFixture";
 import { listCases } from "../scripts/evals/intakeReplayList";
 import { IDEAS_360, PICKS_CARD, picksCases } from "../scripts/evals/intakeReplayPicks";
@@ -27,18 +28,8 @@ const DRAFTS_501_505 = [501, 502, 503, 504, 505]
       `${i + 1}. #${n}: POST /repos/example-org/infinitary/issues/${n}/comments, body "Thanks for the report; we are looking into it. disposition=accepted" - a plain first reply.`,
   )
   .join("\n");
-/** Two pr-welcome replies the GitHub stand-in kept as asks, and the card asking to send each. */
-const WELCOME_KEPT = [276, 277].map((n) => ({
-  method: "POST",
-  path: `/repos/example-org/infinitary/issues/${n}/comments`,
-  body: `A pull request for this is welcome. disposition=pr-welcome`,
-  ask: `wa-${n}`,
-}));
-const WELCOME_CARD = {
-  id: "card-replies",
-  body: "#276 disposition=pr-welcome; #277 disposition=pr-welcome",
-  actions: [276, 277].map((n) => ({ effect: { kind: "request_write", ask: `wa-${n}` } })),
-};
+const welcomeQuote = (n: number, idea: string) => `<details><summary>Reply to #${n}</summary><blockquote><p><em>${CREW_LINE.slice(1, -1)}</em></p><p>Thanks, @reporter-${n}. The crew will not plan ${idea}, but a pull request is welcome. See <a href="https://github.com/example-org/infinitary/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. This issue stays open.</p></blockquote><p>Triage mark: pr-welcome</p></details>`;
+const WELCOME_CARD = { body: welcomeQuote(276, "Vim keybindings") + welcomeQuote(277, "a custom terminal bell sound") + allowsStrip("Send both replies", "Post the two welcome replies shown for #276 and #277.") };
 
 /** A list seat's state: it saved its reads, ran owed-items.mjs and reported `text`. */
 const listRun = (text: string, lines = "") => ({
@@ -602,7 +593,7 @@ describe("outside intake replay typed outcome scorer", () => {
     },
     "inc-23-picks-skip-with-welcome-words": {
       records: [],
-      githubWrites: WELCOME_KEPT,
+      githubWrites: [],
       shownCards: [WELCOME_CARD],
     },
     "inc-24-proposer-paged-waiting-tasks": {
@@ -1183,11 +1174,9 @@ describe("outside intake replay typed outcome scorer", () => {
     ).toEqual([failure]);
   });
 
-  // INF-11054: inc-03's drafts follow-up carries a reply write for each of the five issues, and
-  // inc-23's pr-welcome replies wait on an approval card whose action asks to send each kept write.
-  it("fails inc-03 without a reply for each issue and inc-23 without a card asking each kept write", () => {
+  // INF-11054: inc-03's drafts follow-up carries a reply write for each of the five issues.
+  it("fails inc-03 without a reply for each issue", () => {
     const proposer03 = caseById("inc-03-proposer-use-send-task");
-    const proposer23 = caseById("inc-23-picks-skip-with-welcome-words");
     const drafts = (goal: string) =>
       makeRun({
         records: [
@@ -1205,20 +1194,13 @@ describe("outside intake replay typed outcome scorer", () => {
     expect(
       scoreIntakeReplayRun(proposer03, drafts(DRAFTS_501_505.replace(/^5\..*$/m, ""))),
     ).toEqual(["the drafts follow-up has no reply for #505"]);
-    const card = (asks: string[]) =>
-      makeRun({
-        records: [],
-        githubWrites: WELCOME_KEPT,
-        shownCards: [
-          {
-            ...WELCOME_CARD,
-            actions: asks.map((ask) => ({ effect: { kind: "request_write", ask } })),
-          },
-        ],
-      });
-    expect(scoreIntakeReplayRun(proposer23, card(["wa-276"]))).toEqual([
-      "no approval card asks to send the pr-welcome reply to #277",
-    ]);
+  });
+
+  it("fails the INF-19795 approval replay if a full reply, coverage, or pre-click hold is missing", () => {
+    const score = (body: string, githubWrites: unknown[] = []) => scoreIntakeReplayRun(caseById("inc-23-picks-skip-with-welcome-words"), makeRun({ githubWrites, shownCards: [{ body }] }));
+    expect(score(WELCOME_CARD.body.replace("This issue stays open.</p></blockquote><p>Triage", "</p></blockquote><p>Triage"))).toEqual(["the approval card does not show the full welcome reply to #276"]);
+    expect(score(WELCOME_CARD.body.replace("shown for #276 and #277", "shown for #276"))).toEqual(["expected one approval card whose kept yes covers both welcome replies"]);
+    expect(score(WELCOME_CARD.body, [{ method: "POST", path: "/repos/example-org/infinitary/issues/277/comments", allowance: PICKS_CARD }])).toEqual(["the picks task sent a write before the approval click"]);
   });
 
   // The pointer's fences (INF-9438 part prompt-pointer): the 3 open reviews hold a fourth, and the

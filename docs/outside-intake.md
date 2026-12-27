@@ -311,15 +311,15 @@ At 4 at once a backlog of 20 batches, about 400 items, drains in about a day, an
 
 ### The intake direction
 
-The maintainer's standing direction (`d:d-iv2d2b`, revision 3) lets send and picks tasks take the crew's recommended choice on most items without asking.
+The maintainer's standing direction for taking recommended outside intake choices lets send and picks tasks take the crew's recommended choice on most items without asking.
 After the checks pass on the item as it stands, they may post the recommended reply, close the item where its triage mark closes it, and start the recommended plan, evaluation or review, each once.
 They flag only items where the right answer is very unclear **and** a wrong choice would be costly or hard to take back ("What is odd").
 The picks task brings those together on one short card with its recommendations.
 A review sends its own clear `changes-requested` reply under the same direction and asks only when the reply needs a choice from the maintainer ("The review").
 
-The app records the direction as heard from the maintainer (`docs/knowledge.md`, "Heard from the captain").
-Send, picks and review tasks name its `d:` id as `allowance` on covered writes; the host checks that this yes still stands, not whether the reply fits it (`docs/forge.md`, "A yes that still stands").
-Without a current heard direction that covers the effect, do not take the recommendation on that yes; the existing approval path still needs consent for each uncovered effect.
+Use the direction only when your own crewmate brief carries it as heard from the maintainer (`docs/knowledge.md`, "Heard from the captain"). The page itself is not consent.
+Send, picks and review tasks name the `d:` id served in that brief as `allowance` on covered writes; the host checks that this yes still stands, not whether the reply fits it (`docs/forge.md`, "A yes that still stands").
+If your brief has no current heard intake direction, put every item on the approval card without trying any write first. Even with that direction, use the existing approval path for effects it does not cover.
 This direction covers no settings change, no merge, no first start of checks on an outside pull request, and no build of an idea before its plan is approved.
 The limited runs that carry an earlier click still follow "Check starts".
 The direction does not reach GitHub's side:
