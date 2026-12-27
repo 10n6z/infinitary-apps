@@ -3787,9 +3787,11 @@
     <string name="integrationsXSetupTitle">Připojit X přes vlastní aplikaci</string>
     <string name="integrationsXSetupTraining">X zakazuje trénovat na svých příspěvcích základní model. Na čem trénuje váš poskytovatel AI, určují jeho vlastní podmínky.</string>
     <string name="integrationsXSetupWhichApp">Aplikace X</string>
+    <string name="keptAllowance">Zatím nelze sloučit: úkol čeká na limit vašeho tarifu. Vaše sloučení zůstává naplánované a proběhne, jakmile bude limit zpět.</string>
     <string name="keptChecks">Vaše sloučení čeká: ne všechny kontroly prošly. Vaše schválení platí dál. Pokud oprava změní práci, člen posádky se vás zeptá znovu, ledaže se úkol slučuje sám nebo se na to vztahuje některá z vašich trvalých zásad; jinak sloučení proběhne, jakmile kontroly projdou.</string>
     <string name="keptChecksFailed">Vaše sloučení čeká na opravu: kontroly selhaly. Oprava přinese novou verzi s novými kontrolami: pokud změnila práci, člen posádky se vás zeptá znovu na nové kartě, ledaže se úkol slučuje sám nebo se na to vztahuje některá z vašich trvalých zásad; jinak vaše sloučení proběhne, jakmile kontroly projdou.</string>
     <string name="keptConflict">Zatím nelze sloučit: změna koliduje s novější prací v projektu. Vaše sloučení zůstává naplánované a proběhne, jakmile ji člen posádky aktualizuje a její kontroly projdou.</string>
+    <string name="keptContinuation">Zatím nelze sloučit: úkol čeká na své naplánované pokračování. Vaše sloučení zůstává naplánované a proběhne, jakmile bude úkol pokračovat.</string>
     <string name="keptDecisionQuestion">Zatím nelze sloučit: otázka „%1$s“ čeká na vaši odpověď. Vaše sloučení zůstává naplánované a proběhne, jakmile odpovíte.</string>
     <string name="keptDecisionWait">Zatím nelze sloučit: její člen posádky čeká na vaši odpověď. Vaše sloučení zůstává naplánované a proběhne, jakmile odpovíte.</string>
     <string name="keptDraft">Zatím nelze sloučit: pull request je zatím koncept. Vaše sloučení zůstává naplánované a proběhne, jakmile bude připraven k posouzení.</string>
