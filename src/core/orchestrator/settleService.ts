@@ -14,6 +14,7 @@ import type { ForgePull } from "../forge";
 import { appMergedAt, currentChange } from "../storage/changeProjection";
 import type { DirectionApproval, TaskDelivery, TaskRecord } from "../storage/taskRecords";
 import { failedStartOf } from "../tasks/roomRetry";
+import { SETTLE_FOLD } from "../tasks/taskFeed";
 import type { SettleRefusal } from "../tasks/taskGraph";
 import { taskHolds } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
@@ -378,7 +379,7 @@ export class SettleService {
           continued: true,
           stillOpen,
         };
-        this.finishContinued(taskId, undefined, continued, actor);
+        this.finishContinued(taskId, undefined, continued, actor, signerAsked);
         return continued;
       }
       await this.closing.closeTask(taskId, {
@@ -409,8 +410,9 @@ export class SettleService {
         text: `Cannot merge: ${message}`,
         ...(caught instanceof MergeNotSigned ? reasonOf(caught.said) : { problem: message }),
       };
-      // Said here for a merge no click reports, whose line would go on asking for a passphrase.
-      if (signerAsked) this.reports.settleLine(taskId, settleFeedSaid("land", refused));
+      // Nothing reports the first mate's own merge, whose line would go on asking for a passphrase.
+      if (signerAsked && actor === "firstmate")
+        this.reports.settleLine(taskId, settleFeedSaid("land", refused));
       return refused;
     }
   }
@@ -1038,13 +1040,17 @@ export class SettleService {
    * A merge that leaves its task open: its approval spent, its required
    * actions and after-merge steps started, and its line on the task.
    * `actor` is who settled it, when this settle knows (`activateAfterMergeSteps`).
+   * `replacesSettleLine` puts its line in the settle line's place in Activity
+   * (`SETTLE_FOLD`), for a merge that asked the person to answer a signer.
    */
   finishContinued(
     taskId: string,
     review: MergeReview | undefined,
     result: SettleOutcome,
     actor?: MergeActor,
+    replacesSettleLine = false,
   ): void {
+    const note = mergedNote(result);
     // A story note held for the merge shows once the settle ends: the
     // card stack draws its merged line from the change's receipt (INF-2678).
     this.host.tasks.atomic(
@@ -1077,7 +1083,7 @@ export class SettleService {
         this.host.tasks.note(
           taskId,
           !result.lineSaid && result.textSaid ? result.textSaid : result.text,
-          mergedNote(result),
+          replacesSettleLine ? { ...note, data: { ...note.data, feedOnce: SETTLE_FOLD } } : note,
         );
       },
       () => {},

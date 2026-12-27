@@ -270,6 +270,36 @@ describe("what happens while the signer is asked", () => {
     expect(readFileSync(join(dir, "chart.md"), "utf8")).toBe("mine\n");
   });
 
+  it("merges into main, not into a branch the person switched the folder to", async () => {
+    const { dir, from, head, land, timesAsked } = await project({
+      whileSigning: "git -C $DIR checkout --quiet -b ideas",
+    });
+
+    await land();
+    expect(await parentsOf(dir, "main")).toEqual([from, head]);
+    expect(await isSigned(dir, "main")).toBe(true);
+    expect(await git(dir, ["rev-parse", "ideas"])).toBe(from);
+    expect(await git(dir, ["symbolic-ref", "--short", "HEAD"])).toBe("ideas");
+    expect(await git(dir, ["status", "--porcelain"])).toBe('?? "my draft.md"');
+    expect(timesAsked()).toBe(1);
+  });
+
+  it.each(["signs", "has no key"] as const)(
+    "merges nothing once the person switched the folder, by a git before 2.38 whose signer %s",
+    async (signer) => {
+      const { dir, from, land } = await project({
+        place: "in the folder, by a git before 2.38",
+        signer,
+        whileSigning: "git -C $DIR checkout --quiet -b ideas",
+      });
+      const before = await folderOf(dir);
+
+      await expect(land()).rejects.toThrow();
+      expect(await folderOf(dir)).toEqual({ ...before, head: "refs/heads/ideas" });
+      expect(await git(dir, ["rev-parse", "ideas"])).toBe(from);
+    },
+  );
+
   it("does not move the branch once the person has it checked out", async () => {
     const { dir, from, land } = await project({
       place: "beside the folder",

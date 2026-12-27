@@ -27,7 +27,7 @@ export class LocalMergeConflict extends Error {
   }
 }
 
-/** The branch moved, by a program outside the app, while its merge ran. */
+/** The branch moved, or its folder left it, by a program outside the app, while its merge ran. */
 class BranchMoved extends Error {}
 
 /** The folder check refused while another program held the index, whose half-written files it may have read. */
@@ -207,12 +207,13 @@ export async function landInFolder(
     if ((await git(repoDir, ["rev-parse", "HEAD"])) !== target)
       // i18n-exempt: retried, then worded for the first mate by `landInTurn`.
       throw new BranchMoved(`${into} moved before the merge.`);
+    await requireFolderOn(repoDir, into);
   } catch (caught) {
     await undo.done();
     throw caught;
   }
   try {
-    if (signs && !signed) await mergeThenSign(input);
+    if (signs && !signed) await mergeThenSign(input, undo);
     else {
       const onto = forward ? head : signed;
       await git(
@@ -227,6 +228,18 @@ export async function landInFolder(
   const sha = forward ? head : await git(repoDir, ["rev-parse", "HEAD"]);
   await undo.done();
   return { mode: forward ? "fast-forward" : "merge", landed: { sha, from: target } };
+}
+
+/**
+ * A new branch starts at the commit its folder stands at, so the commit alone
+ * cannot tell that the person switched to one while their signing program
+ * asked. Run again, the land goes beside the folder with the commit already signed.
+ */
+async function requireFolderOn(repoDir: string, into: string): Promise<void> {
+  const on = await git(repoDir, ["symbolic-ref", "--quiet", "HEAD"]).catch(() => "");
+  if (on !== `refs/heads/${into}`)
+    // i18n-exempt: retried, then worded for the first mate by `landInTurn`.
+    throw new BranchMoved(`${repoDir} left ${into} before the merge.`);
 }
 
 /** `requireFolderTakesMerge`, telling a folder another program is writing from one that holds work. */
@@ -250,12 +263,14 @@ async function requireIdleFolderTakesMerge(
  * the folder: merged there without a commit, signed, and the branch moved
  * last. The caller's undo takes the folder back from any failure.
  */
-async function mergeThenSign(input: MergeInput): Promise<void> {
+async function mergeThenSign(input: MergeInput, undo: MergeUndo): Promise<void> {
   const { repoDir, branch, into, target, head, message, signer, check } = input;
   await git(repoDir, ["merge", "--no-ff", "--no-commit", head], { env: GIT_SAYS_ENGLISH });
   const tree = await git(repoDir, ["write-tree"], { env: GIT_SAYS_ENGLISH });
+  undo.wrote(tree);
   const commit = await signer.commitTree(tree, [target, head], message);
   check();
+  await requireFolderOn(repoDir, into);
   await git(
     repoDir,
     ["update-ref", "-m", mergeReason(branch), `refs/heads/${into}`, commit, target],

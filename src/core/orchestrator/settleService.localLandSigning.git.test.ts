@@ -86,16 +86,15 @@ async function finishedTask(signer: (asked: string) => string) {
   git(dir, "config", "gpg.ssh.program", program);
   git(dir, "config", "commit.gpgsign", "true");
   const feed = () => recentFeed(h.tasks, new ActivityStore(h.db), 200);
+  const lines = () => feed().filter((line) => line.taskKey === h.tasks.get(taskId)?.key);
   return {
     h,
     dir,
     taskId,
     asked,
     main: git(dir, "rev-parse", "main"),
-    newest: () =>
-      feed()
-        .filter((line) => line.taskKey === h.tasks.get(taskId)?.key)
-        .at(-1),
+    lines,
+    newest: () => lines().at(-1),
     record: () => h.tasks.timeline(taskId).map((event) => event.text),
   };
 }
@@ -115,6 +114,7 @@ it.each(WAYS)("says why a merge git could not sign stopped, after %s", async (wa
   expect(await land(task, way)).toMatchObject({ ok: false });
   expect(task.newest()?.text).toBe(NOT_SIGNED);
   expect(task.record()).toContain(WAITING);
+  expect(task.record().filter((text) => text === NOT_SIGNED)).toHaveLength(1);
   expect(task.record().join("\n")).toContain("Load key: the agent refused");
   expect(git(task.dir, "rev-parse", "main")).toBe(task.main);
 });
@@ -150,4 +150,17 @@ it("leaves no line about signing once the signed merge is in", async () => {
   expect(await land(task, "the captain's click")).toMatchObject({ ok: true });
   expect(task.newest()?.text).toContain("Merged");
   expect(git(task.dir, "log", "-1", "--format=%P", "main").split(" ")).toHaveLength(2);
+});
+
+it("leaves no line about signing once the signed merge is in and its task goes on", async () => {
+  const task = await finishedTask(() => 'exec ssh-keygen "$@"');
+  const { settle } = task.h.supervisor.settling;
+
+  expect(
+    await settle.reportCardSettle(task.taskId, "land", undefined, undefined, "continue"),
+  ).toMatchObject({ ok: true, continued: true });
+  expect(task.record()).toContain(WAITING);
+  const lines = task.lines().map((line) => line.text);
+  expect(lines).not.toContain(WAITING);
+  expect(lines.at(-1)).toContain("Merged");
 });
