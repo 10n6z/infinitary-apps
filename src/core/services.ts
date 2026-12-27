@@ -557,15 +557,10 @@ async function buildServices(
     ...(starter ? { homeBuild: starterBuild(starter) } : {}),
   });
   startTimings.mark("devices");
-  const paired = startPairedBrowsers({
-    paths,
-    app: host.app,
-    standIns,
-    policy,
-    localYes: yesAtHome.localYes,
-    computer: homeDevices.computer,
-    emit,
-  });
+  const paired = startPairedBrowsers(
+    { paths, app: host.app, standIns, policy, emit },
+    { localYes: yesAtHome.localYes, computer: homeDevices.computer },
+  );
   const {
     work: workDevices,
     loadLine,

@@ -11,20 +11,22 @@ import { tailscaleAppCommand } from "./tailscaleApp";
  * The browsers the captain pairs (docs/browser-door.md): a window that is a
  * view as any other, kept apart from the devices, whose list it never joins.
  */
-export function startPairedBrowsers(input: {
-  paths: { userData: string };
-  app: { packaged: boolean };
-  standIns: StandIns;
-  policy: Pick<ManagedPolicyOwner, "current" | "subscribe" | "remoteAccessSignal">;
-  localYes: { holds(id: string): boolean };
-  computer: string | null;
-  emit: CoreEventSink;
-}) {
+export function startPairedBrowsers(
+  input: {
+    paths: { userData: string };
+    app: { packaged: boolean };
+    standIns: StandIns;
+    policy: Pick<ManagedPolicyOwner, "current" | "subscribe" | "remoteAccessSignal">;
+    emit: CoreEventSink;
+  },
+  /** Who may be notified, and how the paired phones' record names this computer. */
+  notify: { localYes: { holds(id: string): boolean }; computer: string | null },
+) {
   const { standIns, policy, emit } = input;
   const windowsAllowed = () => remoteAllowed(policy.current().effective, "computer-windows");
   const pairedBrowsers = new HomeBrowserDoor({
     dir: join(input.paths.userData, "browsers"),
-    computer: input.computer,
+    computer: notify.computer,
     tailscaleCommand: tailscaleAppCommand(input.app.packaged, process.env),
     ...(standIns.browserDoorPort !== undefined ? { port: standIns.browserDoorPort } : {}),
     ...(standIns.browserPushService ? { pushService: standIns.browserPushService } : {}),
@@ -35,7 +37,7 @@ export function startPairedBrowsers(input: {
   const browserPushes = new BrowserPushes({
     records: pairedBrowsers.pushes,
     // A browser that lost the yes at this computer reads no card on its page, so none is sent to it.
-    allowed: (browserId) => windowsAllowed() && input.localYes.holds(browserId),
+    allowed: (browserId) => windowsAllowed() && notify.localYes.holds(browserId),
     signal: () => policy.remoteAccessSignal(["computer-windows"]),
     ...(standIns.browserPushService ? { standIn: standIns.browserPushService } : {}),
     onProblem: (text) => console.warn(`[browser push] ${text}`),
