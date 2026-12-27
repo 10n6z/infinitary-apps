@@ -193,6 +193,8 @@ function standInHost(ways: MergeWays) {
     duringClose: undefined as (() => void) | undefined,
     /** The host does not answer a pull request's reading, as when GitHub answers 502. */
     pullUnreadable: false,
+    /** Every pull request's reading waits for this, so the pass asking keeps the record it read. */
+    pullWaits: undefined as Promise<void> | undefined,
     /** The connection drops as the next pull request opens: its answer is lost, and so is every read after. */
     loseNextOpen: false,
     offline: false,
@@ -346,6 +348,7 @@ function standInHost(ways: MergeWays) {
       host.rewrites.push({ number: pull.number, ...(title ? { title } : {}) });
     },
     pull: async (number: number): Promise<ForgePull> => {
+      if (host.pullWaits) await host.pullWaits;
       if (host.pullUnreadable) throw new ForgeError("transient", "GitHub answered 502.");
       const pull = synced(host.pulls.get(number) as StandInPull);
       return {

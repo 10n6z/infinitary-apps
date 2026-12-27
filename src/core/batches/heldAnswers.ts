@@ -1,11 +1,12 @@
 /**
  * Held-batch answers and stop-rule refusals (`docs/forge.md`, "A held batch"):
- * declaring or withdrawing a fix, marking a repair, declaring a rerun passed,
+ * declaring or withdrawing a fix, filing a repair, declaring a rerun passed,
  * answering a hold with Try again or send-back, and recording stop-rule
  * refusals when a held batch cannot carry an approved fix or held member.
  */
 import {
   type BatchAnswer,
+  type BatchAsks,
   type BatchChange,
   type BatchMember,
   type BatchRecord,
@@ -17,6 +18,7 @@ import {
 import type { Said } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import type { Forge } from "../forge";
+import { repairFiled, repairSettled } from "./asks";
 import type { BatchesOptions } from "./batches";
 import type { Combined, pushBatch } from "./combine";
 import {
@@ -54,6 +56,7 @@ export interface HeldAnswersOwner {
   repo: (repoId: string) => RepoView | undefined;
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
+  recordAsks: (repoId: string, asks: BatchAsks) => void;
   /**
    * A crewmate's write and turn at the record (`BatchTurns`, kind `crew`): asked inside a
    * crewmate's request, each rejects unrun, with words saying nothing was recorded, once it
@@ -95,20 +98,21 @@ export interface HeldAnswersOwner {
 /**
  * A repair recorded while a held member's approval-ended refusal stands hears that refusal once,
  * as the repair recorded before it did when the refusal was recorded (`reconcileCurrentApprovals`).
- * The member's own crewmate already heard it, so only the new repair is told.
+ * The member's own crewmate already heard it, so only the new repair is told. `until` is when the
+ * repair was filed: it heard each refusal recorded since then as that one was recorded.
  */
 function tellLaterRepair(
   owner: HeldAnswersOwner,
   repoId: string,
-  before: BatchRecord,
-  after: BatchRecord,
+  record: BatchRecord,
+  until = Number.POSITIVE_INFINITY,
 ): void {
-  const open = after.open;
+  const open = record.open;
   const repair = open?.repair;
   const repo = owner.repo(repoId);
-  if (!repo || !open?.hold || !repair || repair === before.open?.repair) return;
-  for (const member of approvalRefused(after)) {
-    if (!member.refusal || member.taskId === repair) continue;
+  if (!repo || !open?.hold || !repair) return;
+  for (const member of approvalRefused(record)) {
+    if (!member.refusal || member.refusal.at > until || member.taskId === repair) continue;
     owner.repairRefused?.({
       repo,
       open,
@@ -142,7 +146,8 @@ export async function declareFixAnswer(
     told = { before: record, after };
     return after;
   });
-  if (wrote && told) tellLaterRepair(owner, repoId, told.before, told.after);
+  if (wrote && told && told.before.open?.repair !== taskId)
+    tellLaterRepair(owner, repoId, told.after);
   if (!refused) void owner.pass(repoId);
   return refused;
 }
@@ -218,24 +223,40 @@ export async function withdrawFixAnswer(
   return refused;
 }
 
-export async function markRepairAnswer(
+/**
+ * File `taskId` as the held batch's repair, saved before this answers and beside the record
+ * (`BatchAsks.repair`): a turn at the record can run for minutes, and a filing that waited for
+ * one in memory went with the app when it closed. Refused in words when no batch is held.
+ */
+export function fileRepair(
   owner: HeldAnswersOwner,
   repoId: string,
   taskId: string,
-): Promise<string | undefined> {
-  let refused: string | undefined;
-  let told: { before: BatchRecord; after: BatchRecord } | undefined;
-  const wrote = await owner.write(repoId, taskId, (record) => {
-    if (!record.open?.hold) {
-      refused = BATCH_WORDS.noRepairHeld;
-      return record;
-    }
-    const after = repaired(record, taskId);
-    told = { before: record, after };
-    return after;
-  });
-  if (wrote && told) tellLaterRepair(owner, repoId, told.before, told.after);
-  return refused;
+): string | undefined {
+  const { open } = owner.record(repoId);
+  if (!open?.hold) return BATCH_WORDS.noRepairHeld;
+  if (open.repair !== taskId)
+    owner.recordAsks(
+      repoId,
+      repairFiled(owner.repo(repoId)?.batchAsks, { taskId, branch: open.branch, at: owner.now() }),
+    );
+  return undefined;
+}
+
+/**
+ * Put a filed repair in the record, first thing in every turn at it, so whatever the turn does
+ * next, such as another task's declaration, comes after the filing. One whose batch ended goes.
+ */
+export function settleRepair(owner: HeldAnswersOwner, repoId: string): void {
+  const filed = owner.repo(repoId)?.batchAsks?.repair;
+  if (!filed) return;
+  const record = owner.record(repoId);
+  const stands = record.open?.branch === filed.branch;
+  // Before the filing goes: an app that closes between the two settles it again.
+  if (stands) owner.save(repoId, record);
+  const asks = owner.repo(repoId)?.batchAsks;
+  if (asks) owner.recordAsks(repoId, repairSettled(asks));
+  if (stands) tellLaterRepair(owner, repoId, record, filed.at);
 }
 
 export async function declarePassedAnswer(

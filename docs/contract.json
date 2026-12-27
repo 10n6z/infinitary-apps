@@ -7447,6 +7447,25 @@
                     "at",
                     "reason"
                   ]
+                },
+                "repair": {
+                  "type": "object",
+                  "properties": {
+                    "taskId": {
+                      "type": "string"
+                    },
+                    "branch": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "taskId",
+                    "branch",
+                    "at"
+                  ]
                 }
               },
               "required": [
@@ -10959,6 +10978,25 @@
                     "required": [
                       "at",
                       "reason"
+                    ]
+                  },
+                  "repair": {
+                    "type": "object",
+                    "properties": {
+                      "taskId": {
+                        "type": "string"
+                      },
+                      "branch": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "taskId",
+                      "branch",
+                      "at"
                     ]
                   }
                 },
@@ -14853,6 +14891,25 @@
                   "at",
                   "reason"
                 ]
+              },
+              "repair": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "branch",
+                  "at"
+                ]
               }
             },
             "required": [
@@ -18233,6 +18290,25 @@
                 "required": [
                   "at",
                   "reason"
+                ]
+              },
+              "repair": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "branch",
+                  "at"
                 ]
               }
             },
@@ -34595,6 +34671,25 @@
                 "required": [
                   "at",
                   "reason"
+                ]
+              },
+              "repair": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "branch",
+                  "at"
                 ]
               }
             },
