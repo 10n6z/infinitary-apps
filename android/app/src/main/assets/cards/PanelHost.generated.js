@@ -20992,6 +20992,11 @@ ${FRAME_KEYBOARD_SCRIPT}
     bytes: number$1().nonnegative()
   });
   const KEPT_FILES_ORDER = "inf:computer:kept-files";
+  object({
+    tasks: array(keptFilesThereSchema),
+    removed: array(keptFilesThereSchema),
+    refused: string().max(4e3).optional()
+  });
   ({
     [KEPT_FILES_ORDER]: {
       request: tuple([
@@ -20999,11 +21004,7 @@ ${FRAME_KEYBOARD_SCRIPT}
           closedBy: number$1().nullable(),
           keptBy: number$1().optional()
         })
-      ]),
-      response: object({
-        tasks: array(keptFilesThereSchema),
-        removed: array(keptFilesThereSchema)
-      })
+      ])
     }
   });
   array(
@@ -21203,6 +21204,33 @@ ${FRAME_KEYBOARD_SCRIPT}
         exitCode: number$1().int().optional()
       })
     }
+  });
+  const setAsideMoveSchema = string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,127}$/);
+  const setAsideThereSchema = object({
+    move: setAsideMoveSchema,
+    /** When it went aside, on that computer's clock. */
+    at: number$1(),
+    /** What removing it frees at most; null while it is still being measured. */
+    bytes: number$1().int().nonnegative().nullable(),
+    /** It holds a first mate's own record, not only old work folders. */
+    record: boolean(),
+    /** Something may still read it or put it back, so it stays for now. */
+    needed: boolean()
+  });
+  const SET_ASIDE_ORDER = "inf:computer:set-aside";
+  ({
+    [SET_ASIDE_ORDER]: {
+      request: tuple([object({ remove: setAsideMoveSchema.optional() })]),
+      response: object({ folders: array(setAsideThereSchema) })
+    }
+  });
+  setAsideThereSchema.extend({
+    deviceId: string().min(1).max(128).optional(),
+    computer: string().min(1).max(256)
+  });
+  object({
+    deviceId: string().min(1).max(128).optional(),
+    move: setAsideMoveSchema
   });
   const RESOURCE_SAMPLE_MS = 250;
   const RESOURCE_MAX_SAMPLE_MS = 5e3;
