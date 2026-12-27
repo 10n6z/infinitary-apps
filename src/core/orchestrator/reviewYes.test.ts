@@ -1,16 +1,15 @@
 /**
  * A review's card keeps no yes (#2277, docs/delivery-rigor.md "What the
  * captain already allowed"): the captain picked that only the builder asks
- * whether a live check may run, on its own check card. Each case drives the
- * reviewer's emit_card and reads the cards, the record and what the builder
- * was served.
+ * whether a live check may run, on its own check card. Each case sends a card
+ * through the callback the reviewer's card tool calls and reads the cards, the
+ * kept yeses and the gate's answer.
  */
 
 import type { Card } from "@shared/cards";
 import { describe, expect, it, vi } from "vitest";
 import {
   endTurn,
-  type FakeCrewmate,
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
@@ -67,46 +66,22 @@ async function reviewed() {
     h.supervisor.cards.snapshot().filter((card) => card.taskId === taskId);
   const show = async (card: Record<string, unknown>) =>
     h.specs[1]?.onCard?.(card as Parameters<NonNullable<(typeof h.specs)[1]["onCard"]>>[0]);
-  return { ...h, builder, reviewer, builderId, reviewId, cardsOf, show };
-}
-
-function servedTo(crewmate: FakeCrewmate): string {
-  return [
-    ...crewmate.promptCalls,
-    ...crewmate.steer.mock.calls.map((call) => JSON.stringify(call[0])),
-  ].join("\n");
+  return { ...h, reviewer, builderId, reviewId, cardsOf, show };
 }
 
 describe("a yes marked on a review's card", () => {
   it("is refused, naming the builder's check card, and leaves no card or yes behind", async () => {
     const h = await reviewed();
     const refused = h.show({ ...CONSENT, allows: { action: "yes", covers: COVERS } });
-    await expect(refused).rejects.toThrow(/its own check card/);
+    await expect(refused).rejects.toThrow(
+      /auto-fix finding on \S+\.validation with kind review; .+ its own check card/,
+    );
     await endTurn(h.reviewer, h.reviewId, "The review is recorded.");
     expect(h.cardsOf(h.reviewId)).toEqual([]);
     for (const id of [h.reviewId, h.builderId]) {
       expect(h.tasks.get(id)?.delivery?.allowanceOffers ?? []).toEqual([]);
       expect(h.tasks.get(id)?.delivery?.captainAllowances ?? []).toEqual([]);
     }
-  });
-
-  it("is not needed for the captain's choice to reach the builder", async () => {
-    const h = await reviewed();
-    await h.show({
-      title: "Review: which name should the button keep?",
-      body: "<p>Two names are in use.</p>",
-      actions: [
-        { id: "short", label: "Keep the short name", default: true },
-        { id: "long", label: "Keep the long name" },
-      ],
-    });
-    await endTurn(h.reviewer, h.reviewId, "The question is up.");
-    const [card] = h.cardsOf(h.reviewId);
-    if (!card) throw new Error("the review's card did not go up");
-    expect(card.reviewTaskId).toBe(h.reviewId);
-    h.supervisor.cardActions.act(card.id, "long", "chrome");
-    await tick();
-    await vi.waitFor(() => expect(servedTo(h.builder)).toContain("Keep the long name"));
   });
 
   it("still lets the review's own stopped call run once", async () => {

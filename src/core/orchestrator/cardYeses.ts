@@ -162,7 +162,7 @@ export function reviewYesRefusal(
 ): void {
   if (!input.allows || input.allows.gate?.trim() || !record || !reviewBuilderOf(record)) return;
   // i18n-exempt: a refusal served to the reviewer, never shown to a person
-  const why = `a review's card keeps no yes: allows would keep it on this review alone, and the crewmate who built the reviewed work never sees it. For a live check, take the question off this card and record the missing check as an auto-fix finding with ${appTool("report")}.review; the builder plans it and asks the captain once on its own check card. For any other question, show the card without allows; the app sends the captain's choice to the builder.`;
+  const why = `a review's card keeps no yes: allows would keep it on this review alone, and the crewmate who built the reviewed work never sees it. For a live check, take the question off this card and record the missing check as an auto-fix finding on ${appTool("report")}.validation with kind review; the builder plans it and asks the captain once on its own check card. For any other question, show the card without allows; the app sends the captain's choice to the builder.`;
   throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
 }
 
