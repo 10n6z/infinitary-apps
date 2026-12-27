@@ -133,14 +133,9 @@ A Linux installation updates through the one update reader (`src/core/update/upd
   The new file is started from this process once this process has ended, not through the shell's relaunch helper, which would start it without the privileges its mount needs.
   An AppImage in a folder the person cannot write is refused in plain words.
 - **Arch, Omarchy and NixOS.**
-  Their packages update through their own package manager,
-  so the notice names the command:
-  for Arch and Omarchy,
-  fetch the channel's recipe,
-  check its checksum and `makepkg -si`;
-  for NixOS,
-  one that takes the recipe's address and checksum and suits the Nix profile holding the copy (`docs/linux-packages.md`,
-  "Updating a Nix copy").
+  Their packages update through their own package manager, so the notice names the command.
+  For Arch and Omarchy, it fetches the channel's recipe, checks its checksum and runs `makepkg -si`.
+  For NixOS, it takes the recipe's address and checksum, and suits the Nix profile that holds the copy (`docs/linux-packages.md`, "Updating a Nix copy").
   Each recipe writes its channel marker beside the app, so an alpha installation that takes a stable version stays on alpha.
   The recipes publish on the configured public release; nothing publishes to the Arch User Repository.
 - **When installing cannot finish.**
