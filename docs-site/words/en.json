@@ -22,5 +22,10 @@
   "keyboard.column.linux": "Linux and Windows",
   "keyboard.notTyping": "when not typing",
   "keyboard.separator": ", ",
-  "share.imageAlt": "“Your own AI studio” beside Infinitary's first mate, a glowing cube with two eyes"
+  "share.imageAlt": "“Your own AI studio” beside Infinitary's first mate, a glowing cube with two eyes",
+  "notInStable.line": "Not in a stable release yet: {changes}. See {link}.",
+  "notInStable.alpha": "{change} (in alpha from {version})",
+  "notInStable.unreleased": "{change} (in no release when this page was published)",
+  "notInStable.separator": "; ",
+  "notInStable.link": "Stable or alpha"
 }

@@ -1,0 +1,50 @@
+---
+// A page's title, and under it the line naming what the page describes that no
+// stable release holds yet (docs/docs-site.md, "The line on a change no stable
+// holds"), so someone on stable knows why their app lacks it.
+import Title from "@astrojs/starlight/components/PageTitle.astro";
+import { SOURCE_LANGUAGE } from "../../languages.ts";
+import { CHANNELS_PAGE, type NotInStable, notInStableLine } from "../../not-in-stable.ts";
+import pages from "../not-in-stable.json";
+
+const words = import.meta.glob<Record<string, string>>("../../words/*.json", { eager: true, import: "default" });
+const { id, locale, lang = SOURCE_LANGUAGE } = Astro.locals.starlightRoute;
+const prefix = locale ? `${locale}/` : "";
+const changes = (pages as NotInStable)[id.slice(prefix.length) || "index"];
+const line = changes && notInStableLine(words[`../../words/${lang}.json`] ?? {}, changes);
+---
+
+<Title />
+{
+  line && (
+    <p class="not-in-stable" data-pagefind-ignore>
+      {line.map(({ kind, text }) =>
+        kind === "title" ? (
+          <bdi lang={SOURCE_LANGUAGE}>{text}</bdi>
+        ) : kind === "version" ? (
+          <bdi dir="ltr" class="version">{text}</bdi>
+        ) : kind === "link" ? (
+          <a href={`/${prefix}${CHANNELS_PAGE}`}>{text}</a>
+        ) : (
+          text
+        ),
+      )}
+    </p>
+  )
+}
+
+<style>
+  .not-in-stable {
+    margin-top: 0.75rem;
+    color: var(--fg-2);
+    font-size: var(--sl-text-sm);
+    line-height: 1.6;
+    overflow-wrap: break-word;
+  }
+  .version {
+    white-space: nowrap;
+  }
+  .not-in-stable a {
+    color: var(--sl-color-text-accent);
+  }
+</style>

@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { pagesFolder, SOURCE_LANGUAGE, shippedLanguages, wordsOf } from "../docs-site/languages.ts";
+import { notInStableLine, type PendingChange } from "../docs-site/not-in-stable.ts";
 import {
   type KeyboardModules,
   keyboardPage,
@@ -9,6 +11,7 @@ import {
 import {
   type ListedRelease,
   ledgerEntries,
+  notInStable,
   releaseChanges,
   releasePage,
   releaseSlug,
@@ -244,5 +247,134 @@ describe("the What's new page", () => {
     );
     if (!quiet) throw new Error("no stable without changes");
     expect(releasePage(quiet, entries)).toBeNull();
+  });
+});
+
+/**
+ * INF-17074's approved plan, part docs-not-in-stable: a docs page says which
+ * change it describes that no stable release holds, naming the first alpha
+ * that does, and says nothing once a stable holds it (docs/docs-site.md, "The
+ * line on a change no stable holds").
+ */
+describe("the line on a change no stable holds", () => {
+  const ledger = ledgerEntries(ROOT);
+  const entry = (id: string) => {
+    const found = ledger.get(id);
+    if (!found) throw new Error(`the ledger has no ${id}`);
+    return found;
+  };
+  const release = (version: string, ...entryIds: string[]): ListedRelease => ({
+    version,
+    date: "2026-11-24",
+    entryIds,
+  });
+  const line = (tag: string, changes: PendingChange[]) =>
+    notInStableLine(wordsOf(tag), changes)
+      .map((part) => part.text)
+      .join("");
+
+  // The move's note as published: first in 0.8.16-alpha.130, then in stable 0.8.16.
+  const move = entry("from-firstmate-runbook");
+  const before = release("0.8.15");
+  const alphas = [
+    release("0.8.16-alpha.133", move.id),
+    release("0.8.16-alpha.130", move.id),
+    release("0.8.16-alpha.129"),
+  ];
+
+  it("follows a change from merged, to its first alpha, to the stable that ends the line", () => {
+    const shown = (stables: ListedRelease[], published: ListedRelease[]) => {
+      const pages = notInStable([move], stables, published);
+      expect(pages["from-firstmate"]).toEqual(pages.runbooks);
+      const changes = pages["from-firstmate"];
+      return changes ? line(SOURCE_LANGUAGE, changes) : null;
+    };
+    expect(shown([before], alphas.slice(2))).toBe(
+      `Not in a stable release yet: ${move.title} (in no release when this page was published). See Stable or alpha.`,
+    );
+    expect(shown([before], alphas)).toBe(
+      `Not in a stable release yet: ${move.title} (in alpha from 0.8.16-alpha.130). See Stable or alpha.`,
+    );
+    expect(shown([release("0.8.16", move.id), before], alphas)).toBeNull();
+  });
+
+  it("names the change, its alpha and that language's own heading in every language the site ships", () => {
+    const held = { title: move.title, alpha: "0.8.16-alpha.130" };
+    const merged = { title: entry("checked-section").title, alpha: null };
+    for (const tag of shippedLanguages()) {
+      const parts = notInStableLine(wordsOf(tag), [merged, held]);
+      const kinds = (kind: string) => parts.filter((part) => part.kind === kind);
+      expect(
+        kinds("title").map((part) => part.text),
+        tag,
+      ).toEqual([merged.title, held.title]);
+      expect(
+        kinds("version").map((part) => part.text),
+        tag,
+      ).toEqual([held.alpha]);
+      const page = readFileSync(join(pagesFolder(tag), "update-and-remove.md"), "utf8");
+      const heading =
+        tag === SOURCE_LANGUAGE
+          ? /^## (Stable or alpha)$/m.exec(page)?.[1]
+          : /^## (.+) \{#stable-or-alpha\}$/m.exec(page)?.[1];
+      expect(heading, tag).toBeTruthy();
+      expect(
+        kinds("link").map((part) => part.text),
+        tag,
+      ).toEqual([heading]);
+    }
+  });
+
+  // The rule for every history: a page names a feature or improvement exactly while no stable holds it, with the
+  // lowest alpha that does. Each of the 16 ways four releases can hold a note, for two notes on one page at once.
+  it("names a change exactly while no stable holds it, whichever releases hold it", () => {
+    const [ALPHA_99, ALPHA_100] = ["0.8.23-alpha.99", "0.8.23-alpha.100"];
+    const versions = ["0.8.22", "0.8.23", ALPHA_99, ALPHA_100];
+    const other = entry("checked-section");
+    const fix = entry("project-naming-instructions");
+    const removal = entry("retire-task-releases");
+    const expected = ([older, newer, first, second]: boolean[]) =>
+      older || newer ? "in stable" : first ? ALPHA_99 : second ? ALPHA_100 : null;
+    const ways = Array.from({ length: 16 }, (_, way) =>
+      versions.map((_, bit) => (way & (1 << bit)) !== 0),
+    );
+    let cases = 0;
+    for (const moveIn of ways)
+      for (const otherIn of ways) {
+        const releases = versions.map((version, index) =>
+          release(
+            version,
+            ...(moveIn[index] ? [move.id] : []),
+            ...(otherIn[index] ? [other.id] : []),
+          ),
+        );
+        const [older, newer, first, second] = releases as [
+          ListedRelease,
+          ListedRelease,
+          ListedRelease,
+          ListedRelease,
+        ];
+        const want = [
+          { title: move.title, alpha: expected(moveIn) },
+          { title: other.title, alpha: expected(otherIn) },
+        ].filter((change) => change.alpha !== "in stable");
+        for (const published of [
+          [first, second],
+          [second, first],
+        ]) {
+          const pages = notInStable([move, fix, other, removal], [newer, older], published);
+          const shown = pages.runbooks ?? [];
+          const at = JSON.stringify({ moveIn, otherIn });
+          expect(shown, at).toHaveLength(want.length);
+          expect(shown, at).toEqual(expect.arrayContaining(want));
+          expect(Object.values(pages).flat(), at).not.toContainEqual(
+            expect.objectContaining({ title: expect.toBeOneOf([fix.title, removal.title]) }),
+          );
+          const ages = shown.map(({ alpha }) => [null, ALPHA_100, ALPHA_99].indexOf(alpha));
+          expect(ages, at).toEqual(ages.toSorted());
+          cases += 1;
+        }
+      }
+    expect(cases).toBe(512);
   });
 });
