@@ -810,6 +810,9 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // token on any issue or pull request (docs/public-ci.md, "Intake").
     "triage-mark.yml:mark",
     "waiting-on-author.yml:tick",
+    // The recheck of whose turn each outside item is, which holds a write
+    // token on any issue or pull request (docs/outside-intake.md, "Whose turn it is").
+    "whose-turn.yml:recheck",
     // The failed-check note, which holds a write token for an outside pull
     // request (docs/public-ci.md, "Outside contributors").
     "failed-checks.yml:note",

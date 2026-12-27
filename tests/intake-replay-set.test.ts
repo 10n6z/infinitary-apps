@@ -887,6 +887,8 @@ describe("outside intake replay seats' tools", () => {
         "list/pushes-1",
         "list/handoff-run",
         "list/handoff-artifact",
+        "list/turns-run",
+        "list/turns-artifact",
         "list/permission-maintainer-1",
       ]);
       // 6 hours before the previous round, since GitHub's side has an issue alone that long.
@@ -996,6 +998,8 @@ describe("outside intake replay seats' tools", () => {
         "list/pushes-1",
         "list/handoff-run",
         "list/handoff-artifact",
+        "list/turns-run",
+        "list/turns-artifact",
       ]);
       expect(loops[1]).toEqual([
         "infinitary-forge-axi read --path '/repos/example-org/infinitary/issues/comments?since=2026-12-01T08:00:00Z&sort=created&direction=asc&per_page=100&page=1' --fields issue_url --fields created_at --fields user.login --fields user.type --fields author_association --fields id > list/comments-1",

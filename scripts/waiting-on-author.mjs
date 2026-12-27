@@ -8,13 +8,18 @@
  *
  * An item starts waiting at the later of the label's newest addition and its
  * author's newest comment, reopening or push, so anything the author does
- * starts the count again. It touches no item without the label.
+ * starts the count again. It touches no item without the label, and just
+ * before it writes it asks whose turn the item is from what happened on it
+ * (scripts/intake/whose-turn.mjs), so a label left on by a failed or late run
+ * never reminds or closes an item that waits on the maintainers.
  *
  * The workflow that runs it (waiting-on-author.yml) checks out only this
- * project's own copy of this file and intake-labels.mjs.
+ * project's own copy of this file and the scripts it reads.
  */
 
 import { WAITING } from "./intake-labels.mjs";
+import { turnReader } from "./intake/turn-facts.mjs";
+import { whoseTurn } from "./intake/whose-turn.mjs";
 
 export const REMIND_DAYS = 14;
 export const CLOSE_DAYS = 28;
@@ -28,7 +33,7 @@ const kind = (item) => (item.pull_request ? "pull request" : "issue");
 export function reminderComment(item) {
   return [
     REMINDER_MARK,
-    `@${item.user.login}, this ${kind(item)} is waiting on you: the newest reply above says what it needs. If nothing changes in the next ${CLOSE_DAYS - REMIND_DAYS} days, it closes on its own. Any reply from you puts it back in line for a maintainer.`,
+    `@${item.user.login}, this ${kind(item)} is waiting on you: the newest reply above says what it needs. If nothing changes in the next ${CLOSE_DAYS - REMIND_DAYS} days, it closes on its own. Any reply from you starts that count again, and puts it back in line for a maintainer unless a failed check on it still needs a change.`,
   ].join("\n");
 }
 
@@ -81,6 +86,12 @@ function remindedAt(timeline, since) {
 export async function tick({ github, context, core, now = () => new Date() }) {
   const { owner, repo } = context.repo;
   const at = now().getTime();
+  const reader = turnReader({ github, owner, repo });
+  /** Whether the item waits on its author now; its label alone may be stale. */
+  const waitsOnAuthor = async (number) => {
+    const item = await reader.one(number);
+    return item !== null && whoseTurn(item.facts).turn === "author";
+  };
   const items = await github.paginate(github.rest.issues.listForRepo, {
     owner,
     repo,
@@ -88,7 +99,7 @@ export async function tick({ github, context, core, now = () => new Date() }) {
     labels: WAITING,
     per_page: 100,
   });
-  const done = { reminded: [], closed: [] };
+  const done = { reminded: [], closed: [], passed: [] };
   for (const item of items) {
     const number = item.number;
     const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
@@ -102,6 +113,10 @@ export async function tick({ github, context, core, now = () => new Date() }) {
     const reminded = remindedAt(timeline, since);
     if (reminded === null) {
       if (at - since < REMIND_DAYS * DAY) continue;
+      if (!(await waitsOnAuthor(number))) {
+        done.passed.push(number);
+        continue;
+      }
       await github.rest.issues.createComment({
         owner,
         repo,
@@ -112,6 +127,10 @@ export async function tick({ github, context, core, now = () => new Date() }) {
       continue;
     }
     if (at - reminded < (CLOSE_DAYS - REMIND_DAYS) * DAY) continue;
+    if (!(await waitsOnAuthor(number))) {
+      done.passed.push(number);
+      continue;
+    }
     await github.rest.issues.createComment({
       owner,
       repo,
@@ -128,7 +147,8 @@ export async function tick({ github, context, core, now = () => new Date() }) {
     });
     done.closed.push(number);
   }
-  const line = `Read ${items.length}; reminded ${done.reminded.length}${done.reminded.map((n) => ` #${n}`).join("")}; closed ${done.closed.length}${done.closed.map((n) => ` #${n}`).join("")}.`;
+  const named = (numbers) => `${numbers.length}${numbers.map((n) => ` #${n}`).join("")}`;
+  const line = `Read ${items.length}; reminded ${named(done.reminded)}; closed ${named(done.closed)}; labeled but not waiting on its author ${named(done.passed)}.`;
   core.info(line);
   return done;
 }

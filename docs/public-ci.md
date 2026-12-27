@@ -209,6 +209,12 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   `waiting-on-author.yml` runs each day on hosted Ubuntu and reads only open items labeled `waiting on author` (`scripts/waiting-on-author.mjs`).
   An item starts waiting at the later of the label's newest addition and its author's newest comment, reopening or push.
   After 14 days it gets one reminder; 14 days after that reminder it closes, issues as not planned, with a note inviting a new one that links it.
+  Just before either, it asks whose turn the item is from what happened on it (`docs/outside-intake.md`, "Whose turn it is").
+  It leaves alone an item that no longer waits on its author, or that intake does not answer.
+- **Whose turn it is.**
+  `whose-turn.yml` runs every 30 minutes on hosted Ubuntu and reads every open outside issue and pull request (`docs/outside-intake.md`, "Whose turn it is").
+  It corrects the labels that say whose turn it is where a failed, late or overlapping run of the scripts above left them wrong or missing (`scripts/turn-labels.mjs`).
+  It sets those labels alone, and its page shows how many items wait on each side and which has waited longest.
 - **Intake on GitHub.**
   `intake-shadow.yml` runs outside intake's reading,
   drafting and checking on GitHub,
@@ -271,7 +277,10 @@ The labels are `needs triage`,
 `idea` and `question`,
 and the registry's `registry listing` and `listing report`,
 beside GitHub's defaults and the project's own.
-Like the agreement check, the triage mark and the timer check out only their own scripts from the default branch, never a pull request's code, read words only as data, use no secret beyond their token, hold only issue and pull request writes and run on GitHub's hosted Ubuntu; neither uses `pull_request_target` (`tests/outside-intake.test.ts`).
+Like the agreement check, the triage mark, the timer and the recheck of whose turn it is check out only their own scripts from the default branch, never a pull request's code.
+The timer and the recheck also check out the intake page, for the crewmate line.
+All three read words only as data, use no secret beyond their token, hold only issue and pull request writes and run on GitHub's hosted Ubuntu.
+None uses `pull_request_target` (`tests/outside-intake.test.ts`).
 
 ### The contributor agreement check
 
