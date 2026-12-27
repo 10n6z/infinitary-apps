@@ -111,7 +111,6 @@ import type { HomeAtAnswer, HomeAtOptions } from "./homeAt";
 import type { HomeMoveProgress, HomeMoveReady } from "./homeMove";
 import type { HomeUpdate } from "./homeUpdate";
 import type { HookFileText, HooksChange, HooksView } from "./hooks";
-import type { Said } from "./i18n/said";
 import type { ImageGenerationRow, ImageGenerationView } from "./imageGeneration";
 import type {
   IntegrationAddHow,
@@ -423,7 +422,7 @@ export type FirstmateApi = {
       from?: TaskMoveFrom,
     ) => Promise<{ ok: true } | { ok: false; text: string }>;
     /** The record's Close as done: close started work as done on the captain's word. */
-    closeDone: (taskId: string) => Promise<{ ok: boolean; text: string; said?: Said }>;
+    closeDone: (taskId: string) => Promise<InvokeResponse<"inf:task:close-done">>;
     /**
      * Pin a task to the top of Tasks, or unpin it with `pinned` false
      * (INF-3127): the Tasks panel, the task board and the task record.
