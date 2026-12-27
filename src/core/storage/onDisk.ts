@@ -10,8 +10,10 @@ import type { AppDatabase } from "./db";
  * system, which can keep them in memory for many seconds: a crash of the app
  * loses none of them, and a power cut all of them. Having SQLite sync each
  * commit held the main thread 8 ms a turn on a Mac at rest and 45 ms at the
- * worst hundredth, so the log is synced here in the thread pool, and only the
- * answers wait.
+ * worst hundredth, so the log is synced here in the thread pool, and the
+ * answers wait for it. A commit waits too when it begins while a sync writes
+ * the log's pages out, though not while the drive's cache empties; people meet
+ * that only on a disk that stalls.
  *
  * - One sync of a database runs at a time. An answer waits for the first that
  *   began after its change was committed, and every answer waiting then shares it.

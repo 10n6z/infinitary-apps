@@ -1390,6 +1390,15 @@ Whatever answers a change as saved therefore waits, off the main thread, until t
 One sync of a log runs at a time, and every answer waiting when it begins shares it, so an answer waits for two at most.
 A read, a refusal and a running turn's events wait for none,
 except a read by a task command that is no app tool: it waits with the rest, since `AxiChannel` does not know which of those commands save.
+A save that begins while a sync writes the log's pages out waits for that part,
+as it does under a fold,
+though not for the longer part that empties the drive's cache.
+On a disk that kept up,
+none of 2,808 replayed saves was held 50 ms.
+On an overloaded one,
+128 of about 31,000 were,
+against 68 without the syncs,
+and holds of a second or longer were as rare as without them.
 Syncing each commit in SQLite instead (`synchronous = FULL` with `fullfsync`) was measured and refused: it held the main thread 8 ms at a middling turn and 45 ms at the slowest hundredth.
 Work nothing was answered about, such as a turn's own words as they stream, is on the disk with the next answer or fold.
 Files beside the databases keep their own rules (`src/core/storage/appendLog.ts`, `awayFile.ts`).
