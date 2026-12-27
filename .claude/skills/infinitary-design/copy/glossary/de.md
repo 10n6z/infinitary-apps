@@ -289,8 +289,8 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | tablet | Tablet | Neuter ("das Tablet"); an iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | Tag | Git's own word, kept as in German developer tools; neuter, "das Tag". "Ein Tag erreicht" for work a tag holds. |
 | tag (a project's name for a kind of task) | Tag | The loanword the app's catalog already uses and German software commonly says; neuter ("das Tag", "ein Tag"), plural "Tags". Tagging a task is "taggen" ("getaggt"), and a task "trägt" its tags. |
-| Take back (a listing the person shared) | Zurücknehmen | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | tailnet (a person's Tailscale network) | dein Tailscale-Netzwerk | Never "Tailnet", as the Tailscale rows already say. |
+| Take back (a listing the person shared) | Zurücknehmen | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | task | Aufgabe | Feminine. |
 | task board | Aufgabenboard | "Board" alone for the board itself. |
 | task key (a project's task numbering, "INF") | Aufgabenkürzel, Kürzel | Kept apart from "Schlüssel", which is a key that unlocks something. |

@@ -291,8 +291,8 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | tablet | tablette | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | tag | Kept as Git says it, masculine ("un tag"), so it never reads as a task's "étiquette". |
 | tag (a project's name for a kind of task) | étiquette | The catalog's own word ("Étiquettes", "Ajouter une étiquette"), plain French for a label put on a thing; feminine, so "une étiquette renommée"; a task "porte" one and the verb is "étiqueter". |
-| Take back (a listing the person shared) | Retirer | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | tailnet (a person's Tailscale network) | votre réseau Tailscale | Never "tailnet", as the Tailscale rows already say. |
+| Take back (a listing the person shared) | Retirer | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | task | tâche | Feminine, so feed lines about a task agree ("Terminée", "Écartée"). |
 | task board / its lanes | tableau des tâches / En attente de vous, Réserve, En attente, En cours, Terminées · 7 j | |
 | task status (Backlog / Queued / Starting / Working / Idle / Interrupted / Waiting on you / Done / Dropped) | Réserve / En attente / Démarrage / Au travail / Au repos / Interrompue / En attente de vous / Terminée / Écartée | The word beside a task's status mark, on the desktop and the phone alike. |

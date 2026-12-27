@@ -312,8 +312,8 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | tablet | tablet | Masculine ("tablety"); an iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | tag | Git's own word, as Polish developer tools say it; "tag osiągnięty" for work a tag holds. |
 | tag (a project's name for a kind of task) | etykieta | As GitHub's Polish pages name labels; a task "ma" its tags. |
-| Take back (a listing the person shared) | Wycofaj | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | tailnet (a person's Tailscale network) | twoja sieć Tailscale | Never "tailnet", as the Tailscale rows already say. |
+| Take back (a listing the person shared) | Wycofaj | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | Take over (become your first mate's computer) | Przejmij rolę | The button; "przejąć pracę" in a sentence. |
 | task | zadanie | Neuter: "1 zadanie", "2 zadania", "5 zadań". |
 | task board | tablica zadań | "Tablica" alone for the board itself. |
