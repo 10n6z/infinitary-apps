@@ -702,9 +702,9 @@ describe("a wait before a start, told apart by why", () => {
     h.tasks.close("dropped", { status: "dropped", reason: "cancelled", actor: "captain" });
     expect(waits(readOf(h, "started", 50).split)).toEqual(queued);
     expect(waits(readOf(h, "dropped", 50).split)).toEqual(queued);
-    // A stop on the way dates the row too, and the wait goes on to the claim.
+    // A start that failed dates the row too, and the wait goes on to the claim.
     h.setClock(40);
-    h.tasks.starts.declareCaptainStop("again", "firstmate");
+    h.tasks.starts.returnStart("again", { kind: "failed", reason: "no account served it" });
     h.setClock(50);
     h.start("again");
     expect(waits(readOf(h, "again", 60).split)).toEqual({ work: [], start: [[0, 50]], line: [] });
