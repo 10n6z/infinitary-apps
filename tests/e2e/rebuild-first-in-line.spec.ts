@@ -15,15 +15,10 @@ import { seedDelivery } from "../helpers/taskDelivery";
 import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { launchApp } from "./launch";
 import { heroShot, regionShot } from "./pictures";
+import { homeSchedulerOn } from "./placementMemory";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { expandDock, expectRecordBody, pressRow, recordCard } from "./rails";
-import {
-  homeSchedulerOn,
-  LOAD_RUN_MARKER,
-  LOAD_RUN_READY,
-  LOAD_RUN_RELEASE,
-  loadRun,
-} from "./scenarios/loadRun";
+import { LOAD_RUN_MARKER, LOAD_RUN_READY, LOAD_RUN_RELEASE, loadRun } from "./scenarios/loadRun";
 
 const REPO = "repo-meterlab";
 const APPROVED = "a".repeat(40);
