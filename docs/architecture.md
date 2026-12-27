@@ -1367,7 +1367,10 @@ since the log then starts over and is written over:
 with the plain sync,
 a power cut left a record whose newest pages were in neither file,
 and it no longer opened.
-SQLite uses the setting for each new log's header as well, so the first save after a whole fold waits for one full sync: 6 ms at the middle on a Mac at rest, and on a busy one 10 ms at the middle and 59 at most.
+SQLite uses the setting for each new log's header as well,
+so the first save after a whole fold waits for one full sync:
+6 ms at the middle on a Mac at rest,
+and on a busy one 10 ms at the middle and 59 at most.
 
 **An answer waits for the disk** (`src/core/storage/onDisk.ts`):
 SQLite answers a commit once its pages are with the system,
