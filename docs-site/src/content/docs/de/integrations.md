@@ -59,6 +59,7 @@ Siehe [Deine anderen Computer](/de/your-other-computers/).
 Wenn du dich bei GitHub abmeldest, funktionieren private Klone und Pull Requests erst wieder, wenn du dich erneut anmeldest.
 
 Um ein weiteres Konto beim selben Code-Host hinzuzufügen, drückst du erneut auf **GitHub** oder auf die Schaltfläche des Hosts und meldest dich auf dessen Seite mit dem anderen Konto an.
+Auf einem anderen Computer, der Arbeit für dich ausführt, drückst du in dessen eigener Gruppe auf **GitHub**, sobald er dort angemeldet ist, und meldest dich mit dem anderen Konto an.
 Jedes Konto ist eine eigene Zeile, nach seinem Benutzernamen benannt, mit eigenem **Commits als** und eigenen Regeln und Freigaben.
 Jedes Projekt nutzt eines davon; siehe [Projekte](/de/projects/#several-accounts-on-one-host).
 Entfernst du ein Konto, das Projekte nutzen, werden diese zuerst aufgelistet: Verschiebe sie zu einem anderen Konto, oder lass ihre Aufgaben warten, bis dieses Konto wieder angemeldet ist.

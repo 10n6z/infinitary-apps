@@ -734,11 +734,25 @@ A computer that runs work (`docs/helper.md`) signs in to GitHub, GitHub Enterpri
   Settings -> Integrations asks `inf:forges:sign-in` with that computer's `deviceId` (with `inf:devices:forge-sign-in` kept as an alias until the next major), which asks the computer `inf:sign-ins:forge` (`DeviceSignIns`, `src/core/devices/deviceSignIns.ts`).
   The computer asks GitHub for the code and sends it here as a step of the sign-in (`inf:work:sign-in`, a `device_code` notice); the captain enters it on GitHub's page here, and the computer asks GitHub until it says yes and keeps the sign-in.
   Each flow's end reaches whoever started it once (`signIn(host, { onEnd })`), so the computer says signed in, "The code expired.", "Could not reach GitHub - try again." or, for a no on GitHub's page or a Cancel, nothing.
-  `inf:forges:sign-out` with that computer's `deviceId` (and its `inf:devices:forge-sign-out` alias) deletes the sign-in there: the one account its key names ("Several accounts on one host" above), and the row says why when it is refused.
-  The first mate signs a computer out the same way, with `forge-sign-out` and that computer's `deviceId` (`inf:forges:sign-out`'s last element, `DeviceSignIns.signOutForge`), which refuses a key the computer holds no sign-in under and names the ones it does.
+  `inf:forges:sign-out` with that computer's `deviceId` (and its `inf:devices:forge-sign-out` alias) deletes the sign-in there:
+  the one account its key names ("Several accounts on one host" above),
+  and the row says why when it is refused.
+  The first mate signs a computer out the same way,
+  with `forge-sign-out` and that computer's `deviceId` (`inf:forges:sign-out`'s last element,
+  `DeviceSignIns.signOutForge`),
+  which refuses a key the computer holds no sign-in under and names the ones it does.
 - **Several accounts there.**
-  Once the computer is signed in to a host with a code, its group's foot holds that host's chip, "+ GitHub", which signs in whichever account the captain approves on GitHub's page, beside the ones there.
-  A row's Sign in again sends that account's key, and the running sign-in names a further account's key (`signInKey`), so a sign-in is drawn once: under the row it signs in, or at the group's foot when it adds an account (`signInRow`, `settings/DeviceForgeRows.tsx`).
+  Once the computer is signed in to a host with a code,
+  its group's foot holds that host's chip,
+  "+ GitHub",
+  which signs in whichever account the captain approves on GitHub's page,
+  beside the ones there.
+  A row's Sign in again sends that account's key,
+  and the running sign-in names a further account's key (`signInKey`),
+  so a sign-in is drawn once:
+  under the row it signs in,
+  or at the group's foot when it adds an account (`signInRow`,
+  `settings/DeviceForgeRows.tsx`).
   The home says `forgeAccounts` for a computer that lists `forge-accounts`; without it no further account is offered and the host's name alone is sent (`computer-forge-account-sign-ins`).
 - **Or GitHub CLI's sign-in there.**
   A computer with GitHub CLI on its own search path says so with its forges (`githubCli`), and its GitHub aside in Integrations then closes with the line "Use GitHub CLI", as this Mac's does ("GitHub CLI's sign-in" below), naming that computer.
@@ -763,17 +777,34 @@ A computer that runs work (`docs/helper.md`) signs in to GitHub, GitHub Enterpri
   Its clones and pushes themselves are piece 10.
 - **Where it shows.**
   Settings -> Integrations' Where your projects live box draws each computer as its own group, headed by its name and "Its own sign-ins.
-  A task that runs on Mac mini uses only these.", after the first mate's computer's group (`settings/DeviceForgeRows.tsx`, `settings/ComputerGroup.tsx`): a row per account on a host, "GitHub · octo" over "clones and pushes", or "GitHub" over "not signed in to GitHub" with a secondary Sign in, whose code to read shows in the aside under the row, and a signed-in row's menu holds Sign out.
+  A task that runs on Mac mini uses only these.",
+  after the first mate's computer's group (`settings/DeviceForgeRows.tsx`,
+  `settings/ComputerGroup.tsx`):
+  a row per account on a host,
+  "GitHub · octo" over "clones and pushes",
+  or "GitHub" over "not signed in to GitHub" with a secondary Sign in,
+  whose code to read shows in the aside under the row,
+  and a signed-in row's menu holds Sign out.
   The first mate's computer's group holds its own code-host sign-ins, which open, check and merge pull requests and carry the actions the crew uses from every computer.
   Settings -> Projects holds no sign-in, this computer's or another's.
   A computer older than `FORGE_SIGN_INS_SINCE` says no hosts, so it gets no row.
 - **The card, and the typed refusal** (the captain's picks on FI3-1350).
   A project that lives on GitHub, GitHub Enterprise, GitLab or Bitbucket set to run on a computer that offers that host's sign-in from here and holds none raises the host's own card for that computer (`computerForgeHost`, named by `computerForgeName`), "Sign in to GitHub on Mac mini" (`HostCardStack.addForgeSignInCard` with its `there` option, the same builder as this computer's own card, `forgeSignInCard`; its title `forgeSignInTitle` in `src/shared/forges.ts`, its body `deviceForgeSignInBody` in `src/shared/deviceSetup.ts`): "website runs on Mac mini now.
   Mac mini needs its own GitHub sign-in to clone it and push." and "Its next task waits for it.
-  This computer's GitHub sign-in is not sent there.", with one button that opens Settings -> Integrations with that computer's sign-in started under its row (`forgeSignInOn` on an effect naming `projects`, which `openedSection` routes to Integrations), or at its group's foot when the project's account (`account`) is not the one signed in there; the feed says "website's next task waits for Mac mini's own GitHub sign-in." once per project and computer.
+  This computer's GitHub sign-in is not sent there.",
+  with one button that opens Settings -> Integrations with that computer's sign-in started under its row (`forgeSignInOn` on an effect naming `projects`,
+  which `openedSection` routes to Integrations),
+  or at its group's foot when the project's account (`account`) is not the one signed in there;
+  the feed says "website's next task waits for Mac mini's own GitHub sign-in." once per project and computer.
   It is raised when Runs on names such a computer (`DeviceSetup.runsOnChanged`), when a task is about to start there (`TaskPlacement.placedWaitFor`, before anything is tried), and when that computer's clone is refused: the computer answers `inf:working-copy:prepare` with `{ refused: "forge-sign-in", host, name }` rather than a failure's words (`workingCopyOrder`, `src/core/helper/workingCopyOrders.ts`, from `forgeAuthRequired`), the home reads it as `ForgeAuthRequiredError` (`PlacedCopies.prepare`), and the task waits behind `forge-sign-in:<host>@<device>`, never this Mac's own card for that host.
   It is raised too when an Automatic task no computer took waits on that computer's sign-in, its read of the project refused for want of it (`signInHold`, `StartSettle.holdForSignIn`).
-  While that computer's setup card is on the stack (`docs/devices.md`, "Finishing its setup"), its own GitHub row asks for a first github.com sign-in instead and no second card goes up; once that row is done, a project's further account raises its own card; another host's card goes up beside it, since the setup card does not ask for that host.
+  While that computer's setup card is on the stack (`docs/devices.md`,
+  "Finishing its setup"),
+  its own GitHub row asks for a first github.com sign-in instead and no second card goes up;
+  once that row is done,
+  a project's further account raises its own card;
+  another host's card goes up beside it,
+  since the setup card does not ask for that host.
   The moment the computer reports that host's sign-in, the card comes down and every task held for it starts (`TaskPlacement.resumeDeviceForgeSignInTasks`).
   It comes down too once no open task waits behind `forge-sign-in:<host>@<device>` and no project on that host runs on that computer (`ForgeSignInWaits`, #2089), and each time a task is held there again it goes up again.
   A computer too old to offer the sign-in from here is tried, and a refusal there holds the task the same way.

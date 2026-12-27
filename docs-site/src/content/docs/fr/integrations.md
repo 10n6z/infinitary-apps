@@ -59,6 +59,7 @@ Voir [Vos autres ordinateurs](/fr/your-other-computers/).
 Se déconnecter de GitHub arrête les clonages privés et les demandes de tirage jusqu’à ce que vous vous reconnectiez.
 
 Pour ajouter un autre compte sur le même hébergeur de code, appuyez de nouveau sur **GitHub**, ou sur le bouton de l’hébergeur, et connectez-vous sur sa page avec l’autre compte.
+Sur un autre ordinateur qui exécute du travail pour vous, appuyez sur **GitHub** dans le groupe de cet ordinateur une fois qu’il est connecté, puis connectez-vous avec l’autre compte.
 Chaque compte est une ligne à part, nommée d’après son identifiant, avec son propre **Commits au nom de** et ses propres règles et autorisations.
 Chaque projet utilise l’un d’eux ; voir [Projets](/fr/projects/#several-accounts-on-one-host).
 Supprimer un compte qu’utilisent des projets les liste d’abord : déplacez-les vers un autre compte, ou laissez leurs tâches attendre que ce compte se reconnecte.

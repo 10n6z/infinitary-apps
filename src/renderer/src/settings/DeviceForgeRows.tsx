@@ -350,10 +350,10 @@ export function DeviceForgeRows() {
           );
         }
         // Each open sign-in with its one row; one without a row draws at the foot.
-        const placed = (flows ?? [])
+        const drawn = (flows ?? [])
           .filter((flow) => flow.target === "forge")
           .map((flow) => ({ flow, row: signInRow(own, flow.providerId, flow.signInKey) }));
-        const loose = placed.filter((entry) => !entry.row);
+        const loose = drawn.filter((entry) => !entry.row);
         const formHere = form?.deviceId === device.deviceId ? form : null;
         const formRow = formHere && signInRow(own, formHere.host, formHere.key);
         const addable = flows ? deviceForgeAddable(device) : [];
@@ -368,7 +368,7 @@ export function DeviceForgeRows() {
                 label={m.settingsForgeSignInTo({
                   host: m.settingsForgeServerOn({ name: host.name, where: worded.where }),
                 })}
-                busy={placed.some((entry) => entry.flow.providerId === host.host)}
+                busy={drawn.some((entry) => entry.flow.providerId === host.host)}
                 onConnect={() => addAccount(device.deviceId, host.host)}
               />
             ),
@@ -459,11 +459,11 @@ export function DeviceForgeRows() {
           >
             {own.map((row) => {
               const key = `${row.deviceId}:${row.signIn?.key ?? row.host}`;
-              const flow = placed.find((entry) => entry.row === row)?.flow;
+              const flow = drawn.find((entry) => entry.row === row)?.flow;
               const starting = Boolean(flow && !flow.notice && !flow.ended);
               // One sign-in at a time on a host, whichever row or the foot draws it.
               const open =
-                placed.some((entry) => entry.flow.providerId === row.host) ||
+                drawn.some((entry) => entry.flow.providerId === row.host) ||
                 formHere?.host === row.host;
               return (
                 <div key={key} data-forge-block="">
