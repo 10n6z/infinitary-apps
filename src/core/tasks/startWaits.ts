@@ -137,6 +137,7 @@ function policySet(
 /** Whether a line says the task's start was asked for or taken: a go, a claim, or who does it instead. */
 const asksForStart = (event: WaitEvent): boolean =>
   event.ref === START_GO_REF ||
+  event.data?.startAsked === true ||
   event.data?.handedToFirstmate === true ||
   event.data?.programStarted === true;
 
@@ -159,7 +160,7 @@ function filedPolicy(
 }
 
 /**
- * When a write with no line of its own queued a task on request since
+ * When a write that kept no line of it queued a task on request since
  * `since`: the row dates it, and a start or a close leaves that date. A stop,
  * a hold's end and a failed start date the row too, each beside its own
  * line. A started task reads on request again (`keepOnRequest`), so
@@ -193,7 +194,9 @@ function requestHolds(record: WaitRecord, events: readonly WaitEvent[]): Hold[] 
   const holds: Hold[] = [];
   let since = filedPolicy(record, events) === "on-request" ? record.createdAt : null;
   const end = (at: number) => {
-    if (since !== null) holds.push({ from: since, to: at });
+    if (since === null) return;
+    const queued = queuedUnsaid(record, events, since);
+    holds.push({ from: since, to: queued === null ? at : Math.min(queued, at) });
     since = null;
   };
   for (const event of events) {

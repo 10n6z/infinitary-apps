@@ -376,6 +376,7 @@ The lanes may overlap, as a task on request behind unfinished work waits on both
   whichever is first,
   or until its first part, whose parts then do its work;
   a failed start that puts the task back on request begins another stretch.
+  A start that queues the task keeps a line of when it was asked for (`startAsked`), evidence that Activity leaves out, so a start after a failed one ends its wait there and not at the claim.
   The `created` event keeps the policy the task was filed with (`startPolicy`), and an older task's later lines show what it was.
   A parent whose parts do its work has no Start to wait for from its first part on, nor does a step or a question: only work a crewmate does has one.
 - **Waiting in line** is what is left, a start held for a date or a spending allowance included.
@@ -386,7 +387,7 @@ Where no record says when a wait began or ended, the clock claims none:
 - a task filed before the policy was kept and since set to start when ready, with no line that shows it was on request, stays Waiting in line;
 - a step whose card's showing was never kept claims neither of its lanes, so its time reads Nothing recorded;
 - a task handed to the first mate before the policy was kept claims no wait before its hand-off, which put it on request whatever it was;
-- a write that queues a task with no line of its own is read from the row's date, which a later change replaces, so a stretch that a later move shows had ended unsaid is not claimed;
+- a start queued before the app kept a line of it (`startAsked`) is read from the row's date, which a later change replaces, so a stretch that a later move shows had ended unsaid is not claimed;
 - the record keeps no time for a tag's finding, so a started task's tag wait ends at the go after the merge, or at its start, and an open or dropped one's at the done close once no tag is awaited;
 - a blocker reopened after it was done reads as holding until its newest done close, and an approval taken back later reads as if it had never cleared the wait.
 

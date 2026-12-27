@@ -693,6 +693,8 @@ describe("a wait before a start, told apart by why", () => {
     }
     h.setClock(10);
     for (const id of ["started", "dropped"]) h.tasks.starts.queueForStart(id);
+    // As the app queued a start before it kept a line of it.
+    h.db.prepare("DELETE FROM task_events WHERE json_extract(data_json, '$.startAsked') = 1").run();
     const queued = { work: [], start: [[0, 10]], line: [[10, 30]] };
     expect(waits(readOf(h, "started", 30).split)).toEqual(queued);
     expect(waits(readOf(h, "dropped", 30).split)).toEqual(queued);
@@ -710,6 +712,62 @@ describe("a wait before a start, told apart by why", () => {
     expect(waits(readOf(h, "again", 60).split)).toEqual({ work: [], start: [[0, 50]], line: [] });
   });
 
+  // A claim writes a starting line of its own, which ends a wait the start's
+  // asking had already ended (`claimForDispatch`).
+  it("ends a wait for Start when a start after a failed one was asked for, not at its claim", () => {
+    const h = world();
+    const ids = ["behind", "placed", "older"];
+    for (const id of ids) {
+      h.setClock(0);
+      seedTask(h.tasks, {
+        id,
+        title: `Survey the ${id} reef`,
+        ...goal("Survey the reef."),
+        status: "queued",
+        startPolicy: "on-request",
+      });
+      h.setClock(5);
+      h.tasks.starts.claimForDispatch(id);
+      h.setClock(8);
+      h.tasks.starts.returnStart(id, { kind: "failed", reason: "no account served it" });
+      h.setClock(20);
+      if (id === "placed") h.tasks.placement.waitForPlacement(id, false);
+      else h.tasks.starts.queueForStart(id);
+    }
+    // As the app queued a start before it kept a line of it.
+    h.db
+      .prepare(
+        "DELETE FROM task_events WHERE task_id = 'older' AND json_extract(data_json, '$.startAsked') = 1",
+      )
+      .run();
+    const asked = [
+      [0, 5],
+      [8, 20],
+    ];
+    for (const id of ids) expect(waits(readOf(h, id, 30).split).start, id).toEqual(asked);
+    h.setClock(40);
+    for (const id of ids) h.tasks.starts.claimForDispatch(id);
+    for (const id of ids)
+      expect(waits(readOf(h, id, 50).split), id).toEqual({
+        work: [],
+        start: asked,
+        line: [
+          [5, 8],
+          [20, 40],
+        ],
+      });
+    // Failing again dates the row anew, and what the clock said stays.
+    h.setClock(45);
+    for (const id of ["behind", "placed"]) {
+      h.tasks.starts.returnStart(id, { kind: "failed", reason: "no account served it" });
+      expect(waits(readOf(h, id, 60).split).start, id).toEqual([...asked, [45, 60]]);
+    }
+    const shown = condenseActivity(h.tasks.timeline("behind"), (model) => model);
+    const kept = h.tasks.timeline("behind").find((event) => event.data?.startAsked);
+    expect(kept).toBeDefined();
+    expect(JSON.stringify(shown)).not.toContain(`"id":${JSON.stringify(kept?.id)}`);
+  });
+
   it("claims no wait for Start that a line shows had ended at a time nobody kept", () => {
     const h = world();
     h.setClock(0);
@@ -722,6 +780,8 @@ describe("a wait before a start, told apart by why", () => {
     });
     h.setClock(10);
     h.tasks.starts.queueForStart("buoy");
+    // As the app queued a start before it kept a line of it.
+    h.db.prepare("DELETE FROM task_events WHERE json_extract(data_json, '$.startAsked') = 1").run();
     h.setClock(20);
     h.tasks.updateFields("buoy", { startPolicy: "on-request" }, "captain");
     expect(waits(readOf(h, "buoy", 30).split)).toEqual({
