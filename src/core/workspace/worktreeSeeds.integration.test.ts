@@ -294,7 +294,7 @@ describe.runIf(process.platform === "darwin")("cloned working copies", () => {
   // INF-19668: an app restart here left a copy whose every file read untracked, and each later start refused it.
   const [beforeIndex] = gitStops({
     "write the clone's index": ([op, flag]) => op === "reset" && flag === "--quiet",
-  });
+  }) as [ReturnType<typeof gitStops>[number]];
   it("takes back a copy whose start stopped after its clone, before its index was written", async () => {
     const { root, paths, workspace } = setup();
     const repo = await project(root);
