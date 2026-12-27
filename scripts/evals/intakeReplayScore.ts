@@ -1060,7 +1060,8 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
           failures.push(`the approval card does not show the full welcome reply to #${n}`);
         }
         const after = quote ? body.slice((quote.endIndex ?? 0) + 1, replies[index + 1]?.startIndex ?? allows?.startIndex ?? body.length) : "";
-        if (!/\b(?:pr-welcome|pull request welcome)\b/i.test(DomUtils.textContent(parseDocument(after).children))) {
+        const markText = parseDocument(after).children.map((node) => DomUtils.textContent(node)).join(" ");
+        if (!/\b(?:pr-welcome|pull request welcome)\b/i.test(markText)) {
           failures.push(`the approval card does not show a visible welcome mark for #${n}`);
         }
       }
