@@ -393,7 +393,10 @@ describe("the menu icon check (scripts/check-linux-package.sh)", () => {
     }
     return spawnSync(
       "bash",
+      // A Mac's bash reads /etc/bashrc when its input is a socket, as Node's is.
       [
+        "--noprofile",
+        "--norc",
         "-euo",
         "pipefail",
         "-c",
