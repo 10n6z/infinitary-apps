@@ -632,6 +632,9 @@ jobs:
           INFINITARY_STARVE_CHECK: ${{ inputs.starve && '1' || '0' }}
           INFINITARY_PERF_BUDGETS: ${{ inputs.perf && '1' || '0' }}
           PHONE_RECORDING: ${{ inputs.recording && '1' || '' }}
+          # A branch's own request fails a part that passed too near its time limit; a call and main's runs only name it,
+          # and so does a starved request, slow on purpose (INF-19681, docs/testing/near-limit-tests.md).
+          INFINITARY_PHONE_NEAR_LIMIT: ${{ github.workflow == 'phone' && github.ref != 'refs/heads/main' && !inputs.starve && '1' || '0' }}
           INFINITARY_PHONE_GUEST_OBSERVER: ${{ inputs.guest_observer && '1' || '0' }}
           INFINITARY_PHONE_SITE_VISIT: ${{ inputs.site_visit && '1' || '0' }}
           INFINITARY_PHONE_STOP_EARLY: ${{ needs.request.outputs.stop_early == 'true' && '1' || '0' }}
