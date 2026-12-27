@@ -5,11 +5,8 @@
  * that never answers there stops every timer and guard that could say so:
  * the step has to be on disk before it begins.
  */
-export function startSteps(
-  log: (line: string) => void,
-  now: () => number = () => performance.now(),
-): (step: string) => void {
-  const began = now();
+export function startSteps(log: (line: string) => void): (step: string) => void {
+  const began = performance.now();
   // i18n-exempt: a line in this computer's own log, never shown
-  return (step) => log(`[start] ${step} (${Math.round(now() - began)} ms)`);
+  return (step) => log(`[start] ${step} (${Math.round(performance.now() - began)} ms)`);
 }

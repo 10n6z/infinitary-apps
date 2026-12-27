@@ -962,7 +962,7 @@ describe("running work for a home", () => {
   // A run Task Scheduler started again held its folder for two minutes with
   // nothing in its log to say where its start had stopped
   // (docs/helper/a-start-that-goes-no-further.md).
-  it("has each step of its start in its log before that step runs, up to dialing its home", async () => {
+  it("has the usage reporting step in its log before that step's work, and dialing its home as the last", async () => {
     const at = await joined();
     const steps = () =>
       [
