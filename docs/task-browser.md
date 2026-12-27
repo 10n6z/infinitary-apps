@@ -759,7 +759,7 @@ A page that opens a window goes on only once that window has its page guard ("A 
 Chrome's engine holds each new window until its guard is in (`waitForDebuggerOnStart`).
 The built-in engine has no such hold for a window Electron makes, so there the two sides meet:
 
-- the host sends the new window its guard while the engine is still making that window, before anything runs in it (`guardDocument`, `src/main/host/pageProtocol.ts`);
+- the host sends the new window its guard while the engine is still making that window, before anything runs in it (`guardDocument`, `src/main/host/pageDocument.ts`);
 - the page stops at a `debugger` statement in its own guard as soon as it has opened a window (`openWindow`,
   `src/main/host/pageGuard.ts`),
   and once every window that browser is opening has its guard or is gone (`OpeningWindows`,
@@ -1733,7 +1733,12 @@ It uses its installed browser identity and does not suppress its automation indi
   Chrome holds it at its start until the core lets it in; a page the core refuses runs with every request it makes held, and closes.
   Chrome opens such a page as a tab in its opener's window, or in a window of its own when the site asks for a size, and shows that window while it opens; the host minimizes the window again.
   The host sends every command that prepares a page without waiting for its answer, then lets the page run: Chrome answers some only once the page runs, as for a page a form opens with its answer.
-- The page commands both engines share - the outline, input at a point, a list's option, the pictures and the picture stream, the in-page dropdown rule and the protocol messages the core hears - live in one module (`src/main/host/pageProtocol.ts`).
+- The page commands both engines share - the outline,
+  input at a point,
+  a list's option,
+  the pictures and the picture stream,
+  the in-page dropdown rule and the protocol messages the core hears - live in one module (`src/main/host/pageProtocol.ts`),
+  with what each document gets before its own script runs beside it (`src/main/host/pageDocument.ts`).
 - Chrome's protocol has no way to pick a client certificate, so Chrome asks in its own window, where nobody answers.
 
 ### Google's sign-in
