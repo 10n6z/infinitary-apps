@@ -1226,6 +1226,27 @@ The real account meter, time lanes and verdict are measured separately, not by t
 
 #### Measuring one change
 
+**The rule.**
+Before any run,
+name the one measure the change targets,
+in its plan or its record:
+tokens at the same steps for shorter text,
+hand-over steps for a shorter hand-over,
+steps for less work,
+or time at the same steps.
+The change passes when all three hold:
+
+- That measure falls by more than chance: its `shown` is `lower`.
+- Neither steps (`atSameSteps.steps`) nor tokens at the same steps (`atSameSteps.inputTokens` and `atSameSteps.weightedTokens`) is shown `higher`.
+- Every run passes its hidden tests.
+
+A measure picked after the runs proves nothing, since one of several often falls by luck.
+Run three times a task on either side.
+Run six times only when the change you expect lies between the three- and six-run limits the free run prints:
+a larger one shows with three, and a smaller one shows with neither.
+A round holds three repeats, so for six run the comparison twice into two folders and score them together, naming `--after` and `--before` once for each folder.
+A whole-run total needs far more runs than a round holds, so do not add runs to prove one.
+
 A recorded round keeps the last full comparison: each trial's usage per seat, its time and outcome, the kind of computer it ran on and each task's identity.
 It is a private file, never committed: `CLAUDE_COMPARE_RECORDED` names its absolute path, and a path inside the repository is refused.
 Without it, `eval:compare-change` still scores the version after against the version before, but leaves out plain Claude Code and reads chance only from the repeats of the version before.
@@ -1263,7 +1284,27 @@ requests and time.
 It is resampled from how the unchanged runs of each task differ, over every recorded task, since three runs of one task can agree by luck.
 A change inside that band (`beyondSpread` false) shows nothing.
 Time varies more than tokens, so it needs more runs.
-The free run prints how far chance alone can move tokens and time for the runs it plans, so name enough tasks and repeats for the change you expect.
+
+Beside those medians each part carries readings with a 95% range (`low` to `high`), and `shown` says `lower`, `higher` or `within chance`:
+
+- `averages`: after over before by the mean of the logs of each task's runs, for the same four measures.
+- `atSameSteps`: input tokens, weighted tokens and time at the same number of steps, with `steps` (requests) beside them.
+  Every step sends the whole conversation again, so most of the difference between two runs is their number of steps.
+  It is a least squares fit on the logs, with one level per task, one for the version and a slope on the log of steps; dividing by steps would not do, since a longer run also has larger steps.
+  Always read `steps` with it: a change that only adds steps leaves tokens at the same steps as they were.
+- `handOverSteps`: requests a run whose shell line calls an Infinitary command for help, a guide, a story or a progress note (`isHandOver`), as a difference in steps.
+  The recorded round keeps no shell lines, so this one needs the version before run beside the change.
+
+These ranges come from the compared runs alone, never from the recorded round's larger tasks, so each version needs at least two finished runs of a task.
+Each is the wider of two: how repeats of one task by one version differ, and what the fit leaves unexplained, which also holds how unevenly the tasks changed.
+Repeats alone raise too many false alarms when a task's runs fall into two groups.
+A run that never finished counts only in the medians.
+
+The free run prints the smallest real drop each score shows 8 times in 10, for the runs it plans and for three and six runs a task.
+It reads how much runs differ from the recorded runs of the same tasks,
+or from an earlier comparison's `score.json` named with `--earlier FILE`,
+which is closer when the tasks changed since the round and is the only source for hand-over steps.
+The medians' limits always come from the recorded round, as their spread does.
 `againstPlain` places the whole trial before and after beside the recorded plain runs;
 where the change ran one seat alone,
 the other seat's medians come from the runs before it,
