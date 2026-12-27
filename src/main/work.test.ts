@@ -71,6 +71,7 @@ vi.mock("./ownDisplay", async (importOriginal) => ({
 
 import { frameScheme } from "./frames/frameScheme";
 import { startOwnDisplay } from "./ownDisplay";
+import { installMainProcessErrorHandlers } from "./processErrors";
 import { STOP_SIGNALS } from "./stopSignals";
 import { prepareWorkMode, runWorkMode } from "./work";
 import { workContext } from "./workContext";
@@ -96,7 +97,13 @@ const process_ = process as NodeJS.Process & { resourcesPath?: string };
 const before = {
   execPath: process.execPath,
   resourcesPath: process_.resourcesPath,
-  console: { log: console.log, info: console.info, debug: console.debug, warn: console.warn },
+  console: {
+    log: console.log,
+    info: console.info,
+    debug: console.debug,
+    warn: console.warn,
+    error: console.error,
+  },
   signals: Object.fromEntries(STOP_SIGNALS.map((signal) => [signal, process.listeners(signal)])),
 };
 
@@ -216,10 +223,10 @@ it.each([
 
 /**
  * Task Scheduler keeps nothing a run writes, so a work run on a Windows PC
- * that ended with an error left no reason behind.
+ * left no reason behind when an error ended it, or when one nothing caught
+ * left it going without its home.
  */
-it("a run that ends with an error leaves it in the work log and exits with code 1", async () => {
-  const dataDir = scratchDir("infinitary-work-log-");
+function runOn(dataDir: string, args: string[]) {
   vi.mocked(workContext).mockReturnValueOnce({
     place: { dataDir },
     launcher: {},
@@ -231,13 +238,29 @@ it("a run that ends with an error leaves it in the work log and exits with code 
     configurable: true,
     writable: true,
   });
+  const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+  runWorkMode(args, "/main");
+  return { stderr, log: () => readFileSync(join(dataDir, "work.log"), "utf8") };
+}
+
+it("a run that ends with an error leaves it in the work log and on stderr, and exits with code 1", async () => {
   vi.mocked(runCli).mockRejectedValueOnce(new Error("the crew job did not open"));
-  const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-  try {
-    runWorkMode(["status"], "/main");
-    await expect.poll(() => electronApp.exit.mock.calls).toEqual([[1]]);
-    expect(readFileSync(join(dataDir, "work.log"), "utf8")).toContain("the crew job did not open");
-  } finally {
-    stderr.mockRestore();
-  }
+  const { stderr, log } = runOn(scratchDir("infinitary-work-log-"), ["status"]);
+  await expect.poll(() => electronApp.exit.mock.calls).toEqual([[1]]);
+  expect(log()).toContain("the crew job did not open");
+  expect(stderr.mock.calls).toEqual([[expect.stringContaining("the crew job did not open")]]);
 });
+
+it.each(["uncaughtException", "unhandledRejection"])(
+  "an error nothing catches (%s) is in the work log and on stderr, and the run goes on",
+  (event) => {
+    const uncaught = new Map<string, (...args: unknown[]) => void>();
+    installMainProcessErrorHandlers({ on: (name, listener) => uncaught.set(name, listener) });
+    const { stderr, log } = runOn(scratchDir("infinitary-work-log-"), ["run"]);
+    const error = new Error("the home was never dialed");
+    uncaught.get(event)?.(error);
+    expect(log()).toContain("the home was never dialed");
+    expect(stderr.mock.calls).toEqual([[expect.any(String), error]]);
+    expect(electronApp.exit).not.toHaveBeenCalled();
+  },
+);
