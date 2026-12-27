@@ -1194,6 +1194,8 @@ describe("the declared heavy-run line through its native command", () => {
     ]);
     try {
       await expect.poll(() => line.snapshot().runs.map((run) => run.state)).toEqual(["waiting"]);
+      // The line lists the run before the save that makes its file, which the disk may still be taking.
+      await line.written();
       const before = reader.read(null);
       renameSync(stateFile, join(dir, "before.json"));
       mkdirSync(stateFile); // A real failed atomic replacement, confined to this disposable store.
