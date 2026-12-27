@@ -2683,6 +2683,7 @@
 "feedNoted" = "メモ：%1$@";
 "feedPersonalized" = "一等航海士 · パーソナライズ：%1$@";
 "feedProblem" = "問題：%1$@";
+"feedProblemClientStartShortage" = "コンピューターに乗組員のプログラムを起動する余裕がありませんでした - 少し待ってからもう一度お試しください";
 "feedProblemFirstMateTold" = "問題が発生しました - 一等航海士に伝えました";
 "feedProblemNamedFirstMateTold" = "%1$@ - 一等航海士に伝えました";
 "feedProblemRetriedOnItsOwn" = "%1$@ - アプリが自動的にもう一度試します";

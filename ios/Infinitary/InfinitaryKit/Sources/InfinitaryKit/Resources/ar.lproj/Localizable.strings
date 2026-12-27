@@ -2683,6 +2683,7 @@
 "feedNoted" = "ملاحظة: %1$@";
 "feedPersonalized" = "نائب القبطان · خصّص: %1$@";
 "feedProblem" = "مشكلة: %1$@";
+"feedProblemClientStartShortage" = "لم يكن في الحاسوب متسع لتشغيل برنامج فرد الطاقم - حاول مرة أخرى بعد قليل";
 "feedProblemFirstMateTold" = "حدث خطأ - أُبلغ نائب القبطان";
 "feedProblemNamedFirstMateTold" = "%1$@ - أُبلغ نائب القبطان";
 "feedProblemRetriedOnItsOwn" = "%1$@ - يعيد التطبيق المحاولة تلقائيًا";
