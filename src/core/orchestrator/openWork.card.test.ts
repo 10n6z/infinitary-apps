@@ -95,6 +95,32 @@ describe("open_work card", () => {
     expect(await read({ markup: true })).toBe(BODY);
   });
 
+  // Intent: the approved plan's "choices and what each does". A press that asks another model
+  // for advice, or only sends a draft for review, answers nothing, and the read must say so.
+  it("says which choices do something other than answer the card, and leaves out how a button is drawn", async () => {
+    const { host, cardId } = await harvestCard();
+    const from: OpenWorkHost = {
+      ...host,
+      openCards: () =>
+        host.openCards().map((card) => ({
+          ...card,
+          actions: [
+            { id: "advise", label: "Advise", variant: "secondary", advise: true },
+            { id: "critique", label: "Critique", critique: true },
+            { id: "send", label: "Send for review only", sendDraft: "round-1", danger: false },
+            { id: "drop", label: "Discard", danger: true, confirmDiscard: true },
+          ],
+        })),
+    };
+    const card = JSON.parse(afterReadAt((await readOpenWork(from, { card: cardId })).text));
+    expect(card.actions).toEqual([
+      { id: "advise", label: "Advise", advise: true },
+      { id: "critique", label: "Critique", critique: true },
+      { id: "send", label: "Send for review only", sendDraft: "round-1" },
+      { id: "drop", label: "Discard", danger: true },
+    ]);
+  });
+
   it("says the captain's waiting words once, in the thread", async () => {
     const { h, cardId, read } = await harvestCard();
     h.supervisor.cards.addMessage(cardId, "captain", "Which field is first?");

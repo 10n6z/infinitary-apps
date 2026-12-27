@@ -33,21 +33,24 @@ export function servedCardParts(
   };
 }
 
-/** A card's choice and what pressing it does. */
-export function servedChoice(action: CardAction, served: Served) {
-  const { label, effect, until } = choiceWithAuthorWordsMarked(action, served);
-  return {
-    id: action.id,
-    label,
-    ...(action.default ? { default: true } : {}),
-    ...(effect ? { effect } : {}),
-    ...(action.danger ? { danger: true } : {}),
-    ...(action.declines ? { declines: true } : {}),
-    ...(until ? { until } : {}),
-    ...(action.care ? { care: action.care } : {}),
-    ...(action.passes ? { passes: action.passes } : {}),
-    ...(action.critique ? { critique: true } : {}),
-  };
+/** A choice's fields that say only how its button is drawn or confirmed. */
+const DRAWN_FIELDS: ReadonlySet<string> = new Set([
+  "labelSaid",
+  "variant",
+  "keepsOpen",
+  "confirmDiscard",
+] satisfies (keyof CardAction)[]);
+
+/**
+ * A card's choice and what pressing it does: every field but `DRAWN_FIELDS`,
+ * so a mark added to `CardAction` reaches the first mate until it is named there.
+ */
+export function servedChoice(action: CardAction, served: Served): Partial<CardAction> {
+  return Object.fromEntries(
+    Object.entries(choiceWithAuthorWordsMarked(action, served)).filter(
+      ([field, value]) => value !== undefined && value !== false && !DRAWN_FIELDS.has(field),
+    ),
+  );
 }
 
 const nameOf = (node: BodyNode): string => node.name?.toLowerCase() ?? "";
