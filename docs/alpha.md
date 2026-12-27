@@ -475,7 +475,7 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   or for a minute and then longer each time when it names none,
   and the same request goes again (`scripts/gh-patience.sh`);
   both tap keys share one account's hourly limit with everything else that account does.
-  The upload job has 120 minutes: its waits end within the first 70, since an hourly limit resets within 60, and its work keeps the other 50.
+  The upload job has 120 minutes: its waits end within 70 minutes of its checkout, since an hourly limit resets within 60, and its work keeps the other 50.
   A limit that resets later than that fails at once, as does any other 403.
   A place counts as holding no release only when GitHub answers that the release is missing (HTTP 404):
   the signing job's read of the record, which waits for up to 30 minutes,

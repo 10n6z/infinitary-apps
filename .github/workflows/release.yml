@@ -2146,8 +2146,8 @@ jobs:
     # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
     runs-on: ubuntu-24.04
     # Run 129's Cloudflare upload took ~22 min for ~1.8 GB; ARM64 adds ~700 MB.
-    # The work has 50 minutes; the 70 before them are for GitHub's hourly
-    # limit, which resets within 60 (`patience` below).
+    # Its work has 50 minutes, its checkout included; the other 70 are for
+    # GitHub's hourly limit, which resets within 60 (`patience` below).
     timeout-minutes: 120
     concurrency:
       group: ${{ format('release-upload-{0}-{1}', needs.resolve.outputs.version, needs.resolve.outputs.dry_run) }}
@@ -2177,13 +2177,6 @@ jobs:
       HIGHLIGHTS: ${{ needs.resolve.outputs.highlights }}
 
     steps:
-      # Every wait for a spent rate limit, on any place, ends by this time
-      # (scripts/gh-patience.sh), so the work after it keeps its 50 minutes.
-      - id: patience
-        name: Set when waits for GitHub's rate limits must end
-        if: ${{ needs.resolve.outputs.dry_run == 'false' }}
-        run: echo "until=$(($(date +%s) + 70 * 60))" >> "$GITHUB_OUTPUT"
-
       - id: checkout
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -2200,6 +2193,13 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: *upload-checkout
+
+      # Every wait for a spent rate limit, on any place, ends by this time
+      # (scripts/gh-patience.sh), so the job's other work keeps its 50 minutes.
+      - id: patience
+        name: Set when waits for GitHub's rate limits must end
+        if: ${{ needs.resolve.outputs.dry_run == 'false' }}
+        run: echo "until=$(($(date +%s) + 70 * 60))" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

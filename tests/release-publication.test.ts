@@ -901,12 +901,14 @@ describe("a release's published assets", () => {
       const spent = passed.reduce((sum, { seconds = 0 }) => sum + seconds, 0);
       expect(gh.waited(), label).toBeGreaterThanOrEqual(spent);
       expect(gh.waited(), label).toBeLessThanOrEqual(MAY_WAIT);
-      // Nothing is asked again before a time GitHub named.
-      const asked = (kind: GitHubAnswer["kind"]) =>
-        gh.refusals().filter((refusal) => refusal.kind === kind).length;
+      // Nothing is asked again between the moment an hourly limit refuses and
+      // its reset. That moment can hold two requests: gh calls a refused upload
+      // "release not found", so the read that says why is refused too.
       const met = order.slice(0, ends < 0 ? undefined : ends + 1);
-      const hourly = met.filter(({ kind }) => kind === "hourly").length;
-      if (!order.some(({ kind }) => kind === "forbidden")) expect(asked("hourly")).toBe(hourly);
+      const moments = gh
+        .refusals()
+        .flatMap(({ kind, after }) => (kind === "hourly" ? [after] : []));
+      expect(new Set(moments).size, label).toBe(met.filter(({ kind }) => kind === "hourly").length);
       // The refusal that ends a run ends it at once.
       if (ends >= 0) expect(gh.refusals().at(-1)?.after, label).toBe(gh.waited());
     };
