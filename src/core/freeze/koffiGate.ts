@@ -40,7 +40,8 @@ function closeKoffi(gate, waitMs) {
 }
 `;
 
-/** The same on the calling thread. */
+/** The same for the process's main thread. */
+// i18n-exempt: the threads' own source, which no person reads
 export const closeKoffi = new Function(`${KOFFI_GATE_SOURCE}\nreturn closeKoffi;`)() as (
   gate: Int32Array,
   waitMs?: number,
