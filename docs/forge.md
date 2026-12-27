@@ -2336,7 +2336,10 @@ A version the app pushed again over a generated commit waits from that push ("A 
 ### A generated commit
 
 Changes combined in one batch can leave a file a generator writes out of step with the sources they changed together, since each change ran its generators from its own base.
-A project's own checks may then add one commit on top of the batch's version that changes only such files, and the app takes it as the batch's version, so the batch's checks run on it rather than fail on the stale file (`Batches.takeGenerated`, `generatedOnTop` in `combine.ts`).
+A project's own checks may then add one commit on top of the batch's version that changes only such files,
+and the app takes it as the batch's version,
+so the batch's checks run on it rather than fail on the stale file (`BatchBranch.takeGenerated`,
+`generatedOnTop` in `combine.ts`).
 A file counts as generated when the `.gitattributes` of the batch's version, never the pushed commit's own, marks it `linguist-generated`; the app reads that through a temporary index, so no file of the project's folder moves.
 When a pass finds the batch branch at a version the record never kept, it takes that version only when it has exactly one parent, the batch's own version, and every file it changes is so marked.
 It writes that commit again with the same files, author and words on the version it holds, pushes it with a lease on the version just read and records it as both `head` and `generated` on the open batch, so the checks the project runs on the app's own push read it.
@@ -2352,7 +2355,9 @@ the migration order's and the review fingerprints' this way (`docs/testing.md`,
 
 ### A clash only in generated files
 
-A project's batch record keeps when one of its batches last took a generated commit (`BatchRecord.regenerated`), set by `Batches.takeGenerated` and by a held batch's early run taking one (`followTrial`, `src/core/batches/trial.ts`).
+A project's batch record keeps when one of its batches last took a generated commit (`BatchRecord.regenerated`),
+set by `BatchBranch.takeGenerated` and by a held batch's early run taking one (`followTrial`,
+`src/core/batches/trial.ts`).
 From then on, a change whose merge with the batch clashes only in files that both the batch's version so far and the change's own version mark `linguist-generated`, and that both still hold as files, goes into the batch rather than being left out (`settledTree`, `src/core/batches/stackReplay.ts`).
 Those files keep the batch's whole copy and every other file is git's merge; the batch's generated commit then writes them again from the combined sources.
 A clashing file marked on one side alone, deleted on either side or not marked at all, and every clash in a project whose batches never took a generated commit, stays a clash as before, since there nothing would write a kept copy again and the batch could merge it stale.
@@ -2988,7 +2993,11 @@ A send-back that leaves no change and awaits no fix ends the batch: its pull req
 While it waits, each pass still reads the batch's pull request and its comments, so a pull request merged or closed where the project lives is followed as usual, but it combines nothing and merges nothing, even when its checks pass on a rerun or every member has left.
 It reads the checks at whatever its pull request carries, the held version or the commit of an early run the send-back dropped, only so the panel says whether a check still runs (`Batches.checksReading`).
 Try again ends the wait.
-Every combine of an open batch, the one that takes the awaited fix, Try again and a send-back included, reads the batch branch where the project lives first, so a push whose record was lost is combined over instead of refused every time (`Batches.moved`).
+Every combine of an open batch,
+the one that takes the awaited fix,
+Try again and a send-back included,
+reads the batch branch where the project lives first,
+so a push whose record was lost is combined over instead of refused every time (`BatchBranch.moved`).
 When the awaited repair's task closes first, the batch stays held with no repair to wait for, and the feed says so once (`BATCH_WORDS.fixClosed`): another repair's approved fix, or Try again, ends the hold.
 For a flake, the repair runs the failed checks again where the project lives, and checks that run again end the hold by the host's own reading; the flaky test still gets an owner.
 A declared fix's checks run with the batch before it is approved (the captain's plan for a held batch's fix).
