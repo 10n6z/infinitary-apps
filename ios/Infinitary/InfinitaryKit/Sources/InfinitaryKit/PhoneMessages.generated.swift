@@ -3135,9 +3135,11 @@ public enum PhoneMessages {
     public static func `integrationsXSetupTitle`() -> String { PhoneWords.format("integrationsXSetupTitle", []) }
     public static func `integrationsXSetupTraining`() -> String { PhoneWords.format("integrationsXSetupTraining", []) }
     public static func `integrationsXSetupWhichApp`() -> String { PhoneWords.format("integrationsXSetupWhichApp", []) }
+    public static func `keptAllowance`() -> String { PhoneWords.format("keptAllowance", []) }
     public static func `keptChecks`() -> String { PhoneWords.format("keptChecks", []) }
     public static func `keptChecksFailed`() -> String { PhoneWords.format("keptChecksFailed", []) }
     public static func `keptConflict`() -> String { PhoneWords.format("keptConflict", []) }
+    public static func `keptContinuation`() -> String { PhoneWords.format("keptContinuation", []) }
     public static func `keptDecisionQuestion`(`title`: String) -> String { PhoneWords.format("keptDecisionQuestion", [`title`]) }
     public static func `keptDecisionWait`() -> String { PhoneWords.format("keptDecisionWait", []) }
     public static func `keptDraft`() -> String { PhoneWords.format("keptDraft", []) }
@@ -13818,9 +13820,11 @@ extension PhoneWords {
         "integrationsXSetupTitle": [],
         "integrationsXSetupTraining": [],
         "integrationsXSetupWhichApp": [],
+        "keptAllowance": [],
         "keptChecks": [],
         "keptChecksFailed": [],
         "keptConflict": [],
+        "keptContinuation": [],
         "keptDecisionQuestion": ["title"],
         "keptDecisionWait": [],
         "keptDraft": [],

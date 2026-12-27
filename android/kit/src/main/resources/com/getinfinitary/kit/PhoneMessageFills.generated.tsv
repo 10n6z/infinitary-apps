@@ -3129,9 +3129,11 @@ integrationsXSetupStepPage
 integrationsXSetupTitle		
 integrationsXSetupTraining		
 integrationsXSetupWhichApp		
+keptAllowance		
 keptChecks		
 keptChecksFailed		
 keptConflict		
+keptContinuation		
 keptDecisionQuestion	title	
 keptDecisionWait		
 keptDraft		
