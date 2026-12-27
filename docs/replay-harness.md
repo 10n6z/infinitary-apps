@@ -288,7 +288,7 @@ It runs as a step of the `mac` lane in `.github/workflows/verify.yml` - inside e
   `reviews.ts`,
   `taskPlacement.ts` and `workPosture.ts`),
   the owners of its crewmates' cards,
-  their browser door and its integration asks (`crewmateCards.ts`,
+  their browser door and its integration asks (`crewmateCards.ts` with `crewmateCardMerges.ts`,
   `cardBrowserActions.ts` and `integrationAsks.ts`),
   the owners that read its reviews and its story notes (`reviewReads.ts` and `storyNoteReads.ts`),
   the owners that take in its crewmates' reports and do the host's own work in a project's folder (`reportIntake.ts` and `inPlaceWork.ts`),
