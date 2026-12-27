@@ -30,9 +30,14 @@ const LISTED = ["INF-7", "INF-7-2"];
 const OWN = "My notes";
 const HOLDS = [[]] as string[][];
 for (const name of [...LISTED, OWN]) HOLDS.push(...HOLDS.map((held) => [...held, name]));
-/** How an index can stand: whole, whole beside one a stop left half written, or gone. */
-const INDEXES = ["whole", "one half written beside it", "missing"] as const;
+/** How an index can stand: whole, whole beside a next one a stop left half written, cut short itself, or gone. */
+const INDEXES = ["whole", "one half written beside it", "cut short", "missing"] as const;
 type Index = (typeof INDEXES)[number];
+/** Each way one side's index can stand beside a whole one, computer's first: neither side's is read through the other's. */
+const INDEX_PAIRS: readonly (readonly [Index, Index])[] = [
+  ...INDEXES.map((index) => [index, "whole"] as const),
+  ...INDEXES.slice(1).map((index) => ["whole", index] as const),
+];
 type Side = "home" | "computer";
 /** Where a side keeps `name`: the person's own folder differs only in case, which a Mac or Windows takes for one. */
 const folderOf = (side: Side, name: string) =>
@@ -60,7 +65,9 @@ function lay(dir: string, side: Side, held: readonly string[], index: Index): vo
     writeFileSync(join(dir, name, ".kept.json"), JSON.stringify(entry));
     entries.push(entry);
   }
-  if (index !== "missing") writeFileSync(join(dir, "index.json"), JSON.stringify({ entries }));
+  const text = JSON.stringify({ entries });
+  if (index !== "missing")
+    writeFileSync(join(dir, "index.json"), index === "cut short" ? text.slice(0, -3) : text);
   if (index === "one half written beside it") writeFileSync(join(dir, "index.json.next"), '{"ent');
 }
 
@@ -145,40 +152,39 @@ describe("a computer's kept working files brought to the first mate living there
       let cases = 0;
       for (const computer of HOLDS)
         for (const home of HOLDS)
-          for (const index of INDEXES)
-            for (const homeIndex of ["whole", "missing"] as const) {
-              const says = `computer ${computer} (${index}), home ${home} (${homeIndex})`;
-              lay(at.computer, "computer", computer, index);
-              lay(at.home, "home", home, homeIndex);
-              at.bring();
+          for (const [index, homeIndex] of INDEX_PAIRS) {
+            const says = `computer ${computer} (${index}), home ${home} (${homeIndex})`;
+            lay(at.computer, "computer", computer, index);
+            lay(at.home, "home", home, homeIndex);
+            at.bring();
 
-              const own = linesOf("home", home);
-              const brought = linesOf("computer", computer);
-              expect([says, keptIn(at.home)]).toEqual([says, [...own, ...brought].sort()]);
-              // What the first mate already kept is where it was, and nothing stays behind to be set aside.
-              for (const name of home)
-                expect(
-                  readFileSync(join(at.home, folderOf("home", name), "report.md"), "utf8"),
-                ).toBe(thing("home", name).words);
-              const lower = readdirSync(at.home).map((name) => name.toLowerCase());
-              expect([says, lower.length]).toEqual([says, new Set(lower).size]);
-              expect([says, readdirSync(at.computer)]).toEqual([says, []]);
+            const own = linesOf("home", home);
+            const brought = linesOf("computer", computer);
+            expect([says, keptIn(at.home)]).toEqual([says, [...own, ...brought].sort()]);
+            // What the first mate already kept is where it was, and nothing stays behind to be set aside.
+            for (const name of home)
+              expect(readFileSync(join(at.home, folderOf("home", name), "report.md"), "utf8")).toBe(
+                thing("home", name).words,
+              );
+            const lower = readdirSync(at.home).map((name) => name.toLowerCase());
+            expect([says, lower.length]).toEqual([says, new Set(lower).size]);
+            expect([says, readdirSync(at.computer)]).toEqual([says, []]);
 
-              // A Remove pressed before the computer kept its files ends the first mate's and leaves those.
-              const store = at.store();
-              await store.pass([{ closedBy: null, keptBy: REMOVED_AT }]);
-              const stays = [...own.filter((each) => each.endsWith("unlisted")), ...brought].sort();
-              expect([says, keptIn(at.home)]).toEqual([says, stays]);
-              // The next one, or the chosen time, ends them too.
-              await store.pass([{ closedBy: 10_000 }]);
-              expect([says, keptIn(at.home)]).toEqual([
-                says,
-                stays.filter((each) => each.endsWith("unlisted")),
-              ]);
-              at.clear();
-              cases += 1;
-            }
-      expect(cases).toBe(8 * 8 * 3 * 2);
+            // A Remove pressed before the computer kept its files ends the first mate's and leaves those.
+            const store = at.store();
+            await store.pass([{ closedBy: null, keptBy: REMOVED_AT }]);
+            const stays = [...own.filter((each) => each.endsWith("unlisted")), ...brought].sort();
+            expect([says, keptIn(at.home)]).toEqual([says, stays]);
+            // The next one, or the chosen time, ends them too.
+            await store.pass([{ closedBy: 10_000 }]);
+            expect([says, keptIn(at.home)]).toEqual([
+              says,
+              stays.filter((each) => each.endsWith("unlisted")),
+            ]);
+            at.clear();
+            cases += 1;
+          }
+      expect(cases).toBe(8 * 8 * 7);
     },
     TIMEOUT_MS,
   );
@@ -190,19 +196,20 @@ describe("a computer's kept working files brought to the first mate living there
       let stops = 0;
       for (const computer of HOLDS)
         for (const home of HOLDS)
-          for (const index of INDEXES) {
+          for (const [index, homeIndex] of INDEX_PAIRS) {
+            // A first mate that never kept a file has no folder yet, so no index either.
+            if (home.length === 0 && homeIndex !== "whole") continue;
             const place = () => {
               at.clear();
               lay(at.computer, "computer", computer, index);
-              // A first mate that never kept a file has no folder yet.
-              if (home.length > 0) lay(at.home, "home", home, "whole");
+              if (home.length > 0) lay(at.home, "home", home, homeIndex);
             };
             place();
             const before = at.before();
             const steps = at.bring().length;
             const after = [...linesOf("home", home), ...linesOf("computer", computer)].sort();
             for (let cutAt = 0; cutAt < steps; cutAt++) {
-              const says = `computer ${computer} (${index}), home ${home}, stopped at ${cutAt}`;
+              const says = `computer ${computer} (${index}), home ${home} (${homeIndex}), stopped at ${cutAt}`;
               place();
               at.takeBack(at.bring(cutAt));
               expect([says, at.before()]).toEqual([says, before]);
@@ -213,7 +220,7 @@ describe("a computer's kept working files brought to the first mate living there
               stops += 1;
             }
           }
-      expect(stops).toBeGreaterThan(8 * 8 * 3);
+      expect(stops).toBeGreaterThan(8 * 8 * 4);
     },
     TIMEOUT_MS,
   );
