@@ -31,7 +31,8 @@ every task's program code dropped and read again.
   Once the crew's own memory is at 80% of the ceiling or less, `MemoryHigh` goes back to 90% and the task's limit comes off.
   A limit that an app that quit meanwhile left goes the same way.
   The watch compares `memory.high` with `memory.max` because systemd can apply a change after the command times out.
-  Admission and the watch both follow a lower hard ceiling even then. Only a ceiling refresh changes the crew’s hard and swap limits after startup.
+  Admission and the watch both follow a lower hard ceiling even then.
+  Only a ceiling refresh changes the crew’s hard and swap limits after startup.
 - **What it covers.**
   Every program in the crew slice, whether or not it asked the heavy-run line, a program that fills in-memory files included.
 - **What it cannot do.**
