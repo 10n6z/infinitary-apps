@@ -389,8 +389,8 @@ export function oomdPressureLimit(shown: string): number | undefined {
 /**
  * Has systemd-oomd watch the crew slice itself wherever it watches the session
  * around it. Where it watches nothing there the slice stays unwatched, so
- * systemd-oomd stops nothing it did not stop before; a slowing that fails there
- * is `liftCrew`'s to end. A call of its own, whose refusal leaves the ceiling
+ * systemd-oomd stops nothing it did not stop before; `liftCrew` can still
+ * relieve a stall there. A call of its own, whose refusal leaves the ceiling
  * and the groups on; before systemd 250 a person's systemd takes the setting
  * and never tells systemd-oomd.
  *

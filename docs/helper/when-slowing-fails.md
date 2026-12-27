@@ -40,7 +40,8 @@ every task's program code dropped and read again.
 - **Beside systemd-oomd.**
   Where systemd-oomd watches the crew slice ([Linux's memory guard and the app](memory-guard.md)) it can act first:
   Ubuntu's waits 20 seconds above its limit, and this watch 30.
-  Where it does not, this watch is the only thing that ends a slowing that failed.
+  Where it does not, this watch can still relieve a stall it detects,
+  and the kernel can still stop programs by itself once the crew reaches its ceiling.
 - **What it cannot do.**
   Two limits hold a lifted crew: the one task's own, inside which the kernel stops only that task's programs, and the ceiling every task shares.
   Where the other tasks grow past what is left under the ceiling, the kernel chooses across all of them.

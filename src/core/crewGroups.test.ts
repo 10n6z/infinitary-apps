@@ -207,7 +207,7 @@ describe("starting the groups", () => {
         [unit("auto", 0), unit("kill", 2_147_483_648), unit("kill", 3_435_973_837)].join("\n"),
       ),
     ).toEqual(crewAt(25));
-    // Nothing watched: the app brings no stop of its own.
+    // Nothing watched: the app does not ask systemd-oomd to watch the crew.
     expect(await watchedAt(UNWATCHED)).toEqual([]);
   });
 
