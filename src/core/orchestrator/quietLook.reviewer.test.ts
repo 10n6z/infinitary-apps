@@ -417,7 +417,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
             taskKey: "INF-8",
           },
         },
-        "supervisor",
+        "supervision",
         h.reviewId,
       );
       await h.supervisor.steer.steerInternal(
@@ -515,7 +515,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
               round: 2,
             },
           },
-          "supervisor",
+          "supervision",
           h.reviewId,
         ),
     ],
