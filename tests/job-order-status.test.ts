@@ -6,7 +6,7 @@ import { SCRIPTS } from "../scripts/job-order-status.ts";
 import { read } from "./helpers/releaseWorkflows";
 import { statusProject, statusStep } from "./helpers/statusProject";
 
-vi.setConfig({ testTimeout: 120_000 });
+vi.setConfig({ testTimeout: 20_000 });
 
 /**
  * INF-20199's approved fix 1, "the check runs once for each new job order, and
