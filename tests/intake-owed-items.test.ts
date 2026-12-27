@@ -27,7 +27,7 @@ import {
   splitDigests,
 } from "../scripts/intake/owed-items.mjs";
 import { directionMismatches } from "../scripts/intake/rule-text.mjs";
-import { CHECK_FAILS, WHY } from "../scripts/intake/whose-turn.mjs";
+import { WHY } from "../scripts/intake/whose-turn.mjs";
 import { renderAppToolReply } from "../src/core/axi/appToolCommands.ts";
 
 const OWED_CLI = fileURLToPath(new URL("../scripts/intake/owed-items.mjs", import.meta.url));
@@ -600,6 +600,10 @@ describe("owed-items.mjs, what a round lists", () => {
     expect(files(first.stdout)).toEqual(
       ["open-1", "closed-1", "pulls-1", "pushes-1", ...indexes].map((f) => join(dir, f)),
     );
+    // A recheck that passed over a refused item fails with its index saved, so its failed runs count.
+    expect(first.stdout).toContain(
+      `infinitary-forge-axi read --path '/repos/example-org/infinitary/actions/workflows/whose-turn.yml/runs?branch=main&event=schedule&status=completed&per_page=100' --fields workflow_runs.id > ${join(dir, "turns-run")}\n`,
+    );
     saveNoIndexes(dir);
     expect(first.stdout.split("\n")[0]).toBe(
       `infinitary-forge-axi read --path '${open}&page=1' ${itemFields.map((f) => `--fields ${f}`).join(" ")} > ${join(dir, "open-1")}`,
@@ -772,7 +776,7 @@ describe("what GitHub's recheck of whose turn it is changes in the list", () => 
 
   it("leaves out a reply on a pull request whose check fails, as waiting on its author", () => {
     expect(owedItems(pullRequest).batches).toEqual([[2050]]);
-    for (const why of CHECK_FAILS) {
+    for (const why of [WHY.requiredFails, WHY.checksFailed]) {
       const listed = owedItems({ ...pullRequest, turns: index({ why }) });
       expect(listed.batches, why).toEqual([]);
       expect(listed.skipped.waitingOnAuthor, why).toBe(1);

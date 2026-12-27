@@ -458,16 +458,17 @@ export function readsToSave(saved, { repo, since = null, now = Date.now(), pageS
     if (!logins.length) for (const id of botCommentsToRead(saved)) want(`botcomment-${id}`, `${base}/issues/comments/${id}`, ["body"]);
   }
   /** An artifact's index: the workflow's runs and the artifacts by its name, then the newest one's file. */
-  const indexed = (kind, workflow, event, name, file) => {
+  const indexed = (kind, workflow, runs, name, file) => {
     const { run, artifact } = saved[kind] ?? {};
-    want(`${kind}-run`, `${base}/actions/workflows/${workflow}/runs?branch=main&event=${event}&status=success&per_page=100`, ["workflow_runs.id"]);
+    want(`${kind}-run`, `${base}/actions/workflows/${workflow}/runs?branch=main&${runs}&per_page=100`, ["workflow_runs.id"]);
     want(`${kind}-artifact`, `${base}/actions/artifacts?name=${name}&per_page=100`, ["artifacts.id", "artifacts.expired", "artifacts.created_at", "artifacts.workflow_run.id"]);
     if (run && artifact && !(`${kind}-index` in pages))
       reads.push({ file: `${kind}-index`, command: `infinitary-forge-axi artifact --run-id ${run} --artifact-id ${artifact} --file ${file}` });
   };
-  if (handoff) indexed("handoff", "intake-handoff.yml", "workflow_dispatch", "intake-handoff", "index.json");
-  // Its timer alone: a run started by hand may be a dry run.
-  if (turns) indexed("turns", "whose-turn.yml", "schedule", "whose-turn", "turns.json");
+  if (handoff) indexed("handoff", "intake-handoff.yml", "event=workflow_dispatch&status=success", "intake-handoff", "index.json");
+  // Its timer alone: a run started by hand may be a dry run. A failed run counts too, since one that
+  // passed over an item GitHub refused fails at its end with the index of every other item saved.
+  if (turns) indexed("turns", "whose-turn.yml", "event=schedule&status=completed", "whose-turn", "turns.json");
   return reads;
 }
 
