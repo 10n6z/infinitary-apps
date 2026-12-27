@@ -1367,7 +1367,7 @@ since the log then starts over and is written over:
 with the plain sync,
 a power cut left a record whose newest pages were in neither file,
 and it no longer opened.
-SQLite uses the setting for each new log's header as well, so the first save after a whole fold waits for one full sync, 6 ms on a Mac at rest and 10 on a busy one.
+SQLite uses the setting for each new log's header as well, so the first save after a whole fold waits for one full sync: 6 ms at the middle on a Mac at rest, and on a busy one 10 ms at the middle and 59 at most.
 
 **An answer waits for the disk** (`src/core/storage/onDisk.ts`):
 SQLite answers a commit once its pages are with the system,
@@ -1396,9 +1396,12 @@ A save that begins while a sync writes the log's pages out waits for that part,
 as it does under a fold,
 though not for the longer part that empties the drive's cache.
 On a disk that kept up,
-none of 2,808 replayed saves was held 50 ms.
+where no replayed save was held 50 ms without the syncs,
+1 of 4,845 was with them, for 58 ms.
+The slowest hundredth of the main thread's turns there went from 10 to 18 ms at rest,
+and from 13 to 32 ms while two other programs saved heavily.
 On an overloaded one,
-128 of about 31,000 were,
+128 of about 31,000 saves were held 50 ms,
 against 68 without the syncs,
 and holds of a second or longer were as rare as without them.
 Syncing each commit in SQLite instead (`synchronous = FULL` with `fullfsync`) was measured and refused: it held the main thread 8 ms at a middling turn and 45 ms at the slowest hundredth.

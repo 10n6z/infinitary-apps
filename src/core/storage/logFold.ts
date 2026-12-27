@@ -45,8 +45,8 @@ export function limitLogFile(db: AppDatabase): void {
 /**
  * Has this writer's own folds reach the drive (`FOLDS_REACH_THE_DRIVE`): those it
  * makes at `LOG_LIMIT_FRAMES` and when it closes. It covers the header of a log
- * that starts over too: one full sync inside that log's first commit, 6 ms on a
- * Mac at rest and 10 on a busy one.
+ * that starts over too: one full sync inside that log's first commit, 6 ms at
+ * the middle on a Mac at rest, and on a busy one 10 at the middle and 59 at most.
  */
 export function syncFoldsFully(db: AppDatabase): void {
   db.pragma(FOLDS_REACH_THE_DRIVE);
