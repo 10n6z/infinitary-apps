@@ -664,6 +664,8 @@ async function drivePage(
 ): Promise<HostBrowserPage> {
   taskWindows.add(win);
   const contents = win.webContents;
+  // From here, since a window's opener may use a device through it before its guard is in.
+  const endUnfollowed = unfollowedCaptures(contents, grants);
   pageRefusals.set(contents, open.onRefused);
   // A page another page opened is let use what its browser was.
   pageGrants.set(contents, grants);
@@ -857,7 +859,6 @@ async function drivePage(
   });
 
   const commands = protocolCommands(shared, state);
-  const endUnfollowed = unfollowedCaptures(contents, grants);
   return {
     cookies: cookieJar(contents.session),
     storage: pageStorage(send, true, (origin) =>
@@ -972,14 +973,14 @@ function unfollowedCaptures(
   contents: WebContents,
   grants: AskGrants,
 ): () => (() => Promise<void>) | undefined {
-  let calls = grants.captured.calls;
+  let seen = grants.captured.calls;
   return () => {
-    const captured = calls !== grants.captured.calls;
-    calls = grants.captured.calls;
-    if (!captured || !grants.openedWindow || contents.isDestroyed()) return undefined;
-    const { origins } = grants.captured;
-    if (!contents.mainFrame.framesInSubtree.some((frame) => origins.has(frame.origin)))
-      return undefined;
+    const { calls, last } = grants.captured;
+    const since = seen;
+    seen = calls;
+    if (calls === since || !grants.openedWindow || contents.isDestroyed()) return undefined;
+    const used = (frame: Electron.WebFrameMain): boolean => (last.get(frame.origin) ?? 0) > since;
+    if (!contents.mainFrame.framesInSubtree.some(used)) return undefined;
     return async () => {
       if (contents.isDestroyed()) return;
       let gone = false;
@@ -996,13 +997,17 @@ function unfollowedCaptures(
       contents.on("did-fail-load", failed);
       contents.on("will-prevent-unload", leave);
       try {
-        const done = nextLoad(contents, SETTLE_MS);
-        if (documentRequests.get(contents)?.formAnswer) {
-          // Its address alone, so the form is not sent again; one with a
+        const url = contents.getURL().split("#", 1)[0] ?? "";
+        // Chromium loads no window again that never left its first blank page.
+        if (url && url !== "about:blank") {
+          const done = nextLoad(contents, SETTLE_MS);
+          // Its address alone, so a form is not sent again; one with a
           // fragment would stay on its document.
-          void contents.loadURL(contents.getURL().split("#", 1)[0] ?? "").catch(() => undefined);
-        } else contents.reload();
-        await done;
+          if (documentRequests.get(contents)?.formAnswer)
+            void contents.loadURL(url).catch(() => undefined);
+          else contents.reload();
+          await done;
+        }
         // A site that answers slowly keeps the old document until it does.
         if (!gone && !contents.isDestroyed()) {
           await contents.loadURL("about:blank").catch(() => contents.forcefullyCrashRenderer());

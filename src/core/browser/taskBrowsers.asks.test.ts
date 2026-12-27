@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type FakePage, flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
+import { FakePage, flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
 import type { HostAskKind } from "../host";
 
 /**
@@ -125,6 +125,22 @@ describe("a permission the captain is asked", () => {
     void asks(page, "camera");
     await flush();
     expect(browsers.fact("t1")).toHaveProperty("ask");
+  });
+
+  it("takes back what a window was let use that finished opening after control returned", async () => {
+    const { browsers, page, handle } = await held();
+    const popup = page.opened.onPopup(`${URL}/call`);
+    if (!popup) throw new Error("The core refused the window");
+    const late = new FakePage(
+      { ...page.opened, ...popup.events, viewport: popup.viewport },
+      page.cookies,
+      page.store,
+    );
+    expect(await browsers.returnControl("t1", handle)).toEqual({ ok: true });
+    popup.opened(late);
+    await flush();
+    expect(late.effects).toContain("revoke asks");
+    expect(late.copies).toBe(false);
   });
 });
 

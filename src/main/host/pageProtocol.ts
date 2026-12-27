@@ -129,8 +129,8 @@ export class AskGrants {
   private revokes = 0;
   /** What each camera or microphone call the page's guard let run, and that has not ended, may still open. */
   private readonly calls = new Set<{ origin: string; permissions: readonly AskPermission[] }>();
-  /** Every site a camera or microphone call was let run for, and how many calls that was. */
-  readonly captured = { origins: new Set<string>(), calls: 0 };
+  /** How many camera and microphone calls were let run, and which was each site's last. */
+  readonly captured = { calls: 0, last: new Map<string, number>() };
   /** A page of the browser opened a window (`endUnfollowed`, ./taskBrowser.ts). */
   openedWindow = false;
 
@@ -163,8 +163,8 @@ export class AskGrants {
   letCapture(kind: HostAskKind, origin: string): () => void {
     const call = { origin, permissions: ASK_PERMISSIONS[kind] };
     this.calls.add(call);
-    this.captured.origins.add(origin);
     this.captured.calls += 1;
+    this.captured.last.set(origin, this.captured.calls);
     return () => this.calls.delete(call);
   }
 
