@@ -299,7 +299,7 @@ async function holdFrameTimers(page: Page, title: string): Promise<() => Promise
     window.setTimeout = ((run: TimerHandler, delay?: number, ...rest: unknown[]) => {
       if (!holding || typeof run !== "function") return realSet(run, delay, ...rest);
       const id = next--;
-      held.set(id, { run, delay, rest });
+      held.set(id, { run: run as Held["run"], delay, rest });
       return id;
     }) as typeof window.setTimeout;
     window.clearTimeout = ((id?: number) => {
