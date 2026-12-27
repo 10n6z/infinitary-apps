@@ -94,8 +94,9 @@ which `readNixProfile` (`src/core/update/nixProfile.ts`) reads with each offer f
 - **A profile `nix-env` manages** (it holds `manifest.nix`): `nix-env -iE` replaces the package of the same name.
 - **No profile of the person's holds it**, as when the system's configuration or Home Manager installs it: the notice names no command, since any would install a second copy.
 
-The line for another computer (`docs/devices.md`, "Updating a package over the connection") cannot read that computer's profile.
-It runs `nix-env -q` first, so it updates a copy `nix-env` manages and changes nothing where `nix-env` manages none; on a profile `nix profile` manages, Nix refuses it.
+The line for another computer (`docs/devices.md`, "Updating a package over the connection") runs there, since this one cannot read that computer's profile.
+Its own `sh` looks through the same two profiles for the one whose `infinitary` its manifest lists, and makes the same choice (`UPDATE_THERE`).
+Where none holds it, the line says so and changes nothing.
 
 ## Git
 

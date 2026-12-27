@@ -1,6 +1,7 @@
 import { readFile, readlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import * as m from "@shared/i18n/messages.generated";
 import { z } from "zod";
 import { shellWord } from "../devices/shellWord";
 import type { BuildDownload } from "./releaseBuilds";
@@ -91,10 +92,42 @@ export async function readNixProfile(
 }
 
 /**
+ * What another computer's line runs there, since this one cannot read its
+ * profile: `readNixProfile`'s look and `nixUpdateCommand`'s choice in plain
+ * sh, on the copy the profile's own `infinitary` starts. `$1` is the build and
+ * `$2` what it says where no profile holds a copy. It holds no single quote,
+ * so it sits in a pair of them and any login shell takes the line.
+ */
+// i18n-exempt: a shell command a person runs, the same in every language
+const UPDATE_THERE = [
+  'np() { nix --extra-experimental-features "nix-command flakes" profile "$@"; }',
+  'for l in "$HOME/.nix-profile" "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profile"',
+  'do p=$(readlink "$l") || continue',
+  "case $p in /*) ;; *) p=${l%/*}/$p;; esac",
+  "j=$p/manifest.json",
+  // `readlink -f` answers a missing file's path too, inside a lone package's
+  // own bin, and the line would then replace that package.
+  '[ -e "$p/bin/infinitary" ] || continue',
+  'old=$(readlink -f "$p/bin/infinitary" | cut -d/ -f1-4)',
+  'if grep -qs "\\"$old\\"" "$j"',
+  "then n=4",
+  'while grep -q "\\"priority\\":$n[,}]" "$j"; do n=$((n - 1)); done',
+  'np install --profile "$p" --priority "$n" --impure --expr "$1" && np remove --profile "$p" "$old"',
+  "exit",
+  'elif [ ! -e "$j" ] && grep -qs "\\"$old\\"" "$p/manifest.nix"',
+  'then nix-env -p "$p" -iE "_: $1"',
+  "exit",
+  "fi",
+  "done",
+  'echo "$2" >&2',
+  "exit 1",
+].join("; ");
+
+/**
  * The command that puts an offered Nix build in place of the installed one,
  * in the profile that holds it; none for a copy no profile of the person's
  * holds, where any would install a second copy. An absent profile is another
- * computer's, which this one cannot read.
+ * computer's, whose line looks for itself (`UPDATE_THERE`).
  *
  * `nix profile` never replaces a package: two that share a file conflict
  * unless their priorities differ. So the new one goes in beside the old at
@@ -109,10 +142,10 @@ export function nixUpdateCommand(
   if (profile === null) return null;
   // i18n-exempt: a shell command a person runs, the same in every language
   const build = `(import <nixpkgs> {}).callPackage (builtins.fetchurl { url = "${download.url}"; sha256 = "${download.sha256}"; }) {}`;
-  // The query stops the line where nix-env manages no Infinitary, before it
-  // installs a second copy.
-  // i18n-exempt: a shell command a person runs, the same in every language
-  if (!profile) return `nix-env -q 'infinitary.*' && nix-env -iE '_: ${build}'`;
+  if (!profile) {
+    // i18n-exempt: a shell command a person runs; its one sentence is from the catalog
+    return `sh -c '${UPDATE_THERE}' sh '${build}' ${shellWord(m.updateNixNotInProfile())}`;
+  }
   const at = shellWord(profile.path);
   // i18n-exempt: a shell command a person runs, the same in every language
   if (profile.tool === "nix-env") return `nix-env -p ${at} -iE '_: ${build}'`;

@@ -10652,6 +10652,7 @@ public enum PhoneMessages {
     public static func `updateMacNotInstalled`() -> String { PhoneWords.format("updateMacNotInstalled", []) }
     public static func `updateMacNotStaged`() -> String { PhoneWords.format("updateMacNotStaged", []) }
     public static func `updateMacTooOld`() -> String { PhoneWords.format("updateMacTooOld", []) }
+    public static func `updateNixNotInProfile`() -> String { PhoneWords.format("updateNixNotInProfile", []) }
     public static func `updateNoRelease`() -> String { PhoneWords.format("updateNoRelease", []) }
     public static func `updateNoneToInstall`() -> String { PhoneWords.format("updateNoneToInstall", []) }
     public static func `updateNotFollowed`() -> String { PhoneWords.format("updateNotFollowed", []) }
@@ -21503,6 +21504,7 @@ extension PhoneWords {
         "updateMacNotInstalled": [],
         "updateMacNotStaged": [],
         "updateMacTooOld": [],
+        "updateNixNotInProfile": [],
         "updateNoRelease": [],
         "updateNoneToInstall": [],
         "updateNotFollowed": [],

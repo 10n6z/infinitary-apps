@@ -12460,6 +12460,7 @@
     <string name="updateMacNotInstalled">Не удалось установить обновление. Попробуйте снова или скачайте образ диска со страницы выпусков.</string>
     <string name="updateMacNotStaged">Обновление загружено, но его не удалось подготовить к замене этой копии, поэтому ничего не изменилось. Попробуйте снова или скачайте образ диска со страницы выпусков.</string>
     <string name="updateMacTooOld">Чтобы обновляться в приложении, установите Infinitary на macOS Monterey или новее.</string>
+    <string name="updateNixNotInProfile">Ни один профиль Nix этой учётной записи не содержит Infinitary, поэтому ничего не изменилось.</string>
     <string name="updateNoRelease">В этом канале пока нет ни одного выпуска.</string>
     <string name="updateNoneToInstall">Нет обновления, которое это приложение может установить само.</string>
     <string name="updateNotFollowed">Это приложение больше не следует за этой версией, поэтому ничего не установлено.</string>

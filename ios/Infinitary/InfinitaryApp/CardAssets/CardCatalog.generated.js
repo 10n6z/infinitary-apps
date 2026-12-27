@@ -355278,6 +355278,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Install Infinitary on macOS Monterey or later to use in-app updates.`;
   }
+  function updateNixNotInProfile() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يحتوي أي ملف شخصي لـ Nix في هذا الحساب على Infinitary، لذا لم يتغير شيء.`;
+      case "cs":
+        return `Žádný profil Nix tohoto účtu neobsahuje Infinitary, takže se nic nezměnilo.`;
+      case "de":
+        return `Kein Nix-Profil dieses Kontos enthält Infinitary, daher hat sich nichts geändert.`;
+      case "es":
+        return `Ningún perfil de Nix de esta cuenta contiene Infinitary, así que nada cambió.`;
+      case "fr":
+        return `Aucun profil Nix de ce compte ne contient Infinitary, donc rien n’a changé.`;
+      case "ja":
+        return `このアカウントの Nix プロファイルに Infinitary がないため、何も変更されていません。`;
+      case "ko":
+        return `이 계정의 Nix 프로필에 Infinitary가 없어서 아무것도 바뀌지 않았어요.`;
+      case "pl":
+        return `Żaden profil Nix tego konta nie zawiera Infinitary, więc nic się nie zmieniło.`;
+      case "pt-BR":
+        return `Nenhum perfil do Nix desta conta contém o Infinitary, então nada mudou.`;
+      case "ru":
+        return `Ни один профиль Nix этой учётной записи не содержит Infinitary, поэтому ничего не изменилось.`;
+      case "vi":
+        return `Không hồ sơ Nix nào của tài khoản này có Infinitary nên không có gì thay đổi.`;
+      case "zh-Hans":
+        return `此账户的 Nix 配置文件（profile）中没有 Infinitary，所以没有任何更改。`;
+      case "zh-Hant":
+        return `此帳號的 Nix 設定檔（profile）中沒有 Infinitary，所以沒有任何變更。`;
+      case "en-XA":
+        return `[Ñö Ñîẋ þŕöƒîļé öƒ ţĥîš áççöûñţ ĥöļðš Îñƒîñîţáŕý, šö ñöţĥîñĝ çĥáñĝéð. ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮No Nix profile of this account holds Infinitary, so nothing changed.‬`;
+    }
+    return `No Nix profile of this account holds Infinitary, so nothing changed.`;
+  }
   function updateNoRelease() {
     switch (currentLanguage()) {
       case "ar":
@@ -371940,6 +371975,7 @@ var PhoneCardCatalog = (function(exports) {
     updateMacNotInstalled,
     updateMacNotStaged,
     updateMacTooOld,
+    updateNixNotInProfile,
     updateNoRelease,
     updateNoneToInstall,
     updateNotFollowed,
@@ -381390,6 +381426,7 @@ var PhoneCardCatalog = (function(exports) {
     "updateMacNotInstalled": [],
     "updateMacNotStaged": [],
     "updateMacTooOld": [],
+    "updateNixNotInProfile": [],
     "updateNoRelease": [],
     "updateNoneToInstall": [],
     "updateNotFollowed": [],
@@ -390845,6 +390882,7 @@ var PhoneCardCatalog = (function(exports) {
     updateMacNotInstalled,
     updateMacNotStaged,
     updateMacTooOld,
+    updateNixNotInProfile,
     updateNoRelease,
     updateNoneToInstall,
     updateNotFollowed,

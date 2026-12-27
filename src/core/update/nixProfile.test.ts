@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { thisDeviceSystem } from "../platform";
-import { linuxUpdateCommand } from "./linuxInstall";
 import { createInstalledUpdateChecker } from "./updateChecker";
 
 // Issue #2296: every Nix copy was shown `nix-env -iE`, which Nix refuses on a
@@ -135,11 +134,5 @@ describe("the command that updates a Nix copy", () => {
       newStyle(4, STORE_PATH.replace("alpha.275", OFFERED)),
     );
     expect((await updates.checkNow()).upgradeCommand).toBe("");
-  });
-
-  it("asks nix-env whether it manages Infinitary first on another computer, whose profile is unknown", () => {
-    expect(
-      linuxUpdateCommand({ chip: "x64", package: "nix" }, { url: URL_OFFERED, sha256: SHA256 }),
-    ).toBe(`nix-env -q 'infinitary.*' && nix-env -iE '_: ${BUILD}'`);
   });
 });

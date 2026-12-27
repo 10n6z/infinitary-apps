@@ -12098,6 +12098,7 @@
     <string name="updateMacNotInstalled">No se pudo instalar la actualización. Inténtalo de nuevo o descarga la imagen de disco desde la página de versiones.</string>
     <string name="updateMacNotStaged">La actualización se descargó, pero no se pudo preparar para reemplazar esta copia, así que no cambió nada. Inténtalo de nuevo o descarga la imagen de disco desde la página de versiones.</string>
     <string name="updateMacTooOld">Instala Infinitary en macOS Monterey o posterior para usar las actualizaciones dentro de la app.</string>
+    <string name="updateNixNotInProfile">Ningún perfil de Nix de esta cuenta contiene Infinitary, así que nada cambió.</string>
     <string name="updateNoRelease">Todavía no hay ninguna versión disponible en este canal.</string>
     <string name="updateNoneToInstall">No hay ninguna actualización que esta app pueda instalar por sí misma.</string>
     <string name="updateNotFollowed">Esta app ya no sigue esa versión, así que no se instaló nada.</string>

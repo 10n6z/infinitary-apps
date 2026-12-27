@@ -10652,6 +10652,7 @@ object PhoneMessages {
     fun `updateMacNotInstalled`(): String = PhoneWords.format("updateMacNotInstalled", listOf())
     fun `updateMacNotStaged`(): String = PhoneWords.format("updateMacNotStaged", listOf())
     fun `updateMacTooOld`(): String = PhoneWords.format("updateMacTooOld", listOf())
+    fun `updateNixNotInProfile`(): String = PhoneWords.format("updateNixNotInProfile", listOf())
     fun `updateNoRelease`(): String = PhoneWords.format("updateNoRelease", listOf())
     fun `updateNoneToInstall`(): String = PhoneWords.format("updateNoneToInstall", listOf())
     fun `updateNotFollowed`(): String = PhoneWords.format("updateNotFollowed", listOf())
