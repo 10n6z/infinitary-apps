@@ -1025,6 +1025,7 @@ class PhoneSession(
                 // A page opens only as it is asked; an ending still ends the wait after a reconnect.
                 channel == "inf:app:sign-in-page" && !replayed -> PhoneSignInPage.read(payload)?.let { onSignInPage?.invoke(it) }
                 channel == "inf:app:sign-in-ended" -> payload["id"].text?.let { onSignInEnded?.invoke(it) }
+                channel == "inf:save:unconfirmed" -> say(PhoneMessages.`recordNotOnDisk`())
                 channel == "inf:secrets:changed" -> onSecretsChanged?.invoke()
                 channel == "inf:card-links" && homeSharesCards -> PhoneCardLinks.View.read(payload)?.let { _cardLinks.value = it }
                 channel == "inf:browser:private-sites" && payload != null -> sites.heard(payload)

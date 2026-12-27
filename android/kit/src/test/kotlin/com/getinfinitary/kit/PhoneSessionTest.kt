@@ -484,10 +484,15 @@ class PhoneSessionTest {
         runCurrent()
         assertTrue(tap.await().isSuccess)
         assertEquals("The card stays closed", listOf("c-buoys", "c-tide"), h.session.cards.value.map { it.id })
-        assertEquals(
-            "This change is made, but the disk did not confirm it was saved. A power cut could undo it.",
-            h.session.changeNotice.value?.words,
-        )
+        val undone = "This change is made, but the disk did not confirm it was saved. A power cut could undo it."
+        assertEquals(undone, h.session.changeNotice.value?.words)
+
+        // A press answers before the work it starts is saved, so the computer pushes that work's refusal by itself.
+        h.session.noticeShown(h.session.changeNotice.value!!)
+        assertNull(h.session.changeNotice.value)
+        computer.frame("t" to "push", "seq" to 1, "channel" to "inf:save:unconfirmed", "payload" to emptyMap<String, Any>())
+        runCurrent()
+        assertEquals(undone, h.session.changeNotice.value?.words)
     }
 
     /**

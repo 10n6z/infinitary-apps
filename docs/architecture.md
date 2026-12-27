@@ -1379,6 +1379,10 @@ Whatever answers a change as saved therefore waits, off the main thread, until t
   where a disk that refuses leaves the change made and answered,
   and the window or the phone says that a power cut could undo it (`docs/composer.md`,
   "Recall and a failed send");
+- a project added or changed,
+  or a setting changed,
+  by the work a card's press starts and does not wait for (`pressed` in `src/core/index.ts`),
+  before the app says it is made;
 - each tool of the first mate and of a crewmate on this computer (`src/core/session/onceOnDisk.ts`), and each task command (`AxiChannel`);
 - a callback from a computer that runs work, before its answer is kept, and the home's place in that computer's events, before it says they are kept (`docs/helper/place-the-home-lost.md`).
 

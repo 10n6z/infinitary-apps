@@ -24,7 +24,7 @@ vi.mock("./utilityQos", async (importOriginal) =>
 // INF-19703's ask: "Once the app answers a write as saved ... that write is on disk and survives
 // a power cut, without a freeze people would notice." Each owner's wait is its own test's
 // (`onceOnDisk.test.ts` and the ones beside it); this holds that the app wires the record's log
-// to the window, the first mate and a crewmate on this computer.
+// to the window, the first mate, a crewmate on this computer and what a card's press starts.
 
 /** Syncs of the record's log, held while the disk is slow. */
 const disk = vi.hoisted(() => ({ slow: false, held: [] as (() => void)[] }));
@@ -108,3 +108,43 @@ it("answers the window, the first mate and a crewmate only once the record's log
     timeout: 60_000,
   });
 }, 150_000);
+
+// INF-19703's review: a press answers before the work it starts is saved, so the app said that a
+// project was added, or changed, while nothing had put that on the disk.
+it("says a project a card's press added, or changed, only once the record's log is on the disk", async () => {
+  const { firstmate, projectChanges, projectSetups, repos, supervisor } = core.services;
+  const told = vi.spyOn(firstmate, "notifyOp").mockImplementation(() => null);
+  const outcomes = () =>
+    told.mock.calls.flatMap(([{ facts }]) =>
+      facts?.kind === "project-setup" || facts?.kind === "project-change" ? [facts.outcome] : [],
+    );
+  const project = () => repos.list().find((repo) => repo.name === "footer-notes");
+  const press = async (cardId: string | undefined, made: () => boolean, outcome: string) => {
+    const card = supervisor.cards.snapshot().find((each) => each.id === cardId);
+    const button = card?.actions.find((action) => action.default);
+    if (!card || !button) throw new Error("The project's card has no button.");
+    told.mockClear();
+    disk.slow = true;
+    const pressed = core.dispatch("inf:cards:act", [card.id, button.id, "chrome"]);
+    await vi.waitFor(() => expect(made()).toBe(true), { timeout: 30_000 });
+    // Long enough for words that wait for nothing to have been said: each read is answered.
+    for (let read = 0; read < 100; read += 1) {
+      await core.dispatch("inf:settings:crew-grouping:get", []);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    expect(outcomes()).toEqual([]);
+    disk.slow = false;
+    for (const end of disk.held.splice(0)) end();
+    await pressed;
+    await vi.waitFor(() => expect(outcomes()).toEqual([outcome]), { timeout: 30_000 });
+  };
+  const added = await projectSetups.propose({ kind: "init", name: "footer-notes" });
+  await press(added.cardId, () => project() !== undefined, "added");
+  const repoId = project()?.id;
+  const changed = await projectChanges.request(
+    "project-settings",
+    { repoId, changes: { rigor: "reviewed" } },
+    { kind: "firstmate", wake: "other" },
+  );
+  await press(changed.cardId, () => project()?.rigor === "reviewed", "applied");
+}, 90_000);

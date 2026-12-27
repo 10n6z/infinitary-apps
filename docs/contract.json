@@ -223503,6 +223503,12 @@
         "properties": {}
       }
     },
+    "inf:save:unconfirmed": {
+      "payload": {
+        "type": "object",
+        "properties": {}
+      }
+    },
     "inf:local-yes": {
       "payload": {
         "type": "object",

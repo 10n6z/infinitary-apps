@@ -1429,6 +1429,7 @@ import Observation
             if frame["channel"] as? String == "inf:app:sign-in-ended", let id = (frame["payload"] as? [String: Any])?["id"] as? String {
                 onSignInEnded?(id)
             }
+            if frame["channel"] as? String == "inf:save:unconfirmed" { saySaveUnconfirmed() }
             if frame["channel"] as? String == "inf:cards:thread", let payload = frame["payload"] {
                 let thread = try PhoneJSON.read(payload)
                 if let id = thread["cardId"].text {
@@ -1452,8 +1453,7 @@ import Observation
             if let (_, continuation) = calls.removeValue(forKey: id) {
                 waitingSince.removeValue(forKey: id)
                 if frame["ok"] as? Bool == true, frame["value"] != nil {
-                    // `save-unconfirmed`: the change is made, but the computer's disk did not confirm its save.
-                    if frame["unconfirmed"] as? Bool == true { changeNotice = PhoneChangeNotice(words: PhoneMessages.recordNotOnDisk()) }
+                    if frame["unconfirmed"] as? Bool == true { saySaveUnconfirmed() }
                     if let answer = decoded.answer { continuation.resume(returning: answer) }
                     else { continuation.resume(throwing: PhoneError.invalidReply) }
                 } else {

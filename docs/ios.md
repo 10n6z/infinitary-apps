@@ -1600,7 +1600,13 @@ A snapshot that holds the change retires its intent with nothing moving.
 A reply or a steer is held once the thread or transcript has more of the captain's messages than it showed at the tap, and a message once the last turn follows the one shown at the tap, since the computer writes the words its own way (trimmed, with a line for each picture).
 A snapshot whose card or task changed under the intent, such as a revised offer or a closed task, voids it quietly.
 A refusal takes the change back: the card returns to its place in the stack, the draft returns, and a short notice where the captain is says the computer's words, a pill at the top of the tab or a line at the record's foot, leaving after eight seconds or on a tap.
-A change the computer made, though its disk did not confirm the save (`unconfirmed`, `docs/connection.md`, "Requests"), stays made, and the same notice says that a power cut could undo it.
+A change the computer made,
+though its disk did not confirm the save (`unconfirmed`,
+`docs/connection.md`,
+"Requests"),
+stays made,
+and the same notice says that a power cut could undo it,
+as it does for work a press started (`inf:save:unconfirmed`).
 An iPhone on its side has no room for the pill,
 so a refusal's words stay on the place's own line until that place's next change or the upright pill shows them,
 as a refusal's did before:

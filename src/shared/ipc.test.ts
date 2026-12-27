@@ -512,8 +512,6 @@ describe("ipc contract", () => {
       "inf:composer:lend-ask",
       "inf:composer:hand-back",
       "inf:composer:kept",
-      // INF-19703's review: a change made on a disk that did not confirm it, told to the window that asked.
-      "inf:save:unconfirmed",
       "inf:window:state",
       "inf:window:presence",
       // INF-17658's approved plan: a card's capture ended by the computer locking, sleeping or another window.

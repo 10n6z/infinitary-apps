@@ -206,6 +206,8 @@ though the home's disk did not confirm its save,
 is `ok: true` with `unconfirmed: true` (`save-unconfirmed`),
 so the view keeps the change shown and says a power cut could undo it (`docs/composer.md`,
 "Recall and a failed send");
+work a card's press started has no request left to answer,
+so the push `inf:save:unconfirmed` tells every view;
 a computer that runs work hears `ok: false`,
 so it keeps what it told and tells it again.
 `args` leaves off empty arguments at its end (`invokeArgs` in `src/shared/connection.ts`), since JSON would write each as null and a request's optional last argument refuses null.

@@ -78,7 +78,11 @@ describe("the app as a view of another Mac", () => {
     await expect(air.shell.join(pro.link())).resolves.toEqual({ ok: true });
     await air.until(() => air.view().contact === "in-reach");
     expect(await air.shell.dispatch("inf:converse", ["Keep Friday free."])).toEqual({ text: "" });
-    expect(air.pushes.filter((push) => push.channel === "inf:save:unconfirmed")).toHaveLength(1);
+    const told = () => air.pushes.filter((push) => push.channel === "inf:save:unconfirmed").length;
+    expect(told()).toBe(1);
+    // A card's press answers before the work it starts is saved, so the other Mac pushes that work's.
+    pro.events.emit("inf:save:unconfirmed", {});
+    await air.until(() => told() === 2);
   });
 
   it("joins with a pasted link: stops its own Firstmate and asks the other Mac instead", async () => {

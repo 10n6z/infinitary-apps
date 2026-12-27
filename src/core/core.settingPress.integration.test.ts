@@ -64,11 +64,16 @@ it("changes nothing when an earlier change in line made the press's facts untrue
 });
 
 // INF-19703's review: a change made while the disk confirms no save read as failed, so the press's
-// card came back saying that nothing changed.
-it("changes the setting by a press the disk did not confirm, and brings no card back", async () => {
+// card came back saying that nothing changed; and what a press starts saves after the press
+// answered, so nobody heard that a power cut could undo it.
+it("changes the setting by a press the disk did not confirm, says so, and brings no card back", async () => {
   const wanted = !isOn();
   const { card, button } = offerScheduler(wanted);
   const start = vi.spyOn(core.services.settingPress, "start");
+  let said = 0;
+  const off = core.events.subscribe((channel) => {
+    if (channel === "inf:save:unconfirmed") said += 1;
+  });
   const log = join(core.services.paths.userData, "firstmate.db-wal");
   chmodSync(log, 0o000);
   try {
@@ -79,8 +84,10 @@ it("changes the setting by a press the disk did not confirm, and brings no card 
   } finally {
     chmodSync(log, 0o600);
     start.mockRestore();
+    off();
   }
   expect(isOn()).toBe(wanted);
+  expect(said).toBe(1);
   expect(core.services.supervisor.cards.snapshot().map((each) => each.id)).not.toContain(card.id);
 });
 

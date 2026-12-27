@@ -477,8 +477,6 @@ export const pushContract = {
   // Words are kept - the overlay went with words no window lent for, or a window typed in as they came
   // gave them back: a window with an empty box takes them (`inf:composer:take-kept`).
   "inf:composer:kept": { payload: z.object({}), surface: "host" },
-  // A change this app asked is made, but the first mate's disk did not confirm its save (docs/composer.md, "Recall and a failed send").
-  "inf:save:unconfirmed": { payload: z.object({}), surface: "host" },
   // The window filled the screen or stopped filling it.
   "inf:window:state": { payload: windowStateSchema, surface: "host" },
   // Someone came back to this computer or left it (src/main/presence.ts).
@@ -510,6 +508,10 @@ export const pushContract = {
   // program untouched in the moments before says nobody is at its computer
   // until its next touch (`inf:window:someone-here`; docs/phone-push.md).
   "inf:window:captain-on-phone": { payload: z.strictObject({}), surface: "core" },
+  // A change is made, but the first mate's disk did not confirm its save (docs/composer.md,
+  // "Recall and a failed send"): told to every window and phone for work a card's press
+  // started, and by a window's own link for a change that window asked.
+  "inf:save:unconfirmed": { payload: z.strictObject({}), surface: "core" },
   ...ownWindowPushes,
 } as const;
 
