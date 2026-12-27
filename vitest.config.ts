@@ -328,6 +328,9 @@ const isolatedUnit = [
   "tests/packaged-files.test.ts",
   // Its fixed-clock migration comparison must not inherit a warmed template.
   "tests/helpers/database.test.ts",
+  // Counts the programs a batch home starts by mocking node:child_process, which a
+  // shared worker may already hold through git's other importers.
+  "tests/helpers/ownBatchesHome.test.ts",
   // It loads the Claude SDK through the seat's harness.
   "tests/helpers/claudeSeatHarness.test.ts",
   // It loads the Claude SDK through the Claude tool server it serves an answer from.
