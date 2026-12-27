@@ -23,7 +23,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { withCrewShell } from "../claude/claudeCrewShell";
 import { startConnection } from "../connection/connection";
 import { readLocalDoor } from "../connection/localDoor";
-import { VIEWER_CHANNELS } from "../dispatcher";
+import { type CoreDispatch, VIEWER_CHANNELS } from "../dispatcher";
 import { withTaskShell } from "../hostEnv";
 import { type Core, startCore } from "../index";
 import { INBOX_COMMAND, INFINITARY_COMMAND } from "../integrations/commandWords";
@@ -137,7 +137,7 @@ beforeAll(async () => {
   const door = openCommandDoor(
     {
       ...core,
-      dispatch: (channel, args, actor, viewer) => {
+      dispatch: (async (channel, args, actor, viewer) => {
         sent.push(channel);
         if (channel === "inf:cards:act") pressedWith.push(args as unknown[]);
         // No crewmate runs here to hear it, so its words are read as they arrive.
@@ -146,7 +146,7 @@ beforeAll(async () => {
           return { ok: true };
         }
         return booting.dispatch(channel, args, actor, viewer);
-      },
+      }) as CoreDispatch,
     },
     { appPid: app.pid },
   );
