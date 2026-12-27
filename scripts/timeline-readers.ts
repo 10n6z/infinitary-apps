@@ -109,6 +109,7 @@ export const LASTING_KEYS: Readonly<Record<string, Keeps>> = {
   backlog: "stop",
   roomRetry: "stop",
   startPolicy: "stop",
+  captainStop: "stop",
   holdEnded: "stop",
   startNotice: "stop",
   origin: "origin",
