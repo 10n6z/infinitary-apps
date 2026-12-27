@@ -18,7 +18,7 @@ import {
   keptStopSentNote,
   standingAuthorization,
 } from "./mergeAuthorization";
-import { approvalOwner, offerHead } from "./mergeIssuerWords";
+import { approvalOwner, askedHead, offerHead } from "./mergeIssuerWords";
 import { retryAfter, wakesFirstmate } from "./mergeWaits";
 import { pinnedRequestRepo } from "./publicationRepo";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
@@ -196,7 +196,7 @@ export class KeptMerge {
     // An approval the app kept from the merge card passes the one merge gate
     // again on every run (INF-2744): autonomy turned off, a crewmate's
     // asks-first or a hold ends it, and the merge is the captain's.
-    const reading = offerHead(authorization)
+    const reading = askedHead(authorization)
       ? this.host.mergeDecision?.(record, authorization.review?.id, authorization.approvedHead)
       : undefined;
     if (reading === "checking") {
