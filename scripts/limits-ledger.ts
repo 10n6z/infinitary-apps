@@ -40,6 +40,14 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "a folder still being read is left out and named in the answer, which says macOS is most likely asking on that Mac's screen; someone answers there, on Screen Sharing or with Full Disk Access, and the first mate asks again",
     ),
   },
+  // Links that stay inside a project can lead to more folders than it holds,
+  // so reads that each finish may still never end (docs/delivery-rigor.md,
+  // "Why instruction first").
+  "src/core/session/insideReads.ts": {
+    INSIDE_READS_LIMIT_MS: physical(
+      "the conversation opens with what was read, the crewmate is told to read the rest itself and the task's timeline names where the reads stopped; the next open reads them again",
+    ),
+  },
   // Windows' process service can hang, and a run that let the work folder go
   // waits for it (docs/helper/a-start-windows-holds-back.md).
   "src/core/helper/windowsCopy.ts": {

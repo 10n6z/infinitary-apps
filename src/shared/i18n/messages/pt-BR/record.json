@@ -475,6 +475,8 @@
   "recordNoteCrewPersonalRead": "Leu as instruções e habilidades pessoais, versão {version}, que {computer} guarda.",
   "recordNoteCrewPlacedOnRail": "colocado na barra lateral: {placed}",
   "recordNoteCrewProgramStartedWhileWorking": "iniciado durante o trabalho em “{title}” ({key})",
+  "recordNoteCrewProjectFilesHeld": "A leitura de {files} demorou demais, então esta conversa foi aberta sem algumas das instruções e habilidades do próprio projeto.",
+  "recordNoteCrewProjectFilesOutside": "Não carregado, porque um link leva para fora do projeto: {files}. Para usar aqui, coloque uma cópia dentro do projeto.",
   "recordNoteCrewQueuedGuidanceDelivered": "Entregou as orientações que aguardavam o fim do turno",
   "recordNoteCrewQuietFor": "em silêncio há {minutes} minutos",
   "recordNoteCrewQuietInsideCall": "dentro de {tool} há {waited}",

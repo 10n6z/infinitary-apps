@@ -459,6 +459,8 @@
   "recordNoteCrewPersonalRead": "Read the personal instructions and skills, version {version}, on {computer}.",
   "recordNoteCrewPlacedOnRail": "placed on the rail: {placed}",
   "recordNoteCrewProgramStartedWhileWorking": "started while working on \"{title}\" ({key})",
+  "recordNoteCrewProjectFilesHeld": "Reading {files} took too long, so this conversation opened without some of the project's own instructions and skills.",
+  "recordNoteCrewProjectFilesOutside": "Not loaded, because a link leads outside the project: {files}. To use it here, put a copy inside the project.",
   "recordNoteCrewQueuedGuidanceDelivered": "Delivered guidance that waited for its turn to end",
   "recordNoteCrewQuietFor": "quiet for {minutes} minutes",
   "recordNoteCrewQuietInsideCall": "inside {tool} for {waited}",

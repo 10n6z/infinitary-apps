@@ -5293,6 +5293,8 @@
 "recordNoteCrewPersonalRead" = "Načteny osobní pokyny a dovednosti, verze %2$@, počítač: %1$@.";
 "recordNoteCrewPlacedOnRail" = "umístěn na lištu: %1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "spuštěn při práci na úkolu „%2$@“ (%1$@)";
+"recordNoteCrewProjectFilesHeld" = "Čtení %1$@ trvalo příliš dlouho, takže se tato konverzace otevřela bez části vlastních pokynů a dovedností projektu.";
+"recordNoteCrewProjectFilesOutside" = "Nenačteno, protože odkaz vede mimo projekt: %1$@. Chcete-li to zde použít, vložte kopii do projektu.";
 "recordNoteCrewQueuedGuidanceDelivered" = "Doručeno usměrnění, které čekalo na konec jeho kola";
 "recordNoteCrewQuietFor" = "bez aktivity %1$@ min";
 "recordNoteCrewQuietInsideCall" = "v nástroji %1$@ po dobu %2$@";

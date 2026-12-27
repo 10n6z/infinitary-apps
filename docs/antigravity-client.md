@@ -106,7 +106,11 @@ The protocol has no field for a system prompt, and the program's own system prom
 They open as a task handed over by the first mate, saying whom the crewmate works for and that it reports through the app's tools, and name no new identity (`crewmateOpening`, `src/core/pi/piResources.ts`); the block that carries them is headed as the task's instructions.
 The same session's conversation, reopened after the program stops, holds what it was sent already.
 A new session that reopens a recorded conversation, as after an app restart, serves them again, since the earlier session's instructions and staged skill folders may be gone.
-The instructions carry the tools' field guide ("The tool budget"), the working copy's own instruction file (`AGENTS.md`, else `CLAUDE.md`) and its project skills, read through `src/core/session/projectResources.ts` as Pi and Claude read them.
+The instructions carry the tools' field guide ("The tool budget"),
+the working copy's own instruction file (`AGENTS.md`,
+else `CLAUDE.md`) and its project skills,
+read through `src/core/session/projectResources.ts` as Pi and Claude read them,
+with those a link leads outside the working copy left out and named.
 On Windows, a crewmate's instructions also state that its shell commands run in PowerShell (PowerShell 7 when installed, otherwise Windows PowerShell 5.1), that Infinitary's task commands run there by name, and how to quote arguments safely for the `.cmd` launchers (compact JSON using `\u0022` for quotes inside strings, single quotes inside plain words, double quotes inside single quotes such as `'"R&D"'` for spaceless words holding `& | < >`, a file where the command takes one, and quoting or omitting `@` on browser refs because PowerShell treats bare `@ref` as splatting) (`ANTIGRAVITY_WINDOWS_SHELL`).
 With the personal opt-in on, the instructions also carry the person's own instructions and skills, read through `src/core/session/personalResources.ts` as Pi and Claude read them.
 The program itself loads the rules, skills, hooks and MCP servers of the folder it runs in, and nothing it documents for `agy acp` turns that off, so a crewmate's program never runs in the person's own Antigravity folder (`~/.gemini`).

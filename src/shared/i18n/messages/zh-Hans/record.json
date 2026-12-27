@@ -443,6 +443,8 @@
   "recordNoteCrewPersonalRead": "已在 {computer} 上读取个人说明和技能，版本 {version}。",
   "recordNoteCrewPlacedOnRail": "已放到侧栏：{placed}",
   "recordNoteCrewProgramStartedWhileWorking": "在处理“{title}”（{key}）时开始",
+  "recordNoteCrewProjectFilesHeld": "读取 {files} 用时过长，所以这个对话打开时缺少项目自己的部分说明和技能。",
+  "recordNoteCrewProjectFilesOutside": "未加载，因为链接指向项目之外：{files}。要在这里使用，请在项目内放一份副本。",
   "recordNoteCrewQueuedGuidanceDelivered": "已送达等待这一轮结束的引导",
   "recordNoteCrewQuietFor": "已 {minutes} 分钟没有动静",
   "recordNoteCrewQuietInsideCall": "已在 {tool} 中停留 {waited}",

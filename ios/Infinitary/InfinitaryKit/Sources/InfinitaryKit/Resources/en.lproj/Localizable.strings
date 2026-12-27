@@ -5293,6 +5293,8 @@
 "recordNoteCrewPersonalRead" = "Read the personal instructions and skills, version %2$@, on %1$@.";
 "recordNoteCrewPlacedOnRail" = "placed on the rail: %1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "started while working on \"%2$@\" (%1$@)";
+"recordNoteCrewProjectFilesHeld" = "Reading %1$@ took too long, so this conversation opened without some of the project's own instructions and skills.";
+"recordNoteCrewProjectFilesOutside" = "Not loaded, because a link leads outside the project: %1$@. To use it here, put a copy inside the project.";
 "recordNoteCrewQueuedGuidanceDelivered" = "Delivered guidance that waited for its turn to end";
 "recordNoteCrewQuietFor" = "quiet for %1$@ minutes";
 "recordNoteCrewQuietInsideCall" = "inside %1$@ for %2$@";
