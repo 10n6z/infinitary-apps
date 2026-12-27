@@ -469,7 +469,9 @@ function quietLookHarness(options: {
       return options.builder;
     }
     mkdirSync(spec.cwd, { recursive: true });
-    cwd = spec.cwd;
+    // A review that passes closes its task and removes this folder, whose real
+    // path names the client's transcript until cleanup.
+    cwd = realpathSync(spec.cwd);
     const live = await factory.open({
       ...spec,
       model: { provider: CLAUDE_MODEL_PROVIDER, id: MODEL },
