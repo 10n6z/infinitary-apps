@@ -16,6 +16,7 @@ import { idleLadderHarness, minutes, settle } from "../../../tests/helpers/idleL
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
+import { answerHoldsNoPart } from "./baseFollow";
 import { baseApprovalEndedWake, baseClosedUnmergedWake, baseMovedWake } from "./deliveryWakes";
 import { renderWake } from "./wakes";
 
@@ -24,6 +25,8 @@ import { renderWake } from "./wakes";
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+vi.mock("./baseFollow", { spy: true });
 
 fakeCrewTimersEachTest();
 
@@ -124,10 +127,17 @@ describe("a contributor's pull request review and the part its working copy star
       ...crewmate.promptCalls,
       ...vi.mocked(crewmate.steer).mock.calls.map(([text]) => String(text)),
     ];
+    // The ladder asks git in the background and reads its answer at a later sweep, so each
+    // step sweeps, waits for every git read it started, and sweeps again.
+    const answers = async () =>
+      Promise.all(vi.mocked(answerHoldsNoPart).mock.results.map((result) => result.value));
     const sweep = async () => {
-      clock.now += minutes(30);
-      await supervisor.watch.sweepGates(clock.now);
-      await settle();
+      for (const _ of [1, 2]) {
+        clock.now += minutes(30);
+        await supervisor.watch.sweepGates(clock.now);
+        await settle();
+        await answers();
+      }
     };
     const moved = renderWake(
       baseMovedWake({
@@ -159,11 +169,13 @@ describe("a contributor's pull request review and the part its working copy star
     approval(newer, "revoked");
     await sweep();
     expect(heard()).toHaveLength(told);
+    expect(await answers()).toEqual([true]);
 
     review(carried);
     approval(newer, "standing");
     await sweep();
     expect(heard().filter((text) => text.includes(moved))).toHaveLength(1);
+    expect(await answers()).toEqual([true, false]);
     await endTurn(crewmate, later.id, "Replayed onto the newer badge version.");
     approval(newer, "revoked");
     await sweep();

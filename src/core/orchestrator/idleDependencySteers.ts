@@ -5,7 +5,7 @@ import type { TaskRecord } from "../storage/taskRecords";
 import type { DependencyWait } from "../tasks/dependencyWaits";
 import { TaskGraph } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
-import { reviewHoldsNoPart } from "./baseFollow";
+import { answerHoldsNoPart, reviewPartQuestion } from "./baseFollow";
 import {
   baseApprovalEndedWake,
   baseClosedUnmergedOnce,
@@ -49,6 +49,9 @@ export class DependencySteers {
    * no once-name, so this keeps the sweep from retrying it every tick.
    */
   private readonly resumesTried = new Set<string>();
+  /** `reviewOffPart`'s answers by question, and the questions git is still reading. */
+  private readonly reviewAnswers = new Map<string, boolean>();
+  private readonly reviewReads = new Set<string>();
 
   constructor(
     private readonly host: DependencySteersHost,
@@ -103,12 +106,11 @@ export class DependencySteers {
    * Returns the earlier part when its close was told here, so its wait's own
    * close steer is not sent.
    */
-  async followBase(record: TaskRecord): Promise<string | undefined> {
+  followBase(record: TaskRecord): string | undefined {
     const builtOn = this.host.tasks.graph.unmergedBuiltOn(record);
     if (!builtOn) return undefined;
     const base = builtOn.task;
-    if (await reviewHoldsNoPart(this.host.tasks, record, { taskId: base.id, from: builtOn.head }))
-      return undefined;
+    if (this.reviewOffPart(record, base.id, builtOn.head) !== false) return undefined;
     if (TaskService.isClosed(base)) {
       const ended = base.delivery?.mergeAuthorization;
       this.steerOnce(
@@ -154,6 +156,28 @@ export class DependencySteers {
         }),
       );
     }
+    return undefined;
+  }
+
+  /**
+   * Whether `record` reviews a contributor's own pull request whose branch
+   * holds no version of the part under it (`reviewPartQuestion`), or
+   * undefined while git has not answered yet. The sweep stays synchronous,
+   * since the record store keeps what it read for one synchronous pass
+   * (`TaskRecords.keeping`) and an await per task would read every task
+   * afresh: git is asked once per question in the background, and a later
+   * sweep reads its answer.
+   */
+  private reviewOffPart(record: TaskRecord, partId: string, from: string): boolean | undefined {
+    const question = reviewPartQuestion(this.host.tasks, record, { taskId: partId, from });
+    if (!question) return false;
+    const key = [record.id, question.head, ...question.versions].join("\n");
+    if (this.reviewAnswers.has(key)) return this.reviewAnswers.get(key);
+    if (this.reviewReads.has(key)) return undefined;
+    this.reviewReads.add(key);
+    void answerHoldsNoPart(question)
+      .then((off) => this.reviewAnswers.set(key, off))
+      .finally(() => this.reviewReads.delete(key));
     return undefined;
   }
 

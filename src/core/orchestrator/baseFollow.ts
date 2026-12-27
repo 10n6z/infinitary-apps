@@ -78,29 +78,54 @@ export async function followBase(
 }
 
 /**
- * Whether `record` reviews a contributor's own pull request whose branch at
- * `head` (by default the version its review read) holds no version of the
- * part its working copy started on: neither `from`, the version it started
- * on, nor any pushed version of that part (INF-18674, INF-19175). Such a
- * pull request never built on the part, so neither its merge card nor its
- * crewmate's steers follow that part. A `head` this checkout does not hold
- * holds none of them.
+ * The question `reviewHoldsNoPart` puts to git, read from the record alone:
+ * the checkout, the contributor's branch version (`head`, by default the
+ * version its review read) and every version of the part its working copy
+ * started on - `from`, the version it started on, and each pushed version
+ * of that part. Undefined when `record` reviews no contributor's own pull
+ * request, so nothing about the part changes for it.
+ */
+export function reviewPartQuestion(
+  tasks: TaskService,
+  record: Pick<TaskRecord, "repoDir" | "delivery">,
+  part: { taskId: string; from: string },
+  head = record.delivery?.checkTarget?.headSha,
+): { dir: string; head: string; versions: string[] } | undefined {
+  const review = record.delivery?.checkTarget;
+  const dir = record.repoDir;
+  if (!review || !isForkReview(review) || !dir || !head) return undefined;
+  const versions = [
+    part.from,
+    ...(tasks.changeFor(part.taskId)?.versions ?? []).map((version) => version.head),
+  ];
+  return { dir, head, versions: [...new Set(versions)] };
+}
+
+/**
+ * Whether `record` reviews a contributor's own pull request whose branch
+ * holds no version of the part its working copy started on
+ * (`reviewPartQuestion`; INF-18674, INF-19175). Such a pull request never
+ * built on the part, so neither its merge card nor its crewmate's steers
+ * follow that part. A `head` this checkout does not hold holds none of them.
  */
 export async function reviewHoldsNoPart(
   tasks: TaskService,
   record: Pick<TaskRecord, "repoDir" | "delivery">,
   part: { taskId: string; from: string },
-  head = record.delivery?.checkTarget?.headSha,
+  head?: string,
 ): Promise<boolean> {
-  const review = record.delivery?.checkTarget;
-  const dir = record.repoDir;
-  if (!review || !isForkReview(review) || !dir || !head) return false;
-  const versions = [
-    part.from,
-    ...(tasks.changeFor(part.taskId)?.versions ?? []).map((version) => version.head),
-  ];
+  const question = reviewPartQuestion(tasks, record, part, head);
+  return question ? answerHoldsNoPart(question) : false;
+}
+
+/** `reviewHoldsNoPart`'s git read of a question `reviewPartQuestion` put. */
+export async function answerHoldsNoPart(question: {
+  dir: string;
+  head: string;
+  versions: string[];
+}): Promise<boolean> {
   const carried = await Promise.all(
-    [...new Set(versions)].map((version) => holds(dir, head, version)),
+    question.versions.map((version) => holds(question.dir, question.head, version)),
   );
   return !carried.includes(true);
 }
