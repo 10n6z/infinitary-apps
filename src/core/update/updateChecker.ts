@@ -196,7 +196,7 @@ export type CreateUpdateCheckerOptions = {
    */
   linux?: LinuxInstallation;
   /**
-   * For a Nix package, the person's profile holding this copy
+   * For a Nix package, the profile or configuration holding this copy
    * (./nixProfile.ts), read again with each offer, since an update at a
    * terminal changes it while this copy runs.
    */
@@ -448,6 +448,9 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
         lock && !updateAvailable
           ? ""
           : (linuxUpdateCommand({ ...linux, nixProfile }, offer.download) ?? ""),
+      ...(updateAvailable && nixProfile?.tool === "configuration"
+        ? { nixConfiguration: true as const }
+        : {}),
       ...(inApp && updateAvailable && options.installLinux
         ? { install: { asksPassword: inApp.asksPassword } }
         : {}),

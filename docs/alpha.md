@@ -81,6 +81,7 @@ The host enables native replacement only for an installed release Mac, not a dev
   A version available offers Update and restart (Install on Linux) or, where a package manager installs it (Homebrew, Arch, NixOS), shows its command with Copy command, each beside Check for updates, since a newer version may be out; the line says when it last checked ("Version 0.6.5 is available.
   Checked 3h ago."), and the version in it opens that version's release page.
   A Nix copy outside the person's own profile has no command, so it offers Check for updates alone.
+  Where a Nix configuration installs that copy, the line says to replace its recipe there and rebuild.
   While that check reads, the line and the next step hold still and only the button says Checking….
   A failed check keeps a version already found ("Updates could not be checked.
   Version 0.6.5 is still available."), and the quiet read keeps it without a word, on every system.

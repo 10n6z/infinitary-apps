@@ -12460,6 +12460,7 @@
     <string name="updateMacNotInstalled">Nie udało się zainstalować aktualizacji. Spróbuj ponownie albo pobierz obraz dysku ze strony wydań.</string>
     <string name="updateMacNotStaged">Aktualizacja została pobrana, ale nie udało się jej przygotować do zastąpienia tej kopii, więc nic się nie zmieniło. Spróbuj ponownie albo pobierz obraz dysku ze strony wydań.</string>
     <string name="updateMacTooOld">Aby korzystać z aktualizacji w aplikacji, zainstaluj Infinitary na macOS Monterey lub nowszym.</string>
+    <string name="updateNixConfiguration">Tę kopię instaluje Twoja konfiguracja Nix: zastąp w niej przepis, a potem zbuduj ją ponownie.</string>
     <string name="updateNixNotInProfile">Żaden profil Nix tego konta nie zawiera Infinitary, więc nic się nie zmieniło.</string>
     <string name="updateNoRelease">W tym kanale nie ma jeszcze żadnego wydania.</string>
     <string name="updateNoneToInstall">Nie ma aktualizacji, którą ta aplikacja może zainstalować sama.</string>

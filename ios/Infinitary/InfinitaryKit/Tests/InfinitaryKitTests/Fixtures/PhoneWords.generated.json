@@ -10086,6 +10086,7 @@
   {"said":{"m":"updateMacNotInstalled"},"words":"The update could not be installed. Try again, or download the disk image from the releases page."},
   {"said":{"m":"updateMacNotStaged"},"words":"The update downloaded, but it could not be prepared to replace this copy, so nothing changed. Try again, or download the disk image from the releases page."},
   {"said":{"m":"updateMacTooOld"},"words":"Install Infinitary on macOS Monterey or later to use in-app updates."},
+  {"said":{"m":"updateNixConfiguration"},"words":"Your Nix configuration installs this copy: replace its recipe there, then rebuild."},
   {"said":{"m":"updateNixNotInProfile"},"words":"No Nix profile of this account holds Infinitary, so nothing changed."},
   {"said":{"m":"updateNoRelease"},"words":"No release is available on this channel yet."},
   {"said":{"m":"updateNoneToInstall"},"words":"There is no update this app can install itself."},

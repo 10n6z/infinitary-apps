@@ -92,7 +92,11 @@ which `readNixProfile` (`src/core/update/nixProfile.ts`) reads with each offer f
   So the new one takes the first priority from 4 down that no package in the profile holds, which also works where the profile already keeps two copies.
   The old version leaves only once the new one is installed, so a failed build or a refused checksum keeps it.
 - **A profile `nix-env` manages** (it holds `manifest.nix`): `nix-env -iE` replaces the package of the same name.
-- **No profile of the person's holds it**, as when the system's configuration or Home Manager installs it: the notice names no command, since any would install a second copy.
+- **A Nix configuration installs it**, the system's or Home Manager's: the notice names no command, since any would install a second copy.
+  It says to replace the recipe there and rebuild (`nixConfiguration`).
+  No manifest of the person's lists such a copy, so it is known by the `infinitary` that a profile starts.
+  That is the system's profile (`/run/current-system/sw`), the account's (`/etc/profiles/per-user`) or the person's own, where Home Manager keeps its packages inside one of its own.
+- **Neither holds it**, as for a copy already updated that is still open: the notice names the version and nothing to do.
 
 The line for another computer (`docs/devices.md`, "Updating a package over the connection") runs there, since this one cannot read that computer's profile.
 Its own `sh` looks through the same two profiles for the one whose `infinitary` its manifest lists, and makes the same choice (`UPDATE_THERE`).

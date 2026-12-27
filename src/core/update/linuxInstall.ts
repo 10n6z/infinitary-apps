@@ -47,9 +47,8 @@ export type LinuxInstallation = {
   /** For an rpm, the installer on the search path: zypper on openSUSE, which has no dnf. */
   rpmInstaller?: RpmInstaller;
   /**
-   * For a Nix package, the person's profile holding this copy, or null when
-   * none does. Absent for another computer's package, whose profile this one
-   * cannot read.
+   * For a Nix package, what holds this copy, or null when nothing found does.
+   * Absent for another computer's package, whose profile this one cannot read.
    */
   nixProfile?: NixProfile | null;
 };

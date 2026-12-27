@@ -11736,6 +11736,7 @@
     <string name="updateMacNotInstalled">The update could not be installed. Try again, or download the disk image from the releases page.</string>
     <string name="updateMacNotStaged">The update downloaded, but it could not be prepared to replace this copy, so nothing changed. Try again, or download the disk image from the releases page.</string>
     <string name="updateMacTooOld">Install Infinitary on macOS Monterey or later to use in-app updates.</string>
+    <string name="updateNixConfiguration">Your Nix configuration installs this copy: replace its recipe there, then rebuild.</string>
     <string name="updateNixNotInProfile">No Nix profile of this account holds Infinitary, so nothing changed.</string>
     <string name="updateNoRelease">No release is available on this channel yet.</string>
     <string name="updateNoneToInstall">There is no update this app can install itself.</string>

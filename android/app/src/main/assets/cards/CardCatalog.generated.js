@@ -355278,6 +355278,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Install Infinitary on macOS Monterey or later to use in-app updates.`;
   }
+  function updateNixConfiguration() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إعدادات Nix لديك هي التي تثبّت هذه النسخة: استبدل وصفتها هناك، ثم أعد البناء.`;
+      case "cs":
+        return `Tuto kopii instaluje vaše konfigurace Nix: nahraďte v ní recept a pak ji znovu sestavte.`;
+      case "de":
+        return `Deine Nix-Konfiguration installiert diese Kopie: Ersetze dort ihr Rezept und bau dann neu.`;
+      case "es":
+        return `Tu configuración de Nix instala esta copia: reemplaza ahí su receta y luego reconstruye.`;
+      case "fr":
+        return `Votre configuration Nix installe cette copie : remplacez-y sa recette, puis reconstruisez.`;
+      case "ja":
+        return `このコピーは Nix の構成からインストールされています。構成内のレシピを置き換えてから、再ビルドしてください。`;
+      case "ko":
+        return `이 사본은 Nix 구성이 설치해요. 구성에서 레시피를 바꾼 다음 다시 빌드하세요.`;
+      case "pl":
+        return `Tę kopię instaluje Twoja konfiguracja Nix: zastąp w niej przepis, a potem zbuduj ją ponownie.`;
+      case "pt-BR":
+        return `Sua configuração do Nix instala esta cópia: substitua a receita nela e depois reconstrua.`;
+      case "ru":
+        return `Эту копию устанавливает ваша конфигурация Nix: замените в ней рецепт и пересоберите её.`;
+      case "vi":
+        return `Cấu hình Nix của bạn cài bản sao này: hãy thay công thức trong đó rồi dựng lại.`;
+      case "zh-Hans":
+        return `此副本由你的 Nix 配置安装：请在配置中替换它的配方，然后重新构建。`;
+      case "zh-Hant":
+        return `此副本由你的 Nix 設定安裝：請在設定中替換它的配方，然後重新建置。`;
+      case "en-XA":
+        return `[Ýöûŕ Ñîẋ çöñƒîĝûŕáţîöñ îñšţáļļš ţĥîš çöþý: ŕéþļáçé îţš ŕéçîþé ţĥéŕé, ţĥéñ ŕéƀûîļð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your Nix configuration installs this copy: replace its recipe there, then rebuild.‬`;
+    }
+    return `Your Nix configuration installs this copy: replace its recipe there, then rebuild.`;
+  }
   function updateNixNotInProfile() {
     switch (currentLanguage()) {
       case "ar":
@@ -371975,6 +372010,7 @@ var PhoneCardCatalog = (function(exports) {
     updateMacNotInstalled,
     updateMacNotStaged,
     updateMacTooOld,
+    updateNixConfiguration,
     updateNixNotInProfile,
     updateNoRelease,
     updateNoneToInstall,
@@ -381426,6 +381462,7 @@ var PhoneCardCatalog = (function(exports) {
     "updateMacNotInstalled": [],
     "updateMacNotStaged": [],
     "updateMacTooOld": [],
+    "updateNixConfiguration": [],
     "updateNixNotInProfile": [],
     "updateNoRelease": [],
     "updateNoneToInstall": [],
@@ -390882,6 +390919,7 @@ var PhoneCardCatalog = (function(exports) {
     updateMacNotInstalled,
     updateMacNotStaged,
     updateMacTooOld,
+    updateNixConfiguration,
     updateNixNotInProfile,
     updateNoRelease,
     updateNoneToInstall,

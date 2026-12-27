@@ -7,14 +7,16 @@ import { shellWord } from "../devices/shellWord";
 import type { BuildDownload } from "./releaseBuilds";
 
 /**
- * The person's Nix profile that holds the running copy. A profile is managed
- * by `nix-env` or by `nix profile`, never both: `nix-env` refuses one that
- * `nix profile` wrote, and `nix profile` converts one that `nix-env` wrote.
+ * What holds the running copy: the person's Nix profile, or a Nix
+ * configuration, the system's or Home Manager's, which only an edit and a
+ * rebuild change. A profile is managed by `nix-env` or by `nix profile`, never
+ * both: `nix-env` refuses one that `nix profile` wrote, and `nix profile`
+ * converts one that `nix-env` wrote.
  */
-export type NixProfile = { path: string } & (
-  | { tool: "nix-env" }
-  | { tool: "nix-profile"; storePath: string; freePriority: number }
-);
+export type NixProfile =
+  | { tool: "configuration" }
+  | { tool: "nix-env"; path: string }
+  | { tool: "nix-profile"; path: string; storePath: string; freePriority: number };
 
 /** What `nix profile` gives an element unless told otherwise. */
 const DEFAULT_PRIORITY = 5;
@@ -55,14 +57,38 @@ function freePriorityIn(elements: readonly { priority: number }[]): number {
   return free;
 }
 
+/** Where NixOS links what its configuration installs: for everyone, and for each account. */
+const NIXOS_PROFILES = ["/run/current-system/sw", "/etc/profiles/per-user"] as const;
+
 /**
- * The person's profile whose own manifest lists the store path this copy runs
- * from; null when none does, as for a copy the system's configuration or Home
- * Manager installs.
+ * Whether a profile's own `infinitary` leads to this store path. It follows
+ * one link at a time and stops at the store path, since the package's own
+ * `bin` may lead on out of it. Links that lead back to themselves end it too.
+ */
+async function startsFrom(profile: string, storePath: string): Promise<boolean> {
+  const seen = new Set<string>();
+  let at = join(profile, "bin/infinitary");
+  while (!seen.has(at)) {
+    if (at.startsWith(`${storePath}/`)) return true;
+    seen.add(at);
+    const target = await readlink(at).catch(() => null);
+    if (target === null) return false;
+    at = resolve(dirname(at), target);
+  }
+  return false;
+}
+
+/**
+ * What installed the store path this copy runs from: the person's profile
+ * whose own manifest lists it, else a configuration whose profile starts it.
+ * Home Manager's packages reach the person's profile inside one package of its
+ * own, so no manifest lists them. Null when neither does, as for a copy an
+ * update has already replaced.
  */
 export async function readNixProfile(
   resourcesDir: string,
   env: NodeJS.ProcessEnv,
+  [system, perUser]: readonly [string, string] = NIXOS_PROFILES,
 ): Promise<NixProfile | null> {
   const storePath = /^\/nix\/store\/[^/]+/.exec(resourcesDir)?.[0];
   if (!storePath) return null;
@@ -87,6 +113,10 @@ export async function readNixProfile(
     } else if ((await textAt(join(path, "manifest.nix")))?.includes(`"${storePath}"`)) {
       return { path, tool: "nix-env" };
     }
+  }
+  const configured = [system, ...(env.USER ? [join(perUser, env.USER)] : []), ...links];
+  for (const profile of configured) {
+    if (await startsFrom(profile, storePath)) return { tool: "configuration" };
   }
   return null;
 }
@@ -125,9 +155,10 @@ const UPDATE_THERE = [
 
 /**
  * The command that puts an offered Nix build in place of the installed one,
- * in the profile that holds it; none for a copy no profile of the person's
- * holds, where any would install a second copy. An absent profile is another
- * computer's, whose line looks for itself (`UPDATE_THERE`).
+ * in the profile that holds it; none for a copy a configuration installs or no
+ * profile of the person's holds, where any would install a second copy. An
+ * absent profile is another computer's, whose line looks for itself
+ * (`UPDATE_THERE`).
  *
  * `nix profile` never replaces a package: two that share a file conflict
  * unless their priorities differ. So the new one goes in beside the old at
@@ -139,7 +170,7 @@ export function nixUpdateCommand(
   profile: NixProfile | null | undefined,
   download: BuildDownload,
 ): string | null {
-  if (profile === null) return null;
+  if (profile === null || profile?.tool === "configuration") return null;
   // i18n-exempt: a shell command a person runs, the same in every language
   const build = `(import <nixpkgs> {}).callPackage (builtins.fetchurl { url = "${download.url}"; sha256 = "${download.sha256}"; }) {}`;
   if (!profile) {

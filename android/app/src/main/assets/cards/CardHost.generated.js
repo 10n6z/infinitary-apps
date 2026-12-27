@@ -23505,6 +23505,13 @@ ${startersHtml()}`;
      */
     upgradeCommand: string(),
     /**
+     * A Nix configuration, the system's or Home Manager's, installs this copy
+     * (`nix-configuration-copy.md`): the offered version comes from replacing
+     * the recipe there and rebuilding, so there is no command to run here.
+     * Absent for every other copy, and from an older core.
+     */
+    nixConfiguration: literal(true).optional(),
+    /**
      * Present when the app installs the offered version itself (a deb, an rpm
      * or an AppImage on Linux; docs/alpha.md "Updates on Linux").
      */

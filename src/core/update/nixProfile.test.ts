@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { thisDeviceSystem } from "../platform";
+import { readNixProfile } from "./nixProfile";
 import { createInstalledUpdateChecker } from "./updateChecker";
 
 // Issue #2296: every Nix copy was shown `nix-env -iE`, which Nix refuses on a
 // profile that `nix profile` manages, and which installs a second copy where
-// the system's configuration installed the first.
+// the system's configuration installed the first. Issue #2494: such a copy was
+// named a version with no word on how to get it.
 
 const STORE_PATH = "/nix/store/w2bi7mfadz05hpcb8kcrbiiwm9yh3a7q-infinitary-alpha-0.8.23-alpha.275";
 const OFFERED = "0.8.23-alpha.281";
@@ -134,5 +136,62 @@ describe("the command that updates a Nix copy", () => {
       newStyle(4, STORE_PATH.replace("alpha.275", OFFERED)),
     );
     expect((await updates.checkNow()).upgradeCommand).toBe("");
+  });
+});
+
+/** A folder that links `infinitary` to a package, as a built Nix environment does. */
+function environment(storePath = STORE_PATH) {
+  const root = scratchDir("inf-nix-environment-");
+  mkdirSync(join(root, "bin"));
+  symlinkSync(`${storePath}/bin/infinitary`, join(root, "bin/infinitary"));
+  return root;
+}
+
+/** The manifest Home Manager leaves in the person's profile: its own package, never the ones in it. */
+const HOME_MANAGER =
+  '{"elements":{"home-manager-path":{"active":true,"priority":5,"storePaths":["/nix/store/6m7y1rkzqvh2ssx5zmbr0b0vpwqzq9jn-home-manager-path"]}},"version":3}';
+
+function homeManager(storePath = STORE_PATH) {
+  const made = home({ name: "manifest.json", text: HOME_MANAGER });
+  symlinkSync(join(environment(storePath), "bin"), join(made.generation, "bin"));
+  return made.HOME;
+}
+
+describe("a copy a Nix configuration installs", () => {
+  const resources = `${STORE_PATH}/lib/infinitary/resources`;
+  const older = STORE_PATH.replace("alpha.275", "alpha.244");
+
+  it("says so with the offer where Home Manager installed it, and names no command", async () => {
+    expect(await reader(homeManager()).checkNow()).toMatchObject({
+      latestVersion: OFFERED,
+      updateAvailable: true,
+      upgradeCommand: "",
+      nixConfiguration: true,
+    });
+  });
+
+  it("is known by the system's own profile, and by the account's", async () => {
+    const HOME = scratchDir("inf-nix-none-");
+    const none = join(HOME, "none");
+    const accounts = scratchDir("inf-nix-accounts-");
+    symlinkSync(environment(), join(accounts, "sam"));
+    const found = { tool: "configuration" };
+    expect(await readNixProfile(resources, { HOME }, [environment(), none])).toEqual(found);
+    expect(await readNixProfile(resources, { HOME, USER: "sam" }, [none, accounts])).toEqual(found);
+    expect(await readNixProfile(resources, { HOME, USER: "alex" }, [none, accounts])).toBeNull();
+  });
+
+  it("is no longer one once a rebuild put another version there while it runs", async () => {
+    expect(await reader(homeManager(older)).checkNow()).not.toHaveProperty("nixConfiguration");
+    const HOME = scratchDir("inf-nix-none-");
+    expect(await readNixProfile(resources, { HOME }, [environment(older), HOME])).toBeNull();
+  });
+
+  it("keeps the command where the person's own profile holds the running copy too", async () => {
+    const { HOME, profile } = home({ name: "manifest.json", text: newStyle(5) });
+    expect(await readNixProfile(resources, { HOME }, [environment(), HOME])).toMatchObject({
+      tool: "nix-profile",
+      path: profile,
+    });
   });
 });
