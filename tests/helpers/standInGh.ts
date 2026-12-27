@@ -350,11 +350,14 @@ if (verb === "create") {
     const result = spawnSync(script, args, { env, encoding: "utf8" });
     return { status: result.status, stderr: result.stderr, outputs: outputs() };
   };
-  /** `run` beside others, for a check of many cases. */
+  /**
+   * `run` beside others, for a check of many cases. A script that never ends is
+   * stopped within the test's own time, so it cannot outlive its stand-ins.
+   */
   const runBeside = async (...given: Publication) => {
     const { script, args, env, outputs } = publication(...given);
     const ended = await new Promise<{ status: number; stderr: string }>((done) => {
-      const child = execFile(script, args, { env }, (_error, _stdout, stderr) =>
+      const child = execFile(script, args, { env, timeout: 20_000 }, (_error, _stdout, stderr) =>
         done({ status: child.exitCode ?? -1, stderr }),
       );
     });

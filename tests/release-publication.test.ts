@@ -901,23 +901,29 @@ describe("a release's published assets", () => {
       const spent = passed.reduce((sum, { seconds = 0 }) => sum + seconds, 0);
       expect(gh.waited(), label).toBeGreaterThanOrEqual(spent);
       expect(gh.waited(), label).toBeLessThanOrEqual(MAY_WAIT);
-      // Nothing is asked again between the moment an hourly limit refuses and
-      // its reset. That moment can hold two requests: gh calls a refused upload
-      // "release not found", so the read that says why is refused too.
+      // An hourly limit refuses at one moment, then is not asked again before its
+      // reset; a refusal that is not a limit is never asked again. A moment can
+      // hold two requests: gh calls a refused upload "release not found", so the
+      // read that says why is refused too.
       const met = order.slice(0, ends < 0 ? undefined : ends + 1);
-      const moments = gh
-        .refusals()
-        .flatMap(({ kind, after }) => (kind === "hourly" ? [after] : []));
-      expect(new Set(moments).size, label).toBe(met.filter(({ kind }) => kind === "hourly").length);
+      for (const once of ["hourly", "forbidden"] as const) {
+        const refused = gh.refusals().filter(({ kind }) => kind === once);
+        const moments = new Set(refused.map(({ after }) => after));
+        expect(moments.size, label).toBe(met.filter(({ kind }) => kind === once).length);
+      }
       // The refusal that ends a run ends it at once.
       if (ends >= 0) expect(gh.refusals().at(-1)?.after, label).toBe(gh.waited());
     };
     const left = [...cases];
-    await Promise.all(
+    // A failed case waits for the runs beside it: the cleanup after this test
+    // takes the stand-ins away, and a script still running would then find the
+    // machine's own gh and sleep.
+    const lanes = await Promise.allSettled(
       Array.from({ length: 8 }, async () => {
         for (let next = left.pop(); next; next = left.pop()) await check(next);
       }),
     );
+    for (const lane of lanes) if (lane.status === "rejected") throw lane.reason;
   });
 
   it("refuses a record whose tag names another commit, and a sidecar that disagrees", () => {
