@@ -44254,6 +44254,10 @@
                     "m"
                   ]
                 },
+                "note": {
+                  "type": "boolean",
+                  "const": true
+                },
                 "answers": {
                   "type": "boolean",
                   "const": true
@@ -46395,6 +46399,10 @@
                     "required": [
                       "m"
                     ]
+                  },
+                  "note": {
+                    "type": "boolean",
+                    "const": true
                   },
                   "answers": {
                     "type": "boolean",
@@ -51807,6 +51815,10 @@
                         "place": {
                           "type": "string",
                           "const": "ended"
+                        },
+                        "withTask": {
+                          "type": "boolean",
+                          "const": true
                         }
                       },
                       "required": [
@@ -53668,6 +53680,10 @@
                       "required": [
                         "m"
                       ]
+                    },
+                    "note": {
+                      "type": "boolean",
+                      "const": true
                     },
                     "answers": {
                       "type": "boolean",
@@ -210133,6 +210149,10 @@
                   "required": [
                     "m"
                   ]
+                },
+                "note": {
+                  "type": "boolean",
+                  "const": true
                 },
                 "answers": {
                   "type": "boolean",
