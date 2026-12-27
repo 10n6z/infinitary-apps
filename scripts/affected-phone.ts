@@ -29,6 +29,8 @@ const INPUTS = [
   "scripts/phone-leftovers.ts",
   // INF-5387 piece 1: the deadline of every command the gate runs.
   "scripts/phone-deadlines.ts",
+  // INF-19681: the line a part that passed too near its time limit fails at on a branch's request.
+  "scripts/near-limit.ts",
   // INF-6039's plan, part 1: the build a check's first job shares with its other jobs, and the gate's check of it.
   "scripts/phone-build.ts",
   // Outside issue #1308: the gate's check that every required @rpath load of the built app reaches a file in it.
