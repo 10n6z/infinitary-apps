@@ -309,7 +309,9 @@ Three things are never kept:
   the pass over words from outside replaces those in the output of the Claude client's background commands,
   which is kept ("Words from outside" below).
 
-The folder has one owner on every computer, `KeptFilesStore` (`src/core/tasks/keptFilesStore.ts`), the same code on the first mate's computer and on each computer that runs work.
+`KeptFilesStore` (`src/core/tasks/keptFilesStore.ts`) keeps the folder on every computer, the same code on the first mate's computer and on each computer that runs work;
+only a hand-over writes it beside that,
+as it moves one computer's folder into another's (`bringKeptFiles`; "Kept files a hand-over brings" below).
 It keeps `kept-files/index.json`, each kept task's close, bytes and when the home's clock first kept them, so the Settings row and the expiry pass read one file; each task's `.kept.json` holds the same entry, so an unreadable index is rebuilt from them.
 A pass at start-up and once an hour runs on the first mate's own folder the same `inf:computer:kept-files` order it sends each computer that runs work (below): it deletes each task's kept folder once its close plus the chosen length has passed, through `worktree-trash/` as leftovers go, and notes on its timeline what went (`keptRemoved`).
 Remove is that order with the Remove's time, so it deletes each task's kept folder the same way.
@@ -376,8 +378,9 @@ The first mate's index names them before the first folder moves and that compute
 so a hand-over cut short is finished under the same names,
 and one taken back puts both folders back as they were.
 `src/core/tasks/bringKeptFiles.bounded.test.ts` runs every pair of small holdings against that,
-with the two indexes whole,
-missing or half written,
+with each side's index whole,
+missing,
+cut short or beside a half-written next one,
 a folder of the person's own whose name differs only in case,
 and every step it can be cut at.
 
@@ -386,6 +389,10 @@ The first mate living there brings them in the same way at its next start,
 in the background (`bringKeptAside`,
 `src/core/homeMove/handOverRepair.ts`);
 one that can still be undone keeps its own until it settles.
+It then deletes the used index and every folder left empty there,
+so an old copy the person already removed,
+which held these files alone,
+does not come back under Old copies from a move.
 No pass over words from outside read them while they were aside,
 so each of their tasks is read again on the next one ("Words from outside" below).
 
