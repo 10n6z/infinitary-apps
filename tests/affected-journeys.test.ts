@@ -1503,14 +1503,17 @@ describe("complete journey selection", () => {
     });
     expect([...all.values()].flat().filter(further)).toEqual([]);
     // The catalog keeps every journey a fallback row names, or the chooser
-    // refuses the row as stale; those that read the module count toward the cap.
+    // refuses the row as stale. One past the cap reads as empty, since it could
+    // still reach the module through a helper and count toward the cap.
     const rowJourneys = FALLBACKS.flatMap((row) => row.specs.map((spec) => `tests/e2e/${spec}`));
     const readers = [...new Set([...rowJourneys.filter((spec) => reach.includes(spec)), ...reach])];
+    const counted = readers.slice(0, JOURNEY_SELECTION_CAP);
     const some = select({
       changed: [module],
       sourceDiff: "",
-      specs: [...new Set([...readers.slice(0, JOURNEY_SELECTION_CAP), ...rowJourneys])],
-      read: readRepository,
+      specs: [...new Set([...counted, ...rowJourneys])],
+      read: (file) =>
+        rowJourneys.includes(file) && !counted.includes(file) ? "" : readRepository(file),
     });
     expect([...some.values()].flat().filter(further).length).toBeGreaterThan(0);
   });
