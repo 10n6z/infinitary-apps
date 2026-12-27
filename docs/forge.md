@@ -2548,7 +2548,15 @@ and its repair target is always published under an immutable practice ref rather
 It needs `rebuild`, as `tryLine` does, and the app turns it on (`BatchesOptions.practice`).
 Practice tells each clashing change's crewmate with the `batch-rebuild` wake, including an approved child whose unmerged parent is already carried ahead of it (and separating a mixed-base child's own parent range from its older-batch carrier constraints when Git proves the older batch precedes that parent and that parent precedes the child), except a stacked pull request (`!after && base`) whose stacked branch's work the default branch does not hold yet, or a clashing child on an unmerged parent without a verified `stackFrom` range.
 Once the default branch holds the stacked branch's version, a rewritten copy of it included, its base merged and practice tries it as an ordinary change (`stackLanded` on its left-out entry, rebuilt or not, so a rebuilt version whose own difference clashes again is told again), so it is not left untried until a batch forms.
-Until then, a stacked pull request practice skips reads as waiting for the change whose branch it is stacked on, while that change is in the open batch or the line and has not merged (`goesBehind`, INF-15989); one stacked on a branch no such change has reads as waiting for the open task whose own branch that is, such as one not approved yet or one whose kept merge stopped (`BatchesOptions.branchTask`, INF-15998), and one stacked on a branch no open task has reads as one that can’t join, with the reason (`practiceRefused`).
+Until then,
+a stacked pull request practice skips reads as waiting for the change whose branch it is stacked on,
+while that change is in the open batch or the line and has not merged (`goesBehind`,
+INF-15989);
+one stacked on a branch no such change has reads as waiting for the open task whose own branch that is,
+such as one not approved yet or one whose kept merge stopped (`BatchesOptions.branchTask`,
+INF-15998),
+and one stacked on a branch no open task has reads as one that can’t join,
+with the reason (`practiceRefused`).
 Once its base merged:
 
 - a clash with the default branch and with no change that fits, with no batch open and the change built on none: bring it up to date with the default branch at the version the practice read (`waiting` `main`), whatever combined ahead of it, read by trying the change against the default branch alone (`versionsClash`);
