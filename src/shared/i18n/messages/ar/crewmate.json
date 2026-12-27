@@ -176,6 +176,8 @@
   "crewmatePlaceholderIdle": "قل لفرد الطاقم ما يفعله بعد ذلك",
   "crewmatePlaceholderWorking": "قل شيئًا لفرد الطاقم؛ يسمعه في خطوته التالية",
   "crewmatePlan": "الخطة",
+  "crewmatePreferredPassedOver": "بقي {floor}% أو أقل في {from}، حساب {provider} المفضّل لديك لعمل الطاقم، لذا يعمل عمل الطاقم الجديد الآن على {to}",
+  "crewmatePreferredPassedOverThere": "على {computer}، بقي {floor}% أو أقل في {from}، حساب {provider} المفضّل لديك لعمل الطاقم، لذا يعمل عمل الطاقم الجديد هناك الآن على {to}",
   "crewmateProgress": "التقدّم",
   "crewmateQueued": "في قائمة الانتظار",
   "crewmateReport": "التقرير",
