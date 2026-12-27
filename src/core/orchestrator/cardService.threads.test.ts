@@ -1,8 +1,8 @@
 import { CARD_REPLY_MAX_CHARS } from "@shared/cards";
-import type { EmittedCardInput } from "../session/tools";
 import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setup } from "../../../tests/helpers/cardServiceHarness";
+import type { EmittedCardInput } from "../session/tools";
 import { seedTask } from "../tasks/seedTask";
 import type { CardService } from "./cardService";
 
@@ -331,7 +331,9 @@ describe("card threads", () => {
       ["browser controls", { browserPage: "https://example.test/" }],
       [
         "browser controls",
-        { browserHandoff: { site: "example.test", reason: "Sign in.", after: "Check the export." } },
+        {
+          browserHandoff: { site: "example.test", reason: "Sign in.", after: "Check the export." },
+        },
       ],
     ];
     const card = cards.get(id);
