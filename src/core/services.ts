@@ -1710,8 +1710,7 @@ async function buildServices(
     broadcastEvent,
     activityRun: eventSeam.activityRun,
     quota,
-    // Opening Settings reads each account's list unless it was tried in the
-    // last ten periods (ten minutes in a packaged app); nothing waits on it.
+    // Settings refreshes each list in the background at most every ten ticks (10 min packaged).
     allowanceOpened: () => {
       void readStale(SETTINGS_READ_GAP_TICKS * ticker.periodMs);
       return antigravity.opened();
@@ -1732,6 +1731,7 @@ async function buildServices(
     updateChecker,
     adminSteps: new HomeAdminSteps({
       host,
+      secrets,
       standIns,
       terminalSteps,
       fileEvents,
