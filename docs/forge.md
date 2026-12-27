@@ -3531,6 +3531,8 @@ and a Start now a job's,
 which offers its turn while it combines as a pass does.
 An ask leaves the row only once what it asked for is on the record;
 an app that closed in between carries it out at its next start.
+A Start now leaves it as its batch opens (`BatchControls.opened`),
+so a Stop pressed while that turn still follows the batch stands.
 The repair filed for a held batch waits in the same column and leaves it the same way ("A held batch"),
 and neither kind drops the other.
 At most a Start now and one Pause or Resume wait: a later one replaces a Pause or Resume still waiting ahead of it, and a second Start now joins the first (`asked`, `src/core/batches/asks.ts`).
@@ -3554,6 +3556,7 @@ Evidence:
 `batches.presses.test.ts` (a press during a running pass,
 a restart and a failed start),
 the bounded check `batches.presses.bounded.test.ts` (every short sequence of presses,
+Stop included,
 slow passes,
 restarts and cut pushes),
 the seeded property test `batches.controls.property.test.ts` (no batch forms while paused,
