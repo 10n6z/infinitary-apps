@@ -1,3 +1,4 @@
+import type { NotificationsHere } from "@shared/browserPush";
 import type { ThisMac } from "@shared/devices";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { textDirection } from "@shared/i18n/languages";
@@ -76,6 +77,12 @@ test("a phone's browser draws the iPhone app's screens, and the desktop layout f
   const bridge = fakeBridge(home);
   answerStack(bridge, home);
   bridge.answer("inf:devices:this-mac", PAIRED);
+  let notifies: NotificationsHere["state"] = "ask";
+  bridge.answer("inf:browsers:notifications-here", () => ({ state: notifies }));
+  bridge.answer("inf:browsers:notify-here", () => {
+    notifies = "on";
+    return { state: notifies };
+  });
   await page.viewport(PHONE.width, PHONE.height);
   await openWindow(bridge);
   await expect.element(tab(m.phoneTabHome())).toHaveAttribute("aria-selected", "true");
@@ -121,6 +128,22 @@ test("a phone's browser draws the iPhone app's screens, and the desktop layout f
   await expect.element(page.getByRole("heading", { name: m.panelSettingsUsage() })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => document.activeElement).toBe(one("[data-phone-open=usage]"));
+
+  // Section: This phone turns on the browser's own notifications by key, as the iPhone app's page does.
+  await userEvent.click(page.getByRole("radio", { name: m.phoneSettingsThisPhone(), exact: true }));
+  const notifications = () => one("[data-phone-open=notifications]");
+  await expect.poll(() => notifications().textContent).toContain(m.phoneSettingsStateOff());
+  notifications().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => document.activeElement?.textContent).toBe(m.devicesBrowserNotifyTurnOn());
+  await userEvent.keyboard("{Enter}");
+  await expect.element(button(m.devicesBrowserNotifyTurnOn())).not.toBeInTheDocument();
+  await expect.poll(() => document.activeElement).toBe(one("[data-phone-back]"));
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => notifications().textContent).toContain(m.phoneSettingsStateOn());
+  await userEvent.click(
+    page.getByRole("radio", { name: m.phoneSettingsSideFirstMate(), exact: true }),
+  );
   await userEvent.keyboard("{Escape}");
   await expect.element(sheet).not.toBeInTheDocument();
   await expect.poll(() => document.activeElement).toBe(gear);

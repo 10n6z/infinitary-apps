@@ -1,12 +1,15 @@
 import * as m from "@shared/i18n/messages.generated";
 import { APP_STORE_PAGE, PRIVACY_POLICY_PAGE } from "@shared/sitePages";
+import { useEffect } from "react";
 import { useCrewGroupingShown } from "../../app/crewGroupingShown";
 import { windowDefaultLanguage } from "../../app/language";
 import { useShellStore } from "../../app/store";
+import { Button } from "../../design";
 import { changesOff, type ViewMac } from "../../devices/viewWords";
 import { LanguageRow } from "../../settings/AppearanceTab";
 import { ControllingTab } from "../../settings/ControllingTab";
 import { HomeUpdateRow } from "../../settings/HomeUpdateRow";
+import { notifyWords, type useNotificationsHere } from "../../settings/notificationsHere";
 import { ThemeTiles } from "../../settings/ThemeTiles";
 import { Heading, Note, Segments } from "./parts";
 
@@ -27,6 +30,34 @@ export function ComputerPage({ mac }: { mac: ViewMac }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Whether cards notify this browser, with the press or the words that turn them on. */
+export function NotificationsPage({
+  notifications: { here, busy, turnOn },
+}: {
+  notifications: ReturnType<typeof useNotificationsHere>;
+}) {
+  // The pressed button leaves with the page's last control, so the keys go on from Back.
+  useEffect(() => {
+    if (here === "on" && document.activeElement === document.body)
+      document.querySelector<HTMLElement>("[data-phone-back]")?.focus();
+  }, [here]);
+  if (here === null) return null;
+  if (here === "on") return <Note>{m.devicesBrowserNotifySay()}</Note>;
+  // An iPhone or iPad takes them only for a page on its Home Screen.
+  if (here === "unsupported") return <Note>{m.devicesBrowserNotifyHomeScreen()}</Note>;
+  const { say, press } = notifyWords(here);
+  return (
+    <div className="phone-group" data-phone-notify={here}>
+      <Note tone={here === "failed" ? "warn" : undefined}>{say}</Note>
+      {press && (
+        <Button variant="secondary" disabled={busy} onClick={turnOn}>
+          {press}
+        </Button>
+      )}
+    </div>
   );
 }
 

@@ -5,12 +5,13 @@ import { useShellStore } from "../../app/store";
 import { useCatchUp } from "../../devices/RemoteControl";
 import { isView, type ViewMac } from "../../devices/viewWords";
 import { IntegrationsTab } from "../../settings/IntegrationsTab";
+import { useNotificationsHere } from "../../settings/notificationsHere";
 import { COMPUTER } from "../icons";
 import { reachWords } from "../PhoneBar";
 import { PhoneSheet } from "../PhoneSheet";
 import { AutomationPage, ReviewPage, RulePage } from "./AutomationPage";
 import { IntelligencePage } from "./IntelligencePage";
-import { AboutPage, AppearancePage, ComputerPage } from "./OwnPages";
+import { AboutPage, AppearancePage, ComputerPage, NotificationsPage } from "./OwnPages";
 import { ProjectPage, ProjectsPage } from "./ProjectsPage";
 import { OpenRow, Segments } from "./parts";
 import {
@@ -52,6 +53,7 @@ function Sheet({ mac }: { mac: ViewMac }) {
   const version =
     useReading("version", () => window.infinitary.update.status()).value?.currentVersion ?? null;
   const theme = useShellStore(themeName);
+  const notifications = useNotificationsHere();
   const catchUp = useCatchUp(mac);
   const google = useReading("google", googleLine);
   const { refresh: readGoogle } = google;
@@ -76,6 +78,12 @@ function Sheet({ mac }: { mac: ViewMac }) {
     usage: pages.usage?.summary ?? null,
     automation: pages.automation?.summary ?? null,
     integrations: google.value,
+    notifications:
+      notifications.here === null
+        ? null
+        : notifications.here === "on"
+          ? m.phoneSettingsStateOn()
+          : m.phoneSettingsStateOff(),
     appearance: m.phoneSettingsThemeSummary({ theme }),
     about: version ? m.phoneSettingsVersion({ version }) : "",
   };
@@ -212,6 +220,8 @@ function Sheet({ mac }: { mac: ViewMac }) {
             <IntegrationsTab googleOnly />
           </div>
         );
+      case "notifications":
+        return <NotificationsPage notifications={notifications} />;
       case "appearance":
         return <AppearancePage mac={mac} />;
       case "about":

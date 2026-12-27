@@ -14,7 +14,7 @@ export const PHONE_SECTIONS = {
     "automation",
     "integrations",
   ],
-  "this-phone": ["appearance", "about"],
+  "this-phone": ["notifications", "appearance", "about"],
 } as const;
 export type PhoneSection = (typeof PHONE_SECTIONS)[PhoneSettingsSide][number];
 
@@ -50,6 +50,8 @@ export function sectionTitle(section: PhoneSection): string {
       return m.panelSettingsAutomation();
     case "integrations":
       return m.phoneSettingsIntegrations();
+    case "notifications":
+      return m.phoneSettingsNotifications();
     case "appearance":
       return m.phoneSettingsAppearance();
     case "about":

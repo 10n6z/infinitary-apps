@@ -134,6 +134,7 @@ Ein Browser hat kein Diktat, keine Taste, die Karten über anderen Apps zeigt, u
 
 Ein Browser kann dich über neue Karten und über Antworten auf deine Nachrichten benachrichtigen, auch wenn seine Seite geschlossen ist.
 Öffne in diesem Browser die Einstellungen → **Geräte**, drück **Benachrichtigungen einschalten** und erlaube sie, wenn der Browser fragt.
+Auf einem Handy findest du das in den Einstellungen → **Dieses Telefon** → **Mitteilungen**.
 In der Zeile jedes Browsers steht, ob seine Benachrichtigungen an sind und wann zuletzt eine angezeigt wurde.
 Nichts wird gesendet, solange du an einem Computer oder einer Seite bist, die deinen ersten Offizier zeigt.
 Leg die Seite auf einem iPhone oder iPad zuerst über das Menü **Teilen** in Safari auf deinen Home-Bildschirm und kopple sie dort mit einem neuen Link aus **Über einen Webbrowser steuern**.

@@ -222,6 +222,7 @@ The desktop app's own window never takes it, whatever its Size does to the page'
 - **Tasks and Panels are the rails' panels**, in the column under their own headers (`PanelMount`'s `column`).
   Tasks is always open and its header keeps Search alone, as the phone apps' Tasks has it.
 - **Settings is one sheet**, whose two sides are the first mate's computer and this phone.
+  This phone holds Notifications, the browser's own ("Notifications", below), by the same reading as Settings -> Devices (`useNotificationsHere`, `src/renderer/src/settings/notificationsHere.ts`).
   Its pages read the same functions the phone apps' pages do (`src/renderer/src/settings/phonePages.ts`).
 - **The words** are the phone apps' own, from the same catalog (`docs/i18n.md`, "On the phone").
 
@@ -235,7 +236,6 @@ The policy admits it by its hash, and only the first channel it sends counts, so
 The phone apps' and the desktop's documents never carry it.
 
 What the iPhone app has and a browser's page does not:
-notifications,
 dictation,
 scanning a code,
 Face ID,
@@ -340,7 +340,7 @@ An open page counts as a computer: it says someone is there while it is in front
 `src/web/pagePresence.ts`).
 
 There is no switch of ours for it.
-In the browser, Settings -> Devices offers Turn on notifications until the person has answered that browser's own question;
+In the browser, Settings -> Devices, or on a phone's screen Settings -> This phone -> Notifications, offers Turn on notifications until the person has answered that browser's own question;
 after that the browser's setting for the page decides,
 and the line says so when it blocks them.
 
