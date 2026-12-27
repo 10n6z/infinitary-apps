@@ -534,6 +534,7 @@
         <item quantity="one">Bündel #%2$s · %1$s Änderung</item>
         <item quantity="other">Bündel #%2$s · %1$s Änderungen</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">Kollidiert mit %1$s</string>
     <string name="batchesPanelChangeClashesTrial">Kollidiert auf dem frühen Lauf von #%1$s</string>
     <string name="batchesPanelChangeClashesWith">Kollidiert mit %1$s</string>
     <string name="batchesPanelChangeFits">Passt</string>
@@ -541,6 +542,8 @@
     <string name="batchesPanelChangeMoved">Seit der Freigabe geändert</string>
     <string name="batchesPanelChangeRebuilding">Wird neu gebaut</string>
     <string name="batchesPanelChangeRebuildingAhead">Wird neu gebaut, Konflikt mit %1$s</string>
+    <string name="batchesPanelChangeRefused">Kann nicht dazukommen: %1$s</string>
+    <string name="batchesPanelChangeTrying">Wird gerade ausprobiert</string>
     <string name="batchesPanelChangeUnchecked">Noch nicht geprüft</string>
     <string name="batchesPanelChangeWaitsBatchCombine">Wartet, bis #%1$s neu zusammengeführt ist</string>
     <string name="batchesPanelChangeWaitsBatchRepair">Wartet auf die Reparatur von #%1$s</string>
@@ -653,6 +656,10 @@
         <item quantity="one">%1$s kollidiert</item>
         <item quantity="other">%1$s kollidieren</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="one">%1$s kollidiert mit %2$s</item>
+        <item quantity="other">%1$s kollidieren mit %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="one">%2$s kollidiert mit %1$s</item>
         <item quantity="other">%2$s kollidieren mit %1$s</item>
@@ -672,7 +679,15 @@
         <item quantity="one">%1$s baut neu</item>
         <item quantity="other">%1$s bauen neu</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="one">%1$s kann nicht dazukommen</item>
+        <item quantity="other">%1$s können nicht dazukommen</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">Auf dem frühen Lauf von angehaltenem #%1$s geprüft. Eine Änderung, die dort kollidiert, soll erst neu bauen, wenn dieser Lauf die Version des Bündels wird.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="one">%1$s wird gerade ausprobiert</item>
+        <item quantity="other">%1$s werden gerade ausprobiert</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="one">%1$s noch nicht geprüft</item>
         <item quantity="other">%1$s noch nicht geprüft</item>

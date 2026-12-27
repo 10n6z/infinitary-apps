@@ -63,7 +63,7 @@ function longVerification(change: string): string[] {
 }
 
 /**
- * The waiting changes that fit the waiting batch, by title, as the record's last finished check
+ * The waiting changes that fit the waiting batch, by title, as the record's last check
  * read them. A batch that forms leaves a change not tried yet in line for the one after it
  * (docs/forge.md, "Batches of your own"), so a journey that expects several in the next batch
  * waits for this before the open batch's checks pass.

@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "Lệnh gộp của %1$@ đã được gửi đi nên không thể dừng nữa.";
 "batchesControlStopUnread" = "Ứng dụng đã yêu cầu đóng %1$@ nhưng không đọc lại được từ nơi lưu trữ dự án, nên không biết lô đã đóng chưa. Các lô mới đã được tạm dừng, và ứng dụng sẽ đọc lại ở lượt kế tiếp.";
 "batchesPanelAfter" = "sau #%1$@";
+"batchesPanelChangeClashesKey" = "Xung đột với %1$@";
 "batchesPanelChangeClashesTrial" = "Xung đột trên lượt chạy sớm của #%1$@";
 "batchesPanelChangeClashesWith" = "Xung đột với %1$@";
 "batchesPanelChangeFits" = "Khớp";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "Đã thay đổi sau khi phê duyệt";
 "batchesPanelChangeRebuilding" = "Đang xây dựng lại";
 "batchesPanelChangeRebuildingAhead" = "Đang xây dựng lại, xung đột với %1$@";
+"batchesPanelChangeRefused" = "Không thể vào lô: %1$@";
+"batchesPanelChangeTrying" = "Đang được thử";
 "batchesPanelChangeUnchecked" = "Chưa kiểm tra";
 "batchesPanelChangeWaitsBatchCombine" = "Chờ #%1$@ được kết hợp lại";
 "batchesPanelChangeWaitsBatchRepair" = "Chờ lượt sửa chữa của #%1$@";

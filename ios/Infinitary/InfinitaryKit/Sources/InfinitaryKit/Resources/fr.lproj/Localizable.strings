@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "La fusion de %1$@ a déjà été envoyée, donc il ne peut plus être arrêté.";
 "batchesControlStopUnread" = "L’app a demandé la fermeture de %1$@, mais n’a pas pu le relire là où se trouve le projet, donc elle ne sait pas s’il est fermé. Les nouveaux lots sont en pause, et l’app le relit à son prochain passage.";
 "batchesPanelAfter" = "après #%1$@";
+"batchesPanelChangeClashesKey" = "En conflit avec %1$@";
 "batchesPanelChangeClashesTrial" = "En conflit sur l’exécution anticipée de #%1$@";
 "batchesPanelChangeClashesWith" = "En conflit avec %1$@";
 "batchesPanelChangeFits" = "Prêt";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "Modifié depuis l’approbation";
 "batchesPanelChangeRebuilding" = "En reconstruction";
 "batchesPanelChangeRebuildingAhead" = "En reconstruction, conflit avec %1$@";
+"batchesPanelChangeRefused" = "Ne peut pas rejoindre le lot : %1$@";
+"batchesPanelChangeTrying" = "En cours d’essai";
 "batchesPanelChangeUnchecked" = "Pas encore vérifié";
 "batchesPanelChangeWaitsBatchCombine" = "Attend que #%1$@ soit recombiné";
 "batchesPanelChangeWaitsBatchRepair" = "Attend la réparation de #%1$@";

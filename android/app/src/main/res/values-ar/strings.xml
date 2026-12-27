@@ -594,6 +594,7 @@
         <item quantity="many">الدفعة #%2$s · التغييرات: %1$s</item>
         <item quantity="other">الدفعة #%2$s · التغييرات: %1$s</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">يتعارض مع %1$s</string>
     <string name="batchesPanelChangeClashesTrial">يتعارض على التشغيل المبكر لـ #%1$s</string>
     <string name="batchesPanelChangeClashesWith">يتعارض مع %1$s</string>
     <string name="batchesPanelChangeFits">جاهز</string>
@@ -601,6 +602,8 @@
     <string name="batchesPanelChangeMoved">تغيّر منذ الموافقة</string>
     <string name="batchesPanelChangeRebuilding">قيد إعادة البناء</string>
     <string name="batchesPanelChangeRebuildingAhead">قيد إعادة البناء، تعارض مع %1$s</string>
+    <string name="batchesPanelChangeRefused">لا يمكنه الانضمام: %1$s</string>
+    <string name="batchesPanelChangeTrying">يُجرَّب الآن</string>
     <string name="batchesPanelChangeUnchecked">لم يُفحص بعد</string>
     <string name="batchesPanelChangeWaitsBatchCombine">بانتظار إعادة دمج #%1$s</string>
     <string name="batchesPanelChangeWaitsBatchRepair">بانتظار إصلاح #%1$s</string>
@@ -729,6 +732,14 @@
         <item quantity="many">%1$s متعارضاً</item>
         <item quantity="other">%1$s متعارضة</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="zero">%1$s متعارضة مع %2$s</item>
+        <item quantity="one">%1$s متعارض مع %2$s</item>
+        <item quantity="two">%1$s متعارضان مع %2$s</item>
+        <item quantity="few">%1$s متعارضة مع %2$s</item>
+        <item quantity="many">%1$s متعارضاً مع %2$s</item>
+        <item quantity="other">%1$s متعارضة مع %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="zero">%2$s متعارضة مع %1$s</item>
         <item quantity="one">%2$s متعارض مع %1$s</item>
@@ -764,7 +775,23 @@
         <item quantity="many">%1$s قيد إعادة البناء</item>
         <item quantity="other">%1$s قيد إعادة البناء</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="zero">%1$s لا يمكنها الانضمام</item>
+        <item quantity="one">%1$s لا يمكنه الانضمام</item>
+        <item quantity="two">%1$s لا يمكنهما الانضمام</item>
+        <item quantity="few">%1$s لا يمكنها الانضمام</item>
+        <item quantity="many">%1$s لا يمكنه الانضمام</item>
+        <item quantity="other">%1$s لا يمكنها الانضمام</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">تم التحقق على التشغيل المبكر للدفعة المعلّقة #%1$s. التغيير المتعارض هناك يُطلب إعادة بنائه فقط عندما يصبح هذا التشغيل نسخة الدفعة.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="zero">%1$s تُجرَّب الآن</item>
+        <item quantity="one">%1$s يُجرَّب الآن</item>
+        <item quantity="two">%1$s يُجرَّبان الآن</item>
+        <item quantity="few">%1$s تُجرَّب الآن</item>
+        <item quantity="many">%1$s يُجرَّب الآن</item>
+        <item quantity="other">%1$s تُجرَّب الآن</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="zero">%1$s لم تُفحص بعد</item>
         <item quantity="one">%1$s لم يُفحص بعد</item>

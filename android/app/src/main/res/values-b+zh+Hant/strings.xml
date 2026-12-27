@@ -519,6 +519,7 @@
     <plurals name="batchesPanelBatchTitle">
         <item quantity="other">批次 #%2$s · %1$s 項變更</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">與 %1$s 衝突</string>
     <string name="batchesPanelChangeClashesTrial">在 #%1$s 的提前執行上衝突</string>
     <string name="batchesPanelChangeClashesWith">與 %1$s 衝突</string>
     <string name="batchesPanelChangeFits">可加入</string>
@@ -526,6 +527,8 @@
     <string name="batchesPanelChangeMoved">核准後有變更</string>
     <string name="batchesPanelChangeRebuilding">正在重建</string>
     <string name="batchesPanelChangeRebuildingAhead">正在重建（與 %1$s 衝突）</string>
+    <string name="batchesPanelChangeRefused">無法加入：%1$s</string>
+    <string name="batchesPanelChangeTrying">正在嘗試</string>
     <string name="batchesPanelChangeUnchecked">尚未檢查</string>
     <string name="batchesPanelChangeWaitsBatchCombine">等待 #%1$s 重新合併</string>
     <string name="batchesPanelChangeWaitsBatchRepair">等待 #%1$s 修復</string>
@@ -634,6 +637,9 @@
     <plurals name="batchesPanelPracticeClashes">
         <item quantity="other">%1$s 項衝突</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="other">%1$s 項與 %2$s 衝突</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="other">%2$s 項與 %1$s 衝突</item>
     </plurals>
@@ -649,7 +655,13 @@
     <plurals name="batchesPanelPracticeRebuilding">
         <item quantity="other">%1$s 項重建中</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="other">%1$s 項無法加入</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">已依暫緩批次 #%1$s 的提前執行預檢。在那裡衝突的變更，要等該執行成為批次的版本後才會被要求重建。</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="other">%1$s 項正在嘗試</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="other">%1$s 項尚未檢查</item>
     </plurals>
