@@ -33,6 +33,7 @@ import { SUPERVISOR_STEER } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
 import { STALL_WAKE_MS } from "./idleLadder";
 import { IDLE_NUDGE_TEXT } from "./idleWakes";
+import { quietLookOnce } from "./quietLook";
 import { REVIEW_HANDOFF_NEXT } from "./reportWakes";
 import { renderWake } from "./wakes";
 
@@ -188,6 +189,14 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
       await endTurn(reviewer, reviewId);
     }
     await settle();
+    // The host asks its reviewer to put this finding on a card: that turn ends with none up.
+    if (verdict === "ask") {
+      expect(reviewer.promptCalls).toHaveLength(2);
+      request(reviewer, reviewId, true)();
+      await endTurn(reviewer, reviewId, "I will put it on a card.");
+      await settle();
+      expect(tasks.get(reviewId)?.activity).toBe("idle");
+    }
     const looks = () => reviewer.promptCalls.filter((text) => text.includes(LOOK_WORDS));
     return {
       ...h,
@@ -200,6 +209,8 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
       start,
       commit,
       looks,
+      /** Whether a look for the reviewer's last request reached its lane, before any prompt. */
+      lookQueued: () => h.inbox.woken(reviewId, quietLookOnce(start)),
       cardsUp: () => cardStore.listOpen(),
       /** The commit the reviewer's own working copy has checked out. */
       copyHead: () => git(tasks.get(reviewId)?.worktreeDir ?? "", "rev-parse", "HEAD"),
@@ -257,6 +268,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
         expect(h.looks()).toEqual([]);
         await h.lookAt(minutes(54));
         expect(h.looks()).toHaveLength(1);
+        expect(h.lookQueued()).toBe(true);
         const key = h.tasks.get(h.taskId)?.key || h.taskId;
         expect(h.looks()[0]).toContain(
           renderWake({
@@ -471,6 +483,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
       async (h) => {
         await arrange?.(h);
         await h.lookAt(minutes(54));
+        expect(h.lookQueued()).toBe(false);
         expect(h.looks()).toEqual([]);
       },
       options,
