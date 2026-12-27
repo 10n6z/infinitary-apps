@@ -5281,6 +5281,7 @@
 "recordNoteCrewDependenciesFailed" = "não foi possível instalar as dependências do projeto - %1$@; o tripulante pode fazer isso por conta própria";
 "recordNoteCrewDependenciesFetched" = "dependências instaladas; faltavam pacotes no store compartilhado do pnpm, então eles foram baixados (%1$@)";
 "recordNoteCrewDependenciesInstalled" = "as dependências do projeto estão instaladas (%1$@)";
+"recordNoteCrewDependenciesLeadOut" = "as dependências do projeto não foram instaladas: node_modules aponta para uma pasta fora desta cópia de trabalho, e a instalação a alteraria";
 "recordNoteCrewEarlierConversationUnopenable" = "não foi possível reabrir a conversa anterior, então começa uma nova";
 "recordNoteCrewGuidanceDropped" = "O imediato descartou orientações que aguardavam o tripulante: %1$@";
 "recordNoteCrewGuidanceNeverDelivered" = "orientação nunca entregue - %2$@: %1$@";

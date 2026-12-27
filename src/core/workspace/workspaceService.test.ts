@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { BATCH_BRANCH_PREFIX } from "@shared/batches";
+import { said } from "@shared/i18n/said";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { giveToAnother, takeBack } from "../../../tests/helpers/anothersFolders";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -202,7 +203,7 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
       expect(stub.calls()).toEqual([]);
       if (install.outcome === "skipped") throw new Error("the refusal left no line to read");
       // Not the failed install's line, which tells the crewmate to run it itself.
-      expect(installSaid(install)).toEqual({ key: "recordNoteCrewDependenciesLeadOut" });
+      expect(installSaid(install)).toEqual(said("recordNoteCrewDependenciesLeadOut"));
     },
   );
 

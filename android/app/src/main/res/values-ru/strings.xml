@@ -6538,6 +6538,7 @@
     <string name="recordNoteCrewDependenciesFailed">не удалось установить зависимости проекта — %1$s; член экипажа может сделать это сам</string>
     <string name="recordNoteCrewDependenciesFetched">зависимости установлены; в общем хранилище pnpm не хватало части зависимостей, поэтому их загрузили (%1$s)</string>
     <string name="recordNoteCrewDependenciesInstalled">зависимости проекта установлены (%1$s)</string>
+    <string name="recordNoteCrewDependenciesLeadOut">зависимости проекта не установлены: node_modules ведёт в папку за пределами этой рабочей копии, и установка изменила бы её</string>
     <string name="recordNoteCrewEarlierConversationUnopenable">не удалось снова открыть его прежний разговор, поэтому он начинает новый</string>
     <string name="recordNoteCrewGuidanceDropped">Старпом отозвал сообщения, ждавшие члена экипажа: %1$s</string>
     <string name="recordNoteCrewGuidanceNeverDelivered">сообщения так и не доставлены — %2$s: %1$s</string>

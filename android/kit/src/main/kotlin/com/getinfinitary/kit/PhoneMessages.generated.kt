@@ -5495,6 +5495,7 @@ object PhoneMessages {
     fun `recordNoteCrewDependenciesFailed`(`error`: String): String = PhoneWords.format("recordNoteCrewDependenciesFailed", listOf(`error`))
     fun `recordNoteCrewDependenciesFetched`(`seconds`: String): String = PhoneWords.format("recordNoteCrewDependenciesFetched", listOf(`seconds`))
     fun `recordNoteCrewDependenciesInstalled`(`seconds`: String): String = PhoneWords.format("recordNoteCrewDependenciesInstalled", listOf(`seconds`))
+    fun `recordNoteCrewDependenciesLeadOut`(): String = PhoneWords.format("recordNoteCrewDependenciesLeadOut", listOf())
     fun `recordNoteCrewEarlierConversationUnopenable`(): String = PhoneWords.format("recordNoteCrewEarlierConversationUnopenable", listOf())
     fun `recordNoteCrewGuidanceDropped`(`messages`: String): String = PhoneWords.format("recordNoteCrewGuidanceDropped", listOf(`messages`))
     fun `recordNoteCrewGuidanceNeverDelivered`(`guidance`: String, `why`: String): String = PhoneWords.format("recordNoteCrewGuidanceNeverDelivered", listOf(`guidance`, `why`))

@@ -5281,6 +5281,7 @@
 "recordNoteCrewDependenciesFailed" = "تعذّر تثبيت تبعيات المشروع - %1$@؛ يستطيع فرد الطاقم القيام بذلك بنفسه";
 "recordNoteCrewDependenciesFetched" = "ثُبّتت التبعيات؛ كانت حزم ناقصة في مخزن pnpm المشترك، لذا جُلبت (%1$@)";
 "recordNoteCrewDependenciesInstalled" = "تبعيات المشروع مثبّتة (%1$@)";
+"recordNoteCrewDependenciesLeadOut" = "لم تُثبَّت تبعيات المشروع: يشير node_modules إلى مجلد خارج نسخة العمل هذه، وكان التثبيت سيغيّره";
 "recordNoteCrewEarlierConversationUnopenable" = "تعذّرت إعادة فتح محادثتها السابقة، لذا تبدأ محادثة جديدة";
 "recordNoteCrewGuidanceDropped" = "أسقط نائب القبطان إرشادات كانت تنتظر فرد طاقمها: %1$@";
 "recordNoteCrewGuidanceNeverDelivered" = "إرشادات لم تُسلَّم قط - %2$@: %1$@";
