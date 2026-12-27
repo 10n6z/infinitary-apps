@@ -76,10 +76,13 @@ object TestHome {
         val home = By.res("settings-button")
         val notNow = By.res("push-not-now")
         val until = System.currentTimeMillis() + 30_000
-        while (System.currentTimeMillis() < until && !device.hasObject(home)) {
-            device.wait(Until.findObject(notNow), 1_000)?.click()
+        // One reading decides: the ask can cover Home between a second look and the first.
+        var shown = false
+        while (!shown && System.currentTimeMillis() < until) {
+            shown = device.hasObject(home)
+            if (!shown) device.wait(Until.findObject(notNow), 1_000)?.click()
         }
-        check(device.hasObject(home)) { failure }
+        check(shown) { failure }
         device.wait(Until.findObject(notNow), askMillis)?.click()
         device.waitForIdle()
     }
