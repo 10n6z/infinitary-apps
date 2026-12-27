@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
-import { InsideReads } from "./insideReads";
+import { type InsideLimits, InsideReads } from "./insideReads";
 
 /**
  * A working copy's own instructions and skills, which every crewmate's
@@ -86,23 +86,29 @@ export type ProjectResources = {
 
 /**
  * The working copy's instruction file and skills, read now, off the main
- * thread and within the folder read limit. A link is followed only while it
+ * thread and within the limits `InsideReads` keeps. A link is followed only while it
  * stays inside the working copy (`InsideReads`).
  */
 export async function projectResources(
   place: SkillPlace,
-  limitMs?: number,
+  limits?: InsideLimits,
 ): Promise<ProjectResources> {
-  const reads = new InsideReads(place.cwd, limitMs);
+  const reads = new InsideReads(place.cwd, limits);
   const instructions = await instructionsOf(place.cwd, reads);
   const skills = await skillsOf(place, reads);
   return { ...(instructions ? { instructions } : {}), skills, skipped: reads.skipped };
 }
 
-/** The names the working copy's skills take, which win over a person's own. */
-export async function projectSkillNames(place: SkillPlace): Promise<Set<string>> {
-  const skills = await skillsOf(place, new InsideReads(place.cwd));
-  return new Set(skills.map((skill) => skill.name));
+/**
+ * The names the working copy's skills take, which win over a person's own;
+ * `partial` when a read was held, so names may be missing.
+ */
+export async function projectSkillNames(
+  place: SkillPlace,
+): Promise<{ names: Set<string>; partial: boolean }> {
+  const reads = new InsideReads(place.cwd);
+  const skills = await skillsOf(place, reads);
+  return { names: new Set(skills.map((skill) => skill.name)), partial: reads.held };
 }
 
 /** A skill folder's Markdown and ignore files, by their paths under it. */
@@ -117,9 +123,9 @@ const IGNORE_FILES = new Set([".gitignore", ".ignore", ".fdignore"]);
  */
 export async function projectSkillTrees(
   place: SkillPlace,
-  limitMs?: number,
+  limits?: InsideLimits,
 ): Promise<Omit<ProjectResources, "skills"> & { trees: ProjectSkillTree[] }> {
-  const reads = new InsideReads(place.cwd, limitMs);
+  const reads = new InsideReads(place.cwd, limits);
   const instructions = await instructionsOf(place.cwd, reads);
   const trees: ProjectSkillTree[] = [];
   for (const root of skillDirs(place)) {

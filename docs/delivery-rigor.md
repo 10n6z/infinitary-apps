@@ -30,8 +30,8 @@ so a project's own instructions and skills are only ever files of that project.
 The file read is the very file that was checked (`openFound`, `src/core/files/noFollow.ts`), so a link put in its place in between is left out too.
 The reads run off the app's main thread,
 one at a time,
-each within the folder read limit (`docs/macos-privacy.md`);
-the first one still held at the limit ends them,
+each within the folder read limit (`docs/macos-privacy.md`) and all of them within 10 seconds (`INSIDE_READS_LIMIT_MS`);
+the first one still held at either limit ends them,
 and the conversation opens without the rest.
 The crewmate is told in its instructions what was left out and why,
 and the task's timeline names each such file once for the person (`src/core/orchestrator/skippedProjectFiles.ts`);
@@ -41,7 +41,7 @@ The rule holds the same on Linux,
 macOS and Windows,
 where a junction is followed as a link is;
 Windows has no open that refuses a link,
-so there the opened file's identity is compared with the path's afterwards.
+so there the opened file's identity is compared with the path's afterwards (`projectResources.windows.test.ts` runs there).
 The rule is about what the app serves: the Claude client and the Antigravity program open files of their own beside it (`docs/claude-client.md`, `docs/antigravity-client.md`).
 Pi serves the instruction file through its resource loader's `agentsFiles` and exposes the project skills through its skill loader; Claude stages the project skills as a local plugin and appends the project instructions to its prompt (`piResourceLoader.ts`, `claudeProjectResources.ts`, `claude/claudeSessionOptions.ts`).
 These are project resources, not the person's machine-wide instructions, skills, or agent configuration; Claude's empty `settingSources` does not prevent the app from supplying the working copy's own resources.

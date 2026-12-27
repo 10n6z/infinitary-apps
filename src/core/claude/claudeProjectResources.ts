@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { folderLinkType, hostPlatform } from "../platform";
 import { stageRunbookSkills } from "../runbooks/runbooks";
 import {
+  digestsFrom,
   PERSONAL_RESOURCE_RULES,
   type PersonalResourceDigests,
   personalInstructionsText,
@@ -315,5 +316,9 @@ export async function claudeProjectResources(
     // i18n-exempt: a line in the session's own log, for a developer.
     note(`the tools plugin was not staged, so every client tool is sent whole: ${String(error)}`);
   }
-  return { project, ...(personal ? { personalDigests: personal.digests } : {}) };
+  const partial = skipped.some((file) => file.why === "held");
+  return {
+    project,
+    ...(personal ? { personalDigests: digestsFrom(personal.digests, partial) } : {}),
+  };
 }

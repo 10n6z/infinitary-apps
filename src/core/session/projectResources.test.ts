@@ -4,7 +4,7 @@ import { lstat, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { projectResources, skippedProjectFilesText } from "./projectResources";
+import { projectResources, projectSkillTrees, skippedProjectFilesText } from "./projectResources";
 
 /**
  * A project's own instructions and skills are read from inside its working
@@ -98,7 +98,7 @@ describe("a project file whose read does not finish", () => {
     let beats = 0;
     const beat = setInterval(() => (beats += 1), 10);
     try {
-      const read = await projectResources({ cwd }, 500);
+      const read = await projectResources({ cwd }, { eachMs: 500 });
       expect(read).toEqual({ skills: [], skipped: [{ path: "AGENTS.md", why: "held" }] });
       expect(beats).toBeGreaterThan(5);
       expect(asked.filter((path) => path !== cwd)).toEqual([file]);
@@ -107,5 +107,23 @@ describe("a project file whose read does not finish", () => {
       clearInterval(beat);
       answer();
     }
+  });
+
+  it("is given up when all the reads together reach their limit, in folders whose links inside lead on in layers", async () => {
+    const { cwd } = await project();
+    const layers = 24;
+    for (let layer = 0; layer < layers; layer += 1) {
+      const at =
+        layer === 0 ? join(cwd, ".claude", "skills", "layers") : join(cwd, `layer-${layer}`);
+      mkdirSync(at, { recursive: true });
+      for (const name of ["left", "right"])
+        symlinkSync(join(cwd, `layer-${layer + 1}`), join(at, name), "junction");
+    }
+    put(join(cwd, `layer-${layers}`, "SKILL.md"), "Rivet in layers.\n");
+    const read = await projectSkillTrees({ cwd }, { allMs: 500 });
+    expect(read.instructions?.content).toBe("Rivets are counted in pairs.\n");
+    expect(read.skipped).toEqual([
+      { path: expect.stringMatching(/^\.claude\/skills\/layers\/left\//), why: "held" },
+    ]);
   });
 });

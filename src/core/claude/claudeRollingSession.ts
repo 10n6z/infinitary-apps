@@ -11,9 +11,11 @@ import { fseventsdGeneration } from "../placed/fseventsdReading";
 import { hostPlatform } from "../platform";
 import { outputCapErrorMessage, type SessionClock } from "../session/bounds";
 import {
+  digestsFrom,
   type PersonalResourceDigests,
   personalPluginSource,
   personalResources,
+  personalResourcesChanged,
 } from "../session/personalResources";
 import { projectSkillNames } from "../session/projectResources";
 import {
@@ -567,14 +569,17 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   async renewPersonalIfChanged(): Promise<void> {
     if (this.spec.builtins !== "coding" || this.record.clientTranscript(this.id) === null) return;
     const previous = this.record.personalAtStart(this.id);
-    const current = this.spec.personalResources
-      ? personalResources(
-          claudePersonalHome(this.spec, this.config.env),
-          await projectSkillNames(this.spec),
-          await personalPluginSource(this.spec),
-        ).digests
-      : undefined;
-    if (JSON.stringify(previous) !== JSON.stringify(current)) this.renewFor(["instructions"]);
+    let current: PersonalResourceDigests | undefined;
+    if (this.spec.personalResources) {
+      const { names, partial } = await projectSkillNames(this.spec);
+      const { digests } = personalResources(
+        claudePersonalHome(this.spec, this.config.env),
+        names,
+        await personalPluginSource(this.spec),
+      );
+      current = digestsFrom(digests, partial);
+    }
+    if (personalResourcesChanged(previous, current)) this.renewFor(["instructions"]);
   }
 
   private renewFor(changed: SessionRenewal["changed"], parts?: SessionRenewal["parts"]): void {

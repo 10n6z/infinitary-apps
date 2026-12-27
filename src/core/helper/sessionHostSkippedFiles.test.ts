@@ -41,7 +41,7 @@ describe("a conversation on a computer that runs work whose project links AGENTS
     expect(JSON.stringify(api.requests.at(-1)?.body)).not.toContain("Kept somewhere else.");
   });
 
-  it("is heard by the home once for each list", () => {
+  it("is heard by the home once for each list, however many states carry it", () => {
     const heard: (readonly SkippedProjectFile[])[] = [];
     const link = {
       task: TASK,
@@ -50,14 +50,19 @@ describe("a conversation on a computer that runs work whose project links AGENTS
       projectFilesSkipped: (files) => heard.push(files),
     } as Partial<PlacedSessionLink> as PlacedSessionLink;
     const files: SkippedProjectFile[] = [{ path: "AGENTS.md", why: "outside" }];
-    const state = placedStateSchema.parse({
-      sessionId: "0f3a2c1e-5b6d-4e7f-8a9b-0c1d2e3f4a5b",
-      backend: "claude",
-      controlProfile: CLAUDE_CONTROL_PROFILE,
-      streaming: false,
-      skippedProjectFiles: files,
-    });
-    new PlacedSession(link, CLAUDE_CONTROL_PROFILE, state);
-    expect(heard).toEqual([files]);
+    const later: SkippedProjectFile[] = [...files, { path: ".claude/skills/polish", why: "held" }];
+    const state = (skippedProjectFiles: SkippedProjectFile[]) =>
+      placedStateSchema.parse({
+        sessionId: "0f3a2c1e-5b6d-4e7f-8a9b-0c1d2e3f4a5b",
+        backend: "claude",
+        controlProfile: CLAUDE_CONTROL_PROFILE,
+        streaming: false,
+        skippedProjectFiles,
+      });
+    const session = new PlacedSession(link, CLAUDE_CONTROL_PROFILE, state(files));
+    session.reopened(state(files));
+    session.reopened(state(later));
+    session.reopened(state(later));
+    expect(heard).toEqual([files, later]);
   });
 });

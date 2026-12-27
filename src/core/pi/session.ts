@@ -357,7 +357,7 @@ async function openCoding(
   const read = spec.personalResources
     ? personalResources(
         spec.personalRoot,
-        await projectSkillNames(spec),
+        (await projectSkillNames(spec)).names,
         await personalPluginSource(spec),
       )
     : undefined;

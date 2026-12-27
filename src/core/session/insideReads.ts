@@ -2,7 +2,7 @@ import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
 import { openFound } from "../files/noFollow";
-import { HELD, ReadLimit, sharedRead } from "../workspace/heldReads";
+import { FOLDER_READ_LIMIT_MS, HELD, ReadLimit, sharedRead } from "../workspace/heldReads";
 import { inside } from "../workspace/projectReads";
 
 /**
@@ -12,7 +12,7 @@ import { inside } from "../workspace/projectReads";
  * a link put in its place after the check is refused too.
  */
 
-export type InsideFile = { text: string; real: string } | "outside" | undefined;
+export type InsideFile = { text: string } | "outside" | undefined;
 
 /** The text of the file at `path` (absolute, or relative to `root`), undefined when none reads there. */
 export async function insideFile(root: string, path: string): Promise<InsideFile> {
@@ -25,7 +25,7 @@ export async function insideFile(root: string, path: string): Promise<InsideFile
     const handle = await openFound(top, relative(top, real).split(sep).join("/"));
     if (!handle) return "outside";
     try {
-      return { text: (await handle.readFile("utf8")).replace(/^\uFEFF/, ""), real };
+      return { text: (await handle.readFile("utf8")).replace(/^\uFEFF/, "") };
     } finally {
       await handle.close();
     }
@@ -77,22 +77,39 @@ async function linkTarget(
   }
 }
 
+/** How long one conversation's reads of its working copy may take together. */
+export const INSIDE_READS_LIMIT_MS = 10_000;
+
+export type InsideLimits = { eachMs?: number; allMs?: number };
+
 /**
  * One conversation's reads of its working copy, one at a time off the main
- * thread, each within the folder read limit (docs/macos-privacy.md). A read
- * still held at the limit ends them: every later one would hold another of
- * the pool's four threads. `skipped` lists what was left out, and why.
+ * thread, each within the folder read limit (docs/macos-privacy.md) and all
+ * of them within `INSIDE_READS_LIMIT_MS`, since links that stay inside can
+ * lead to more folders than the project holds. A read still held at either
+ * limit ends them: every later one would hold another of the pool's four
+ * threads. `skipped` lists what was left out, and why.
  */
 export class InsideReads {
   readonly skipped: SkippedProjectFile[] = [];
-  private held = false;
+  private ended = false;
+  private readonly eachMs: number;
+  private readonly until: number;
 
   constructor(
     private readonly root: string,
-    private readonly limitMs?: number,
-  ) {}
+    { eachMs = FOLDER_READ_LIMIT_MS, allMs = INSIDE_READS_LIMIT_MS }: InsideLimits = {},
+  ) {
+    this.eachMs = eachMs;
+    this.until = performance.now() + allMs;
+  }
 
-  async file(path: string): Promise<{ text: string; real: string } | undefined> {
+  /** Whether a read was held, so what these reads found is only part of what is there. */
+  get held(): boolean {
+    return this.ended;
+  }
+
+  async file(path: string): Promise<{ text: string } | undefined> {
     return this.kept(path, await this.within(path, "file", () => insideFile(this.root, path)));
   }
 
@@ -115,16 +132,19 @@ export class InsideReads {
     kind: "file" | "folder",
     read: () => Promise<T>,
   ): Promise<T | undefined> {
-    if (this.held) return undefined;
-    const limit = new ReadLimit(this.limitMs);
-    try {
-      const got = await limit.within(sharedRead(`inside-${kind}:${join(this.root, path)}`, read));
-      if (got !== HELD) return got;
-      this.held = true;
-      this.leaveOut(path, "held");
-      return undefined;
-    } finally {
-      limit.clear();
+    if (this.ended) return undefined;
+    const left = this.until - performance.now();
+    if (left > 0) {
+      const limit = new ReadLimit(Math.min(this.eachMs, left));
+      try {
+        const got = await limit.within(sharedRead(`inside-${kind}:${join(this.root, path)}`, read));
+        if (got !== HELD) return got;
+      } finally {
+        limit.clear();
+      }
     }
+    this.ended = true;
+    this.leaveOut(path, "held");
+    return undefined;
   }
 }
