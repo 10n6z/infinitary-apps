@@ -20,7 +20,7 @@ import { capWithOverflow } from "../overflow";
 import { crewmateHandoverDir } from "../paths";
 import { NotOpenThere, UseOnRefusal } from "../placed/crewMachines";
 import { localYesRefusalOf } from "../policy/localYes";
-import { LOCAL_MACHINE_ID, StoppedBeforeStartError } from "../session/session";
+import { ClientStartShortage, LOCAL_MACHINE_ID, StoppedBeforeStartError } from "../session/session";
 import { type InboxRow, STUCK_REFUSAL_LIMIT } from "../storage/inboxStore";
 import { verifyHandoverFiles } from "../tasks/handoverFiles";
 import { TaskService } from "../tasks/taskService";
@@ -447,6 +447,13 @@ export class CrewTurns {
         task.lastTurnError ??= message;
         task.lastTurnTooLong = caught;
         this.turnComplete(task);
+      } else if (caught instanceof ClientStartShortage) {
+        // The system had no room to start its client for now: no model read
+        // its words, so they take the honest retry, no attempt spent and a
+        // growing pause, and the task stays open.
+        task.lastTurnError ??= message;
+        task.lastTurnStartShortage = true;
+        this.turnComplete(task);
       } else if (
         task.turn.disconnecting ||
         isSignInFailure(task.session?.controlProfile, message)
@@ -474,6 +481,7 @@ export class CrewTurns {
     task.lastTurnCutOff = undefined;
     task.lastTurnContextOverflow = undefined;
     task.lastTurnTooLong = undefined;
+    task.lastTurnStartShortage = undefined;
     task.lastTurnRefused = undefined;
     task.lastTurnServerReason = undefined;
     task.retryFoldSteered = undefined;
@@ -829,14 +837,16 @@ export class CrewTurns {
     const modelRefused = providerError !== undefined ? task.lastTurnRefused : undefined;
     const bypassWithheld = providerError !== undefined ? task.lastTurnBypassWithheld : undefined;
     const serverReason = providerError !== undefined ? task.lastTurnServerReason : undefined;
+    const startShortage = providerError !== undefined ? task.lastTurnStartShortage : undefined;
     const refusal =
-      providerError === undefined || disconnecting
+      providerError === undefined || disconnecting || startShortage
         ? undefined
         : turnRefusalWords(providerError, { refused: modelRefused, bypassWithheld, serverReason });
     task.lastTurnError = undefined;
     task.lastTurnCutOff = undefined;
     task.lastTurnContextOverflow = undefined;
     task.lastTurnTooLong = undefined;
+    task.lastTurnStartShortage = undefined;
     task.lastTurnRefused = undefined;
     task.lastTurnServerReason = undefined;
     task.lastTurnBypassWithheld = undefined;
@@ -1164,6 +1174,8 @@ export class CrewTurns {
         // So is the context limit: the line says the crewmate goes on in a new
         // conversation, which a fresh one or the next wake opens, whatever the words.
         if (overflowed) typed = { ...typed, contextOverflow: true };
+        // So is a client the system had no room to start, whatever words the client library used.
+        if (startShortage) typed = { ...typed, startShortage: true };
         tasks.turns.recordTurnFailure(
           task.id,
           turnError,

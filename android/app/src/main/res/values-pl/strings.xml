@@ -3292,6 +3292,7 @@
     <string name="feedNoted">Odnotowano: %1$s</string>
     <string name="feedPersonalized">Pierwszy oficer · spersonalizowano: %1$s</string>
     <string name="feedProblem">Problem: %1$s</string>
+    <string name="feedProblemClientStartShortage">komputer nie miał miejsca, by uruchomić program członka załogi – spróbuj ponownie za chwilę</string>
     <string name="feedProblemFirstMateTold">coś poszło nie tak – twój pierwszy oficer już wie</string>
     <string name="feedProblemNamedFirstMateTold">%1$s – twój pierwszy oficer już wie</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s – aplikacja sama spróbuje ponownie</string>

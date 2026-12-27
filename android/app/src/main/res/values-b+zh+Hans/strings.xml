@@ -2989,6 +2989,7 @@
     <string name="feedNoted">已记下：%1$s</string>
     <string name="feedPersonalized">大副 · 已个性化：%1$s</string>
     <string name="feedProblem">问题：%1$s</string>
+    <string name="feedProblemClientStartShortage">电脑暂时没有余量启动船员的程序——请稍后重试</string>
     <string name="feedProblemFirstMateTold">出了点问题——已告知你的大副</string>
     <string name="feedProblemNamedFirstMateTold">%1$s——已告知你的大副</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s——应用会自动重试</string>

@@ -3292,6 +3292,7 @@
     <string name="feedNoted">Poznamenáno: %1$s</string>
     <string name="feedPersonalized">První důstojník · přizpůsobeno: %1$s</string>
     <string name="feedProblem">Problém: %1$s</string>
+    <string name="feedProblemClientStartShortage">počítač neměl místo ke spuštění programu člena posádky – zkuste to za chvíli znovu</string>
     <string name="feedProblemFirstMateTold">něco se pokazilo – váš první důstojník o tom ví</string>
     <string name="feedProblemNamedFirstMateTold">%1$s – váš první důstojník o tom ví</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s – aplikace to sama zkouší znovu</string>
