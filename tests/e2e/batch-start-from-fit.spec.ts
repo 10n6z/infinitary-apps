@@ -60,8 +60,11 @@ test("Start now opens a batch from the changes that already fit while two clashi
     if (evidence) await regionShot(panel, join(evidence, "batches-panel-fit-after.png"));
 
     // Neither waits for the other: both were told to rebuild on the same three changes.
-    const rebuilds = record()?.rebuilds ?? [];
-    expect(rebuilds.map(({ taskId, members }) => [taskId, members.map((m) => m.taskId)])).toEqual([
+    // The panel counts a clash once it is found, and each rebuild is saved after its version is
+    // pushed, one after the other.
+    const rebuilds = () =>
+      record()?.rebuilds?.map(({ taskId, members }) => [taskId, members.map((m) => m.taskId)]);
+    await expect.poll(rebuilds, { timeout: 20_000 }).toEqual([
       ["t-colors", ["t-parser", "t-export", "t-legend"]],
       ["t-order", ["t-parser", "t-export", "t-legend"]],
     ]);
