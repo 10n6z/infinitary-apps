@@ -89,7 +89,9 @@ export function CommunityTab() {
         </div>
       </div>
       {page.item && (
+        // Its own page for each item, so none is drawn with another's name or Add for a moment.
         <CommunityItem
+          key={page.item.id}
           item={page.item}
           community={community}
           backTo={tabs.find(({ id }) => id === shown)?.label ?? m.communityTabFind()}

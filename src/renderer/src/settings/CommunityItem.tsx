@@ -80,7 +80,7 @@ export function CommunityItem({
       .catch((): ListedLook => ({ state: "refused", why: "unfetched" }));
     if (mine === newest.current) setLook(answer);
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new item, commit or policy asks again
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new commit or policy asks again
   useEffect(() => {
     setLook(null);
     // A place the organization does not allow is never reached, to look or to add.
@@ -88,9 +88,8 @@ export function CommunityItem({
     return () => {
       newest.current += 1;
     };
-  }, [id, known?.commit, blocked]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each item's page opens at its top
-  useLayoutEffect(() => back.current?.focus({ preventScroll: true }), [id]);
+  }, [known?.commit, blocked]);
+  useLayoutEffect(() => back.current?.focus({ preventScroll: true }), []);
 
   // Find's row hears how the item stands before a look answers again.
   const stands = useListedStands(row && { ...row, ...(inFind && standing(inFind)) }, () =>
@@ -175,9 +174,9 @@ export function CommunityItem({
           </p>
         )}
       </div>
-      {row && <About key={id} row={row} about={about} />}
+      {row && <About row={row} about={about} />}
       {about && about.more.length > 0 && (
-        <More key={`more-${id}`} author={row?.author ?? ""} rows={about.more} onOpen={onOpen} />
+        <More author={row?.author ?? ""} rows={about.more} onOpen={onOpen} />
       )}
     </section>
   );

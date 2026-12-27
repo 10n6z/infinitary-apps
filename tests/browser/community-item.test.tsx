@@ -114,10 +114,16 @@ const door = async (id: string) =>
 const itemPage = (id: string) => shown(`[data-community-item="${id}"]`);
 const inside = (root: Element, mark: string) =>
   root.querySelector(`[data-inside="${mark}"]`) as HTMLElement;
+/** What a person reads there: a button also holds its hidden pending label. */
+const words = (element: Element | null) => {
+  const copy = element?.cloneNode(true) as Element | undefined;
+  for (const hidden of copy?.querySelectorAll('[aria-hidden="true"]') ?? []) hidden.remove();
+  return copy?.textContent;
+};
 const facts = (root: Element) =>
   [...root.querySelectorAll("dt")].map((term) => [
     term.textContent,
-    term.nextElementSibling?.textContent,
+    words(term.nextElementSibling),
   ]);
 const scroller = () => {
   let box = document.querySelector("[data-community]")?.parentElement ?? null;
