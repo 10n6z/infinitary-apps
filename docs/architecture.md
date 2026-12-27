@@ -1390,6 +1390,7 @@ Whatever answers a change as saved therefore waits, off the main thread, until t
 One sync of a log runs at a time, and every answer waiting when it begins shares it, so an answer waits for two at most.
 A read, a refusal and a running turn's events wait for none,
 except a read by a task command that is no app tool: it waits with the rest, since `AxiChannel` does not know which of those commands save.
+A refused use of a secret waits too, since the refusal is kept for the next ask.
 A save that begins while a sync writes the log's pages out waits for that part,
 as it does under a fold,
 though not for the longer part that empties the drive's cache.

@@ -932,8 +932,10 @@ export class AxiChannel {
     ).then(async (answer) => {
       // An app tool's own answer waited already (`onceOnDisk`), and a refused
       // command saved nothing. Any other waits, a read too: nothing here says
-      // which of them saved something.
-      if (isAppToolCommand(tool) || answer.refused !== undefined) return answer;
+      // which of them saved something. A secret's answer has no `refused`, and
+      // waits: its refusal is kept for the next ask.
+      const refused = "refused" in answer && answer.refused !== undefined;
+      if (isAppToolCommand(tool) || refused) return answer;
       try {
         await this.options.onDisk?.();
       } catch (error) {
