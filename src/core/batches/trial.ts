@@ -17,7 +17,7 @@ import {
   asChange,
   declarationOf,
   declarationsOf,
-  hasJoinedFixRefusal,
+  fixesInLine,
   hasMemberRefusal,
   otherFixWaits,
   promoted,
@@ -26,6 +26,7 @@ import {
   setFixRefusal,
   setMemberRefusal,
   setTrial,
+  takesTrial,
   trialStands,
   withBases,
   withoutTrial,
@@ -126,13 +127,8 @@ export function trialStartTarget(
   const open = record.open;
   const hold = open?.hold;
   const rs = record.repairSet;
-  if (!repo || !open || !hold || open.number === undefined) return "not-held";
-  if (hold.head !== open.head || !owner.atBatchAddress(repo, open)) return "not-held";
-  if (hold.reason !== "checks") return "other-hold";
-  if (rs?.passed?.head === open.head) return "passed";
-  if (open.unconfirmed || open.queued) return "merging";
-  // Do not start an early run while a held member or joined fix holds an active refusal.
-  if (hasMemberRefusal(record) || hasJoinedFixRefusal(record)) return "refused";
+  if (!repo || !open || !hold || !takesTrial(record) || !owner.atBatchAddress(repo, open))
+    return undefined;
   const repair = declarationOf(record, fix);
   if (!repair || !options.live(fix.taskId)) return undefined;
   if (rs?.awaits && !declarationsOf(record, fix).includes(rs.awaits)) return undefined;
@@ -575,8 +571,8 @@ export async function followTrial(
   const approved = record.line.find(
     (entry) => entry.taskId === trial.task && entry.head === trial.version,
   );
-  if (otherFixWaits(record, { taskId: trial.task, head: trial.version }))
-    return owner.recombine(repo, owner.save(repo.id, withoutTrial(record)), "fixes");
+  const otherFix = fixesInLine(record).some((entry) => entry !== approved);
+  if (otherFix) return owner.recombine(repo, owner.save(repo.id, withoutTrial(record)), "fixes");
   const readChecks = async () => {
     const change: ForgeChange = {
       number: pull.number,
