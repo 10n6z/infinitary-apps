@@ -44258,6 +44258,10 @@
                   "type": "boolean",
                   "const": true
                 },
+                "read": {
+                  "type": "boolean",
+                  "const": true
+                },
                 "answers": {
                   "type": "boolean",
                   "const": true
@@ -46401,6 +46405,10 @@
                     ]
                   },
                   "note": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "read": {
                     "type": "boolean",
                     "const": true
                   },
@@ -53682,6 +53690,10 @@
                       ]
                     },
                     "note": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "read": {
                       "type": "boolean",
                       "const": true
                     },
@@ -210151,6 +210163,10 @@
                   ]
                 },
                 "note": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "read": {
                   "type": "boolean",
                   "const": true
                 },
