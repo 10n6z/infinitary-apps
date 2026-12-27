@@ -18,6 +18,7 @@ import {
   FAILED_REVIEWS,
   INDEX_PATH,
   indexText,
+  inPages,
   isRegistryComment,
   listingPath,
   listingText,
@@ -109,30 +110,43 @@ export async function commitRegistry(gh, { message, parents = [], change }) {
   }
 }
 
-const LISTINGS_QUERY = `query($owner: String!, $name: String!, $expression: String!) {
-  repository(owner: $owner, name: $name) {
-    object(expression: $expression) { ... on Tree { entries { name object { ... on Blob { text } } } } }
-  }
-}`;
+/** GitHub answers about 4,000 files asked for at once with a 502 after 10 seconds, and 250 within 2. */
+const LISTINGS_PAGE = 250;
+
+/** The blob or tree each name in one folder stands for. Part of a folder is never taken for the whole. */
+async function folderAt(gh, tree) {
+  const answer = await gh.get(`/{repo}/git/trees/${tree}`);
+  if (answer.truncated) throw new Error(`GitHub named only part of the files at ${tree}`);
+  return new Map(answer.tree.map((entry) => [entry.path, entry.sha]));
+}
 
 /**
- * Every listing file at `ref`, in one read. The index is always made from these files, so what a
- * maintainer merges or edits on the branch by hand reaches it too.
+ * The branch at `ref`: every listing, and its top files' blobs by path. `known` keeps each listing
+ * file's text by its blob, so reading a later commit with it asks only for the files that changed.
  */
-export async function listingsAt(gh, ref) {
-  const [owner, name] = gh.repository.split("/");
-  const variables = { owner, name, expression: `${ref}:listings` };
-  const { data, errors } = await gh.send("POST", "/graphql", { query: LISTINGS_QUERY, variables });
-  if (errors) throw new Error(`GitHub could not read the listings: ${errors[0]?.message}`);
-  const entries = data.repository.object?.entries;
-  if (!entries) {
-    // GraphQL answers "nothing there" with no error: only the branch's own tree says there are no listings yet.
-    const { tree } = await gh.get(`/{repo}/git/trees/${ref}`);
-    if (tree.some((entry) => entry.path === "listings")) throw new Error(`GitHub answered no listings at ${ref}`);
-    return [];
+export async function registryAt(gh, ref, known = new Map()) {
+  const files = await folderAt(gh, ref);
+  const folder = files.get("listings");
+  if (!folder) return { files, listings: [] };
+  const blobs = [...(await folderAt(gh, folder))].filter(([name]) => name.endsWith(".json")).map(([, blob]) => blob);
+  const [owner, name] = gh.repository.split("/").map((part) => JSON.stringify(part));
+  for (const page of inPages(blobs.filter((blob) => !known.has(blob)), LISTINGS_PAGE)) {
+    const asked = page.map((blob, i) => `b${i}: object(oid: "${blob}") { ... on Blob { text isTruncated } }`);
+    const { repository } = await gh.ask(`{ repository(owner: ${owner}, name: ${name}) { ${asked.join(" ")} } }`);
+    for (const [i, blob] of page.entries()) {
+      const file = repository?.[`b${i}`];
+      if (typeof file?.text !== "string" || file.isTruncated) throw new Error(`GitHub answered no listings at ${ref} for ${blob}`);
+      known.set(blob, file.text);
+    }
   }
-  return entries.filter((entry) => entry.name.endsWith(".json")).map((entry) => JSON.parse(entry.object.text));
+  return { files, listings: blobs.map((blob) => JSON.parse(known.get(blob))) };
 }
+
+/**
+ * Every listing file at `ref`. The index is always made from these files, so what a maintainer
+ * merges or edits on the branch by hand reaches it too.
+ */
+export const listingsAt = async (gh, ref) => (await registryAt(gh, ref)).listings;
 
 async function merge(gh, pull, listing, takenBack) {
   const path = listingPath(listing.id);

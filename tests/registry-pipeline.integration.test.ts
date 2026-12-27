@@ -12,9 +12,10 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "nod
 import { join, relative } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { type AppTools, checkPull, checkReport } from "../scripts/registry/check.ts";
+import { markGone } from "../scripts/registry/gone.mjs";
 import { type Content, claudeAsk, review } from "../scripts/registry/review.mjs";
 import { reserve, settlePull, settleReport } from "../scripts/registry/settle.mjs";
-import { appeal, markGone, sweep } from "../scripts/registry/upkeep.mjs";
+import { appeal, sweep } from "../scripts/registry/upkeep.mjs";
 import { checkListing } from "../src/core/plugins/listingCheck";
 import { type Listing, listingIndexSchema, listingSchema } from "../src/shared/listings";
 import { FakeRegistry } from "./helpers/registryGitHub";
