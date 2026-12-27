@@ -92,10 +92,10 @@ export function isFreezeRecorderEnabled(build: {
  * main thread, such as a stuck disk, can hold those too, and a held watchdog
  * asks for nothing. A watchdog look that came the line or more past its due
  * time means the whole process or computer paused, such as for sleep, and the
- * main thread's silence until then is no freeze. The recorder ends it by asking
- * (`{ stop }`), never with `terminate()`: Node ends the threads it started along
- * with it, and only its own "exit" listener keeps the ready thread from being
- * ended inside koffi (./koffiGate.ts).
+ * main thread's silence until then is no freeze. Node ends the threads it
+ * started along with it, so whoever ends it first closes the ready thread's
+ * gate (./koffiGate.ts): the recorder before `terminate()`, which runs none of
+ * this code, and its own "exit" listener when it fails.
  */
 export const WATCHDOG_SOURCE = String.raw`
 const { parentPort, Worker, workerData } = require("node:worker_threads");
@@ -485,14 +485,12 @@ function end(done, at, message, probe) {
   else done.timer = setTimeout(() => write(done), lateMs);
 }
 
-// Runs when this thread is asked to stop and when it fails, before Node ends
-// the threads it started.
+// Runs when this thread fails, before Node ends the threads it started.
 process.on("exit", () => {
   if (record) closeKoffi(record.koffiGate);
 });
 
 parentPort.on("message", (message) => {
-  if (message.stop) process.exit();
   const now = monoNow();
   look(now);
   if (message.record) {

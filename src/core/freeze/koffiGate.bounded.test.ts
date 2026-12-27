@@ -6,12 +6,12 @@ import { READY_SAMPLER_SOURCE } from "./readyTime";
 // still loading koffi, never ends the process". The rule that takes, from those words:
 //
 // The ready thread is never inside koffi when it is ended, whoever ends it, and whoever waits to
-// end it always gets to.
+// end it always gets to, unless their wait runs out first and they leave it running.
 //
 // Formal verification, a bounded check: every order of the steps of the real ready thread (its
-// load, and a stall of three readings) and of one or two real enders, with koffi answering every
-// call or failing at any one of them. A step is one change or reading of the gate, or a call going
-// into koffi or coming out of it.
+// load, and a stall of three readings) and of one or two real enders, one of them with a wait that
+// runs out or none, with koffi answering every call or failing at any one of them. A step is one
+// change or reading of the gate, or a call going into koffi or coming out of it.
 
 type Answer = { value: unknown } | { failed: true };
 type Actor = { answers: Answer[]; asleep: boolean; done: boolean };
@@ -36,7 +36,7 @@ const threadSource = new Function(
 ) as (...given: unknown[]) => void;
 const closeKoffiOn = new Function("Atomics", `${KOFFI_GATE_SOURCE}\nreturn closeKoffi;`) as (
   atomics: unknown,
-) => (gate: Int32Array) => void;
+) => (gate: Int32Array, waitMs?: number) => boolean;
 
 /** The ready thread, on a system that answers its every call but `failing`, through its load and one stall. */
 function readyThread(world: () => World, failing: number): Program {
@@ -96,11 +96,14 @@ function readyThread(world: () => World, failing: number): Program {
   };
 }
 
-/** Whoever ends the thread: the watchdog as it ends, or the process as it ends. */
+/**
+ * Whoever ends the thread: the recorder's stop, the watchdog as it fails, or
+ * the process as it ends. With `waitMs`, its wait runs out as soon as it begins.
+ */
 const ender =
-  (world: () => World): Program =>
+  (world: () => World, waitMs?: number): Program =>
   (step, atomics) => {
-    closeKoffiOn(atomics)(gate);
+    if (!closeKoffiOn(atomics)(gate, waitMs)) return;
     step(() => {
       if (world().insideKoffi) throw new Error("the ready thread was ended inside koffi");
       world().ended = true;
@@ -159,9 +162,10 @@ function after(before: World, who: number, programs: (world: () => World) => Pro
       change((word) => (word === expected ? value : word)),
     or: (_gate: unknown, _at: number, bits: number) => change((word) => word | bits),
     and: (_gate: unknown, _at: number, bits: number) => change((word) => word & bits),
-    wait: (_gate: unknown, _at: number, expected: number) =>
+    wait: (_gate: unknown, _at: number, expected: number, waitMs?: number) =>
       step(() => {
         if (world.gate !== expected) return "not-equal";
+        if (waitMs !== undefined) return "timed-out";
         actor.asleep = true;
         return pause();
       }),
@@ -182,20 +186,24 @@ function after(before: World, who: number, programs: (world: () => World) => Pro
   return world;
 }
 
-/** Goes through every world the steps can reach, in every order; the answer is how many had an ender waiting for the thread to come out. */
-function everyOrder(enders: number, failing: number): number {
+/**
+ * Goes through every world the steps can reach, in every order, with one ender
+ * per wait. The answer is how many had an ender waiting, or done waiting, while
+ * the thread was in koffi.
+ */
+function everyOrder(waits: (number | undefined)[], failing: number): number {
   const programs = (world: () => World) => [
     readyThread(world, failing),
-    ...Array.from({ length: enders }, () => ender(world)),
+    ...waits.map((waitMs) => ender(world, waitMs)),
   ];
   const seen = new Set<string>();
-  let waiting = 0;
+  let met = 0;
   const left: World[] = [
     {
       gate: 0,
       insideKoffi: false,
       ended: false,
-      actors: Array.from({ length: 1 + enders }, () => ({
+      actors: Array.from({ length: 1 + waits.length }, () => ({
         answers: [],
         asleep: false,
         done: false,
@@ -207,7 +215,7 @@ function everyOrder(enders: number, failing: number): number {
     if (seen.has(key)) continue;
     seen.add(key);
     const here = world;
-    if (here.insideKoffi && here.actors.some((actor) => actor.asleep)) waiting += 1;
+    if (here.insideKoffi && here.actors.some((actor) => actor.asleep || actor.done)) met += 1;
     const next = here.actors.flatMap((actor, who) =>
       actor.done || actor.asleep || (who === READY && here.ended) ? [] : [who],
     );
@@ -216,19 +224,21 @@ function everyOrder(enders: number, failing: number): number {
     }
     left.push(...next.map((who) => after(here, who, programs)));
   }
-  return waiting;
+  return met;
 }
 
 describe("the gate between the ready thread and koffi", () => {
   // The load goes into koffi five times, and each reading of the stall once more.
   const CALLS = 5 + READINGS;
 
-  it.each([1, 2])(
-    "holds every order of %i ending the thread until it is out of koffi",
-    (enders) => {
-      for (let failing = 0; failing <= CALLS; failing += 1) {
-        expect(everyOrder(enders, failing)).toBeGreaterThan(0);
-      }
-    },
-  );
+  it.each([
+    ["one", [undefined]],
+    ["two", [undefined, undefined]],
+    ["one whose wait runs out", [1]],
+    ["two, one of whose waits runs out,", [undefined, 1]],
+  ])("holds every order of %s ending the thread until it is out of koffi", (_who, waits) => {
+    for (let failing = 0; failing <= CALLS; failing += 1) {
+      expect(everyOrder(waits, failing)).toBeGreaterThan(0);
+    }
+  });
 });

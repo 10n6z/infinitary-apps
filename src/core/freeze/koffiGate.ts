@@ -18,7 +18,8 @@ export const newKoffiGate = () => new Int32Array(new SharedArrayBuffer(4));
  * `insideKoffi(gate, work)` runs work that uses koffi and gives its answer, or
  * undefined, running nothing, once the gate has closed. `closeKoffi(gate,
  * waitMs)` closes it for good and holds the calling thread until no thread is
- * inside, or for `waitMs` when given.
+ * inside, or for `waitMs` when given, and says whether the thread is out and
+ * may be ended.
  */
 // i18n-exempt: code the watchdog's and the ready thread's threads run
 export const KOFFI_GATE_SOURCE = String.raw`
@@ -36,7 +37,9 @@ function insideKoffi(gate, work) {
 function closeKoffi(gate, waitMs) {
   Atomics.or(gate, 0, KOFFI_CLOSED);
   // The caller may end the thread before its own notify, so it wakes whoever else waits.
-  if (Atomics.wait(gate, 0, KOFFI_INSIDE | KOFFI_CLOSED, waitMs) !== "timed-out") Atomics.notify(gate, 0);
+  if (Atomics.wait(gate, 0, KOFFI_INSIDE | KOFFI_CLOSED, waitMs) === "timed-out") return false;
+  Atomics.notify(gate, 0);
+  return true;
 }
 `;
 
@@ -45,4 +48,4 @@ function closeKoffi(gate, waitMs) {
 export const closeKoffi = new Function(`${KOFFI_GATE_SOURCE}\nreturn closeKoffi;`)() as (
   gate: Int32Array,
   waitMs?: number,
-) => void;
+) => boolean;
