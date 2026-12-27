@@ -28,7 +28,7 @@ function lines(): [string, string][] {
   ]);
 }
 
-test("names the browser door's port under the address, and beside a browser's link while one is open", async () => {
+test("names the browser door's port under the address, and beside a browser's link only while that link dials it", async () => {
   const { bridge, devices } = await openedBrowsers(
     view({ tailscale: { state: "ready", name: NAME } }),
   );
@@ -39,10 +39,13 @@ test("names the browser door's port under the address, and beside a browser's li
   });
   await expect.poll(lines).toEqual([["under the address", BOTH]]);
 
+  const openLink = async () => {
+    devices.querySelector<HTMLElement>('[data-device-add="browser"]')?.focus();
+    await userEvent.keyboard("{Enter}");
+    return shown("[data-browser-panel]");
+  };
   bridge.answer("inf:browsers:invite", invite(true));
-  devices.querySelector<HTMLElement>('[data-device-add="browser"]')?.focus();
-  await userEvent.keyboard("{Enter}");
-  const panel = await shown("[data-browser-panel]");
+  const panel = await openLink();
   expect(lines()).toEqual([
     ["under the address", CONNECTION],
     ["the browser's panel", DOOR],
@@ -52,24 +55,12 @@ test("names the browser door's port under the address, and beside a browser's li
   button(panel, m.settingsDevicesStopIt()).click();
   await gone("[data-browser-panel]");
   expect(lines()).toEqual([["under the address", BOTH]]);
-  expect(unansweredOf(bridge)).toEqual([]);
-});
 
-test("keeps the firewall line out of the panel of a link at the built-in Tailscale device", async () => {
-  const name = "infinitary-harbour.tail4f2a9c.ts.net";
-  const { bridge, devices } = await openedBrowsers(view({ tailscale: { state: "ready", name } }));
-  bridge.push("inf:devices:addresses", {
-    ...ADDRESSES,
-    browserFirewall: { name: "firewalld", port: 47624 },
-  });
-  await expect.poll(lines).toEqual([["under the address", DOOR]]);
-
-  bridge.answer("inf:browsers:invite", {
-    ...invite(false),
-    tailscale: `https://${name}/pair#${CODE}`,
-  });
-  await userEvent.click(devices.querySelector('[data-device-add="browser"]') as HTMLElement);
-  await shown("[data-browser-panel] [data-browser-link]");
-  expect(lines()).toEqual([["under the address", DOOR]]);
+  const builtIn = "infinitary-harbour.tail4f2a9c.ts.net";
+  const link = `https://${builtIn}/pair#${CODE}`;
+  bridge.answer("inf:browsers:invite", { ...invite(true), tailscale: link });
+  bridge.push("inf:browsers", view({ tailscale: { state: "ready", name: builtIn } }));
+  expect((await openLink()).textContent).toContain(link);
+  expect(lines()).toEqual([["under the address", BOTH]]);
   expect(unansweredOf(bridge)).toEqual([]);
 });
