@@ -1719,6 +1719,8 @@ GitHub answers an item, a comment and a run with the words strangers wrote besid
 It checks each draft:
 
 - **Every write**: the item is open, or is the closed item a round listed.
+  If the draft's offer is still unsettled, including one open in an asks follow-up, leave the draft to the picks task and name the item in the send report instead of sending.
+  This also holds for a recommended `pr-welcome` reply.
   A reply other than the `declined` or `pr-welcome` one is dropped when the picks report records `skip` or `welcome` for that item under the direction, or a card records either choice.
   For older card picks:
   the follow-up's parent is its proposer,
