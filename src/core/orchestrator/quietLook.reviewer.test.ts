@@ -82,9 +82,12 @@ type Verdict = "none" | "findings" | "ask" | "blocked" | "proof";
 describe("the quiet look on a reviewer waiting for its builder", () => {
   const { clock, hostClock, clockedSetup } = idleLadderHarness();
 
-  /** One model request of a turn; a look's is `warm`, since it reads what the turn before it wrote. */
-  function request(crewmate: FakeCrewmate, taskId: string, warm = false) {
-    crewmate.emit({ type: "request_started" });
+  /**
+   * One model request of a turn; a look's is `warm`, since it reads what the turn before it wrote.
+   * With `startHeard` false the app never hears it begin, so its row holds only when it ended.
+   */
+  function request(crewmate: FakeCrewmate, taskId: string, warm = false, startHeard = true) {
+    if (startHeard) crewmate.emit({ type: "request_started" });
     return () =>
       crewmate.emit({
         type: "turn_end",
@@ -99,7 +102,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
       });
   }
 
-  type Options = { card?: boolean; reviewing?: boolean };
+  type Options = { card?: boolean; reviewing?: boolean; builderStartsHeard?: boolean };
 
   /**
    * A Careful change whose Claude reviewer ended its turn with the given verdict at `start`,
@@ -149,7 +152,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
           scenarios: [SCENARIO],
         },
       });
-    request(builder, taskId)();
+    request(builder, taskId, false, options.builderStartsHeard)();
     await reportTurn(builder, taskId, "The meter reads after the flush.");
     const { taskId: reviewId, started: opened } = await supervisor.intake.commission({
       title: "Review",
@@ -510,24 +513,24 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
   });
 
   // The plan: no look "when either task was stopped"; a stopped running turn rests as idle.
+  // The runtime keeps the last start it heard for later rows, so the builder's are unheard from its first request.
   it("does not go once its builder's running turn was stopped, until the builder's next request", async () => {
-    await withReview("findings", async (h) => {
-      await h.turnAt(h.taskId, h.builder, minutes(20));
-      await h.stop(h.taskId, h.builder);
-      await h.lookAt(minutes(51));
-      expect(h.lookQueued()).toBe(false);
+    await withReview(
+      "findings",
+      async (h) => {
+        await h.turnAt(h.taskId, h.builder, minutes(20));
+        await h.stop(h.taskId, h.builder);
+        await h.lookAt(minutes(51));
+        expect(h.lookQueued()).toBe(false);
 
-      await h.turnAt(h.taskId, h.builder, minutes(52));
-      // A seat that never says when a request began, so its row holds only when it ended.
-      h.builder.emit({
-        type: "turn_end",
-        taskId: h.taskId,
-        usage: { input: 900, output: 38, cacheRead: 0, cacheWrite: 0 },
-      });
-      await endTurn(h.builder, h.taskId);
-      await h.lookAt(minutes(54));
-      expect(h.lookQueued()).toBe(true);
-    });
+        await h.turnAt(h.taskId, h.builder, minutes(52));
+        request(h.builder, h.taskId, true, false)();
+        await endTurn(h.builder, h.taskId);
+        await h.lookAt(minutes(54));
+        expect(h.lookQueued()).toBe(true);
+      },
+      { builderStartsHeard: false },
+    );
   });
 
   it("does not go once its own running turn was stopped, until its next request", async () => {

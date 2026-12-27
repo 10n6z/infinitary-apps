@@ -1010,7 +1010,7 @@ export class CrewSupervisor {
    */
   private stoppedSinceRequest(taskId: string): boolean {
     const last = this.options.cacheReadings?.(taskId, 1)[0];
-    // Some seats' rows hold no request start.
+    // A row saved before the app kept request starts, or whose start it did not hear, holds none.
     const since = last ? (last.requestStartedAt ?? last.at) : 0;
     return this.options.tasks
       .eventsOfKindBetween(taskId, "interrupted", since, this.now())
