@@ -14442,7 +14442,8 @@ ${FRAME_TAG_SCRIPT}
     }
     return depth < 0;
   }
-  // The safe opener's rule (linkify's isSafeCardHref), and the bridge's length cap: an address either would refuse stays words.
+  // The safe opener's rule (linkify's isSafeCardHref, listsPrivateSite and
+  // isWrittenOutHost), and the bridge's length cap: an address either would refuse stays words.
   function opens(address) {
     if (address.length > ADDRESS_MAX) return false;
     var url;
@@ -14450,7 +14451,36 @@ ${FRAME_TAG_SCRIPT}
     if (url.protocol === "https:") return true;
     if (url.protocol !== "http:") return false;
     var host = url.hostname.toLowerCase();
-    return LOOPBACK_HOSTS.indexOf(host) >= 0 || host.slice(-LOCALHOST_SUFFIX.length) === LOCALHOST_SUFFIX;
+    if (LOOPBACK_HOSTS.indexOf(host) >= 0 || host.slice(-LOCALHOST_SUFFIX.length) === LOCALHOST_SUFFIX) return true;
+    return !writtenOut(host) && listed(host);
+  }
+  function listed(hostname) {
+    var host = hostname.toLowerCase().replace(/\\.$/, "");
+    if (host.length === 0) return false;
+    for (var i = 0; i < addresses.sites.length; i++) {
+      var site = addresses.sites[i];
+      if (site.charAt(0) === "." ? host.slice(-site.length) === site : host === site) return true;
+    }
+    return false;
+  }
+  function writtenOut(hostname) {
+    var host = hostname.toLowerCase().replace(/\\.$/, "");
+    if (host.indexOf(":") >= 0 || host.charAt(0) === "[") return true;
+    var last = host.slice(host.lastIndexOf(".") + 1);
+    return /^[0-9]+$/.test(last) || /^0x[0-9a-f]*$/.test(last);
+  }
+  // Each address the bridge linked that no longer opens goes back to its words; answers whether any did.
+  function unlinkClosed() {
+    if (!document.body) return false;
+    var changed = false;
+    document.querySelectorAll("a[data-inf-address]").forEach(function (link) {
+      if (opens(link.getAttribute("href") || "")) return;
+      var parent = link.parentNode;
+      if (!parent) return;
+      parent.replaceChild(document.createTextNode(link.textContent || ""), link);
+      changed = true;
+    });
+    return changed;
   }
   // Links the addresses in a text node; answers the text nodes left around them.
   function linkAddresses(node) {
@@ -16357,7 +16387,7 @@ ${FRAME_PRIVATE_FINDER}
   var ADDRESS_MAX = ${FRAME_LINK_HREF_MAX};
   var keys = { known: null, rested: null, quiet: null, lit: null };
   var entries = { known: null };
-  var addresses = { on: false };
+  var addresses = { on: false, sites: [] };
   var caps = { pictures: false, escape: false, expand: false, sound: false, capture: false };
   var held = { element: null, start: null, end: null, direction: null };
   var listen = EventTarget.prototype.addEventListener;
@@ -16642,6 +16672,14 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
         if (typeof key === "string") { known[key] = true; any = true; }
       });
       keys.known = any ? known : null;
+      rewriteLinks();
+    } else if (data.type === "sites") {
+      addresses.sites = (Array.isArray(data.sites) ? data.sites : []).filter(function (site) { return typeof site === "string"; });
+      if (document.readyState === "loading") return;
+      if (unlinkClosed()) {
+        sizeWatch.takeRecords();
+        keyWatch.takeRecords();
+      }
       rewriteLinks();
     } else if (data.type === "lit") {
       keys.lit = typeof data.key === "string" ? data.key : null;
@@ -17190,7 +17228,7 @@ ${FRAME_KEYBOARD_SCRIPT}
   window.addEventListener("keydown", framePressed, true);
   post({ type: "ready", reuseReads: true });
 })();`;
-  const FRAME_BRIDGE_SHA256 = "sha256-7fP+oFxj4UmtsTQ4IMHz5wgVIn3juI9GA9FbpXTTsXY=";
+  const FRAME_BRIDGE_SHA256 = "sha256-G4ZTSOYxG2vtbSBbZ8ISpdnnJhXV7Lzy+QZzcAbYouY=";
   const VOTE_QUESTIONS_MAX = 200;
   const VOTE_OPTIONS_MAX = 64;
   const VOTE_WORD_MAX = 200;
@@ -21164,6 +21202,33 @@ ${FRAME_KEYBOARD_SCRIPT}
         exitCode: number$1().int().optional()
       })
     }
+  });
+  const setAsideMoveSchema = string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,127}$/);
+  const setAsideThereSchema = object({
+    move: setAsideMoveSchema,
+    /** When it went aside, on that computer's clock. */
+    at: number$1(),
+    /** What removing it frees at most; null while it is still being measured. */
+    bytes: number$1().int().nonnegative().nullable(),
+    /** It holds a first mate's own record, not only old work folders. */
+    record: boolean(),
+    /** Something may still read it or put it back, so it stays for now. */
+    needed: boolean()
+  });
+  const SET_ASIDE_ORDER = "inf:computer:set-aside";
+  ({
+    [SET_ASIDE_ORDER]: {
+      request: tuple([object({ remove: setAsideMoveSchema.optional() })]),
+      response: object({ folders: array(setAsideThereSchema) })
+    }
+  });
+  setAsideThereSchema.extend({
+    deviceId: string().min(1).max(128).optional(),
+    computer: string().min(1).max(256)
+  });
+  object({
+    deviceId: string().min(1).max(128).optional(),
+    move: setAsideMoveSchema
   });
   const RESOURCE_SAMPLE_MS = 250;
   const RESOURCE_MAX_SAMPLE_MS = 5e3;
@@ -30366,6 +30431,12 @@ ${FRAME_KEYBOARD_SCRIPT}
       this.spec = { ...this.spec, taskKeys: keys };
       if (this.ready && keys) this.port.post({ fm: V, type: "tasks", keys: [...keys] });
     }
+    /** Pushes the Private sites list a card body links by; a document not yet born gets it on its `ready`. */
+    setPrivateSites(sites) {
+      this.spec = { ...this.spec, privateSites: sites };
+      if (this.ready && sites && this.spec.addresses)
+        this.port.post({ fm: V, type: "sites", sites: [...sites] });
+    }
     /** Pushes the key a rest elsewhere lights; a document not yet born gets it on its `ready`. */
     setLitKey(key) {
       if ((this.spec.litKey ?? null) === key) return;
@@ -30462,6 +30533,9 @@ ${FRAME_KEYBOARD_SCRIPT}
               ...this.spec.addresses ? { addresses: true } : {},
               ...this.spec.capture ? { capture: true } : {}
             });
+          }
+          if (this.spec.addresses && this.spec.privateSites) {
+            this.port.post({ fm: V, type: "sites", sites: [...this.spec.privateSites] });
           }
           if (this.spec.taskKeys) {
             this.port.post({ fm: V, type: "tasks", keys: [...this.spec.taskKeys] });

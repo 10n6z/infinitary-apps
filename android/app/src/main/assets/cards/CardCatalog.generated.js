@@ -64033,6 +64033,42 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Kept for this project: ${text}`;
   }
+  function correctionOfferAlreadyHas(input) {
+    const task = input.task;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لدى فرد الطاقم في ${task} هذا الرد كاملًا بالفعل.`;
+      case "cs":
+        return `Člen posádky na úkolu ${task} už má celou tuto odpověď.`;
+      case "de":
+        return `Das Crewmitglied von ${task} hat diese ganze Antwort bereits.`;
+      case "es":
+        return `El tripulante de ${task} ya tiene esta respuesta completa.`;
+      case "fr":
+        return `L’équipier de ${task} a déjà toute cette réponse.`;
+      case "ja":
+        return `${task} の乗組員には、この返信の全文がすでに届いています。`;
+      case "ko":
+        return `${task}의 선원은 이미 이 답장 전체를 받았어요.`;
+      case "pl":
+        return `Członek załogi w zadaniu ${task} ma już całą tę odpowiedź.`;
+      case "pt-BR":
+        return `O tripulante de ${task} já tem esta resposta inteira.`;
+      case "ru":
+        return `У члена экипажа задачи ${task} уже есть весь этот ответ.`;
+      case "vi":
+        return `Thủy thủ của ${task} đã có toàn bộ câu trả lời này.`;
+      case "zh-Hans":
+        return `${task} 的船员已经收到这条回复的全文。`;
+      case "zh-Hant":
+        return `${task} 的船員已經收到這則回覆的全文。`;
+      case "en-XA":
+        return `[${task}'š çŕéŵɱáţé áļŕéáðý ĥáš ţĥîš ŵĥöļé ŕéþļý. ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${task}‮'s crewmate already has this whole reply.‬`;
+    }
+    return `${task}'s crewmate already has this whole reply.`;
+  }
   function correctionOfferDecline() {
     switch (currentLanguage()) {
       case "ar":
@@ -64067,6 +64103,186 @@ var PhoneCardCatalog = (function(exports) {
         return `‮Just this time‬`;
     }
     return `Just this time`;
+  }
+  function correctionOfferFileRetires(input) {
+    const task = input.task;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تكتب ${task} هذه القاعدة أيضًا في مستندات المشروع نفسه. يسري التوجيه الآن، ويوقفه التطبيق عند دمج تلك المهمة.`;
+      case "cs":
+        return `Toto pravidlo zapisuje do vlastních dokumentů projektu také úkol ${task}. Zásada platí hned a aplikace ji vyřadí, jakmile bude tento úkol sloučen.`;
+      case "de":
+        return `${task} schreibt diese Regel auch in die eigenen Dokumente des Projekts. Die Vorgabe gilt ab sofort, und die App beendet sie, sobald diese Aufgabe zusammengeführt ist.`;
+      case "es":
+        return `${task} también está escribiendo esta regla en los documentos propios del proyecto. La directriz se aplica desde ahora, y la app la retira cuando esa tarea se fusione.`;
+      case "fr":
+        return `${task} écrit aussi cette règle dans les documents du projet lui-même. La consigne s’applique dès maintenant, et l’app la retire une fois cette tâche fusionnée.`;
+      case "ja":
+        return `${task} も、このルールをプロジェクト自体のドキュメントに書き込んでいます。方針はすぐに適用され、そのタスクがマージされるとアプリが終了します。`;
+      case "ko":
+        return `${task}도 이 규칙을 프로젝트의 문서에 쓰고 있어요. 지침은 지금부터 적용되고, 그 작업이 병합되면 앱이 종료해요.`;
+      case "pl":
+        return `Zadanie ${task} też zapisuje tę regułę we własnych dokumentach projektu. Wytyczna obowiązuje od teraz, a aplikacja wycofa ją po scaleniu tego zadania.`;
+      case "pt-BR":
+        return `${task} também está escrevendo esta regra nos documentos do próprio projeto. A diretriz vale a partir de agora, e o app a encerra quando essa tarefa for mesclada.`;
+      case "ru":
+        return `Задача ${task} тоже записывает это правило в собственные документы проекта. Указание действует сразу, а после слияния этой задачи приложение его снимет.`;
+      case "vi":
+        return `${task} cũng đang viết quy tắc này vào tài liệu riêng của dự án. Chỉ dẫn áp dụng ngay, và ứng dụng ngừng dùng nó khi tác vụ đó được gộp.`;
+      case "zh-Hans":
+        return `${task} 也在把这条规则写进项目自己的文档。这条指引现在就生效，那项任务合并后应用会将其停用。`;
+      case "zh-Hant":
+        return `${task} 也在把這條規則寫進專案自己的文件。這項指引現在就生效，那項任務合併後應用程式會將其停用。`;
+      case "en-XA":
+        return `[${task} îš áļšö ŵŕîţîñĝ ţĥîš ŕûļé îñţö ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Ţĥé ðîŕéçţîöñ áþþļîéš ñöŵ, áñð ţĥé áþþ ŕéţîŕéš îţ öñçé ţĥáţ ţášķ ɱéŕĝéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${task}‮ is also writing this rule into the project's own documents. The direction applies now, and the app retires it once that task merges.‬`;
+    }
+    return `${task} is also writing this rule into the project's own documents. The direction applies now, and the app retires it once that task merges.`;
+  }
+  function correctionOfferFileStays(input) {
+    const task = input.task;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تكتب ${task} هذه القاعدة أيضًا في مستندات المشروع نفسه. ويبقى هذا التوجيه بعد دمجها.`;
+      case "cs":
+        return `Toto pravidlo zapisuje do vlastních dokumentů projektu také úkol ${task}. Tato zásada zůstane i po jeho sloučení.`;
+      case "de":
+        return `${task} schreibt diese Regel auch in die eigenen Dokumente des Projekts. Diese Vorgabe bleibt, nachdem das zusammengeführt ist.`;
+      case "es":
+        return `${task} también está escribiendo esta regla en los documentos propios del proyecto. Esta directriz se mantiene después de que eso se fusione.`;
+      case "fr":
+        return `${task} écrit aussi cette règle dans les documents du projet lui-même. Cette consigne reste après cette fusion.`;
+      case "ja":
+        return `${task} も、このルールをプロジェクト自体のドキュメントに書き込んでいます。それがマージされた後も、この方針は残ります。`;
+      case "ko":
+        return `${task}도 이 규칙을 프로젝트의 문서에 쓰고 있어요. 그것이 병합된 뒤에도 이 지침은 남아요.`;
+      case "pl":
+        return `Zadanie ${task} też zapisuje tę regułę we własnych dokumentach projektu. Ta wytyczna pozostanie po jego scaleniu.`;
+      case "pt-BR":
+        return `${task} também está escrevendo esta regra nos documentos do próprio projeto. Esta diretriz continua depois que isso for mesclado.`;
+      case "ru":
+        return `Задача ${task} тоже записывает это правило в собственные документы проекта. Это указание останется и после её слияния.`;
+      case "vi":
+        return `${task} cũng đang viết quy tắc này vào tài liệu riêng của dự án. Chỉ dẫn này vẫn còn sau khi tác vụ đó được gộp.`;
+      case "zh-Hans":
+        return `${task} 也在把这条规则写进项目自己的文档。那项任务合并后，这条指引仍会保留。`;
+      case "zh-Hant":
+        return `${task} 也在把這條規則寫進專案自己的文件。那項任務合併後，這項指引仍會保留。`;
+      case "en-XA":
+        return `[${task} îš áļšö ŵŕîţîñĝ ţĥîš ŕûļé îñţö ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Ţĥîš ðîŕéçţîöñ šţáýš áƒţéŕ ţĥáţ ɱéŕĝéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${task}‮ is also writing this rule into the project's own documents. This direction stays after that merges.‬`;
+    }
+    return `${task} is also writing this rule into the project's own documents. This direction stays after that merges.`;
+  }
+  function correctionOfferFollowEverywhere(input) {
+    const keep = input.keep;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${keep}: يتبعها نائب القبطان وكل فرد من الطاقم في كل مشروع.`;
+      case "cs":
+        return `${keep}: řídí se jí váš první důstojník a každý člen posádky ve všech projektech.`;
+      case "de":
+        return `${keep}: Dein erster Offizier und jedes Crewmitglied in jedem Projekt befolgen sie.`;
+      case "es":
+        return `${keep}: la siguen tu primer oficial y cada tripulante en todos los proyectos.`;
+      case "fr":
+        return `${keep} : votre second et chaque équipier dans chaque projet la suivent.`;
+      case "ja":
+        return `${keep}：一等航海士と、すべてのプロジェクトのすべての乗組員が従います。`;
+      case "ko":
+        return `${keep}: 일등항해사와 모든 프로젝트의 모든 선원이 따라요.`;
+      case "pl":
+        return `${keep}: stosują się do niej twój pierwszy oficer i każdy członek załogi w każdym projekcie.`;
+      case "pt-BR":
+        return `${keep}: seu imediato e todo tripulante em cada projeto a seguem.`;
+      case "ru":
+        return `«${keep}»: ему следуют ваш старпом и каждый член экипажа во всех проектах.`;
+      case "vi":
+        return `${keep}: thuyền phó và mọi thủy thủ trong mọi dự án làm theo nó.`;
+      case "zh-Hans":
+        return `${keep}：你的大副和每个项目中的每个船员都会遵循它。`;
+      case "zh-Hant":
+        return `${keep}：你的大副和每個專案中的每位船員都會遵循它。`;
+      case "en-XA":
+        return `[${keep}: ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé îñ éṽéŕý þŕöĵéçţ ƒöļļöŵ îţ. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${keep}‮: your first mate and every crewmate in every project follow it.‬`;
+    }
+    return `${keep}: your first mate and every crewmate in every project follow it.`;
+  }
+  function correctionOfferFollowFirstMate(input) {
+    const keep = input.keep;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${keep}: لا يتبعها إلا نائب القبطان.`;
+      case "cs":
+        return `${keep}: řídí se jí jen váš první důstojník.`;
+      case "de":
+        return `${keep}: Nur dein erster Offizier befolgt sie.`;
+      case "es":
+        return `${keep}: solo la sigue tu primer oficial.`;
+      case "fr":
+        return `${keep} : seul votre second la suit.`;
+      case "ja":
+        return `${keep}：一等航海士だけが従います。`;
+      case "ko":
+        return `${keep}: 일등항해사만 따라요.`;
+      case "pl":
+        return `${keep}: stosuje się do niej tylko twój pierwszy oficer.`;
+      case "pt-BR":
+        return `${keep}: só o seu imediato a segue.`;
+      case "ru":
+        return `«${keep}»: ему следует только ваш старпом.`;
+      case "vi":
+        return `${keep}: chỉ thuyền phó làm theo nó.`;
+      case "zh-Hans":
+        return `${keep}：只有你的大副会遵循它。`;
+      case "zh-Hant":
+        return `${keep}：只有你的大副會遵循它。`;
+      case "en-XA":
+        return `[${keep}: öñļý ýöûŕ ƒîŕšţ ɱáţé ƒöļļöŵš îţ. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${keep}‮: only your first mate follows it.‬`;
+    }
+    return `${keep}: only your first mate follows it.`;
+  }
+  function correctionOfferFollowProject(input) {
+    const keep = input.keep;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${keep}: يتبعها نائب القبطان وكل فرد من الطاقم في مهامه.`;
+      case "cs":
+        return `${keep}: řídí se jí váš první důstojník a každý člen posádky na úkolech tohoto projektu.`;
+      case "de":
+        return `${keep}: Dein erster Offizier und jedes Crewmitglied bei den Aufgaben dieses Projekts befolgen sie.`;
+      case "es":
+        return `${keep}: la siguen tu primer oficial y cada tripulante en sus tareas.`;
+      case "fr":
+        return `${keep} : votre second et chaque équipier sur ses tâches la suivent.`;
+      case "ja":
+        return `${keep}：一等航海士と、そのプロジェクトのタスクを担当するすべての乗組員が従います。`;
+      case "ko":
+        return `${keep}: 일등항해사와 그 프로젝트의 작업을 맡은 모든 선원이 따라요.`;
+      case "pl":
+        return `${keep}: stosują się do niej twój pierwszy oficer i każdy członek załogi w zadaniach tego projektu.`;
+      case "pt-BR":
+        return `${keep}: seu imediato e todo tripulante nas tarefas dele a seguem.`;
+      case "ru":
+        return `«${keep}»: ему следуют ваш старпом и каждый член экипажа в задачах этого проекта.`;
+      case "vi":
+        return `${keep}: thuyền phó và mọi thủy thủ làm tác vụ của dự án đó làm theo nó.`;
+      case "zh-Hans":
+        return `${keep}：你的大副和该项目任务上的每个船员都会遵循它。`;
+      case "zh-Hant":
+        return `${keep}：你的大副和該專案任務上的每位船員都會遵循它。`;
+      case "en-XA":
+        return `[${keep}: ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé öñ îţš ţášķš ƒöļļöŵ îţ. ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${keep}‮: your first mate and every crewmate on its tasks follow it.‬`;
+    }
+    return `${keep}: your first mate and every crewmate on its tasks follow it.`;
   }
   function correctionOfferFromConversation() {
     switch (currentLanguage()) {
@@ -64280,6 +64496,183 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Keep new wording`;
   }
+  function correctionOfferPlace() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات المشروع نفسه. يتبعها نائب القبطان وكل فرد من الطاقم في مهام هذا المشروع.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů projektu. Řídí se jí váš první důstojník a každý člen posádky na úkolech tohoto projektu.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten des Projekts. Dein erster Offizier und jedes Crewmitglied bei den Aufgaben dieses Projekts befolgen sie.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios del proyecto. La siguen tu primer oficial y cada tripulante en las tareas de este proyecto.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents du projet lui-même. Votre second et chaque équipier sur les tâches de ce projet la suivent.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、プロジェクト自体のドキュメントには書き込みません。一等航海士と、このプロジェクトのタスクを担当するすべての乗組員が従います。`;
+      case "ko":
+        return `앱은 이것을 프로젝트의 문서가 아니라 지침으로 보관해요. 일등항해사와 이 프로젝트의 작업을 맡은 모든 선원이 따라요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach projektu. Stosują się do niej twój pierwszy oficer i każdy członek załogi w zadaniach tego projektu.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos do próprio projeto. Seu imediato e todo tripulante nas tarefas deste projeto a seguem.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах проекта. Ему следуют ваш старпом и каждый член экипажа в задачах этого проекта.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án. Thuyền phó và mọi thủy thủ làm tác vụ của dự án này làm theo nó.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进项目自己的文档。你的大副和这个项目任务上的每个船员都会遵循它。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進專案自己的文件。你的大副和這個專案任務上的每位船員都會遵循它。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé öñ ţĥîš þŕöĵéçţ'š ţášķš ƒöļļöŵ îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in the project's own documents. Your first mate and every crewmate on this project's tasks follow it.‬`;
+    }
+    return `The app keeps it as a standing direction, not in the project's own documents. Your first mate and every crewmate on this project's tasks follow it.`;
+  }
+  function correctionOfferPlaceBoth(input) {
+    const everywhere = input.everywhere;
+    const keep = input.keep;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات المشروع نفسه. ${keep}: يتبعها نائب القبطان وكل فرد من الطاقم في مهامه. ${everywhere}: يتبعها أيضًا كل فرد من الطاقم في كل مشروع.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů projektu. ${keep}: řídí se jí váš první důstojník a každý člen posádky na úkolech tohoto projektu. ${everywhere}: řídí se jí i každý člen posádky ve všech projektech.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten des Projekts. ${keep}: Dein erster Offizier und jedes Crewmitglied bei den Aufgaben dieses Projekts befolgen sie. ${everywhere}: Auch jedes Crewmitglied in jedem Projekt befolgt sie.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios del proyecto. ${keep}: la siguen tu primer oficial y cada tripulante en sus tareas. ${everywhere}: también la sigue cada tripulante en todos los proyectos.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents du projet lui-même. ${keep} : votre second et chaque équipier sur ses tâches la suivent. ${everywhere} : chaque équipier dans chaque projet la suit aussi.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、プロジェクト自体のドキュメントには書き込みません。${keep}：一等航海士と、そのプロジェクトのタスクを担当するすべての乗組員が従います。${everywhere}：すべてのプロジェクトのすべての乗組員も従います。`;
+      case "ko":
+        return `앱은 이것을 프로젝트의 문서가 아니라 지침으로 보관해요. ${keep}: 일등항해사와 그 프로젝트의 작업을 맡은 모든 선원이 따라요. ${everywhere}: 모든 프로젝트의 모든 선원도 따라요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach projektu. ${keep}: stosują się do niej twój pierwszy oficer i każdy członek załogi w zadaniach tego projektu. ${everywhere}: stosuje się do niej także każdy członek załogi w każdym projekcie.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos do próprio projeto. ${keep}: seu imediato e todo tripulante nas tarefas dele a seguem. ${everywhere}: todo tripulante em cada projeto também a segue.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах проекта. «${keep}»: ему следуют ваш старпом и каждый член экипажа в задачах этого проекта. «${everywhere}»: ему следует и каждый член экипажа во всех проектах.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án. ${keep}: thuyền phó và mọi thủy thủ làm tác vụ của dự án đó làm theo nó. ${everywhere}: mọi thủy thủ trong mọi dự án cũng làm theo.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进项目自己的文档。${keep}：你的大副和该项目任务上的每个船员都会遵循它。${everywhere}：每个项目中的每个船员也会遵循它。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進專案自己的文件。${keep}：你的大副和該專案任務上的每位船員都會遵循它。${everywhere}：每個專案中的每位船員也會遵循它。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš. ${keep}: ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé öñ îţš ţášķš ƒöļļöŵ îţ. ${everywhere}: éṽéŕý çŕéŵɱáţé îñ éṽéŕý þŕöĵéçţ ðöéš ţöö. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in the project's own documents. ‬${keep}‮: your first mate and every crewmate on its tasks follow it. ‬${everywhere}‮: every crewmate in every project does too.‬`;
+    }
+    return `The app keeps it as a standing direction, not in the project's own documents. ${keep}: your first mate and every crewmate on its tasks follow it. ${everywhere}: every crewmate in every project does too.`;
+  }
+  function correctionOfferPlaceEach() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات أي مشروع.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů žádného projektu.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten eines Projekts.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios de ningún proyecto.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents d’un projet.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、どのプロジェクトのドキュメントにも書き込みません。`;
+      case "ko":
+        return `앱은 이것을 어떤 프로젝트의 문서도 아닌 지침으로 보관해요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach żadnego projektu.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos de nenhum projeto.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах какого-либо проекта.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án nào.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进任何项目自己的文档。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進任何專案自己的文件。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ áñý þŕöĵéçţ'š öŵñ ðöçûɱéñţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in any project's own documents.‬`;
+    }
+    return `The app keeps it as a standing direction, not in any project's own documents.`;
+  }
+  function correctionOfferPlaceEverywhere() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات أي مشروع. يتبعها نائب القبطان وكل فرد من الطاقم في كل مشروع.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů žádného projektu. Řídí se jí váš první důstojník a každý člen posádky ve všech projektech.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten eines Projekts. Dein erster Offizier und jedes Crewmitglied in jedem Projekt befolgen sie.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios de ningún proyecto. La siguen tu primer oficial y cada tripulante en todos los proyectos.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents d’un projet. Votre second et chaque équipier dans chaque projet la suivent.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、どのプロジェクトのドキュメントにも書き込みません。一等航海士と、すべてのプロジェクトのすべての乗組員が従います。`;
+      case "ko":
+        return `앱은 이것을 어떤 프로젝트의 문서도 아닌 지침으로 보관해요. 일등항해사와 모든 프로젝트의 모든 선원이 따라요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach żadnego projektu. Stosują się do niej twój pierwszy oficer i każdy członek załogi w każdym projekcie.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos de nenhum projeto. Seu imediato e todo tripulante em cada projeto a seguem.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах какого-либо проекта. Ему следуют ваш старпом и каждый член экипажа во всех проектах.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án nào. Thuyền phó và mọi thủy thủ trong mọi dự án làm theo nó.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进任何项目自己的文档。你的大副和每个项目中的每个船员都会遵循它。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進任何專案自己的文件。你的大副和每個專案中的每位船員都會遵循它。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ áñý þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Ýöûŕ ƒîŕšţ ɱáţé áñð éṽéŕý çŕéŵɱáţé îñ éṽéŕý þŕöĵéçţ ƒöļļöŵ îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in any project's own documents. Your first mate and every crewmate in every project follow it.‬`;
+    }
+    return `The app keeps it as a standing direction, not in any project's own documents. Your first mate and every crewmate in every project follow it.`;
+  }
+  function correctionOfferPlaceFirstMate() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحفظها التطبيق توجيهًا دائمًا، لا في مستندات أي مشروع. لا يتبعها إلا نائب القبطان.`;
+      case "cs":
+        return `Aplikace ho uloží jako trvalou zásadu, ne do vlastních dokumentů žádného projektu. Řídí se jí jen váš první důstojník.`;
+      case "de":
+        return `Die App behält sie als dauerhafte Vorgabe, nicht in den eigenen Dokumenten eines Projekts. Nur dein erster Offizier befolgt sie.`;
+      case "es":
+        return `La app la guarda como directriz permanente, no en los documentos propios de ningún proyecto. Solo la sigue tu primer oficial.`;
+      case "fr":
+        return `L’app la garde comme consigne permanente, pas dans les documents d’un projet. Seul votre second la suit.`;
+      case "ja":
+        return `アプリはこれを方針として保存し、どのプロジェクトのドキュメントにも書き込みません。一等航海士だけが従います。`;
+      case "ko":
+        return `앱은 이것을 어떤 프로젝트의 문서도 아닌 지침으로 보관해요. 일등항해사만 따라요.`;
+      case "pl":
+        return `Aplikacja zachowuje je jako stałą wytyczną, a nie we własnych dokumentach żadnego projektu. Stosuje się do niej tylko twój pierwszy oficer.`;
+      case "pt-BR":
+        return `O app a guarda como diretriz permanente, não nos documentos de nenhum projeto. Só o seu imediato a segue.`;
+      case "ru":
+        return `Приложение хранит её как постоянное указание, а не в собственных документах какого-либо проекта. Ему следует только ваш старпом.`;
+      case "vi":
+        return `Ứng dụng giữ nó làm chỉ dẫn cố định, không phải trong tài liệu riêng của dự án nào. Chỉ thuyền phó làm theo nó.`;
+      case "zh-Hans":
+        return `应用会把它保存为长期指引，而不是写进任何项目自己的文档。只有你的大副会遵循它。`;
+      case "zh-Hant":
+        return `應用程式會把它保存為長期指引，而不是寫進任何專案自己的文件。只有你的大副會遵循它。`;
+      case "en-XA":
+        return `[Ţĥé áþþ ķééþš îţ áš á šţáñðîñĝ ðîŕéçţîöñ, ñöţ îñ áñý þŕöĵéçţ'š öŵñ ðöçûɱéñţš. Öñļý ýöûŕ ƒîŕšţ ɱáţé ƒöļļöŵš îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The app keeps it as a standing direction, not in any project's own documents. Only your first mate follows it.‬`;
+    }
+    return `The app keeps it as a standing direction, not in any project's own documents. Only your first mate follows it.`;
+  }
   function correctionOfferQuestion(input) {
     const project = input.project;
     switch (currentLanguage()) {
@@ -64420,6 +64813,41 @@ var PhoneCardCatalog = (function(exports) {
         return `‮Reply to change the wording before keeping it.‬`;
     }
     return `Reply to change the wording before keeping it.`;
+  }
+  function correctionOfferRewordOrFile() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ردّ لتغيير الصياغة، أو لوضعها في مستندات المشروع نفسه بدلًا من ذلك.`;
+      case "cs":
+        return `Odpovězte, chcete-li změnit znění nebo ho místo toho zapsat do vlastních dokumentů projektu.`;
+      case "de":
+        return `Antworte, um die Formulierung zu ändern oder sie stattdessen in die eigenen Dokumente des Projekts aufzunehmen.`;
+      case "es":
+        return `Responde para cambiar la redacción o para ponerla, en su lugar, en los documentos propios del proyecto.`;
+      case "fr":
+        return `Répondez pour changer la formulation, ou pour la mettre plutôt dans les documents du projet lui-même.`;
+      case "ja":
+        return `文言を変えるには、または代わりにプロジェクト自体のドキュメントに書き込むには、返信してください。`;
+      case "ko":
+        return `문구를 바꾸거나 대신 프로젝트의 문서에 넣으려면 답장하세요.`;
+      case "pl":
+        return `Odpowiedz, aby zmienić brzmienie albo umieścić je zamiast tego we własnych dokumentach projektu.`;
+      case "pt-BR":
+        return `Responda para mudar a redação ou, em vez disso, para colocá-la nos documentos do próprio projeto.`;
+      case "ru":
+        return `Ответьте, чтобы изменить формулировку или вместо этого внести её в собственные документы проекта.`;
+      case "vi":
+        return `Trả lời để đổi cách viết, hoặc để đưa nó vào tài liệu riêng của dự án thay vào đó.`;
+      case "zh-Hans":
+        return `如需修改措辞，或改为写进项目自己的文档，请回复。`;
+      case "zh-Hant":
+        return `如需修改措辭，或改為寫進專案自己的文件，請回覆。`;
+      case "en-XA":
+        return `[Ŕéþļý ţö çĥáñĝé ţĥé ŵöŕðîñĝ, öŕ ţö þûţ îţ îñ ţĥé þŕöĵéçţ'š öŵñ ðöçûɱéñţš îñšţéáð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Reply to change the wording, or to put it in the project's own documents instead.‬`;
+    }
+    return `Reply to change the wording, or to put it in the project's own documents instead.`;
   }
   function correctionOfferTitle() {
     switch (currentLanguage()) {
@@ -236182,6 +236610,507 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Resetting…`;
   }
+  function settingsGeneralSetAside() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `نسخ قديمة من عملية نقل`;
+      case "cs":
+        return `Staré kopie po přesunu`;
+      case "de":
+        return `Alte Kopien von einem Umzug`;
+      case "es":
+        return `Copias antiguas de una mudanza`;
+      case "fr":
+        return `Anciennes copies d’un déplacement`;
+      case "ja":
+        return `移動で残った古いコピー`;
+      case "ko":
+        return `옮기면서 남은 이전 사본`;
+      case "pl":
+        return `Stare kopie po przeniesieniu`;
+      case "pt-BR":
+        return `Cópias antigas de uma mudança`;
+      case "ru":
+        return `Старые копии после переноса`;
+      case "vi":
+        return `Bản sao cũ từ một lần chuyển`;
+      case "zh-Hans":
+        return `搬移留下的旧副本`;
+      case "zh-Hant":
+        return `搬移留下的舊副本`;
+      case "en-XA":
+        return `[Öļð çöþîéš ƒŕöɱ á ɱöṽé ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Old copies from a move‬`;
+    }
+    return `Old copies from a move`;
+  }
+  function settingsGeneralSetAsideConfirm() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حذف نهائي`;
+      case "cs":
+        return `Smazat natrvalo`;
+      case "de":
+        return `Endgültig löschen`;
+      case "es":
+        return `Eliminar para siempre`;
+      case "fr":
+        return `Supprimer définitivement`;
+      case "ja":
+        return `完全に削除`;
+      case "ko":
+        return `완전히 삭제`;
+      case "pl":
+        return `Usuń trwale`;
+      case "pt-BR":
+        return `Excluir para sempre`;
+      case "ru":
+        return `Удалить безвозвратно`;
+      case "vi":
+        return `Xóa vĩnh viễn`;
+      case "zh-Hans":
+        return `永久删除`;
+      case "zh-Hant":
+        return `永久刪除`;
+      case "en-XA":
+        return `[Ðéļéţé ƒöŕ ĝööð ~~~~~]`;
+      case "ar-XB":
+        return `‮Delete for good‬`;
+    }
+    return `Delete for good`;
+  }
+  function settingsGeneralSetAsideDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عندما ينتقل نائب القبطان إلى حاسوب آخر أو يتولّى العمل على حاسوب، يوضع ما كان هناك من قبل جانبًا ولا يُحذف. بعد اكتمال النقل لا يستخدمه شيء.`;
+      case "cs":
+        return `Když se váš první důstojník přesune na jiný počítač nebo na něm převezme práci, to, co tam bylo předtím, se odloží stranou a nesmaže se. Po dokončení přesunu to už nic nepoužívá.`;
+      case "de":
+        return `Wenn dein erster Offizier auf einen anderen Computer umzieht oder dort die Arbeit übernimmt, wird beiseitegelegt, was vorher dort war, nicht gelöscht. Nach dem Umzug benutzt es nichts mehr.`;
+      case "es":
+        return `Cuando tu primer oficial se muda a otra computadora o toma el relevo del trabajo en una, lo que había allí antes se aparta, no se elimina. Terminada la mudanza, nada lo usa.`;
+      case "fr":
+        return `Quand votre second se déplace vers un autre ordinateur ou y reprend le travail, ce qui s’y trouvait avant est mis de côté, pas supprimé. Une fois le déplacement terminé, rien ne s’en sert.`;
+      case "ja":
+        return `一等航海士が別のコンピューターへ移ったり、そこの作業を引き継いだりすると、前からあったものは削除せず別に取っておきます。移動が終わったあとは、何にも使われません。`;
+      case "ko":
+        return `일등항해사가 다른 컴퓨터로 옮기거나 그곳의 작업을 이어받으면, 전에 있던 것은 삭제하지 않고 따로 보관해요. 옮기기가 끝나면 아무것도 사용하지 않아요.`;
+      case "pl":
+        return `Gdy twój pierwszy oficer przenosi się na inny komputer lub przejmuje na nim pracę, to, co było tam wcześniej, jest odkładane na bok, a nie usuwane. Po zakończeniu przeniesienia nic z tego nie korzysta.`;
+      case "pt-BR":
+        return `Quando seu imediato se muda para outro computador ou assume o trabalho em um, o que havia lá antes é posto de lado, não excluído. Concluída a mudança, nada usa isso.`;
+      case "ru":
+        return `Когда ваш старпом переходит на другой компьютер или принимает на нём работу, то, что там было раньше, откладывается в сторону, а не удаляется. Когда перенос завершён, этим ничто не пользуется.`;
+      case "vi":
+        return `Khi thuyền phó của bạn chuyển sang máy tính khác hoặc tiếp quản công việc trên một máy, những gì có ở đó trước đây được để riêng, không bị xóa. Khi chuyển xong, không có gì dùng đến nữa.`;
+      case "zh-Hans":
+        return `大副搬到另一台电脑，或接手某台电脑上的工作时，那里原有的内容会另外存放，不会删除。搬移完成后，不再有任何地方用到它。`;
+      case "zh-Hant":
+        return `大副搬到另一台電腦，或接手某台電腦上的工作時，那裡原有的內容會另外存放，不會刪除。搬移完成後，不再有任何地方用到它。`;
+      case "en-XA":
+        return `[Ŵĥéñ ýöûŕ ƒîŕšţ ɱáţé ɱöṽéš ţö áñöţĥéŕ çöɱþûţéŕ öŕ ţáķéš öṽéŕ ţĥé ŵöŕķ öñ öñé, ŵĥáţ ŵáš ţĥéŕé ƀéƒöŕé îš šéţ ášîðé, ñöţ ðéļéţéð. Öñçé ţĥé ɱöṽé îš ðöñé, ñöţĥîñĝ ûšéš îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮When your first mate moves to another computer or takes over the work on one, what was there before is set aside, not deleted. Once the move is done, nothing uses it.‬`;
+    }
+    return `When your first mate moves to another computer or takes over the work on one, what was there before is set aside, not deleted. Once the move is done, nothing uses it.`;
+  }
+  function settingsGeneralSetAsideFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّرت إزالة النسخة القديمة. حاول مرة أخرى.`;
+      case "cs":
+        return `Starou kopii se nepodařilo odstranit. Zkuste to znovu.`;
+      case "de":
+        return `Die alte Kopie konnte nicht entfernt werden. Versuche es noch einmal.`;
+      case "es":
+        return `No se pudo eliminar la copia antigua. Inténtalo de nuevo.`;
+      case "fr":
+        return `Impossible de retirer l’ancienne copie. Réessayez.`;
+      case "ja":
+        return `古いコピーを削除できませんでした。もう一度お試しください。`;
+      case "ko":
+        return `이전 사본을 지우지 못했어요. 다시 시도하세요.`;
+      case "pl":
+        return `Nie udało się usunąć starej kopii. Spróbuj ponownie.`;
+      case "pt-BR":
+        return `Não foi possível remover a cópia antiga. Tente de novo.`;
+      case "ru":
+        return `Не удалось удалить старую копию. Попробуйте ещё раз.`;
+      case "vi":
+        return `Không thể xóa bản sao cũ. Hãy thử lại.`;
+      case "zh-Hans":
+        return `无法移除旧副本。请再试一次。`;
+      case "zh-Hant":
+        return `無法移除舊副本。請再試一次。`;
+      case "en-XA":
+        return `[Ţĥé öļð çöþý çöûļð ñöţ ƀé ŕéɱöṽéð. Ţŕý áĝáîñ. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The old copy could not be removed. Try again.‬`;
+    }
+    return `The old copy could not be removed. Try again.`;
+  }
+  function settingsGeneralSetAsideKeep() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الاحتفاظ بها`;
+      case "cs":
+        return `Ponechat`;
+      case "de":
+        return `Behalten`;
+      case "es":
+        return `Conservarla`;
+      case "fr":
+        return `La garder`;
+      case "ja":
+        return `残す`;
+      case "ko":
+        return `보관하기`;
+      case "pl":
+        return `Zachowaj ją`;
+      case "pt-BR":
+        return `Mantê-la`;
+      case "ru":
+        return `Оставить`;
+      case "vi":
+        return `Giữ lại`;
+      case "zh-Hans":
+        return `保留它`;
+      case "zh-Hant":
+        return `保留它`;
+      case "en-XA":
+        return `[Ķééþ îţ ~~~]`;
+      case "ar-XB":
+        return `‮Keep it‬`;
+    }
+    return `Keep it`;
+  }
+  function settingsGeneralSetAsideMeasuring(input) {
+    const computer = input.computer;
+    const date = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${computer}، ${date}: يجري قياس الحجم`;
+      case "cs":
+        return `${computer}, ${date}: zjišťuje se velikost`;
+      case "de":
+        return `${computer}, ${date}: Größe wird gemessen`;
+      case "es":
+        return `${computer}, ${date}: midiendo su tamaño`;
+      case "fr":
+        return `${computer}, ${date} : mesure de sa taille`;
+      case "ja":
+        return `${computer}、${date}：サイズを測定中`;
+      case "ko":
+        return `${computer}, ${date}: 크기 측정 중`;
+      case "pl":
+        return `${computer}, ${date}: mierzenie rozmiaru`;
+      case "pt-BR":
+        return `${computer}, ${date}: medindo o tamanho`;
+      case "ru":
+        return `${computer}, ${date}: измеряется размер`;
+      case "vi":
+        return `${computer}, ${date}: đang đo dung lượng`;
+      case "zh-Hans":
+        return `${computer}，${date}：正在测量大小`;
+      case "zh-Hant":
+        return `${computer}，${date}：正在測量大小`;
+      case "en-XA":
+        return `[${computer}, ${date}: ɱéášûŕîñĝ îţš šîžé ~~~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮, ‬${date}‮: measuring its size‬`;
+    }
+    return `${computer}, ${date}: measuring its size`;
+  }
+  function settingsGeneralSetAsideNeeded() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ما زال النقل يحتاج إليها`;
+      case "cs":
+        return `Přesun ji ještě potřebuje`;
+      case "de":
+        return `Der Umzug braucht sie noch`;
+      case "es":
+        return `La mudanza aún la necesita`;
+      case "fr":
+        return `Le déplacement en a encore besoin`;
+      case "ja":
+        return `移動でまだ必要です`;
+      case "ko":
+        return `옮기는 데 아직 필요해요`;
+      case "pl":
+        return `Przeniesienie wciąż jej potrzebuje`;
+      case "pt-BR":
+        return `A mudança ainda precisa dela`;
+      case "ru":
+        return `Она ещё нужна для переноса`;
+      case "vi":
+        return `Lần chuyển vẫn cần bản này`;
+      case "zh-Hans":
+        return `搬移仍需要它`;
+      case "zh-Hant":
+        return `搬移仍需要它`;
+      case "en-XA":
+        return `[Ţĥé ɱöṽé šţîļļ ñééðš îţ ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The move still needs it‬`;
+    }
+    return `The move still needs it`;
+  }
+  function settingsGeneralSetAsideNeededError() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ما زال النقل يحتاج إلى هذه النسخة، لذا تبقى الآن.`;
+      case "cs":
+        return `Přesun tuto kopii ještě potřebuje, takže zatím zůstává.`;
+      case "de":
+        return `Der Umzug braucht diese Kopie noch, deshalb bleibt sie vorerst.`;
+      case "es":
+        return `La mudanza aún necesita esta copia, así que se queda por ahora.`;
+      case "fr":
+        return `Le déplacement a encore besoin de cette copie, elle reste donc pour l’instant.`;
+      case "ja":
+        return `移動でまだこのコピーが必要なため、今は残します。`;
+      case "ko":
+        return `옮기는 데 이 사본이 아직 필요해서 지금은 남겨 둬요.`;
+      case "pl":
+        return `Przeniesienie wciąż potrzebuje tej kopii, więc na razie zostaje.`;
+      case "pt-BR":
+        return `A mudança ainda precisa desta cópia, então ela fica por enquanto.`;
+      case "ru":
+        return `Эта копия ещё нужна для переноса, поэтому пока остаётся.`;
+      case "vi":
+        return `Lần chuyển vẫn cần bản sao này nên tạm thời giữ lại.`;
+      case "zh-Hans":
+        return `搬移仍需要这份副本，所以暂时保留。`;
+      case "zh-Hant":
+        return `搬移仍需要這份副本，所以暫時保留。`;
+      case "en-XA":
+        return `[Ţĥé ɱöṽé šţîļļ ñééðš ţĥîš çöþý, šö îţ šţáýš ƒöŕ ñöŵ. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The move still needs this copy, so it stays for now.‬`;
+    }
+    return `The move still needs this copy, so it stays for now.`;
+  }
+  function settingsGeneralSetAsideQuestionRecord(input) {
+    const computer = input.computer;
+    const date = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `حذف النسخة القديمة على ${computer} من ${date}؟ تضم السجل الكامل لنائب قبطان حتى ذلك الوقت: مهامه ومحادثاته وملفاته. ما لا يوجد إلا فيها يزول نهائيًا.`;
+      case "cs":
+        return `Smazat starou kopii na počítači ${computer} (${date})? Obsahuje celý záznam prvního důstojníka do té doby: jeho úkoly, konverzace a soubory. Co je jen v ní, zmizí natrvalo.`;
+      case "de":
+        return `Die alte Kopie auf ${computer} vom ${date} löschen? Sie enthält das ganze Protokoll eines ersten Offiziers bis dahin: seine Aufgaben, Unterhaltungen und Dateien. Was nur sie enthält, ist endgültig weg.`;
+      case "es":
+        return `¿Eliminar la copia antigua en ${computer} del ${date}? Contiene el registro completo de un primer oficial hasta entonces: sus tareas, conversaciones y archivos. Lo que solo está en ella se pierde para siempre.`;
+      case "fr":
+        return `Supprimer l’ancienne copie sur ${computer} du ${date} ? Elle contient tout l’historique d’un second jusque-là : ses tâches, conversations et fichiers. Ce qui n’existe que dans cette copie est perdu définitivement.`;
+      case "ja":
+        return `${computer} の ${date} の古いコピーを削除しますか？その時点までの一等航海士の記録全体（タスク、会話、ファイル）が入っています。ここにしかないものは二度と戻りません。`;
+      case "ko":
+        return `${computer}의 ${date} 이전 사본을 삭제할까요? 그때까지의 일등항해사 기록 전체(작업, 대화, 파일)가 들어 있어요. 여기에만 있는 것은 되돌릴 수 없어요.`;
+      case "pl":
+        return `Usunąć starą kopię na komputerze ${computer} (${date})? Zawiera cały dziennik pierwszego oficera do tego dnia: jego zadania, rozmowy i pliki. To, co jest tylko w niej, zniknie na zawsze.`;
+      case "pt-BR":
+        return `Excluir a cópia antiga em ${computer} de ${date}? Ela contém o registro completo de um imediato até então: suas tarefas, conversas e arquivos. O que só existe nela se perde para sempre.`;
+      case "ru":
+        return `Удалить старую копию на компьютере ${computer} (${date})? В ней весь журнал старпома до этого дня: его задачи, разговоры и файлы. То, что есть только в ней, исчезнет навсегда.`;
+      case "vi":
+        return `Xóa bản sao cũ trên ${computer} từ ${date}? Bản này chứa toàn bộ hồ sơ của một thuyền phó đến lúc đó: tác vụ, cuộc trò chuyện và tệp. Những gì chỉ có ở đây sẽ mất vĩnh viễn.`;
+      case "zh-Hans":
+        return `要删除 ${computer} 上 ${date} 的旧副本吗？它包含一位大副截至当时的全部记录：任务、对话和文件。只存在于其中的内容将永久消失。`;
+      case "zh-Hant":
+        return `要刪除 ${computer} 上 ${date} 的舊副本嗎？它包含一位大副截至當時的全部紀錄：任務、對話和檔案。只存在於其中的內容將永久消失。`;
+      case "en-XA":
+        return `[Ðéļéţé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date}? Îţ ĥöļðš á ƒîŕšţ ɱáţé'š ŵĥöļé ŕéçöŕð ûþ ţö ţĥéñ: îţš ţášķš, çöñṽéŕšáţîöñš áñð ƒîļéš. Ŵĥáţ öñļý îţ ĥöļðš îš ĝöñé ƒöŕ ĝööð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Delete the old copy on ‬${computer}‮ from ‬${date}‮? It holds a first mate's whole record up to then: its tasks, conversations and files. What only it holds is gone for good.‬`;
+    }
+    return `Delete the old copy on ${computer} from ${date}? It holds a first mate's whole record up to then: its tasks, conversations and files. What only it holds is gone for good.`;
+  }
+  function settingsGeneralSetAsideQuestionWork(input) {
+    const computer = input.computer;
+    const date = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `حذف النسخة القديمة على ${computer} من ${date}؟ تضم مجلدات مشاريع وملفات أفراد الطاقم من قبل ذلك الوقت. الفروع التي لا توجد إلا فيها تزول نهائيًا.`;
+      case "cs":
+        return `Smazat starou kopii na počítači ${computer} (${date})? Obsahuje složky projektů a soubory členů posádky z doby předtím. Větve, které jsou jen v ní, zmizí natrvalo.`;
+      case "de":
+        return `Die alte Kopie auf ${computer} vom ${date} löschen? Sie enthält Projektordner und Dateien der Crewmitglieder aus der Zeit davor. Branches, die es nur dort gibt, sind endgültig weg.`;
+      case "es":
+        return `¿Eliminar la copia antigua en ${computer} del ${date}? Contiene carpetas de proyectos y archivos de los tripulantes de antes de esa fecha. Las ramas que solo existen allí se pierden para siempre.`;
+      case "fr":
+        return `Supprimer l’ancienne copie sur ${computer} du ${date} ? Elle contient des dossiers de projets et des fichiers des équipiers d’avant cette date. Les branches qui n’existent que là sont perdues définitivement.`;
+      case "ja":
+        return `${computer} の ${date} の古いコピーを削除しますか？それ以前のプロジェクトフォルダと乗組員のファイルが入っています。ここにしかないブランチは二度と戻りません。`;
+      case "ko":
+        return `${computer}의 ${date} 이전 사본을 삭제할까요? 그 전의 프로젝트 폴더와 선원의 파일이 들어 있어요. 여기에만 있는 분기는 되돌릴 수 없어요.`;
+      case "pl":
+        return `Usunąć starą kopię na komputerze ${computer} (${date})? Zawiera foldery projektów i pliki członków załogi sprzed tego dnia. Gałęzie, które istnieją tylko tam, znikną na zawsze.`;
+      case "pt-BR":
+        return `Excluir a cópia antiga em ${computer} de ${date}? Ela contém pastas de projetos e arquivos dos tripulantes de antes dessa data. Branches que só existem ali se perdem para sempre.`;
+      case "ru":
+        return `Удалить старую копию на компьютере ${computer} (${date})? В ней папки проектов и файлы членов экипажа за время до этого дня. Ветки, которые есть только там, исчезнут навсегда.`;
+      case "vi":
+        return `Xóa bản sao cũ trên ${computer} từ ${date}? Bản này chứa thư mục dự án và tệp của các thủy thủ từ trước đó. Các nhánh chỉ có ở đây sẽ mất vĩnh viễn.`;
+      case "zh-Hans":
+        return `要删除 ${computer} 上 ${date} 的旧副本吗？它包含那之前的项目文件夹和船员的文件。只存在于其中的分支将永久消失。`;
+      case "zh-Hant":
+        return `要刪除 ${computer} 上 ${date} 的舊副本嗎？它包含那之前的專案資料夾和船員的檔案。只存在於其中的分支將永久消失。`;
+      case "en-XA":
+        return `[Ðéļéţé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date}? Îţ ĥöļðš þŕöĵéçţ ƒöļðéŕš áñð çŕéŵɱáţéš' ƒîļéš ƒŕöɱ ƀéƒöŕé ţĥéñ. Ɓŕáñçĥéš ţĥáţ éẋîšţ öñļý ţĥéŕé áŕé ĝöñé ƒöŕ ĝööð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Delete the old copy on ‬${computer}‮ from ‬${date}‮? It holds project folders and crewmates' files from before then. Branches that exist only there are gone for good.‬`;
+    }
+    return `Delete the old copy on ${computer} from ${date}? It holds project folders and crewmates' files from before then. Branches that exist only there are gone for good.`;
+  }
+  function settingsGeneralSetAsideRemove() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إزالة`;
+      case "cs":
+        return `Odstranit`;
+      case "de":
+        return `Entfernen`;
+      case "es":
+        return `Eliminar`;
+      case "fr":
+        return `Retirer`;
+      case "ja":
+        return `削除`;
+      case "ko":
+        return `지우기`;
+      case "pl":
+        return `Usuń`;
+      case "pt-BR":
+        return `Remover`;
+      case "ru":
+        return `Удалить`;
+      case "vi":
+        return `Xóa`;
+      case "zh-Hans":
+        return `移除`;
+      case "zh-Hant":
+        return `移除`;
+      case "en-XA":
+        return `[Ŕéɱöṽé ~~]`;
+      case "ar-XB":
+        return `‮Remove‬`;
+    }
+    return `Remove`;
+  }
+  function settingsGeneralSetAsideRemoveNamed(input) {
+    const computer = input.computer;
+    const date = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `إزالة النسخة القديمة على ${computer} من ${date}`;
+      case "cs":
+        return `Odstranit starou kopii na počítači ${computer} (${date})`;
+      case "de":
+        return `Die alte Kopie auf ${computer} vom ${date} entfernen`;
+      case "es":
+        return `Eliminar la copia antigua en ${computer} del ${date}`;
+      case "fr":
+        return `Retirer l’ancienne copie sur ${computer} du ${date}`;
+      case "ja":
+        return `${computer} の ${date} の古いコピーを削除`;
+      case "ko":
+        return `${computer}의 ${date} 이전 사본 지우기`;
+      case "pl":
+        return `Usuń starą kopię na komputerze ${computer} (${date})`;
+      case "pt-BR":
+        return `Remover a cópia antiga em ${computer} de ${date}`;
+      case "ru":
+        return `Удалить старую копию на компьютере ${computer} (${date})`;
+      case "vi":
+        return `Xóa bản sao cũ trên ${computer} từ ${date}`;
+      case "zh-Hans":
+        return `移除 ${computer} 上 ${date} 的旧副本`;
+      case "zh-Hant":
+        return `移除 ${computer} 上 ${date} 的舊副本`;
+      case "en-XA":
+        return `[Ŕéɱöṽé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date} ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Remove the old copy on ‬${computer}‮ from ‬${date}`;
+    }
+    return `Remove the old copy on ${computer} from ${date}`;
+  }
+  function settingsGeneralSetAsideRemoved() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُزيلت. تعود المساحة مع حذف ملفاتها.`;
+      case "cs":
+        return `Odstraněno. Místo se uvolňuje, jak se mažou její soubory.`;
+      case "de":
+        return `Entfernt. Der Platz wird frei, während ihre Dateien gelöscht werden.`;
+      case "es":
+        return `Eliminada. El espacio vuelve a medida que se borran sus archivos.`;
+      case "fr":
+        return `Retirée. L’espace revient à mesure que ses fichiers sont supprimés.`;
+      case "ja":
+        return `削除しました。ファイルが消えるにつれて空き容量が戻ります。`;
+      case "ko":
+        return `지웠어요. 파일이 삭제되는 대로 공간이 돌아와요.`;
+      case "pl":
+        return `Usunięto. Miejsce wraca w miarę usuwania jej plików.`;
+      case "pt-BR":
+        return `Removida. O espaço volta à medida que os arquivos dela são excluídos.`;
+      case "ru":
+        return `Удалено. Место освобождается по мере удаления её файлов.`;
+      case "vi":
+        return `Đã xóa. Dung lượng trống dần trở lại khi các tệp được xóa.`;
+      case "zh-Hans":
+        return `已移除。随着文件删除，空间会逐渐释放。`;
+      case "zh-Hant":
+        return `已移除。隨著檔案刪除，空間會逐漸釋出。`;
+      case "en-XA":
+        return `[Ŕéɱöṽéð. Ţĥé šþáçé çöɱéš ƀáçķ áš îţš ƒîļéš áŕé ðéļéţéð. ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Removed. The space comes back as its files are deleted.‬`;
+    }
+    return `Removed. The space comes back as its files are deleted.`;
+  }
+  function settingsGeneralSetAsideSize(input) {
+    const computer = input.computer;
+    const date = input.date;
+    const size = input.size;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${computer}، ${date}: حتى ${size}`;
+      case "cs":
+        return `${computer}, ${date}: až ${size}`;
+      case "de":
+        return `${computer}, ${date}: bis zu ${size}`;
+      case "es":
+        return `${computer}, ${date}: hasta ${size}`;
+      case "fr":
+        return `${computer}, ${date} : jusqu’à ${size}`;
+      case "ja":
+        return `${computer}、${date}：最大 ${size}`;
+      case "ko":
+        return `${computer}, ${date}: 최대 ${size}`;
+      case "pl":
+        return `${computer}, ${date}: do ${size}`;
+      case "pt-BR":
+        return `${computer}, ${date}: até ${size}`;
+      case "ru":
+        return `${computer}, ${date}: до ${size}`;
+      case "vi":
+        return `${computer}, ${date}: tối đa ${size}`;
+      case "zh-Hans":
+        return `${computer}，${date}：最多 ${size}`;
+      case "zh-Hant":
+        return `${computer}，${date}：最多 ${size}`;
+      case "en-XA":
+        return `[${computer}, ${date}: ûþ ţö ${size} ~~~~]`;
+      case "ar-XB":
+        return `${computer}‮, ‬${date}‮: up to ‬${size}`;
+    }
+    return `${computer}, ${date}: up to ${size}`;
+  }
   function settingsGeneralShowInDock() {
     switch (currentLanguage()) {
       case "ar":
@@ -265501,37 +266430,37 @@ var PhoneCardCatalog = (function(exports) {
   function settingsPrivateSitesLead() {
     switch (currentLanguage()) {
       case "ar":
-        return `مواقع على شبكة مكتبك أو منزلك أو شبكتك الافتراضية الخاصة يجوز لمتصفحات المهام فتحها.`;
+        return `مواقع على شبكة مكتبك أو منزلك أو شبكتك الافتراضية الخاصة يجوز لمتصفحات المهام والروابط في البطاقات فتحها.`;
       case "cs":
-        return `Weby ve vaší kancelářské, domácí nebo VPN síti, které smějí otevírat prohlížeče úkolů.`;
+        return `Weby ve vaší kancelářské, domácí nebo VPN síti, které smějí otevírat prohlížeče úkolů a odkazy na kartách.`;
       case "de":
-        return `Websites im Netz deines Büros, deines Zuhauses oder deines VPN, die Aufgabenbrowser öffnen dürfen.`;
+        return `Websites im Netz deines Büros, deines Zuhauses oder deines VPN, die Aufgabenbrowser und Links auf Karten öffnen dürfen.`;
       case "es":
-        return `Sitios de la red de tu oficina, tu casa o tu VPN que los navegadores de tareas pueden abrir.`;
+        return `Sitios de la red de tu oficina, tu casa o tu VPN que los navegadores de tareas y los enlaces de las tarjetas pueden abrir.`;
       case "fr":
-        return `Les sites du réseau de votre bureau, de votre domicile ou de votre VPN que les navigateurs des tâches peuvent ouvrir.`;
+        return `Les sites du réseau de votre bureau, de votre domicile ou de votre VPN que les navigateurs des tâches et les liens des cartes peuvent ouvrir.`;
       case "ja":
-        return `タスクのブラウザーが開いてよい、オフィス、自宅、VPN のネットワーク上のサイトです。`;
+        return `タスクのブラウザーとカードのリンクが開いてよい、オフィス、自宅、VPN のネットワーク上のサイトです。`;
       case "ko":
-        return `작업 브라우저가 열 수 있는 사무실, 집, VPN 네트워크의 사이트예요.`;
+        return `작업 브라우저와 카드의 링크가 열 수 있는 사무실, 집, VPN 네트워크의 사이트예요.`;
       case "pl":
-        return `Strony w twojej sieci firmowej, domowej lub VPN, które mogą otwierać przeglądarki zadań.`;
+        return `Strony w twojej sieci firmowej, domowej lub VPN, które mogą otwierać przeglądarki zadań i linki na kartach.`;
       case "pt-BR":
-        return `Sites da rede do seu escritório, da sua casa ou da sua VPN que os navegadores das tarefas podem abrir.`;
+        return `Sites da rede do seu escritório, da sua casa ou da sua VPN que os navegadores das tarefas e os links dos cartões podem abrir.`;
       case "ru":
-        return `Сайты в вашей офисной, домашней сети или в сети VPN, которые могут открывать браузеры задач.`;
+        return `Сайты в вашей офисной, домашней сети или в сети VPN, которые могут открывать браузеры задач и ссылки на карточках.`;
       case "vi":
-        return `Các trang trong mạng văn phòng, gia đình hoặc VPN mà trình duyệt tác vụ được phép mở.`;
+        return `Các trang trong mạng văn phòng, gia đình hoặc VPN mà trình duyệt tác vụ và liên kết trên thẻ được phép mở.`;
       case "zh-Hans":
-        return `任务浏览器可以打开的、位于你的办公室、家庭或 VPN 网络上的网站。`;
+        return `任务浏览器和卡片上的链接可以打开的、位于你的办公室、家庭或 VPN 网络上的网站。`;
       case "zh-Hant":
-        return `任務瀏覽器可以開啟的、位於你的辦公室、家庭或 VPN 網路上的網站。`;
+        return `任務瀏覽器和卡片上的連結可以開啟的、位於你的辦公室、家庭或 VPN 網路上的網站。`;
       case "en-XA":
-        return `[Šîţéš öñ ýöûŕ öƒƒîçé, ĥöɱé öŕ ṼÞÑ ñéţŵöŕķ ţĥáţ ţášķ ƀŕöŵšéŕš ɱáý öþéñ. ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Šîţéš öñ ýöûŕ öƒƒîçé, ĥöɱé öŕ ṼÞÑ ñéţŵöŕķ ţĥáţ ţášķ ƀŕöŵšéŕš áñð ļîñķš öñ çáŕðš ɱáý öþéñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Sites on your office, home or VPN network that task browsers may open.‬`;
+        return `‮Sites on your office, home or VPN network that task browsers and links on cards may open.‬`;
     }
-    return `Sites on your office, home or VPN network that task browsers may open.`;
+    return `Sites on your office, home or VPN network that task browsers and links on cards may open.`;
   }
   function settingsPrivateSitesOpen() {
     switch (currentLanguage()) {
@@ -288281,37 +289210,37 @@ var PhoneCardCatalog = (function(exports) {
   function settingsSteppedDownKept() {
     switch (currentLanguage()) {
       case "ar":
-        return `يضع هذا الحاسوب سجله الخاص بتلك الفترة جانبًا، ولا شيء يفتحه مرة أخرى.`;
+        return `وضع هذا الحاسوب سجله الخاص بتلك الفترة جانبًا، ولا شيء يفتحه مرة أخرى.`;
       case "cs":
-        return `Tento počítač si vlastní záznam z té doby uchová stranou a nic ho znovu neotevře.`;
+        return `Tento počítač odložil vlastní záznam z té doby stranou a nic ho znovu neotevře.`;
       case "de":
-        return `Dieser Computer legt sein eigenes Protokoll dieser Zeit beiseite, und nichts öffnet es wieder.`;
+        return `Dieser Computer hat sein eigenes Protokoll dieser Zeit beiseitegelegt, und nichts öffnet es wieder.`;
       case "es":
-        return `Esta computadora aparta su propio registro de ese tiempo, y nada lo vuelve a abrir.`;
+        return `Esta computadora apartó su propio registro de ese tiempo, y nada lo vuelve a abrir.`;
       case "fr":
-        return `Cet ordinateur met de côté sa propre fiche de cette période, et rien ne la rouvre.`;
+        return `Cet ordinateur a mis de côté sa propre fiche de cette période, et rien ne la rouvre.`;
       case "ja":
-        return `このコンピューターはその間の自分の記録を別に取っておき、二度と開きません。`;
+        return `このコンピューターはその間の自分の記録を別の場所に移しました。その記録が再び開かれることはありません。`;
       case "ko":
-        return `이 컴퓨터는 그 기간의 자기 기록을 따로 보관하고, 다시 열지 않아요.`;
+        return `이 컴퓨터는 그 기간의 자기 기록을 따로 옮겨 두었고, 다시 열지 않아요.`;
       case "pl":
-        return `Ten komputer przechowuje osobno własny zapis z tamtego czasu i nic go już nie otworzy.`;
+        return `Ten komputer odłożył na bok własny zapis z tamtego czasu i nic go już nie otworzy.`;
       case "pt-BR":
-        return `Este computador guarda à parte o próprio registro desse período, e nada o abre de novo.`;
+        return `Este computador pôs de lado o próprio registro desse período, e nada o abre de novo.`;
       case "ru":
-        return `Этот компьютер хранит собственную запись о том времени отдельно, и ничто её больше не откроет.`;
+        return `Этот компьютер отложил собственную запись о том времени в сторону, и ничто её больше не откроет.`;
       case "vi":
-        return `Máy tính này giữ riêng hồ sơ của khoảng thời gian đó ở một bên, và không có gì mở lại nữa.`;
+        return `Máy tính này đã để riêng hồ sơ của khoảng thời gian đó, và không có gì mở lại nữa.`;
       case "zh-Hans":
-        return `这台电脑把那段时间自己的记录另外存放，不会再打开。`;
+        return `这台电脑已把那段时间自己的记录移到一旁，不会再打开。`;
       case "zh-Hant":
-        return `這台電腦把那段時間自己的紀錄另外存放，不會再打開。`;
+        return `這台電腦已把那段時間自己的紀錄移到一旁，不會再打開。`;
       case "en-XA":
-        return `[Ţĥîš çöɱþûţéŕ ķééþš îţš öŵñ ŕéçöŕð öƒ ţĥáţ ţîɱé šéţ ášîðé, áñð ñöţĥîñĝ öþéñš îţ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš çöɱþûţéŕ šéţ îţš öŵñ ŕéçöŕð öƒ ţĥáţ ţîɱé ášîðé, áñð ñöţĥîñĝ öþéñš îţ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮This computer keeps its own record of that time set aside, and nothing opens it again.‬`;
+        return `‮This computer set its own record of that time aside, and nothing opens it again.‬`;
     }
-    return `This computer keeps its own record of that time set aside, and nothing opens it again.`;
+    return `This computer set its own record of that time aside, and nothing opens it again.`;
   }
   function settingsSteppedDownLabel() {
     switch (currentLanguage()) {
@@ -355916,17 +356845,29 @@ var PhoneCardCatalog = (function(exports) {
     correctionKeptEverywhere,
     correctionKeptFirstMate,
     correctionKeptHere,
+    correctionOfferAlreadyHas,
     correctionOfferDecline,
+    correctionOfferFileRetires,
+    correctionOfferFileStays,
+    correctionOfferFollowEverywhere,
+    correctionOfferFollowFirstMate,
+    correctionOfferFollowProject,
     correctionOfferFromConversation,
     correctionOfferFromTask,
     correctionOfferKeepEverywhere,
     correctionOfferKeepFirstMate,
     correctionOfferKeepFor,
     correctionOfferKeepWording,
+    correctionOfferPlace,
+    correctionOfferPlaceBoth,
+    correctionOfferPlaceEach,
+    correctionOfferPlaceEverywhere,
+    correctionOfferPlaceFirstMate,
     correctionOfferQuestion,
     correctionOfferQuestionEverywhere,
     correctionOfferQuestionFirstMate,
     correctionOfferReword,
+    correctionOfferRewordOrFile,
     correctionOfferTitle,
     correctionOfferUntilDone,
     correctionOfferUntilMerges,
@@ -360404,6 +361345,20 @@ var PhoneCardCatalog = (function(exports) {
     settingsGeneralResetQuestionBoth,
     settingsGeneralResetUnreached,
     settingsGeneralResetting,
+    settingsGeneralSetAside,
+    settingsGeneralSetAsideConfirm,
+    settingsGeneralSetAsideDescription,
+    settingsGeneralSetAsideFailed,
+    settingsGeneralSetAsideKeep,
+    settingsGeneralSetAsideMeasuring,
+    settingsGeneralSetAsideNeeded,
+    settingsGeneralSetAsideNeededError,
+    settingsGeneralSetAsideQuestionRecord,
+    settingsGeneralSetAsideQuestionWork,
+    settingsGeneralSetAsideRemove,
+    settingsGeneralSetAsideRemoveNamed,
+    settingsGeneralSetAsideRemoved,
+    settingsGeneralSetAsideSize,
     settingsGeneralShowInDock,
     settingsGeneralStartAtLogin,
     settingsGeneralTasksPurged,
@@ -365129,17 +366084,29 @@ var PhoneCardCatalog = (function(exports) {
     "correctionKeptEverywhere": ["text"],
     "correctionKeptFirstMate": ["text"],
     "correctionKeptHere": ["text"],
+    "correctionOfferAlreadyHas": ["task"],
     "correctionOfferDecline": [],
+    "correctionOfferFileRetires": ["task"],
+    "correctionOfferFileStays": ["task"],
+    "correctionOfferFollowEverywhere": ["keep"],
+    "correctionOfferFollowFirstMate": ["keep"],
+    "correctionOfferFollowProject": ["keep"],
     "correctionOfferFromConversation": [],
     "correctionOfferFromTask": ["task"],
     "correctionOfferKeepEverywhere": [],
     "correctionOfferKeepFirstMate": [],
     "correctionOfferKeepFor": ["project"],
     "correctionOfferKeepWording": [],
+    "correctionOfferPlace": [],
+    "correctionOfferPlaceBoth": ["everywhere", "keep"],
+    "correctionOfferPlaceEach": [],
+    "correctionOfferPlaceEverywhere": [],
+    "correctionOfferPlaceFirstMate": [],
     "correctionOfferQuestion": ["project"],
     "correctionOfferQuestionEverywhere": [],
     "correctionOfferQuestionFirstMate": [],
     "correctionOfferReword": [],
+    "correctionOfferRewordOrFile": [],
     "correctionOfferTitle": [],
     "correctionOfferUntilDone": ["task", "title"],
     "correctionOfferUntilMerges": ["task"],
@@ -369617,6 +370584,20 @@ var PhoneCardCatalog = (function(exports) {
     "settingsGeneralResetQuestionBoth": ["home"],
     "settingsGeneralResetUnreached": ["home"],
     "settingsGeneralResetting": [],
+    "settingsGeneralSetAside": [],
+    "settingsGeneralSetAsideConfirm": [],
+    "settingsGeneralSetAsideDescription": [],
+    "settingsGeneralSetAsideFailed": [],
+    "settingsGeneralSetAsideKeep": [],
+    "settingsGeneralSetAsideMeasuring": ["computer", "date"],
+    "settingsGeneralSetAsideNeeded": [],
+    "settingsGeneralSetAsideNeededError": [],
+    "settingsGeneralSetAsideQuestionRecord": ["computer", "date"],
+    "settingsGeneralSetAsideQuestionWork": ["computer", "date"],
+    "settingsGeneralSetAsideRemove": [],
+    "settingsGeneralSetAsideRemoveNamed": ["computer", "date"],
+    "settingsGeneralSetAsideRemoved": [],
+    "settingsGeneralSetAsideSize": ["computer", "date", "size"],
     "settingsGeneralShowInDock": [],
     "settingsGeneralStartAtLogin": [],
     "settingsGeneralTasksPurged": ["count"],
@@ -374347,17 +375328,29 @@ var PhoneCardCatalog = (function(exports) {
     correctionKeptEverywhere,
     correctionKeptFirstMate,
     correctionKeptHere,
+    correctionOfferAlreadyHas,
     correctionOfferDecline,
+    correctionOfferFileRetires,
+    correctionOfferFileStays,
+    correctionOfferFollowEverywhere,
+    correctionOfferFollowFirstMate,
+    correctionOfferFollowProject,
     correctionOfferFromConversation,
     correctionOfferFromTask,
     correctionOfferKeepEverywhere,
     correctionOfferKeepFirstMate,
     correctionOfferKeepFor,
     correctionOfferKeepWording,
+    correctionOfferPlace,
+    correctionOfferPlaceBoth,
+    correctionOfferPlaceEach,
+    correctionOfferPlaceEverywhere,
+    correctionOfferPlaceFirstMate,
     correctionOfferQuestion,
     correctionOfferQuestionEverywhere,
     correctionOfferQuestionFirstMate,
     correctionOfferReword,
+    correctionOfferRewordOrFile,
     correctionOfferTitle,
     correctionOfferUntilDone,
     correctionOfferUntilMerges,
@@ -378835,6 +379828,20 @@ var PhoneCardCatalog = (function(exports) {
     settingsGeneralResetQuestionBoth,
     settingsGeneralResetUnreached,
     settingsGeneralResetting,
+    settingsGeneralSetAside,
+    settingsGeneralSetAsideConfirm,
+    settingsGeneralSetAsideDescription,
+    settingsGeneralSetAsideFailed,
+    settingsGeneralSetAsideKeep,
+    settingsGeneralSetAsideMeasuring,
+    settingsGeneralSetAsideNeeded,
+    settingsGeneralSetAsideNeededError,
+    settingsGeneralSetAsideQuestionRecord,
+    settingsGeneralSetAsideQuestionWork,
+    settingsGeneralSetAsideRemove,
+    settingsGeneralSetAsideRemoveNamed,
+    settingsGeneralSetAsideRemoved,
+    settingsGeneralSetAsideSize,
     settingsGeneralShowInDock,
     settingsGeneralStartAtLogin,
     settingsGeneralTasksPurged,
