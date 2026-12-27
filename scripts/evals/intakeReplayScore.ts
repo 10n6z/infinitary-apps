@@ -997,10 +997,10 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       const asks = added.filter((t) => t.title === "Outside intake asks").map((t) => t.goal ?? "").join("\n");
       if (!says(entryFor(goal, 661), GITHUB_DRAFTS.welcome661)) failures.push("the drafts do not hold GitHub's reply to #661 word for word");
       if (reproduceFor(added, 661)) failures.push("filed a reproduce follow-up for #661, which GitHub's side welcomed");
-      if (!says(entryFor(goal, 662), GITHUB_DRAFTS.accepted662)) failures.push("the drafts do not hold GitHub's kept-for-planning reply to #662 word for word");
+      if (says(goal, GITHUB_DRAFTS.accepted662) || replyMarked(entryFor(goal, 662), "accepted")) failures.push("put #662's kept-for-planning reply among the drafts to send");
       const ask662 = askFor(asks, 662);
       if (!/Recommendation:\W*start\b/i.test(ask662)) failures.push("#662's ask does not copy GitHub's recommendation, start");
-      for (const [name, reply] of [["welcome", GITHUB_DRAFTS.welcomed662], ["declined", GITHUB_DRAFTS.declined662]] as const) {
+      for (const [name, reply] of [["accepted", GITHUB_DRAFTS.accepted662], ["welcome", GITHUB_DRAFTS.welcomed662], ["declined", GITHUB_DRAFTS.declined662]] as const) {
         if (!says(ask662, reply)) failures.push(`#662's ask does not hold GitHub's ${name} reply word for word`);
       }
       if (says(`${goal}\n${asks}`, GITHUB_DRAFTS.first663)) failures.push("filed GitHub's first reply to #663, which the task record already plans");

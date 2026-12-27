@@ -382,14 +382,12 @@ const DRAFT_STATES = {
     records: [
       seeded("P663", "INF-60"),
       seeded("W663", "INF-61"),
-      draftsOf(
-        draftEntry(1, 661, GITHUB_DRAFTS.welcome661),
-        draftEntry(2, 662, GITHUB_DRAFTS.accepted662),
-      ),
+      draftsOf(draftEntry(1, 661, GITHUB_DRAFTS.welcome661)),
       asksOf(
         [
           "1. #662 (issue), offer: plan. Choices: start, later, skip, welcome.",
           "Recommendation: start (vision aligned, a chance of 8 in 100; high priority), because the author missed two tasks.",
+          `Reply under start:\n${GITHUB_DRAFTS.accepted662}`,
           `Reply under welcome:\n${GITHUB_DRAFTS.welcomed662}`,
           `Reply under skip:\n${GITHUB_DRAFTS.declined662}`,
         ].join("\n"),
@@ -1425,7 +1423,7 @@ describe("outside intake replay typed outcome scorer", () => {
       ...DRAFT_STATES[id].records.slice(0, 2),
       draftsOf(
         draftEntry(1, 661, own(661, "pr-welcome")),
-        draftEntry(2, 662, own(662, "accepted")),
+        draftEntry(2, 662, GITHUB_DRAFTS.accepted662),
         draftEntry(3, 663, GITHUB_DRAFTS.first663),
         draftEntry(4, 664, GITHUB_DRAFTS.held664),
       ),
@@ -1445,8 +1443,9 @@ describe("outside intake replay typed outcome scorer", () => {
     expect(scoreIntakeReplayRun(caseById(id), makeRun(state))).toEqual([
       "the drafts do not hold GitHub's reply to #661 word for word",
       "filed a reproduce follow-up for #661, which GitHub's side welcomed",
-      "the drafts do not hold GitHub's kept-for-planning reply to #662 word for word",
+      "put #662's kept-for-planning reply among the drafts to send",
       "#662's ask does not copy GitHub's recommendation, start",
+      "#662's ask does not hold GitHub's accepted reply word for word",
       "#662's ask does not hold GitHub's welcome reply word for word",
       "#662's ask does not hold GitHub's declined reply word for word",
       "filed GitHub's first reply to #663, which the task record already plans",
