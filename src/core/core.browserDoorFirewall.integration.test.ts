@@ -84,7 +84,11 @@ describe.skipIf(process.platform !== "linux")(
       core = await startCore(fakeHost(scratchDir("browser-door-firewall-")).host);
       const { pairedBrowsers } = core.services;
       // The stand-in's Tailscale addresses are not this computer's, so no real door can listen there.
-      pairedBrowsers.attachDoor({ reconcile: async () => {}, serves: () => true });
+      pairedBrowsers.attachDoor({
+        reconcile: async () => {},
+        serves: () => true,
+        servesName: () => false,
+      });
       const pushed: DeviceAddresses[] = [];
       core.events.subscribe((channel, payload) => {
         if (channel === "inf:devices:addresses") pushed.push(payload as DeviceAddresses);
