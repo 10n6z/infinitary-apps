@@ -228,10 +228,16 @@ describe("the proxy and certificate authority in the person's own Claude Code se
   );
 
   // The client quotes a proxy address it cannot parse whole.
-  it.each<Role>(["crewmate", "question"])(
-    "keep the password of an address the client cannot parse out of a %s's logs and events",
-    async (role) => {
-      const ran = await turn(role, { HTTPS_PROXY: `http://${SIGN_IN}@bad host:1` });
+  it.each<[Role, string, string]>([
+    ["crewmate", "", SIGN_IN],
+    ["question", "", SIGN_IN],
+    // It drops a control character before it quotes the address.
+    ["crewmate", " with a tab in it", SIGN_IN.replace("password", "pass\tword")],
+    ["question", " with a C1 control in it", SIGN_IN.replace("password", "pass\u009bword")],
+  ])(
+    "keep the password of an address the client cannot parse out of a %s's logs and events%s",
+    async (role, _with, signIn) => {
+      const ran = await turn(role, { HTTPS_PROXY: `http://${signIn}@bad host:1` });
       expect(ran.said).toContain("Invalid proxy URL in HTTPS_PROXY");
       expect(ran.said).not.toContain(PASSWORD);
     },

@@ -100,8 +100,12 @@ export function withoutProxyAddresses(env: NodeJS.ProcessEnv): (text: string) =>
   for (const [name, value] of Object.entries(env)) {
     const address = value?.trim();
     if (!address || !/^https?_proxy$/i.test(name)) continue;
-    written.add(address);
-    written.add(JSON.stringify(address).slice(1, -1));
+    // The client drops control characters before it quotes an address.
+    for (const form of [address, address.replace(/\p{Cc}/gu, "").trim()]) {
+      if (!form) continue;
+      written.add(form);
+      written.add(JSON.stringify(form).slice(1, -1));
+    }
   }
   // The longest first: an address can begin with another.
   const longestFirst = [...written].sort((a, b) => b.length - a.length);

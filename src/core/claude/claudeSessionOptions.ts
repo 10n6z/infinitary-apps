@@ -87,7 +87,8 @@ export const CLAUDE_SESSION_ENV = {
  * (`claudeAttribution.integration.test.ts`). Flag settings are the app's
  * own layer, so the person's own Claude settings stay unread, but for the
  * token command, address and gateway headers a session is handed
- * (`claudeAccess.ts`).
+ * (`claudeAccess.ts`) and the proxy and certificate authority in its
+ * environment (`claudeNetwork.ts`).
  */
 export const CLAUDE_CODING_SETTINGS = { attribution: { commit: "", pr: "" } } as const;
 
@@ -581,7 +582,8 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
     },
     settings: { ...input.access, ...CLAUDE_COMPACTION_SETTINGS },
     // The person's own Claude configuration is not the app's, but for the
-    // token command, address and gateway headers above.
+    // token command, address and gateway headers above and the proxy and
+    // certificate authority in the environment (`claudeNetwork.ts`).
     settingSources: [],
     // The spec's instruction is the only system prompt the app supplies: no
     // preset (the client still adds its identity line).

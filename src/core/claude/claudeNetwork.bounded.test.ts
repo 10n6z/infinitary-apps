@@ -4,8 +4,8 @@ import { readClaudeNetwork, withClaudeNetwork } from "./claudeNetwork";
 /**
  * Bounded check of the fix for infinitary-labs/infinitary-apps#1821: a Claude
  * client gets the proxy setup Claude Code itself would have with the same
- * settings file over the same environment, the app's own receiver on
- * loopback stays direct, and nothing else changes.
+ * settings file over the same environment, loopback stays direct when that
+ * file sets a proxy or a no-proxy list, and no other variable changes.
  *
  * Every pair of an app environment and a settings file, each of the four
  * keys below left out or set to one of the values people write, on macOS and
@@ -17,6 +17,7 @@ import { readClaudeNetwork, withClaudeNetwork } from "./claudeNetwork";
 
 const PROXY = [undefined, "", "http://dev:pw@proxy.example.com:8080"] as const;
 const LIST = [undefined, "", "*", "git.example.com, .corp.example.com"] as const;
+const SETUP = /^(?:https|no)_proxy$/i;
 const KEYS = ["HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"] as const;
 
 function setups(tag: string): Record<string, string>[] {
@@ -55,7 +56,7 @@ function reading(layers: Record<string, string | undefined>[], windows: boolean)
   };
 }
 
-it("gives the client the settings file's setup over the environment's, with loopback direct and nothing else changed", () => {
+it("gives the client the settings file's setup over the environment's, with loopback direct when the file sets one and no other variable changed", () => {
   const OTHER = { PATH: "/usr/bin", ANTHROPIC_CUSTOM_HEADERS: "x-team: 1" };
   let cases = 0;
   for (const platform of ["darwin", "win32"] as const) {
@@ -78,8 +79,9 @@ it("gives the client the settings file's setup over the environment's, with loop
         const every = wanted.direct.length === 1 && wanted.direct[0] === "*";
         const direct = every ? ["*"] : [...wanted.direct, "127.0.0.1", "localhost", "::1"];
         if (got.direct.join() !== direct.join()) expect(got.direct, where()).toEqual(direct);
-        for (const [key, value] of Object.entries(OTHER))
-          if (env[key] !== value) expect(env[key], where()).toBe(value);
+        const rest = Object.entries(env).filter(([key]) => !SETUP.test(key));
+        if (JSON.stringify(rest) !== JSON.stringify(Object.entries(OTHER)))
+          expect(Object.fromEntries(rest), where()).toEqual(OTHER);
       }
   }
   // 144 app environments on macOS; on Windows the 5 x 7 with one spelling of each key.
