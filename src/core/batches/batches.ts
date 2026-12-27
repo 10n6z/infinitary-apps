@@ -47,7 +47,7 @@ import type { RepoRegistry } from "../workspace/repoRegistry";
 import { withoutFailure } from "./asks";
 import { BatchBranch } from "./batchBranch";
 import { withBatchVersions } from "./branchVersions";
-import { ChangePlaces } from "./changePlaces";
+import { changeStanding, changeStatus } from "./changePlaces";
 import {
   type batchVersionIn,
   type Combined,
@@ -355,7 +355,6 @@ export class Batches {
   private readonly practice: BatchPractice;
   private readonly unnamedBases: UnnamedBases;
   private readonly batchBranch: BatchBranch;
-  private readonly places: ChangePlaces;
   private readonly ahead: SentAhead;
   private readonly stories: BatchStories;
   private readonly merges: BatchMerges;
@@ -440,7 +439,6 @@ export class Batches {
       save: (repoId, record) => this.save(repoId, record),
       stillAt: (repo) => this.stillAt(repo),
     });
-    this.places = new ChangePlaces({ options, record: (repoId) => this.record(repoId) });
   }
 
   stackDisposition(
@@ -513,9 +511,10 @@ export class Batches {
     return this.options.repos.get(repoId)?.batch ?? EMPTY_BATCH_RECORD;
   }
 
-  /** What a change's own merge reads of its place (`ChangePlaces.standing`). */
+  /** What a change's own merge reads of its place (`changeStanding`). */
   standing(repoId: string, taskId: string, head: string): Standing | undefined {
-    return this.places.standing(repoId, taskId, head);
+    const record = (id: string) => this.record(id);
+    return changeStanding({ options: this.options, record }, repoId, taskId, head);
   }
 
   /** Every send-back of a task's change, at any version, oldest first. */
@@ -523,9 +522,11 @@ export class Batches {
     return sentBackOf(this.record(repoId), taskId);
   }
 
-  /** A change's place as its batch check says it (`ChangePlaces.status`). */
+  /** A change's place as its batch check says it (`changeStatus`). */
   status(repoId: string, taskId: string, head: string): BatchStatus | undefined {
-    return this.places.status(repoId, taskId, head);
+    const record = (id: string) => this.record(id);
+    const standing: Batches["standing"] = (...change) => this.standing(...change);
+    return changeStatus({ options: this.options, record, standing }, repoId, taskId, head);
   }
 
   /**
