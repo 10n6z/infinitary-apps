@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync, statSync } from "node:fs";
+import { closeSync, openSync, readSync } from "node:fs";
 
 /**
  * A saved session's pictures, left in its file (docs/architecture.md, "Pictures in an open
@@ -34,19 +34,18 @@ type Place = { file: string; offset: number; length: number; head: string; tail:
 /**
  * Leaves the pictures of `entry`, which `file` holds as `line` from byte `offset` on, in that
  * file. One whose bytes are not on the line as they are in memory (an escape inside them) stays
- * in memory. `line` ends at the file's end when no `offset` is given, as one just appended does.
+ * in memory.
  */
 export function leavePicturesInFile(
   entry: unknown,
   file: string,
   line: string | Buffer,
-  offset?: number,
+  offset: number,
 ): void {
   if (line.length < LEFT_IN_FILE_MIN) return;
   const pictures = picturesIn(entry);
   if (pictures.length === 0) return;
   const bytes = typeof line === "string" ? Buffer.from(line) : line;
-  const start = offset ?? statSync(file).size - bytes.length;
   let from = 0;
   for (const picture of pictures) {
     const data = picture.data as string;
@@ -57,7 +56,7 @@ export function leavePicturesInFile(
     from = at + data.length;
     readFromFile(picture, {
       file,
-      offset: start + at,
+      offset: offset + at,
       length: data.length,
       head: ownCopy(data.slice(0, ENDS)),
       tail: ownCopy(data.slice(-ENDS)),
@@ -70,7 +69,7 @@ export function leaveSavedEntry(saved: {
   entry: unknown;
   file: string;
   line: string | Buffer;
-  offset?: number;
+  offset: number;
 }): void {
   leavePicturesInFile(saved.entry, saved.file, saved.line, saved.offset);
 }
@@ -133,17 +132,7 @@ function readFromFile(picture: JsonRecord, place: Place): void {
 /** The bytes at `place`; throws when the file no longer holds that picture there. */
 function readPlace({ file, offset, length, head, tail }: Place): string {
   // With the quotes on either side, so a file written again never answers another string's bytes.
-  const bytes = Buffer.allocUnsafeSlow(length + 2);
-  const fd = openSync(file, "r");
-  try {
-    for (let read = 0; read < bytes.length; ) {
-      const more = readSync(fd, bytes, read, bytes.length - read, offset - 1 + read);
-      if (more === 0) break;
-      read += more;
-    }
-  } finally {
-    closeSync(fd);
-  }
+  const bytes = bytesBetween(file, offset - 1, offset + length + 1);
   const data = bytes.toString("latin1", 1, length + 1);
   if (
     bytes[0] !== QUOTE ||
@@ -153,4 +142,22 @@ function readPlace({ file, offset, length, head, tail }: Place): string {
   )
     throw new Error("A picture saved in this conversation is no longer where it was saved.");
   return data;
+}
+
+/** The file's bytes between `from` and `to`; none when it cannot be read. */
+export function bytesBetween(path: string, from: number, to: number): Buffer {
+  let fd: number;
+  try {
+    fd = openSync(path, "r");
+  } catch {
+    return Buffer.alloc(0);
+  }
+  try {
+    const buffer = Buffer.alloc(to - from);
+    return buffer.subarray(0, readSync(fd, buffer, 0, buffer.length, from));
+  } catch {
+    return Buffer.alloc(0);
+  } finally {
+    closeSync(fd);
+  }
 }

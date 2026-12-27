@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { type FileHandle, open } from "node:fs/promises";
 import { join } from "node:path";
-import { leavePicturesInFile, withPictureOf } from "./savedPictures.ts";
+import { bytesBetween, leavePicturesInFile, withPictureOf } from "./savedPictures.ts";
 
 /**
  * The one reader of a rolling session's record (W1 S11; the session
@@ -816,24 +816,6 @@ function wholeLinesBetween(path: string, from: number, to: number): WholeLines {
   } catch {
     // More lines than one string can hold.
     return NO_LINES;
-  }
-}
-
-/** The file's bytes between `from` and `to`; none when it cannot be read. */
-function bytesBetween(path: string, from: number, to: number): Buffer {
-  let fd: number;
-  try {
-    fd = openSync(path, "r");
-  } catch {
-    return Buffer.alloc(0);
-  }
-  try {
-    const buffer = Buffer.alloc(to - from);
-    return buffer.subarray(0, readSync(fd, buffer, 0, buffer.length, from));
-  } catch {
-    return Buffer.alloc(0);
-  } finally {
-    closeSync(fd);
   }
 }
 

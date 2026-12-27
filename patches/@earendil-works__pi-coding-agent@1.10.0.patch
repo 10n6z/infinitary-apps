@@ -80,19 +80,19 @@ index e10d046adfa26f0bfe696bebe409565a5fa3523a..b551a5e170321e310ffb9eade6a257f4
      }
      registerProvider(providerId, config) {
 diff --git a/dist/core/session-manager.d.ts b/dist/core/session-manager.d.ts
-index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..91f50525ed9b418e06e01ea3a08577fd8ce28662 100644
+index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..fb5a77b647b1abaa7edc982153e2e8e6fbbd642e 100644
 --- a/dist/core/session-manager.d.ts
 +++ b/dist/core/session-manager.d.ts	
 @@ -215,6 +215,15 @@ export declare function findMostRecentSession(sessionDir: string, cwd?: string):
  export type SessionListProgress = (loaded: number, total: number, 
  /** Sessions loaded so far, sorted by activity. Present on periodic updates. */
  partialSessions?: readonly SessionInfo[]) => void;
-+/** An entry its session file holds: `line` starts at byte `offset`, or ends the file when that is absent. */
++/** An entry its session file holds: `line` starts at byte `offset`. */
 +export interface SavedEntry {
 +    entry: FileEntry;
 +    file: string;
 +    line: string | Buffer;
-+    offset?: number;
++    offset: number;
 +}
 +/** Hears of each entry once its session file holds it, loaded or appended. */
 +export declare function onSavedEntry(listener: ((saved: SavedEntry) => void) | undefined): void;
@@ -100,7 +100,7 @@ index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..91f50525ed9b418e06e01ea3a08577fd
   * Manages conversation sessions as append-only trees stored in JSONL files.
   *
 diff --git a/dist/core/session-manager.js b/dist/core/session-manager.js
-index af9485d5f5c231c3e685695e58bfbef852b8bb66..96123fd63288e183c56f9dc36d1c4950614cabfd 100644
+index af9485d5f5c231c3e685695e58bfbef852b8bb66..4afe1e732712f8aba9314429407c96159d635888 100644
 --- a/dist/core/session-manager.js
 +++ b/dist/core/session-manager.js	
 @@ -313,6 +313,16 @@ class SessionHeaderScanLimitError extends Error {
@@ -110,7 +110,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..96123fd63288e183c56f9dc36d1c4950
 +let savedEntryListener;
 +/**
 + * Hears of each entry once its session file holds it, loaded or appended: `{ entry, file, line, offset }`, `line` the
-+ * file's own bytes or the text just written and `offset` the byte it starts at, absent for a line that ends the file.
++ * file's own bytes or the text just written and `offset` the byte it starts at.
 + * The listener may leave parts of the entry in the file and read them back from there. A session of an older version
 + * is loaded unheard, since its file is about to be written again.
 + */
@@ -202,14 +202,15 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..96123fd63288e183c56f9dc36d1c4950
                  }
              }
              finally {
-@@ -839,7 +862,9 @@ export class SessionManager {
+@@ -839,7 +862,10 @@ export class SessionManager {
              this.flushed = true;
          }
          else {
 -            appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
 +            const line = `${JSON.stringify(entry)}\n`;
++            const offset = existsSync(this.sessionFile) ? statSync(this.sessionFile).size : 0;
 +            appendFileSync(this.sessionFile, line);
-+            savedEntryListener?.({ entry, file: this.sessionFile, line });
++            savedEntryListener?.({ entry, file: this.sessionFile, line, offset });
          }
      }
      _appendEntry(entry) {

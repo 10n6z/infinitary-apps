@@ -1152,6 +1152,13 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/storage/scheduleStore.ts": {
     RUN_RETENTION_CAP: physical("the oldest settled runs are deleted for good"),
   },
+  // A saved picture is read back from its session file; one read costs the same
+  // however short it is (docs/architecture.md, "Pictures in an open conversation").
+  "src/core/storage/savedPictures.ts": {
+    LEFT_IN_FILE_MIN: physical(
+      "a picture under 16 KB of base64 stays in memory whole, and every read of it answers the same",
+    ),
+  },
   "src/core/storage/sessionReader.ts": {
     OPENINGS_MAX: physical("the file remembered longest is let go and its first line read again at its next listing"),
   },
