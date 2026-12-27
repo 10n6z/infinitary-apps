@@ -180854,6 +180854,10 @@
                       }
                     ]
                   },
+                  "brief": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "title": {
                     "type": "string"
                   },
@@ -182297,6 +182301,10 @@
                             "const": 2
                           }
                         ]
+                      },
+                      "brief": {
+                        "type": "boolean",
+                        "const": true
                       },
                       "title": {
                         "type": "string"
