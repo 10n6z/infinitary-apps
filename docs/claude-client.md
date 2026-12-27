@@ -381,7 +381,9 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   Every coding session also sets the client's documented `BASH_MAX_TIMEOUT_MS` to 3 days (`CLAUDE_CODING_ENV`; the captain, 2026-11-04: "change highest to 3 days, not 24 which is too much"), over any value the host's shell has.
   The client counts a command's limit from its start, so a heavy run waiting in its computer's line ([heavy runs](heavy-runs.md)) spends its limit while it waits, and left to its default the client stops a background command after 2 hours at most.
   The client honors a command's own limit up to that ceiling, so a heavy run started with a 3-day limit outlives its wait; one started without a limit still gets the 30-minute background default.
-  The served words tell a Claude crewmate to start a heavy run with the client's own `run_in_background` and that limit, so the run never holds its turn ([heavy runs](heavy-runs.md), "Asking and running").
+  The served words tell a Claude crewmate to start a heavy run with the client's own `run_in_background` and that limit,
+  so messages reach it while the run waits ([heavy runs](heavy-runs.md),
+  "Asking and running").
   `BASH_DEFAULT_TIMEOUT_MS` stays the client's own, since it is also the 2-minute limit of every ordinary command started without one.
   A foreground command the app moves to the client's background (`ClaudeRollingSession.backgroundCommands`,
   the SDK's `backgroundTasks` for that one call;
