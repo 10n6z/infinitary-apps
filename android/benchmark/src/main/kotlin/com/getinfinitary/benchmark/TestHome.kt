@@ -67,10 +67,10 @@ object TestHome {
     }
 
     /**
-     * Waits up to 30 seconds for Home, answering the card alert ask with Not now. Where Play services are there the app
-     * asks after a join and on every later start until answered; the ask can come before Home's settings button is in reach
-     * or over 10 seconds after it, its dialog would take the journeys' taps, and an alert ask belongs to no timed screen.
-     * [askMillis] is how long Home waits for a late ask.
+     * Waits up to 30 seconds for Home, answering the card alert ask with Not now. Where Play services are there the
+     * app asks after a join and on every later start until answered; the ask can come before Home's settings button is
+     * in reach or over 10 seconds after it, its dialog would take the journeys' taps, and an alert ask belongs to no
+     * timed screen. [askMillis] is how long Home waits for a late ask.
      */
     private fun MacrobenchmarkScope.awaitHome(failure: String, askMillis: Long) {
         val home = By.res("settings-button")
