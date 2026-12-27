@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "browser-page-sound-press",
-      "reason": "Keeps two unreleased changes working together: the page a paired browser opens gains the do-nothing sound press the window's API now asks for. Nobody has had a version where it was missing."
+      "reason": "Keeps the page a paired browser opens in step with two unreleased changes: it gains the do-nothing sound press the window's API now asks for, and names the new field about taking work as one it never says, since a browser runs no work. Nobody has had a version where either was missing."
     }
   ]
 }
