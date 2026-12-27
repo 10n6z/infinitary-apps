@@ -1,5 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
 import type { MineItem, ShareAskKind } from "@shared/listingShare";
+import type React from "react";
 import { useEffect, useRef } from "react";
 import { useShellStore } from "../app/store";
 import { Button } from "../design/core/Button";
@@ -17,6 +18,13 @@ import { useFocusThroughSave } from "./useFocusThroughSave";
  * new version and Take back. Each press starts the item's share task, whose
  * card asks before anything is public or taken back.
  */
+
+/** Keeps the focus ring off the letters, with the text where the other rows' text is. */
+const FOCUS_ROOM: React.CSSProperties = {
+  padding: "0 var(--space-2)",
+  margin: "0 calc(-1 * var(--space-2))",
+  borderRadius: "var(--radius-s)",
+};
 
 const itemKey = ({ kind, id }: MineItem) => `${kind}-${id}`;
 
@@ -113,6 +121,7 @@ export function CommunityMine({ community }: { community: Community }) {
             data-mine-stands={item.stands}
             data-mine-open={item.open}
             tabIndex={item.open ? -1 : undefined}
+            style={item.open && FOCUS_ROOM}
           >
             {standsLine(item)}
           </span>
