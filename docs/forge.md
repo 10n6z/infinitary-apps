@@ -1967,7 +1967,13 @@ Merge anyway never stands beside a failed batch check, since no checks override 
 `Batches` (`src/core/batches/batches.ts`) is the one writer of a project's line and its one open batch, kept on the project's row (`RepoRegistry.recordBatch`) and shown as `batch` on the project's view.
 A held batch's record runs to hundreds of kilobytes and the app reads projects many times a minute, so a read parses the saved record again only once its saved text changed, and every reader shares that one frozen copy.
 `line.ts` holds the rules as pure steps over that record, `combine.ts` the git work, and `merge.ts` the end of a batch: its merge, a merge the host did not confirm, and the receipts once it merged (`BatchMerges`).
-A batch forms when the line holds a change, no batch of this home's is open and the project's batch gap has passed (`forms`, "The batch gap"), and takes the whole line in approval order, each rebuilt change behind every one that waited when it came back ("A change rebuilt while it waits").
+A batch forms when the line holds a change,
+no batch of this home's is open and the project's batch gap has passed (`forms`,
+"The batch gap"),
+and takes the changes in line that fit,
+in the order they joined the waiting batch's tip ("The waiting batch's tip");
+one not tried yet waits for the next batch.
+They are tried in approval order, each rebuilt change behind every one that waited when it came back ("A change rebuilt while it waits").
 The order is the approvals' own: each change stands in line at the time its kept approval was given (`MergeGuard.approvedAt`), never at the time its merge run reached the line.
 Each change in line also keeps when its version joined the line (`BatchChange.admitted`), timed inside the line's one writer, so a version repaired under its kept approval that joins hours after that approval, after a batch formed, reads as joined after that batch (INF-16005).
 Putting the same version in line again keeps that time; a new version, or one coming back after it left the line, takes the time it joins; an entry saved before join times were kept has none.
@@ -2504,19 +2510,41 @@ and a change still at its told version told to bring it up to date once its batc
 
 ### A change rebuilt while it waits
 
-While approved changes wait in line, each pass practices the next batch's combine at home, so a clash is answered before the batch forms rather than by leaving the change out (INF-7484; `BatchPractice`, `src/core/batches/practice.ts`).
-The practice combine is the batch's own combine, onto the open batch's version or the freshly fetched default branch, with the line's approved changes in the order the next batch takes them (`carried`), no declared fix and the project's merge setting (`mergeCommits`); it pushes and checks nothing, and keeps what it wrote under its own ref (`CombineInput.onto`, `keep`).
-It repeats when the default branch, open batch, waiting line or its stack evidence changes, including approvals, receipts and the advertised carrier refs.
-Its own rebuild instructions do not trigger another combine.
-A change whose approval does not stand, such as one still being checked, is left out of the practice with the changes that wait for it (`without`, `src/core/batches/lineBehind.ts`), and the rest of the line is practiced as if they were not there; an approved stacked change left out with it reads as waiting, with nothing to recover.
-A write to the line waits for the practice (`Batches.write`), so what moves while git runs is a task: its approval ends or is read again, or its work merges.
-That holds back only what it touches: each change is told only while it and every change its new version carries stand as the practice first read them, approved (`practiceChangeKey`, INF-17168), so a replaced version is never told.
+While approved changes wait in line,
+the app tries each one against the others at home,
+so a clash is answered before the batch forms rather than by leaving the change out (INF-7484,
+INF-19268;
+`BatchPractice`,
+`src/core/batches/practice.ts`).
+Each is tried once,
+when it is approved,
+on the waiting batch's tip ("The waiting batch's tip" below),
+with no declared fix and the project's merge setting (`mergeCommits`);
+a try pushes and checks nothing.
+A change whose approval does not stand,
+such as one still being checked,
+is not tried,
+nor are the changes that wait for it (`without`,
+`src/core/batches/lineBehind.ts`),
+and the rest of the line goes on as if they were not there;
+an approved stacked change left out with it reads as waiting,
+with nothing to recover.
+Each change is told only while it and every change its new version carries stand as they were tried, approved (`BatchPractice.stands`, INF-17168), so a replaced version is never told.
 A change already told keeps that instruction, and is not told again, while the approval of one its new version carries is read again (`practiceTold`).
-A repeated practice asks git again about no two versions it already tried against each other: each answer is kept in memory for the app run by folder, commit pair, base and regenerate setting, since commits never change, up to a bound with the answer asked longest ago dropped first (`BatchPractice.clash`, `CLASH_ANSWERS_KEPT`).
-Whether two changes' own edits clash is kept the same way, by both versions and the versions their own edits start from.
-While the open batch is stale it runs only onto the early run with the held batch's fix, while that run stands (`trialStands`): it combines the waiting line onto the run's commit, after the run's own members, and records which changes fit and which clash there (`clashes`), but tells no rebuild, publishes no practice version and decides no stacked change, since that commit is not the batch's version until `promoted` makes it so; the next pass then practices as usual.
-With no early run it does not run while the open batch is stale.
-While the open batch is held with its hold at its current version and every member still approved, provisional next-batch practice runs against that verified held snapshot without mixing waiting changes into the held batch or its repair trial, and always publishes its repair target under an immutable practice ref rather than the held batch's branch.
+Whether two changes' own edits clash is kept in memory by both versions and the versions their own edits start from (`OwnEdits`), since commits never change.
+While the open batch is stale the line is tried only on the early run with the held batch's fix,
+while that run stands (`trialStands`):
+on the run's commit,
+after the run's own members,
+which records which changes fit and which clash there (`clashes`),
+but tells no rebuild,
+publishes no practice version and decides no stacked change,
+since that commit is not the batch's version until `promoted` makes it so;
+the line is then tried as usual.
+With no early run nothing is tried while the open batch is stale.
+While the open batch is held with its hold at its current version and every member still approved,
+the line is tried on that verified held snapshot without mixing waiting changes into the held batch or its repair trial,
+and its repair target is always published under an immutable practice ref rather than the held batch's branch.
 It needs `rebuild`, as `tryLine` does, and the app turns it on (`BatchesOptions.practice`).
 Practice tells each clashing change's crewmate with the `batch-rebuild` wake, including an approved child whose unmerged parent is already carried ahead of it (and separating a mixed-base child's own parent range from its older-batch carrier constraints when Git proves the older batch precedes that parent and that parent precedes the child), except a stacked pull request (`!after && base`) whose stacked branch's work the default branch does not hold yet, or a clashing child on an unmerged parent without a verified `stackFrom` range.
 Once the default branch holds the stacked branch's version, a rewritten copy of it included, its base merged and practice tries it as an ordinary change (`stackLanded` on its left-out entry, rebuilt or not, so a rebuilt version whose own difference clashes again is told again), so it is not left untried until a batch forms.
@@ -2533,18 +2561,15 @@ Once its base merged:
 That practice version is published only then, at a ref that is no branch or tag (`refs/infinitary/practice/…`, `PRACTICE_REF_PREFIX`), the captain's choice: a host's push triggers watch branches and tags alone, so it starts no check run on any project and shows in no branch list.
 The crewmate fetches it by that ref; a host that refuses the push tells nothing, and the change is left out as the batch forms.
 The record keeps each published ref (`BatchRecord.practiced`), and a pass deletes it with a push once no told rebuild names it, a ref already gone counting as deleted, so a task that closes or is told again leaves none behind.
-A change whose own edits also clash with those of an earlier change in line still to be rebuilt is not told yet: it waits for that rebuild, so its crewmate rebuilds once, on a version that carries both.
+Every clashing change is told as soon as its own try ends,
+so several crewmates rebuild at the same time,
+each on the tip as it is;
+one whose rebuilt version clashes with another that came back first is tried and told again (INF-19268,
+which ends INF-7484's rule that the second waits for the first).
+What a clash is with is found by halving over the commits of the open batch and the tip, so naming it among 60 changes takes about six reads (`clashPartner`, `halved`).
+Where the change clashes with what those commits stand on too, or was itself rebuilt on some of them, whole versions name every change alike, so its own edits are read instead.
 Own edits are what a version changed since the newest commit it shares with the branch work goes into, or since the batch or practice version it was rebuilt on (`OwnEdits`, `src/core/batches/ownEdits.ts`), and they clash where both changed the same lines, in a file batches do not write again ("A clash only in generated files").
-Practice reads every pair of whole versions it has not read yet for one clashing change,
-against the changes ahead of it or the earlier changes still to be rebuilt,
-in one git process (`versionsClashEach`,
-`merge-tree --stdin`),
-so a line where a steady share clashes starts git processes in proportion to the line;
-a pair git cannot read that way,
-a clash where batches regenerate and a change tried as its own difference from a merged base are each read alone.
-Their whole versions clashing is not enough (INF-17168): an old change that clashes with newer work on the default branch does so with every later change that carries that work, and one waiting on it would hold them all back.
 A change that settled a clash between the version it was rebuilt on and newer work edited those lines itself.
-Git marks a whole stretch of lines where an old change meets newer work, so an edit of another change's inside that stretch still reads as a clash and waits.
 The told rebuild is kept as any other, marked `practice` (`toldPractice`, `BatchRebuild.practice`), and its crewmate hears once per version of the change while every change its own edits clash with, of those its new version carries, still stands in the open batch, in line or merged at its version (`BatchRebuild.settles`, `settled`, `practiceTold`); one of them leaving or changing tells it once more.
 Another change its version carries leaving or changing does not, since the rebuild never touches that change's lines; with no clash of its own edits recorded, every change its version carries counts.
 The batch ahead merging is no such change: a merged change's receipt stays on the record while a live task's instruction or rebuilt version names it, even once that change's task closed (`pruned`), and a change that now clashes with the default branch alone keeps an instruction whose other changes still wait ahead of it in line, so its crewmate is not told to bring it up to date with the default branch while it rebuilds.
@@ -2563,7 +2588,7 @@ two waiting changes that clash,
 two changes rebuilt on one open batch that clash,
 a clash with the default branch after a merge and one with changes ahead,
 the merge setting,
-a chain of three told one at a time,
+a chain of three told at once, and only the one another overtook told again,
 a version rebuilt on a practice version after a retell on the open batch,
 a part built on another part told only once that part merged,
 a stacked pull request told only once its stacked branch merged,
@@ -2580,7 +2605,7 @@ on a version that carries that change and with no batch reason,
 when it clashes,
 a version rebuilt on a batch that closed unmerged told with no batch reason,
 a practice tell kept once the batch it was told over merged and its task closed,
-and a practice repeated once the default branch moved asking git about no pair of versions it already read),
+and a default branch that moved elsewhere trying no change again),
 `practice.waits.test.ts` (real git:
 a change told past an earlier rebuild it shares only a generated file with,
 a line that grew meanwhile,
@@ -2599,16 +2624,79 @@ one that comes back goes behind every change then waiting and starts no loop),
 whether two changes' own edits clash,
 for every pair of what each edits and what each started from,
 over newer work on the default branch),
-`practice.moves.bounded.test.ts` (every move of the line,
-alone and with any other,
-at every step one practice waits on:
-only versions that stand are told,
-and every change nothing touched is told and keeps its reading),
 `line.test.ts` and `batches.rebuild.test.ts` (a batch forming over a practice tell,
 its rebuild standing,
 earlier versions kept,
 and an approved change's instruction kept once its batch merged),
 `ownBatches.test.ts` (the wake with no pull request) and `wakes.words.batches.test.ts` (the `batch-rebuild` wake's `waiting` words).
+
+### The waiting batch's tip
+
+Per project the app keeps the waiting batch's tip:
+the open batch's version,
+or the default branch's with none,
+and on it each approved waiting change that fits,
+one commit each,
+in the order they joined (`WaitingTip`,
+`src/core/batches/tip.ts`;
+INF-19268).
+An approval tries that one change on the tip with the batch's own combine, outside the project's turn, so approvals, Pause, Start now and a due batch never wait for a try.
+Its answer is taken in a short turn that reads the record again (`BatchPractice.try`): the change and every change on the tip still approved at the versions tried, on the same tip.
+If so, one that fits moves the tip on, and one that clashes is told to rebuild; otherwise the change is tried again on the tip as it then is.
+A told change is tried again only at a new version, or once what it clashes with leaves.
+Every step makes a new tip and never writes to the old one, so a reader tells by identity that the tip moved.
+
+When a change on the tip leaves,
+moves or loses its approval,
+those behind it are carried over the place it had in one git process (`standingTip`,
+`carriedOver`),
+up to the first that no longer goes along.
+That one and those behind it are tried again, one per short turn.
+A carried change that edited a file the move changed (`editedWhereMoved`) is read once more against its own version (`wholeVersions`),
+since two changes that made one same edit hold it once,
+in the first one's commit.
+Only those are read, since that merges each again, which took 8 of 10 seconds for 70 changes of one project.
+One built on another change's version, one whose generated files were left out and an outside pull request are not carried over such a place: their own try reads them.
+When the version beneath moves, `movedOnto` decides:
+
+- a batch that formed from the tip holds its first commits, so the rest stand on it as they are;
+- a default branch with the same files as before, as when that batch merged, has the commits written again on it with nothing merged;
+- any other move carries all of them over the same way (`carriedTrees`, `merge-tree --stdin`).
+  While the new version holds the old one, the kinds named above are carried too.
+
+A batch forms from the tip: the tip's changes with approvals that stand, combined with nothing again (`BatchPractice.form`), so a due time or Start now takes a fetch, a push and the pull request.
+Pressed while a change is tried or the tip is built again, it takes what the tip holds then, and the rest wait for the next batch.
+After the default branch moved it takes the changes up to the first that no longer goes along.
+A change its last try left out for a reason other than a clash,
+such as a branch that moved,
+one that adds nothing or an outside pull request the project no longer merges,
+is read again as the batch forms,
+and the batch says why it stays out,
+as the plain combine does.
+Only while the tip holds nothing are the waiting changes tried as the batch forms, up to 30 seconds once one fits (`FIRST_TRIES_MS`).
+A batch with a declared fix, one combined again, and Try again on a paused project keep the plain combine ("Batches of your own").
+
+The clone keeps the tip under `refs/infinitary/practice/tip` with its commits under `refs/infinitary/practice/head`,
+so a restart tries nothing again ([saved-data note](saved-data/waiting-batch-tip.md)).
+A tip git cannot read is made again, and a batch forming meanwhile combines its line as if there were none.
+
+Evidence:
+`src/core/batches/practice.moves.bounded.test.ts` (every move of the line alone,
+and pairs of the moves that reach the tip,
+at every step a run waits on,
+beside an open batch and before one forms:
+the tip and a formed batch hold only changes whose approval stands and equal their changes combined,
+no approved change is lost,
+and only versions that stand are told),
+`tip.test.ts` (real git:
+a tip read back after a restart,
+the changes behind one that left carried over with none tried again,
+a batch that says why a change that cannot go stays out,
+a batch started from it while another change is tried,
+one started after the default branch moved,
+and an approval, a withdrawal and Pause saved while a change is tried),
+the journey `tests/e2e/batch-start-from-fit.spec.ts` (two clashing changes told together and Start now opening a batch at the waiting batch's own commit),
+`halved.test.ts` (six reads for 60 changes) and `tests/scale-check.test.ts` (one more approval starts no more git processes behind 60 waiting changes than behind 15).
 
 ### Words to a change's crewmate
 
@@ -2919,7 +3007,7 @@ Settings offers at most every 1, 2, 3, 4 or 6 hours (`BATCH_GAP_CHOICES`); the f
 The gap is the project's `batchGap` in minutes (`RepoView`, the `batch_gap_minutes` column), and `RepoRegistry` is its only writer.
 
 The gap counts from when the project's last batch formed from the line, kept as the record's `formed` (`BatchRecord`, set by `combined`).
-A batch still takes the whole line, so every change approved during the gap goes up in the next batch together.
+A batch takes every change in line that fits by then, so those approved during the gap go up in the next batch together, and one not tried yet waits for the batch after it ("The waiting batch's tip").
 The pass on the tick forms it on its first run once the gap has passed (`forms`, `nextBatchAt`), and the first change after a quiet stretch longer than the gap forms one at once.
 A held batch's repair never waits for the gap: a declared fix, Try again and a send-back each combine the open batch again with its held changes and approved fixes alone, which forms no new batch and moves no `formed`.
 A held batch leaves every change waiting in line there, however it merges, and they form the next batch once the gap has passed since the held batch formed ("A held batch").
@@ -2953,9 +3041,7 @@ and a rebuild told since reads as rebuilding.
 A saved clash on an early run shows only while the line would still go on that run.
 Only the panel reads the saved result: a practice, a rebuild instruction and a stack's disposition never do, and a snapshot still stands only on the exact batch it was made on (`practicedOn`).
 A change that moves while a practice runs drops only its own reading,
-with that of a stacked change carried from it (`BatchPractice.run`);
-a clashing change whose rebuilt version would carry it still reads as rebuilding,
-and the next practice tells it.
+with that of a stacked change carried from it (`BatchPractice.run`).
 The record keeps each batch that merged or closed as `BatchRecord.finished` - its number, link, members, when it formed and ended, its outcome and how many times it held (`finishedWith`, `src/core/batches/line.ts`) - and the view lists only those that ended in the last day (`FINISHED_BATCH_KEPT_MS`, `finishedWithin`).
 A batch that closed also names the changes sent back from it, by the title each send-back keeps (`BatchSendBack.title`), so one that closed once every change was sent back still lists them.
 An older entry stays saved until the next batch ends, which drops it.
@@ -3140,7 +3226,7 @@ The captain controls a batched project's batches by hand from the Batches panel 
 An app panel may call the actions its manifest names (`appPanelChangeGrant`), and the Batches panel names `project-batch-control` and `project-batch-answer`, so its controls work from a window on another computer as well (`docs/ui-plugins.md`, "Changing settings").
 Each control's feed line names who did it.
 
-- **Start now** forms the next batch from the waiting line without waiting for the gap, clearing a pause, and moves `formed` to when the batch forms.
+- **Start now** forms the next batch from the changes in line that fit without waiting for the gap, clearing a pause, and moves `formed` to when the batch forms.
   It is refused at once while a batch is open or when nothing in line can go;
   while other work holds the project's record,
   whether the line's changes can go is read at the start's own turn,
