@@ -362,9 +362,11 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   // The kept working files an earlier version's hand-over set aside come back
   // to the folder Settings lists, and the hourly pass ends those due.
   if (!paused)
-    void bringKeptAside(host.app.userDataDir, (line) => console.warn(`[devices] ${line}`)).catch(
-      () => {},
-    );
+    void bringKeptAside(
+      host.app.userDataDir,
+      (taskId) => services.savedOutsideData.readAgain(taskId),
+      (line) => console.warn(`[devices] ${line}`),
+    ).catch(() => {});
   // Saved work whose ref is gone from its project's folder is named again,
   // in the background (docs/task-record.md, "Saved work named again").
   const savedWork = new AbortController();

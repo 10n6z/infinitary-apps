@@ -386,6 +386,8 @@ The first mate living there brings them in the same way at its next start,
 in the background (`bringKeptAside`,
 `src/core/homeMove/handOverRepair.ts`);
 one that can still be undone keeps its own until it settles.
+No pass over words from outside read them while they were aside,
+so each of their tasks is read again on the next one ("Words from outside" below).
 
 ## The session footprint (measured, not pruned)
 

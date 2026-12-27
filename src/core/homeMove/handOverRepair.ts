@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { writePrivate } from "../devices/identity";
 import { pathExists } from "../plainFs";
-import { bringKeptFiles, KEPT_FILES_DIR } from "../tasks/keptFilesFolder";
+import { bringKeptFiles, KEPT_FILES_DIR, readKeptIndex } from "../tasks/keptFilesFolder";
 import { worktreeAdmin } from "../workspace/worktreeLink";
 import { arriveNeeds } from "./arriving";
 import { handedOverDir, madeSinceOf } from "./handOver";
@@ -91,14 +91,22 @@ export async function repairHandedOver(
  * (docs/task-retention.md, "Keeping working files longer"). Looked at on each
  * of the first mate's starts, which finds nothing once they came; a
  * hand-over that may still be taken back keeps its own until it settled.
+ *
+ * No pass over words from outside read them while they were aside, and it may
+ * have settled their tasks since, so `readAgain` hears each task first.
  */
-export async function bringKeptAside(homeData: string, log: (line: string) => void): Promise<void> {
+export async function bringKeptAside(
+  homeData: string,
+  readAgain: (taskId: string) => void,
+  log: (line: string) => void,
+): Promise<void> {
   for (const move of entries(join(homeData, MOVED_AWAY_DIR))) {
     const from = join(homeData, MOVED_AWAY_DIR, move, "work", KEPT_FILES_DIR);
     if (!(await pathExists(from))) continue;
     if ((await joinNeeds(homeData, move)) || (await arriveNeeds(join(homeData, "work"), move)))
       continue;
     try {
+      for (const { taskId } of readKeptIndex(from).values()) readAgain(taskId);
       const came = bringKeptFiles(
         from,
         join(homeData, KEPT_FILES_DIR),

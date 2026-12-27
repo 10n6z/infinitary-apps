@@ -119,17 +119,25 @@ describe("the kept working files an earlier version's hand-over set aside", () =
     const arriving = join(homeData, "work", HOME_ARRIVING_DIR, "move-2");
     mkdirSync(arriving, { recursive: true });
     writeFileSync(join(arriving, ARRIVING_FILE), "{}");
-    const store = new KeptFilesStore(join(homeData, "kept-files"), "", () => {});
+    const store = new KeptFilesStore(join(homeData, "kept-files"), "", async () => []);
     const listed = () =>
       store
         .list()
         .map((each) => each.key)
         .sort();
     const lines: string[] = [];
-    const start = () => bringKeptAside(homeData, (line) => lines.push(line));
+    // The tasks the pass over words from outside reads again: none of its passes read these files aside.
+    const readAgain: string[] = [];
+    const start = () =>
+      bringKeptAside(
+        homeData,
+        (taskId) => readAgain.push(taskId),
+        (line) => lines.push(line),
+      );
 
     await start();
     expect(listed()).toEqual(["INF-3"]);
+    expect(readAgain).toEqual(["task-INF-3"]);
     expect(existsSync(join(aside("joined-1"), "kept-files", "INF-1", "evidence"))).toBe(true);
     expect(existsSync(join(aside("move-2"), "kept-files", "INF-2", "evidence"))).toBe(true);
 
@@ -137,6 +145,7 @@ describe("the kept working files an earlier version's hand-over set aside", () =
     rmSync(arriving, { recursive: true });
     await start();
     expect(listed()).toEqual(["INF-1", "INF-2", "INF-3"]);
+    expect(readAgain.sort()).toEqual(["task-INF-1", "task-INF-2", "task-INF-3"]);
     for (const key of listed())
       expect(existsSync(join(homeData, "kept-files", key, "evidence", "after.png"))).toBe(true);
     expect(lines).toHaveLength(3);
