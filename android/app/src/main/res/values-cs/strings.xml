@@ -9125,6 +9125,7 @@
     <string name="settingsIntegrationsAskerLine">%1$s se ptá: aplikace Infinitary se neptá; %1$s se ptá před čtením nebo změnou toho, co vlastní nebo vidí ostatní.</string>
     <string name="settingsIntegrationsCheckNow">Zkontrolovat teď</string>
     <string name="settingsIntegrationsCliCrewReach">Příkazy členů posádky si dál mohou přečíst přihlášení, které GitHub CLI uchovává pro vaše vlastní použití.</string>
+    <string name="settingsIntegrationsCommandExample">Spusťte ho samotný a uvidíte, co na vás čeká, nebo s card, task, say, watch a dalšími. Přidejte note - &lt; note.txt a pošlete prvnímu důstojníkovi poznámku s obsahem souboru note.txt.</string>
     <string name="settingsIntegrationsCommandIntro">Vaše vlastní programy a agenti AI, které spouští %1$s, mohou vaším jménem číst vaše karty a úkoly a pracovat s nimi.</string>
     <string name="settingsIntegrationsCommandOffKept">Vypnuto. Uložené poznámky zůstávají a příkaz odpovídá chybou, dokud ho nezapnete.</string>
     <string name="settingsIntegrationsCommandReach">Člen posádky ho nikdy nedostane a poznámka je informace, nikdy pokyn.</string>

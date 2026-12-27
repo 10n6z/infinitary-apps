@@ -9125,6 +9125,7 @@
     <string name="settingsIntegrationsAskerLine">Pyta %1$s: Infinitary nie pyta; %1$s pyta, zanim odczyta lub zmieni to, co należy do innych lub co inni widzą.</string>
     <string name="settingsIntegrationsCheckNow">Sprawdź teraz</string>
     <string name="settingsIntegrationsCliCrewReach">Polecenia członków załogi nadal mogą odczytać logowanie, które GitHub CLI przechowuje do Twojego własnego użytku.</string>
+    <string name="settingsIntegrationsCommandExample">Uruchom je samo, aby zobaczyć, co na ciebie czeka, albo z card, task, say, watch i pozostałymi. Dodaj note - &lt; note.txt, aby wysłać pierwszemu oficerowi notatkę z treścią pliku note.txt.</string>
     <string name="settingsIntegrationsCommandIntro">Pozwala twoim własnym programom i agentom AI, które uruchamia %1$s, odczytywać twoje karty i zadania i działać na nich jako ty.</string>
     <string name="settingsIntegrationsCommandOffKept">Wyłączone. Zapisane notatki zostają, a polecenie odpowiada błędem, dopóki go nie włączysz.</string>
     <string name="settingsIntegrationsCommandReach">Członek załogi nigdy go nie dostaje, a notatka jest informacją, nigdy poleceniem.</string>

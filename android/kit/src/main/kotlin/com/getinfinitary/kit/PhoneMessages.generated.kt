@@ -7742,6 +7742,7 @@ object PhoneMessages {
     fun `settingsIntegrationsAskerLine`(`asker`: String): String = PhoneWords.format("settingsIntegrationsAskerLine", listOf(`asker`))
     fun `settingsIntegrationsCheckNow`(): String = PhoneWords.format("settingsIntegrationsCheckNow", listOf())
     fun `settingsIntegrationsCliCrewReach`(): String = PhoneWords.format("settingsIntegrationsCliCrewReach", listOf())
+    fun `settingsIntegrationsCommandExample`(): String = PhoneWords.format("settingsIntegrationsCommandExample", listOf())
     fun `settingsIntegrationsCommandIntro`(`computer`: String): String = PhoneWords.format("settingsIntegrationsCommandIntro", listOf(`computer`))
     fun `settingsIntegrationsCommandOffKept`(): String = PhoneWords.format("settingsIntegrationsCommandOffKept", listOf())
     fun `settingsIntegrationsCommandReach`(): String = PhoneWords.format("settingsIntegrationsCommandReach", listOf())

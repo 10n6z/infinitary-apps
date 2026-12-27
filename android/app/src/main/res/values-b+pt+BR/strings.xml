@@ -8848,6 +8848,7 @@
     <string name="settingsIntegrationsAskerLine">%1$s pergunta: o Infinitary não pergunta; o %1$s pergunta antes de ler ou mudar o que outras pessoas possuem ou veem.</string>
     <string name="settingsIntegrationsCheckNow">Verificar agora</string>
     <string name="settingsIntegrationsCliCrewReach">Os comandos dos tripulantes ainda podem ler o login que o GitHub CLI guarda para seu próprio uso.</string>
+    <string name="settingsIntegrationsCommandExample">Execute-o sozinho para ver o que espera por você, ou com card, task, say, watch e os demais. Acrescente note - &lt; note.txt para enviar ao seu imediato uma nota com o texto de note.txt.</string>
     <string name="settingsIntegrationsCommandIntro">Permite que seus próprios programas e agentes de IA que %1$s executa leiam seus cartões e tarefas e ajam sobre eles como você.</string>
     <string name="settingsIntegrationsCommandOffKept">Desativado. As notas salvas continuam, e o comando responde com um erro até você ativá-lo.</string>
     <string name="settingsIntegrationsCommandReach">Um tripulante nunca o recebe, e uma nota é informação, nunca uma instrução.</string>
