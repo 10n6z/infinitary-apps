@@ -47,6 +47,7 @@ import { ClaudeBackgroundWork } from "./claudeBackgroundWork";
 import { ClaudeCallUsage, requestTokens } from "./claudeCallUsage";
 import { claudeEnvFor, resolveClaudeExecutable } from "./claudeCli";
 import { ClaudeClientExit } from "./claudeClientProcess";
+import { moveShellCommands } from "./claudeCommandMove";
 import type { ClaudeCostSubscription } from "./claudeCostReports";
 import {
   type ClaudeNormalizeResult,
@@ -114,23 +115,12 @@ const ENDED_TEXT = "This Claude session has ended.";
 const STOPPED_TEXT = "Claude stopped before the turn finished.";
 
 /**
- * How long the client may take to move a command. A computer that runs work
- * answers a task's orders one after another, so a longer wait would hold the
- * wake and a Stop behind it; under the home's own five seconds, so it hears.
- */
-const MOVE_ANSWER_MS = 3_000;
-
-/**
  * How long a client may take to go once its session is disposed: its
  * background tasks stopped, its turn cut and its transcript written, 0.1 s
  * measured on 2.1.234. Past it the client is stopped outright. It has its own
  * timer because a quit stops the app's ticker first, and waits for the client.
  */
 export const DISPOSE_LIMIT_MS = 5_000;
-
-/** The client's own shells: PowerShell stands in for Bash on a Windows computer without Git Bash. */
-// i18n-exempt: the client's tool names.
-const SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
 
 type Connection = {
   /** The session id this client runs, which a renewal can leave behind. */
@@ -651,25 +641,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     if (this.life !== "open" || !connection || connection.closing) return false;
     if (connection.freesTurn) return false;
     if (this.turn.kind !== "running" || this.safeStop.stopping) return false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<false>((resolve) => {
-      timer = setTimeout(() => resolve(false), MOVE_ANSWER_MS);
-    });
-    const moved = await Promise.all(
-      this.safeStop.running
-        .filter((call) => SHELL_TOOLS.has(call.toolName))
-        .map(async (call) => {
-          try {
-            return await Promise.race([connection.query.backgroundTasks(call.callId), late]);
-          } catch (caught) {
-            // i18n-exempt: a line in the client's log.
-            this.note(`a waiting command was not moved to the background: ${String(caught)}`);
-            return false;
-          }
-        }),
-    );
-    clearTimeout(timer);
-    return moved.includes(true);
+    return moveShellCommands(connection.query, this.safeStop.running, (line) => this.note(line));
   }
 
   hasUnreadPrompt(): boolean {
