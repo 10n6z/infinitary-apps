@@ -97,6 +97,9 @@ const isolatedUnit = [
   // Stands in for a sandbox probe that passes by mocking node:child_process,
   // which a shared worker may already hold through packageCopy's other importers.
   "src/core/helper/packageCopy.test.ts",
+  // Stands in for the helper process by mocking node:child_process, which a
+  // shared worker may already hold through hostEnv's other importers.
+  "src/core/tailscale/tailscaleRestart.bounded.test.ts",
   // Stands in for a failing disk by mocking node:fs and ./identity, which a
   // shared worker may already hold through another file's import.
   "src/core/devices/joinedHome.test.ts",
