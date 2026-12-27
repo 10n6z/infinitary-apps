@@ -276,7 +276,7 @@ export const listedFileSchema = z.object({
  * them and never from its listing (`runbookOutline`, src/core/runbooks/outline.ts).
  */
 export const listedOutlineSchema = z.object({
-  /** When the first mate reads its guide; absent without one. */
+  /** When the first mate reads its guide; absent when none is served to it. */
   guide: z.string().optional(),
   /** Which crewmates get its sections and skills; absent when it has neither. */
   crew: z

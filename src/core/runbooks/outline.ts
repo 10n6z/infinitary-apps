@@ -33,7 +33,8 @@ export async function runbookOutline(
   const panels = new Set((manifest.panels ?? []).map((folder) => runbookPath(dir, folder)));
   const sections = crewSectionsOf(manifest);
   return {
-    ...(manifest.firstmate ? { guide: guideMoment(manifest) } : {}),
+    // A runbook kept to named projects is not in the first mate's guide index, whatever guide it holds.
+    ...(manifest.firstmate && !manifest.projects ? { guide: guideMoment(manifest) } : {}),
     ...(sections.length > 0 || skills.length > 0
       ? {
           crew: {

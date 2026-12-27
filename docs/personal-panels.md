@@ -750,7 +750,7 @@ the page shows those, and the version, license and repository its row knew.
 
 A runbook's page reads `inside`, which `runbookOutline` (`src/core/runbooks/outline.ts`) takes from the checked files as `Runbooks` serves them, never from what the author or the listing says of them:
 
-- when the first mate uses it, the line its guide index serves (`guideMoment`), for a runbook with a guide;
+- when the first mate uses it, the line its guide index serves (`guideMoment`), for a runbook with a guide and no `projects`, which keep a guide out of that index;
 - which crewmates get its sections and skills, from each section's selector and the runbook's `projects` and `files` (`crewReachWords.ts`).
   A task must meet every condition on a line, and a selector this window has no words for is shown as the runbook writes it;
 - its skills, each with its front matter's line and its text;
