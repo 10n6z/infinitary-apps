@@ -88,15 +88,23 @@ const fixBesideSentBack = (
   run: DeclaredRun | undefined,
   blocked: boolean,
   others: readonly string[],
+  approved: "joins" | "refused" | undefined,
 ) => {
-  const runs = run ? !run.noRun : !blocked;
+  const runs = !approved && (run ? !run.noRun : !blocked);
   // i18n-exempt: a tool answer served to the agent, not shown to a person
-  const told = run
-    ? `${confirmedRunWords(run, ", without the changes sent back,")} Show its merge card as usual.`
-    : `Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual, unless its approved version already waits in line: then it joins at once. ${blocked ? NO_EARLY_RUN : "Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back."}`;
+  const inLine = `Its approved version already waits in line${approved === "refused" ? "." : ": show no new merge card for this version."}`;
   // i18n-exempt: a tool answer served to the agent, not shown to a person
-  const then =
-    runs && !others.length ? `Approved ${MERGES_ELSE}` : "Once it is approved, the batch";
+  const told = approved
+    ? inLine
+    : run
+      ? `${confirmedRunWords(run, ", without the changes sent back,")} Show its merge card as usual.`
+      : `Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual. ${blocked ? NO_EARLY_RUN : "Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back."}`;
+  // i18n-exempt: a tool answer served to the agent, not shown to a person
+  const then = approved
+    ? "Next, the batch"
+    : runs && !others.length
+      ? `Approved ${MERGES_ELSE}`
+      : "Once it is approved, the batch";
   // i18n-exempt: a tool answer served to the agent, not shown to a person
   return `${told} ${then} is combined again with the fix${others.map((name) => `, ${name}'s approved fix`).join("")} and the remaining changes alone, and its checks run again; changes waiting in line go up in the next batch.`;
 };
@@ -220,9 +228,16 @@ export const BATCH_DECLARATION_WORDS = {
       blocked = false,
       others = [],
       stops = [],
-    }: { blocked?: boolean; others?: readonly string[]; stops?: readonly string[] } = {},
+      approved,
+    }: {
+      blocked?: boolean;
+      others?: readonly string[];
+      stops?: readonly string[];
+      /** Its approved version waits in line, and joins there unless the batch refused it. */
+      approved?: "joins" | "refused" | undefined;
+    } = {},
   ) =>
-    `Sent back ${count === 1 ? "one change" : `${count} changes`}: each lost its approval and its crewmate was told the reason. Recorded: this task's change is the held batch's fix, and the batch stays held at its version, combining nothing, until it is approved. ${fixBesideSentBack(run, blocked, others)}${stops.length ? ` The batch combines nothing${blocked ? ", and no early run with this fix stands," : ""} before this is answered too: ${stops.join(" ")}` : ""}`,
+    `Sent back ${count === 1 ? "one change" : `${count} changes`}: each lost its approval and its crewmate was told the reason. Recorded: this task's change is the held batch's fix${approved ? "" : ", and the batch stays held at its version, combining nothing, until it is approved"}. ${fixBesideSentBack(run, blocked, others, approved)}${stops.length ? ` The batch combines nothing${blocked && !approved ? ", and no early run with this fix stands," : ""} before this is answered${approved ? "" : " too"}: ${stops.join(" ")}` : ""}`,
   sentBack: (count: number) =>
     `Sent back ${count === 1 ? "one change" : `${count} changes`}: each one's crewmate was told the reason, with its earlier send-backs and the batch's checks that never ran on it, and a kept approval waits for its repair. The rest of the batch is being combined again, with nothing from the line, and its checks run again; with no change left, the batch ends and the line forms the next one.`,
 } as const;
@@ -888,7 +903,7 @@ export class CheckChangeTool {
           {
             place: inLine ? "line" : carried ? "batch" : undefined,
             earlyRun: !awaited && noEarlyRun === undefined,
-            refused: stops.some((stop) => stop.taskId === record.id && stop.role === "fix"),
+            refused: this.refusesOwn(stops, record.id),
             ...(run ? { run } : {}),
           },
         );
@@ -928,6 +943,8 @@ export class CheckChangeTool {
         : said("recordNoteMergeBatchSentBack", { count: changes.length, evidence }),
       { news: true },
     );
+    const stops = combineStops(waits, record.id);
+    const inLine = waits.line.some((entry) => entry.taskId === record.id);
     return batch.fix === true
       ? BATCH_DECLARATION_WORDS.fixAndSentBack(
           changes.length,
@@ -937,10 +954,17 @@ export class CheckChangeTool {
             others: otherFixesInLine(waits, { taskId: record.id }).map((entry) =>
               this.keyOf(entry.taskId),
             ),
-            stops: this.stopWords(combineStops(waits, record.id), record.id),
+            stops: this.stopWords(stops, record.id),
+            ...(inLine
+              ? { approved: this.refusesOwn(stops, record.id) ? "refused" : "joins" }
+              : {}),
           },
         )
       : BATCH_DECLARATION_WORDS.sentBack(changes.length);
+  }
+
+  private refusesOwn(stops: readonly CombineStop[], taskId: string): boolean {
+    return stops.some((stop) => stop.taskId === taskId && stop.role === "fix");
   }
 
   /** Each refusal that stops the held batch as `taskId`'s crewmate reads it, its own fix unnamed. */
