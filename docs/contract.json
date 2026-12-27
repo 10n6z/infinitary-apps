@@ -177015,6 +177015,27 @@
                       },
                       "gate": {
                         "type": "string"
+                      },
+                      "when": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "question": {
+                              "type": "string"
+                            },
+                            "values": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "question",
+                            "values"
+                          ]
+                        }
                       }
                     },
                     "required": [
