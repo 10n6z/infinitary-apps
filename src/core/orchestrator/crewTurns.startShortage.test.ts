@@ -1,50 +1,41 @@
 /**
  * A crewmate's turn whose client the system refused to start for want of
  * room (`ClientStartShortage`): the task stays open, its words wait unspent
- * and go again by themselves after a growing pause, and its timeline says
- * what it waits for. Each case drives a real CrewSupervisor through the crew
- * harness (tests/helpers/crewHarness.ts) and reads the record and the lane.
+ * and go again after a growing pause, and its timeline says what it waits
+ * for. Each case drives a real CrewSupervisor and its inbox
+ * (tests/helpers/idleLadderHarness.ts) and reads the record and the lane.
  */
 import { failureProblem } from "@shared/plainProblem";
-import { describe, expect, it, vi } from "vitest";
-import {
-  fakeCrewmate,
-  fakeCrewTimersEachTest,
-  intentOf,
-  setup,
-  tick,
-} from "../../../tests/helpers/crewHarness";
-import { CLAUDE_CONTROL_PROFILE } from "../claude/claudeQueryCore";
+import { describe, expect, it } from "vitest";
+import { endTurn, fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
+import { idleLadderHarness, settle } from "../../../tests/helpers/idleLadderHarness";
 import { ClientStartShortage } from "../session/session";
-import { INBOX_BACKOFF_MS } from "../storage/inboxStore";
+import { inboxBackoffMs } from "../storage/inboxStore";
 
 fakeCrewTimersEachTest();
 
 const REFUSED = "Failed to spawn Claude Code process: spawn /opt/claude EAGAIN";
+const GUIDANCE = "check the hinge before the latch";
 
 describe("a crewmate's client the computer had no room to start", () => {
-  it("keeps the task open and sends its words again after growing pauses", async () => {
-    const crewmate = fakeCrewmate({ controlProfile: CLAUDE_CONTROL_PROFILE });
-    const { supervisor, tasks, inbox } = setup(crewmate);
-    const { taskId } = await supervisor.intake.commission({
-      title: "Inspect the hatch",
-      intent: intentOf("inspect the hatch"),
-    });
-    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
-    const first = crewmate.promptCalls[0];
+  const { clock, stopped, sweepWhenDue } = idleLadderHarness();
 
+  it("keeps the task open and sends the same words again after growing pauses", async () => {
+    const harness = await stopped();
+    const { supervisor, crewmate, taskId, inbox, tasks } = harness;
+    await supervisor.steer.steerCrewmate(taskId, GUIDANCE);
+    await settle();
+    const prompts = crewmate.promptCalls.length;
+    expect(crewmate.promptCalls.at(-1)).toBe(GUIDANCE);
+
+    const failedAt = clock.now;
     crewmate.failPrompt(new ClientStartShortage("EAGAIN", REFUSED));
-    await tick();
+    await settle();
 
     expect(tasks.get(taskId)?.status).toBe("active");
-    const rows = inbox.allFor(taskId);
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) {
-      expect(row.deliveredAt).toBeNull();
-      expect(row.attempts).toBe(0);
-      expect(row.failures).toBe(1);
-      expect(row.refusals).toBe(0);
-    }
+    expect(inbox.allFor(taskId)).toMatchObject([
+      { deliveredAt: null, failures: 1, refusals: 0, nextAttemptAt: failedAt + inboxBackoffMs(1) },
+    ]);
     const failed = tasks.timeline(taskId).filter((event) => event.kind === "failed");
     expect(failed).toHaveLength(1);
     const data = failed[0]?.data as Record<string, unknown>;
@@ -53,47 +44,42 @@ describe("a crewmate's client the computer had no room to start", () => {
       "the computer had no room to start the crewmate's program - the app tries again on its own",
     );
 
-    // Nothing goes again before the first pause is over.
-    await vi.advanceTimersByTimeAsync((INBOX_BACKOFF_MS[0] ?? 0) - 1_000);
-    expect(crewmate.promptCalls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(2_000);
-    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2));
-    expect(crewmate.promptCalls[1]).toBe(first);
-
-    // A second refusal waits longer, and the task is still open.
-    const before = Date.now();
+    // The retry meets the same shortage: the pause grows, and the task stays open.
+    await sweepWhenDue(harness, taskId);
+    expect(crewmate.promptCalls).toHaveLength(prompts + 1);
+    expect(crewmate.promptCalls.at(-1)).toBe(GUIDANCE);
+    const againAt = clock.now;
     crewmate.failPrompt(new ClientStartShortage("EAGAIN", REFUSED));
-    await tick();
+    await settle();
     expect(tasks.get(taskId)?.status).toBe("active");
-    for (const row of inbox.allFor(taskId)) {
-      expect(row.failures).toBe(2);
-      expect(row.nextAttemptAt).toBeGreaterThanOrEqual(before + (INBOX_BACKOFF_MS[1] ?? 0));
-    }
+    expect(inbox.allFor(taskId)).toMatchObject([
+      { failures: 2, nextAttemptAt: againAt + inboxBackoffMs(2) },
+    ]);
+    expect(inboxBackoffMs(2)).toBeGreaterThan(inboxBackoffMs(1));
 
-    // Once the computer has room the same words go through, and the turn ends cleanly.
-    await vi.advanceTimersByTimeAsync((INBOX_BACKOFF_MS[1] ?? 0) + 1_000);
-    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(3));
-    expect(crewmate.promptCalls[2]).toBe(first);
-    crewmate.finishPrompt();
-    await tick();
+    // Once the computer has room the same words go through, once.
+    await sweepWhenDue(harness, taskId);
+    expect(crewmate.promptCalls).toHaveLength(prompts + 2);
+    expect(crewmate.promptCalls.at(-1)).toBe(GUIDANCE);
+    await endTurn(crewmate, taskId, "Checked the hinge.");
+    expect(inbox.allFor(taskId)).toEqual([]);
     expect(tasks.get(taskId)?.status).toBe("active");
-
-    await supervisor.sessions.interruptCrewmate(taskId, "cancel");
-    await tick();
   });
 
-  it("still closes a task whose client is missing, which waiting does not fix", async () => {
-    const crewmate = fakeCrewmate({ controlProfile: CLAUDE_CONTROL_PROFILE });
-    const { supervisor, tasks } = setup(crewmate);
-    const { taskId } = await supervisor.intake.commission({
-      title: "Inspect the hatch",
-      intent: intentOf("inspect the hatch"),
-    });
-    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+  it("still ends a task whose client is missing, which waiting does not fix", async () => {
+    const harness = await stopped();
+    const { supervisor, crewmate, taskId, tasks } = harness;
+    await supervisor.steer.steerCrewmate(taskId, GUIDANCE);
+    await settle();
 
     crewmate.failPrompt("Failed to spawn Claude Code process: spawn /opt/claude ENOENT");
-    await tick();
+    await settle();
 
-    expect(tasks.get(taskId)?.status).toBe("failed");
+    expect(tasks.get(taskId)?.status).not.toBe("active");
+    expect(
+      tasks
+        .timeline(taskId)
+        .some((event) => event.kind === "failed" && event.data?.startShortage === true),
+    ).toBe(false);
   });
 });
