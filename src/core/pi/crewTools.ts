@@ -416,7 +416,7 @@ export const CONSTRAINTS_DESCRIPTION = groupDescription(
   },
 );
 
-const CONSTRAINTS_PARAM = Type.Optional(
+export const CONSTRAINTS_PARAM = Type.Optional(
   Type.Array(
     Type.Object({
       kind: stringEnum([

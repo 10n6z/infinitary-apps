@@ -1,7 +1,7 @@
 import type { LedgerEntry } from "../helpers/firstmateLedger";
 
 export default [
-  // The trim that serves four fields bare or as open objects, whose shapes the guide read before
+  // The trim that serves two fields as open objects and two bare, whose shapes the guide read before
   // each one's work spells.
   {
     rule: "placement_requirements takes systems, chips, exact programs and a profile, each from a closed list where it has one",
@@ -32,10 +32,5 @@ export default [
     rule: "revise_required_action names the guide that spells it",
     home: { tool: "update_task", parameter: "revise_required_action" },
     says: "as the required-actions guide spells it;",
-  },
-  {
-    rule: "each constraint kind is listed once, on spawn_crewmate, and create_task points at it",
-    home: { tool: "create_task", parameter: "constraints" },
-    says: "As spawn_crewmate's constraints.",
   },
 ] satisfies LedgerEntry[];

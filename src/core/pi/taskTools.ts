@@ -40,7 +40,13 @@ import {
   type TaskQueryRow,
 } from "../tasks/taskQuery";
 import { inTurns } from "../turnParts";
-import { checkInto, type IntoChecker, placementAsk, RESULT_SCHEMA_PARAM } from "./crewTools";
+import {
+  CONSTRAINTS_PARAM,
+  checkInto,
+  type IntoChecker,
+  placementAsk,
+  RESULT_SCHEMA_PARAM,
+} from "./crewTools";
 import { carriedWords, handOverTitle, type NamedWords } from "./handOver";
 import {
   LIST_NOTE,
@@ -327,12 +333,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       short_title: Type.Optional(Type.String({ description: SHORT_TITLE_DESCRIPTION })),
       goal: Type.String({ description: "As spawn_crewmate's goal." }),
       user_words: Type.Optional(Type.String({ description: "As spawn_crewmate's user_words." })),
-      // spawn_crewmate's constraints lists the kinds, and `parseSpawnIntent` refuses any other.
-      constraints: Type.Optional(
-        Type.Array(Type.Object({ kind: Type.String(), text: Type.Optional(Type.String()) }), {
-          description: "As spawn_crewmate's constraints.",
-        }),
-      ),
+      constraints: Type.Optional(described(CONSTRAINTS_PARAM, "As spawn_crewmate's constraints.")),
       delivery_note: Type.Optional(
         Type.String({ description: "As spawn_crewmate's delivery_note." }),
       ),

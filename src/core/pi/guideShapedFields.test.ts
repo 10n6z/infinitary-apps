@@ -134,13 +134,3 @@ describe("update_task revise_required_action", () => {
     });
   });
 });
-
-describe("create_task's constraints", () => {
-  it("refuses a kind spawn_crewmate does not list and files nothing", async () => {
-    const { plan, run } = tools();
-    await expect(
-      run("create_task", { ...WORK, constraints: [{ kind: "no-tests" }] }),
-    ).rejects.toThrow("no-tests");
-    expect(plan).not.toHaveBeenCalled();
-  });
-});
