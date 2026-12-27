@@ -9673,6 +9673,7 @@
     <string name="settingsIntegrationsAskerLine">يسأل %1$s: لا يسأل Infinitary؛ يسأل %1$s قبل قراءة ما يملكه الآخرون أو يرونه أو تغييره.</string>
     <string name="settingsIntegrationsCheckNow">التحقق الآن</string>
     <string name="settingsIntegrationsCliCrewReach">لا تزال أوامر أفراد الطاقم قادرة على قراءة تسجيل الدخول الذي يحفظه GitHub CLI لاستخدامك الخاص.</string>
+    <string name="settingsIntegrationsCommandExample">شغّله وحده لترى ما ينتظرك، أو مع card وtask وsay وwatch وغيرها. أضف note - &lt; note.txt لإرسال ملاحظة إلى نائب القبطان بالكلمات الموجودة في note.txt.</string>
     <string name="settingsIntegrationsCommandIntro">يتيح لبرامجك ووكلاء الذكاء الاصطناعي الخاصين بك على %1$s قراءة بطاقاتك ومهامك والتصرف فيها باسمك.</string>
     <string name="settingsIntegrationsCommandOffKept">متوقف. تبقى الملاحظات المحفوظة، ويجيب الأمر بخطأ إلى أن تفعّله.</string>
     <string name="settingsIntegrationsCommandReach">لا يحصل عليه فرد الطاقم أبدًا، والملاحظة معلومة وليست تعليمات أبدًا.</string>
