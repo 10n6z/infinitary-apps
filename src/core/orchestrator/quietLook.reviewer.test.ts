@@ -210,7 +210,26 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
       commit,
       looks,
       /** Whether a look for the reviewer's last request reached its lane, before any prompt. */
-      lookQueued: () => h.inbox.woken(reviewId, quietLookOnce(start)),
+      lookQueued: (request = 0) => h.inbox.woken(reviewId, quietLookOnce(start + request)),
+      /** Starts a turn by a steer, `at` this long after `start`. */
+      turnAt: async (id: string, crewmate: FakeCrewmate, at: number) => {
+        clock.now = start + at;
+        const turns = crewmate.promptCalls.length;
+        await supervisor.steer.steerCrewmate(id, "Say where the finding stands.");
+        await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(turns + 1));
+        expect(tasks.get(id)?.activity).toBe("running");
+      },
+      /** The Stop button on a running turn, which then ends. */
+      stop: async (id: string, crewmate: FakeCrewmate) => {
+        await supervisor.sessions.interruptCrewmate(id, "interrupt", {
+          actor: "captain",
+          via: "task-card",
+          decision: null,
+        });
+        await endTurn(crewmate, id);
+        await settle();
+        expect(tasks.get(id)?.activity).toBe("idle");
+      },
       cardsUp: () => cardStore.listOpen(),
       /** The commit the reviewer's own working copy has checked out. */
       copyHead: () => git(tasks.get(reviewId)?.worktreeDir ?? "", "rev-parse", "HEAD"),
@@ -446,12 +465,12 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
         void h.tasks.close(h.taskId, { status: "dropped", reason: "cancelled", actor: "captain" }),
     ],
     [
-      "with its builder stopped",
+      "with its builder's turn cut by the app's quit",
       "findings",
       (h) => h.tasks.turns.setActivity(h.taskId, "interrupted"),
     ],
     [
-      "with the reviewer stopped",
+      "with its own turn cut by the app's quit",
       "findings",
       (h) => h.tasks.turns.setActivity(h.reviewId, "interrupted"),
     ],
@@ -488,6 +507,45 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
       },
       options,
     );
+  });
+
+  // The plan: no look "when either task was stopped"; a stopped running turn rests as idle.
+  it("does not go once its builder's running turn was stopped, until the builder's next request", async () => {
+    await withReview("findings", async (h) => {
+      await h.turnAt(h.taskId, h.builder, minutes(20));
+      await h.stop(h.taskId, h.builder);
+      await h.lookAt(minutes(51));
+      expect(h.lookQueued()).toBe(false);
+
+      await h.turnAt(h.taskId, h.builder, minutes(52));
+      // A seat that never says when a request began, so its row holds only when it ended.
+      h.builder.emit({
+        type: "turn_end",
+        taskId: h.taskId,
+        usage: { input: 900, output: 38, cacheRead: 0, cacheWrite: 0 },
+      });
+      await endTurn(h.builder, h.taskId);
+      await h.lookAt(minutes(54));
+      expect(h.lookQueued()).toBe(true);
+    });
+  });
+
+  it("does not go once its own running turn was stopped, until its next request", async () => {
+    await withReview("findings", async (h) => {
+      await h.turnAt(h.reviewId, h.reviewer, minutes(10));
+      const ended = request(h.reviewer, h.reviewId, true);
+      clock.now += minutes(1);
+      ended();
+      await h.stop(h.reviewId, h.reviewer);
+      await h.lookAt(minutes(10 + 54));
+      expect(h.lookQueued(minutes(10))).toBe(false);
+
+      await h.turnAt(h.reviewId, h.reviewer, minutes(66));
+      request(h.reviewer, h.reviewId, true)();
+      await endTurn(h.reviewer, h.reviewId);
+      await h.lookAt(minutes(66 + 54));
+      expect(h.lookQueued(minutes(66))).toBe(true);
+    });
   });
 
   it("never goes to the builder whose review runs", async () => {

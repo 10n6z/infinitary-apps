@@ -452,6 +452,7 @@ While a Claude crewmate waits for a wake the app times, the host sends it one qu
   for a finding only the captain settles,
   once the merge is approved,
   or while either task is stopped, in the backlog or closing.
+  A stop of a running turn is read off the task's timeline and counts until the task's next model request.
   The looks end once the builder hands its work back:
   the reviewer's assignment moved past what its verdict read,
   the answer at the same version was returned,

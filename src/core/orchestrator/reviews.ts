@@ -137,7 +137,7 @@ export type ReviewsHost = {
   takeBack(taskId: string, ids: readonly number[]): void;
   /** A task's messages its conversation has not read (`CrewFacts.unheardRows`). */
   unheardRows(taskId: string): InboxRow[];
-  /** The task's turn was stopped before its model took it, and nothing carries it on by itself. */
+  /** The task's last turn was stopped, before its model took it or while it ran, and no model request came since. */
   stopped(taskId: string): boolean;
   startTask(spec: {
     taskId: string;
