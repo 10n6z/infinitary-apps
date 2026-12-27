@@ -685,6 +685,7 @@
         "!src/core/homeMove/outgoingProjectReads.test.ts",
         "!src/core/homeMove/packs.test.ts",
         "!src/core/homeMove/reach.test.ts",
+        "!src/core/tailscale/tailscaleRestart.test.ts",
         "!src/core/homeMove/space.test.ts",
         "!src/core/homeMove/secrets.test.ts",
         "!src/core/homeMove/resume.test.ts",
