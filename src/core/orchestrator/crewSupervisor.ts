@@ -1032,7 +1032,6 @@ export class CrewSupervisor {
       for (const record of this.options.tasks.listLive())
         this.integrationAsks.showWaiting(record.id, true);
       this.cardActions.tellCutPresses(cut);
-      this.cardActions.tellCutPresses();
       for (const record of this.options.tasks.listLive())
         this.cardActions.writeAsks.tellCutShares(record.id);
       // Before any approval runs again, so a ban not read yet holds it.
