@@ -979,9 +979,13 @@ export function setup(
     pass: () => app.batches.pass(REPO),
     /** One pass, with `act` run while it reads the open batch's pull request from the host. */
     async duringPass(act: () => void) {
-      host.duringPull = act;
+      let acted = 0;
+      host.duringPull = () => {
+        acted++;
+        act();
+      };
       await app.batches.pass(REPO);
-      if (host.duringPull) throw new Error("The pass never read the batch's pull request");
+      if (acted === 0) throw new Error("The pass never read the batch's pull request");
     },
     advance(ms: number) {
       clock += ms;
