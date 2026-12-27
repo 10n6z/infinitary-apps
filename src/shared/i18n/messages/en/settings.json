@@ -3313,7 +3313,6 @@
   "settingsVersionShowMore": "Show more",
   "settingsVersionTitle": "Version",
   "settingsVideoGenerationAllow": "Allow {source} for video generation",
-  "settingsVideoGenerationGrokWhere": "Prompts and videos go to xAI",
   "settingsVideoGenerationHeading": "Video generation",
   "settingsVideoGenerationIntro": "Crewmates make short videos with this when their work needs one, such as a launch clip or a moving background.",
   "settingsVideoGenerationModel": "Model",
