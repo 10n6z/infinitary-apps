@@ -224,7 +224,7 @@ export const SECRETS_FAILURE_WORDS = {
     `A signal, ${signal}, stopped the program, so it may have done part of its work.`,
   // i18n-exempt: served to the asking agent, which reads English
   libraryNotLoaded:
-    "A signal, SIGABRT, stopped the program, and its error output holds the system loader's line for a library it could not load, so it likely never started: check that the libraries it needs are there. A program can print that line itself, so the use stays unknown.",
+    "A signal, SIGABRT, stopped the program, so it may have done part of its work. Its error output holds the system loader's line for a library it could not load: check that the libraries it needs are there. A program can print that line itself, so the use stays unknown.",
   // i18n-exempt: served to the asking agent, which reads English
   "task-command":
     "Its error output holds the lines one of Infinitary's own task commands prints when it has no channel to its task: the run called one, and it never reaches its task from a protected run. Run that command from your own shell instead, before or after the protected run.",

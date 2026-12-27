@@ -148,7 +148,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
           },
         },
       },
-      words: `[fm-op] Secrets request ${unknownSecret.request}: unknown. A signal, SIGABRT, stopped the program, and its error output holds the system loader's line for a library it could not load, so it likely never started: check that the libraries it needs are there. A program can print that line itself, so the use stays unknown. This is a receipt, not permission for another use or an external action. Do not repeat this request; reconcile what happened before depending on it.`,
+      words: `[fm-op] Secrets request ${unknownSecret.request}: unknown. A signal, SIGABRT, stopped the program, so it may have done part of its work. Its error output holds the system loader's line for a library it could not load: check that the libraries it needs are there. A program can print that line itself, so the use stays unknown. This is a receipt, not permission for another use or an external action. Do not repeat this request; reconcile what happened before depending on it.`,
     },
     {
       name: "an unknown protected effect",

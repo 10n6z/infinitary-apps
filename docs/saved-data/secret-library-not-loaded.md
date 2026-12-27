@@ -6,7 +6,7 @@ An older build reads past the key,
 and a history item never carries it,
 so a recovery archive keeps its shape.
 On a computer that runs work,
-a task's kept receipts (`secret-receipts.json`) may carry it too;
-an older build's strict receipt schema skips such a receipt,
-so its `status` reads it from the home,
-or not at all once the home no longer knows it.
+a task's kept receipts (`secret-receipts.json`) hold it too,
+as a row of its own naming the request (`placedTasks.ts`), never inside the receipt:
+an older build's strict schema skips that row and reads the receipt as before,
+and drops the row the next time it writes the file.
