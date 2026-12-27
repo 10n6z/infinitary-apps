@@ -1,6 +1,6 @@
 /**
  * Names each step of a work run's start in its log before the step runs
- * (docs/helper.md, "A start that goes no further"). From the folder's lock to
+ * (docs/helper/a-start-that-goes-no-further.md). From the folder's lock to
  * the crew job the start is one stretch on the main thread, so a system call
  * that never answers there stops every timer and guard that could say so:
  * the step has to be on disk before it begins.

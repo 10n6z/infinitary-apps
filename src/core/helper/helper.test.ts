@@ -960,14 +960,14 @@ describe("running work for a home", () => {
   });
 
   // A run Task Scheduler started again held its folder for two minutes with
-  // nothing in its log to say where its start had stopped (docs/helper.md,
-  // "A start that goes no further").
+  // nothing in its log to say where its start had stopped
+  // (docs/helper/a-start-that-goes-no-further.md).
   it("has each step of its start in its log before that step runs, up to dialing its home", async () => {
     const at = await joined();
     const steps = () =>
       [
         ...readFileSync(join(at.dataDir, "work.log"), "utf8").matchAll(
-          / \[start\] (.+) \(\d+ ms\)$/gm,
+          / \[start\] (\S+) \(\d+ ms\)$/gm,
         ),
       ].map(([, step]) => step);
     let atReporting: (string | undefined)[] = [];
@@ -982,9 +982,9 @@ describe("running work for a home", () => {
     });
     if (!started.ok) throw new Error(started.reason);
     runs.push(started.run);
-    expect(atReporting.at(-1)).toBe("usage reporting");
-    await expect.poll(() => steps().at(-1)).toBe("dialing the home");
-    expect(steps()).toContain("crew job");
+    expect(atReporting.at(-1)).toBe("usage-reporting");
+    await expect.poll(() => steps().at(-1)).toBe("dialing-home");
+    expect(steps()).toContain("crew-job");
   });
 
   it("closes the work socket under managed policy and finishes an admitted local update", async () => {

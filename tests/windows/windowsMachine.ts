@@ -197,6 +197,20 @@ export function keepStacks(
   );
 }
 
+/** Each running `Infinitary.exe work run` with its threads, its stacks kept in `dir`, or why they could not be. */
+export function keepWorkRunStacks(dir: string) {
+  return workRunProcesses().map((run) => {
+    try {
+      return {
+        ...run,
+        stacks: keepStacks(run.pid, join(dir, `on-failure-work-run-${run.pid}.dmp`)),
+      };
+    } catch (error) {
+      return { ...run, stacks: String(error) };
+    }
+  });
+}
+
 /**
  * Presses a button of a system dialog the process shows, by its words,
  * through Windows' accessibility tree, as a person's click would; false

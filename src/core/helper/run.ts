@@ -218,12 +218,12 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   }
   const log = options.log ?? workLog(dataDir);
   const step = startSteps(log);
-  step("run note");
+  step("run-note");
   // Under the lock, so the note has this one writer: whether the last run
   // here stopped in order, which the conversations tell the home with a turn
   // that run left running (docs/inbox.md, "A turn the app stops under twice").
   const runNote = beginRunNote(dataDir, { log });
-  step("silence guard");
+  step("silence-guard");
   const guard = options.silenceGuard
     ? startServerGuard({
         host: options.silenceGuard,
@@ -233,7 +233,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         log: guardLogOf(dataDir),
       })
     : undefined;
-  step("sign-ins left here");
+  step("left-sign-ins");
   // The sign-ins a first mate that moved away from here left, before any loads (docs/devices.md, "The computer it leaves").
   // One that throws is taken back from its journal at the next start; the
   // work run starts with its own sign-ins meanwhile.
@@ -243,7 +243,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     // i18n-exempt: a line of the work log, never shown
     log(`the sign-ins a first mate left here stay where they are: ${String(error)}`);
   }
-  step("copies left here");
+  step("left-copies");
   // With the folder held, an agent or copy a move left behind goes.
   if (options.background)
     void retireStrays(options.background.context).catch((error) =>
@@ -260,7 +260,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       log(`could not settle this PC's own copies: ${String(error)}`),
     );
   void settleCopies();
-  step("home's address");
+  step("home-address");
   let place = homePlace(joined.grant, options.interfaces);
   step("updates");
   const updates = startHelperUpdates({
@@ -300,7 +300,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     fixture: fileEventsFixture,
     fixturePrompt: fileEventsFixturePrompt,
   };
-  step("administrator policy");
+  step("administrator-policy");
   // This computer's administrator policy, read whole before the link to the
   // home starts (below), and said to the home as it reaches it and on each
   // change (docs/managed-policy.md, "On every computer").
@@ -326,7 +326,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   // Each task's key as its home opened it here, once the conversations
   // have loaded (below); none before, as a computer given no work has none.
   let taskKeyOf = (_task: string): string | null => null;
-  step("yes at this computer");
+  step("local-yes");
   // The yes at this computer: its home's orders wait for its person while its own policy asks.
   const {
     yes: localYes,
@@ -344,7 +344,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     version: options.appVersion,
     log,
   });
-  step("usage reporting");
+  step("usage-reporting");
   const orgTelemetry = options.orgTelemetry?.({
     dataDir,
     version: options.appVersion ?? "0.0.0",
@@ -358,14 +358,14 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     managedSettings,
   }).telemetry;
   if (orgTelemetry) options.processesGone?.((gone) => orgTelemetry.processGone(gone));
-  step("crew job");
+  step("crew-job");
   // Task programs under one memory ceiling: in groups on Linux (docs/helper.md), in
   // one crew job on Windows (docs/windows.md).
   const crewWatch = startCrewWatch({
     isolated: isolatedResources === true,
     crewFile: join(dataDir, "load", "crew-jobs.json"),
   });
-  step("tasks here");
+  step("tasks");
   // A task's program that opens the microphone or the camera is stopped here too (docs/macos-privacy.md).
   const privacyLog = privacyLogHere(privacyLogStandIn);
   // Read once a program is judged, long after `placedTasks` below is made.
@@ -1288,7 +1288,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   });
   // A move that handed the work over before a restart cut its last step short.
   homeMove.finishHandOvers();
-  step("waiting for the last update's check and the policy");
+  step("last-update-and-policy");
   void Promise.all([checkingRollback, policyOwner]).then(
     ([, owner]) => {
       if (stopped) return;
@@ -1318,7 +1318,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           listsChange(link.state().homeChanges, MANAGED_POLICY),
       });
       guard?.tells(tellsHome(link));
-      step("dialing the home");
+      step("dialing-home");
       link.start(remoteSignal);
     },
     (error: unknown) => {

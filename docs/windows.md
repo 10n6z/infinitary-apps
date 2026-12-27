@@ -289,8 +289,17 @@ An outside contributor's pull request that reaches Windows-relevant files builds
 
 ### A program that stopped answering
 
-A failed journey keeps, for each work run still going, what each of its threads waits on and a small dump of their stacks, `on-failure-work-run-<pid>.dmp` (`keepStacks`, `tests/windows/windowsMachine.ts`), beside the work folder's `work.log`, `guard.log` and run note.
-Open the dump with `cdb -z <dump>`, with Microsoft's symbol server and Electron's (`https://symbols.electronjs.org`) on the symbol path; `~*k` prints every thread's stack, and the first is the main one.
+A failed journey keeps,
+for each work run still going,
+what each of its threads waits on and a small dump of their stacks,
+`on-failure-work-run-<pid>.dmp` (`keepStacks`,
+`tests/windows/windowsMachine.ts`),
+beside the work folder's `work.log`,
+`guard.log` and run note.
+Open the dump with `cdb -z <dump>`,
+with Microsoft's symbol server and Electron's (`https://symbols.electronjs.org`) on the symbol path;
+`~*k` prints every thread's stack,
+and the first is the main one.
 
 ### Named journeys
 

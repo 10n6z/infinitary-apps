@@ -88,7 +88,7 @@ import {
   closeShownWindow,
   consoleText,
   holdLockAsStandIn,
-  keepStacks,
+  keepWorkRunStacks,
   messageWindows,
   openConsole,
   pressDialogButton,
@@ -239,7 +239,6 @@ test.afterEach(() => {
     }
   };
   screenshot(join(evidence, "on-failure.png"));
-  const workRuns = workRunProcesses();
   keep(
     "on-failure.json",
     JSON.stringify(
@@ -247,14 +246,7 @@ test.afterEach(() => {
         task: runTask(runLabelOf("release")),
         workTask: runTask(serviceLabel("release")),
         runs: runProcesses(),
-        workRuns,
-        workRunStacks: workRuns.map(({ pid }) => {
-          try {
-            return keepStacks(pid, join(evidence, `on-failure-work-run-${pid}.dmp`));
-          } catch (error) {
-            return String(error);
-          }
-        }),
+        workRuns: keepWorkRunStacks(evidence),
         apps: topAppProcesses(),
         dataFolder: listed(),
         [RUN_MARKER]: read(RUN_MARKER),
