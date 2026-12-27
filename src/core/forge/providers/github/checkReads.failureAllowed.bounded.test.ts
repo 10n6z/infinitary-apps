@@ -55,7 +55,9 @@ function allowed(c: Case): boolean {
 
 function overallOf(c: Case): "green" | "red" | "pending" {
   if (c.conclusion !== "success" && !allowed(c)) return "red";
-  return c.run === "in_progress" ? "pending" : "green";
+  // A run still going holds the version until a later run of its workflow
+  // passes (INF-16066).
+  return c.run === "in_progress" && c.later !== "success" ? "pending" : "green";
 }
 
 const workflowRun = (id: number, suite: number, number: number, state: Case["run"]) => ({
