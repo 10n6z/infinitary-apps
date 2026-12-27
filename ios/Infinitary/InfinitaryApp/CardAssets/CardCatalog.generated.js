@@ -31957,6 +31957,114 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Your first mate moved to ${model}`;
   }
+  function cardFirstmateRefusedMove(input) {
+    const model = input.model;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الانتقال إلى ${model} يضع نائب القبطان على نموذج آخر من الحساب نفسه، فيجيب عن رسائلك هناك.`;
+      case "cs":
+        return `„Přepnout na model ${model}“ převede vašeho prvního důstojníka na jiný model stejného účtu a on tam vaše zprávy zodpoví.`;
+      case "de":
+        return `Zu ${model} wechseln setzt deinen ersten Offizier auf ein anderes Modell desselben Kontos, und er beantwortet deine Nachrichten dort.`;
+      case "es":
+        return `Pasar a ${model} pone a tu primer oficial en otro modelo de la misma cuenta, y ahí responde a tus mensajes.`;
+      case "fr":
+        return `Passer à ${model} place votre second sur un autre modèle du même compte, et il y répond à vos messages.`;
+      case "ja":
+        return `${model} に移動すると、一等航海士は同じアカウントの別のモデルに切り替わり、そこでメッセージに答えます。`;
+      case "ko":
+        return `${model}(으)로 옮기기를 누르면 일등항해사가 같은 계정의 다른 모델로 바뀌고, 거기서 메시지에 답해요.`;
+      case "pl":
+        return `„Przenieś na model ${model}” przenosi twojego pierwszego oficera na inny model tego samego konta i tam odpowie on na twoje wiadomości.`;
+      case "pt-BR":
+        return `Mudar para ${model} coloca seu imediato em outro modelo da mesma conta, e ele responde às suas mensagens lá.`;
+      case "ru":
+        return `«Перейти на ${model}» переводит вашего старпома на другую модель того же аккаунта, и он ответит на ваши сообщения уже там.`;
+      case "vi":
+        return `Chọn Chuyển sang ${model} sẽ chuyển thuyền phó của bạn sang một mô hình khác của cùng tài khoản, và trả lời tin nhắn của bạn tại đó.`;
+      case "zh-Hans":
+        return `改用 ${model} 会让你的大副换到同一账户的另一个模型，并在那里回答你的消息。`;
+      case "zh-Hant":
+        return `改用 ${model} 會讓你的大副換到同一帳號的另一個模型，並在那裡回覆你的訊息。`;
+      case "en-XA":
+        return `[Ṁöṽé ţö ${model} þûţš ýöûŕ ƒîŕšţ ɱáţé öñ áñöţĥéŕ ɱöðéļ öƒ ţĥé šáɱé áççöûñţ, áñð îţ áñšŵéŕš ýöûŕ ɱéššáĝéš ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Move to ‬${model}‮ puts your first mate on another model of the same account, and it answers your messages there.‬`;
+    }
+    return `Move to ${model} puts your first mate on another model of the same account, and it answers your messages there.`;
+  }
+  function cardFirstmateRefusedNoOther() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يستطيع أي نموذج آخر من هذا الحساب تشغيل نائب القبطان الآن. اختر نموذجًا أو حسابًا آخر في الإعدادات، أو اضغط «إعادة المحاولة» حين يصبح هذا النموذج متاحًا.`;
+      case "cs":
+        return `Žádný jiný model tohoto účtu teď vašeho prvního důstojníka nemůže obsloužit. Vyberte v Nastavení jiný model nebo účet, nebo stiskněte „Zkusit znovu“, až bude tento model dostupný.`;
+      case "de":
+        return `Kein anderes Modell dieses Kontos kann deinen ersten Offizier gerade ausführen. Wähl in den Einstellungen ein anderes Modell oder Konto, oder drück „Erneut versuchen“, sobald dieses verfügbar ist.`;
+      case "es":
+        return `Ningún otro modelo de esta cuenta puede hacer funcionar a tu primer oficial ahora. Elige otro modelo o cuenta en Configuración, o presiona Reintentar cuando este esté disponible.`;
+      case "fr":
+        return `Aucun autre modèle de ce compte ne peut faire fonctionner votre second pour l’instant. Choisissez un autre modèle ou compte dans les Réglages, ou appuyez sur Réessayer quand celui-ci sera disponible.`;
+      case "ja":
+        return `このアカウントには、いま一等航海士として使えるほかのモデルがありません。設定で別のモデルかアカウントを選ぶか、このモデルが使えるようになってから「再試行」を押してください。`;
+      case "ko":
+        return `지금 이 계정에는 일등항해사로 쓸 수 있는 다른 모델이 없어요. 설정에서 다른 모델이나 계정을 고르거나, 이 모델을 쓸 수 있게 되면 다시 시도를 누르세요.`;
+      case "pl":
+        return `Żaden inny model tego konta nie może teraz obsługiwać twojego pierwszego oficera. Wybierz inny model lub konto w Ustawieniach albo naciśnij „Ponów”, gdy ten będzie dostępny.`;
+      case "pt-BR":
+        return `Nenhum outro modelo desta conta pode rodar seu imediato agora. Escolha outro modelo ou conta em Ajustes, ou toque em Tentar de novo quando este estiver disponível.`;
+      case "ru":
+        return `Сейчас ни одна другая модель этого аккаунта не может работать старпомом. Выберите другую модель или аккаунт в Настройках либо нажмите «Повторить», когда эта модель станет доступна.`;
+      case "vi":
+        return `Hiện không có mô hình nào khác của tài khoản này dùng được cho thuyền phó của bạn. Hãy chọn mô hình hoặc tài khoản khác trong Cài đặt, hoặc nhấn Thử lại khi mô hình này dùng được.`;
+      case "zh-Hans":
+        return `这个账户目前没有其他模型可以用作你的大副。请在“设置”中选择其他模型或账户，或等这个模型可用后点按“重试”。`;
+      case "zh-Hant":
+        return `這個帳號目前沒有其他模型可以用作你的大副。請在「設定」中選擇其他模型或帳號，或等這個模型可用後按「重試」。`;
+      case "en-XA":
+        return `[Ñö öţĥéŕ ɱöðéļ öƒ ţĥîš áççöûñţ çáñ ŕûñ ýöûŕ ƒîŕšţ ɱáţé ñöŵ. Çĥööšé áñöţĥéŕ ɱöðéļ öŕ áççöûñţ îñ Šéţţîñĝš, öŕ þŕéšš Ŕéţŕý öñçé ţĥîš öñé îš áṽáîļáƀļé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮No other model of this account can run your first mate now. Choose another model or account in Settings, or press Retry once this one is available.‬`;
+    }
+    return `No other model of this account can run your first mate now. Choose another model or account in Settings, or press Retry once this one is available.`;
+  }
+  function cardFirstmateRefusedStopped(input) {
+    const model = input.model;
+    const provider = input.provider;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يرفض ${provider} طلبات نائب القبطان على ${model} بالطريقة نفسها كل مرة، فتوقف عن المحاولة. رسائلك محفوظة.`;
+      case "cs":
+        return `${provider} pokaždé stejně odmítá požadavky vašeho prvního důstojníka na modelu ${model}, takže to přestal zkoušet. Vaše zprávy zůstávají uložené.`;
+      case "de":
+        return `${provider} lehnt deinen ersten Offizier auf ${model} jedes Mal auf dieselbe Weise ab, deshalb versucht er es nicht weiter. Deine Nachrichten bleiben gespeichert.`;
+      case "es":
+        return `${provider} rechaza a tu primer oficial en ${model} siempre de la misma forma, así que dejó de intentarlo. Tus mensajes se guardan.`;
+      case "fr":
+        return `${provider} refuse à chaque fois votre second sur ${model} de la même façon, il a donc cessé d’essayer. Vos messages sont conservés.`;
+      case "ja":
+        return `${provider} が ${model} での一等航海士のリクエストを毎回同じ理由で拒否したため、一等航海士は再試行を止めました。メッセージは保存されています。`;
+      case "ko":
+        return `${provider}에서 ${model} 모델을 쓰는 일등항해사의 요청을 매번 같은 이유로 거부해서 일등항해사가 재시도를 멈췄어요. 메시지는 저장돼 있어요.`;
+      case "pl":
+        return `${provider} za każdym razem tak samo odrzuca zapytania twojego pierwszego oficera na modelu ${model}, więc przestał on próbować. Twoje wiadomości są zachowane.`;
+      case "pt-BR":
+        return `${provider} recusou seu imediato em ${model} sempre do mesmo jeito, então ele parou de tentar. Suas mensagens ficam guardadas.`;
+      case "ru":
+        return `${provider} каждый раз одинаково отклоняет запросы вашего старпома на модели ${model}, поэтому он прекратил попытки. Ваши сообщения сохранены.`;
+      case "vi":
+        return `${provider} lần nào cũng từ chối thuyền phó của bạn trên ${model} với cùng một lý do, nên thuyền phó đã ngừng thử. Tin nhắn của bạn được giữ lại.`;
+      case "zh-Hans":
+        return `${provider} 每次都以同样的理由拒绝你的大副使用 ${model}，所以大副已停止重试。你的消息已保存。`;
+      case "zh-Hant":
+        return `${provider} 每次都以同樣的理由拒絕你的大副使用 ${model}，所以大副已停止重試。你的訊息已儲存。`;
+      case "en-XA":
+        return `[${provider} ŕéƒûšéð ýöûŕ ƒîŕšţ ɱáţé öñ ${model} ţĥé šáɱé ŵáý éáçĥ ţîɱé, šö ýöûŕ ƒîŕšţ ɱáţé šţöþþéð ţŕýîñĝ. Ýöûŕ ɱéššáĝéš áŕé ķéþţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${provider}‮ refused your first mate on ‬${model}‮ the same way each time, so your first mate stopped trying. Your messages are kept.‬`;
+    }
+    return `${provider} refused your first mate on ${model} the same way each time, so your first mate stopped trying. Your messages are kept.`;
+  }
   function cardGateStripHeading(input) {
     const label = input.label;
     switch (currentLanguage()) {
@@ -34267,6 +34375,150 @@ var PhoneCardCatalog = (function(exports) {
       default:
         return `${count} votes from the link`;
     }
+  }
+  function cardMemoryStopLimit(input) {
+    const computer = input.computer;
+    const time = input.time;
+    switch (currentLanguage()) {
+      case "ar":
+        return `في ${time}، أوقف Linux تطبيق Infinitary على ${computer} لأن الذاكرة المتاحة له نفدت.`;
+      case "cs":
+        return `${time}: Linux zastavil Infinitary na počítači ${computer}, protože došla paměť, kterou smí používat.`;
+      case "de":
+        return `${time}: Linux hat Infinitary auf ${computer} angehalten, weil der Speicher, den es nutzen darf, aufgebraucht war.`;
+      case "es":
+        return `${time}: Linux detuvo Infinitary en ${computer} porque se agotó la memoria que puede usar.`;
+      case "fr":
+        return `${time} : Linux a arrêté Infinitary sur ${computer} parce que la mémoire qu’il peut utiliser était épuisée.`;
+      case "ja":
+        return `${time}、使用できるメモリがなくなったため、Linux が ${computer} の Infinitary を停止しました。`;
+      case "ko":
+        return `${time}, 사용할 수 있는 메모리가 바닥나 Linux가 ${computer}에서 Infinitary를 중지했습니다.`;
+      case "pl":
+        return `${time}: Linux zatrzymał Infinitary na komputerze ${computer}, bo skończyła się pamięć, której może używać.`;
+      case "pt-BR":
+        return `${time}: o Linux parou o Infinitary em ${computer} porque a memória que ele pode usar acabou.`;
+      case "ru":
+        return `${time}: Linux остановил Infinitary на компьютере ${computer}, потому что закончилась память, которую ему можно использовать.`;
+      case "vi":
+        return `${time}: Linux đã dừng Infinitary trên ${computer} vì đã hết phần bộ nhớ mà ứng dụng được dùng.`;
+      case "zh-Hans":
+        return `${time}，Linux 停止了 ${computer} 上的 Infinitary，因为它可用的内存已用完。`;
+      case "zh-Hant":
+        return `${time}，Linux 停止了 ${computer} 上的 Infinitary，因為它可用的記憶體已用完。`;
+      case "en-XA":
+        return `[Öñ ${time}, Ļîñûẋ šţöþþéð Îñƒîñîţáŕý öñ ${computer} ƀéçáûšé ţĥé ɱéɱöŕý îţ ɱáý ûšé ŕáñ öûţ. ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮On ‬${time}‮, Linux stopped Infinitary on ‬${computer}‮ because the memory it may use ran out.‬`;
+    }
+    return `On ${time}, Linux stopped Infinitary on ${computer} because the memory it may use ran out.`;
+  }
+  function cardMemoryStopNext() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `اسأل نائب القبطان عمّا استهلك الذاكرة. إغلاق البرامج التي لا تحتاج إليها، أو تشغيل مهام أقل في الوقت نفسه، يترك قدرًا أكبر منها متاحًا.`;
+      case "cs":
+        return `Zeptejte se svého prvního důstojníka, co paměť spotřebovalo. Víc jí zůstane volné, když zavřete programy, které nepotřebujete, nebo spustíte méně úkolů najednou.`;
+      case "de":
+        return `Frag deinen ersten Offizier, was den Speicher belegt hat. Es bleibt mehr davon frei, wenn du nicht benötigte Programme schließt oder weniger Aufgaben gleichzeitig laufen lässt.`;
+      case "es":
+        return `Pregunta a tu primer oficial qué usó la memoria. Cerrar los programas que no necesites, o ejecutar menos tareas a la vez, deja más memoria libre.`;
+      case "fr":
+        return `Demandez à votre second ce qui a utilisé la mémoire. Fermer les programmes dont vous n’avez pas besoin, ou exécuter moins de tâches à la fois, en laisse davantage de libre.`;
+      case "ja":
+        return `何がメモリを使ったかは、一等航海士に聞いてください。不要なプログラムを閉じるか、同時に実行するタスクを減らすと、空きメモリが増えます。`;
+      case "ko":
+        return `무엇이 메모리를 사용했는지 일등항해사에게 물어보세요. 필요 없는 프로그램을 닫거나 한 번에 실행하는 작업을 줄이면 여유 메모리가 늘어납니다.`;
+      case "pl":
+        return `Zapytaj swojego pierwszego oficera, co zużyło pamięć. Więcej pamięci pozostanie wolne, jeśli zamkniesz niepotrzebne programy lub uruchomisz mniej zadań naraz.`;
+      case "pt-BR":
+        return `Pergunte ao seu imediato o que usou a memória. Fechar os programas de que você não precisa, ou executar menos tarefas ao mesmo tempo, deixa mais memória livre.`;
+      case "ru":
+        return `Спросите старпома, что заняло память. Свободной памяти станет больше, если закрыть ненужные программы или выполнять меньше задач одновременно.`;
+      case "vi":
+        return `Hãy hỏi thuyền phó xem thứ gì đã dùng bộ nhớ. Đóng những chương trình bạn không cần, hoặc chạy ít tác vụ hơn cùng lúc, sẽ để trống nhiều bộ nhớ hơn.`;
+      case "zh-Hans":
+        return `问问你的大副是什么占用了内存。关闭不需要的程序，或减少同时运行的任务，可以留出更多内存。`;
+      case "zh-Hant":
+        return `問問你的大副是什麼占用了記憶體。關閉不需要的程式，或減少同時執行的任務，可以留出更多記憶體。`;
+      case "en-XA":
+        return `[Åšķ ýöûŕ ƒîŕšţ ɱáţé ŵĥáţ ûšéð ţĥé ɱéɱöŕý. Çļöšîñĝ þŕöĝŕáɱš ýöû ðö ñöţ ñééð, öŕ ŕûññîñĝ ƒéŵéŕ ţášķš áţ öñçé, ļéáṽéš ɱöŕé öƒ îţ ƒŕéé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Ask your first mate what used the memory. Closing programs you do not need, or running fewer tasks at once, leaves more of it free.‬`;
+    }
+    return `Ask your first mate what used the memory. Closing programs you do not need, or running fewer tasks at once, leaves more of it free.`;
+  }
+  function cardMemoryStopPressure(input) {
+    const computer = input.computer;
+    const time = input.time;
+    switch (currentLanguage()) {
+      case "ar":
+        return `في ${time}، أوقف systemd-oomd، وهو جزء Linux الذي يوقف البرامج عندما تقل الذاكرة، تطبيق Infinitary على ${computer}.`;
+      case "cs":
+        return `${time}: systemd-oomd, část Linuxu, která zastavuje programy, když dochází paměť, zastavila Infinitary na počítači ${computer}.`;
+      case "de":
+        return `${time}: systemd-oomd, der Teil von Linux, der bei knappem Speicher Programme anhält, hat Infinitary auf ${computer} angehalten.`;
+      case "es":
+        return `${time}: systemd-oomd, la parte de Linux que detiene programas cuando queda poca memoria, detuvo Infinitary en ${computer}.`;
+      case "fr":
+        return `${time} : systemd-oomd, la partie de Linux qui arrête des programmes quand la mémoire manque, a arrêté Infinitary sur ${computer}.`;
+      case "ja":
+        return `${time}、メモリが不足するとプログラムを停止する Linux の機能 systemd-oomd が、${computer} の Infinitary を停止しました。`;
+      case "ko":
+        return `${time}, 메모리가 부족하면 프로그램을 중지하는 Linux의 기능인 systemd-oomd가 ${computer}에서 Infinitary를 중지했습니다.`;
+      case "pl":
+        return `${time}: systemd-oomd, część Linuksa, która zatrzymuje programy, gdy brakuje pamięci, zatrzymała Infinitary na komputerze ${computer}.`;
+      case "pt-BR":
+        return `${time}: o systemd-oomd, a parte do Linux que para programas quando a memória fica escassa, parou o Infinitary em ${computer}.`;
+      case "ru":
+        return `${time}: systemd-oomd, часть Linux, которая останавливает программы при нехватке памяти, остановила Infinitary на компьютере ${computer}.`;
+      case "vi":
+        return `${time}: systemd-oomd, phần của Linux chuyên dừng các chương trình khi sắp hết bộ nhớ, đã dừng Infinitary trên ${computer}.`;
+      case "zh-Hans":
+        return `${time}，systemd-oomd（Linux 中在内存不足时停止程序的部分）停止了 ${computer} 上的 Infinitary。`;
+      case "zh-Hant":
+        return `${time}，systemd-oomd（Linux 中在記憶體不足時停止程式的部分）停止了 ${computer} 上的 Infinitary。`;
+      case "en-XA":
+        return `[Öñ ${time}, šýšţéɱð-ööɱð, ţĥé þáŕţ öƒ Ļîñûẋ ţĥáţ šţöþš þŕöĝŕáɱš ŵĥéñ ɱéɱöŕý ŕûñš šĥöŕţ, šţöþþéð Îñƒîñîţáŕý öñ ${computer}. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮On ‬${time}‮, systemd-oomd, the part of Linux that stops programs when memory runs short, stopped Infinitary on ‬${computer}‮.‬`;
+    }
+    return `On ${time}, systemd-oomd, the part of Linux that stops programs when memory runs short, stopped Infinitary on ${computer}.`;
+  }
+  function cardMemoryStopTitle() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُوقف Infinitary لأن الذاكرة أوشكت على النفاد`;
+      case "cs":
+        return `Infinitary bylo zastaveno, protože docházela paměť`;
+      case "de":
+        return `Infinitary wurde angehalten, weil der Speicher knapp wurde`;
+      case "es":
+        return `Infinitary se detuvo porque quedaba poca memoria`;
+      case "fr":
+        return `Infinitary a été arrêté parce que la mémoire manquait`;
+      case "ja":
+        return `メモリが不足したため Infinitary が停止されました`;
+      case "ko":
+        return `메모리가 부족해 Infinitary가 중지되었습니다`;
+      case "pl":
+        return `Infinitary zostało zatrzymane, bo zaczęło brakować pamięci`;
+      case "pt-BR":
+        return `O Infinitary foi parado porque a memória ficou escassa`;
+      case "ru":
+        return `Infinitary был остановлен из-за нехватки памяти`;
+      case "vi":
+        return `Infinitary đã bị dừng vì sắp hết bộ nhớ`;
+      case "zh-Hans":
+        return `Infinitary 因内存不足被停止`;
+      case "zh-Hant":
+        return `Infinitary 因記憶體不足而遭停止`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý ŵáš šţöþþéð ƀéçáûšé ɱéɱöŕý ŕáñ šĥöŕţ ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary was stopped because memory ran short‬`;
+    }
+    return `Infinitary was stopped because memory ran short`;
   }
   function cardMergeDiscard() {
     switch (currentLanguage()) {
@@ -190444,6 +190696,43 @@ var PhoneCardCatalog = (function(exports) {
         return `Give secrets to ${count} programs?`;
     }
   }
+  function secretsSealAccess(input) {
+    const computer = input.computer;
+    const user = input.user;
+    switch (currentLanguage()) {
+      case "ar":
+        return `للفتح التلقائي، أضف ${user} إلى مجموعة tss على ${computer}. يمنح ذلك الحساب وصولًا كاملًا إلى شريحة TPM. ويمكن لأعضاء tss الآخرين فتح الأسرار إذا حصلوا على الملفات المختومة.`;
+      case "cs":
+        return `Pro automatické odemykání přidejte účet ${user} do skupiny tss na počítači ${computer}. Účet tak získá přístup k celému TPM. Pokud se k zapečetěným souborům dostanou další členové tss, mohou tajné údaje otevřít i oni.`;
+      case "de":
+        return `Füge für die automatische Entsperrung auf ${computer} das Konto ${user} der Gruppe tss hinzu. Damit erhält das Konto Zugriff auf das gesamte TPM. Andere Mitglieder von tss könnten die Geheimnisse öffnen, wenn sie an die versiegelten Dateien gelangen.`;
+      case "es":
+        return `Para el desbloqueo automático, añade la cuenta ${user} al grupo tss en ${computer}. Así tendrá acceso a todo el TPM. Otros miembros de tss podrían abrir Secretos si consiguen los archivos sellados.`;
+      case "fr":
+        return `Pour le déverrouillage automatique, ajoutez le compte ${user} au groupe tss sur ${computer}. Le compte aura alors accès à l’ensemble du TPM. Les autres membres de tss pourraient ouvrir les secrets s’ils obtenaient les fichiers scellés.`;
+      case "ja":
+        return `自動でロックを解除するには、${computer} で ${user} を tss グループに追加します。このアカウントは TPM 全体にアクセスできるようになります。tss の他のメンバーも、封印されたファイルを入手すればシークレットを開ける可能性があります。`;
+      case "ko":
+        return `자동으로 잠금을 해제하려면 ${computer}에서 ${user} 계정을 tss 그룹에 추가하세요. 이 계정은 TPM 전체에 접근할 수 있게 돼요. 다른 tss 구성원도 봉인된 파일을 얻으면 비밀 정보를 열 수 있어요.`;
+      case "pl":
+        return `Aby włączyć automatyczne odblokowywanie, dodaj konto ${user} do grupy tss na komputerze ${computer}. Konto uzyska dostęp do całego modułu TPM. Inni członkowie tss też mogą otworzyć sekrety, jeśli zdobędą zapieczętowane pliki.`;
+      case "pt-BR":
+        return `Para desbloquear automaticamente, adicione a conta ${user} ao grupo tss em ${computer}. Isso dá à conta acesso a todo o TPM. Outros membros do grupo tss poderão abrir os segredos se obtiverem os arquivos selados.`;
+      case "ru":
+        return `Для автоматической разблокировки добавьте учётную запись ${user} в группу tss на компьютере ${computer}. Это даст ей доступ ко всему модулю TPM. Другие участники tss тоже смогут открыть секреты, если получат запечатанные файлы.`;
+      case "vi":
+        return `Để tự động mở khóa, hãy thêm tài khoản ${user} vào nhóm tss trên ${computer}. Tài khoản này sẽ có quyền truy cập toàn bộ TPM. Các thành viên khác của tss cũng có thể mở Bí mật nếu có được các tệp đã niêm phong.`;
+      case "zh-Hans":
+        return `要自动解锁，请在 ${computer} 上将 ${user} 加入 tss 组。该账户将能访问整个 TPM。tss 组的其他成员如果拿到封存的文件，也可能打开机密。`;
+      case "zh-Hant":
+        return `若要自動解鎖，請在 ${computer} 上將 ${user} 加入 tss 群組。這個帳號將能存取整個 TPM。tss 群組的其他成員若取得封存的檔案，也可能開啟機密。`;
+      case "en-XA":
+        return `[Ƒöŕ áûţöɱáţîç ûñļöçķ, áðð ${user} ţö ţĥé ţšš ĝŕöûþ öñ ${computer}. Ţĥîš ĝîṽéš ţĥé áççöûñţ áççéšš ţö ţĥé éñţîŕé ŢÞṀ. Öţĥéŕ ţšš ɱéɱƀéŕš çöûļð öþéñ Šéçŕéţš îƒ ţĥéý ĝéţ ţĥé šéáļéð ƒîļéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮For automatic unlock, add ‬${user}‮ to the tss group on ‬${computer}‮. This gives the account access to the entire TPM. Other tss members could open Secrets if they get the sealed files.‬`;
+    }
+    return `For automatic unlock, add ${user} to the tss group on ${computer}. This gives the account access to the entire TPM. Other tss members could open Secrets if they get the sealed files.`;
+  }
   function secretsSealAction() {
     switch (currentLanguage()) {
       case "ar":
@@ -190513,6 +190802,42 @@ var PhoneCardCatalog = (function(exports) {
         return `‮The keyring is locked. Unlock it so Infinitary can update the recovery copy, then try again.‬`;
     }
     return `The keyring is locked. Unlock it so Infinitary can update the recovery copy, then try again.`;
+  }
+  function secretsSealGranted(input) {
+    const computer = input.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أصبح للحساب إذن باستخدام شريحة TPM. أعد تشغيل ${computer} وافتح سلسلة المفاتيح مرة واحدة ليتم الفتح تلقائيًا عند إعادة التشغيل لاحقًا.`;
+      case "cs":
+        return `Účet teď má oprávnění používat TPM. Restartujte počítač ${computer} a jednou odemkněte klíčenku. Při dalších restartech se tajné údaje odemknou automaticky.`;
+      case "de":
+        return `Das Konto darf jetzt das TPM verwenden. Starte ${computer} neu und entsperre den Schlüsselbund einmal, damit die Geheimnisse bei weiteren Neustarts automatisch entsperrt werden.`;
+      case "es":
+        return `La cuenta ya tiene permiso para usar el TPM. Reinicia ${computer} y desbloquea el llavero una vez para que Secretos se desbloquee automáticamente en los siguientes reinicios.`;
+      case "fr":
+        return `Le compte a maintenant l’autorisation d’utiliser le TPM. Redémarrez ${computer} et déverrouillez le trousseau une fois pour que les secrets se déverrouillent automatiquement aux prochains redémarrages.`;
+      case "ja":
+        return `このアカウントに TPM の使用権限が付与されました。${computer} を再起動し、キーリングのロックを一度解除してください。次回の再起動からはシークレットのロックが自動で解除されます。`;
+      case "ko":
+        return `이제 계정에 TPM 사용 권한이 있어요. ${computer}을(를) 다시 시작하고 키링 잠금을 한 번 해제하세요. 그다음부터는 다시 시작할 때 비밀 정보의 잠금이 자동으로 해제돼요.`;
+      case "pl":
+        return `Konto ma już uprawnienia do korzystania z modułu TPM. Uruchom komputer ${computer} ponownie i raz odblokuj bazę kluczy, aby przy kolejnych uruchomieniach sekrety odblokowywały się automatycznie.`;
+      case "pt-BR":
+        return `A conta já tem permissão para usar o TPM. Reinicie ${computer} e desbloqueie o chaveiro uma vez para que os segredos sejam desbloqueados automaticamente nas próximas reinicializações.`;
+      case "ru":
+        return `Теперь у учётной записи есть разрешение на использование модуля TPM. Перезагрузите компьютер ${computer} и один раз разблокируйте связку ключей, чтобы при следующих перезагрузках секреты открывались автоматически.`;
+      case "vi":
+        return `Tài khoản hiện có quyền sử dụng TPM. Hãy khởi động lại ${computer} và mở khóa chuỗi khóa một lần để Bí mật tự động mở khóa trong những lần khởi động lại sau.`;
+      case "zh-Hans":
+        return `此账户现已获得使用 TPM 的权限。请重启 ${computer}，再解锁一次密钥环。此后每次重启，机密都会自动解锁。`;
+      case "zh-Hant":
+        return `此帳號現已取得使用 TPM 的權限。請重新啟動 ${computer}，再解鎖一次金鑰圈。之後每次重新啟動，機密都會自動解鎖。`;
+      case "en-XA":
+        return `[Ţĥé áççöûñţ ñöŵ ĥáš þéŕɱîššîöñ ţö ûšé ţĥé ŢÞṀ. Ŕéšţáŕţ ${computer} áñð ûñļöçķ ţĥé ķéýŕîñĝ öñçé ƒöŕ áûţöɱáţîç ûñļöçķ öñ ļáţéŕ ŕéšţáŕţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The account now has permission to use the TPM. Restart ‬${computer}‮ and unlock the keyring once for automatic unlock on later restarts.‬`;
+    }
+    return `The account now has permission to use the TPM. Restart ${computer} and unlock the keyring once for automatic unlock on later restarts.`;
   }
   function secretsSealGroup() {
     switch (currentLanguage()) {
@@ -190619,6 +190944,43 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `The TPM couldn’t open Secrets. Without a usable keyring copy, use a backup or start over in Settings, Secrets.`;
   }
+  function secretsSealPackages(input) {
+    const computer = input.computer;
+    const packages = input.packages;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لكي تتمكن شريحة TPM من فتح الأسرار، ثبّت الحزم التالية على ${computer}: ${packages}. ثم أعد تشغيل الكمبيوتر.`;
+      case "cs":
+        return `Aby TPM mohl otevřít tajné údaje, nainstalujte na počítači ${computer} tyto balíčky: ${packages}. Poté počítač restartujte.`;
+      case "de":
+        return `Damit das TPM die Geheimnisse öffnen kann, installiere auf ${computer} diese Pakete: ${packages}. Starte den Computer anschließend neu.`;
+      case "es":
+        return `Para que el TPM pueda abrir Secretos, instala estos paquetes en ${computer}: ${packages}. Después, reinicia el equipo.`;
+      case "fr":
+        return `Pour que le TPM puisse ouvrir les secrets, installez ces paquets sur ${computer} : ${packages}. Redémarrez ensuite l’ordinateur.`;
+      case "ja":
+        return `TPM でシークレットを開けるようにするには、${computer} に次のパッケージをインストールしてください：${packages}。その後、コンピュータを再起動してください。`;
+      case "ko":
+        return `TPM으로 비밀 정보를 열려면 ${computer}에 다음 패키지를 설치하세요: ${packages}. 그런 다음 컴퓨터를 다시 시작하세요.`;
+      case "pl":
+        return `Aby moduł TPM mógł otwierać sekrety, zainstaluj na komputerze ${computer} pakiety: ${packages}. Następnie uruchom komputer ponownie.`;
+      case "pt-BR":
+        return `Para que o TPM possa abrir os segredos, instale estes pacotes em ${computer}: ${packages}. Depois, reinicie o computador.`;
+      case "ru":
+        return `Чтобы модуль TPM мог открыть секреты, установите на компьютере ${computer} пакеты: ${packages}. Затем перезагрузите компьютер.`;
+      case "vi":
+        return `Để TPM có thể mở Bí mật, hãy cài các gói sau trên ${computer}: ${packages}. Sau đó khởi động lại máy tính.`;
+      case "zh-Hans":
+        return `要让 TPM 打开机密，请在 ${computer} 上安装以下软件包：${packages}。然后重启电脑。`;
+      case "zh-Hant":
+        return `若要讓 TPM 開啟機密，請在 ${computer} 上安裝以下套件：${packages}。然後重新啟動電腦。`;
+      case "en-XA":
+        return `[Ţö ļéţ ţĥé ŢÞṀ öþéñ Šéçŕéţš, îñšţáļļ ţĥéšé þáçķáĝéš öñ ${computer}: ${packages}. Ţĥéñ ŕéšţáŕţ ţĥé çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮To let the TPM open Secrets, install these packages on ‬${computer}‮: ‬${packages}‮. Then restart the computer.‬`;
+    }
+    return `To let the TPM open Secrets, install these packages on ${computer}: ${packages}. Then restart the computer.`;
+  }
   function secretsSealRecover() {
     switch (currentLanguage()) {
       case "ar":
@@ -190653,6 +191015,42 @@ var PhoneCardCatalog = (function(exports) {
         return `‮The TPM couldn’t open Secrets. Infinitary locks the keyring to check your password. A wrong password leaves it locked. Recovery keeps your values but resets saved permissions, Always allowed and approving devices.‬`;
     }
     return `The TPM couldn’t open Secrets. Infinitary locks the keyring to check your password. A wrong password leaves it locked. Recovery keeps your values but resets saved permissions, Always allowed and approving devices.`;
+  }
+  function secretsSealRestart(input) {
+    const computer = input.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `بعد نجاح الأمر، أعد تشغيل ${computer} وافتح سلسلة المفاتيح مرة واحدة. بعدها يمكن لشريحة TPM فتح الأسرار عند كل إعادة تشغيل.`;
+      case "cs":
+        return `Po úspěšném provedení příkazu restartujte počítač ${computer} a jednou odemkněte klíčenku. Při dalších restartech už může tajné údaje otevřít TPM.`;
+      case "de":
+        return `Wenn der Befehl erfolgreich war, starte ${computer} neu und entsperre den Schlüsselbund einmal. Bei weiteren Neustarts kann das TPM die Geheimnisse öffnen.`;
+      case "es":
+        return `Si el comando se ejecuta correctamente, reinicia ${computer} y desbloquea el llavero una vez. En los siguientes reinicios, el TPM podrá abrir Secretos.`;
+      case "fr":
+        return `Si la commande réussit, redémarrez ${computer} et déverrouillez le trousseau une fois. Le TPM pourra alors ouvrir les secrets lors des prochains redémarrages.`;
+      case "ja":
+        return `コマンドが成功したら、${computer} を再起動し、キーリングのロックを一度解除してください。次回の再起動からは TPM でシークレットを開けます。`;
+      case "ko":
+        return `명령이 성공하면 ${computer}을(를) 다시 시작하고 키링 잠금을 한 번 해제하세요. 그다음부터는 다시 시작할 때 TPM이 비밀 정보를 열 수 있어요.`;
+      case "pl":
+        return `Jeśli polecenie się powiedzie, uruchom komputer ${computer} ponownie i raz odblokuj bazę kluczy. Przy kolejnych uruchomieniach sekrety będzie mógł otwierać moduł TPM.`;
+      case "pt-BR":
+        return `Se o comando for concluído com sucesso, reinicie ${computer} e desbloqueie o chaveiro uma vez. Nas próximas reinicializações, o TPM poderá abrir os segredos.`;
+      case "ru":
+        return `Если команда выполнена успешно, перезагрузите компьютер ${computer} и один раз разблокируйте связку ключей. При следующих перезагрузках секреты сможет открывать модуль TPM.`;
+      case "vi":
+        return `Sau khi lệnh thành công, hãy khởi động lại ${computer} và mở khóa chuỗi khóa một lần. Từ lần khởi động lại tiếp theo, TPM có thể mở Bí mật.`;
+      case "zh-Hans":
+        return `命令执行成功后，请重启 ${computer}，再解锁一次密钥环。此后每次重启，TPM 都能自动打开机密。`;
+      case "zh-Hant":
+        return `指令執行成功後，請重新啟動 ${computer}，再解鎖一次金鑰圈。之後每次重新啟動，TPM 都能自動開啟機密。`;
+      case "en-XA":
+        return `[Åƒţéŕ ţĥé çöɱɱáñð šûççééðš, ŕéšţáŕţ ${computer} áñð ûñļöçķ ţĥé ķéýŕîñĝ öñçé. Ţĥé ŢÞṀ çáñ ţĥéñ öþéñ Šéçŕéţš öñ ļáţéŕ ŕéšţáŕţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮After the command succeeds, restart ‬${computer}‮ and unlock the keyring once. The TPM can then open Secrets on later restarts.‬`;
+    }
+    return `After the command succeeds, restart ${computer} and unlock the keyring once. The TPM can then open Secrets on later restarts.`;
   }
   function secretsSealRestored() {
     switch (currentLanguage()) {
@@ -354457,6 +354855,9 @@ var PhoneCardCatalog = (function(exports) {
     cardFirstmateCrewOnlyChoose,
     cardFirstmateCrewOnlyOpen,
     cardFirstmateCrewOnlyTitle,
+    cardFirstmateRefusedMove,
+    cardFirstmateRefusedNoOther,
+    cardFirstmateRefusedStopped,
     cardGateStripHeading,
     cardGateStripNote,
     cardGotIt,
@@ -354506,6 +354907,10 @@ var PhoneCardCatalog = (function(exports) {
     cardLinkRefusedDismiss,
     cardLinkVoteCount,
     cardLinkVotesFromLink,
+    cardMemoryStopLimit,
+    cardMemoryStopNext,
+    cardMemoryStopPressure,
+    cardMemoryStopTitle,
     cardMergeDiscard,
     cardMergeDiscardConfirm,
     cardModelAndEffort,
@@ -358551,12 +358956,16 @@ var PhoneCardCatalog = (function(exports) {
     secretsRowsOnce,
     secretsRowsTicked,
     secretsRowsTitle,
+    secretsSealAccess,
     secretsSealAction,
     secretsSealCopyLocked,
+    secretsSealGranted,
     secretsSealGroup,
     secretsSealLibraries,
     secretsSealNoCopy,
+    secretsSealPackages,
     secretsSealRecover,
+    secretsSealRestart,
     secretsSealRestored,
     secretsSealStarted,
     secretsSealStorage,
@@ -363652,6 +364061,9 @@ var PhoneCardCatalog = (function(exports) {
     "cardFirstmateCrewOnlyChoose": [],
     "cardFirstmateCrewOnlyOpen": [],
     "cardFirstmateCrewOnlyTitle": ["model"],
+    "cardFirstmateRefusedMove": ["model"],
+    "cardFirstmateRefusedNoOther": [],
+    "cardFirstmateRefusedStopped": ["model", "provider"],
     "cardGateStripHeading": ["label"],
     "cardGateStripNote": [],
     "cardGotIt": [],
@@ -363701,6 +364113,10 @@ var PhoneCardCatalog = (function(exports) {
     "cardLinkRefusedDismiss": [],
     "cardLinkVoteCount": ["count"],
     "cardLinkVotesFromLink": ["count"],
+    "cardMemoryStopLimit": ["computer", "time"],
+    "cardMemoryStopNext": [],
+    "cardMemoryStopPressure": ["computer", "time"],
+    "cardMemoryStopTitle": [],
     "cardMergeDiscard": [],
     "cardMergeDiscardConfirm": [],
     "cardModelAndEffort": ["level", "model"],
@@ -367746,12 +368162,16 @@ var PhoneCardCatalog = (function(exports) {
     "secretsRowsOnce": [],
     "secretsRowsTicked": [],
     "secretsRowsTitle": ["count"],
+    "secretsSealAccess": ["computer", "user"],
     "secretsSealAction": [],
     "secretsSealCopyLocked": [],
+    "secretsSealGranted": ["computer"],
     "secretsSealGroup": [],
     "secretsSealLibraries": [],
     "secretsSealNoCopy": [],
+    "secretsSealPackages": ["computer", "packages"],
     "secretsSealRecover": [],
+    "secretsSealRestart": ["computer"],
     "secretsSealRestored": [],
     "secretsSealStarted": [],
     "secretsSealStorage": [],
@@ -372852,6 +373272,9 @@ var PhoneCardCatalog = (function(exports) {
     cardFirstmateCrewOnlyChoose,
     cardFirstmateCrewOnlyOpen,
     cardFirstmateCrewOnlyTitle,
+    cardFirstmateRefusedMove,
+    cardFirstmateRefusedNoOther,
+    cardFirstmateRefusedStopped,
     cardGateStripHeading,
     cardGateStripNote,
     cardGotIt,
@@ -372901,6 +373324,10 @@ var PhoneCardCatalog = (function(exports) {
     cardLinkRefusedDismiss,
     cardLinkVoteCount,
     cardLinkVotesFromLink,
+    cardMemoryStopLimit,
+    cardMemoryStopNext,
+    cardMemoryStopPressure,
+    cardMemoryStopTitle,
     cardMergeDiscard,
     cardMergeDiscardConfirm,
     cardModelAndEffort,
@@ -376946,12 +377373,16 @@ var PhoneCardCatalog = (function(exports) {
     secretsRowsOnce,
     secretsRowsTicked,
     secretsRowsTitle,
+    secretsSealAccess,
     secretsSealAction,
     secretsSealCopyLocked,
+    secretsSealGranted,
     secretsSealGroup,
     secretsSealLibraries,
     secretsSealNoCopy,
+    secretsSealPackages,
     secretsSealRecover,
+    secretsSealRestart,
     secretsSealRestored,
     secretsSealStarted,
     secretsSealStorage,
