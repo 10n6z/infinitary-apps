@@ -67,7 +67,7 @@ describe("Share on a row in Settings", () => {
     expect(await press({ ...item, ask: "take-back" })).toEqual({
       started: true,
       taskId: "task-1",
-      title: "Take Tokyo back",
+      title: "Take back Tokyo",
       already: false,
     });
     const brief = JSON.stringify(commission.mock.calls[0]?.[0]);

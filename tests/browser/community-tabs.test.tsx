@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { useShellStore } from "../../src/renderer/src/app/store";
 import { fakeBridge } from "./bridge";
-import { button, shown } from "./devicesTab";
+import { afterNextFrame, button, shown } from "./devicesTab";
 import { freshHome } from "./freshHome";
 import { openSize, openWindow } from "./window";
 
@@ -206,7 +206,7 @@ test("Community's tabs: find, what was added, what the person made, and the proj
     mine = mine.map((one) =>
       one.id === request.id ? { ...one, open: request.ask ?? "share" } : one,
     );
-    return { started: true, taskId: "t-share", title: "Take Tokyo back", already: false };
+    return { started: true, taskId: "t-share", title: "Take back Tokyo", already: false };
   });
   const tokyo = () => shown('[data-setting="community-mine-panel-tokyo-clock"]');
   button(await tokyo(), "Take Tokyo back").focus();
@@ -224,6 +224,7 @@ test("Community's tabs: find, what was added, what the person made, and the proj
     one.id === "tokyo-clock" ? { ...one, stands: "taken-back" } : one,
   );
   useShellStore.setState({ crewActivity: { "t-share": "running" } });
+  await afterNextFrame();
   useShellStore.setState({ crewActivity: {} });
   await expect
     .poll(async () => (await tokyo()).textContent)
