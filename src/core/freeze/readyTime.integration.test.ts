@@ -104,41 +104,55 @@ describe.runIf(process.platform === "linux")("a main thread kept from its proces
 });
 
 /**
- * Runs `work` in a process of its own that can start recorders (`record`) and
- * hold still until the newest one's ready thread is inside koffi, and `ms`
- * more (`intoKoffi`). A busy runner can keep the process from seeing the
- * thread inside at all, so the wait has an end; `inside` counts the times it did.
+ * Runs `work` in a process of its own where koffi takes a tenth of a second
+ * longer to load, all of it in the ready thread's own declaration made over and
+ * over: a load as published takes about 3 ms, and only an end inside one of
+ * koffi's own calls shows the fault, a small part of that. `recording(ms)`
+ * starts a recorder and gives it back `ms` after the thread began to load
+ * koffi, or after the start with `early`.
  */
 function endingRecorders(work: string) {
+  const dir = scratchDir("infinitary-freeze-koffi-");
   return runAlone(
     "src/core/freeze/freezeRecorder.ts",
-    `const { Worker } = await import("node:worker_threads");
-const hold = setInterval(() => {}, 60_000);
+    `const { existsSync, rmSync, writeFileSync } = await import("node:fs");
+const { Worker } = await import("node:worker_threads");
+const [slowKoffi, loading] = ${JSON.stringify([join(dir, "koffi.cjs"), join(dir, "loading")])};
 let watchdog;
-let koffiGate;
 const post = Worker.prototype.postMessage;
 Worker.prototype.postMessage = function (message, ...rest) {
   if (message?.record) {
     watchdog = this;
-    koffiGate = message.record.koffiGate;
+    writeFileSync(
+      slowKoffi,
+      \`const koffi = require(\${JSON.stringify(message.record.koffiPath)});
+const lib = koffi.load("/usr/lib/libSystem.B.dylib");
+require("node:fs").writeFileSync(\${JSON.stringify(loading)}, "");
+const until = performance.now() + 100;
+while (performance.now() < until)
+  lib.func("int proc_pidinfo(int pid, int flavor, uint64_t arg, void *buffer, int size)");
+module.exports = koffi;\`,
+    );
+    message.record.koffiPath = slowKoffi;
   }
   return post.call(this, message, ...rest);
 };
-const record = () => {
+const hold = setInterval(() => {}, 60_000);
+const rest = (ms) => new Promise((done) => setTimeout(done, ms));
+const recording = async (ms, early) => {
+  rmSync(loading, { force: true });
   const recorder = new thread.FreezeRecorder({
-    recordPath: ${JSON.stringify(join(scratchDir("infinitary-freeze-koffi-"), "freezes.jsonl"))},
+    recordPath: ${JSON.stringify(join(dir, "freezes.jsonl"))},
     onFreeze() {},
   });
   recorder.start();
+  while (!early && !existsSync(loading)) await rest(1);
+  await rest(ms);
   return recorder;
 };
-let inside = 0;
-const intoKoffi = (ms) => {
-  const lost = performance.now() + 500;
-  while (Atomics.load(koffiGate, 0) === 0 && performance.now() < lost);
-  if (Atomics.load(koffiGate, 0) !== 0) inside += 1;
-  const until = performance.now() + ms;
-  while (performance.now() < until);
+const atEveryMoment = async (end) => {
+  for (let ms = 0; ms < 30; ms += 10) await end(await recording(ms, true));
+  for (let ms = 0; ms < 120; ms += 10) await end(await recording(ms));
 };
 ${work}
 clearInterval(hold);`,
@@ -147,37 +161,17 @@ clearInterval(hold);`,
 
 // INF-20116: "On a Mac, stopping the freeze recorder at any moment, including while its ready
 // thread is still loading koffi, never ends the process; shown by a check that ends that thread
-// at varied moments". Off a Mac the thread uses no koffi. The load takes about 3 ms, 30 to 90 ms
-// after the recorder starts.
+// at varied moments". Off a Mac the thread uses no koffi.
 describe.runIf(process.platform === "darwin")("ending the ready thread at any moment", () => {
   it.each([
+    ["the recorder stops", "await atEveryMoment((recorder) => recorder.stop());"],
     [
-      "the recorder stops as its threads start",
-      `for (let ms = 0; ms < 96; ms += 4) {
-  const recorder = record();
-  await new Promise((done) => setTimeout(done, ms));
-  await recorder.stop();
-}`,
-    ],
-    [
-      "the recorder stops with the thread inside koffi",
-      `for (let ms = 0; ms < 4; ms += 0.25) {
-  const recorder = record();
-  intoKoffi(ms);
-  await recorder.stop();
-}
-if (!inside) throw new Error("no stop met the thread inside koffi");`,
-    ],
-    [
-      "the watchdog fails with the thread inside koffi",
-      `for (let ms = 0; ms < 4; ms += 0.25) {
-  record();
-  intoKoffi(ms);
+      "the watchdog fails",
+      `await atEveryMoment(async () => {
   const ended = new Promise((resolve) => watchdog.once("exit", resolve));
   watchdog.postMessage({ at: null });
   await ended;
-}
-if (!inside) throw new Error("no failure met the thread inside koffi");`,
+});`,
     ],
   ])("leaves the process running when %s", async (_when, work) => {
     const ran = endingRecorders(work);
@@ -189,12 +183,10 @@ if (!inside) throw new Error("no failure met the thread inside koffi");`,
   });
 
   it("lets a process that ends with its recorder running end as it asked", async () => {
-    const runs = [0, 1, 2, 3].map((ms) =>
-      endingRecorders(`record();\nintoKoffi(${ms});\nprocess.exit(inside ? 7 : 8);`),
+    const runs = [0, 20, 40, 60].map((ms) =>
+      endingRecorders(`await recording(${ms});\nprocess.exit(7);`),
     );
     await vi.waitFor(() => expect(runs.every((ran) => ran.ended)).toBe(true), 9_000);
-    const codes = runs.map((ran) => (ran.ended as { code: number | null }).code);
-    expect(codes.filter((code) => code !== 7 && code !== 8)).toEqual([]);
-    expect(codes).toContain(7);
+    for (const ran of runs) expect(ran.ended).toEqual({ code: 7, signal: null });
   });
 });
