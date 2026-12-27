@@ -555,13 +555,7 @@ async function buildServices(
     ...(starter ? { homeBuild: starterBuild(starter) } : {}),
   });
   startTimings.mark("devices");
-  const { pairedBrowsers, stopPairedBrowsers } = startPairedBrowsers({
-    userData: paths.userData,
-    packaged: host.app.packaged,
-    standIns,
-    policy,
-    emit,
-  });
+  const paired = startPairedBrowsers({ paths, app: host.app, standIns, policy, emit });
   const {
     work: workDevices,
     loadLine,
@@ -1669,7 +1663,7 @@ async function buildServices(
     stopLivenessSweep: () => {
       awake.stop();
       stopPolicyPush();
-      const browsersSaved = stopPairedBrowsers();
+      const browsersSaved = paired.stopPairedBrowsers();
       yesAtHome.stop();
       stopTailscalePolicy();
       if (!options.policy) policy.stop();
@@ -1747,7 +1741,7 @@ async function buildServices(
     ownAwakeLine: () => awake.line(null),
     settledBeforeAct,
     computers,
-    pairedBrowsers,
+    pairedBrowsers: paired.pairedBrowsers,
     // The committed source a computer matched to this run from source builds.
     homeSource: () => (starter ? homeSourceOf(starter) : null),
     tailscale,

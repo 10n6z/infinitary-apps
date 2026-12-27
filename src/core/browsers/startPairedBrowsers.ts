@@ -11,16 +11,16 @@ import { tailscaleAppCommand } from "./tailscaleApp";
  * view as any other, kept apart from the devices, whose list it never joins.
  */
 export function startPairedBrowsers(input: {
-  userData: string;
-  packaged: boolean;
+  paths: { userData: string };
+  app: { packaged: boolean };
   standIns: StandIns;
   policy: Pick<ManagedPolicyOwner, "current" | "subscribe">;
   emit: CoreEventSink;
 }) {
   const { standIns, policy, emit } = input;
   const pairedBrowsers = new HomeBrowserDoor({
-    dir: join(input.userData, "browsers"),
-    tailscaleCommand: tailscaleAppCommand(input.packaged, process.env),
+    dir: join(input.paths.userData, "browsers"),
+    tailscaleCommand: tailscaleAppCommand(input.app.packaged, process.env),
     ...(standIns.browserDoorPort !== undefined ? { port: standIns.browserDoorPort } : {}),
     allows: () => remoteAllowed(policy.current().effective, "computer-windows"),
     emit: (view) => emit("inf:browsers", view),

@@ -328,8 +328,7 @@ function beatOnWallClock(beat: () => void, ms: number): () => void {
  * `events` once, so every device sees the same push under the same number.
  */
 export function startConnection(options: ConnectionOptions): HomeConnection {
-  const { dispatch, events, devices, policy, localYes } = options;
-  const browsers = options.browsers;
+  const { dispatch, events, devices, browsers, policy, localYes } = options;
   // Listening on the device door still follows devices alone.
   const known = controlOff.withBrowsers(devices, browsers);
   // Which kinds of connection the organization's policy leaves open
