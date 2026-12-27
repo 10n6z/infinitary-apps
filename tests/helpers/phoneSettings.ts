@@ -503,6 +503,28 @@ function firstmateTook(core: Core, ruleId: string): Promise<void> {
 }
 
 /**
+ * The Morning summary's schedule, which the phones' journeys read as "Every
+ * day at 8:00 AM", and its time zone. The rule is on, the computer keeps the real
+ * clock, and every reader expects it to have no runs, so its next run must not
+ * fall while a test or a phone journey runs. Los Angeles, unless its 8:00 AM is
+ * under three hours away; then Manila, whose 8:00 AM is at least nine hours off
+ * whenever that is so, since the two are 15 or 16 hours apart.
+ */
+export function morningSpec(now: number) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((one) => one.type === type)?.value);
+  const minutes = part("hour") * 60 + part("minute");
+  const ahead = (8 * 60 - minutes + 24 * 60) % (24 * 60);
+  const timeZone = ahead < 3 * 60 ? "Asia/Manila" : "America/Los_Angeles";
+  return { kind: "daily", hour: 8, minute: 0, timeZone } as const;
+}
+
+/**
  * Once the computer runs: its automations, each saved through the action
  * Settings → Automation saves with. One runs each morning, one is paused,
  * one is a draft waiting for its review, and one was due once and has run:
@@ -515,7 +537,7 @@ async function seedPhoneAutomations(core: Core): Promise<Record<string, string>>
   const save = (rule: AutomationSave) => core.dispatch("inf:automation:save", [rule]);
   const morning = await save({
     name: "Morning summary",
-    spec: { kind: "daily", hour: 8, minute: 0, timeZone: "America/Los_Angeles" },
+    spec: morningSpec(Date.now()),
     prompt: "Summarize what changed in the project since yesterday. It is {{scheduled time}}.",
     projectId: website,
     enable: true,
