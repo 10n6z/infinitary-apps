@@ -295,9 +295,7 @@ once the guard has written one,
 its `guard.log` in `on-failure.json`.
 Last,
 for each work run still going,
-it keeps what each thread waits on in `on-failure-stacks.json`
-and a small dump of their stacks in `on-failure-work-run-<pid>.dmp`
-(`keepStacks`, `tests/windows/windowsMachine.ts`).
+it keeps what each thread waits on in `on-failure-stacks.json` and a small dump of their stacks in `on-failure-work-run-<pid>.dmp` (`keepStacks`, `tests/windows/windowsMachine.ts`).
 A dump that takes longer than a minute is given up,
 and `on-failure-stacks.json` says so.
 Open the dump with `cdb -z <dump>`,
