@@ -289,7 +289,8 @@ withdraws the `turn-resumed` row an update's pause left to carry it on,
 and wakes nobody,
 and the next timed wake meets any failure that still stands.
 A new conversation's reason (`conversation-restart`) rides the look's turn as it rides any other and leaves the task as it was,
-so the look stays quiet;
+so the look stays quiet,
+though a reviewer's then takes its builder's newest version, since the new conversation read none;
 when that look fails,
 the reason waits for the next turn,
 which still needs the brief it carries.

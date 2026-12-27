@@ -1315,6 +1315,40 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       words:
         'Nothing new has arrived; this message only keeps your conversation ready. You still wait for the first mate\'s hold: "after the batch", and the app wakes you in about 70 minutes, when the hold ends. End this turn now with no tool call.',
     },
+    // Issue #2533's approved plan: "The words name the builder and what it owes."
+    {
+      name: "a reviewer's look while its builder fixes findings",
+      wake: {
+        facts: {
+          kind: "quiet-look",
+          wait: { kind: "builder", builder: "INF-2696", owes: "findings" },
+        },
+      },
+      words:
+        "Nothing new has arrived; this message only keeps your conversation ready. You still wait for INF-2696 to answer the findings of your review, and the app wakes you when it hands its work back. End this turn now with no tool call.",
+    },
+    {
+      name: "a reviewer's look while its builder clears a block",
+      wake: {
+        facts: {
+          kind: "quiet-look",
+          wait: { kind: "builder", builder: "INF-2696", owes: "blocked" },
+        },
+      },
+      words:
+        "Nothing new has arrived; this message only keeps your conversation ready. You still wait for INF-2696 to clear what blocked your review, and the app wakes you when it hands its work back. End this turn now with no tool call.",
+    },
+    {
+      name: "a reviewer's look while its passed code waits for the live proof",
+      wake: {
+        facts: {
+          kind: "quiet-look",
+          wait: { kind: "builder", builder: "INF-2696", owes: "proof" },
+        },
+      },
+      words:
+        "Nothing new has arrived; this message only keeps your conversation ready. You still wait for INF-2696 to run its live proof, since its code passed your review, and the app wakes you when it hands its work back. End this turn now with no tool call.",
+    },
   ],
   "task-priority-changed": [
     {

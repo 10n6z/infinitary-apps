@@ -34,7 +34,12 @@ import { LOCAL_MACHINE_ID } from "../session/session";
 import { declaredChoice } from "../storage/cardRowEnding";
 import { storyLedgerOf } from "../storage/changeProjection";
 import type { InboxRow } from "../storage/inboxStore";
-import type { MergeRepairAssessment, MergeRepairStep, TaskRecord } from "../storage/taskRecords";
+import type {
+  MergeAuthorization,
+  MergeRepairAssessment,
+  MergeRepairStep,
+  TaskRecord,
+} from "../storage/taskRecords";
 import { alreadyAllowed } from "../tasks/alreadyAllowed";
 import { TaskService } from "../tasks/taskService";
 import {
@@ -69,6 +74,7 @@ import {
   parseRepairAssessment,
   standingAuthorization,
 } from "./mergeAuthorization";
+import type { QuietLookWait } from "./quietLook";
 import { fixFindings, fixOnce } from "./repeatedFixes";
 import type { ReportFacts, ReviewReturn, ReviewVerdictFacts, WakeFiled } from "./reportWakes";
 import { reviewAvoids } from "./reviewAvoids";
@@ -103,6 +109,11 @@ function sameBases(one: readonly string[], other: readonly string[]): boolean {
   return one.length === named.size && one.every((head) => named.has(head));
 }
 
+/** The captain approved the merge, and nothing has withdrawn that yes. */
+function mergeApproved(merge: MergeAuthorization | undefined): merge is MergeAuthorization {
+  return merge?.status === "standing" || merge?.status === "consumed";
+}
+
 /** The once name prefix of a builder's answer returned to its reviewer at an unchanged version. */
 const ANSWER_ONCE = "review-answer:";
 
@@ -126,6 +137,8 @@ export type ReviewsHost = {
   takeBack(taskId: string, ids: readonly number[]): void;
   /** A task's messages its conversation has not read (`CrewFacts.unheardRows`). */
   unheardRows(taskId: string): InboxRow[];
+  /** The task's turn was stopped before its model took it, and nothing carries it on by itself. */
+  stopped(taskId: string): boolean;
   startTask(spec: {
     taskId: string;
     title: string;
@@ -1059,7 +1072,6 @@ export class Reviews {
     if (verdict === "pass") {
       // INF-2672: whether the builder's live proof is accepted here decides
       // the next step the wake names - prove once, read it, or push.
-      const validation = this.options.tasks.get(builder.id)?.delivery?.liveValidation;
       this.options.tasks.delivery.recordChangeEvidence(builder.id, facts, {
         kind: "review",
         text: `review passed at ${shortSha}, ${riskText}`,
@@ -1068,14 +1080,7 @@ export class Reviews {
       });
       // Keep this independent reader for the proof read after the code pass.
       // The assignment records the pass so that turn reads only proof or the repair's difference.
-      if (
-        validation?.scenarioRevision &&
-        !acceptedValidation(
-          validation,
-          sha,
-          sameFilesOf(this.options.tasks.get(builder.id)?.delivery),
-        ).ready
-      ) {
+      if (this.proofOwed(this.options.tasks.get(builder.id), sha)) {
         this.options.tasks.delivery.recordChangeEvidence(task.id, { passedHead: sha });
         await this.deliverToBuilder(builder, {
           facts: {
@@ -1242,6 +1247,64 @@ export class Reviews {
     );
   }
 
+  /** The builder planned live scenarios, and no accepted proof covers this version yet. */
+  private proofOwed(builder: TaskRecord | undefined, head: string): boolean {
+    const validation = builder?.delivery?.liveValidation;
+    return (
+      Boolean(validation?.scenarioRevision) &&
+      !acceptedValidation(validation, head, sameFilesOf(builder?.delivery)).ready
+    );
+  }
+
+  /**
+   * What an idle reviewer waits for from its builder, whose return the app
+   * brings itself (docs/report-sort.md, "The quiet look"): an answer to its
+   * findings or its block, or the live proof a passed code still owes.
+   * Undefined before its first verdict, once the builder handed its work
+   * back, while a card of either task is up or the decision is the
+   * captain's (`captainDecides`), once they approved the merge, and while
+   * either task is stopped, in the backlog or closing.
+   */
+  builderWait(review: TaskRecord): Extract<QuietLookWait, { kind: "builder" }> | undefined {
+    const builder = this.host.reviewBuilderOf(review);
+    if (!builder || this.openReviewOf(builder.id)?.id !== review.id) return undefined;
+    if (this.halted(review) || this.halted(builder)) return undefined;
+    const kept = this.keptVerdict(review, builder);
+    if (!kept || this.handedBack(review, builder)) return undefined;
+    if (this.captainDecides(review, builder) || mergeApproved(builder.delivery?.mergeAuthorization))
+      return undefined;
+    if ([review, builder].some(({ id }) => this.host.cards.openCardsFor(id).length > 0))
+      return undefined;
+    const owes =
+      kept.code !== "clear" ? kept.code : this.proofOwed(builder, kept.head) ? "proof" : undefined;
+    return owes && { kind: "builder", builder: builder.key || builder.id, owes };
+  }
+
+  /** The task does nothing by itself now: stopped, in the backlog, or closed or closing. */
+  private halted(record: TaskRecord): boolean {
+    return (
+      record.status !== "active" ||
+      record.backlogSince != null ||
+      record.activity === "interrupted" ||
+      record.pendingSettle != null ||
+      this.host.stopped(record.id)
+    );
+  }
+
+  /**
+   * The builder handed its work back since the reviewer's last verdict: a
+   * newer assignment than that verdict read, an answer at the same version,
+   * or a return still waiting for the builder's computer.
+   */
+  private handedBack(review: TaskRecord, builder: TaskRecord): boolean {
+    const answer = this.answerOnce(review, builder);
+    return (
+      !this.assignedAsRead(review, builder) ||
+      this.lostReturns.has(builder.id) ||
+      (answer !== undefined && this.options.inbox.woken(review.id, answer))
+    );
+  }
+
   /**
    * The head, evidence revision and state revision this review's last verdict
    * read, from its own kept entry; before its first verdict, its assignment.
@@ -1396,11 +1459,7 @@ export class Reviews {
     if (builder.status === "done" || builder.status === "dropped") return true;
     const since = delivery?.reviewedAt ?? 0;
     const merge = delivery?.mergeAuthorization;
-    return (
-      merge !== undefined &&
-      merge.at > since &&
-      (merge.status === "standing" || merge.status === "consumed")
-    );
+    return mergeApproved(merge) && merge.at > since;
   }
 
   private openReviewOf(builderId: string): TaskRecord | undefined {

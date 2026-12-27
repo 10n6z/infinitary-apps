@@ -798,6 +798,7 @@ export class CrewSupervisor {
       steer: (taskId, wake) => this.steer.steerInternal(taskId, wake, SUPERVISOR_STEER),
       takeBack: (taskId, ids) => this.steer.takeBack(taskId, ids),
       unheardRows: (taskId) => this.facts.unheardRows(taskId),
+      stopped: (taskId) => this.tasks.get(taskId)?.turn.stage === "stopped",
       startTask: (spec) => this.starts.startTask(spec),
       reviewBuilderOf: (record) => this.reviewReads.reviewBuilderOf(record),
       heldModel: (deviceId, bucket) => this.starts.spent.held(deviceId, bucket),
