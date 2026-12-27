@@ -6538,6 +6538,8 @@
     <string name="recordNoteCrewPersonalRead">Načteny osobní pokyny a dovednosti, verze %2$s, počítač: %1$s.</string>
     <string name="recordNoteCrewPlacedOnRail">umístěn na lištu: %1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">spuštěn při práci na úkolu „%2$s“ (%1$s)</string>
+    <string name="recordNoteCrewProjectFilesHeld">Čtení %1$s trvalo příliš dlouho, takže se tato konverzace otevřela bez části vlastních pokynů a dovedností projektu.</string>
+    <string name="recordNoteCrewProjectFilesOutside">Nenačteno, protože odkaz vede mimo projekt: %1$s. Chcete-li to zde použít, vložte kopii do projektu.</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">Doručeno usměrnění, které čekalo na konec jeho kola</string>
     <string name="recordNoteCrewQuietFor">bez aktivity %1$s min</string>
     <string name="recordNoteCrewQuietInsideCall">v nástroji %1$s po dobu %2$s</string>
