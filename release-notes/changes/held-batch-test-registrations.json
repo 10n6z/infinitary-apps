@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "held-batch-test-registrations",
+      "reason": "Changes only where four journeys and one unit test run in the project's checks, not the app."
+    }
+  ]
+}
