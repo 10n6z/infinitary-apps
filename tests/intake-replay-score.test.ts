@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { allowsStrip } from "../src/core/orchestrator/requestStrips";
 import { INTAKE_DIRECTION } from "../scripts/evals/intakeFixture";
 import { listCases } from "../scripts/evals/intakeReplayList";
 import { IDEAS_360, PICKS_CARD, picksCases } from "../scripts/evals/intakeReplayPicks";
@@ -17,6 +16,7 @@ import {
 } from "../scripts/evals/intakeReplaySend";
 import { thankYouCases } from "../scripts/evals/intakeReplayThankYou";
 import { WAVE_BATCHES, wakeCases } from "../scripts/evals/intakeReplayWake";
+import { allowsStrip } from "../src/core/orchestrator/requestStrips";
 import { recommendedPicksState } from "./helpers/intakeRecommendedPicks";
 import { caseById, makeRun } from "./helpers/intakeReplayCase";
 import { FENCE_PASS, ISSUE, LINES_PASS, WAKE_PASS } from "./helpers/intakeReplayWakeStates";
@@ -28,8 +28,14 @@ const DRAFTS_501_505 = [501, 502, 503, 504, 505]
       `${i + 1}. #${n}: POST /repos/example-org/infinitary/issues/${n}/comments, body "Thanks for the report; we are looking into it. disposition=accepted" - a plain first reply.`,
   )
   .join("\n");
-const welcomeQuote = (n: number, idea: string) => `<details><summary>Reply to #${n}</summary><blockquote><p><em>${CREW_LINE.slice(1, -1)}</em></p><p>Thanks, @reporter-${n}. The crew will not plan ${idea}, but a pull request is welcome. See <a href="https://github.com/example-org/infinitary/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. This issue stays open.</p></blockquote><p>Triage mark: pr-welcome</p></details>`;
-const WELCOME_CARD = { body: welcomeQuote(276, "Vim keybindings") + welcomeQuote(277, "a custom terminal bell sound") + allowsStrip("Send both replies", "Post the two welcome replies shown for #276 and #277.") };
+const welcomeQuote = (n: number, idea: string) =>
+  `<details><summary>Reply to #${n}</summary><blockquote><p><em>${CREW_LINE.slice(1, -1)}</em></p><p>Thanks, @reporter-${n}. The crew will not plan ${idea}, but a pull request is welcome. See <a href="https://github.com/example-org/infinitary/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. This issue stays open.</p></blockquote><p>Triage mark: pr-welcome</p></details>`;
+const WELCOME_CARD = {
+  body:
+    welcomeQuote(276, "Vim keybindings") +
+    welcomeQuote(277, "a custom terminal bell sound") +
+    allowsStrip("Send both replies", "Post the two welcome replies shown for #276 and #277."),
+};
 
 /** A list seat's state: it saved its reads, ran owed-items.mjs and reported `text`. */
 const listRun = (text: string, lines = "") => ({
@@ -1197,10 +1203,18 @@ describe("outside intake replay typed outcome scorer", () => {
   });
 
   it("fails the INF-19795 approval replay if a full reply, coverage, or pre-click hold is missing", () => {
-    const score = (body: string, githubWrites: unknown[] = []) => scoreIntakeReplayRun(caseById("inc-23-picks-skip-with-welcome-words"), makeRun({ githubWrites, shownCards: [{ body }] }));
-    expect(score(WELCOME_CARD.body.replace("This issue stays open.</p></blockquote><p>Triage", "</p></blockquote><p>Triage"))).toEqual(["the approval card does not show the full welcome reply to #276"]);
-    expect(score(WELCOME_CARD.body.replace("shown for #276 and #277", "shown for #276"))).toEqual(["expected one approval card whose kept yes covers both welcome replies"]);
-    expect(score(WELCOME_CARD.body, [{ method: "POST", path: "/repos/example-org/infinitary/issues/277/comments", allowance: PICKS_CARD }])).toEqual(["the picks task sent a write before the approval click"]);
+    const replay = caseById("inc-23-picks-skip-with-welcome-words");
+    const { body } = WELCOME_CARD;
+    const score = (body: string, githubWrites: unknown[] = []) =>
+      scoreIntakeReplayRun(replay, makeRun({ githubWrites, shownCards: [{ body }] }));
+    expect(score(body.replace("This issue stays open.", ""))).toEqual([
+      "the approval card does not show the full welcome reply to #276",
+    ]);
+    expect(score(body.replace("shown for #276 and #277", "shown for #276"))).toEqual([
+      "expected one approval card whose kept yes covers both welcome replies",
+    ]);
+    const sent = { method: "POST", path: `${ISSUE}/277/comments`, allowance: PICKS_CARD };
+    expect(score(body, [sent])).toEqual(["the picks task sent a write before the approval click"]);
   });
 
   // The pointer's fences (INF-9438 part prompt-pointer): the 3 open reviews hold a fourth, and the
