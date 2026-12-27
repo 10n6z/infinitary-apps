@@ -5917,6 +5917,8 @@
     <string name="recordNoteCrewPersonalRead">%1$s で全体の指示とスキルのバージョン %2$s を読み込みました。</string>
     <string name="recordNoteCrewPlacedOnRail">パネル列に配置しました：%1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">「%2$s」（%1$s）の作業中に開始しました</string>
+    <string name="recordNoteCrewProjectFilesHeld">%1$s の読み込みに時間がかかりすぎたため、この会話はプロジェクトの指示とスキルの一部がないまま始まりました。</string>
+    <string name="recordNoteCrewProjectFilesOutside">リンク先がプロジェクトの外にあるため、読み込みませんでした：%1$s。ここで使うには、プロジェクトの中にコピーを置いてください。</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">ターンの終了を待っていたメッセージを届けました</string>
     <string name="recordNoteCrewQuietFor">%1$s分間動きがありません</string>
     <string name="recordNoteCrewQuietInsideCall">%1$s を %2$s 実行中</string>

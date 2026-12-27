@@ -5505,6 +5505,8 @@ object PhoneMessages {
     fun `recordNoteCrewPersonalRead`(`computer`: String, `version`: String): String = PhoneWords.format("recordNoteCrewPersonalRead", listOf(`computer`, `version`))
     fun `recordNoteCrewPlacedOnRail`(`placed`: String): String = PhoneWords.format("recordNoteCrewPlacedOnRail", listOf(`placed`))
     fun `recordNoteCrewProgramStartedWhileWorking`(`key`: String, `title`: String): String = PhoneWords.format("recordNoteCrewProgramStartedWhileWorking", listOf(`key`, `title`))
+    fun `recordNoteCrewProjectFilesHeld`(`files`: String): String = PhoneWords.format("recordNoteCrewProjectFilesHeld", listOf(`files`))
+    fun `recordNoteCrewProjectFilesOutside`(`files`: String): String = PhoneWords.format("recordNoteCrewProjectFilesOutside", listOf(`files`))
     fun `recordNoteCrewQueuedGuidanceDelivered`(): String = PhoneWords.format("recordNoteCrewQueuedGuidanceDelivered", listOf())
     fun `recordNoteCrewQuietFor`(`minutes`: String): String = PhoneWords.format("recordNoteCrewQuietFor", listOf(`minutes`))
     fun `recordNoteCrewQuietInsideCall`(`tool`: String, `waited`: String): String = PhoneWords.format("recordNoteCrewQuietInsideCall", listOf(`tool`, `waited`))

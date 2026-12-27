@@ -6538,6 +6538,8 @@
     <string name="recordNoteCrewPersonalRead">Odczytano osobiste instrukcje i umiejętności w wersji %2$s (%1$s).</string>
     <string name="recordNoteCrewPlacedOnRail">umieszczono na pasku bocznym: %1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">uruchomione podczas pracy nad zadaniem „%2$s” (%1$s)</string>
+    <string name="recordNoteCrewProjectFilesHeld">Odczyt %1$s trwał zbyt długo, więc ta rozmowa otworzyła się bez części własnych instrukcji i umiejętności projektu.</string>
+    <string name="recordNoteCrewProjectFilesOutside">Nie wczytano, ponieważ link prowadzi poza projekt: %1$s. Aby użyć tego tutaj, umieść kopię w projekcie.</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">Dostarczono wskazówki, które czekały na koniec jego tury</string>
     <string name="recordNoteCrewQuietFor">bez aktywności od %1$s min</string>
     <string name="recordNoteCrewQuietInsideCall">w wywołaniu %1$s od %2$s</string>

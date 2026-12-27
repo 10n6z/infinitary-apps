@@ -5505,6 +5505,8 @@ public enum PhoneMessages {
     public static func `recordNoteCrewPersonalRead`(`computer`: String, `version`: String) -> String { PhoneWords.format("recordNoteCrewPersonalRead", [`computer`, `version`]) }
     public static func `recordNoteCrewPlacedOnRail`(`placed`: String) -> String { PhoneWords.format("recordNoteCrewPlacedOnRail", [`placed`]) }
     public static func `recordNoteCrewProgramStartedWhileWorking`(`key`: String, `title`: String) -> String { PhoneWords.format("recordNoteCrewProgramStartedWhileWorking", [`key`, `title`]) }
+    public static func `recordNoteCrewProjectFilesHeld`(`files`: String) -> String { PhoneWords.format("recordNoteCrewProjectFilesHeld", [`files`]) }
+    public static func `recordNoteCrewProjectFilesOutside`(`files`: String) -> String { PhoneWords.format("recordNoteCrewProjectFilesOutside", [`files`]) }
     public static func `recordNoteCrewQueuedGuidanceDelivered`() -> String { PhoneWords.format("recordNoteCrewQueuedGuidanceDelivered", []) }
     public static func `recordNoteCrewQuietFor`(`minutes`: String) -> String { PhoneWords.format("recordNoteCrewQuietFor", [`minutes`]) }
     public static func `recordNoteCrewQuietInsideCall`(`tool`: String, `waited`: String) -> String { PhoneWords.format("recordNoteCrewQuietInsideCall", [`tool`, `waited`]) }
@@ -16178,6 +16180,8 @@ extension PhoneWords {
         "recordNoteCrewPersonalRead": ["computer", "version"],
         "recordNoteCrewPlacedOnRail": ["placed"],
         "recordNoteCrewProgramStartedWhileWorking": ["key", "title"],
+        "recordNoteCrewProjectFilesHeld": ["files"],
+        "recordNoteCrewProjectFilesOutside": ["files"],
         "recordNoteCrewQueuedGuidanceDelivered": [],
         "recordNoteCrewQuietFor": ["minutes"],
         "recordNoteCrewQuietInsideCall": ["tool", "waited"],
