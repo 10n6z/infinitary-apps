@@ -194,7 +194,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
     await settle();
     // The host asks its reviewer to put this finding on a card: that turn ends with none up.
     if (verdict === "ask") {
-      expect(reviewer.promptCalls).toHaveLength(2);
+      await vi.waitFor(() => expect(reviewer.promptCalls).toHaveLength(2));
       request(reviewer, reviewId, true)();
       await endTurn(reviewer, reviewId, "I will put it on a card.");
       await settle();
@@ -518,7 +518,9 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
     await withReview(
       "findings",
       async (h) => {
-        await h.turnAt(h.taskId, h.builder, minutes(20));
+        // The verdict's findings started its fix turn.
+        clock.now = h.start + minutes(20);
+        expect(h.tasks.get(h.taskId)?.activity).toBe("running");
         await h.stop(h.taskId, h.builder);
         await h.lookAt(minutes(51));
         expect(h.lookQueued()).toBe(false);
