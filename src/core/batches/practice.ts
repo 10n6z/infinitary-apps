@@ -778,8 +778,10 @@ export class BatchPractice {
         if (left?.stackMain && !plan.trial)
           this.tellStackMain(repo, change, left.reason, left.stackMain);
       }
-      this.saveShown(repo, this.show(repo, now.plan, ground, state));
-      return now.plan;
+      // Telling its crewmate writes the record, which says the change is being rebuilt.
+      const told = { ...now.plan, record: this.host.record(repo.id) };
+      this.saveShown(repo, this.show(repo, told, ground, state));
+      return told;
     });
   }
 
@@ -1047,35 +1049,37 @@ export class BatchPractice {
         : undefined;
     const clashing = left?.ahead ?? verdict?.partner;
     const ahead = clashing ? { ahead: clashing } : {};
-    const refused = (reason: string) => ({ taskId, head, state: "refused" as const, reason });
-    // What it clashes with, while no crewmate rebuilds it.
-    const clash = (): Entry | undefined => {
-      if (clashing) return { taskId, head, state: "clashes-change", ahead: clashing };
-      return verdict?.clashesBranch ? { taskId, head, state: "clashes-branch" } : undefined;
-    };
-    if (left && !left.clash) {
+    if (left) {
       if (left.reason === LEFT_OUT_WORDS.moved) return { taskId, head, state: "moved" };
+      const rebuilding =
+        verdict?.answered === "told" ||
+        mainTold(plan.record, change) ||
+        this.toldStands(state, plan, change);
+      const stuck = (): Entry => {
+        if (rebuilding) return { taskId, head, state: "rebuilding", ...ahead };
+        if (clashing) return { taskId, head, state: "clashes-change", ahead: clashing };
+        if (verdict?.clashesBranch) return { taskId, head, state: "clashes-branch" };
+        return { taskId, head, state: "refused", reason: left.reason };
+      };
       // A stacked change waits for the change whose branch that is, or, with no such change in the
       // line or the open batch, for the open task whose branch it is, such as one not approved yet.
       if (left.stacked)
-        return waits(
-          goesBehind(change, owners) ??
-            (change.base === undefined
-              ? undefined
-              : this.host.options.branchTask?.(plan.repo, change.base)),
+        return (
+          waits(
+            goesBehind(change, owners) ??
+              (change.base === undefined
+                ? undefined
+                : this.host.options.branchTask?.(plan.repo, change.base)),
+          ) ?? stuck()
         );
-      return (left.behind ? waits(goesBehind(change, owners)) : clash()) ?? refused(left.reason);
-    }
-    const told = plan.record.rebuilds?.find((entry) => entry.taskId === taskId);
-    if (left) {
-      if (this.keepsPlace(plan, left))
-        return waits(goesBehind(change, owners)) ?? clash() ?? refused(left.reason);
-      const rebuilding = verdict?.answered === "told" || this.toldStands(state, plan, change);
-      if (plan.trial && !rebuilding) return { taskId, head, state: "clashes", ...ahead };
-      if (rebuilding) return { taskId, head, state: "rebuilding", ...ahead };
-      return clash() ?? refused(left.reason);
+      if (left.behind || (left.clash && this.keepsPlace(plan, left)))
+        return waits(goesBehind(change, owners)) ?? stuck();
+      if (left.clash && plan.trial && !rebuilding)
+        return { taskId, head, state: "clashes", ...ahead };
+      return stuck();
     }
     if (this.toldStands(state, plan, change)) {
+      const told = plan.record.rebuilds?.find((entry) => entry.taskId === taskId);
       const settled = told?.settles?.[0];
       return { taskId, head, state: "rebuilding", ...(settled ? { ahead: settled } : {}) };
     }

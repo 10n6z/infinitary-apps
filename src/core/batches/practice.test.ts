@@ -547,8 +547,8 @@ describe("a practice combine of the changes waiting in line", () => {
   // Intent: INF-15998, the follow-up to the captain's "what is this guy that's not checked?": a
   // pull request stacked on the branch of a task with no change in the line or the open batch,
   // such as one not approved yet, had no practice result, so the panel counted it as not checked
-  // yet. It now reads as waiting for that task; one stacked on a branch no open task has still
-  // has no result.
+  // yet. It now reads as waiting for that task; one stacked on a branch no open task has says why
+  // the batch cannot take it (INF-19268's approved plan: each change's result once its try ends).
   it("reads a stacked pull request whose branch is an open task's with no change in line as waiting for that task", async () => {
     const at = host();
     // That task pushed its branch and is not approved yet, so nothing in line has its branch.
@@ -580,7 +580,14 @@ describe("a practice combine of the changes waiting in line", () => {
 
     const unowned = practiceAt(at, { line: [stack] }, [], undefined, undefined, () => undefined);
     await unowned.run();
-    expect(unowned.snapshot()?.entries).toEqual([]);
+    expect(unowned.snapshot()?.entries).toEqual([
+      {
+        taskId: stack.taskId,
+        head: stack.head,
+        state: "refused",
+        reason: LEFT_OUT_WORDS.stacked(unapproved.branch),
+      },
+    ]);
   });
 
   // Intent: INF-10344: a rebuild instruction names one base. A version rebuilt on a batch that

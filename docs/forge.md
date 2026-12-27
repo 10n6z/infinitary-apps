@@ -3100,7 +3100,7 @@ Open, it shows:
   changed since approval (`practiceMoved`:
   the pushed branch is no longer at the approved version),
   can’t join as approved (`practiceRefused`,
-  such as a change that adds nothing,
+  such as a change that adds nothing or one stacked on a branch no open task has,
   with the reason in its row of the details card),
   are being tried now for the first time (`practiceTrying`),
   or are not checked yet (its first try has not started),
@@ -3182,7 +3182,7 @@ whatever batch is open and never over a live check),
 `practice.kept.test.ts` (real git:
 the counts through a restart,
 a merged batch and a change replaced during a check,
-and each reason a finished check gives),
+and each reason a check gives),
 `practice.shown.test.ts` (real git,
 every order of three changes:
 each one's result as its own try ends,

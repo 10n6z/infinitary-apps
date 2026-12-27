@@ -758,7 +758,7 @@ describe("the controls the Batches panel offers", () => {
 // checked yet (the captain's ask "why is that one not checked?", INF-11415's answer). While the
 // held batch ahead is stale, a change clashing on its early run, or waiting for that batch with no
 // early run to count on, is counted apart (the captain's ask "usually the waiting batch should
-// show how many fits", INF-11973). A change a finished check left out is counted under its reason,
+// show how many fits", INF-11973). A change its check left out is counted under its reason,
 // and a saved result ends with its age, which counts nothing (the captain's ask why "30+ changes
 // already fit" read "52 not checked yet", INF-17282's approved plan). A change whose own try ended
 // is counted by the change it clashes with or as one the batch cannot take, and one on try now

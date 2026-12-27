@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 import BatchesDetails from "../../resources/runbooks/batches/panel/cards/details";
 import panelCss from "../../resources/runbooks/batches/panel/panel.css?raw";
+import { LEFT_OUT_WORDS } from "../../src/core/batches/leftOutWords";
 import { CARD_DRAG_MIN, CARD_SIZES } from "../../src/renderer/src/cards/cardGeometry";
 import { panelStylesheet } from "../../src/renderer/src/plugins/frames/frameStylesheet";
 
@@ -209,6 +210,39 @@ test("each tried change's row names what it clashes with or why it can't join, i
     host.getBoundingClientRect().right,
   );
 });
+
+// The same plan's "why it can't join": most reasons are longer than the card, and many name a
+// 40-character commit id, in a waiting change's row and in a left-out one's.
+test.each([CARD_SIZES.wide, CARD_DRAG_MIN])(
+  "a long reason that names a commit wraps inside a %ipx card, beside a readable title",
+  (width) => {
+    const reason = LEFT_OUT_WORDS.stackMerged(
+      "3a49fe451a5f785b1d022a0ba1f307a12a961108",
+      "main",
+      "ce5071405f8d2876a3cea15e15643d92cb658b72",
+    );
+    const host = draw(width, {
+      ...repo,
+      line: [
+        change(1, "INF-19341", "fix(batches): fit each change onto the tip", {
+          practiceRefused: reason,
+        }),
+        change(2, "INF-19343", "feat(forge): read the checks once", { practice: "fits" }),
+      ],
+      leftOut: repo.leftOut.map((entry) => ({ ...entry, reason })),
+    });
+    const tables = [...host.querySelectorAll("table")];
+    expect(tables).toHaveLength(2);
+    for (const table of tables) {
+      const row = table.tBodies[0]?.rows[0];
+      expect(row?.textContent).toContain(reason);
+      expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(
+        host.getBoundingClientRect().right,
+      );
+      expect(row?.cells[1]?.getBoundingClientRect().width).toBeGreaterThan(100);
+    }
+  },
+);
 
 test("at the narrowest a card is dragged, no column of the changes waiting or left out leaves the card", () => {
   const host = draw(CARD_DRAG_MIN);

@@ -634,7 +634,7 @@ export type BatchRebuild = z.infer<typeof batchRebuildSchema>;
 
 /**
  * What the last check of the changes in line read, kept after each change's own try (docs/forge.md,
- * "The Batches panel"), saved so the Batches panel's counts outlive an app restart and the batch it was made
+ * "The Batches panel"), saved so the panel's counts outlive an app restart and the batch it was made
  * on. Only the panel reads it: no rebuild is told from it.
  */
 export const batchCheckedSchema = z.object({
@@ -799,7 +799,7 @@ const batchRecordShape = z.object({
    * once no told rebuild names it.
    */
   practiced: z.array(z.string()).optional(),
-  /** The last finished check of the line, replaced by the next. An older app ignores it. */
+  /** What the last check of the line read, written after each change's try. An older app ignores it. */
   checked: batchCheckedSchema.optional(),
   pushing: batchPushingSchema.optional(),
 });

@@ -187,6 +187,64 @@ describe("each waiting change's own result", () => {
     }
   });
 
+  // The goal names being rebuilt as a state to show: a clash is not the only way to be told.
+  it("reads as rebuilding once its crewmate is told its parent merged separately", async () => {
+    const { at, changes } = project();
+    const parent = (text: string) =>
+      change(at, {
+        taskId: "task-rates",
+        title: "feat(rates): read the rates",
+        files: { "src/rates.ts": text },
+        approvedAt: 100,
+      });
+    const old = parent("export const rate = 1;\n");
+    const merged = parent("export const rate = 1.5;\n");
+    land(at, "src/rates.ts", "export const rate = 1.5;\n");
+    const landed = run(at.bare, "rev-parse", "main");
+    const child: BatchChange = {
+      ...change(at, {
+        taskId: "task-round",
+        title: "feat(rates): round the rates",
+        files: { "src/round.ts": "export const round = Math.round;\n" },
+        approvedAt: 500,
+        from: old.head,
+      }),
+      after: old.taskId,
+      base: old.branch,
+    };
+    child.admission = {
+      approval: "round",
+      base: old.head,
+      parent: {
+        child: child.taskId,
+        task: old.taskId,
+        branch: old.branch,
+        permission: "rates",
+        head: old.head,
+        base: old.head,
+      },
+    };
+    const shown: Record<string, string>[] = [];
+    const home: ReturnType<typeof practiceAt> = practiceAt(
+      at,
+      { line: [child, changes["task-tax"]] },
+      [],
+      (taskId) => (taskId === old.taskId ? merged.head : undefined),
+      () => true,
+      undefined,
+      () => shown.push(shownBy(home)),
+      undefined,
+      () => ({ versions: [old.head], landed }),
+    );
+    await home.run();
+
+    expect(home.told.map(({ taskId, told }) => [taskId, told.members])).toEqual([
+      [child.taskId, []],
+    ]);
+    expect(shown[1]).toEqual({ [child.taskId]: "rebuilding", "task-tax": "being tried" });
+    expect(shownBy(home)).toEqual({ [child.taskId]: "rebuilding", "task-tax": "fits" });
+  });
+
   it("keeps naming the change it clashes with when the host refuses the version to rebuild on", async () => {
     const { at, changes } = project();
     const hook = join(at.bare, "hooks", "pre-receive");

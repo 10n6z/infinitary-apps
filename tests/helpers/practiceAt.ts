@@ -39,6 +39,8 @@ export function practiceAt(
   meanwhile?: () => unknown,
   /** Every version of the task a change was built on (`BatchesOptions.parentVersions`). */
   parentVersions?: CombineInput["parentVersions"],
+  /** What landed the task a change was built on (`BatchesOptions.mergedBase`). */
+  mergedBase?: CombineInput["mergedBase"],
 ) {
   let record: BatchRecord = { ...EMPTY_BATCH_RECORD, ...start };
   const told: Told[] = [];
@@ -59,6 +61,7 @@ export function practiceAt(
       live: (taskId) => merged?.(taskId) === undefined,
       ...(merged ? { merged } : {}),
       ...(parentVersions ? { parentVersions } : {}),
+      ...(mergedBase ? { mergedBase } : {}),
       ...(branchTask ? { branchTask: (_repo, branch) => branchTask(branch) } : {}),
       now: () => AT,
       rebuild: ({ change: c, reason, told: t, carries }) =>

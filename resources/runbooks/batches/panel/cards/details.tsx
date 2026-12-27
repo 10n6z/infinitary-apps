@@ -368,7 +368,13 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
                           {taskButton(`line:${change.taskId}`, change)}
                         </td>
                         <td className="fm-batches-details-title">{change.title}</td>
-                        <td className="fm-batches-details-state">
+                        <td
+                          className={
+                            cells.kind === "refused"
+                              ? "fm-batches-details-state fm-batches-details-sentence"
+                              : "fm-batches-details-state"
+                          }
+                        >
                           <StateMark tone={cells.tone} words={cells.state} />
                           {keepWhole(cells.state, change)}
                         </td>

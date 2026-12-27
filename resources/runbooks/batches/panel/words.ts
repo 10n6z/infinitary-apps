@@ -467,13 +467,14 @@ export function waitShort(repo: PanelBatchRepo): string | undefined {
 
 /**
  * The waiting row's counts: how many fit, are rebuilding, wait on an earlier
- * repair, wait for another change named by its key, clash with the branch work
- * goes into, changed since approval, or are not checked yet, with a held
- * batch's declared fix named by its key, so every change in line is counted
+ * repair, wait for another change named by its key, clash with another change
+ * named by its key or with the branch work goes into, changed since approval,
+ * can't join as approved, are being tried now, or are not checked yet, with a
+ * held batch's declared fix named by its key, so every change in line is counted
  * once and the parts add up to the row's total. A declared fix is never
  * practiced, whichever batch takes it, so it is not counted as unchecked. A
- * saved result ends with how long ago its check finished, until a new check
- * replaces it. Empty when nothing waits. The details card says which snapshot
+ * saved result ends with how long ago it was last read, until a check of this
+ * app run replaces it. Empty when nothing waits. The details card says which snapshot
  * practice read in a note of its own, so it asks for no `snapshot` marker.
  */
 export function practiceSummary(repo: PanelBatchRepo, snapshot = true, now = Date.now()): string[] {

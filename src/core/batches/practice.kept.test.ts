@@ -36,7 +36,7 @@ const title = (at: Host, approvedAt = 3_000, text = "Report") =>
     approvedAt,
   });
 
-describe("the last finished check of the waiting line", () => {
+describe("the last check of the waiting line", () => {
   it("is read again after a restart, and a change that joined since is not checked yet", async () => {
     const at = host();
     const first = report(at, "task-first", "'date', 'total', 'tax'", 1_000);
