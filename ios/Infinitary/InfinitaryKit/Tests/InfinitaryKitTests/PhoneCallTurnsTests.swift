@@ -6,7 +6,9 @@ import Testing
 /// (docs/live-voice/the-words.md): one bubble and one line for each exchange, partial words in sight, the voice's words in
 /// step with its sound. The first mate's computer's own turns and the window's own drawing of them are recorded by
 /// `scripts/generate-phone-call-turns.ts`.
-@MainActor @Suite struct PhoneCallTurnsTests {
+/// Off the main actor, and giving way between steps: the package's suites run side by side, and on a small runner the two
+/// bounded checks held the main actor past the five seconds a call's sound has to open (`PhoneCallSoundKeeper`).
+@Suite struct PhoneCallTurnsTests {
     struct Reading: Decodable {
         struct Part: Decodable, Equatable { let text: String, dim: Bool }
         struct Line: Decodable { let kind: String, text: String?, arriving: Bool? }
@@ -48,10 +50,11 @@ import Testing
     // Formal verification, bounded (the plan's rules 1, 3, 5, 8 and 9): after every order of up to three of a call's steps,
     // and of two after each start that makes them hard, the phone draws each exchange as one round that keeps its key and
     // place, every recorded message in one round, and the same words, line and strip as the window.
-    @Test func drawsEveryOrderOfACallAsTheWindowDoes() throws {
+    @Test func drawsEveryOrderOfACallAsTheWindowDoes() async throws {
         #expect(Self.nodes.count > 1_100)
         var live: [[PhoneDrawnTurn]] = [], keys: [[String]] = []
         for node in Self.nodes {
+            await Task.yield()
             var turns = node.parent < 0 ? [] : live[node.parent]
             for sent in node.sent { turns = PhoneCallTurns.taken(turns, Self.turns[sent.turn], recorded: sent.recorded, at: .now) }
             let record = Self.reading.records[node.record]
@@ -97,12 +100,13 @@ import Testing
     // third or two thirds of the sound after that, the line shows whole words, none before a sound, that only grow, stop
     // at the last word played on a cut and end whole on the last of the sound.
     @Test(arguments: ["All calm here. Three tasks are running, and two wait on you.", "すべて順調です。三つの作業が進んでいます。"])
-    func theVoicesWordsOnlyGrowAndStopWhereTheCaptainCutsIn(text: String) {
+    func theVoicesWordsOnlyGrowAndStopWhereTheCaptainCutsIn(text: String) async {
         let whole = Set(WholeWords.ends(text).map { String(text[..<$0]) } + ["", text])
         let lengths = [0.5, 1, 2, 4]
         let splits = lengths.map { [$0] } + lengths.flatMap { a in lengths.map { [a, $0] } }
             + lengths.flatMap { a in lengths.flatMap { b in lengths.map { [a, b, $0] } } }
         for split in splits {
+            await Task.yield()
             let total = split.reduce(0, +)
             for ahead in [0.0, 0.5, 2] {
                 for cutAt in [nil] + stride(from: 0.25, through: total, by: total / 3).map(Optional.some) {
@@ -175,7 +179,7 @@ import Testing
     }
 
     // Rule 10: "Screen readers hear a turn's words once, when they settle."
-    @Test func aScreenReaderHearsALineOnceAndThenOnlyWhatIsNew() {
+    @MainActor @Test func aScreenReaderHearsALineOnceAndThenOnlyWhatIsNew() {
         let readOut = PhoneTurnReadOut()
         #expect(readOut.unread("you", "Start the fix") == "Start the fix")
         #expect(readOut.unread("you", "Start the fix") == nil)
