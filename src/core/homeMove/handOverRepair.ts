@@ -1,7 +1,7 @@
-import { existsSync, readdirSync, rmdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writePrivate } from "../devices/identity";
-import { pathExists } from "../plainFs";
+import { pathExists, rm, rmdir } from "../plainFs";
 import { bringKeptFiles, KEPT_FILES_DIR, readKeptIndex } from "../tasks/keptFilesFolder";
 import { worktreeAdmin } from "../workspace/worktreeLink";
 import { arriveNeeds } from "./arriving";
@@ -123,9 +123,9 @@ export async function bringKeptAside(
       );
       // i18n-exempt: a line of the log, never shown
       if (came) log(`brought ${came} kept folder(s) an earlier hand-over set aside`);
-      rmSync(spent, { recursive: true, force: true });
-      dropEmptied(handedOver, old);
-      dropEmptied(from, old);
+      await rm(spent, { recursive: true, force: true });
+      await dropEmptied(handedOver, old);
+      await dropEmptied(from, old);
     } catch (caught) {
       // i18n-exempt: a line of the log, never shown
       log(`could not finish bringing the kept files a hand-over set aside: ${String(caught)}`);
@@ -133,11 +133,14 @@ export async function bringKeptAside(
   }
 }
 
-/** Deletes `dir`, then each folder above it up to `top`, for as long as it holds nothing. */
-function dropEmptied(dir: string, top: string): void {
-  for (let at = dir; existsSync(at) && readdirSync(at).length === 0; at = dirname(at)) {
-    rmdirSync(at);
-    if (at === top) return;
+/** Deletes `dir`, then each folder above it up to `top`, until one still holds something, which `rmdir` refuses. */
+async function dropEmptied(dir: string, top: string): Promise<void> {
+  for (let at = dir; ; at = dirname(at)) {
+    const went = await rmdir(at).then(
+      () => true,
+      () => false,
+    );
+    if (!went || at === top) return;
   }
 }
 
