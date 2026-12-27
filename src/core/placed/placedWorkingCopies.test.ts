@@ -566,7 +566,7 @@ describe("a task that runs on a computer that runs work", () => {
     await git(project.home, ["checkout", "--quiet", "main"]);
 
     const at = await world(() => project.forge(Buffer.alloc(0)), {
-      changes: ["placed-project-address"],
+      changes: ["placed-project-address", "app-command-tool"],
     });
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
