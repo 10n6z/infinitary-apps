@@ -42,18 +42,25 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 /**
  * ci.yml's job order parts: the step that runs this script, its output, the
  * job-order-* jobs and the job-order job. Each runs from its first line
- * through the deeper and blank lines under it, so the comment above the next
- * job is not part of it. A shape this does not know, and a YAML alias, whose
- * text stands elsewhere in the file, give the whole file.
+ * through the last deeper line before the next key or item. YAML lets a comment
+ * inside a block stand at any indent, so one ends no block; the comment above
+ * the next job has no deeper line after it and is not part of this one. A
+ * shape this does not know, and a YAML alias, whose text stands elsewhere in
+ * the file, give the whole file.
  */
 export function jobOrderParts(yaml: string): string {
   const lines = yaml.split("\n");
   const indent = (line: string) => line.search(/\S/);
   const block = (start: number) => {
+    const first = indent(lines[start] ?? "");
     let end = start + 1;
-    while (end < lines.length && (lines[end]?.trim() === "" || indent(lines[end] ?? "") > indent(lines[start] ?? "")))
-      end++;
-    return lines.slice(start, end).join("\n").trimEnd();
+    for (let at = end; at < lines.length; at++) {
+      const line = lines[at] ?? "";
+      if (line.trim() === "") continue;
+      if (indent(line) > first) end = at + 1;
+      else if (!line.trim().startsWith("#")) break;
+    }
+    return lines.slice(start, end).join("\n");
   };
   const blocks = (first: RegExp) => lines.flatMap((line, at) => (first.test(line) ? [block(at)] : []));
   const steps = blocks(/^ {6}- /).filter((step) => /^ {6}(- | {2})id: job-order$/m.test(step));
