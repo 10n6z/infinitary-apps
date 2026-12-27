@@ -1,3 +1,4 @@
+import type { ThisMac } from "@shared/devices";
 import type { MineItem } from "@shared/listingShare";
 import type { ListingsView } from "@shared/listings";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,6 +12,9 @@ import { useSettingSave } from "./useSettingSave";
 let lastView: ListingsView | null = null;
 let lastMine: MineItem[] | null = null;
 
+const lacksTabs = (thisMac: ThisMac | null) =>
+  isView(thisMac) && thisMac.communityTabsNeedUpdateThere === true;
+
 /**
  * What Settings, Community's tabs share: the public list, and the person's
  * own items as they stand in it. Find and Mine read one answer, so an item
@@ -20,7 +24,7 @@ export function useCommunity() {
   const thisMac = useShellStore((s) => s.thisMac);
   const computer = isView(thisMac) ? thisMac.name : null;
   const listsOlder = isView(thisMac) && thisMac.communityNeedsUpdateThere === true;
-  const tabsOlder = isView(thisMac) && thisMac.communityTabsNeedUpdateThere === true;
+  const tabsOlder = lacksTabs(thisMac);
   const [view, setView] = useState(lastView);
   const [mine, setMine] = useState(lastMine);
   const [asking, setAsking] = useState(!listsOlder);
@@ -30,7 +34,8 @@ export function useCommunity() {
   const newestMine = useRef(0);
 
   const askMine = useCallback(async (): Promise<MineItem[] | "older" | "failed"> => {
-    if (tabsOlder) return "older";
+    // A reading that began before the window heard which home it shows ends after it.
+    if (tabsOlder || lacksTabs(useShellStore.getState().thisMac)) return "older";
     return window.infinitary.listings.mine().catch(() => "failed" as const);
   }, [tabsOlder]);
   const hearMine = useCallback((answer: MineItem[] | "older" | "failed") => {
