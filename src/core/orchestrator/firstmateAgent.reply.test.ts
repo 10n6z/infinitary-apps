@@ -15,6 +15,7 @@ import {
 import type { ModelRuntime } from "../pi/types";
 import { CardStore } from "../storage/cardStore";
 import { ScheduleStore } from "../storage/scheduleStore";
+import { seedTask } from "../tasks/seedTask";
 import { emoteMark } from "./emoteMarks";
 import { Scheduler } from "./scheduler";
 
@@ -326,13 +327,19 @@ describe("FirstmateAgent reply line", () => {
   // first mate pinned its nine parts one by one instead of their plan.
   it("pins the named part and answers with its stream's head and open parts", async () => {
     const f = setup({ silent: true });
-    const file = (title: string, parentId?: string) =>
-      f.tasks.create({ title, prompt: "", ...(parentId ? { parentId } : {}) });
-    const plan = file("Plan: crewmates in any environment");
-    const standard = file("Draft the standard", plan.id);
-    const container = file("Local container", plan.id);
-    const image = file("Build the container image", container.id);
-    const landed = file("Working copy inside", plan.id);
+    const file = (id: string, title: string, parentId?: string) =>
+      seedTask(f.tasks, {
+        id,
+        title,
+        status: "queued",
+        startPolicy: "on-request",
+        ...(parentId ? { parentId } : {}),
+      });
+    const plan = file("plan", "Plan: crewmates in any environment");
+    const standard = file("standard", "Draft the standard", plan.id);
+    const container = file("container", "Local container", plan.id);
+    const image = file("image", "Build the container image", container.id);
+    const landed = file("landed", "Working copy inside", plan.id);
     f.tasks.close(landed.id, { status: "done", reason: "settled", actor: "host" });
     await f.agent.converse(`pin ${image.key}`);
     const update = toolsOf(f.specs).get("update_task");
