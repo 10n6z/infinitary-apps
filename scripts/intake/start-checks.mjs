@@ -408,7 +408,7 @@ export async function startChecks({
   }
 
   const until = now() + STAY;
-  /** Passed versions with no waiting run, which need no second read: only a new version brings new runs. */
+  /** Passed versions with no waiting run, not read again: only a new version or a reopened pull request brings new runs, and the latter's wait for the next job. */
   const started = new Set();
   /** The runs a workflow's token started that had not ended at the last look, by id. */
   let going = new Map();

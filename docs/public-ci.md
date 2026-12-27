@@ -160,6 +160,7 @@ The conditions it reads again before each start, and its limits, are in `docs/ou
   one an author,
   and starts at most 20 a day.
 - When GitHub refuses a write, its job fails and names the pull request.
+- A job reads a passed version with no waiting run once, so when a pull request is closed and reopened at that version, its new runs wait for the next job.
 - It looks for a pass among a pull request's last 100 comments; an older one needs a new comment.
 
 `GITHUB_STARTS` in `scripts/intake/sending.mjs`, read from `main` just before each version is started or rerun, turns it off.
@@ -191,7 +192,14 @@ the project's own branches start nothing here.
   `outside-start.yml` reruns them then ("Once main passes" in `docs/outside-intake.md`).
 - The version's first comment that names a check labels the pull request `waiting on author`; the author's next push takes the label off once both required checks pass ("Intake").
 - The comment's hidden first line, `<!-- failed-checks sha=<version> labeled=yes|no waits=author|main|none -->`, records whether the note put the label on and whom the version waits on: its author while the comment names a check, `main` while every failed check also fails on main, and nobody once none fails.
-- A run of the same version, such as a maintainer's rerun, reads the version again; once nothing the comment names is left for the pull request to fix, it edits the comment to say so, and when the note put the label on and both required checks pass, it takes the label off and adds `needs triage`, as the author's push does.
+- A run of the same version,
+  such as a maintainer's rerun,
+  reads the version again;
+  once every run of the version ended and nothing the comment names is left for the pull request to fix,
+  it edits the comment to say so,
+  and when the note put the label on and both required checks pass,
+  it takes the label off and adds `needs triage`,
+  as the author's push does.
   The note's label comes off this way even after a maintainer's reply asking for changes; only a label already on before the note's first comment stays.
   A later failure at that version names the checks again and puts the label back, as it puts it on after a comment that named none.
 - A version the maintainer's crew pushed as an update,

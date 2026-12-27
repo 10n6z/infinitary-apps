@@ -30,8 +30,8 @@
  *   request "waiting on author", and its mark records that this note put
  *   the label on;
  * - when a later run of the same version passes, such as a maintainer's
- *   rerun, it reads the version again: once nothing it names is left for
- *   the pull request to fix, it edits the comment to say so and, if this
+ *   rerun, it reads the version again: once every run of it ended and
+ *   nothing it names is left for the pull request to fix, it edits the comment to say so and, if this
  *   note put the label on and both required checks pass, takes the label
  *   off and puts the pull request back in triage, as the author's own push
  *   does (scripts/intake-labels.mjs); a later failure at that version puts
@@ -395,6 +395,8 @@ export async function noteFailedChecks({ github, context, core, pullNumber, runI
     await write(clearedComment({ sha, onMain, labeled: false }));
     return "every failed check also fails on main";
   }
+  // A run going again shows none of the failures its last attempt had, so it clears nothing yet.
+  if (runs.some((run) => run.status !== "completed")) return "still running";
   const labeled = labeledBy(comment.body, sha);
   const edited = await write(clearedComment({ sha, onMain, labeled }));
   const states = await requiredStates({ github, owner, repo, sha });

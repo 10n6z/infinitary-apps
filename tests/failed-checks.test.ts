@@ -34,7 +34,7 @@ const job = (run_id: number, id: number, conclusion: string | null, name: string
 // The ci run GitHub recorded for a pull request from another copy of the
 // project (run 45095093607, version e357ae4f), as its job list returns it.
 const forkSha = "e357ae4f0a68898f21b68f566e2a5958fb6e01ee";
-const forkCi = { id: 45095093607, name: "ci", event: "pull_request" };
+const forkCi = { id: 45095093607, name: "ci", event: "pull_request", status: "completed" };
 const forkCiJobs = [
   job(45095093607, 137433039675, "success", "Pull request · Build and critical path (Linux)"),
   job(45095093607, 137433039999, "failure", "Pull request · Code checks (Linux)"),
@@ -44,7 +44,12 @@ const forkCiJobs = [
 ];
 // A contributors run of the same version, named as contributors.yml names its
 // call of verify.yml with trigger "Pull request"; ids are this run's own.
-const forkContributors = { id: 45095093700, name: "contributors", event: "pull_request" };
+const forkContributors = {
+  id: 45095093700,
+  name: "contributors",
+  event: "pull_request",
+  status: "completed",
+};
 const forkContributorsJobs = [
   job(
     45095093700,
@@ -543,6 +548,33 @@ describe("the failed-check note", () => {
       );
       expect(api.comments[0]?.body).not.toContain("[log]");
       expect([...(api.labels.get(35) ?? [])]).toEqual([NEEDS_TRIAGE]);
+    });
+
+    // docs/public-ci.md: the comment clears only once nothing it names is left to fix. On Dec 24 one
+    // version's contributors run passed 43 minutes after its ci run failed, and outside-start.yml
+    // reruns the failed run just before the note reads the version.
+    it("clears nothing while the failed run is going again", async () => {
+      const [ci, contributors] = [{ ...forkCi }, { ...forkContributors, status: "in_progress" }];
+      const api = gitHub({ runs: [contributors, ci] });
+      const note = (id: number, conclusion: string) =>
+        noteFailedChecks({
+          github: api.github,
+          context: finished({ id, conclusion }),
+          core: core(),
+        });
+      expect(await note(ci.id, "failure")).toBe("named 2");
+      const body = api.comments[0]?.body;
+      contributors.status = "completed";
+      ci.status = "in_progress";
+      api.setJobs({
+        [ci.id]: rerun.map((each) => ({ ...each, status: "in_progress", conclusion: null })),
+      });
+      expect(await note(contributors.id, "success")).toBe("still running");
+      expect(api.comments.map((each) => each.body)).toEqual([body]);
+      expect([...(api.labels.get(35) ?? [])]).toEqual([WAITING]);
+      ci.status = "completed";
+      api.setJobs({ [ci.id]: rerun });
+      expect(await note(ci.id, "success")).toBe("cleared");
     });
 
     it("puts its label back when a later run of that version fails", async () => {
