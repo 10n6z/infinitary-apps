@@ -933,7 +933,8 @@ export class AxiChannel {
       // An app tool's own answer waited already (`onceOnDisk`), and a refused
       // command saved nothing. Any other waits, a read too: nothing here says
       // which of them saved something. A secret's answer has no `refused`, and
-      // waits: its refusal is kept for the next ask.
+      // waits: a use that ends tells its task through the record. The refusal
+      // itself is in the journal of Secrets, which syncs on its own.
       const refused = "refused" in answer && answer.refused !== undefined;
       if (isAppToolCommand(tool) || refused) return answer;
       try {
