@@ -52,6 +52,7 @@ export function taskOwnedRefusal(raw: EmittedCardInput): string | undefined {
     raw.allows && "allows",
     raw.standing && "standing",
     (raw.browserButton !== undefined || raw.browserPage !== undefined || raw.browserHandoff) &&
+      // i18n-exempt: a field name in a refusal served only to the writer's model
       "browser controls",
   ].filter(Boolean);
   if (owned.length === 0) return undefined;
