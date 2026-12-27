@@ -1226,6 +1226,11 @@ describe("the core, driven with no Electron in the process", () => {
       expect(signOut).toHaveBeenCalledWith("mini", account.id);
       expect(await feed()).toContain("First mate · account Studio on Mac mini disconnected");
 
+      // A further account (#2834) is signed out by its key; the feed names its host, never the key.
+      await ask("forge-sign-out", { host: "github.com+96e8e841738464d4", deviceId: "mini" });
+      expect(signOutForge).toHaveBeenCalledWith("mini", "github.com+96e8e841738464d4");
+      expect(await feed()).toContain("First mate · GitHub signed out on Mac mini");
+
       await ask("forge-sign-out", { host: "github.com", deviceId: "mini" });
       expect(signOutForge).toHaveBeenCalledWith("mini", "github.com");
       expect(await feed()).toContain("First mate · GitHub signed out on Mac mini");
