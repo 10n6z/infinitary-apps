@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "The merge of %1$@ was already sent, so it can no longer be stopped.";
 "batchesControlStopUnread" = "The app asked to close %1$@ but could not read it back where the project lives, so it cannot tell whether it closed. New batches are paused, and the app reads it again on its next pass.";
 "batchesPanelAfter" = "after #%1$@";
+"batchesPanelChangeClashesKey" = "Clashes with %1$@";
 "batchesPanelChangeClashesTrial" = "Clashes on #%1$@’s early run";
 "batchesPanelChangeClashesWith" = "Clashes with %1$@";
 "batchesPanelChangeFits" = "Fits";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "Changed since approval";
 "batchesPanelChangeRebuilding" = "Rebuilding";
 "batchesPanelChangeRebuildingAhead" = "Rebuilding, clashed with %1$@";
+"batchesPanelChangeRefused" = "Can’t join: %1$@";
+"batchesPanelChangeTrying" = "Being tried now";
 "batchesPanelChangeUnchecked" = "Not checked yet";
 "batchesPanelChangeWaitsBatchCombine" = "Waits for #%1$@ to combine again";
 "batchesPanelChangeWaitsBatchRepair" = "Waits for #%1$@’s repair";

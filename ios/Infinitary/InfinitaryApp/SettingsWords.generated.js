@@ -27198,7 +27198,7 @@ ${events}` : prompt;
     merged: literal(true).optional()
   });
   const batchCheckedSchema = object({
-    /** When the check finished (epoch ms). */
+    /** When it was last read (epoch ms). */
     at: number(),
     /** The open batch's or early run's version it was made on; null on the branch work goes into. */
     onto: string().nullable(),
@@ -27217,7 +27217,9 @@ ${events}` : prompt;
          * at all: a state a newer build saved is only an entry this one does not show.
          */
         state: string(),
-        ahead: string().optional()
+        ahead: string().optional(),
+        /** Why the batch cannot take it, in the English a left-out reason has. */
+        reason: string().optional()
       })
     )
   });
@@ -27449,8 +27451,8 @@ ${events}` : prompt;
          */
         practiceOnTrial: boolean().optional(),
         /**
-         * When the check `line` reads from finished (epoch ms), while that is a saved result: no
-         * check of this app run has finished on the batch as it is now.
+         * When what `line` reads was last read (epoch ms), while that is a saved result: this app
+         * run has checked nothing on the batch as it is now.
          */
         practiceAt: number().optional(),
         line: array(
@@ -27476,8 +27478,14 @@ ${events}` : prompt;
              * to count on: it waits for that batch's repair, or for it to combine again.
              */
             practiceWaitsBatch: boolean().optional(),
-            /** The branch work goes into, which this outside pull request clashes with. */
+            /** The branch work goes into, which it clashes with while no crewmate rebuilds it. */
             practiceClashesWith: string().optional(),
+            /** Key of the change ahead it clashes with while no crewmate rebuilds it. */
+            practiceClashesKey: string().optional(),
+            /** Its first try is under way: it has no result to show yet. */
+            practiceTrying: boolean().optional(),
+            /** Why the batch cannot take it as approved, in the words `leftOut` says a reason in. */
+            practiceRefused: string().optional(),
             /** Its pushed branch is no longer at the approved version. */
             practiceMoved: boolean().optional()
           })

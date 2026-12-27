@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
@@ -45,7 +45,8 @@ export const QUEUED = (createdAt: number) => ({
  * a fourth change waits ahead of the others: a pull request stacked on the parser change's branch
  * (`"parser"`), or on the branch of a dates task that is open and not approved yet, so no change in
  * line has that branch (`"dates"`). With `clashing`, two more changes wait behind the others, each
- * clashing with the legend change and with each other.
+ * clashing with the legend change and with each other. With `held`, git waits at the merge of the
+ * legend file each time one of those two is tried, until the test calls `letTry` for that change.
  */
 export async function launchChecking({
   paused = false,
@@ -54,11 +55,13 @@ export async function launchChecking({
   queued = false,
   moved = false,
   clashing = false,
+  held = false,
 }: {
   paused?: boolean;
   part?: boolean;
   stacked?: "parser" | "dates";
   clashing?: boolean;
+  held?: boolean;
   /** The legend change's crewmate pushed another commit after its approval. */
   moved?: boolean;
   /** The batch's unit tests have waited 40 minutes in its CI's queue and not started. */
@@ -79,6 +82,25 @@ export async function launchChecking({
       git("commit", "--quiet", "--allow-empty", "-m", "test(chart): try a longer legend");
     git("checkout", "--quiet", "main");
   }
+  const holds = join(userDataDir, "held-tries");
+  if (held) {
+    mkdirSync(holds);
+    for (const id of ["colors", "order"]) writeFileSync(join(holds, id), "");
+    const driver = join(userDataDir, "held-merge.sh");
+    writeFileSync(
+      driver,
+      `#!/bin/sh
+if grep -q "${CLASHING.colors}" "$3"; then id=colors; else id=order; fi
+while [ -e "${holds}/$id" ]; do sleep 0.05; done
+exec git merge-file "$1" "$2" "$3"
+`,
+      { mode: 0o755 },
+    );
+    git("config", "merge.held.driver", `"${driver}" %A %O %B`);
+    writeFileSync(join(repoDir, ".git", "info", "attributes"), "legend.txt merge=held\n");
+  }
+  /** Git goes on with the try of a change `held` holds. */
+  const letTry = (id: keyof typeof CLASHING) => rmSync(join(holds, id));
   const github = await startGitHubStub();
   github.serveNumbered({ number: 31, branch: BRANCH, title: "Batch of 2 changes", headSha: HEAD });
   // #31's branch was pushed before this copy was made; every later branch is the app's own push.
@@ -363,5 +385,5 @@ export async function launchChecking({
     gpuBenchmarking: paused,
     env: { ...github.env, ...SHORT_TICK },
   });
-  return { launched, github, keys, userDataDir, repoDir };
+  return { launched, github, keys, userDataDir, repoDir, letTry };
 }

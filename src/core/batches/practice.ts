@@ -86,8 +86,10 @@ const FIRST_TRIES_MS = 30_000;
  * of the app saved.
  * `clashes`: it clashes on a held batch's early run, where practice tells no rebuild until
  * that run's commit becomes the batch's version.
- * `clashes-branch`: an outside pull request that clashes with the branch work goes into, which
- * no rebuild is told for. `moved`: its pushed branch is no longer at the approved version.
+ * `clashes-change`: it clashes with the change `ahead` names, and no crewmate rebuilds it: none is
+ * told yet, or none can be, as for an outside pull request.
+ * `clashes-branch`: the same with the branch work goes into. `moved`: its pushed branch is no
+ * longer at the approved version. `refused`: the batch cannot take it, for `reason`.
  */
 const PRACTICE_LINE_STATES = [
   "fits",
@@ -95,8 +97,10 @@ const PRACTICE_LINE_STATES = [
   "waiting-repair",
   "waiting-base",
   "clashes",
+  "clashes-change",
   "clashes-branch",
   "moved",
+  "refused",
 ] as const;
 export type PracticeLineState = (typeof PRACTICE_LINE_STATES)[number];
 
@@ -114,7 +118,10 @@ export type BatchPracticeSnapshot = {
     head: string;
     state: PracticeLineState;
     ahead?: string;
+    reason?: string;
   }[];
+  /** The change whose try is under way, never saved. */
+  trying?: { taskId: string; head: string };
 };
 
 type Entry = BatchPracticeSnapshot["entries"][number];
@@ -394,6 +401,7 @@ export class BatchPractice {
         } while (run.again);
       } finally {
         this.runs.delete(repo.id);
+        this.triesEnded(repo.id);
       }
     })();
     return run.done;
@@ -472,6 +480,12 @@ export class BatchPractice {
   private async bringUp(repo: RepoView): Promise<void> {
     await this.deleteUnnamed(repo);
     const edits = new Map<boolean, OwnEdits>();
+    const ownEdits = ({ record }: Plan) => {
+      const regenerates = record.regenerated !== undefined;
+      const own = edits.get(regenerates) ?? new OwnEdits(repo.path, regenerates);
+      edits.set(regenerates, own);
+      return own;
+    };
     // Not told in this run, though owed: the next run asks again.
     const later = new Set<string>();
     let ground: Ground | undefined;
@@ -495,7 +509,7 @@ export class BatchPractice {
       const next = plan.line.find((change) => this.untried(state, plan as Plan, ground, change));
       if (next) {
         worked = true;
-        plan = await this.try(repo, plan, ground, state, tip, next);
+        plan = await this.try(repo, plan, ground, state, tip, next, ownEdits(plan));
       } else {
         const owed = plan.trial
           ? undefined
@@ -510,10 +524,7 @@ export class BatchPractice {
             });
         if (owed) {
           worked = true;
-          const regenerates = plan.record.regenerated !== undefined;
-          const own = edits.get(regenerates) ?? new OwnEdits(repo.path, regenerates);
-          edits.set(regenerates, own);
-          const told = await this.answer(repo, plan, ground, state, tip, owed, own);
+          const told = await this.answer(repo, plan, ground, state, tip, owed, ownEdits(plan));
           if (told === "later") later.add(owed.taskId);
         } else if (await this.finish(repo, plan, ground, state, worked)) return;
         await nextTurn();
@@ -738,20 +749,17 @@ export class BatchPractice {
     state: State,
     tip: WaitingTip,
     change: BatchChange,
+    edits: OwnEdits,
   ): Promise<Plan | undefined> {
     const key = plan.waiting.get(change.taskId)?.key as string;
+    this.show(repo, plan, ground, state, change);
     const result = await (this.host.options.combine ?? combineChanges)({
       ...this.combineInput(repo, plan, ground),
       tip: membersOf(tip),
       changes: [change],
     });
     const left = result.leftOut[0];
-    // The combine leaves an outside pull request out with the same reason when it clashes with
-    // the open batch it was tried on, so the branch itself is asked.
-    const clashesBranch =
-      change.fork !== undefined &&
-      left?.reason === LEFT_OUT_WORDS.conflict &&
-      (await versionsClash(repo.path, ground.main, change.head));
+    const clash = left ? await this.clashWith(repo, plan, ground, tip, left, edits) : {};
     await nextTurn();
     return this.turn(repo, () => {
       const now = this.stands(repo, plan, state, tip, [change]);
@@ -761,18 +769,81 @@ export class BatchPractice {
         state.tip = { onto: tip.onto, members: [...tip.members, { key, member: joined }] };
         state.verdicts.delete(change.taskId);
       } else {
-        const clash = left?.clash === true;
         state.verdicts.set(change.taskId, {
           key,
-          on: this.restsOn(state, now.plan, ground, change, clash),
+          on: this.restsOn(state, now.plan, ground, change, left?.clash === true),
           ...(left ? { left } : {}),
-          ...(clashesBranch ? { clashesBranch: true } : {}),
+          ...clash,
         });
         if (left?.stackMain && !plan.trial)
           this.tellStackMain(repo, change, left.reason, left.stackMain);
       }
-      this.show(repo, now.plan, ground, state);
+      this.saveShown(repo, this.show(repo, now.plan, ground, state));
       return now.plan;
+    });
+  }
+
+  /**
+   * What a change left out for a clash clashes with, where the combine named no change ahead of
+   * it: the open batch's changes all stand beneath the one it was tried on, so the combine says
+   * the same of a clash with one of them as of one with the branch.
+   */
+  private async clashWith(
+    repo: RepoView,
+    plan: Plan,
+    ground: Ground,
+    tip: WaitingTip,
+    left: Combined["leftOut"][number],
+    edits: OwnEdits,
+  ): Promise<Pick<Verdict, "partner" | "clashesBranch">> {
+    const outside = left.change.fork !== undefined && left.reason === LEFT_OUT_WORDS.conflict;
+    if (left.ahead || left.holdsVersion || (plan.trial ? !outside : !left.clash && !outside))
+      return {};
+    const from = await this.ownFrom(repo, left);
+    const chain = [...plan.onMembers, ...membersOf(tip)];
+    const partner = await this.partnerIn(repo, plan, ground, left, from, chain, edits);
+    if (partner) return { partner: partner.taskId };
+    const regenerates = plan.record.regenerated !== undefined;
+    return (await versionsClash(repo.path, ground.main, left.change.head, from, regenerates))
+      ? { clashesBranch: true }
+      : {};
+  }
+
+  /** Tried as the combine carries it: a part whose base merged, as its own difference from it. */
+  private async ownFrom(
+    repo: RepoView,
+    { change, stackFrom }: Combined["leftOut"][number],
+  ): Promise<string | undefined> {
+    return (
+      stackFrom ??
+      (change.after
+        ? await mergedBaseIn(repo.path, change.head, this.merged(change.after))
+        : undefined)
+    );
+  }
+
+  private partnerIn(
+    repo: RepoView,
+    plan: Plan,
+    ground: Ground,
+    left: Combined["leftOut"][number],
+    from: string | undefined,
+    chain: readonly BatchMember[],
+    edits: OwnEdits,
+  ): Promise<BatchMember | undefined> {
+    // The combine marks a change built on a version no pass offered it.
+    const { head, onBatch } = left.change;
+    return clashPartner({
+      repoDir: repo.path,
+      head,
+      from,
+      carried: left.stackFrom ?? onBatch?.head ?? from,
+      holds: onBatch?.members ?? [],
+      chain,
+      root: (plan.trial ?? plan.open)?.base ?? ground.main,
+      main: ground.main,
+      regenerates: plan.record.regenerated !== undefined,
+      edits,
     });
   }
 
@@ -834,13 +905,7 @@ export class BatchPractice {
     )
       return settle("told");
     const regenerates = record.regenerated !== undefined;
-    // Tried as the combine carries it: a part whose base merged, as its own difference from it.
-    const from =
-      left.stackFrom ??
-      (change.after
-        ? await mergedBaseIn(repo.path, change.head, this.merged(change.after))
-        : undefined);
-    // The combine marks a change built on a version no pass offered it.
+    const from = await this.ownFrom(repo, left);
     const { onBatch } = left.change;
     // The version told is a commit of the tip, so it carries the changes up to the first that
     // would wait for this one.
@@ -853,20 +918,11 @@ export class BatchPractice {
       !open &&
       !onBatch &&
       (await versionsClash(repo.path, ground.main, change.head, from, regenerates));
+    const chain = [...plan.onMembers, ...fitting];
     const partner =
       fitting.find((member) => member.taskId === left.ahead) ??
-      (await clashPartner({
-        repoDir: repo.path,
-        head: change.head,
-        from,
-        carried: left.stackFrom ?? onBatch?.head ?? from,
-        holds: onBatch?.members ?? [],
-        chain: [...plan.onMembers, ...fitting],
-        root: open?.base ?? ground.main,
-        main: ground.main,
-        regenerates,
-        edits,
-      }));
+      chain.find((member) => member.taskId === verdict.partner) ??
+      (await this.partnerIn(repo, plan, ground, left, from, chain, edits));
     // A change that clashes with the default branch and with no change that fits, with no batch to
     // build on, is brought up to date with that branch: it needs no version carrying others.
     const mainOnly = mainClash && !partner;
@@ -989,9 +1045,16 @@ export class BatchPractice {
       return change.after
         ? { taskId, head, state: "waiting-base", ahead: change.after }
         : undefined;
+    const clashing = left?.ahead ?? verdict?.partner;
+    const ahead = clashing ? { ahead: clashing } : {};
+    const refused = (reason: string) => ({ taskId, head, state: "refused" as const, reason });
+    // What it clashes with, while no crewmate rebuilds it.
+    const clash = (): Entry | undefined => {
+      if (clashing) return { taskId, head, state: "clashes-change", ahead: clashing };
+      return verdict?.clashesBranch ? { taskId, head, state: "clashes-branch" } : undefined;
+    };
     if (left && !left.clash) {
       if (left.reason === LEFT_OUT_WORDS.moved) return { taskId, head, state: "moved" };
-      if (verdict?.clashesBranch) return { taskId, head, state: "clashes-branch" };
       // A stacked change waits for the change whose branch that is, or, with no such change in the
       // line or the open batch, for the open task whose branch it is, such as one not approved yet.
       if (left.stacked)
@@ -1001,25 +1064,31 @@ export class BatchPractice {
               ? undefined
               : this.host.options.branchTask?.(plan.repo, change.base)),
         );
-      return left.behind ? waits(goesBehind(change, owners)) : undefined;
+      return (left.behind ? waits(goesBehind(change, owners)) : clash()) ?? refused(left.reason);
     }
     const told = plan.record.rebuilds?.find((entry) => entry.taskId === taskId);
     if (left) {
-      if (this.keepsPlace(plan, left)) return waits(goesBehind(change, owners));
-      if (verdict?.answered === "unpublished") return undefined;
-      const ahead = left.ahead ? { ahead: left.ahead } : {};
-      if (plan.trial && !this.toldStands(state, plan, change))
-        return { taskId, head, state: "clashes", ...ahead };
-      return { taskId, head, state: "rebuilding", ...ahead };
+      if (this.keepsPlace(plan, left))
+        return waits(goesBehind(change, owners)) ?? clash() ?? refused(left.reason);
+      const rebuilding = verdict?.answered === "told" || this.toldStands(state, plan, change);
+      if (plan.trial && !rebuilding) return { taskId, head, state: "clashes", ...ahead };
+      if (rebuilding) return { taskId, head, state: "rebuilding", ...ahead };
+      return clash() ?? refused(left.reason);
     }
     if (this.toldStands(state, plan, change)) {
-      const ahead = told?.settles?.[0];
-      return { taskId, head, state: "rebuilding", ...(ahead ? { ahead } : {}) };
+      const settled = told?.settles?.[0];
+      return { taskId, head, state: "rebuilding", ...(settled ? { ahead: settled } : {}) };
     }
     return undefined;
   }
 
-  private show(repo: RepoView, plan: Plan, ground: Ground, state: State): BatchPracticeSnapshot {
+  private show(
+    repo: RepoView,
+    plan: Plan,
+    ground: Ground,
+    state: State,
+    trying?: BatchChange,
+  ): BatchPracticeSnapshot {
     const known = this.snapshots.get(repo.id) ?? plan.record.checked;
     const entries: Entry[] = [
       ...plan.heldBack,
@@ -1032,6 +1101,8 @@ export class BatchPractice {
         return (known?.entries ?? []).flatMap((last) => {
           // A newer version of the app may have saved a state this one does not know.
           const state = PRACTICE_LINE_STATES.find((each) => each === last.state);
+          // A clash on an early run says nothing once the line goes on another version.
+          if (state === "clashes" && !plan.trial) return [];
           return state && last.taskId === change.taskId && last.head === change.head
             ? [{ ...last, state }]
             : [];
@@ -1044,8 +1115,33 @@ export class BatchPractice {
         ? { branch: ground.defaultBranch }
         : {}),
     };
-    this.keep(repo.id, shown);
+    this.keep(
+      repo.id,
+      trying ? { ...shown, trying: { taskId: trying.taskId, head: trying.head } } : shown,
+    );
     return shown;
+  }
+
+  /** A run that stopped at a try, such as one git failed, leaves no change reading as tried. */
+  private triesEnded(repoId: string): void {
+    const kept = this.snapshots.get(repoId);
+    if (!kept?.trying) return;
+    const { trying: _ended, ...rest } = kept;
+    this.keep(repoId, rest);
+  }
+
+  /**
+   * Kept after each try, not once all are done: the batch the tip stands on may form, merge or
+   * the app may close meanwhile, and the panel then reads these until each change's next try.
+   */
+  private saveShown(repo: RepoView, shown: BatchPracticeSnapshot, always = false): void {
+    const record = this.host.record(repo.id);
+    const { at: _at, ...last } = record.checked ?? { at: 0 };
+    if (always || JSON.stringify(last) !== JSON.stringify(shown))
+      this.host.save(repo.id, {
+        ...record,
+        checked: { at: this.host.options.now(), ...shown },
+      });
   }
 
   /** Nothing is owed: keep what was read, unless the record moved meanwhile. Whether it ended. */
@@ -1062,13 +1158,7 @@ export class BatchPractice {
       const now = this.stands(repo, plan, state, tip, plan.line);
       if (!now) return true;
       if (!now.stands || now.plan.line.length !== plan.line.length) return false;
-      const shown = this.show(repo, now.plan, ground, state);
-      const { at: _at, ...last } = now.plan.record.checked ?? { at: 0 };
-      if (worked || JSON.stringify(last) !== JSON.stringify(shown))
-        this.host.save(repo.id, {
-          ...now.plan.record,
-          checked: { at: this.host.options.now(), ...shown },
-        });
+      this.saveShown(repo, this.show(repo, now.plan, ground, state), worked);
       // A stack's disposition waits while the batch is stale; an early run decides nothing.
       if (!now.plan.trial)
         this.stacks.set(repo.id, {

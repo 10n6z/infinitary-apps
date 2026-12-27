@@ -633,12 +633,12 @@ export const batchRebuildSchema = z.object({
 export type BatchRebuild = z.infer<typeof batchRebuildSchema>;
 
 /**
- * The result of the last finished check of the changes in line (docs/forge.md, "The Batches
- * panel"), saved so the Batches panel's counts outlive an app restart and the batch it was made
+ * What the last check of the changes in line read, kept after each change's own try (docs/forge.md,
+ * "The Batches panel"), saved so the Batches panel's counts outlive an app restart and the batch it was made
  * on. Only the panel reads it: no rebuild is told from it.
  */
 export const batchCheckedSchema = z.object({
-  /** When the check finished (epoch ms). */
+  /** When it was last read (epoch ms). */
   at: z.number(),
   /** The open batch's or early run's version it was made on; null on the branch work goes into. */
   onto: z.string().nullable(),
@@ -658,6 +658,8 @@ export const batchCheckedSchema = z.object({
        */
       state: z.string(),
       ahead: z.string().optional(),
+      /** Why the batch cannot take it, in the English a left-out reason has. */
+      reason: z.string().optional(),
     }),
   ),
 });
@@ -1422,8 +1424,8 @@ export const batchesViewSchema = z.object({
        */
       practiceOnTrial: z.boolean().optional(),
       /**
-       * When the check `line` reads from finished (epoch ms), while that is a saved result: no
-       * check of this app run has finished on the batch as it is now.
+       * When what `line` reads was last read (epoch ms), while that is a saved result: this app
+       * run has checked nothing on the batch as it is now.
        */
       practiceAt: z.number().optional(),
       line: z.array(
@@ -1449,8 +1451,14 @@ export const batchesViewSchema = z.object({
            * to count on: it waits for that batch's repair, or for it to combine again.
            */
           practiceWaitsBatch: z.boolean().optional(),
-          /** The branch work goes into, which this outside pull request clashes with. */
+          /** The branch work goes into, which it clashes with while no crewmate rebuilds it. */
           practiceClashesWith: z.string().optional(),
+          /** Key of the change ahead it clashes with while no crewmate rebuilds it. */
+          practiceClashesKey: z.string().optional(),
+          /** Its first try is under way: it has no result to show yet. */
+          practiceTrying: z.boolean().optional(),
+          /** Why the batch cannot take it as approved, in the words `leftOut` says a reason in. */
+          practiceRefused: z.string().optional(),
           /** Its pushed branch is no longer at the approved version. */
           practiceMoved: z.boolean().optional(),
         }),

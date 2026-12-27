@@ -34,7 +34,9 @@ export type Verdict = {
   on: string;
   /** Absent for a change waiting for the one it is built on. */
   left?: Combined["leftOut"][number];
-  /** An outside pull request that clashes with the branch work goes into. */
+  /** The change ahead of it that it clashes with, where the combine named none. */
+  partner?: string;
+  /** It clashes with the branch work goes into and with no change ahead of it. */
   clashesBranch?: true;
   /** Its crewmate was told, or cannot be: nothing more is owed until it is tried again. */
   answered?: "told" | "unpublished";

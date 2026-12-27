@@ -564,6 +564,7 @@
         <item quantity="many">Dávka #%2$s · %1$s změny</item>
         <item quantity="other">Dávka #%2$s · %1$s změn</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">Koliduje s úkolem %1$s</string>
     <string name="batchesPanelChangeClashesTrial">Koliduje v předběžném běhu dávky #%1$s</string>
     <string name="batchesPanelChangeClashesWith">Koliduje s větví %1$s</string>
     <string name="batchesPanelChangeFits">Zapadá</string>
@@ -571,6 +572,8 @@
     <string name="batchesPanelChangeMoved">Změněno od schválení</string>
     <string name="batchesPanelChangeRebuilding">Znovu se sestavuje</string>
     <string name="batchesPanelChangeRebuildingAhead">Znovu se sestavuje – kolidovala s úkolem %1$s</string>
+    <string name="batchesPanelChangeRefused">Nemůže se přidat: %1$s</string>
+    <string name="batchesPanelChangeTrying">Právě se zkouší</string>
     <string name="batchesPanelChangeUnchecked">Zatím nezkontrolováno</string>
     <string name="batchesPanelChangeWaitsBatchCombine">Čeká, až se dávka #%1$s znovu spojí</string>
     <string name="batchesPanelChangeWaitsBatchRepair">Čeká na opravu dávky #%1$s</string>
@@ -691,6 +694,12 @@
         <item quantity="many">%1$s koliduje</item>
         <item quantity="other">%1$s koliduje</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="one">%1$s koliduje s úkolem %2$s</item>
+        <item quantity="few">%1$s kolidují s úkolem %2$s</item>
+        <item quantity="many">%1$s koliduje s úkolem %2$s</item>
+        <item quantity="other">%1$s koliduje s úkolem %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="one">%2$s koliduje s větví %1$s</item>
         <item quantity="few">%2$s kolidují s větví %1$s</item>
@@ -718,7 +727,19 @@
         <item quantity="many">%1$s se znovu sestavuje</item>
         <item quantity="other">%1$s se znovu sestavuje</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="one">%1$s se nemůže přidat</item>
+        <item quantity="few">%1$s se nemohou přidat</item>
+        <item quantity="many">%1$s se nemůže přidat</item>
+        <item quantity="other">%1$s se nemůže přidat</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">Zkontrolováno v předběžném běhu zadržené dávky #%1$s. Změna, která tam koliduje, dostane pokyn k novému sestavení, až když se tento běh stane verzí dávky.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="one">%1$s se právě zkouší</item>
+        <item quantity="few">%1$s se právě zkoušejí</item>
+        <item quantity="many">%1$s se právě zkouší</item>
+        <item quantity="other">%1$s se právě zkouší</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="one">%1$s zatím nezkontrolovaná</item>
         <item quantity="few">%1$s zatím nezkontrolované</item>

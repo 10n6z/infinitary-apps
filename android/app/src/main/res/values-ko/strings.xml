@@ -519,6 +519,7 @@
     <plurals name="batchesPanelBatchTitle">
         <item quantity="other">일괄 끌어오기 요청 #%2$s · 변경 %1$s개</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">%1$s와(과) 충돌</string>
     <string name="batchesPanelChangeClashesTrial">#%1$s의 조기 실행에서 충돌</string>
     <string name="batchesPanelChangeClashesWith">%1$s와(과) 충돌</string>
     <string name="batchesPanelChangeFits">들어갈 수 있음</string>
@@ -526,6 +527,8 @@
     <string name="batchesPanelChangeMoved">승인 후 변경됨</string>
     <string name="batchesPanelChangeRebuilding">재구성 중</string>
     <string name="batchesPanelChangeRebuildingAhead">재구성 중 (%1$s와 충돌)</string>
+    <string name="batchesPanelChangeRefused">들어갈 수 없음: %1$s</string>
+    <string name="batchesPanelChangeTrying">지금 시도 중</string>
     <string name="batchesPanelChangeUnchecked">아직 확인 전</string>
     <string name="batchesPanelChangeWaitsBatchCombine">#%1$s의 재결합을 기다리는 중</string>
     <string name="batchesPanelChangeWaitsBatchRepair">#%1$s의 복구를 기다리는 중</string>
@@ -634,6 +637,9 @@
     <plurals name="batchesPanelPracticeClashes">
         <item quantity="other">%1$s개 충돌</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="other">%1$s개 %2$s와(과) 충돌</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="other">%2$s개 %1$s와(과) 충돌</item>
     </plurals>
@@ -649,7 +655,13 @@
     <plurals name="batchesPanelPracticeRebuilding">
         <item quantity="other">%1$s개 재구성 중</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="other">%1$s개 들어갈 수 없음</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">보류된 #%1$s의 조기 실행에서 확인했습니다. 여기서 충돌하는 변경은 그 실행이 일괄 버전이 된 뒤에만 재구성을 요청받습니다.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="other">%1$s개 지금 시도 중</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="other">%1$s개 아직 확인 전</item>
     </plurals>

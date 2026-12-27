@@ -496,9 +496,12 @@ const CLOCK_DIGITS = /\p{Nd}+(?:[:.]\p{Nd}+)+/gu;
  * `word-break: keep-all` (9: / 25 م), where Chromium keeps it whole.
  */
 function keepWhole(words: string, change: PanelBatchRepo["line"][number]): ReactNode {
-  const key = [change.practiceAheadKey, change.practiceWaitsKey, change.afterKey].find(
-    (each): each is string => typeof each === "string" && each !== "" && words.includes(each),
-  );
+  const key = [
+    change.practiceAheadKey,
+    change.practiceWaitsKey,
+    change.practiceClashesKey,
+    change.afterKey,
+  ].find((each): each is string => typeof each === "string" && each !== "" && words.includes(each));
   const pieces = [
     ...(key ? [{ at: words.indexOf(key), text: key }] : []),
     ...[...words.matchAll(CLOCK_DIGITS)].map((match) => ({ at: match.index, text: match[0] })),

@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "%1$@ 的合并已经发出，所以不能再停止。";
 "batchesControlStopUnread" = "应用已请求关闭 %1$@，但在项目所在之处读不回来，所以不能确定它是否已关闭。新的一批已暂停，应用会在下一轮再读一次。";
 "batchesPanelAfter" = "排在 #%1$@ 之后";
+"batchesPanelChangeClashesKey" = "与 %1$@ 冲突";
 "batchesPanelChangeClashesTrial" = "在 #%1$@ 的提前运行上冲突";
 "batchesPanelChangeClashesWith" = "与 %1$@ 冲突";
 "batchesPanelChangeFits" = "可加入";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "批准后有改动";
 "batchesPanelChangeRebuilding" = "正在重建";
 "batchesPanelChangeRebuildingAhead" = "正在重建（与 %1$@ 冲突）";
+"batchesPanelChangeRefused" = "无法加入：%1$@";
+"batchesPanelChangeTrying" = "正在尝试";
 "batchesPanelChangeUnchecked" = "尚未检查";
 "batchesPanelChangeWaitsBatchCombine" = "等待 #%1$@ 重新合并";
 "batchesPanelChangeWaitsBatchRepair" = "等待 #%1$@ 修复";

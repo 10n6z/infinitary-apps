@@ -549,6 +549,7 @@
         <item quantity="many">Lote #%2$s · %1$s cambios</item>
         <item quantity="other">Lote #%2$s · %1$s cambios</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">Choca con %1$s</string>
     <string name="batchesPanelChangeClashesTrial">Choca en la ejecución anticipada de #%1$s</string>
     <string name="batchesPanelChangeClashesWith">Choca con %1$s</string>
     <string name="batchesPanelChangeFits">Encaja</string>
@@ -556,6 +557,8 @@
     <string name="batchesPanelChangeMoved">Cambió desde la aprobación</string>
     <string name="batchesPanelChangeRebuilding">Reconstruyendo</string>
     <string name="batchesPanelChangeRebuildingAhead">Reconstruyendo, conflicto con %1$s</string>
+    <string name="batchesPanelChangeRefused">No puede entrar: %1$s</string>
+    <string name="batchesPanelChangeTrying">Probándose ahora</string>
     <string name="batchesPanelChangeUnchecked">Sin comprobar aún</string>
     <string name="batchesPanelChangeWaitsBatchCombine">Espera a que #%1$s se combine de nuevo</string>
     <string name="batchesPanelChangeWaitsBatchRepair">Espera la reparación de #%1$s</string>
@@ -672,6 +675,11 @@
         <item quantity="many">%1$s chocan</item>
         <item quantity="other">%1$s chocan</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="one">%1$s choca con %2$s</item>
+        <item quantity="many">%1$s chocan con %2$s</item>
+        <item quantity="other">%1$s chocan con %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="one">%2$s choca con %1$s</item>
         <item quantity="many">%2$s chocan con %1$s</item>
@@ -695,7 +703,17 @@
         <item quantity="many">%1$s reconstruyendo</item>
         <item quantity="other">%1$s reconstruyendo</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="one">%1$s no puede entrar</item>
+        <item quantity="many">%1$s no pueden entrar</item>
+        <item quantity="other">%1$s no pueden entrar</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">Comprobado en la ejecución anticipada del lote detenido #%1$s. Un cambio que choca ahí debe reconstruirse solo cuando esa ejecución pase a ser la versión del lote.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="one">%1$s probándose ahora</item>
+        <item quantity="many">%1$s probándose ahora</item>
+        <item quantity="other">%1$s probándose ahora</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="one">%1$s sin comprobar aún</item>
         <item quantity="many">%1$s sin comprobar aún</item>

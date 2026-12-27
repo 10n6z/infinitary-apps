@@ -361,6 +361,7 @@ describe("a practice combine of the changes waiting in line", () => {
       taskId: "task-waiting",
       head: waiting.head,
       state: "rebuilding",
+      ahead: "task-member",
     });
 
     const rebuilt = rebuild(at, waiting, told.branch, told.on, "'date', 'total', 'tax', 'fee'");

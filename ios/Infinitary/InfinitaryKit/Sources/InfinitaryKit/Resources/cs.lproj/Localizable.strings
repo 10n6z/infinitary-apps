@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "Sloučení dávky %1$@ už bylo odesláno, takže ji už nelze zastavit.";
 "batchesControlStopUnread" = "Aplikace požádala o zavření dávky %1$@, ale u hostitele projektu ji nemohla znovu načíst, takže neví, jestli se zavřela. Nové dávky jsou pozastavené a aplikace ji znovu načte při dalším průchodu.";
 "batchesPanelAfter" = "po dávce #%1$@";
+"batchesPanelChangeClashesKey" = "Koliduje s úkolem %1$@";
 "batchesPanelChangeClashesTrial" = "Koliduje v předběžném běhu dávky #%1$@";
 "batchesPanelChangeClashesWith" = "Koliduje s větví %1$@";
 "batchesPanelChangeFits" = "Zapadá";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "Změněno od schválení";
 "batchesPanelChangeRebuilding" = "Znovu se sestavuje";
 "batchesPanelChangeRebuildingAhead" = "Znovu se sestavuje – kolidovala s úkolem %1$@";
+"batchesPanelChangeRefused" = "Nemůže se přidat: %1$@";
+"batchesPanelChangeTrying" = "Právě se zkouší";
 "batchesPanelChangeUnchecked" = "Zatím nezkontrolováno";
 "batchesPanelChangeWaitsBatchCombine" = "Čeká, až se dávka #%1$@ znovu spojí";
 "batchesPanelChangeWaitsBatchRepair" = "Čeká na opravu dávky #%1$@";

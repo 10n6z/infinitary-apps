@@ -564,6 +564,7 @@
         <item quantity="many">Пакет #%2$s · %1$s изменений</item>
         <item quantity="other">Пакет #%2$s · %1$s изменения</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">Конфликтует с %1$s</string>
     <string name="batchesPanelChangeClashesTrial">Конфликтует на раннем прогоне #%1$s</string>
     <string name="batchesPanelChangeClashesWith">Конфликтует с %1$s</string>
     <string name="batchesPanelChangeFits">Подходит</string>
@@ -571,6 +572,8 @@
     <string name="batchesPanelChangeMoved">Изменено после одобрения</string>
     <string name="batchesPanelChangeRebuilding">Пересобирается</string>
     <string name="batchesPanelChangeRebuildingAhead">Пересобирается, конфликт с %1$s</string>
+    <string name="batchesPanelChangeRefused">Не может войти: %1$s</string>
+    <string name="batchesPanelChangeTrying">Пробуется сейчас</string>
     <string name="batchesPanelChangeUnchecked">Ещё не проверено</string>
     <string name="batchesPanelChangeWaitsBatchCombine">Ждёт повторной сборки #%1$s</string>
     <string name="batchesPanelChangeWaitsBatchRepair">Ждёт починки #%1$s</string>
@@ -691,6 +694,12 @@
         <item quantity="many">%1$s конфликтуют</item>
         <item quantity="other">%1$s конфликтуют</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="one">%1$s конфликтует с %2$s</item>
+        <item quantity="few">%1$s конфликтуют с %2$s</item>
+        <item quantity="many">%1$s конфликтуют с %2$s</item>
+        <item quantity="other">%1$s конфликтуют с %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="one">%2$s конфликтует с %1$s</item>
         <item quantity="few">%2$s конфликтуют с %1$s</item>
@@ -718,7 +727,19 @@
         <item quantity="many">%1$s пересобираются</item>
         <item quantity="other">%1$s пересобираются</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="one">%1$s не может войти</item>
+        <item quantity="few">%1$s не могут войти</item>
+        <item quantity="many">%1$s не могут войти</item>
+        <item quantity="other">%1$s не могут войти</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">Проверено на раннем прогоне приостановленного пакета #%1$s. Изменение с конфликтом получит просьбу пересобраться, только когда этот прогон станет версией пакета.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="one">%1$s пробуется сейчас</item>
+        <item quantity="few">%1$s пробуются сейчас</item>
+        <item quantity="many">%1$s пробуются сейчас</item>
+        <item quantity="other">%1$s пробуются сейчас</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="one">%1$s ещё не проверено</item>
         <item quantity="few">%1$s ещё не проверены</item>
