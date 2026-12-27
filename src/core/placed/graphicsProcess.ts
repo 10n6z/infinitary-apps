@@ -2,9 +2,11 @@ import type { GraphicsAnswer } from "./graphicsReader";
 import { readGraphicsBusy, readGraphicsTimes } from "./macGraphics";
 
 /**
- * The graphics reads' own process. The driver's values pass through the
- * system's own calls (./macGraphics.ts), and one handed a bad address ends the
- * process that made it, which no `catch` stops; here that costs one reading.
+ * The graphics reads' own process. On an Apple chip a signal that arrives
+ * while koffi loads a call's arguments can overwrite them, and a system call
+ * handed a wrong address ends the process that made it, which no `catch`
+ * stops. The app is signalled each time a program it started ends; this
+ * process starts none, and a fault here costs one reading.
  * It answers each message with one reading.
  *
  * The same file runs under Electron's `utilityProcess` in the app (reached

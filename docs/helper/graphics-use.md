@@ -15,12 +15,14 @@ A connection that has drawn nothing yet has an empty list, which is 0.
 
 ## The process that reads it
 
-The driver's values pass through the system's own calls,
-and one of those given a bad address ends the process that made it,
-which no `catch` stops.
+On an Apple chip a signal can overwrite the arguments of a call made through Koffi while they are being loaded,
+such as the one macOS sends when a program the process started ends.
+A system call given a wrong address ends the process that made it,
+which no `catch` stops, and the app starts and ends programs all the time.
 So one lasting process makes them (`src/core/placed/graphicsProcess.ts`, "Infinitary Graphics Use" in Activity Monitor),
 on the home computer and on a computer that runs work,
 and the app only asks it (`GraphicsReader`, `src/core/placed/graphicsReader.ts`).
+That process starts no program, so none of its own ends in the middle of a call.
 No reading starts a program while that process lives.
 
 - A process that ends in the middle of a read costs that reading's graphics figures, and the next reading starts another.
