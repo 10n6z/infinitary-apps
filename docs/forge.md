@@ -2730,15 +2730,27 @@ Commits not up yet go with the batch's branch,
 as for a change approved just before,
 and pictures not up yet go as its pull request opens,
 which takes those already on their way once they are up.
+A picture the host refused goes again then,
+or with the next change that fits.
+One whose answer never came,
+as when the app closed or the connection dropped meanwhile,
+may be there already,
+so it is never sent again by itself:
+the pull request opens without that change's story and Activity names it,
+until its crewmate sends the picture again on the captain's word (`recovery.retryUploads`).
 
 The ref names a kept commit: the tip's version,
-with every commit that version replaced named behind it.
+with every commit that version replaced named behind it,
+up to 400.
 What a host holds is read from the commits git is told of,
 so when the tip's commits are written again,
 as when the batch ahead merged,
 their files would all go up again without those names.
 A start whose own commits were just written again sends the kept commit in the same push as the branch,
 and sends the branch alone when that push is refused (`SentAhead.beside`).
+That kept commit is the batch's version,
+which holds none of the changes waiting behind the batch,
+so the next one names again what it named (`replacedBy`).
 
 The record keeps the ref beside the practice versions' (`BatchRecord.practiced`),
 and the pass that finds no change waiting deletes it.
@@ -2755,7 +2767,9 @@ Evidence:
 the host writing down what each push holds:
 each waiting change's file sent once and a start that sends no object,
 the same after a change ahead left,
-after the default branch moved and after a restart,
+after the default branch moved,
+after the open batch ahead was combined again and after a restart,
+no picture sent once the project's address moved,
 the ref deleted once nothing waits,
 and a start on a host that refuses the ref) and `src/core/orchestrator/changePresentations.batch.test.ts` (pictures sent once,
 and a crewmate's story that waits for them).

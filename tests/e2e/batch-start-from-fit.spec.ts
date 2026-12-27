@@ -20,8 +20,9 @@ import { focusOn, pressKey } from "./windowKeys";
  *
  * - Promised result: with three changes that fit and two that clash, both clashing changes are told
  *   to rebuild together, and Start now opens a batch at the very commit the waiting batch stood on,
- *   which the project's host held already, on no branch (INF-19449, "A batch's push and its pull
- *   request open in a few seconds").
+ *   which the app had sent ahead by then, on no branch (INF-19449, "A batch's push and its pull
+ *   request open in a few seconds"). One folder is this project's clone and its host at once, so
+ *   what each of them holds is read in `src/core/batches/sentAhead.test.ts`.
  * - Data: `launchChecking`'s project, paused with five changes waiting, two of them writing one
  *   file the third also writes; real git for the combine and the push, and a stand-in GitHub.
  * - Completion signal: the counts line's own words, the saved rebuilds, and the pull request the
