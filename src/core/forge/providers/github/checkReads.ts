@@ -212,7 +212,7 @@ export class GitHubChecks {
       rules ??= readBranchCheckRules(this.options.repoPath, base, this.options.pages);
       return rules;
     };
-    let required: Promise<string[]> | undefined;
+    let required: Promise<string[] | undefined> | undefined;
     const requiredNames = () => {
       required ??= this.requiredNames(change, rulesOf);
       return required;
@@ -624,7 +624,7 @@ export class GitHubChecks {
     runs: CheckRunJson[],
     workflowRuns: SuiteRunJson[],
     recovered: Map<number, ForgeCheckState>,
-    requiredNames: () => Promise<string[]>,
+    requiredNames: () => Promise<string[] | undefined>,
   ): Promise<ForgeCheck[]> {
     const read = runs.map((run) => {
       const workflow = workflowRuns.find((item) => item.check_suite_id === run.check_suite?.id);
@@ -783,23 +783,46 @@ export class GitHubChecks {
   private async failureAllowed(
     check: CheckRunJson,
     run: SuiteRunJson,
-    requiredNames: () => Promise<string[]>,
+    requiredNames: () => Promise<string[] | undefined>,
   ): Promise<boolean> {
     if (check.id === undefined || run.id === undefined || !passed(run)) return false;
-    const job = await this.jobOf(check.id);
-    return job?.run_id === run.id && !(await requiredNames()).includes(check.name);
+    // A job shares its check's id. Asked for one at a time, never from the run's
+    // list: GitHub answered 502 to 5 of 24 lists of about 90 jobs.
+    const job = await this.known<ActionsJob>(`actions/jobs/${check.id}`);
+    if (job?.run_id !== run.id) return false;
+    const required = await requiredNames();
+    return required !== undefined && !required.includes(check.name);
   }
 
   /**
-   * The job a check is, which shares its id, or undefined where GitHub knows
-   * no such job or refuses the read. Asked for one at a time, never from the
-   * run's list: GitHub answered 502 to 5 of 24 lists of about 90 jobs.
+   * The checks the branch a pull request goes into requires, by name, from its
+   * rule sets and its branch protection, or undefined where GitHub does not
+   * say. The branch itself names what its protection requires to anyone who
+   * can read it; the protection's own address answers only an administrator.
+   * A change that names no base, as a batch's does, has it read from the pull
+   * request.
    */
-  private async jobOf(check: number): Promise<ActionsJob | undefined> {
+  private async requiredNames(
+    change: ForgeChange,
+    rulesOf: (base: string) => Promise<BranchCheckRules>,
+  ): Promise<string[] | undefined> {
+    if (change.number === undefined) return [];
+    const base =
+      change.base ??
+      (await this.known<{ base?: { ref?: string } }>(`pulls/${change.number}`))?.base?.ref;
+    if (!base) return undefined;
+    const branch = await this.known<{
+      protection?: { required_status_checks?: { contexts?: string[] } };
+    }>(`branches/${base.split("/").map(encodeURIComponent).join("/")}`);
+    if (!branch) return undefined;
+    const { required } = await rulesOf(base);
+    return [...required, ...(branch.protection?.required_status_checks?.contexts ?? [])];
+  }
+
+  /** One read of the repository's, or undefined where GitHub knows no such thing or refuses it. */
+  private async known<T>(path: string): Promise<T | undefined> {
     try {
-      return (await this.options.read(
-        `${this.options.repoPath}/actions/jobs/${check}`,
-      )) as ActionsJob;
+      return (await this.options.read(`${this.options.repoPath}/${path}`)) as T;
     } catch (caught) {
       if (
         isSignInForgeFailure(caught) ||
@@ -809,26 +832,6 @@ export class GitHubChecks {
         throw caught;
       return undefined;
     }
-  }
-
-  /**
-   * The checks the rules on the branch a pull request goes into require, by
-   * name. A change that names no base, as a batch's does, has it read from
-   * the pull request.
-   */
-  private async requiredNames(
-    change: ForgeChange,
-    rulesOf: (base: string) => Promise<BranchCheckRules>,
-  ): Promise<string[]> {
-    if (change.number === undefined) return [];
-    const base =
-      change.base ??
-      (
-        (await this.options.read(`${this.options.repoPath}/pulls/${change.number}`)) as {
-          base?: { ref?: string };
-        } | null
-      )?.base?.ref;
-    return base ? (await rulesOf(base)).required : [];
   }
 
   /**

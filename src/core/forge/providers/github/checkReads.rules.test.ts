@@ -148,6 +148,8 @@ async function github(scenario: Scenario) {
       scenario.branchRules
     )
       json(scenario.branchRules);
+    else if (req.method === "GET" && path === `${PROJECT}/branches/main`)
+      json({ name: "main", protection: { required_status_checks: { contexts: [] } } });
     else if (req.method === "GET" && scenario.jobs?.[Number(path.split("/actions/jobs/")[1])])
       json(scenario.jobs[Number(path.split("/actions/jobs/")[1])]);
     else if (req.method === "GET" && path === PROJECT)

@@ -1334,7 +1334,13 @@ because a token's own check,
 such as a test report's,
 can sit beside a run's jobs;
 one GitHub knows no job for counts as it reads.
-A check a rule on the base branch requires still holds, because GitHub refuses that merge, or lets a sign-in the rule exempts past it ("A merge past the branch rules").
+A check the base branch requires still holds,
+because GitHub refuses that merge,
+or lets a sign-in the rule exempts past it ("A merge past the branch rules"):
+one a rule set names,
+or one the branch's own protection names,
+which the branch itself says to anyone who can read it (`GET /branches/{base}`).
+Where GitHub does not say what the branch requires, the check counts as it reads.
 A cancelled or timed-out job its workflow lets fail counts as it reads.
 A check run that finished `neutral`, such as a report or coverage bot's, holds nothing and still reads neutral in the checks cell, since GitHub's required checks pass on success, skipped or neutral (INF-4552).
 A check that waits for a person to start it (`manual`) holds the change; the merge card's checks hold then names it as waiting to be started and promises no wake, since the check watch waits only on a check still queued or running.
@@ -1346,7 +1352,7 @@ A pull request's reading also asks the active rule sets on its base branch (`GET
 Each check a `required_status_checks` rule names with no check run or status of that name at the version reads `expected`, as GitHub's page shows it waiting for its status, such as when Actions is off and its workflow never runs.
 Each tool a `code_scanning` rule waits on with no check run of its name reads `expected` too, but only while GitHub reads the pull request blocked, since a scan that passed leaves its check and its merge protection shows only in that state.
 An `expected` check is also `manual`: it holds the change, the checks cell words it as required and not reported, and nothing runs for the check watch to wait on, so `check_change` and the merge card's checks hold tell the crewmate to read once more if it may still start, else to report it, and an absence declaration never passes it.
-A branch protection rule's required checks are readable only by an administrator, and a rules list GitHub refuses or cuts short reads as no rules, so a reading can miss what holds a pull request.
+A branch protection rule's required checks are not among those rule sets, and a rules list GitHub refuses or cuts short reads as no rules, so a reading can miss what holds a pull request.
 When GitHub reads the pull request blocked and nothing in the reading explains it - no failed, running or held check, no missing part, no review the host requires still holding it - `check_change` says the reading may be incomplete and asks the crewmate to say so on the merge card, and the merge card's checks hold says the same when it refuses the card.
 A pull request the host reads as conflicting with its base at the version read (`ForgePull.readiness` `conflict`; on GitHub `mergeable_state` `dirty`) never reads passed (#544, #1757).
 GitHub starts no `pull_request` workflow while a pull request conflicts, and `pull_request_target` ones still run, so the checks that passed are not its whole reading and the missing ones will not start.

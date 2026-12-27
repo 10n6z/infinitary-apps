@@ -218,6 +218,9 @@ describe("a held batch's early run with its declared fix", () => {
       }),
       "GET /repos/octo/meter/pulls/3001": () => ({ json: { number: 3001, base: { ref: "main" } } }),
       "GET /repos/octo/meter/rules/branches/main": () => ({ json: [] }),
+      "GET /repos/octo/meter/branches/main": () => ({
+        json: { name: "main", protection: { required_status_checks: { contexts: [] } } },
+      }),
     });
 
     // The run still goes, so GitHub has not said yet that the failed job may fail.
