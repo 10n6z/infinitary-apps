@@ -1108,6 +1108,8 @@ Its two query indexes, `tasks_created_at` and `task_tags_unjudged`, are created 
 A migration adds `task_time_totals`, one row per closed task and lane with the lane's total and the task's created and closed times (`docs/task-record.md`, "A finished task's time, kept"); it starts empty, so every task closed before keeps no totals and nothing is filled in for it.
 No existing row changes, and nothing asks the person for a step.
 The task writer alone writes it (`TaskTimeStore`), and the published `v_task_time_v1` reads it.
+A close also keeps the lanes `waiting-on-work` and `waiting-for-start`, with no migration: totals kept before stay as they are, their whole wait under `waiting-in-line`, and an older build's view reads the added lanes as two more rows.
+A task's `created` event keeps the start policy it was filed with (`startPolicy`), which an older build ignores; an event saved before has none, and none is filled in.
 An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
 An export this build writes carries no totals, so an imported closed task keeps none.
 Undoing it drops the published views first (`docs/ui-plugins.md`), then the table, and removes the migration's history row; the next open re-creates the views that build publishes.

@@ -1200,6 +1200,7 @@ export class TaskService {
           key,
           kind: record.kind,
           status,
+          startPolicy: record.startPolicy,
           ...(parent ? { parentId: parent.id, parentKey: parent.key } : {}),
         },
         feed: false,

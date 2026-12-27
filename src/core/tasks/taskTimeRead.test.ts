@@ -2,16 +2,26 @@ import type { Card } from "@shared/cards";
 import type { CheckSnapshot } from "@shared/checkSnapshot";
 import type { LoadRun } from "@shared/load";
 import type { TaskTime, TaskTimeLane } from "@shared/taskTime";
+import { taskTimeLaneSchema, UNSPLIT_TIME_LANES } from "@shared/taskTime";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { standingApproval } from "../../../tests/helpers/settleHarness";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { CardService } from "../orchestrator/cardService";
 import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
 import type { TaskEvent } from "../storage/taskEventStore";
-import type { MergeAuthorization } from "../storage/taskRecordTypes";
+import type { MergeAuthorization, TaskRecord } from "../storage/taskRecordTypes";
 import { condenseActivity } from "./recordActivity";
 import { seedTask } from "./seedTask";
+import { startHoldsOf } from "./startWaits";
 import { TaskService } from "./taskService";
-import { TIME_EVENT_KINDS, taskTimeFrom } from "./taskTimeRead";
+import {
+  type TaskTimeSources,
+  TIME_EVENT_KINDS,
+  taskTimeFrom,
+  unsplitTimeFrom,
+} from "./taskTimeRead";
 
 // The plan for outside request #457, part time-on-record: where a task's
 // time went, worked out at each read from the records the app keeps, each
@@ -22,11 +32,11 @@ const T0 = Date.parse("2026-11-02T17:00:00.000Z");
 const MIN = 60_000;
 const at = (minutes: number) => T0 + minutes * MIN;
 
-function world() {
+function world(options: Partial<ConstructorParameters<typeof TaskService>[0]> = {}) {
   const db = openInMemoryDatabase();
   let clock = T0;
   const now = () => clock;
-  const tasks = new TaskService({ db, strict: true, now });
+  const tasks = new TaskService({ db, strict: true, now, ...options });
   const cardStore = new CardStore(db);
   const cards = new CardService({
     now,
@@ -48,6 +58,7 @@ function world() {
       assignee: "crewmate 7",
     });
   return {
+    db,
     tasks,
     cardStore,
     cards,
@@ -66,6 +77,19 @@ const reading = (state: "pending" | "success"): CheckSnapshot => ({
   complete: true,
   absenceDeclared: false,
 });
+
+/** The read with what held the start, from the same task service, as the app takes it. */
+const timeFrom = (
+  tasks: TaskService,
+  sources: Omit<TaskTimeSources, "record" | "events" | "startHolds"> & {
+    record: TaskRecord;
+    events: readonly TaskEvent[];
+  },
+) =>
+  taskTimeFrom({
+    ...sources,
+    startHolds: startHoldsOf(tasks, sources.record, sources.events),
+  });
 
 const lane = (time: TaskTime, name: TaskTimeLane) => {
   const found = time.lanes.find((each) => each.lane === name);
@@ -151,7 +175,7 @@ describe("a task's time, read from its records", () => {
     const record = tasks.get("harbour");
     if (!record) throw new Error("no record");
     const timeWith = (events: readonly TaskEvent[]) =>
-      taskTimeFrom({
+      timeFrom(tasks, {
         record,
         events,
         children: tasks.graph.children("harbour"),
@@ -188,6 +212,8 @@ describe("a task's time, read from its records", () => {
       ["checks", 10],
       ["review", 15],
       ["waiting-on-you", 15],
+      ["waiting-on-work", 0],
+      ["waiting-for-start", 0],
       ["waiting-in-line", 15],
       ["merging", 10],
       ["nothing-recorded", 5],
@@ -243,7 +269,7 @@ describe("a task's time, read from its records", () => {
         runningMs: 15 * MIN,
       },
     ];
-    const time = taskTimeFrom({
+    const time = timeFrom(tasks, {
       record,
       events: tasks.timeline("soundings"),
       children: [],
@@ -282,7 +308,7 @@ describe("a task's time, read from its records", () => {
     const read = (runningTurnFrom: number | null) => {
       const record = tasks.get("tidegauge");
       if (!record) throw new Error("no record");
-      return taskTimeFrom({
+      return timeFrom(tasks, {
         record,
         events: tasks.timeline("tidegauge"),
         children: [],
@@ -335,7 +361,7 @@ describe("a task's time, read from its records", () => {
     });
     const record = tasks.get("ebb");
     if (!record) throw new Error("no record");
-    const time = taskTimeFrom({
+    const time = timeFrom(tasks, {
       record,
       events: tasks.timeline("ebb"),
       children: [],
@@ -402,7 +428,7 @@ describe("a task's time, read from its records", () => {
     });
     const record = tasks.get("quay");
     if (!record) throw new Error("no record");
-    const time = taskTimeFrom({
+    const time = timeFrom(tasks, {
       record,
       events: tasks.timeline("quay"),
       children: [],
@@ -432,7 +458,7 @@ describe("a task's time, read from its records", () => {
     tasks.close("tide", { status: "done", reason: "answered", actor: "captain", text: "answered" });
     const record = tasks.get("tide");
     if (!record) throw new Error("no record");
-    const time = taskTimeFrom({
+    const time = timeFrom(tasks, {
       record,
       events: tasks.timeline("tide"),
       children: [],
@@ -495,7 +521,7 @@ describe("a task's time, read from its records", () => {
     if (!record) throw new Error("no record");
     const events = tasks.timeline("soundings");
     expect(events.filter((event) => event.data?.heavyRun)).toHaveLength(1);
-    const time = taskTimeFrom({
+    const time = timeFrom(tasks, {
       record,
       events,
       children: [],
@@ -515,5 +541,260 @@ describe("a task's time, read from its records", () => {
     // Neither a row nor a line folded under one.
     const kept = events.find((event) => event.data?.heavyRun);
     expect(JSON.stringify(activity)).not.toContain(kept?.text);
+  });
+});
+
+// The approved plan for outside request #1840, "Full split: every clock says
+// why, with two more rows": the waits before a start that
+// startWaits.bounded.test.ts's steps do not write.
+describe("a wait before a start, told apart by why", () => {
+  const goal = (words: string) => ({ intent: { goal: words, userWords: words } });
+  const readOf = (h: ReturnType<typeof world>, id: string, nowAt: number) => {
+    const record = h.tasks.get(id);
+    if (!record) throw new Error(`no task ${id}`);
+    const events = h.tasks.timeline(id);
+    const sources: TaskTimeSources = {
+      record,
+      events,
+      children: h.tasks.graph.children(id),
+      startHolds: startHoldsOf(h.tasks, record, events),
+      observations: h.cardStore.observationsForTask(id),
+      turns: [],
+      runs: [],
+      runningTurnFrom: null,
+      now: at(nowAt),
+    };
+    return { split: taskTimeFrom(sources), unsplit: unsplitTimeFrom(sources) };
+  };
+  const waits = (time: TaskTime) => ({
+    work: minutesOf(time, "waiting-on-work"),
+    start: minutesOf(time, "waiting-for-start"),
+    line: minutesOf(time, "waiting-in-line"),
+  });
+
+  it("ends a wait at the merge approval that let the start go ahead", () => {
+    const h = world({
+      repos: { get: () => ({ delivery: "queue-pr" as const }) },
+    });
+    h.db
+      .prepare("INSERT INTO repos (id, name, path, delivery, added_at) VALUES (?, ?, ?, ?, ?)")
+      .run("project", "meter", "/work/meter", "queue-pr", 1);
+    h.setClock(0);
+    seedTask(h.tasks, {
+      id: "parser",
+      title: "Parse dates",
+      repoId: "project",
+      ...goal("Parse dates."),
+      status: "idle",
+    });
+    seedTask(h.tasks, {
+      id: "export",
+      title: "Export dates",
+      repoId: "project",
+      ...goal("Export dates."),
+      status: "queued",
+      blockedBy: ["parser"],
+    });
+    expect(waits(readOf(h, "export", 10).split)).toEqual({ work: [[0, 10]], start: [], line: [] });
+    const approval = standingApproval({ at: at(20) });
+    seedDelivery(h.tasks, "parser", {
+      headSha: approval.approvedHead,
+      mergeAuthorization: approval,
+    });
+    expect(waits(readOf(h, "export", 30).split)).toEqual({
+      work: [[0, 20]],
+      start: [],
+      line: [[20, 30]],
+    });
+  });
+
+  it("holds a task whose moment is a tag from its work's merge to the go that followed it", () => {
+    const h = world();
+    h.setClock(0);
+    seedTask(h.tasks, {
+      id: "fix",
+      title: "Fix the gauge",
+      ...goal("Fix the gauge."),
+      status: "idle",
+    });
+    seedTask(h.tasks, {
+      id: "reply",
+      title: "Tell the reporter",
+      ...goal("Tell the reporter."),
+      status: "queued",
+      blockedBy: ["fix"],
+      shape: { kind: "implement", side_effect: true, side_effect_moment: "tag" },
+    });
+    h.setClock(10);
+    h.tasks.close("fix", { status: "done", reason: "merged", actor: "host" });
+    // Merged, and no tag holds it yet: still waiting on that work.
+    expect(waits(readOf(h, "reply", 30).split)).toEqual({ work: [[0, 30]], start: [], line: [] });
+    h.setClock(40);
+    h.tasks.starts.recordGo("reply", "firstmate", { text: "Start" }, false);
+    h.setClock(45);
+    h.start("reply");
+    expect(waits(readOf(h, "reply", 60).split)).toEqual({
+      work: [[0, 40]],
+      start: [],
+      line: [[40, 45]],
+    });
+  });
+
+  it("waits on a part from when it came under the task, and on a review of it never", () => {
+    const h = world();
+    h.setClock(0);
+    seedTask(h.tasks, {
+      id: "stream",
+      title: "Chart the coast",
+      ...goal("Chart the coast."),
+      status: "queued",
+      startPolicy: "on-request",
+    });
+    seedTask(h.tasks, {
+      id: "bay",
+      title: "Chart the bay",
+      ...goal("Chart the bay."),
+      status: "queued",
+    });
+    h.setClock(5);
+    seedTask(h.tasks, {
+      id: "look",
+      title: "Review: Chart the coast",
+      ...goal("Review the coast."),
+      parentId: "stream",
+      shape: { kind: "review" },
+      status: "queued",
+    });
+    // A review does none of its work, so it still waits for Start.
+    expect(waits(readOf(h, "stream", 10).split)).toEqual({ work: [], start: [[0, 10]], line: [] });
+    h.setClock(20);
+    h.tasks.setParent("bay", "stream", "firstmate");
+    // With a part doing the work it has no Start, so it never waited for one.
+    expect(waits(readOf(h, "stream", 30).split)).toEqual({
+      work: [[20, 30]],
+      start: [],
+      line: [[0, 20]],
+    });
+  });
+
+  it("claims no wait for Start where a task filed before kept no policy and none of its lines tells", () => {
+    const h = world();
+    h.setClock(0);
+    seedTask(h.tasks, {
+      id: "old",
+      title: "Mend the buoy",
+      ...goal("Mend the buoy."),
+      status: "queued",
+    });
+    seedTask(h.tasks, {
+      id: "asked",
+      title: "Paint the buoy",
+      ...goal("Paint the buoy."),
+      status: "queued",
+      startPolicy: "on-request",
+    });
+    // As the app wrote a created line before it kept the policy.
+    h.db
+      .prepare(
+        "UPDATE task_events SET data_json = json_remove(data_json, '$.startPolicy') WHERE kind = 'created'",
+      )
+      .run();
+    expect(waits(readOf(h, "old", 10).split)).toEqual({ work: [], start: [], line: [[0, 10]] });
+    // One still on request, or whose first later line moved it off, was filed so.
+    expect(waits(readOf(h, "asked", 10).split)).toEqual({ work: [], start: [[0, 10]], line: [] });
+    h.setClock(15);
+    h.tasks.updateFields("asked", { startPolicy: "when-ready" }, "captain");
+    expect(waits(readOf(h, "asked", 20).split)).toEqual({
+      work: [],
+      start: [[0, 15]],
+      line: [[15, 20]],
+    });
+  });
+
+  it("puts a step in no lane of its wait when its card's showing was not kept", () => {
+    const h = world();
+    h.setClock(0);
+    seedTask(h.tasks, {
+      id: "office",
+      title: "Plan the chart",
+      ...goal("Plan the chart."),
+      status: "completed",
+    });
+    h.tasks.delivery.declareRequiredActions(
+      "office",
+      {
+        cardId: "card-sign",
+        offerId: "offer-sign",
+        actions: [
+          {
+            id: "sign",
+            target: "the harbour office",
+            title: "Sign the chart",
+            consequence: "Until then the chart stays unpublished.",
+            instructions: ["Sign it at the harbour office."],
+            criterion: "The office has the signed chart.",
+            prerequisites: [],
+            completion: { kind: "manual", label: "I signed it" },
+          },
+        ],
+      },
+      true,
+    );
+    const step = h.tasks.listOpen().find((task) => task.delivery?.captainAction);
+    if (!step) throw new Error("the step was not filed");
+    h.setClock(5);
+    h.cards.presentRequiredAction(step.id);
+    const shown = readOf(h, step.id, 20).split;
+    expect(minutesOf(shown, "waiting-on-you")).toEqual([[5, 20]]);
+    h.db.prepare("DELETE FROM card_observations WHERE task_id = ?").run(step.id);
+    const lost = readOf(h, step.id, 20).split;
+    expect(minutesOf(lost, "waiting-on-you")).toEqual([]);
+    expect(minutesOf(lost, "nothing-recorded")).toEqual([[0, 20]]);
+  });
+
+  // "Send the split as a new optional field beside today's lanes": a window or
+  // phone from before the split refuses a clock with a lane it does not know.
+  it("still sends an older view the clock it draws, with the whole wait in line", () => {
+    const h = world();
+    h.setClock(0);
+    seedTask(h.tasks, {
+      id: "pier",
+      title: "Survey the pier",
+      ...goal("Survey the pier."),
+      status: "queued",
+    });
+    seedTask(h.tasks, {
+      id: "chart",
+      title: "Chart the pier",
+      ...goal("Chart the pier."),
+      status: "queued",
+      startPolicy: "on-request",
+      blockedBy: ["pier"],
+    });
+    const { split, unsplit } = readOf(h, "chart", 25);
+    // The lanes as the app published them before the split, typed from its last contract.
+    const older = z.strictObject({
+      from: z.number(),
+      to: z.number(),
+      open: z.boolean(),
+      lanes: z.array(
+        taskTimeLaneSchema.extend({
+          lane: z.enum([
+            "working",
+            "checks",
+            "review",
+            "waiting-on-you",
+            "waiting-in-line",
+            "merging",
+            "nothing-recorded",
+          ]),
+        }),
+      ),
+    });
+    expect(older.safeParse(split).success).toBe(false);
+    const read = older.parse(unsplit);
+    expect(read.lanes.map((each) => each.lane)).toEqual([...UNSPLIT_TIME_LANES]);
+    expect(read.lanes.find((each) => each.lane === "waiting-in-line")?.totalMs).toBe(25 * MIN);
+    expect(waits(split)).toEqual({ work: [[0, 25]], start: [[0, 25]], line: [] });
   });
 });

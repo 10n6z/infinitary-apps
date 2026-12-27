@@ -146,7 +146,8 @@ private fun DrawScope.bar(lane: PhoneTaskTime.Lane, at: Offset, size: Size, pale
         PhoneTaskTime.Lane.checks -> drawRect(palette.secondary, at, size)
         PhoneTaskTime.Lane.review -> drawRect(palette.idle, at, size)
         PhoneTaskTime.Lane.waitingOnYou -> drawRect(palette.warning, at, size)
-        PhoneTaskTime.Lane.waitingInLine -> drawRect(palette.muted, at, size)
+        PhoneTaskTime.Lane.waitingOnWork, PhoneTaskTime.Lane.waitingForStart, PhoneTaskTime.Lane.waitingInLine ->
+            drawRect(palette.muted, at, size)
         PhoneTaskTime.Lane.merging -> {
             drawRect(palette.accentDim, at, size)
             drawRect(palette.accent, inside, insideSize, style = Stroke(line))
