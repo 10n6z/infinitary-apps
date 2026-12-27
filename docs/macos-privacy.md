@@ -29,7 +29,7 @@ On macOS the app reads macOS's own privacy log while it runs,
 on the home and on every Mac that runs work for it,
 with `/usr/bin/log stream --style ndjson` and a predicate on tccd's `AUTHREQ_` lines (`src/core/privacy/privacyLog.ts`).
 A live read needs no password on an administrator account; where it cannot start, nothing is watched.
-One reader serves the question watch below and the microphone's, and is begun again when it ends, after 5 seconds, doubling to 5 minutes (`sharedPrivacyLog`).
+One reader serves the question watch below and the microphone and camera watch, and is begun again when it ends, after 5 seconds, doubling to 5 minutes (`sharedPrivacyLog`).
 
 One request's lines share a `msgID`:
 
@@ -67,7 +67,7 @@ Another question is one more entry there and its catalog message.
 
 `QuestionWatch` (`src/core/privacy/questionWatch.ts`) is the same on the home and in a work computer's helper:
 
-1. It keeps a request whose program this app started, or the app itself, by the rule the microphone's watch uses (`startedHere`).
+1. It keeps a request whose program this app started, or the app itself, by the rule the microphone and camera watch uses (`startedHere`).
 2. A request with no answer after half a second (`ANSWER_WAIT_MS`) is a wait, the app's own read included; one whose prompting line comes first is a wait then.
    A request macOS answers from an earlier choice shows no question and is never told.
 3. It finds the program's task by what the app started, else by its working folder (`taskOfProgram`).
