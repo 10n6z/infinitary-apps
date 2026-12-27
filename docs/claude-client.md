@@ -701,6 +701,11 @@ and a crewmate's own commands run without the variable ("A crewmate's shell").
 On Windows that flag setting is the command itself,
 since `cmd.exe` expands variables once,
 so those a command names would stay as written if it came out of another.
+The client's own configuration file (`.claude.json`) can hold environment variables too,
+which it lays over the environment it was started with and under its flag settings.
+So where that file sets another address, or cannot be read,
+the address is a flag setting as well (`accessForClient`),
+and requests keep going where the person's settings send them.
 `claudeAccess.test.ts` holds this for every kind of session and for the read that lists an account's models.
 Three other parts of that file are read:
 the proxy and certificate authority ([below](#a-proxy-and-certificate-authority));

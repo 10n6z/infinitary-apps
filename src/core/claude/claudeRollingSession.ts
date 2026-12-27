@@ -36,6 +36,7 @@ import {
 import { claimStagingFolder, type StagingFolder } from "../session/stagingFolders";
 import type { SessionRecordStore } from "../storage/sessionRecordStore";
 import {
+  accessForClient,
   CLAUDE_BYPASS_TURNED_OFF_TEXT,
   CLAUDE_BYPASS_WITHHELD_TEXT,
   readClaudeWorkSettings,
@@ -43,7 +44,7 @@ import {
 import { claudeActionGate } from "./claudeActionGate";
 import { ClaudeBackgroundWork } from "./claudeBackgroundWork";
 import { ClaudeCallUsage, requestTokens } from "./claudeCallUsage";
-import { resolveClaudeExecutable } from "./claudeCli";
+import { claudeEnvFor, resolveClaudeExecutable } from "./claudeCli";
 import { ClaudeClientExit } from "./claudeClientProcess";
 import type { ClaudeCostSubscription } from "./claudeCostReports";
 import {
@@ -994,7 +995,10 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       const requested = claudeRequestedMode(policy, role);
       const permission: PermissionRead = { requested, role, policy };
       this.permission = permission;
-      const access = await this.deps.accessSettings?.().catch(() => undefined);
+      const access = await accessForClient(
+        await this.deps.accessSettings?.().catch(() => undefined),
+        claudeEnvFor(env, configDir),
+      );
       const network = await this.deps.network?.().catch(() => undefined);
       if (network) env = withClaudeNetwork(env, network);
       // A company's reporting keys in the launch environment are a setup the

@@ -8,7 +8,7 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { CLAUDE_CLIENT_MISSING_TEXT } from "@shared/claudeClient";
 import { atUtilityQos } from "../utilityQos";
-import { type ClaudeAccessSettings, carriedAccess } from "./claudeAccess";
+import { accessForClient, type ClaudeAccessSettings, carriedAccess } from "./claudeAccess";
 import { claudeEnvFor, resolveClaudeExecutable } from "./claudeCli";
 import { ClaudeClientExit } from "./claudeClientProcess";
 import {
@@ -111,17 +111,16 @@ export async function withIdleClaudeQuery<Q extends Pick<Query, "close">, T>(
     ((await import("@anthropic-ai/claude-agent-sdk"))
       .query as unknown as IdleClaudeQueryFactory<Q>);
   const network = await (options.network ?? readClaudeNetwork)();
-  // Stopped before its client spawned: start none while a sign-in waits.
-  if (options.stop?.aborted) throw new IdleClaudeQueryStopped();
-  const access = carriedAccess(options.settings);
-  const input = idleInput();
+  // The account's own login, or the machine's default, and nothing
+  // ambient - the same boundary a crewmate session runs under (claudeCli.ts).
   const env = {
-    // The account's own login, or the machine's default, and nothing
-    // ambient - the same boundary a crewmate session runs under (claudeCli.ts).
     ...withClaudeNetwork(claudeEnvFor(undefined, options.configDir), network),
-    ...access.env,
     ...options.env,
   };
+  const access = carriedAccess(await accessForClient(options.settings, env));
+  // Stopped before its client spawned: start none while a sign-in waits.
+  if (options.stop?.aborted) throw new IdleClaudeQueryStopped();
+  const input = idleInput();
   const shown = withoutProxyAddresses(env);
   const write = options.output;
   const output = write ? stderrReader((text) => write(shown(text))) : undefined;
@@ -132,7 +131,7 @@ export async function withIdleClaudeQuery<Q extends Pick<Query, "close">, T>(
     prompt: input,
     options: {
       cwd: options.cwd ?? process.cwd(),
-      env,
+      env: { ...env, ...access.env, ...options.env },
       // The user's own machine-wide Claude configuration is theirs: the
       // client answers as a crewmate run would see it.
       settingSources: [],
