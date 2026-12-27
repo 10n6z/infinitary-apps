@@ -7,6 +7,7 @@ import { importsOf } from "../scripts/affected-journeys";
 import {
   chooseRequest,
   GENERATED_CONTRACT,
+  packageTestJob,
   phoneDecision,
   type RequestSelection,
   requestJobs,
@@ -1011,10 +1012,11 @@ describe("the phone check on request", () => {
 describe("a request that names one device", () => {
   const PLACEMENT = "Keep the chosen and left parts";
   const native = workflow.jobs[NATIVE_JOB];
-  // A change whose test code edits talk-tasks and only reaches join-read and rest, with the phone app's screens edited.
+  // A change whose test code edits talk-tasks and only reaches join-read, fold and rest, with the phone app's screens edited.
   const reach = [
     { part: "join-read", distance: 1, why: "reached" },
     { part: "talk-tasks", distance: 0, why: "edited", repeat: true },
+    { part: "fold", distance: 1, why: "reached" },
     { part: "rest", distance: 1, why: "reached" },
   ] as const;
   const kept = reach.map((each) => each.part);
@@ -1047,8 +1049,8 @@ describe("a request that names one device", () => {
         ]);
     },
   );
-  // INF-4241 piece 9: the iPad's and the Duo's passes are the parts the chooser named for them, which hold a short pass
-  // the iPhone does not run when the change edits the phone app's screens; the iPhone runs the reached parts.
+  // DOP-535: when the change edits the phone app's screens, the iPad's and the Duo's passes are the nearby parts whose
+  // rows name each; the iPhone runs every reached part.
   it("hands each other device its own parts and the iPhone the reached parts", () => {
     const passes = requestPasses(chosen());
     const parts = (device: string) =>
@@ -1056,7 +1058,7 @@ describe("a request that names one device", () => {
     expect(parts("iphone")).toEqual([...kept].sort());
     expect(parts("ipad")).toEqual([...chosen().ipadParts].sort());
     expect(parts("duo")).toEqual([...chosen().duoParts].sort());
-    expect(chosen().iphoneOnly).toEqual(["join-read", "rest"]);
+    expect(chosen().iphoneOnly).toEqual(["join-read", "fold", "rest"]);
     // With no screen edited, the iPad runs only the edited part, and the Duo, which has no row for it, nothing.
     const plain = requestPasses(chooseRequest(kept, reach));
     expect(plain.filter((pass) => pass.device === "ipad").map((pass) => pass.part)).toEqual([
@@ -1129,6 +1131,27 @@ describe("affected request routing", () => {
     expect(requestJobs(named, TIMES).flatMap((job) => job.passes)).toEqual([
       { device: "iphone", part: "cards-form", round: 1 },
     ]);
+  });
+  // INF-16773's fix 2: the chooser's package test job takes a phone Mac and its gate, names its suites to the gate and
+  // builds and shares no app; a dealt job names none.
+  it("starts the gate of a package test job with its suites and no shared build", () => {
+    const job = packageTestJob(["InfinitaryKitTests/PhoneWordsTests"]);
+    expect(
+      holds(gateCondition(), {
+        github: { event_name: "workflow_dispatch" },
+        needs: { request: { outputs: { jobs: JSON.stringify([job]) } } },
+        matrix: job,
+        inputs: { evidence_run: "", affected: true, parts: "" },
+      }),
+    ).toBe(true);
+    expect(workflowString(gate.env!.PHONE_PACKAGE_TESTS!, { matrix: job })).toBe(
+      "InfinitaryKitTests/PhoneWordsTests",
+    );
+    for (const dealt of FULL_JOBS)
+      expect(workflowString(gate.env!.PHONE_PACKAGE_TESTS!, { matrix: dealt })).toBe("");
+    const ran = names(stepsThatRun(OFF, false, { affected: true }, BRANCH_REQUEST, {}, job));
+    for (const step of SHARED_BUILD_STEPS) expect(ran).not.toContain(step);
+    expect(ran).toContain(BOTH);
   });
   // INF-2970's fix 1 with INF-2582's "iPhone only; iPad waits for the release check": no iPad pass is dealt when
   // every kept part runs on the iPhone alone.
@@ -1303,6 +1326,77 @@ it("sends a check dealt into one or two jobs to the small phone queue and every 
   });
   expect(placed({ request: { outputs: { small: release } } })).toBe("mini-mac-phone");
   expect(placed({})).toBe("mini-mac-phone");
+});
+
+// The captain's "i want the full priority order to be respected, not just one urgent lane": a request names its task's
+// priority, and each priority but normal has its own twin of the phone and small phone queues.
+describe("a phone request's priority", () => {
+  const queues = {
+    phone: "mini-mac-phone",
+    phone_urgent: "mini-mac-phone-urgent",
+    phone_high: "mini-mac-phone-high",
+    phone_low: "mini-mac-phone-low",
+    phone_small: "mini-mac-phone-small",
+    phone_small_urgent: "mini-mac-phone-small-urgent",
+    phone_small_high: "mini-mac-phone-small-high",
+    phone_small_low: "mini-mac-phone-small-low",
+    release_phone: "mini-mac-release-phone",
+  };
+  const placed = (inputs: Plain, small: boolean, named: Record<string, string> = queues) =>
+    workflowValue(workflow.jobs[NATIVE_JOB]["runs-on"], {
+      inputs,
+      needs: { request: { outputs: { small: String(small) } } },
+      vars: { MAC_QUEUES: JSON.stringify(named) },
+    });
+  it.each([
+    ["urgent", "mini-mac-phone-urgent", "mini-mac-phone-small-urgent"],
+    ["high", "mini-mac-phone-high", "mini-mac-phone-small-high"],
+    ["normal", "mini-mac-phone", "mini-mac-phone-small"],
+    ["low", "mini-mac-phone-low", "mini-mac-phone-small-low"],
+  ])("sends a request at %s to that priority's own queues", (priority, phone, small) => {
+    expect(placed({ priority }, false)).toBe(phone);
+    expect(placed({ priority }, true)).toBe(small);
+  });
+  // Every set of named queues that holds the required phone queue, with every request and the release's call.
+  it("never sends a job to another priority's queue, and falls back to the ordinary one, whichever queues are named", () => {
+    const optional = Object.entries(queues).filter(([kind]) => kind !== "phone");
+    let cases = 0;
+    for (let set = 0; set < 2 ** optional.length; set++) {
+      const named: Record<string, string> = {
+        phone: queues.phone,
+        ...Object.fromEntries(optional.filter((_, at) => set & (2 ** at))),
+      };
+      for (const small of [true, false])
+        for (const inputs of [
+          {},
+          ...["urgent", "high", "normal", "low"].map((priority) => ({ priority })),
+          { release: true },
+        ] as { priority?: string; release?: boolean }[]) {
+          const own = inputs.priority && inputs.priority !== "normal" ? inputs.priority : undefined;
+          const order = [
+            ...(inputs.release ? ["mini-mac-release-phone"] : []),
+            ...(small && own ? [`mini-mac-phone-small-${own}`] : []),
+            ...(small ? ["mini-mac-phone-small"] : []),
+            ...(own ? [`mini-mac-phone-${own}`] : []),
+            "mini-mac-phone",
+          ];
+          const served = Object.values(named);
+          expect(placed(inputs, small, named), JSON.stringify({ inputs, small, named })).toBe(
+            order.find((label) => served.includes(label)),
+          );
+          cases++;
+        }
+    }
+    expect(cases).toBe(3072);
+  });
+  it("offers a request the four priorities, normal unless it names one, and a call none", () => {
+    expect(workflow.on.workflow_dispatch.inputs.priority).toMatchObject({
+      type: "choice",
+      options: ["urgent", "high", "normal", "low"],
+      default: "normal",
+    });
+    expect(workflow.on.workflow_call.inputs).not.toHaveProperty("priority");
+  });
 });
 
 // Release calls inherit their caller's dispatch event, but must never run manual preselection. INF-7079's fix 5 (the

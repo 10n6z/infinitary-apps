@@ -3,8 +3,9 @@
  * the options `TaskBrowsers` is built with and what its wakes carry
  * (docs/task-browser.md).
  */
+import type { Said } from "@shared/i18n/said";
 import type { TaskBrowserHandle } from "@shared/taskBrowser";
-import type { HostBrowserFrame, HostTaskBrowser } from "../host";
+import type { HostBrowserFrame, HostChildSpawner, HostTaskBrowser } from "../host";
 import type { BrowserAudit } from "./browserAudit";
 import type { ConnectionGuardHandle, ConnectionGuardOptions, GuardLookup } from "./connectionGuard";
 import type {
@@ -64,8 +65,11 @@ export type TaskBrowsersOptions = {
    * for a file"). With none, it attaches nothing.
    */
   workingCopy?: (taskId: string) => string | undefined;
-  /** One line on the task's own timeline. */
-  note?: (taskId: string, text: string) => void;
+  /**
+   * One line on the task's own timeline: words, or the app's own words as a
+   * fact the record words in the reader's language (docs/i18n.md, "Saved facts").
+   */
+  note?: (taskId: string, line: string | Said) => void;
   /**
    * Each top-level page the crewmate's browser opens or is refused, and each
    * download's start and end, for the organization's audit stream
@@ -91,6 +95,8 @@ export type TaskBrowsersOptions = {
   session?: string;
   /** Starts a browser's connection guard; the real one on loopback when absent. */
   guard?: (options: ConnectionGuardOptions) => Promise<ConnectionGuardHandle>;
+  /** Starts the process that holds a guard's connections to this computer's own servers (`HostCapabilities.localDialProcess`). */
+  localDialProcess?: HostChildSpawner;
   /** How a guard resolves a name; the system's resolver when absent. */
   lookup?: GuardLookup;
   /** The signed-in sites this computer keeps; with none, nothing is kept or offered. */

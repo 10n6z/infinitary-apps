@@ -1,9 +1,9 @@
 /**
- * Runs one of the intake shadow's three agents with Claude Code (docs/outside-intake.md, "On GitHub,
- * in shadow"): the reader with no tools, and the drafter and the checker with file reads inside the
- * checkout alone. No role has a shell, a web tool or a write tool. The answer is refused before it
- * is stored when it holds anything token-shaped, so a steered agent cannot carry the plan's
- * sign-in out through its answer.
+ * Runs one of the intake shadow's four agents with Claude Code (docs/outside-intake.md, "On
+ * GitHub"): the reader with no tools, and the drafter, the judge and the checker with file reads
+ * inside the checkout alone. No role has a shell, a web tool or a write tool. The answer is refused
+ * before it is stored when it holds anything token-shaped, so a steered agent cannot carry the
+ * plan's sign-in out through its answer.
  */
 
 import { spawn } from "node:child_process";
@@ -19,8 +19,8 @@ export const METHOD_PATH = resolve(HERE, "../../../docs/outside-intake.md");
 export const INPUT_DIR = ".intake-shadow";
 
 /**
- * Each role's model, tools and the method's sections its prompt carries. The models are the ones
- * the local steps run on: the reader and proposer on Sonnet 5.5, the send task on Opus 5.5.
+ * Each role's model, tools and the method's sections its prompt carries. The models are pinned here
+ * and do not follow the local steps, which run on whatever model the app picks for each task.
  */
 export const ROLES = {
   reader: {
@@ -31,12 +31,17 @@ export const ROLES = {
   drafter: {
     model: "claude-sonnet-5-5",
     tools: ["Read", "Glob", "Grep"],
-    sections: ["What a round answers", "Reproduce first", "Measure first", "Standing answers", "What is odd"],
+    sections: ["What a round answers", "Reproduce first", "Measure first", "Standing answers", "What is odd", "Every answer that fits"],
+  },
+  judge: {
+    model: "claude-opus-5-5",
+    tools: ["Read", "Glob", "Grep"],
+    sections: ["What a round answers", "Reproduce first", "Measure first", "Which pull requests reach the review", "What is odd", "Every answer that fits"],
   },
   checker: {
     model: "claude-opus-5-5",
     tools: ["Read", "Glob", "Grep"],
-    sections: ["The send task", "What is odd"],
+    sections: ["Which bugs the crew takes", "The send task", "What is odd"],
   },
 };
 
@@ -104,9 +109,12 @@ export function readFence(cwd) {
   return deny;
 }
 
+/** A role by name, or another workflow's own `{model, tools}` (scripts/registry/review.mjs). */
+const specOf = (role) => (typeof role === "string" ? ROLES[role] : role);
+
 /** The settings each run loads, and only these: no project or user settings file is read. */
 export function settingsFor(role, cwd) {
-  const tools = ROLES[role].tools;
+  const tools = specOf(role).tools;
   return {
     permissions: {
       defaultMode: "dontAsk",
@@ -119,14 +127,17 @@ export function settingsFor(role, cwd) {
   };
 }
 
-/** Claude Code's arguments for one run of `role`. */
-export function claudeArgs(role, { settingsFile, promptFile }) {
+/**
+ * Claude Code's arguments for one run of `role`. With `stream` it reads and prints one JSON message a
+ * line, the form that carries pictures, and its result is the last line of type "result".
+ */
+export function claudeArgs(role, { settingsFile, promptFile, stream = false }) {
   return [
     "-p",
     "--model",
-    ROLES[role].model,
+    specOf(role).model,
     "--tools",
-    ROLES[role].tools.join(","),
+    specOf(role).tools.join(","),
     "--disallowed-tools",
     FORBIDDEN_TOOLS.join(","),
     "--permission-mode",
@@ -138,10 +149,20 @@ export function claudeArgs(role, { settingsFile, promptFile }) {
     "--strict-mcp-config",
     "--system-prompt-file",
     promptFile,
-    "--output-format",
-    "json",
+    ...(stream ? ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] : ["--output-format", "json"]),
     "--no-session-persistence",
   ];
+}
+
+/**
+ * Why this attempt of a GitHub run may not start an agent, or null. The list counts its batches in
+ * the day's ledger, and starting only a run's failed jobs again, or one job, reuses an earlier
+ * attempt's list without running it, so those batches would be counted nowhere. A run on GitHub
+ * whose list attempt is missing is refused too; off GitHub, as in the replay, there is no attempt.
+ */
+export function uncountedAttempt({ listAttempt, runAttempt }) {
+  if (!runAttempt || listAttempt === runAttempt) return null;
+  return `Not started: this is attempt ${runAttempt} of the run, and its batches were counted in attempt ${listAttempt || "unknown"}. Start a new run instead, with Run workflow on this workflow's page: it lists and counts again.`;
 }
 
 /**
@@ -166,17 +187,28 @@ export function claudeEnv({ token, home, path = process.env.PATH }) {
 const LIMITED = /usage limit|hit your (?:\w+ )?limit|rate.?limit|\b429\b/i;
 
 /**
- * Reads Claude Code's JSON result. Returns the answer object the role printed, its usage, and
- * whether a plan limit stopped it; the raw text is refused first when it holds a token shape.
+ * Why Claude Code printed no result, as one of a few fixed sentences: its stderr can echo what the
+ * run read, so none of its own words are passed on.
  */
-export function readResult(stdout) {
+export function noResultReason(stderr) {
+  if (/bubblewrap is required/i.test(stderr)) return "Claude Code could not start: bubblewrap is not installed";
+  if (/could not start/i.test(stderr)) return "Claude Code could not start";
+  return "Claude Code printed no JSON result";
+}
+
+/**
+ * Reads Claude Code's JSON result. Returns the answer object the role printed, its usage, and
+ * whether a plan limit stopped it or the model's safeguards did; the raw text is refused first when it holds a token shape.
+ * With `key`, the answer is the last object that has it, whatever words came first.
+ */
+export function readResult(stdout, stderr = "", key = null) {
   const shapes = tokenShapes(stdout);
   if (shapes.length) return { refused: shapes };
   let result;
   try {
     result = JSON.parse(stdout);
   } catch {
-    return { error: "Claude Code printed no JSON result" };
+    return { error: noResultReason(stderr) };
   }
   const usage = result.usage ?? {};
   const tokens = {
@@ -192,11 +224,19 @@ export function readResult(stdout) {
   const facts = { tokens, turns: result.num_turns ?? null, costUsd: result.total_cost_usd ?? null, denials };
   if (result.is_error) {
     const said = String(result.result ?? result.subtype ?? "");
-    return { ...facts, limited: LIMITED.test(said), error: LIMITED.test(said) ? "a plan limit stopped the run" : "Claude Code ended with an error" };
+    return { ...facts, flagged: result.stop_reason === "refusal", limited: LIMITED.test(said), error: LIMITED.test(said) ? "a plan limit stopped the run" : "Claude Code ended with an error" };
   }
   const text = String(result.result ?? "");
+  const end = text.lastIndexOf("}") + 1;
+  // The words before an answer can hold brackets and fenced code of their own. The key tells the
+  // answer from an object inside it, which is all a cut-off one would leave whole.
+  for (const { index } of key ? text.slice(0, end).matchAll(/\{/g) : [])
+    try {
+      const answer = JSON.parse(text.slice(index, end));
+      if (key in answer) return { ...facts, answer };
+    } catch {}
   const fenced = text.match(/```(?:json)?\s*\n([\s\S]*?)\n```/);
-  const body = fenced ? fenced[1] : text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+  const body = fenced ? fenced[1] : text.slice(text.indexOf("{"), end);
   try {
     return { ...facts, answer: JSON.parse(body) };
   } catch {
@@ -204,21 +244,33 @@ export function readResult(stdout) {
   }
 }
 
-/** Runs Claude Code once; resolves with its stdout, which the caller never prints. */
-function runClaude({ claude, args, env, cwd, input }) {
+/** Writes the role's settings and prompt into `home` and returns Claude Code's arguments for them. */
+export function prepareRun(role, { cwd, home }) {
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  const settingsFile = join(home, `settings-${role}.json`);
+  const promptFile = join(home, `prompt-${role}.md`);
+  writeFileSync(settingsFile, JSON.stringify(settingsFor(role, cwd)));
+  writeFileSync(promptFile, systemPrompt(role));
+  return claudeArgs(role, { settingsFile, promptFile });
+}
+
+/** Runs Claude Code once; resolves with its stdout and stderr, neither of which a caller may print or store. */
+export function runClaude({ claude, args, env, cwd, input }) {
   return new Promise((done, fail) => {
     const child = spawn(claude, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
-    let stderrBytes = 0;
+    let stderr = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), AGENT_TIMEOUT_MS);
     child.stdout.on("data", (chunk) => (stdout += chunk));
-    // Claude Code's stderr can echo what the run read; only its size is kept.
-    child.stderr.on("data", (chunk) => (stderrBytes += chunk.length));
+    child.stderr.on("data", (chunk) => (stderr += chunk));
     child.on("error", fail);
     child.on("close", (code) => {
       clearTimeout(timer);
-      done({ stdout, code, stderrBytes });
+      done({ stdout, code, stderr });
     });
+    // A Claude Code that exits before it reads the whole prompt breaks the pipe; unhandled, that
+    // write error would end this process before the reason and the usage record are written.
+    child.stdin.on("error", () => {});
     child.stdin.end(input);
   });
 }
@@ -238,27 +290,28 @@ async function main() {
   });
   const role = values.role;
   if (!ROLES[role] || !values.input || !values.cwd || !values.out || !values.usage || !values.home) {
-    console.error("Usage: agent.mjs --role reader|drafter|checker --input FILE --cwd DIR --home DIR --out FILE --usage FILE [--batch 1,2] [--claude PATH]");
+    console.error("Usage: agent.mjs --role reader|drafter|judge|checker --input FILE --cwd DIR --home DIR --out FILE --usage FILE [--batch 1,2] [--claude PATH]");
     process.exit(2);
+  }
+  const uncounted = uncountedAttempt({ listAttempt: process.env.LIST_ATTEMPT, runAttempt: process.env.GITHUB_RUN_ATTEMPT });
+  if (uncounted) {
+    console.log(`::error::${uncounted}`);
+    process.exit(6);
   }
   const cwd = resolve(values.cwd);
   const home = resolve(values.home);
-  mkdirSync(join(home, ".claude"), { recursive: true });
-  const settingsFile = join(home, `settings-${role}.json`);
-  const promptFile = join(home, `prompt-${role}.md`);
-  writeFileSync(settingsFile, JSON.stringify(settingsFor(role, cwd)));
-  writeFileSync(promptFile, systemPrompt(role));
+  const args = prepareRun(role, { cwd, home });
   const batch = values.batch.split(",").filter(Boolean).map(Number);
   const startedAt = new Date().toISOString();
   const env = claudeEnv({ token: process.env.CLAUDE_CODE_OAUTH_TOKEN, home });
-  const { stdout, code, stderrBytes } = await runClaude({
+  const { stdout, code, stderr } = await runClaude({
     claude: values.claude,
-    args: claudeArgs(role, { settingsFile, promptFile }),
+    args,
     env,
     cwd,
     input: readFileSync(values.input, "utf8"),
   });
-  const read = readResult(stdout);
+  const read = readResult(stdout, stderr);
   const record = {
     role,
     model: ROLES[role].model,
@@ -266,7 +319,7 @@ async function main() {
     startedAt,
     endedAt: new Date().toISOString(),
     exitCode: code,
-    stderrBytes,
+    stderrBytes: Buffer.byteLength(stderr),
     tokens: read.tokens ?? null,
     turns: read.turns ?? null,
     costUsd: read.costUsd ?? null,

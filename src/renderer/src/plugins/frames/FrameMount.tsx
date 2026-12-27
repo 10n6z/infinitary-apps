@@ -22,6 +22,7 @@ import { hasShellPainted } from "../../design/reveals";
 import { appReadExecutor } from "../reads/appExecutor";
 import { windowReads } from "../reads/oneTime";
 import { onResync } from "../reads/resync";
+import { cardBinaryBytes } from "./cardBinary";
 import { FrameController, type FrameMountSpec } from "./frameController";
 import { trackFrame } from "./frameFocus";
 import { frameStylesheet, panelStylesheet } from "./frameStylesheet";
@@ -180,8 +181,8 @@ export function useFrameController(
       reportFrame = null;
     };
     const port = {
-      post: (message: HostMessage) => {
-        frameRef.current?.contentWindow?.postMessage(message, "*");
+      post: (message: HostMessage, transfer: Transferable[] = []) => {
+        frameRef.current?.contentWindow?.postMessage(message, "*", transfer);
       },
     };
     const controller = new FrameController(
@@ -255,6 +256,19 @@ export function useFrameController(
         ...(specRef.current.onSound
           ? { onSound: (sound) => specRef.current.onSound?.(sound) }
           : {}),
+        // Only a card on the stage offers its code the camera and microphone.
+        ...(specRef.current.capture
+          ? {
+              capture: {
+                ask: (ask) =>
+                  specRef.current.capture?.ask(ask) ??
+                  // i18n-exempt: not shown (an error for the card's code)
+                  Promise.reject(new Error("this card offers no camera or microphone now")),
+                documentGone: () => specRef.current.capture?.documentGone(),
+              },
+            }
+          : {}),
+        holdSends: (needs, href) => specRef.current.holdSends?.(needs, href) ?? null,
         onTask: (point) => specRef.current.onTask?.(point, frameRef.current),
         onEntry: (id) => specRef.current.onEntry?.(id),
         ...(specRef.current.onEscape ? { onEscape: () => specRef.current.onEscape?.() } : {}),
@@ -287,6 +301,7 @@ export function useFrameController(
         // missed the store's changes meanwhile (docs/view.md, "A gap").
         store: { ...window.infinitary.plugins.db, onResync },
         data: async (name) => (await window.infinitary.cards.data(name)).data,
+        bytes: cardBinaryBytes,
         paused: () => frameWatchPaused(frameRef.current),
         page: windowPage,
         askMain: () => window.infinitary.plugins.mainAlive(),
@@ -345,6 +360,13 @@ export function useFrameController(
     });
   }, [dataKey]);
 
+  const binaryKey = spec.binary ? [...spec.binary].join(",") : undefined;
+  useEffect(() => {
+    controllerRef.current?.update({
+      binary: binaryKey === undefined ? undefined : new Set(binaryKey ? binaryKey.split(",") : []),
+    });
+  }, [binaryKey]);
+
   // A color theme changes the colors and keeps the base: it is pushed as the base is.
   const colorsDrawn = useThemeColorsDrawn();
   // biome-ignore lint/correctness/useExhaustiveDependencies: colorsDrawn moves with themeFrameStyle
@@ -387,6 +409,13 @@ export function useFrameController(
       taskKeys === undefined ? undefined : taskKeys.split(" ").filter(Boolean),
     );
   }, [taskKeys]);
+
+  const privateSites = spec.privateSites?.join(" ");
+  useEffect(() => {
+    controllerRef.current?.setPrivateSites(
+      privateSites === undefined ? undefined : privateSites.split(" ").filter(Boolean),
+    );
+  }, [privateSites]);
 
   const litKey = spec.litKey ?? null;
   useEffect(() => {

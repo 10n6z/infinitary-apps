@@ -11,7 +11,7 @@ import {
 import { mkdir, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { forgeOf, forgePlace, type KnownForgeHost } from "@shared/forge";
-import { englishOf, said } from "@shared/i18n/said";
+import { type SaidPart, saidLine, saidPart } from "@shared/i18n/said";
 import { cutText } from "@shared/textCut";
 import {
   PLACED_COPY_CHUNK_BYTES,
@@ -21,14 +21,16 @@ import {
   type WorkOrderResponse,
   worktreesDirOf,
 } from "@shared/work";
-import type { BundledRef, ReadableRef } from "@shared/workCopies";
+import type { BundledRef, OwnEarlierAt, ReadableRef } from "@shared/workCopies";
 import type { LANDING_REFUSED_THERE } from "@shared/workCopyOrders";
 import { z } from "zod";
 import { checkKeptFile, refuseUnkeptWork } from "../computers/copies";
 import { writePiece } from "../files/pieces";
+import type { GitEndpoint } from "../forge/gitEndpoint/gitEndpoint";
 import type { KeyOwner } from "../forge/gitEndpoint/keys";
 import { isRepository } from "../forge/gitEndpoint/openGitRoute";
 import { KeyedTurns } from "../keyedTurns";
+import type { RestingTaskFilesOptions } from "../tasks/restingTaskFiles";
 import { adoptTaskBranch } from "../workspace/adoptTaskBranch";
 import { writeArtifact } from "../workspace/artifacts";
 import { bundleRef, commitOf, sha256Of, takeBundle } from "../workspace/bundles";
@@ -43,8 +45,9 @@ import {
   renamedFrom,
   unpushedPast,
 } from "../workspace/git";
-import { diskFreeBytes, spaceWords } from "../workspace/landingRehearsal";
+import { diskFreeBytes, spaceSaid } from "../workspace/landingRehearsal";
 import { clearOtherFormat, initRepository } from "../workspace/objectFormat";
+import type { ApprovedVersion } from "../workspace/stackedBase";
 import { branchOfTask, defaultTaskBranch, taskBranches } from "../workspace/taskBranches";
 import { type MovedFolders, packWork, readManifest, unpackWork } from "../workspace/workMove";
 import {
@@ -65,12 +68,12 @@ function cloneKey(origin: string): string {
   return createHash("sha256").update(origin).digest("hex").slice(0, 16);
 }
 
-/** A rehearsal's refusal, in words cut to what its answer carries. */
+/** A rehearsal's refusal: its fact with that fact's English, or a raw error's words, cut to what its answer carries. */
 function refusedThere(
   kind: (typeof LANDING_REFUSED_THERE)[number],
-  text: string,
+  { text, said }: { text: string; said?: SaidPart | undefined },
 ): WorkOrderResponse<"inf:working-copy:move-check"> {
-  return { outcome: "refused", kind, text: cutText(text, 2000) };
+  return { outcome: "refused", kind, text: cutText(text, 2000), ...(said ? { said } : {}) };
 }
 
 function errorWords(caught: unknown): string {
@@ -145,6 +148,12 @@ export type WorkingCopiesOptions = Pick<WorkspaceServiceOptions, "pnpm" | "pool"
   knownHosts?: () => readonly KnownForgeHost[];
   /** The free disk space where working copies go, in bytes; the disk's own reading unless named. */
   freeBytes?: (dir: string) => number;
+  /**
+   * This computer's git endpoint's list of the branches each task created
+   * through it, which a move carries both ways (`packWork`'s `created`).
+   * Absent, as with no endpoint, a move carries none.
+   */
+  gitCreated?: Pick<GitEndpoint, "createdBy" | "carryCreated">;
 };
 
 const branchNoteSchema = z.object({
@@ -168,6 +177,7 @@ export class WorkingCopies {
   private readonly bundlesDir: string;
   private readonly artifactsDir: string;
   private readonly workspace: WorkspaceService;
+  private readonly trashDir: string;
   private readonly fetchTimeoutMs: number;
   private readonly freeBytes: (dir: string) => number;
   /** One clone of a project at a time. */
@@ -176,6 +186,7 @@ export class WorkingCopies {
   private readonly chains = new KeyedTurns();
   private readonly arriving = new Map<string, Arriving>();
   private readonly signedInTo: (host: string) => boolean;
+  private readonly gitCreated: WorkingCopiesOptions["gitCreated"];
   private readonly signedInAs: (host: string, account: string) => boolean;
   /**
    * The account each origin's project uses, as the home last named it: a
@@ -197,6 +208,7 @@ export class WorkingCopies {
 
   constructor(dataDir: string, options: WorkingCopiesOptions = {}) {
     this.signedInTo = options.signedInTo ?? (() => false);
+    this.gitCreated = options.gitCreated;
     this.signedInAs = options.signedInAs ?? (() => true);
     this.knownHosts = options.knownHosts ?? (() => []);
     this.worktreesDir = worktreesDirOf(dataDir);
@@ -207,10 +219,11 @@ export class WorkingCopies {
     this.artifactsDir = join(dataDir, "artifacts");
     this.fetchTimeoutMs = options.fetchTimeoutMs ?? FETCH_TIMEOUT_MS;
     this.freeBytes = options.freeBytes ?? diskFreeBytes;
+    this.trashDir = join(dataDir, "worktree-trash");
     this.workspace = copyKeeper(
       {
         worktreesDir: this.worktreesDir,
-        worktreeTrashDir: join(dataDir, "worktree-trash"),
+        worktreeTrashDir: this.trashDir,
         worktreePoolDir: join(dataDir, "worktree-pool"),
         worktreeSeedsDir: join(dataDir, "worktree-seeds"),
         defaultWorkspaceDir: this.defaultWorkspaceDir,
@@ -335,6 +348,18 @@ export class WorkingCopies {
 
   private forgetBranch(task: string): Promise<void> {
     return rm(join(this.branchesDir, `${checked(task)}.json`), { force: true });
+  }
+
+  /** How this computer frees a resting task's files (`RestingTaskFiles`): the same owners as the home's. */
+  restingFiles(): Pick<
+    RestingTaskFilesOptions,
+    "cleanCheckout" | "trashDir" | "deleteInBackground"
+  > {
+    return {
+      cleanCheckout: (work) => this.workspace.cleanCheckout(work),
+      trashDir: this.trashDir,
+      deleteInBackground: (dir) => this.workspace.deleteInBackground(dir),
+    };
   }
 
   dir(task: string): string {
@@ -753,6 +778,10 @@ export class WorkingCopies {
     /** As the order's `since`: the version a reviewer conversation last read. */
     since?: string,
     fileStats?: true,
+    /** As the order's `countFrom` and `landed`: approved versions the line count leaves out, beside `builtOn`. */
+    countFrom: readonly ApprovedVersion[] = [],
+    /** As the order's `ownEarlier`: batch versions' own earlier versions the line count counts. */
+    ownEarlier: readonly OwnEarlierAt[] = [],
   ): Promise<WorkOrderResponse<"inf:working-copy:revision">> {
     const workspace = await this.workspaceOf(task);
     if (!workspace) throw new Error("The source task has no working copy here.");
@@ -792,10 +821,12 @@ export class WorkingCopies {
     const changeLines = await this.workspace.changeLines(
       workspace.repoDir,
       head,
-      from,
+      [...countFrom, ...(from ? [{ head: from }] : [])],
       base,
       batchBases,
+      ownEarlier,
     );
+    const commitsUnder = await this.workspace.commitsUnder(workspace.repoDir, head, base);
     const sinceRead = since ? await this.workspace.sinceRead(workspace.repoDir, since, head) : null;
     return {
       headSha: head,
@@ -804,6 +835,7 @@ export class WorkingCopies {
       changedFiles,
       ...(changeReading ? { changeReading } : {}),
       ...(filesTree ? { filesTree } : {}),
+      commitsUnder,
       ...(changeLines ? { changeLines } : {}),
       ...(sinceRead ? { since: sinceRead } : {}),
     };
@@ -1061,6 +1093,7 @@ export class WorkingCopies {
         folders,
         this.bundleFile(task, "move"),
         keep,
+        this.gitCreated?.createdBy(task),
       );
       return { head: manifest.head, branch, pack };
     });
@@ -1126,7 +1159,8 @@ export class WorkingCopies {
           )
         ).cwd;
       }
-      await unpackWork(dir, pack, folders, request.pack);
+      const arrived = await unpackWork(dir, pack, folders, request.pack);
+      if (arrived.created) this.gitCreated?.carryCreated(task, arrived.created);
       await this.noteBranch(task, {
         branch,
         ...(project && "origin" in project ? { origin: project.origin } : {}),
@@ -1157,11 +1191,11 @@ export class WorkingCopies {
       try {
         checkPushOrigin(remote);
       } catch (caught) {
-        return refusedThere("repository", errorWords(caught));
+        return refusedThere("repository", { text: errorWords(caught) });
       }
       const space = existingParent(this.worktreesDir);
       const free = this.freeBytes(space);
-      if (free < needBytes) return refusedThere("space", spaceWords(free, needBytes));
+      if (free < needBytes) return refusedThere("space", saidLine(spaceSaid(free, needBytes)));
       let repoDir: string | undefined;
       if (!project) {
         repoDir = existsSync(join(this.defaultWorkspaceDir, ".git"))
@@ -1174,13 +1208,13 @@ export class WorkingCopies {
             () => "",
           );
           if (url !== project.origin)
-            return refusedThere("repository", englishOf(said("crewmateMoveRefusedOtherOrigin")));
+            return refusedThere("repository", saidLine(saidPart("crewmateMoveRefusedOtherOrigin")));
           repoDir = clone;
         } else {
           try {
             await originAnswers(project.origin, space, this.fetchTimeoutMs);
           } catch {
-            return refusedThere("repository", englishOf(said("crewmateMoveRefusedUnreachable")));
+            return refusedThere("repository", saidLine(saidPart("crewmateMoveRefusedUnreachable")));
           }
         }
       } else {
@@ -1195,7 +1229,7 @@ export class WorkingCopies {
         const at = await git(this.dir(task), ["rev-parse", "HEAD"]).catch(() => undefined);
         return at && (!head || at === head)
           ? { outcome: "takes" as const }
-          : refusedThere("path", englishOf(said("crewmateMoveRefusedFolder")));
+          : refusedThere("path", saidLine(saidPart("crewmateMoveRefusedFolder")));
       }
       const read = await this.workspace.rehearseMovingWorktree(
         checked(task),
@@ -1203,7 +1237,7 @@ export class WorkingCopies {
         head,
         branch,
       );
-      if (read.refused) return refusedThere(read.refused.kind, read.refused.text);
+      if (read.refused) return refusedThere(read.refused.kind, read.refused);
       if (read.unread) return { outcome: "unread" as const, ...read.unread };
       return { outcome: "takes" as const };
     });

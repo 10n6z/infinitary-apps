@@ -7,8 +7,8 @@ Secrets keeps the passwords and keys your crew needs for its work, such as the k
 A crewmate uses a secret by its name, and only once you allow that use.
 Each value goes straight into Secrets on your computer: neither the first mate nor the crew gets it, and it stays hidden unless you copy it yourself.
 
-<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Settings, Secrets section: three protected secrets, Newsletter mail key for Production, Shop database password for Staging and Weather service key for Personal, none used yet, the Shop database password row open on Copy value, Replace and Forget, with Search secrets, Add secret, Move from another tool and Access, history &amp; recovery, and an empty Signed-in sites list below." width="1164" height="596" />
-<img class="picture-light" src="/pictures/secrets-light.webp" alt="Settings, Secrets section: three protected secrets, Newsletter mail key for Production, Shop database password for Staging and Weather service key for Personal, none used yet, the Shop database password row open on Copy value, Replace and Forget, with Search secrets, Add secret, Move from another tool and Access, history &amp; recovery, and an empty Signed-in sites list below." width="1164" height="596" />
+<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Settings, Secrets section: three protected secrets, Newsletter mail key for Production, Shop database password for Staging and Weather service key for Personal, none used yet, the Shop database password row open on Crew use, with Asks you chosen beside Always allowed, and on Copy value, Replace and Forget, with Search secrets, Add secret, Move from another tool and Access, history &amp; recovery, and an empty Signed-in sites list below." width="1186" height="667" />
+<img class="picture-light" src="/pictures/secrets-light.webp" alt="Settings, Secrets section: three protected secrets, Newsletter mail key for Production, Shop database password for Staging and Weather service key for Personal, none used yet, the Shop database password row open on Crew use, with Asks you chosen beside Always allowed, and on Copy value, Replace and Forget, with Search secrets, Add secret, Move from another tool and Access, history &amp; recovery, and an empty Signed-in sites list below." width="1186" height="667" />
 
 ## Where your secrets live
 
@@ -20,6 +20,19 @@ Open **Settings**, then **Secrets**, or search for **Open Secrets** in command s
 When your first mate lives on a Mac, the line under the list there reads "Kept on this computer. Your crew uses them but never sees them, unless you copy one."
 On a computer that controls it, the line names that Mac instead, such as "Kept on Mac mini, where your first mate lives. Your crew uses them but never sees them."
 On Linux and Windows, it says your crew uses them only with your approval, but any program you run can reach them while your system's secret store is unlocked.
+
+On Linux without a screen, or after a locked start, Infinitary uses the computer’s TPM if it can, once you unlock the keyring.
+Without a secret store, a computer that uses the TPM keeps no keyring copy.
+The TPM opens Secrets at startup.
+Programs running as you can read them from then on.
+Encrypt the disk to protect them if someone takes the computer.
+systemd 250–255: Other members of the tss group can also open them.
+
+On Ubuntu 24.04, for example, the restart card can offer `sudo usermod -aG tss` followed by your account name.
+This gives your account access to the entire TPM.
+Choose **Run over SSH** from a computer that controls your first mate, or choose **Copy line**, run the command yourself and choose **I ran it myself**.
+Once it succeeds, restart the Linux computer and unlock the keyring once so the TPM can open Secrets on later restarts.
+If the card names missing packages instead, install them first.
 
 Secrets stay on the computer where your first mate lives.
 On a computer that controls your first mate from elsewhere, **Settings**, then **Secrets** shows the same secrets.
@@ -92,7 +105,7 @@ Then choose:
 
 - **Only this time** gives the secret to this run only.
 - **Allow for this task** gives it to this run, and lets any program in that task use the same secrets again until the task closes, with any arguments or script.
-  It lasts until the task closes, Infinitary restarts, you replace the secret, or you press **End access** on the secret's row in Settings → Secrets.
+  It lasts through restarts of Infinitary, until the task closes, you replace the secret, or you press **End access** on the secret's row in Settings → Secrets.
   It is offered only for a crewmate's task, and never for a secret set to ask every time.
   You can also choose it on a phone, Mac or Windows PC that approves secret uses, so a task's series of runs asks you once.
   When the program runs on another computer that runs work, it covers that task's runs on that computer only, and the line beside the button names the computer.
@@ -127,6 +140,30 @@ A request Infinitary makes for itself, not for a crewmate, keeps a card of its o
 A phone, Mac or Windows PC that approves for the computer where your first mate lives allows every ticked run with one press and one confirmation there, such as Face ID, Touch ID or Windows Hello, for this time or for each task.
 One whose Infinitary is older allows one ticked run per press.
 
+### When a connection needs one
+
+An MCP server that runs a program may need a key you already keep in Secrets.
+Ask your first mate to give it: Infinitary puts up a card naming the secret, the connection, its program and the variable the key arrives as.
+**Allow** asks you to confirm once, and the connection then gets the key at every start with no further question.
+What you had set to Always allow there stays, and you can add a new server with the same press.
+If the program does not start with the key, nothing changes.
+The connection keeps its own copy: **Replace** updates it there too, while **Forget** leaves it there until you remove the connection.
+
+### When another service needs one
+
+Your first mate can also give a kept secret to anything else in Settings that takes a key, so you never paste it there:
+
+- a **Web search** service, Gemini under **Live voice**, a decision model and **Usage reporting**
+- the Discord bot, your own Google client and your own app for an MCP server
+- a code host, such as GitLab, and a custom API
+
+The card names the secret, what gets it and each address the key is sent to.
+**Allow** asks you to confirm once; Infinitary then tries the key there and keeps a copy only if it works.
+The copy is used with no further question until you remove it in Settings.
+Google and an MCP server still ask you to sign in in your browser afterward.
+**Replace** updates the copy there too, while **Forget** leaves it there and names where.
+You can still type a key in Settings yourself.
+
 ## Saved decisions
 
 Open **Access, history & recovery** under the list of secrets, then **Saved decisions**.
@@ -141,9 +178,9 @@ A secret at **Always allowed** is used with no card by any program your crew run
 It suits a key whose provider caps what it can spend, such as an API key with a usage limit, where approving each use only slows you down.
 What receives it can keep or send it, so choose this only for a key with a spending cap at its provider.
 
-Open the secret's row in Settings → **Secrets** and press **Asks you** to switch it to **Always allowed**; your computer asks you to confirm.
-Its row then reads "Always allowed" before its last use.
-Press **Always allowed** to switch it back: the row asks "Ask before it is used?", then your computer asks you to confirm.
+Open the secret's row in Settings → **Secrets** and press **Always allowed** beside **Crew use**: the row says what that gives away, and once you choose **Always allow** your computer asks you to confirm.
+Its row then reads "Always allowed" before its last use, and keeps that warning under the choice.
+Press **Asks you** to switch it back: the row asks "Ask before it is used?", then your computer asks you to confirm.
 You can also turn it on or off, remove a saved decision or stop approvals from a linked Mac or Windows PC set up to approve secret uses.
 
 A use with several secrets runs with no card only when every one is Always allowed.
@@ -191,6 +228,19 @@ The card still appears on the computer where your first mate lives, with an **On
 When you choose **Bring into Secrets**, that computer runs the command and sends only the secrets you ticked, once, over the connection between your computers.
 **Read it** sends every value the file holds once, so the card can list their names, and Secrets still keeps only what you tick.
 When that command needs a key Secrets keeps, you confirm it the same way, and Infinitary sends the key to that computer for that one run only.
+
+## Move a key from a website
+
+When you make a new key on a site in a task's browser, the crewmate sees that the page shows a key, never the key itself.
+It can put up a card that moves the key into Secrets, so you copy nothing.
+
+1. Read the card: it names the site, the page, the words beside the key, the name to keep and why.
+2. Choose **Bring into Secrets**, or **Don't bring**.
+
+When you choose, Infinitary reads the key from the page again, and keeps nothing if the page changed.
+The crewmate gets the key's name, never the key.
+Text typed into a page, such as a card number, a code or a password, never moves this way.
+When a site gives its key only through its own Copy button or inside a text box, the crewmate asks you on a card to paste it into Secrets.
 
 ## Keys for your integrations
 
@@ -246,6 +296,14 @@ With GNOME Keyring, enter the keyring password on the card, even from another co
 With KWallet or KeePassXC, unlock the store on the Linux computer itself.
 The card disappears from every window as soon as Secrets opens.
 
+If the TPM changes or is cleared, choose **Recover Secrets** on the card or in Settings → Secrets and enter your GNOME Keyring password.
+Infinitary locks the keyring to check your password.
+A wrong password leaves it locked.
+Recovery keeps your values but resets saved permissions, Always allowed and approving devices.
+If you forget the password, use KWallet or KeePassXC, or have no usable copy, restore a backup or choose **Start over** in Settings → Secrets. The computer must confirm it’s you. Starting over clears your values. If your computer uses a keyring, Infinitary saves a new recovery copy there. If it’s locked, Infinitary saves the copy the next time it reads Secrets with the keyring open.
+
+If the TPM still opens Secrets but the keyring blocks a replacement, choose **Unlock**, then try again. After a TPM failure on a computer that runs work, sign in to your code host again there.
+
 If your computer's secret store is locked, Secrets shows **Storage locked**, with **Unlock or check again**.
 Requests keep waiting until it opens.
 
@@ -253,7 +311,7 @@ If Secrets could not confirm whether a save was kept, it stops until you restart
 After the restart, Secrets keeps the save only if your secret store took it.
 
 On Linux, a secret store with no keyring yet shows **No keyring**, with **Set up keyring**: your system asks, on the Linux computer itself, for the new keyring's password; choose your login password so the keyring opens each time you log in.
-With no secret store running, Secrets shows **No secret store**: install GNOME Keyring, or turn on the secret store in KWallet or KeePassXC, then press **Check again**.
+If neither a secret store nor the TPM is available, Secrets shows **No secret store**: install GNOME Keyring, or turn on the secret store in KWallet or KeePassXC, then press **Check again**.
 A card asking you to add a secret shows the same step in place of **Save secret**.
 
 If your first mate lives on a Linux computer with no screen, the secret store's own prompt has nowhere to show.

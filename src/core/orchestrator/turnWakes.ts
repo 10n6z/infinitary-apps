@@ -209,6 +209,8 @@ export type TurnFacts =
       reviewRest?: true;
       /** Where the earlier conversation's transcript is saved, on the computer it runs on. */
       earlier?: string;
+      /** The turn that reads this may go on with work an earlier one was cut in (`carriesWorkOn`). */
+      carriesOn?: true;
       /**
        * The task's list and policies, read as the turn serving this row is
        * composed (`CrewSessions.withStandingNow`); never queued or saved.
@@ -255,6 +257,7 @@ export function conversationRestartWake(input: {
   brief?: string;
   reviewRest?: true;
   earlier?: string;
+  carriesOn?: true;
 }): TypedWake {
   const restart =
     input.restart.changed === "unopenable" ||
@@ -278,6 +281,7 @@ export function conversationRestartWake(input: {
       ...(input.brief ? { brief: input.brief } : {}),
       ...(input.brief && input.reviewRest ? { reviewRest: true as const } : {}),
       ...(input.earlier ? { earlier: input.earlier } : {}),
+      ...(input.carriesOn ? { carriesOn: true as const } : {}),
     },
     once: conversationRestartOnce(input.restart),
   };
@@ -303,7 +307,12 @@ export function repairReturnedText(
 }
 
 /** One of the first mate's watched time bounds: the whole turn's, or one model request's. */
-export type TurnTimeLimit = { bound: "turn" | "request"; ms: number };
+export type TurnTimeLimit = {
+  bound: "turn" | "request";
+  ms: number;
+  /** The app command the turn waited on when it was cut. */
+  waitedOn?: string;
+};
 
 function limitWords(limit: TurnTimeLimit | undefined): string {
   // i18n-exempt: a wake served to the first mate, not shown to a person
@@ -319,7 +328,7 @@ function limitWords(limit: TurnTimeLimit | undefined): string {
  */
 function timeLimitWords(limit: TurnTimeLimit | undefined): string {
   // i18n-exempt: a wake served to the first mate, not shown to a person
-  return `[fm-op] The app stopped your last turn when it ran past ${limitWords(limit)}; the captain did not stop it. A "[Request interrupted by user]" notice or a stopped tool call in that turn is the app's cut in the client's fixed words, so never tell the captain they stopped it. Before you repeat a step from that turn, check what already took effect - a card you showed, a crewmate you started, steered or interrupted - rather than doing it twice.`;
+  return `[fm-op] The app stopped your last turn when it ran past ${limitWords(limit)}${limit?.waitedOn ? ` while it waited on your command ${limit.waitedOn}` : ""}; the captain did not stop it. A "[Request interrupted by user]" notice or a stopped tool call in that turn is the app's cut in the client's fixed words, so never tell the captain they stopped it. Before you repeat a step from that turn, check what already took effect - a card you showed, a crewmate you started, steered or interrupted - rather than doing it twice.`;
 }
 
 /** What a crewmate whose turn the app stopped part way checks before it carries on. */

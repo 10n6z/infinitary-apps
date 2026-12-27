@@ -11,12 +11,13 @@ import { NOTE_DONE_ACTION_ID } from "@shared/cardLeave";
 import { type QuestionForm, type QuestionOption, questionForms } from "@shared/cardQuestions";
 import { opensSettings, takesTaskBrowser } from "@shared/cardShellClicks";
 import type { Card, CardAction, ShellEffect } from "@shared/cards";
+import { cardVersionOf } from "@shared/cardVersion";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import type { VoiceCardAct } from "@shared/voiceMoves";
 import type { CardClickHolds } from "../orchestrator/automaticChoice";
 import { clickOnlyForVoice } from "../orchestrator/voiceClickOnly";
 import { CARD_ACT_REFUSALS } from "../prompts/liveVoiceCall";
-import { cardButtonsOf, cardVersionOf } from "./cardNote";
+import { cardButtonsOf } from "./cardNote";
 import type { VoicePressArgs } from "./voiceSession";
 
 /**
@@ -147,7 +148,7 @@ function refused(refusal: string): VoiceCardActResult {
 
 /**
  * The answer to a press or confirm that named no version of a card that has
- * one. A voice that sends no version, as Gemini 2.5 native audio does on
+ * one. A voice that sends no version, as Gemini 2.5 native audio did on
  * every press in the call replay, would otherwise hear that the card changed,
  * tell the captain so and have nothing to press again with; this names the
  * version and the button ids the card note gives.

@@ -2,11 +2,21 @@ import { createHash } from "node:crypto";
 import type { Card } from "@shared/cards";
 import { type FactDotState, factDotSvg } from "@shared/factDot";
 import * as m from "@shared/i18n/messages.generated";
-import { said, saidLine, saidMark, wordedLine } from "@shared/i18n/said";
+import {
+  englishOf,
+  type SaidPart,
+  said,
+  saidLine,
+  saidMark,
+  saidPart,
+  wordedLine,
+} from "@shared/i18n/said";
+import { SWITCH_MISS_MESSAGES, type SwitchMiss } from "@shared/modelSwitch";
 import {
   isPlanCritique,
   PLAN_CRITIQUE_ACTION,
   type PlanCritiqueFinding,
+  type PlanCritiqueVerdict,
   planCritiqueVerdictOf,
 } from "@shared/planCritique";
 import type { PlanPart } from "@shared/planParts";
@@ -18,9 +28,17 @@ import { TaskService } from "../tasks/taskService";
 import type { CardService } from "./cardService";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
+import type { PickTarget } from "./reviewModelMenu";
 import { deliverableOf } from "./workShape";
 
 type Tasks = Pick<TaskService, "get" | "delivery" | "graph">;
+
+/** A critique's typed verdict, as the close line of the critique names it. */
+const CRITIQUE_VERDICT_WORDS: Record<PlanCritiqueVerdict["verdict"], SaidPart> = {
+  clear: saidPart("recordClosedReviewPlanClear"),
+  findings: saidPart("recordClosedReviewPlanFindings"),
+  blocked: saidPart("recordClosedReviewPlanBlocked"),
+};
 
 /**
  * The version of a plan card: a digest of what its planner wrote on it -
@@ -143,6 +161,11 @@ export function critiqueLine(run: PlanCritiqueRun | undefined, version: string):
     switch (run.notRun) {
       case "no-model":
         return said("cardPlanCritiqueNoModel");
+      case "picked":
+        return said("cardPlanCritiquePickedMiss", {
+          model: run.model ?? "",
+          reason: { m: SWITCH_MISS_MESSAGES[run.miss ?? "unserved"] },
+        });
       case "stopped":
         return said("cardPlanCritiqueStopped");
       case "blocked":
@@ -333,7 +356,12 @@ export class PlanCritiques {
    * back at once. Its choices stay the captain's either way, and the press
    * resolves nothing: its click answers with no choice.
    */
-  press(card: Card, words: string | undefined): Record<string, never> {
+  press(
+    card: Card,
+    words: string | undefined,
+    /** Where the model picked on the button's menu leads; absent for Auto, the app's choice as before. */
+    picked?: Promise<PickTarget>,
+  ): Record<string, never> {
     const planner = this.plannerOf(card);
     const shown = planCritiqueOf(planner)?.shown;
     if (!planner || !shown) return {};
@@ -364,20 +392,33 @@ export class PlanCritiques {
     });
     // Only a started critique records its task on the run, which its close
     // settles; a start that ends any other way leaves a run nothing settles.
-    const unstarted = (why: string) => {
+    const unstarted = (why: string | SaidPart) => {
       const run = planCritiqueOf(this.tasks.get(planner.id))?.run;
       if (run?.state === "running" && !run.reviewId && run.version === shown.version)
         this.notRun(planner.id, shown, "failed", why, trimmed);
     };
-    void this.core.intake
-      .commissionCritique(planner.id, {
+    // A picked model that cannot take the critique now starts none, and the line says why.
+    const start = async (target: PickTarget | undefined) => {
+      if (target && "miss" in target) {
+        const why = saidPart(SWITCH_MISS_MESSAGES[target.miss]);
+        this.notRun(planner.id, shown, "picked", why, trimmed, {
+          model: target.name,
+          miss: target.miss,
+        });
+        return;
+      }
+      await this.core.intake.commissionCritique(planner.id, {
         started: "critique",
         ...(trimmed ? { words: trimmed } : {}),
-      })
-      .then(
-        // i18n-exempt: an English why the record keeps; the card's line words it from notRun
-        () => unstarted("the critique did not start"),
-        (caught: unknown) => unstarted(caught instanceof Error ? caught.message : String(caught)),
+        ...(target && "named" in target ? { named: target.named } : {}),
+        ...(target && "level" in target ? { level: target.level } : {}),
+      });
+      unstarted(saidPart("recordNoteReviewPlanCritiqueDidNotStart"));
+    };
+    void Promise.resolve(picked)
+      .then(start)
+      .catch((caught: unknown) =>
+        unstarted(caught instanceof Error ? caught.message : String(caught)),
       );
     return {};
   }
@@ -386,8 +427,9 @@ export class PlanCritiques {
     plannerId: string,
     shown: { cardId: string; version: string },
     notRun: NonNullable<PlanCritiqueRun["notRun"]>,
-    why: string,
+    why: string | SaidPart,
     words?: string,
+    picked?: { model: string; miss: SwitchMiss },
   ): void {
     const planner = this.tasks.get(plannerId);
     if (!planner || TaskService.isClosed(planner)) return;
@@ -398,12 +440,15 @@ export class PlanCritiques {
       version: shown.version,
       state: "not-run",
       notRun,
-      why,
+      // The English why the record keeps; the card's line words it from notRun.
+      why: typeof why === "string" ? why : englishOf(why),
+      ...(picked ?? {}),
       ...(words ? { words } : {}),
       at: this.core.now(),
     });
-    // i18n-exempt: an English record note
-    this.tasks.note(plannerId, `the plan's critique did not run: ${why}`, { news: true });
+    this.tasks.note(plannerId, said("recordNoteReviewPlanCritiqueNotRun", { why }), {
+      news: true,
+    });
     refreshPlanCard(this.tasks, this.core.cards, plannerId);
   }
 
@@ -462,8 +507,10 @@ export class PlanCritiques {
         });
         this.tasks.note(
           plannerId,
-          // i18n-exempt: an English record note
-          `the plan's critique finished: ${counts.serious} serious, ${counts.worthRaising} worth raising`,
+          said("recordNoteReviewPlanCritiqueFinished", {
+            serious: String(counts.serious),
+            worthRaising: String(counts.worthRaising),
+          }),
           { news: true, data: { reviewTaskId: critique.id } },
         );
         if (told) this.tellPlanner(planner, ours, verdict.verdict, verdict.findings);
@@ -475,18 +522,21 @@ export class PlanCritiques {
         status: "done",
         reason: "finished",
         actor: "host",
-        // i18n-exempt: an English record close text
-        text: `critiqued the plan: ${verdict?.verdict ?? "no verdict"}`,
+        said: said("recordClosedReviewPlanCritiqued", {
+          verdict: verdict
+            ? CRITIQUE_VERDICT_WORDS[verdict.verdict]
+            : saidPart("recordClosedReviewPlanNoVerdict"),
+        }),
         feed: false,
       })
       .catch((caught: unknown) => {
         const message = caught instanceof Error ? caught.message : String(caught);
         if (this.tasks.get(critique.id))
-          // i18n-exempt: an English record note
-          this.tasks.note(critique.id, `could not close the critique: ${message}`, {
-            news: true,
-            data: { closeFailed: message },
-          });
+          this.tasks.note(
+            critique.id,
+            said("recordNoteReviewPlanCritiqueCloseFailed", { error: message }),
+            { news: true, data: { closeFailed: message } },
+          );
       });
   }
 

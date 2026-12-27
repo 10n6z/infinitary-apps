@@ -1,5 +1,6 @@
 import { type AccountBudget, type BudgetPeriod, budgetCounts, SPEND_PERIODS } from "@shared/budget";
 import {
+  CUSTOM_PROTOCOL_NAMES,
   type CustomApiAddress,
   type CustomApiConnectInput,
   type CustomApiView,
@@ -242,6 +243,7 @@ export function CustomApiForm({
       reasoningProfile: line.reasoningProfile,
       statedReasoning: line.statedReasoning,
       name: line.name,
+      providerName: line.providerName,
       prices: priceText(line.cost),
       profileChosen: true,
       cacheRetention: line.cacheRetention,
@@ -265,12 +267,14 @@ export function CustomApiForm({
           statedReasoning,
           cacheRetention,
           name,
+          providerName,
           cost,
         }) => ({
           reasoningProfile,
           reasoningChoice,
           statedReasoning,
           name,
+          providerName,
           prices: priceText(cost),
           profileChosen: true,
           cacheRetention,
@@ -448,7 +452,10 @@ export function CustomApiForm({
     );
   };
   /** A name or price is no part of the model's check, so the line keeps its state. */
-  const describeModel = (uiId: string, change: Pick<FormModel, "name" | "prices">) => {
+  const describeModel = (
+    uiId: string,
+    change: Pick<FormModel, "name" | "providerName" | "prices">,
+  ) => {
     edited("models");
     setRowErrors(({ [uiId]: _, ...rest }) => rest);
     setModels((current) =>
@@ -534,6 +541,7 @@ export function CustomApiForm({
             statedReasoning,
             cacheRetention,
             name,
+            providerName,
             prices,
           }) => {
             const cost = typedCost(prices);
@@ -552,6 +560,7 @@ export function CustomApiForm({
               ...(statedReasoning ? { statedReasoning } : {}),
               cacheRetention,
               ...(name?.trim() ? { name: name.trim() } : {}),
+              ...(providerName?.trim() ? { providerName: providerName.trim() } : {}),
               ...(cost && cost !== "invalid" ? { cost } : {}),
               ...fileModelFacts(defined, id.trim()),
             };
@@ -865,7 +874,13 @@ export function CustomApiForm({
               if (placed.at === "row")
                 rows[row.uiId] = {
                   text: placed.text,
-                  at: placed.reasoning ? "reasoning" : category === "limits" ? "sizes" : "model",
+                  at: placed.reasoning
+                    ? "reasoning"
+                    : placed.cache
+                      ? "cache"
+                      : category === "limits"
+                        ? "sizes"
+                        : "model",
                 };
               // Checks still in flight when one stops may fail the same way; the first says why.
               else if (!stopped) {
@@ -1246,12 +1261,11 @@ export function CustomApiForm({
                 );
               }}
             >
-              {/* i18n-exempt: the API protocols' own names */}
-              <option value="openai-completions">Chat Completions</option>
-              {/* i18n-exempt: the API protocols' own names */}
-              <option value="openai-responses">Responses</option>
-              {/* i18n-exempt: the API protocols' own names */}
-              <option value="anthropic-messages">Anthropic Messages</option>
+              {Object.entries(CUSTOM_PROTOCOL_NAMES).map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
             </select>
           </div>
         </div>

@@ -17,12 +17,7 @@ import {
   decisionsSettingsSchema,
 } from "@shared/decisions";
 import { type DecisionUseSwitches, decisionUseSwitchesSchema } from "@shared/decisionUses";
-import {
-  DEFAULT_DICTATION,
-  type DictationKey,
-  type DictationSettings,
-  dictationSettingsSchema,
-} from "@shared/dictation";
+import { DEFAULT_DICTATION, type DictationKey, dictationSettingsSchema } from "@shared/dictation";
 import { EMPTY_FIRST_RUN, type FirstRunRecord, firstRunRecordSchema } from "@shared/firstRun";
 import { fontChoicesSchema } from "@shared/fonts";
 import {
@@ -47,6 +42,11 @@ import {
   type LiveVoiceSettings,
   liveVoiceSettingsSchema,
 } from "@shared/liveVoice";
+import {
+  DEFAULT_LIVE_VOICE_STYLE,
+  type LiveVoiceStyleSettings,
+  liveVoiceStyleSettingsSchema,
+} from "@shared/liveVoiceStyle";
 import {
   DEFAULT_LOCAL_ORCHESTRATOR_SETTING,
   type LocalOrchestratorSetting,
@@ -112,7 +112,9 @@ import { placedTaskIdSchema } from "@shared/workIdentity";
 import { usageWrappedSavedSchema } from "@shared/wrappedPicture";
 import { z } from "zod";
 import { runbookStateSchema } from "../../shared/runbooks";
+import { type LeftCommand, leftCommandSchema } from "../orchestrator/commandWakes";
 import { type SeatDigestEntry, seatDigestEntrySchema } from "../orchestrator/seatDigest";
+import { ComputerDictation } from "./computerDictation";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
 
@@ -140,6 +142,22 @@ const savedTagCheckSchema = z.strictObject({
 export type SavedTagCheck = z.infer<typeof savedTagCheckSchema>;
 
 export type FirstmateMovedFrom = z.infer<typeof firstmateMovedFromSchema>;
+
+const reloadTokensSchema = z.number().int().positive();
+
+/**
+ * The size the first mate's conversation starts each stretch at
+ * (`SeatSummaryPoint`, its one writer): `tokens` sets its summary point,
+ * `lower` is a newer, smaller reload the point has not taken yet, and
+ * `measuring` waits for the next whole context.
+ */
+const firstmateReloadSchema = z.object({
+  conversation: z.string().min(1),
+  tokens: reloadTokensSchema.optional(),
+  lower: reloadTokensSchema.optional(),
+  measuring: z.boolean().optional(),
+});
+export type FirstmateReload = z.infer<typeof firstmateReloadSchema>;
 
 const firstmatePausedSchema = z.object({
   accountId: z.string(),
@@ -269,6 +287,9 @@ function crewGroupingRow(saved: unknown): { crewGrouping?: "project" | "none" } 
 
 /** Says the look's crew labels had their one move to Short title (`SettingsStore.getAppearance`). */
 const CREW_LABELS_MOVED = "crew-labels-short-v1";
+
+/** The row naming the first mate's rolling Claude session (`getFirstmateClaudeSession`). */
+export const FIRSTMATE_CLAUDE_SESSION = "firstmate-claude-session";
 
 export class SettingsStore {
   private projection: Map<string, unknown> | undefined;
@@ -592,6 +613,21 @@ export class SettingsStore {
   setLiveVoiceKey(ref: string | undefined): void {
     if (ref) this.set("live-voice-key", { ref });
     else this.remove("live-voice-key");
+  }
+
+  /**
+   * How a call sounds (docs/live-voice/how-it-sounds.md), a row apart from
+   * `live-voice`, which an older build reads strictly. Absent, or a row this
+   * build cannot read, is Standard on every setting, the session each voice
+   * opened before the row existed.
+   */
+  getLiveVoiceStyle(): LiveVoiceStyleSettings {
+    const parsed = liveVoiceStyleSettingsSchema.safeParse(this.get("live-voice-style"));
+    return parsed.success ? parsed.data : DEFAULT_LIVE_VOICE_STYLE;
+  }
+
+  setLiveVoiceStyle(style: LiveVoiceStyleSettings): void {
+    this.set("live-voice-style", style);
   }
 
   /** The live voice models whose test call came back without speech or work, as `source/model`. */
@@ -1009,13 +1045,23 @@ export class SettingsStore {
     this.set("first-run", record);
   }
 
-  getDictation(): DictationSettings {
-    const parsed = dictationSettingsSchema.safeParse(this.get("dictation"));
-    return parsed.success ? parsed.data : { ...DEFAULT_DICTATION, key: this.dictationKey };
-  }
-
-  setDictation(setting: DictationSettings): void {
-    this.set("dictation", setting);
+  /** Move the old choices out of the record before it can travel to another computer. */
+  async openDictation(userData: string): Promise<ComputerDictation> {
+    const choice = dictationSettingsSchema.safeParse(this.get("dictation"));
+    const primed = this.getFlag("voice-mic-primed");
+    const local = await ComputerDictation.open(
+      userData,
+      this.dictationKey,
+      choice.success || primed
+        ? {
+            choice: choice.success ? choice.data : { ...DEFAULT_DICTATION, key: this.dictationKey },
+            primed,
+          }
+        : undefined,
+    );
+    if (this.has("dictation")) this.remove("dictation");
+    if (this.has("flag:voice-mic-primed")) this.remove("flag:voice-mic-primed");
+    return local;
   }
 
   getRunbookStates(): Record<string, boolean> {
@@ -1289,6 +1335,19 @@ export class SettingsStore {
   }
 
   /**
+   * When the last finished pass over earlier versions' crew status report
+   * files began (`CrewReportFiles`): it judged every one written by then.
+   */
+  getCrewReportsJudgedAt(): number | undefined {
+    const parsed = z.number().safeParse(this.get("crew-reports-judged-at"));
+    return parsed.success ? parsed.data : undefined;
+  }
+
+  setCrewReportsJudgedAt(at: number): void {
+    this.set("crew-reports-judged-at", at);
+  }
+
+  /**
    * The purged tasks whose folder a session the purge let go of may still
    * write into (`PurgedFolderHolds`). Each entry is read on its own, and only
    * a task id that names a folder inside `crewmates/` counts, since a start
@@ -1486,12 +1545,12 @@ export class SettingsStore {
    * session id: the Claude backend's resume pointer beside the Pi file's.
    */
   getFirstmateClaudeSession(): string | null {
-    const value = this.get("firstmate-claude-session");
+    const value = this.get(FIRSTMATE_CLAUDE_SESSION);
     return typeof value === "string" && value.length > 0 ? value : null;
   }
 
   setFirstmateClaudeSession(sessionId: string | null): void {
-    this.set("firstmate-claude-session", sessionId);
+    this.set(FIRSTMATE_CLAUDE_SESSION, sessionId);
   }
 
   /**
@@ -1548,6 +1607,26 @@ export class SettingsStore {
 
   setFirstmateSeatDigest(entries: readonly SeatDigestEntry[]): void {
     this.set("firstmate-seat-digest", entries);
+  }
+
+  /** The first mate's measured reload; an unreadable record is none. */
+  getFirstmateReload(): FirstmateReload | null {
+    const parsed = firstmateReloadSchema.safeParse(this.get("firstmate-reload"));
+    return parsed.success ? parsed.data : null;
+  }
+
+  setFirstmateReload(reload: FirstmateReload | null): void {
+    this.set("firstmate-reload", reload);
+  }
+
+  /** The first mate's commands still running outside their turn (`commandWaits.ts`), oldest first. */
+  getFirstmateLeftCommands(): LeftCommand[] {
+    const parsed = z.array(leftCommandSchema).safeParse(this.get("firstmate-left-commands"));
+    return parsed.success ? parsed.data : [];
+  }
+
+  setFirstmateLeftCommands(commands: readonly LeftCommand[]): void {
+    this.set("firstmate-left-commands", commands);
   }
 
   /** The supervision session's rolling session file (design B). */

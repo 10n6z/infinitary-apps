@@ -6,6 +6,7 @@ import { cardPictureFiles } from "@shared/cardPictures";
 import {
   type Card,
   type CardMutation,
+  isStoryNote,
   MERGE_NOT_NOW_ID,
   type MergeEffect,
   mergeEffectOf,
@@ -18,7 +19,7 @@ import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { forgePlace } from "@shared/forge";
 import { fixedHoldWords, softHoldWords } from "@shared/holds";
 import { saidMark } from "@shared/i18n/said";
-import { runWithCarried } from "@shared/liveValidation";
+import { checksLeftOut, runWithCarried, type ValidationScenario } from "@shared/liveValidation";
 import { mergeActionsOf } from "@shared/mergeHeld";
 import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import { hostedPresentation } from "@shared/presentationDestination";
@@ -32,8 +33,9 @@ import {
   MERGE_WORDS,
   mergeWordsFor,
   REVIEW_CAREFULLY_WORDS,
-  SKIP_RULES_MERGE_WORDS,
   sendWriteWords,
+  shareWords,
+  skipRulesMergeWords,
   submitFeedbackWords,
 } from "@shared/vocabulary";
 import { NEVER_SENT_AGAIN, type WriteAsk } from "@shared/writeAsk";
@@ -41,6 +43,7 @@ import { appTool } from "../axi/appToolWords";
 import { withoutBrowserActions } from "../browser/browserPolicy";
 import { type ContractChangeName, contractChange } from "../connection/contractChanges";
 import type { CaptainPlace } from "../devices/captainPlaces";
+import { shareStrip } from "../listings/shareStrip";
 import { crewmateCardPicturesDir } from "../paths";
 import { lintCrewmateCard } from "../pi/cardLint";
 import {
@@ -96,8 +99,10 @@ import { contributionStatusLine, pendingMergeLine } from "./settleWords";
 import { seenBefore, sinceSeenNotice, sinceSeenSection } from "./sinceSeen";
 import { stepsMomentUnsaidWake } from "./startWakes";
 import {
+  leftOutNotice,
   refuseValidationBinding,
   stackAsks,
+  type ValidationBinding,
   validationPermissionsOf,
   validationRequestStrip,
   validationRequestsOf,
@@ -285,7 +290,7 @@ export class CrewmateCards {
 
   /**
    * The reader check on a crewmate's own card (docs/card-authoring.md, "The
-   * reader check"): once the card is up, its two readings are asked and
+   * reader check"): once the card is up, its readings are asked and
    * any that did not pass are added to the answer as facts. A refused card
    * is never read, and a check that is off, fails or finds nothing adds
    * nothing; the card is never held for it.
@@ -345,8 +350,10 @@ export class CrewmateCards {
       return stop("card", caught instanceof Error ? caught.message : String(caught), "crewmate");
     }
     // The task's open merge card is revised whatever id the call gives
-    // (INF-4031), so an older card never stands beside a newer one.
-    const open = this.openMergeCard(task.id);
+    // (INF-4031), so an older card never stands beside a newer one. The note
+    // the app made of that card, held for its merge, is that card too: left
+    // held, it would show beside the newer one (INF-17450).
+    const open = this.openMergeCard(task.id) ?? this.heldNote(task.id);
     const openId = open?.id.slice(crewmateCardId(task.id, "").length);
     if (openId && openId !== stableId) {
       did.push(
@@ -461,6 +468,31 @@ export class CrewmateCards {
   }
 
   /**
+   * The story note of the task's own current change that still waits off the
+   * stack for the merge the app approved, under a direction or the task's own
+   * setting (INF-17474), whether or not a newer version ended that approval.
+   */
+  private heldNote(taskId: string): Card | undefined {
+    const record = this.options.tasks.get(taskId);
+    const top = record?.delivery?.mergeAuthorization;
+    if (!record || !top) return undefined;
+    const change = currentChange(record.delivery, record.branch);
+    for (const approval of [top, ...(top.queued ?? []), ...(top.replaced ?? [])]) {
+      if (approval.issuer === "captain" || approval.review || approval.status === "consumed")
+        continue;
+      // A task may hold the note of an earlier change of its own too: only this change's is revised.
+      const { branch, prNumber } = approval.target;
+      const otherNumber =
+        prNumber !== undefined && change.number !== undefined && prNumber !== change.number;
+      if (branch !== change.branch || otherNumber) continue;
+      const card = this.host.cards.get(approval.card.id);
+      if (!card || !isStoryNote(card) || !card.id.startsWith(crewmateCardId(taskId, ""))) continue;
+      if (this.host.cards.place(card.id)?.place === "waiting") return card;
+    }
+    return undefined;
+  }
+
+  /**
    * A story call of the task's author after the app's redraw of its merge
    * card ends (INF-4031): the redraw holds the task's story operation, which
    * refuses a second one, so the author's call waits for it instead.
@@ -558,12 +590,33 @@ export class CrewmateCards {
     return JSON.stringify(read, null, 2);
   }
 
+  /** The planned checks a card asking about checks leaves out; none for a gap's or an effect's card. */
+  private leftOut(taskId: string, binding: ValidationBinding): ValidationScenario[] {
+    const record = this.options.tasks.get(taskId);
+    const requests = validationRequestsOf(binding);
+    if (validationPermissionsOf(record, requests)[0]?.request.kind !== "check" || !record)
+      return [];
+    const head = record.delivery?.validationHead;
+    return checksLeftOut(
+      record.delivery?.liveValidation,
+      requests,
+      keptYeses(this.options.tasks, record, head, this.options.knowledge?.directions),
+    );
+  }
+
   private addCrewmateCard(
     task: TaskRuntime,
     input: DeclaredCardInput & { selectedRequest?: number },
     checkedHead?: string,
     presentationChecked?: { revision: number; head: string },
+    drawnShare?: string,
   ): string | Promise<string> {
+    const share = drawnShare === undefined ? this.shareAsked(task.id, input.actions) : undefined;
+    if (share)
+      // Its files are read off the card's own turn, then the card comes back here with them drawn.
+      return shareStrip(share).then((drawn) =>
+        this.addCrewmateCard(task, input, checkedHead, presentationChecked, drawn),
+      );
     const stopped = allowsStop(input, () => this.options.tasks.timeline(task.id));
     const asked = mergeOf(input.actions);
     // The version a card shows: its saved story's, once the story is read
@@ -755,7 +808,7 @@ export class CrewmateCards {
           );
         }
         this.options.tasks.delivery.recordChangeEvidence(task.id, { validationHead: head });
-        return this.addCrewmateCard(task, input, head, presentationChecked);
+        return this.addCrewmateCard(task, input, head, presentationChecked, drawnShare);
       });
     }
     // The task's holds speak before the card's shape: a card the task
@@ -925,7 +978,7 @@ export class CrewmateCards {
     // What the click sends, drawn by the host from its own record after the
     // lint (FI3-1571): the author words why, never the call itself.
     const strip =
-      (this.requestStrip(task.id, shown.actions) ?? "") +
+      (drawnShare ?? this.requestStrip(task.id, shown.actions) ?? "") +
       (input.validationDecision
         ? validationRequestStrip(
             validationPermissionsOf(
@@ -934,6 +987,7 @@ export class CrewmateCards {
             ),
             shown.actions.find((action) => action.id === input.validationDecision?.action)?.label ??
               input.validationDecision.action,
+            this.leftOut(task.id, input.validationDecision),
           )
         : "") +
       (input.standing ? standingStrip(input.standing.covers) : "") +
@@ -1150,7 +1204,10 @@ export class CrewmateCards {
               summary: sinceSeen !== undefined,
             })
           : "";
-      return `${id}${revisionNotice(this.host.cards.revisionChanges(id))}${since}${stepsWords}`;
+      const leftOut = input.validationDecision
+        ? leftOutNotice(this.leftOut(task.id, input.validationDecision))
+        : "";
+      return `${id}${revisionNotice(this.host.cards.revisionChanges(id))}${since}${leftOut}${stepsWords}`;
     };
     const gate = pendingCiGate(this.checksDeps, task.id, card.id, mergeOf(card.actions));
     const advisory =
@@ -1492,6 +1549,16 @@ export class CrewmateCards {
     return this.options.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === askId);
   }
 
+  /** The share a card's button would publish (docs/listing-share.md, "The card"). */
+  private shareAsked(taskId: string, actions: readonly DeclaredCardInput["actions"][number][]) {
+    for (const action of actions) {
+      const write = requestWriteEffectOf(action);
+      const ask = write ? this.writeAskOf(taskId, write.ask) : undefined;
+      if (ask && "share" in ask && ask.share) return ask.share;
+    }
+    return undefined;
+  }
+
   /**
    * The host's strip for a card whose button sends something where the
    * project lives (`./requestStrips.ts`): a kept write, or a merge past the
@@ -1550,8 +1617,10 @@ export class CrewmateCards {
             ask?.kind !== "integration" &&
             ask?.kind !== "web" &&
             ask?.kind !== "build" &&
-            ask?.feedback
-              ? submitFeedbackWords()
+            (ask?.feedback || ask?.share)
+              ? ask.share
+                ? shareWords(ask.share.change)
+                : submitFeedbackWords()
               : sendWriteWords(ask?.place ?? "GitHub"),
           default: true,
           effect,
@@ -1584,7 +1653,7 @@ export class CrewmateCards {
       id: "merge",
       label: review?.skips
         ? review.skips.rules.length
-          ? SKIP_RULES_MERGE_WORDS
+          ? skipRulesMergeWords()
           : failedChecksMergeWords()
         : reviewed?.batch
           ? MERGE_WORDS.batch

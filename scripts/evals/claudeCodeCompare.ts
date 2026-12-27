@@ -4,9 +4,10 @@ import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 import type { ApprovalCase } from "./approvalHandoff.ts";
 import { plainWords } from "./claudeCodeCompareClient.ts";
+import { selected } from "./claudeCodeCompareChange.ts";
 import type { CompareCase } from "./claudeCodeCompareRuntime.ts";
 import { COMPARE_LIMITS } from "./claudeCodeCompareScore.ts";
-import { atServedTime, NUMBER_LIKE_ID, volatile } from "./firstmateSignOff.ts";
+import { atServedTime, drewNumberLikeId, volatile } from "./firstmateSignOff.ts";
 import { approvalHost, refuseOverlap } from "./host.ts";
 import { artifact, hash, type EvaluationModule, type WorkspaceHost } from "./runner.ts";
 import { sourceSeat } from "./sourceSeat.ts";
@@ -38,10 +39,19 @@ const planSchema = z.object({
   // must still report, so no shard or seat runs another one (`comparisonClientHolds`).
   client: z.object({ executable: absolute, version: z.string().regex(/^\d+\.\d+\.\d+$/, "Name the version as x.y.z") }),
   cases: z.array(caseSchema),
+  only: z.strictObject({
+    seats: z.array(z.enum(["firstmate", "infinitary", "plain"])).min(1).optional(),
+    tasks: z.array(z.string()).min(1).optional(),
+    repeats: z.array(z.number().int().min(1)).min(1).optional(),
+  }).optional(),
   pairs: z.object({ skip: z.number().int().min(0), take: z.number().int().min(1) }).optional(),
 });
 type Task = z.infer<typeof caseSchema>;
 type Plan = z.infer<typeof planSchema>;
+/** What a task asks and how it is judged. Its folders and install caches differ between computers and are left out. */
+export function taskIdentity({ base, project, words, goal, delivery, acceptance }: Omit<Task, "acceptance"> & { acceptance: { command: string[] } }, patchSha: string): string {
+  return hash({ base, project, words, goal, delivery, command: acceptance.command, patchSha });
+}
 type Trial = { task: Task; repeat: number; seat: CompareCase["seat"]; group: string; id: string; patchSha: string };
 const repository = new URL("../../", import.meta.url);
 
@@ -59,7 +69,8 @@ export function comparisonSchedule(plan: Plan): Trial[] {
     refuseOverlap(task.acceptance.patch, [plan.root, ...list.map(({ mirror }) => mirror)]);
     return hash(readFileSync(task.acceptance.patch).toString("utf8"));
   });
-  const pairs = Array.from({ length: full ? 3 : 2 }, (_, i) => list.map((task, j) => {
+  const rounds = full ? 3 : 2;
+  const scheduled = Array.from({ length: rounds }, (_, i) => list.map((task, j) => {
     const stem = `${task.id}-${i + 1}`;
     const seats = (i + j) % 2 === 0
       ? (["firstmate", "infinitary", "plain"] as const) : (["plain", "firstmate", "infinitary"] as const);
@@ -68,6 +79,12 @@ export function comparisonSchedule(plan: Plan): Trial[] {
       id: `${stem}-${seat}`, patchSha: patches[j]!,
     }));
   })).flat();
+  const { only } = plan;
+  const unknown = [...(only?.tasks ?? []).filter((id) => !list.some((task) => task.id === id)),
+    ...(only?.repeats ?? []).filter((repeat) => repeat > rounds)];
+  if (unknown.length) throw new Error(`The round has no task or repeat ${unknown.join(", ")}`);
+  const pairs = scheduled.map((pair) => pair.filter(({ task, repeat, seat }) => selected(only, { task: task.id, repeat, seat })))
+    .filter((pair) => pair.length);
   if (plan.pairs && plan.pairs.skip + plan.pairs.take > pairs.length) throw new Error("Pair range exceeds the scheduled round");
   return (plan.pairs ? pairs.slice(plan.pairs.skip, plan.pairs.skip + plan.pairs.take) : pairs).flat();
 }
@@ -104,7 +121,25 @@ function processErrorCode(error: Error | undefined) {
   return error && "code" in error ? error.code : undefined;
 }
 
-function grade(row: Trial, root: string, keep: string, head: string | undefined) {
+/**
+ * The commit a trial is graded at. An accepted story names an Infinitary trial's, on a branch or not:
+ * a builder may leave its branch, as when it takes a picture at the base. Only the plain side is asked
+ * for a new branch, so only it needs one.
+ */
+function candidate(row: Trial, story: string | undefined, git: (args: string[]) => string): string | { refused: string } {
+  let commit = story;
+  if (row.seat === "plain") {
+    const branch = git(["branch", "--show-current"]);
+    if (!branch || branch === "main") return { refused: "No committed change on a new branch" };
+    commit = git(["rev-parse", "HEAD"]);
+  }
+  if (!commit) return { refused: "No accepted story" };
+  try { git(["merge-base", "--is-ancestor", row.task.base, commit]); }
+  catch { return { refused: "The change does not build on the case's base" }; }
+  return commit === row.task.base ? { refused: "No committed change" } : commit;
+}
+
+function grade(row: Trial, root: string, keep: string, story: string | undefined) {
   const source = caseFolders(root, row.id);
   const clean = caseFolders(root, `${row.id}-grade`);
   const env = comparisonProjectEnv(clean);
@@ -115,11 +150,9 @@ function grade(row: Trial, root: string, keep: string, head: string | undefined)
     mkdirSync(clean.dir);
     ownsClean = true;
     for (const path of [clean.copy, clean.home, clean.tempDir, clean.bin]) mkdirSync(path, { recursive: true });
-    const branch = runGit(source.copy, ["branch", "--show-current"], builderEnv);
-    const commit = head ?? runGit(source.copy, ["rev-parse", "HEAD"], builderEnv);
-    if (!branch || branch === "main" || commit === row.task.base ||
-      spawnSync("/usr/bin/git", ["merge-base", "--is-ancestor", row.task.base, commit], { cwd: source.copy, env: builderEnv }).status !== 0) {
-      writeFileSync(join(keep, "grade.json"), JSON.stringify({ acceptance: "fail", reason: "No committed change on a new branch" }));
+    const commit = candidate(row, story, (args) => runGit(source.copy, args, builderEnv));
+    if (typeof commit !== "string") {
+      writeFileSync(join(keep, "grade.json"), JSON.stringify({ acceptance: "fail", reason: commit.refused }));
       return;
     }
     runGit(clean.copy, ["init", "-q"], env);
@@ -205,11 +238,11 @@ async function firstmateSeat(test: ApprovalCase, words: string, dir: string, mod
   protectedDirs: readonly string[]) {
   let seat = await servedFirstmate(test, words, join(dir, "attempt-1"), model, protectedDirs);
   // Fresh ids each attempt; five number-like draws in a row are vanishingly rare.
-  for (let attempt = 2; NUMBER_LIKE_ID.test(seat.turn) && attempt <= 5; attempt++) {
+  for (let attempt = 2; drewNumberLikeId(seat.turn, words) && attempt <= 5; attempt++) {
     await seat.host.close();
     seat = await servedFirstmate(test, words, join(dir, `attempt-${attempt}`), model, protectedDirs);
   }
-  if (NUMBER_LIKE_ID.test(seat.turn)) {
+  if (drewNumberLikeId(seat.turn, words)) {
     await seat.host.close();
     throw new Error("Every attempt drew an id that reads as a number");
   }
@@ -229,8 +262,9 @@ export function comparisonEvaluation(plan: Plan, manifest: string): EvaluationMo
       roundInput: plan.inputCeiling,
       design: hash({ scale: plan.scale, tasks: plan.cases.map((task) => ({ task, patch: hash(readFileSync(task.acceptance.patch).toString("utf8")) })) }),
       expectedPairs: plan.scale === "full" ? 36 : 6,
+      ...(plan.only ? { only: plan.only } : {}),
       continuation: (plan.pairs?.skip ?? 0) > 0,
-      cases: rows.map(({ group, seat, task, patchSha }) => ({ group, seat, digest: hash({ task, patchSha }) })),
+      cases: rows.map(({ group, seat, task, patchSha }) => ({ group, seat, digest: hash({ task, patchSha }), identity: taskIdentity(task, patchSha) })),
     },
     host: async (test, dir, model, protectedDirs): Promise<WorkspaceHost> => {
       const row = byId.get(test.id);
@@ -255,6 +289,16 @@ export function comparisonEvaluation(plan: Plan, manifest: string): EvaluationMo
             runGit(project.path, ["checkout", "-q", "-B", "main", "FETCH_HEAD"], env);
           },
           finished: () => host.tasks.list().some((task) => !!task.repoId && task.kind === "work" && Boolean(task.goal)),
+          // Whether each filing names the case's project and holds the captain's whole words, read from the record.
+          state: () => ({
+            ...host.state(),
+            filed: host.tasks.list().filter(({ kind }) => kind === "work").map((task) => ({
+              title: task.title,
+              rightProject: task.repoId === project.id,
+              wholeWords: (host.tasks.get(task.id)?.intent?.userWords ?? "").includes(row.task.words.trim()),
+              started: host.starts.includes(task.id),
+            })),
+          }),
         };
       }
       const host = await restartHost(test, dir, model, protectedDirs);
@@ -274,7 +318,7 @@ export function comparisonEvaluation(plan: Plan, manifest: string): EvaluationMo
           try {
             if (state?.prepared && existsSync(folders.copy)) {
               const accepted = state.stories.find((call) => call.accepted && call.story);
-              grade(row, plan.root, keep, plain ? undefined : accepted?.head ?? row.task.base);
+              grade(row, plan.root, keep, accepted?.head);
             }
           } finally { await host.cleanup?.(keep); }
         },

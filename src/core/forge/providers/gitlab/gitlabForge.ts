@@ -2,10 +2,12 @@ import type { MergeWay, MergeWays } from "@shared/batches";
 import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { branchComparePage, forgePlace } from "@shared/forge";
 import type { ForgeProject } from "@shared/forges";
+import { pullAuthor, withAuthor } from "@shared/mergeReview";
 import type { ForgeApi } from "../../api";
 import {
   checkTimes,
   type Forge,
+  ForgeBranchMissing,
   type ForgeChange,
   type ForgeCheck,
   type ForgeCheckState,
@@ -103,7 +105,7 @@ type MergeRequestJson = {
   merge_error?: string | null;
   /** The people asked to review it. */
   reviewers?: { username?: string }[];
-  author?: { username?: string } | null;
+  author?: { username?: string; id?: number } | null;
 };
 
 type PipelineJson = {
@@ -222,6 +224,9 @@ export class GitLabForge implements Forge {
         readProject: () => this.read(this.projectPath()),
         fetch: options.fetch,
         unauthorized: () => this.client.unauthorized(),
+        readFile: (path, maxBytes) =>
+          // i18n-exempt: names what a refusal is about, read by no person: the picture shows as its words
+          this.client.download(`${this.projectPath()}${path}`, maxBytes, "The picture"),
       });
     }
   }
@@ -313,11 +318,9 @@ export class GitLabForge implements Forge {
         `${this.sourcePath()}/repository/branches/${encodeURIComponent(branch)}`,
       )) as { commit?: { id?: unknown } } | null;
     } catch (caught) {
-      if (caught instanceof ForgeError && caught.failure === "sign-in") throw caught;
-      throw new ForgeError(
-        "refused",
-        `The story's branch has not been confirmed on ${this.place}. Push the reviewed version first.`,
-      );
+      if (caught instanceof ForgeError && caught.failure === "not-found")
+        throw new ForgeBranchMissing(this.place);
+      throw caught;
     }
     const sha = found?.commit?.id;
     if (typeof sha !== "string" || !/^[0-9a-f]{40,64}$/.test(sha))
@@ -693,6 +696,7 @@ export class GitLabForge implements Forge {
             headRepoId: request.source_project_id,
           }
         : {}),
+      ...withAuthor(pullAuthor(request.author?.id, request.author?.username)),
       readiness,
       ...(review ? { review } : {}),
       mergeable: null,

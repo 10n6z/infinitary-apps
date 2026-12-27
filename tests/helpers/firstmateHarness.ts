@@ -22,6 +22,8 @@ import {
   type FirstmateTurnOutcome,
 } from "../../src/core/orchestrator/firstmateAgent";
 import type { Flagship } from "../../src/core/orchestrator/flagship";
+import type { ReportHold } from "../../src/core/orchestrator/routineWakes";
+import type { SettingPressCards } from "../../src/core/orchestrator/settingPressCards";
 import { appPathsFor } from "../../src/core/paths";
 import { piToolsOf } from "../../src/core/pi/toolSpec";
 import type { ModelRuntime } from "../../src/core/pi/types";
@@ -304,6 +306,10 @@ export function setup(
     scheduler?: ConstructorParameters<typeof FirstmateAgent>[0]["scheduler"];
     selfSourceFacts?: ConstructorParameters<typeof FirstmateAgent>[0]["selfSourceFacts"];
     selfSourceFactsAsync?: ConstructorParameters<typeof FirstmateAgent>[0]["selfSourceFactsAsync"];
+    /** The agents' query over the record's views (`sql`); absent, the first mate holds none. */
+    agentSql?: ConstructorParameters<typeof FirstmateAgent>[0]["agentSql"];
+    selfSourceStamp?: ConstructorParameters<typeof FirstmateAgent>[0]["selfSourceStamp"];
+    mainThreadTurn?: ConstructorParameters<typeof FirstmateAgent>[0]["mainThreadTurn"];
     checkCi?: ConstructorParameters<typeof CrewSupervisor>[0]["checkCi"];
     mergeDecision?: ConstructorParameters<typeof CrewSupervisor>[0]["mergeDecision"];
     completionPresentation?: ConstructorParameters<
@@ -313,10 +319,16 @@ export function setup(
     captainPlaces?: ConstructorParameters<typeof CrewSupervisor>[0]["captainPlaces"];
     /** A task's run waiting in its computer's heavy-run line, as a fresh reading gives it. */
     lineRun?: ConstructorParameters<typeof CrewSupervisor>[0]["lineRun"];
+    /** The task's shell jobs and line runs, as the home's job registry and lines give them. */
+    hasRunningJobs?: ConstructorParameters<typeof CrewSupervisor>[0]["hasRunningJobs"];
+    oldestRunningJob?: ConstructorParameters<typeof CrewSupervisor>[0]["oldestRunningJob"];
+    oldestLineJob?: ConstructorParameters<typeof CrewSupervisor>[0]["oldestLineJob"];
     failCreate?: string;
     onCaptainTurnAccepted?: () => void;
     /** A live call's hook for the first mate's words said before its turn ends (`Calls.say`). */
     sayOnCall?: ConstructorParameters<typeof FirstmateAgent>[0]["sayOnCall"];
+    /** The turn the answer check waits for, as the app wires it; absent, it runs from its wait's own timer. */
+    ownTurn?: ConstructorParameters<typeof FirstmateAgent>[0]["ownTurn"];
     onTurnSettled?: ConstructorParameters<typeof FirstmateAgent>[0]["onTurnSettled"];
     availableModels?: () => { provider: string; id: string }[];
     quotaModels?: () => ModelsCatalogView | undefined;
@@ -328,7 +340,6 @@ export function setup(
     listedModels?: () => { provider: string; id: string }[];
     offeredModels?: ConstructorParameters<typeof FirstmateAgent>[0]["offeredModels"];
     routingRung?: ConstructorParameters<typeof FirstmateAgent>[0]["routingRung"];
-    automaticReadsHours?: ConstructorParameters<typeof FirstmateAgent>[0]["automaticReadsHours"];
     readsPictures?: ConstructorParameters<typeof FirstmateAgent>[0]["readsPictures"];
     modelName?: ConstructorParameters<typeof FirstmateAgent>[0]["modelName"];
     /** Task records that exist before the agent boots (a crew already at work). */
@@ -337,6 +348,8 @@ export function setup(
     seedCards?: Card[];
     /** The coalescing window (WI-13); 0 (immediate) unless a test exercises it. */
     coalesceMs?: number;
+    /** How long routine reports wait while busy; none waits unless a test names it. */
+    reportHold?: ReportHold;
     /** The host's one clock (the ticker's); absent reads `Date.now()`. */
     now?: () => number;
     /** The personal panels the core serves (Step 2's snapshot), for "your surfaces". */
@@ -384,6 +397,8 @@ export function setup(
     machines?: CrewMachines;
     /** The captain's integrations, over this setup's supervisor (docs/integrations.md). */
     integrations?: (supervisor: CrewSupervisor) => IntegrationsService;
+    /** The cards whose press changes a setting, over this setup's supervisor. */
+    settingPress?: (supervisor: CrewSupervisor) => Pick<SettingPressCards, "propose">;
     /** The home's system, whose words an offered card and a served line follow; a Mac's unless named. */
     platform?: string;
   } = {},
@@ -414,6 +429,9 @@ export function setup(
     ...(options.crewSource ? { source: options.crewSource } : {}),
     ...(options.captainPlaces ? { captainPlaces: options.captainPlaces } : {}),
     ...(options.lineRun ? { lineRun: options.lineRun } : {}),
+    ...(options.hasRunningJobs ? { hasRunningJobs: options.hasRunningJobs } : {}),
+    ...(options.oldestRunningJob ? { oldestRunningJob: options.oldestRunningJob } : {}),
+    ...(options.oldestLineJob ? { oldestLineJob: options.oldestLineJob } : {}),
     bind: async (accountId) => fakeBinding(accountId),
     workspace: {
       createTaskWorktree: vi.fn(async (taskId: string, repoDir?: string) => ({
@@ -462,6 +480,7 @@ export function setup(
   mkdirSync(personalWorkspaceDir, { recursive: true });
   const removedPersonal: string[] = [];
   const turns: FirstmateTurnOutcome[] = [];
+  const settingPress = options.settingPress?.(supervisor);
   const agent = createTrackedAgent(
     {
       paths,
@@ -494,7 +513,6 @@ export function setup(
       ...(options.listedModels ? { listedModels: options.listedModels } : {}),
       ...(options.offeredModels ? { offeredModels: options.offeredModels } : {}),
       ...(options.routingRung ? { routingRung: options.routingRung } : {}),
-      ...(options.automaticReadsHours ? { automaticReadsHours: options.automaticReadsHours } : {}),
       ...(options.readsPictures ? { readsPictures: options.readsPictures } : {}),
       ...(options.modelName ? { modelName: options.modelName } : {}),
       quotaLine: options.quotaLine ?? (() => "codex 62% weekly on_pace"),
@@ -508,6 +526,9 @@ export function setup(
       ...(options.forges ? { forges: options.forges } : {}),
       ...(options.platform ? { platform: options.platform } : {}),
       ...(options.integrations ? { integrations: options.integrations(supervisor) } : {}),
+      ...(settingPress
+        ? { proposeSetting: (action, value) => settingPress.propose(action, value) }
+        : {}),
       flagDuplicate: (input) => supervisor.flagDuplicate(input),
       broadcastEvent: (event) => events.push(event),
       selfSourceDir,
@@ -515,10 +536,15 @@ export function setup(
       ...(options.selfSourceFactsAsync
         ? { selfSourceFactsAsync: options.selfSourceFactsAsync }
         : {}),
+      ...(options.agentSql ? { agentSql: options.agentSql } : {}),
+      ...(options.selfSourceStamp ? { selfSourceStamp: options.selfSourceStamp } : {}),
+      ...(options.mainThreadTurn ? { mainThreadTurn: options.mainThreadTurn } : {}),
       recordUsage: (input) => usages.push(input),
       ...(options.noteCutOff ? { noteCutOff: options.noteCutOff } : {}),
       ...(options.sayOnCall ? { sayOnCall: options.sayOnCall } : {}),
+      ...(options.ownTurn ? { ownTurn: options.ownTurn } : {}),
       coalesceMs: options.coalesceMs ?? 0,
+      reportHold: options.reportHold ?? null,
       ...(options.now ? { now: options.now } : {}),
       ...(options.flagship ? { flagship: options.flagship(settings) } : {}),
       seats: {

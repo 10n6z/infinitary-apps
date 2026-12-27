@@ -36,6 +36,7 @@ export function receiptOf(ask: AskRecord): FmEvent {
     ...(files && words !== undefined ? { files, words } : {}),
     ...(through ? { through } : {}),
     ...(ask.spoken ? { spoken: true as const } : {}),
+    ...(ask.callTurn ? { callTurn: ask.callTurn } : {}),
     askId: ask.id,
     sentAt: ask.at,
   };
@@ -222,9 +223,13 @@ export class TakeBacks {
     this.handingOff.set(askId, steering);
   }
 
-  /** Whether the captain took back a message still being handed on, so its words are dropped. */
+  /**
+   * Whether a message still being handed on was taken back, or deleted by a
+   * purge, which leaves it no record: its words are dropped.
+   */
   dropped(askId: string): boolean {
-    if (this.host.tasks.capture.getAsk(askId)?.takenBackAt === undefined) return false;
+    const ask = this.host.tasks.capture.getAsk(askId);
+    if (ask && ask.takenBackAt === undefined) return false;
     this.handingOff.delete(askId);
     return true;
   }

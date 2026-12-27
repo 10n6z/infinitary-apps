@@ -1,49 +1,4 @@
 ---
-source:
-  start:
-    "9d7e569be61670c2"
-  "#the-stack":
-    "82d05670c5b68780"
-  "#which-project-a-card-is-about":
-    "18593b55bd1241fb"
-  "#the-list":
-    "6996f6c16f6be832"
-  "#side-by-side-on-a-wide-window":
-    "2de24cc20d9b6468"
-  "#notes-and-decisions":
-    "bf6b3aee1900440d"
-  "#answering-a-decision":
-    "27659f570cb7b6b8"
-  "#old-and-new-wording":
-    "c05bed1b00287465"
-  "#the-reply-field-and-the-thread":
-    "8861058583725f9d"
-  "#pointing-at-part-of-a-card":
-    "17ae29046cff3be6"
-  "#pointing-at-a-picture":
-    "fcd6ef23f15f740f"
-  "#putting-a-card-aside":
-    "3f369a46eb6e767b"
-  "#maximizing-a-card":
-    "85b900b8ab9b6012"
-  "#when-a-card-no-longer-fits":
-    "7933ab3dbe226270"
-  "#finding-words-in-a-card":
-    "e60b2c150ee7b36d"
-  "#links-in-a-card":
-    "385e226415cbfc72"
-  "#copying-text-from-a-card":
-    "5d35743894a1d425"
-  "#sharing-a-card":
-    "763d878c61598082"
-  "#merge-cards":
-    "ca9b40f4c0f82ef9"
-  "#critique-a-plan":
-    "077a735317ee534d"
-  "#things-only-you-can-do":
-    "257cc73a6f13b1cc"
-  "#past-cards":
-    "db44c21a731ab8a2"
 title: Karten und Entscheidungen
 description: Wie dein erster Offizier und deine Crew dir Antworten und Entscheidungen als Karten bringen und wie du sie beantwortest.
 ---
@@ -165,9 +120,17 @@ Um den Verlauf wieder in die Karte einzuklappen, drück ⌘\ (Ctrl+\ unter Linux
 Die Karte bleibt an ihrem Platz, während ihr Verfasser an deiner Antwort arbeitet.
 Ein Crewmitglied zeichnet seine Karte einmal neu, wenn es fertig ist.
 
+Bevor jemand unter der Karte eines Crewmitglieds antwortet, steht über ihrem Feld eine Zeile **arbeitet**, solange das Crewmitglied arbeitet, mit dem, was es gerade tut.
+Drück diese Zeile, um die Unterhaltung des Crewmitglieds zu sehen.
+
 Wenn deine Worte im Verlauf entscheiden, was eine Entscheidungskarte fragt, kann ihr Verfasser seine Antwort so markieren, dass sie die Karte erledigt.
 Die Wahlmöglichkeiten der Karte verschwinden, und sie bleibt vor dir, markiert mit „Durch deine Antwort entschieden“, dem Entschiedenen und einem **Schließen**.
 Deine Worte bleiben als Antwort der Karte erhalten, sodass dieselbe Frage nicht noch einmal gestellt wird.
+
+Wenn deine Worte im Verlauf darum bitten, eine Karte später wiederzusehen, etwa in zwei Stunden, morgen früh oder sobald andere Arbeit erledigt ist, kann ihr Verfasser die Karte bis dahin verschieben.
+Die Karte verlässt „Wartet auf dich“, und dieselbe Karte kommt zu diesem Zeitpunkt von selbst mit ihren Wahlmöglichkeiten zurück.
+Deine Auswahl und alles, was du getippt hast, kommen mit ihr zurück.
+Hattest du sie gesehen, bleibt sie vor dir, markiert mit „Durch deine Antwort verschoben bis 16:30“ oder dem, was sie zurückbringt, und einem **Schließen**.
 
 ## Auf einen Teil einer Karte zeigen {#pointing-at-part-of-a-card}
 
@@ -221,6 +184,8 @@ Bei einer Entscheidung bleibt die Arbeit, die auf diese Entscheidung wartet, ang
 - **Karte beiseitelegen**: ⇧⌘M (Ctrl+Shift+M unter Linux und Windows).
 - **Alle Karten beiseitelegen oder zurückholen**: ⌥⇧⌘M (Ctrl+Alt+Shift+M unter Linux und Windows).
 
+Ist ein Projekt ausgewählt, holt **Alle Karten beiseitelegen oder zurückholen** nur die Karten dieses Projekts und die deines ersten Offiziers zurück; wähl **Alle Projekte**, um jede beiseitegelegte Karte zurückzuholen.
+
 Um eine Karte zurückzuholen, klick in „Aufgaben“ auf ihre Aufgabe.
 Dein erster Offizier legt eine Karte nur beiseite, wenn du ihn darum bittest, und kann eine Karte oder alle Karten zurückholen.
 Du kannst die Karte mit deinen eigenen Worten nennen, auch eine geschlossene, die dann nur zum Lesen zurückkommt; passen deine Worte zu mehr als einer Karte, fragt er, welche du meinst.
@@ -241,6 +206,7 @@ Für jeden Grund, aus dem eine Karte weg soll, gibt es einen Weg:
 - **Anderswo geklärt**: Tippe ein, wo es geklärt wurde, und drücke **Ablehnen**. Die Karte schließt sich, und ihr Verfasser liest diese Arbeit und macht von dort weiter, ohne sie zu wiederholen oder rückgängig zu machen.
 - **Gilt nicht mehr**: Tippe warum und drücke **Ablehnen**. Die Karte schließt sich, und ihr Verfasser lässt die Frage fallen.
 - **Noch nicht**: Drücke **Beiseitelegen**. Die Karte wird ausgeblendet, und ihre Arbeit wartet weiter auf dich.
+- **Später**: Sag im Verlauf, wann du sie wiedersehen willst. Ihr Verfasser verschiebt sie, und sie kommt dann von selbst zurück.
 - **Darüber sprechen**: Tippe deine Worte und drücke **Chat**. Die Karte bleibt offen, während ihr Verfasser antwortet, sie überarbeitet oder zurückzieht.
 - **Gesehen und erledigt**: Drücke **Schließen** auf einer beendeten Karte oder **Verstanden** auf einer Notiz. Die Karte verschwindet vom Bildschirm, und das Protokoll bleibt unverändert.
 
@@ -263,9 +229,11 @@ Sie funktioniert genauso in einer früheren Karte, in [der ganzen Unterhaltung](
 
 ## Links in einer Karte {#links-in-a-card}
 
-Eine Webadresse in einer Karte öffnet sich in deinem Standardbrowser, wenn du sie anklickst, antippst oder auf ihr Enter drückst.
+Eine Webadresse in einer Karte öffnet sich in deinem Standardbrowser, wenn du sie anklickst, mit der mittleren Maustaste anklickst, antippst oder auf ihr Enter drückst.
 Das gilt auch für eine Adresse, die ein Crewmitglied als einfachen Text geschrieben hat, etwa in einem Schritt, der eine Anmeldeseite nennt, auf deinem Computer und auf deinem iPhone oder iPad.
 Das betrifft Adressen, die mit https:// beginnen, und http://-Adressen auf deinem eigenen Computer.
+Das betrifft auch eine http://-Adresse zu einer Website auf deiner Liste [Private Websites](/de/the-crews-browser/#private-sites), etwa eine Vorschau, die ein anderer deiner Computer unter `http://macbook:8300/` zeigt, sobald `macbook` eingetragen ist.
+Eine Adresse aus Zahlen, etwa `http://192.168.1.20:8300/`, bleibt als Text stehen.
 Eine lange Adresse bricht innerhalb der Karte um.
 Eine Adresse, die die App nicht öffnen kann, bleibt als Text stehen, in der Karte und in ihrem Verlauf, damit sie nie wie ein Link aussieht, der nichts tut.
 Eine Adresse im Verlauf einer Karte, in deinen Antworten und in denen der Crew, öffnet sich genauso.
@@ -277,6 +245,28 @@ Klicke oder tippe auf **Kopieren**, oder erreiche es mit Tab und drücke Enter, 
 Die Schaltfläche zeigt kurz **Kopiert**.
 Nichts wird gesendet: Du fügst den Text dort ein, wo du ihn brauchst.
 **Kopieren** funktioniert genauso auf deinem Computer, in einem Fenster auf einem anderen Computer, auf deinem iPhone, iPad und Android-Telefon und auf einer früheren Karte.
+
+## Eine Karte, die deine Kamera oder dein Mikrofon verwendet {#a-card-that-uses-your-camera-or-microphone}
+
+Manche Karten verwenden deine Kamera oder dein Mikrofon, etwa ein kleines Spiel, das deinen Bewegungen folgt, oder ein Klangspielzeug, das dich hört.
+Die Karte fragt zuerst: Eine Zeile über ihr sagt, was sie möchte, mit **Erlauben** und **Nicht jetzt**.
+Nichts geht an, bis du **Erlauben** wählst, und nach **Nicht jetzt** kann die Karte erst wieder fragen, wenn du sie erneut öffnest.
+Solange es läuft, zeigt die Zeile, was an ist und wie lange schon, mit **Stoppen** und, wenn du mehr als ein Gerät hast, einer Auswahl von Kamera oder Mikrofon.
+Ist die Zeile nicht zu sehen, zeigt es die obere Leiste, mit einer Taste zum Stoppen.
+
+Es geht aus, wenn du **Stoppen** wählst, wenn du die Karte schließt, beiseitelegst oder zu einer anderen wechselst, wenn du die Einstellungen öffnest, wenn das Fenster ausgeblendet ist und wenn dein Computer gesperrt wird oder in den Ruhezustand geht.
+Es geht nie von selbst wieder an: Beim nächsten Mal fragt die Karte erneut.
+Ein Anruf mit deinem ersten Offizier oder das Diktat nimmt der Karte das Mikrofon, und danach bietet die Zeile an, es wieder einzuschalten.
+
+Infinitary behält keine Bilder und keinen Ton aus einer Karte.
+Sobald du es erlaubt hast, sendet die Karte nur etwas, wenn du etwas in ihr drückst.
+
+Auf einem Mac fragt zusätzlich macOS einmal, ob Infinitary die Kamera verwenden darf, wenn du zum ersten Mal **Erlauben** für eine Karte wählst, die sie braucht.
+Dieselbe Frage kann erscheinen, wenn du einer Website im [Browser der Crew](/de/the-crews-browser/) die Kamera erlaubst.
+Dieses Ja gilt für jedes Programm, das Infinitary startet. Deshalb beendet Infinitary ein Programm eines Crewmitglieds, das Kamera oder Mikrofon öffnet, und nennt es in der Aktivität der Aufgabe.
+Das geschieht kurz nach dem Öffnen, nicht davor, und nur in einem Administratorkonto.
+
+Eine Karte auf deinem Telefon, eine frühere Karte und eine als Link geteilte Karte können keines von beiden verwenden.
 
 ## Eine Karte teilen {#sharing-a-card}
 
@@ -290,7 +280,9 @@ Wenn eine Änderung bereit ist, bringt ihr Crewmitglied eine Karte zum Zusammenf
 Sie erzählt die Geschichte der Änderung: warum, was sich geändert hat und was geprüft wurde.
 
 **Bilder Vorher und Nachher.**
-Jeder Bildschirm, den die Änderung berührt, zeigt nebeneinander, wie er vorher aussah und wie er nachher aussieht.
+Jeder Bildschirm, den die Änderung berührt, erscheint als ein Bild, das eine Linie teilt: Vorher links, Nachher rechts.
+Bewege den Zeiger darüber oder ziehe mit dem Finger seitlich, und die Linie folgt; mit der Tastatur bewegen die Pfeiltasten sie.
+**Nebeneinander** über einem Bild zeigt Vorher und Nachher dieses Bildschirms stattdessen nebeneinander.
 Ein neuer Bildschirm zeigt nur Nachher.
 Klick auf ein Bild, um es größer zu sehen und um [auf eine Stelle darin zu zeigen](#pointing-at-a-picture).
 In der großen Ansicht gehen die Pfeiltasten oder die Pfeile an ihren Seiten durch alle Bilder der Karte, sodass Vorher und Nachher eines Bildschirms nur eine Taste auseinanderliegen.
@@ -309,6 +301,14 @@ Jede hat eine Zeile mit **Sichern**, und nichts erreicht deinen Computer, bevor 
 Brauchen die Worte der Karte den Platz, klappen zwei oder mehr Dateien zu einer Zeile ein, die sie nennt, mit **Alle anzeigen** und **Alle sichern**.
 Ein PDF, eine Aufnahme, ein Bild oder ein Ton hat außerdem **Ansehen**, das die Datei im eigenen Betrachter der App über dem Fenster öffnet: Blättere oder zoome in einem PDF mit den Pfeiltasten und + oder -, spiel eine Aufnahme mit der Leertaste ab, sichere sie von dort und drück Esc zum Schließen.
 Eine Datei in der Änderung stammt aus der angebotenen Version, und die Zeile sagt, wenn eine Datei aus einer früheren Version erstellt wurde.
+
+**Der Pull Request eines anderen.**
+Eine Merge-Karte zu einem Pull Request, den jemand anderes geöffnet hat, nennt in ihrer obersten Zeile, wessen er ist, etwa **Pull Request von @octo-crew**.
+Alles andere sieht aus wie bei deinen eigenen.
+Hat die Person ihn mit Infinitarys sorgfältigem Review eingereicht, zeigt die Review-Zeile ihren Eintrag, den die App aus der Beschreibung des Pull Requests liest und nicht bestätigen kann; das eigene Review deiner Crew geht immer vor.
+Hat das Infinitary dieser Person die Beschreibung des Pull Requests geschrieben, steht sie ebenfalls auf der Karte, eingeklappt unter der deiner Crew, mit dem Titel **Eigene Beschreibung von @octo-crew**.
+Die Worte sind ihre, und die App hat sie nicht geprüft; Risikopunkte und Review der Karte bleiben die deiner Crew.
+Deckt ihr Eintrag die angebotene Version schon ab, fragt **Sorgfältig prüfen** noch einmal nach, bevor ein weiteres Review beginnt.
 
 **Die Schaltflächen.**
 **Pull Request zusammenführen** führt ihn zusammen, **Sorgfältig prüfen** bittet zuerst um ein unabhängiges Review, und **Verwerfen** bittet um Bestätigung, bevor die Aufgabe ohne Zusammenführen endet.
@@ -332,6 +332,10 @@ Die Karte kommt zurück, sobald die Kritik da ist und der Planer darauf geantwor
 Eine Kritik-Zeile am Ende der Karte, direkt über ihren Knöpfen, sagt, wie es um die Kritik steht: Sie zählt die Befunde nach Ernst, und der Planer überarbeitet dieselbe Karte: Er ändert den Plan, wo er zustimmt, fragt dich, wo nur deine Wahl entscheidet, und nimmt die Befunde zusammengeklappt in die Karte auf.
 Nachdem sich der Plan geändert hat, heißt der Knopf **Erneut kritisieren**.
 Automatisch entscheiden und Wischen drücken ihn nie.
+
+**Kritik** und **Sorgfältig prüfen** haben neben ihren Worten je einen kleinen Pfeil, der das Modell wählt, das prüft.
+**Auto**, die Voreinstellung, lässt die App wie bisher wählen; eine Stufe oder ein Modell, das du wählst, steht im Knopf, etwa **Kritik mit Grok 5 Heavy**, und startet nichts, bis du den Knopf drückst.
+Wähl wieder **Auto** oder drück Entf auf dem Pfeil, um die Wahl zu löschen.
 
 ## Dinge, die nur du tun kannst {#things-only-you-can-do}
 

@@ -62,6 +62,7 @@ import { AccountVaultCustom } from "./accountVaultCustom";
 import type { AccountVaultOptions } from "./accountVaultOptions";
 import { COPILOT_PROVIDER_ID, copilotMeterAuth } from "./copilotMeter";
 import { OPENAI_VOICE_MISSES, type OpenAiVoiceMiss } from "./customApiAccounts";
+import { type CustomApiSecrets, startCustomApiKeys } from "./customApiKeys";
 import { claudeLoginContext, MachineLogins } from "./machineLogins";
 import { ModelHoldBook } from "./modelHolds";
 import { modelLookup } from "./modelRuntime";
@@ -482,6 +483,20 @@ export class AccountVault {
     this.pi.custom.close(accountId);
   }
 
+  /**
+   * Keeps the keys given from Secrets there and takes further ones
+   * (`customApiKeys.ts`); `save` is Settings' own save of a checked draft.
+   */
+  keepCustomKeysIn(keys: CustomApiSecrets, save: (draftId: string) => Promise<unknown>): void {
+    startCustomApiKeys({
+      keys,
+      save,
+      custom: this.pi.custom,
+      accounts: () => this.list().filter((account) => isCustomApiProvider(account.providerId)),
+      unread: () => this.registryUnread,
+    });
+  }
+
   customSave(draftId: string, paused: boolean): Promise<AccountRecord> {
     return this.customConnections.customSave(draftId, paused);
   }
@@ -780,6 +795,11 @@ export class AccountVault {
    */
   heldSpent(accountId: string): boolean {
     return this.cutOff(accountId)?.class === "no_headroom";
+  }
+
+  /** The models of the account a spent allowance holds now (`AccountPool.heldModels`). */
+  heldModels(accountId: string): string[] {
+    return this.modelHolds.standing(accountId).map((hold) => hold.model);
   }
 
   cutOff(accountId: string): AccountCutOff | undefined {

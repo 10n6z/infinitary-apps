@@ -36,11 +36,10 @@ import type { AppToolWordsMode } from "./appToolWords";
  * mate: it passed the first mate evaluation, which runs the same cases on
  * tools and on commands, and the captain chose to switch it although 3.0% of
  * its command lines on a day of alpha work were refused and retried
- * (INF-15553, `switch-now`). A Pi first mate stays on tools in release
- * builds: on commands it failed two sign-off cases of that evaluation, each
- * opening with a card reply that named no title (INF-16278). Antigravity
- * seats no first mate (docs/antigravity-client.md), so its first mate row is
- * never read.
+ * (INF-15553, `switch-now`). They serve commands to a Pi first mate too: that
+ * choice held it back until a rerun passed, and it passed 235 of 300 runs on
+ * commands against 224 on tools (INF-16711). Antigravity seats no first mate
+ * (docs/antigravity-client.md), so its first mate row is never read.
  */
 
 /** The runtimes a crewmate or the first mate runs on, each with its own switch. */
@@ -61,7 +60,7 @@ export const APP_TOOL_COMMANDS_SWITCH: Readonly<Record<AppToolSeat, AppToolSwitc
   },
   firstmate: {
     claude: { alpha: true, release: true },
-    pi: { alpha: true, release: false },
+    pi: { alpha: true, release: true },
     antigravity: { alpha: true, release: false },
   },
 };
@@ -115,6 +114,36 @@ export function splitAppCommands<T extends { name: string }>(
   const kept: T[] = [];
   for (const tool of tools) (isBridgedAppTool(tool.name) ? commands : kept).push(tool);
   return { commands, kept };
+}
+
+/**
+ * Bridged tools served only as commands: a session on tools holds them in its
+ * shell alone, never as typed tools (`sql`, docs/ui-plugins.md, "Agents'
+ * queries"), following the standing aim of one set of app commands rather than
+ * a second typed path.
+ */
+export const COMMAND_ONLY_TOOLS: ReadonlySet<string> = new Set(["sql"]);
+
+/** The tools a session served its tools as tools holds: all but the command-only ones. */
+export function servedAsTools<T extends { name: string }>(tools: readonly T[]): T[] {
+  return tools.filter((tool) => !COMMAND_ONLY_TOOLS.has(tool.name));
+}
+
+/** The command-only tools among `tools`, which a session on tools holds in its shell. */
+export function commandOnlyTools<T extends { name: string }>(tools: readonly T[]): T[] {
+  return tools.filter((tool) => COMMAND_ONLY_TOOLS.has(tool.name));
+}
+
+/** What a session on tools is told of the command-only tools its shell holds. */
+export function commandOnlyNote(held: readonly HeldAppTool[]): string | undefined {
+  const lines = appCommandLines(held, true);
+  if (lines.length === 0) return undefined;
+  // i18n-exempt: served to the crew in English
+  return [
+    "Beside your tools, these app commands for this task are in your shell alone:",
+    ...lines,
+    APP_COMMANDS_HELP_LINE,
+  ].join("\n");
 }
 
 /** A bridged tool the session holds, with the schema its call template is read from. */

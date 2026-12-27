@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { changeFileStatSchema } from "./changeFileStat";
+import { saidPartSchema } from "./i18n/said";
 import {
   PROJECT_FILE_CHANGES_KEPT,
   PROJECT_FILE_SETTING_KEYS,
@@ -9,9 +10,11 @@ import {
 import {
   bundledRefSchema,
   bundleSchema,
+  COMMITS_UNDER_READ,
   checkedOutSchema,
   dispatchBaseSchema,
   keptWorkSchema,
+  ownEarlierAtSchema,
   readableRefSchema,
   sinceReadSchema,
   unpushedSchema,
@@ -222,6 +225,32 @@ export const workingCopyOrders = {
          * computer never receives it.
          */
         since: commitSchema.optional(),
+        /**
+         * Approved versions the head may be built on: the line count alone
+         * leaves out those under it (`stacked-line-count.md`). They are among
+         * the last answer's `commitsUnder`, and for a computer that lists
+         * `replayed-line-count.md` also others of the project, which a rebase
+         * may have replayed under the head. Only a computer that answered
+         * `commitsUnder` receives it.
+         */
+        countFrom: z.array(commitSchema).max(COMMITS_UNDER_READ).optional(),
+        /**
+         * For each version of `countFrom` that merged, the commit its merge
+         * put on the branch it went into: work the head took in that way is
+         * counted as that branch has it (`replayed-line-count.md`). An older
+         * computer never receives it.
+         */
+        landed: z
+          .array(z.object({ version: commitSchema, merge: commitSchema }))
+          .max(COMMITS_UNDER_READ)
+          .optional(),
+        /**
+         * Each of `batchBases` that carried earlier versions of the change
+         * which did not merge there: the line count takes their files out of
+         * that version before counting from it, so they count as the change's
+         * own (`own-earlier-line-count.md`). An older computer never receives it.
+         */
+        ownEarlier: z.array(ownEarlierAtSchema).max(COMMITS_UNDER_READ).optional(),
         fileStats: z.literal(true).optional(),
       }),
     ]),
@@ -239,6 +268,12 @@ export const workingCopyOrders = {
       base: z.string().min(1).max(512).optional(),
       changedFiles: z.array(z.string()),
       fileStats: z.array(changeFileStatSchema).optional(),
+      /**
+       * The commits under `headSha` that the default branch does not hold,
+       * each before the ones it builds on: the home finds the approved
+       * versions among them. Absent from an older computer.
+       */
+      commitsUnder: z.array(commitSchema).max(COMMITS_UNDER_READ).optional(),
       /** Host-measured text lines at headSha; absent when unavailable or on an older computer. */
       changeLines: z
         .object({
@@ -578,6 +613,8 @@ export const workingCopyOrders = {
         outcome: z.literal("refused"),
         kind: z.enum(LANDING_REFUSED_THERE),
         text: z.string().min(1).max(2000),
+        /** The fact `text` was worded from, for the home's windows; absent for a raw error's words. */
+        said: saidPartSchema.optional(),
       }),
       z.object({ outcome: z.literal("unread"), branch: taskBranchSchema, tip: commitSchema }),
     ]),

@@ -111,6 +111,8 @@ data class PhoneTask(
     val title: String,
     val status: String,
     val createdAt: Double,
+    /** Its author's short name, which a Tasks row shows in the title's place. Absent on a task without one. */
+    val shortTitle: String? = null,
     /**
      * When the Mac last wrote the task, a note on its record included: the take and the return of its browser each note
      * it, so the row moves with them (`PhoneRecord.browserLineRead`). Absent from an older Mac's rows.
@@ -242,11 +244,15 @@ data class PhoneTask(
         companion object {
             /**
              * A wait the Mac saved with its fact reads in the phone's language, with when it began (the Mac's
-             * `queueWaitOf`); an older wait, or one this catalog cannot word, keeps the line the Mac wrote.
+             * `queueWaitOf`); an older wait, or one this catalog cannot word, keeps the line the Mac wrote. A wait for a
+             * set time says that time alone (`starts`), never when the wait began.
              */
             fun read(value: JsonElement): QueueWait {
                 val f = PhoneFields.of(value)
                 val since = f.doubleOr("since")
+                f.doubleOr("starts")?.let {
+                    return QueueWait(PhoneMessages.taskQueueWaitStarts(time = PhoneFormats.monthDayTime(it)), since)
+                }
                 val fact = runCatching { f.objOr("said", PhoneSaid::read) }.getOrNull()
                 return QueueWait(worded(f.string("line"), fact, since), since)
             }
@@ -386,7 +392,20 @@ data class PhoneTask(
         }
     }
 
-    data class Closing(val at: Double, val note: String?)
+    data class Closing(val at: Double, val note: String?) {
+        companion object {
+            /**
+             * The app's own words on how a task closed read in the phone's language from the fact beside them (`noteSaid`);
+             * a note a person or the crew wrote, and one an older Mac sends, reads as the Mac wrote it.
+             */
+            internal fun read(value: JsonElement): Closing {
+                val c = PhoneFields.of(value)
+                val fact = runCatching { c.objOr("noteSaid", PhoneSaid::read) }.getOrNull()
+                return Closing(c.double("at"), c.stringOr("note")?.let { english -> fact?.let(PhoneWords::word) ?: english })
+            }
+        }
+    }
+
     data class Hold(val title: String, val text: String)
     data class Filing(val why: String, val originKey: String, val verdict: String?)
     data class Ask(val id: String, val at: Double, val text: String)
@@ -412,13 +431,43 @@ data class PhoneTask(
     data class RequiredAction(val state: String?, val result: String?, val wayBack: WayBack? = null)
 
     data class Place(
-        val where: String,
-        val name: String?,
+        /** `where` and `name` in the Mac's own English, which no screen shows while the facts word them. */
+        val savedWhere: String,
+        val savedName: String?,
         val reach: String?,
         val noNewWork: Boolean?,
         /** Its computer is being updated (the Mac's `TaskPlace.updating`): it reads updating, never out of reach. */
         val updating: Boolean?,
-    )
+        /** The same two as facts; absent from an older Mac. */
+        val said: Said?,
+    ) {
+        data class Said(val name: PhoneSaid.Fill, val where: PhoneSaid)
+
+        /**
+         * Where the task runs and that computer's name in the app's language, as the Mac's `wordedTaskPlace` words them,
+         * or as the Mac wrote them when it sent no facts or this catalog cannot word one.
+         */
+        val where: String get() = said?.where?.let(PhoneWords::word) ?: savedWhere
+        val name: String?
+            get() = when (val fact = said?.name) {
+                is PhoneSaid.Fill.words -> fact.words
+                is PhoneSaid.Fill.part -> PhoneWords.word(fact.part) ?: savedName
+                else -> savedName
+            }
+
+        /** What the scene keys a computer an older home named only by its place with: no language changes it. */
+        val key: String get() = savedName ?: savedWhere
+
+        companion object {
+            fun read(value: JsonElement): Place {
+                val f = PhoneFields.of(value)
+                val said = runCatching {
+                    f.objOr("said") { val s = PhoneFields.of(it); Said(s.obj("name", PhoneSaid.Fill::read), s.obj("where", PhoneSaid::read)) }
+                }.getOrNull()
+                return Place(f.string("where"), f.stringOr("name"), f.stringOr("reach"), f.boolOr("noNewWork"), f.boolOr("updating"), said)
+            }
+        }
+    }
 
     data class Intent(val userWords: String)
 
@@ -539,14 +588,15 @@ data class PhoneTask(
 
     /**
      * The Mac's `nowGroupOf` (src/shared/nowPanel.ts) through its generated table. A note's answer, like a card put
-     * aside, lists under Waiting on you whatever the task's state, as the table's minimized input does.
+     * aside, lists under Waiting on you whatever the task's state, as the table's minimized input does; a step whose
+     * card is still held on its waits lists under Queued.
      */
     val group: PhoneTaskGroup?
         get() = PhoneTaskGroup.reading(
             status = status, work = kind == "work", required = requiredAction != null, waiting = waitingCardId != null,
             starting = startAttempt?.phase == "preparing" || startAttempt?.phase == "checking" || (status == "active" && activity == "starting"),
             onRequest = startPolicy == "on-request", minimized = minimizedCardId != null || answerNoteId != null,
-            backlog = backlogSince != null, handed = firstmate == "handed",
+            backlog = backlogSince != null, handed = firstmate == "handed", held = requiredAction?.let { !stepAsksCaptain(it) } == true,
         )
 
     val state: String
@@ -582,6 +632,7 @@ data class PhoneTask(
                 title = f.string("title"),
                 status = f.string("status"),
                 createdAt = f.double("createdAt"),
+                shortTitle = f.stringOr("shortTitle"),
                 updatedAt = f.doubleOr("updatedAt"),
                 startPolicy = f.stringOr("startPolicy"),
                 queueWait = f.objOr("queueWait", QueueWait::read),
@@ -615,10 +666,7 @@ data class PhoneTask(
                 },
                 intent = f.objOr("intent") { Intent(PhoneFields.of(it).string("userWords")) },
                 plan = f.objOr("plan", Plan::read),
-                place = f.objOr("place") {
-                    val p = PhoneFields.of(it)
-                    Place(p.string("where"), p.stringOr("name"), p.stringOr("reach"), p.boolOr("noNewWork"), p.boolOr("updating"))
-                },
+                place = f.objOr("place", Place::read),
                 blockedBy = f.list("blockedBy", PhoneFields::readString),
                 closedReason = f.stringOr("closedReason"),
                 flags = f.objOr("flags") { val g = PhoneFields.of(it); Flags(g.bool("blocked"), g.bool("held"), g.boolOr("needsYou")) },
@@ -662,7 +710,7 @@ data class PhoneTask(
                 },
                 rigor = f.stringOr("rigor"),
                 dropEffects = f.objOr("dropEffects", DropEffects::read),
-                closing = f.objOr("closing") { val c = PhoneFields.of(it); Closing(c.double("at"), c.stringOr("note")) },
+                closing = f.objOr("closing", Closing::read),
                 hold = f.objOr("hold") { val h = PhoneFields.of(it); Hold(h.string("title"), h.string("text")) },
                 filing = f.objOr("filing") { val g = PhoneFields.of(it); Filing(g.string("why"), g.string("originKey"), g.stringOr("verdict")) },
                 asks = f.listOr("asks") { val a = PhoneFields.of(it); Ask(a.string("id"), a.double("at"), a.string("text")) },
@@ -819,14 +867,15 @@ data class PhoneBoard(
     /**
      * INF-1517: the Mac's `presentTask` rule (src/shared/taskWaiting.ts, docs/task-record.md "Minimized cards in Tasks")
      * for a card put aside: its task lists under Waiting on you, unless the task is active and its author still works or
-     * owes the card an answer. Presentation only; the card stays minimized until a row brings it back.
+     * owes the card an answer, or the card is a merge card whose Merge is held (`PhoneCard.mergeHeld`). Presentation
+     * only; the card stays minimized until a row brings it back.
      */
     fun presenting(cards: List<PhoneCard>): PhoneBoard = copy(tasks = tasks.map { task ->
         val associated = { card: PhoneCard -> card.taskId == task.id || card.id == task.waitingCardId }
         val authorWorking = task.status == "active" && (task.workPosture?.state == "active" ||
             (task.workPosture == null && task.activity == "running") ||
             cards.any { associated(it) && it.awaiting == "answer" })
-        task.copy(minimizedCardId = if (authorWorking) null else cards.firstOrNull { it.minimized && associated(it) }?.id)
+        task.copy(minimizedCardId = if (authorWorking) null else cards.firstOrNull { it.minimized && associated(it) && !it.mergeHeld }?.id)
     })
 
     /**

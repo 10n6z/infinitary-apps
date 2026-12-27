@@ -13,20 +13,20 @@ import {
 import type { WorkShape } from "@shared/routingPolicy";
 import {
   type BacklogStart,
-  backlogActivity,
-  CAPTAIN_STOP_ACTIVITY,
+  backlogActivitySaid,
+  CAPTAIN_STOP_ACTIVITY_SAID,
   captainStopRefusal,
   crewStopActivity,
-  leftBacklogActivity,
+  leftBacklogActivitySaid,
   QUEUE_POLICY,
-  QUEUED_ACTIVITY,
+  QUEUED_ACTIVITY_SAID,
   queueClosedRefusal,
   queueMissingRefusal,
   queuePartsRefusal,
   queueStartedBacklogRefusal,
   queueStartedRefusal,
   startedOnActivity,
-  UNQUEUED_ACTIVITY,
+  UNQUEUED_ACTIVITY_SAID,
 } from "@shared/taskQueue";
 import {
   CAPTAIN_PART_REF,
@@ -131,9 +131,9 @@ export class TaskStarts {
     this.releaseUnstartedDispatches();
   }
 
-  /** Whether another task of the project saved this branch, closed ones too (`nameTaskBranch`). */
-  branchSavedByAnother(repoId: string | null, branch: string, taskId: string): boolean {
-    return this.writer.store.holdsBranch(repoId, branch, taskId);
+  /** The project's other task that saved this branch, a closed one too, by id: at most one does (`nameTaskBranch`). */
+  branchSavedByAnother(repoId: string | null, branch: string, taskId: string): string | undefined {
+    return this.writer.store.savedBranch(repoId, branch, taskId);
   }
 
   startAgainRefusal(id: string): string | undefined {
@@ -184,7 +184,7 @@ export class TaskStarts {
       // The link moves the outstanding waits with it (`moveWaits`).
       this.tasks.graph.link(id, fresh.id, "replaced-by", input.actor);
       this.tasks.capture.carryStartAgain(id, fresh.id);
-      this.tasks.note(id, `Started again as ${fresh.key}.`, {
+      this.tasks.note(id, said("recordNoteTaskStartedAgainAs", { key: fresh.key }), {
         actor: input.actor,
         news: true,
         data: {
@@ -292,20 +292,26 @@ export class TaskStarts {
             recoveryAt: null,
             updatedAt: at,
           });
-          const crewLine = input.stop ? crewStopActivity(input.stop) : input.line;
+          const line = input.stop
+            ? crewStopActivity(input.stop)
+            : (input.line ??
+              saidLine(
+                backlogActivitySaid(
+                  input.actor === "captain" ? "captain" : "firstmate",
+                  input.reason,
+                ),
+              ));
           this.writer.addEvent({
             taskId: id,
             at,
             actor: input.actor,
             kind: "note",
-            text:
-              crewLine?.text ??
-              backlogActivity(input.actor === "captain" ? "captain" : "firstmate", input.reason),
+            text: line.text,
             data: {
               backlog: "entered",
               ...(input.reason ? { reason: input.reason } : {}),
-              ...(input.stop ? { crewStop: input.stop, said: crewLine?.said } : {}),
-              ...(input.line ? { said: input.line.said } : {}),
+              ...(input.stop ? { crewStop: input.stop } : {}),
+              said: line.said,
               ...(input.via ? { via: input.via } : {}),
               ...(input.panel ? { panel: input.panel } : {}),
               news: true,
@@ -330,13 +336,15 @@ export class TaskStarts {
           ...(record.startNotice ? { startNotice: null } : {}),
           updatedAt: at,
         });
+        const line = saidLine(op === "queue-task" ? QUEUED_ACTIVITY_SAID : UNQUEUED_ACTIVITY_SAID);
         this.writer.addEvent({
           taskId: id,
           at,
           actor: input.actor,
           kind: "note",
-          text: op === "queue-task" ? QUEUED_ACTIVITY : UNQUEUED_ACTIVITY,
+          text: line.text,
           data: {
+            said: line.said,
             startPolicy,
             ...(input.via ? { via: input.via } : {}),
             ...(input.panel ? { panel: input.panel } : {}),
@@ -377,23 +385,23 @@ export class TaskStarts {
       // beside the basis a first mate's start rested on.
       const line = basis
         ? startedOnActivity(basis, input.crashHeld)
-        : input.crashHeld
-          ? saidLine(
-              said(
-                actor === "captain"
-                  ? "taskRecordLeftBacklogHeldYou"
-                  : "taskRecordLeftBacklogHeldFirstmate",
-              ),
-            )
-          : undefined;
+        : saidLine(
+            input.crashHeld
+              ? said(
+                  actor === "captain"
+                    ? "taskRecordLeftBacklogHeldYou"
+                    : "taskRecordLeftBacklogHeldFirstmate",
+                )
+              : leftBacklogActivitySaid(actor),
+          );
       this.writer.addEvent({
         taskId: id,
         at,
         actor: input.actor,
         kind: "note",
-        text: line?.text ?? leftBacklogActivity(actor),
+        text: line.text,
         data: {
-          ...(line ? { said: line.said } : {}),
+          said: line.said,
           backlog: "left",
           waited: at - record.backlogSince,
           ...(basis ? { basis } : {}),
@@ -436,13 +444,14 @@ export class TaskStarts {
           startNotice: noticeWithoutRoom(record.startNotice),
           updatedAt: at,
         });
+        const line = saidLine(CAPTAIN_STOP_ACTIVITY_SAID);
         this.writer.addEvent({
           taskId: id,
           at,
           actor,
           kind: "note",
-          text: CAPTAIN_STOP_ACTIVITY,
-          data: { captainStop: true },
+          text: line.text,
+          data: { captainStop: true, said: line.said },
           feed: false,
         });
         return { ok: true, changed: true };
@@ -595,7 +604,7 @@ export class TaskStarts {
    * Whether moving this unstarted task is the captain's alone: they stopped
    * it, or it is a step only they can do, whose own card asks them and which
    * no start of the first mate's moves (docs/required-actions.md). The idle
-   * ladder and the Heartbeat's standing list read a wait on it as theirs.
+   * ladder reads a wait on it as theirs.
    */
   startIsCaptains(record: TaskRecord): boolean {
     return this.stoppedByCaptain(record) || record.delivery?.captainAction !== undefined;
@@ -1007,8 +1016,11 @@ export class TaskStarts {
   private stayOn(id: string, on: string | null): void {
     const execution = this.writer.store.execution;
     if (!execution.exists()) return;
-    const { stay, stayOn } = execution.get(id);
+    const { stay, stayOn, stayState } = execution.get(id);
     if (stay === 0 || stayOn !== on) execution.advanceStay(id, on);
+    // A start of a task whose stay ended with its close opens that stay
+    // again where its conversation and copy still are.
+    else if (stayState === "ended") execution.setStayState(id, "open", null);
   }
 
   dispatch(id: string, input: DispatchInput): void {

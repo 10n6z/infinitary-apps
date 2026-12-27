@@ -1,12 +1,16 @@
 import type { OpenEffect } from "@shared/cards";
 import { isHostAssessment } from "@shared/planCritique";
 import { assignedToFirstmate } from "@shared/routingPolicy";
+import { READER_HOLD } from "@shared/sql";
 import { taskStatusSchema } from "@shared/tasks";
 import { seatTool } from "../axi/appToolWords";
+import { readerWroteTitle } from "../orchestrator/readerData";
+import { approvalCovers, versionsCovered } from "../storage/changeProjection";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { ClosedBlocker, TaskLink, TaskLinkType } from "../storage/taskLinkStore";
 import type { MergeAuthorization, TaskRecord, TaskStatus } from "../storage/taskRecords";
 import type { TaskReference, TaskReferenceKind } from "../storage/taskReferenceStore";
+import type { ApprovedVersion } from "../workspace/stackedBase";
 import { holdingWaits } from "./holdingWaits";
 import { type FirstmateGo, gateAfterEventWait } from "./queueWait";
 import { projectShares, type UntaggedWaits } from "./tagProjects";
@@ -31,6 +35,25 @@ type AnswerMove = { waiter: TaskRecord; from: TaskRecord; to: TaskRecord[] };
  */
 const APPROVED_TO_MERGE: ReadonlySet<string> = new Set(["standing", "consumed"]);
 const APPROVED_CANDIDATES = Symbol("approved candidates");
+
+/** A task's approvals to merge in a project, the one in front first. */
+function approvalsToMerge(
+  top: MergeAuthorization | undefined,
+  repoId: string,
+): MergeAuthorization[] {
+  return [top, ...(top?.queued ?? [])].filter(
+    (approval): approval is MergeAuthorization =>
+      !!approval && APPROVED_TO_MERGE.has(approval.status) && approval.target.repoId === repoId,
+  );
+}
+
+/** The versions a task's approvals to merge cover in a project, the newest of each approval first. */
+function approvedVersions(top: MergeAuthorization | undefined, repoId: string): ApprovedVersion[] {
+  return approvalsToMerge(top, repoId).flatMap((approval) => {
+    const landed = approval.receipt?.sha;
+    return versionsCovered(approval).map((head) => ({ head, ...(landed ? { landed } : {}) }));
+  });
+}
 
 function statusesWhere(holds: (blocker: Pick<TaskRecord, "status">) => boolean): TaskStatus[] {
   return taskStatusSchema.options.filter((status) => holds({ status }));
@@ -443,6 +466,37 @@ export class TaskGraph {
   }
 
   /**
+   * The tasks whose words an agent's query over the record's views holds
+   * back, with their `READER_HOLD` bits (docs/ui-plugins.md, "Agents'
+   * queries"): each unsafe data reader, and each task whose title a reader
+   * wrote, as `readerWroteTitle` reads `titleOrigins`. The walk runs forward
+   * from the readers - their follow-ups, then the tasks each was started
+   * again into - and keeps a task only when that same rule says so, so the
+   * rule keeps its one home.
+   */
+  readerHeld(): Record<string, number> {
+    const held: Record<string, number> = {};
+    const readers = this.writer.store.shapes.readerTasks();
+    for (const id of readers) held[id] = READER_HOLD.words;
+    const seen = new Set<string>();
+    let frontier = readers.flatMap((id) =>
+      this.writer.links.listTo(id, "discovered-from").map((link) => link.fromId),
+    );
+    while (frontier.length > 0) {
+      const next: string[] = [];
+      for (const id of frontier) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (!readerWroteTitle(id, this)) continue;
+        held[id] = (held[id] ?? 0) | READER_HOLD.title;
+        for (const link of this.writer.links.listFrom(id, "replaced-by")) next.push(link.toId);
+      }
+      frontier = next;
+    }
+    return held;
+  }
+
+  /**
    * The tasks a merge of this task filed or set to start from its story's
    * after-merge steps (INF-3846 piece 4), each with when the merge linked it:
    * the discovered-from links the host wrote, which only
@@ -835,6 +889,73 @@ export class TaskGraph {
   }
 
   /**
+   * Those of `commits`, in their order, that a merge approval of another
+   * task covers in this task's project: the versions this task's change may
+   * be built on, whether or not its record names one (`startedOn`). An
+   * approval its merge spent counts too, since a squash merge never puts
+   * the approved version on the default branch.
+   */
+  approvedAmong(
+    record: Pick<TaskRecord, "id" | "repoId">,
+    commits: readonly string[],
+  ): ApprovedVersion[] {
+    const { repoId } = record;
+    if (!repoId) return [];
+    const approved = new Map<string, ApprovedVersion>();
+    for (const { taskId, head } of this.writer.store.changes.recordedAt(repoId, commits)) {
+      if (taskId === record.id || approved.has(head)) continue;
+      const top = this.tasks.get(taskId)?.delivery?.mergeAuthorization;
+      const version = approvedVersions(top, repoId).find((each) => each.head === head);
+      if (version) approved.set(head, version);
+    }
+    return commits.flatMap((commit) => approved.get(commit) ?? []);
+  }
+
+  /**
+   * The merge approvals of other tasks in this task's project that put their
+   * work in at `version`: each stands or was spent by its merge, and its task
+   * did not close without its work merging, since nothing puts that work in.
+   * Where each puts it is its own target's to say: the task's current change
+   * may be another request by now.
+   */
+  approvedBy(
+    record: Pick<TaskRecord, "id" | "repoId">,
+    version: string,
+  ): { task: TaskRecord; approval: MergeAuthorization }[] {
+    const { repoId } = record;
+    if (!repoId) return [];
+    return this.writer.store.changes.recordedAt(repoId, [version]).flatMap(({ taskId }) => {
+      const task = taskId === record.id ? undefined : this.tasks.get(taskId);
+      if (!task || TaskGraph.closedUnmerged(task)) return [];
+      return approvalsToMerge(task.delivery?.mergeAuthorization, repoId)
+        .filter((approval) => approvalCovers(approval, version))
+        .map((approval) => ({ task, approval }));
+    });
+  }
+
+  /**
+   * The versions merge approvals of other tasks cover in this task's project,
+   * live work's first, then those that closed since this task began, the last
+   * closed first; at most `limit`. A rebase gives the approved work under a
+   * change new ids, so no commit names it (`approvedAmong`): git looks for
+   * each of these among the replayed commits (`stackedBase`).
+   */
+  approvedBeside(
+    record: Pick<TaskRecord, "id" | "repoId" | "createdAt" | "startedAt">,
+    limit: number,
+  ): ApprovedVersion[] {
+    const { repoId } = record;
+    if (!repoId) return [];
+    return this.writer.store.delivery
+      .approvalsOf(repoId, record.startedAt ?? record.createdAt, limit)
+      .filter(({ taskId }) => taskId !== record.id)
+      .flatMap(({ approval }) =>
+        approvedVersions(JSON.parse(approval) as MergeAuthorization, repoId),
+      )
+      .slice(0, limit);
+  }
+
+  /**
    * The waits among `blockers` that this task's approved base answers
    * (`approvedBase`): the base itself, and the parts under it that the
    * base's recorded base carries. They neither hold the start nor the
@@ -867,6 +988,11 @@ export class TaskGraph {
       TaskGraph.mergedAt(task) !== undefined ||
       (task.status === "done" && (task.closedReason === "merged" || task.closedReason === "landed"))
     );
+  }
+
+  /** Whether a task closed with its work never merged, so nothing puts that work in any more. */
+  static closedUnmerged(task: TaskRecord): boolean {
+    return TaskService.isClosed(task) && !TaskGraph.workMerged(task);
   }
 
   /**
@@ -1222,7 +1348,7 @@ export class TaskGraph {
   requestedStartHolds<T extends TaskRecord | ClosedBlocker = TaskRecord>(
     record: TaskRecord,
     requested: "tool" | "captain",
-    linked: (TaskRecord | T)[] = this.blockers(record.id),
+    linked: readonly (TaskRecord | T)[] = this.blockers(record.id),
   ) {
     const result = taskHolds(record, "start", {
       requested,

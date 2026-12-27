@@ -147,8 +147,17 @@ Under the facts of every device's row, This computer's included, the micro label
   Activity says each change, naming the window it was changed on when that was another computer's: "Mac mini can no longer control your first mate.
   Changed on MacBook Air.", "Mac mini takes no new work.", "Mac mini can take work again."
 
+**Work hours** (the captain's ask: "I should be able to tell you which hours I want a machine to take work").
+Under What it can do and above While it works, on the row of every computer that runs work, one `--text-sm --fg-2` line says when it takes work the app sends it on its own: "Takes work the app sends it on its own at any time", or "Takes work the app sends it on its own only every day from 2:00 AM to 8:00 AM", naming the time zone when it is not the window's own.
+A small secondary Button "Change hours" ends the line, named for a screen reader "Change the hours Mac mini takes work the app sends it on its own".
+It opens the editor in the line's place: "When should Mac mini take work the app sends it on its own?", what happens outside the hours, and the time zone, then for each set of hours seven day checkboxes and core `Input` times From and To, with a ghost "Remove" once there are two or more.
+Under them stand a small secondary "Add hours", the primary "Save hours", a small secondary "Any time" once hours are saved, which clears them, and a ghost "Cancel".
+Opening it moves focus to the first day; Escape, Cancel, Save hours and Any time close it and give focus back to Change hours.
+A set with no day is refused under the editor in `--warn`, "Pick at least one day for each set of hours.", as is a save that fails, and nothing is saved.
+The words never name the setting Automatic.
+
 **While it works** (the captain's ask: "make that off by default, and give a per-machine setting to turn it on. call it "system resource scheduler"").
-Under What it can do on the row of every computer that runs work - This computer, another computer and Running as another user - the micro label "While it works" (`--text-xs --fg-3`, What it can do's shape) holds what that computer does while its crew works.
+Under the work hours line on the row of every computer that runs work - This computer, another computer and Running as another user - the micro label "While it works" (`--text-xs --fg-3`, What it can do's shape) holds what that computer does while its crew works.
 First its awake line, moved from the facts, in `--text-sm --fg-2`, such as "Stays awake while it works"; then one switch row in What it can do's shape: "System resource scheduler", the line "Your crew's heavy runs wait their turn so Mac mini keeps enough processors and memory.", and the core `Switch`, named for a screen reader "System resource scheduler on Mac mini".
 It is off by default, and a group with neither an awake line nor a switch stands nowhere.
 Turning it on happens at once and asks nothing.
@@ -209,7 +218,7 @@ A Mac that joined with its window also runs its work in the background, and its 
 While its window is connected and its work cannot start, its row adds one strip naming why, such as "Its work cannot start: Infinitary on iMac is not allowed to run in the background.
 On a Mac, turn it on there in System Settings › General › Login Items.", with a small secondary "Fix it".
 Fix it asks that Mac's window to check its work again now; nothing else changes on the row until the window says what it found.
-The reasons are another first mate's work there, this first mate's work under another entry on the list, an earlier removal there not finished, the app opened from a disk image or its download folder, the background refused, no background to use, and a run that has not reached this computer.
+The reasons are another first mate's work there, this first mate's work under another entry on the list, an earlier removal there not finished, the app opened from a disk image or its download folder, the background refused, no background to use, a start Windows holds back ("Windows on WINPC has not started its work.", then Fix it or a restart there), a Windows PC's start that brought no run in time, whose cause this computer cannot tell ("The work on WINPC has not started yet.", with the same way on), and a run that has not reached this computer.
 Held on the local network keeps its own strip beneath instead of a second one saying the same.
 While its work is starting the strip reads "Its work on iMac is starting.", the status reads "setting up" in `--fg-2`, and there is no Fix it.
 Once its work is in reach the line and the button go.
@@ -462,7 +471,7 @@ On a Mac that was the first mate's computer until a copy took over, Controlling 
 One `--fg-2` sentence, "This Mac ran your first mate until Mac Studio took over from its copy of 9:05.
 What this Mac saved after that never reached Mac Studio:", says which computer took over and from when its copy was.
 A box lists the newest task feed lines this Mac saved after that copy, one row each with a `warn` dot: the task's title as the name, then the line and its time in `--fg-2`; with none, one row with an `ok` dot reads "Nothing: Mac Studio had everything this Mac saved."
-A last `--fg-2` sentence says this Mac keeps its own record of that time set aside, and nothing opens it again.
+A last `--fg-2` sentence says this Mac set its own record of that time aside, and nothing opens it again; it never says the record is still there, since a person can remove it in Settings, General.
 
 **Work that could not join.**
 The work service on the first mate's own computer, whose work could not join the first mate at its start (`docs/devices.md`, "Work a move left beside the first mate"), keeps its own row, and its first strip, in `--warn` with no button, reads "Its work could not join your first mate on the same computer, so it keeps running as before.

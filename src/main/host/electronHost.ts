@@ -30,6 +30,7 @@ import { createDesktopKeychain } from "./electronKeychain";
 import { hostProbes } from "./hostProbes";
 import { openExternalOnLinux } from "./linuxOpenExternal";
 import { createLinuxSecretClipboard } from "./linuxSecretClipboard";
+import { createLocalDialProcessSpawner } from "./localDialProcess";
 import { macUpdateStandIn } from "./macUpdateStandIn";
 import { createMacUpdateDriver } from "./macUpdates";
 import {
@@ -48,6 +49,16 @@ import { createTaskBrowserHost } from "./taskBrowser";
 import { createWindowsSecretClipboard } from "./windowsSecretClipboard";
 
 const defaultOpenExternal = shell.openExternal;
+
+/**
+ * Electron's Linux shell.openExternal resolves even when xdg-open fails or
+ * is missing; run xdg-open directly unless a test replaced shell.openExternal.
+ */
+function openExternal(url: string): Promise<void> {
+  return hostPlatform() === "linux" && shell.openExternal === defaultOpenExternal
+    ? openExternalOnLinux(url)
+    : shell.openExternal(url);
+}
 
 /**
  * The Electron implementation of the host seam. This module is the only
@@ -94,6 +105,8 @@ export type ElectronHostOptions = {
   panelProcessPath?: string | undefined;
   /** The built `setAsideProcess` entry: the process one file the files command copies is set aside in. */
   setAsideProcessPath?: string | undefined;
+  /** The built `localDialProcess` entry: the process that holds a task browser's connections to this computer's own servers. */
+  localDialProcessPath?: string | undefined;
   /** The Linux autostart entry's name: this run's data folder's name (`startAtLoginFor`). */
   autostartName?: string | undefined;
   /** The flavor of this run's folders (../workContext.ts `ownRunFlavor`), when the window knows it. */
@@ -209,6 +222,7 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
     programProcessPath,
     panelProcessPath,
     setAsideProcessPath,
+    localDialProcessPath,
     openWindow,
   } = options;
   const startAtLogin = startAtLoginFor(options.autostartName ?? ownAutostartName());
@@ -245,12 +259,7 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
       ...(options.sourceOnOwnData ? { sourceOnOwnData: true } : {}),
     },
     ...(options.frameLib ? { frameLib: options.frameLib } : {}),
-    // Electron's Linux shell.openExternal resolves even when xdg-open fails or
-    // is missing; run xdg-open directly unless a test replaced shell.openExternal.
-    openExternal: (url) =>
-      hostPlatform() === "linux" && shell.openExternal === defaultOpenExternal
-        ? openExternalOnLinux(url)
-        : shell.openExternal(url),
+    openExternal,
     temporaryDir: () => app.getPath("temp"),
     processesGone: (hear) => {
       followProcessesGone(app, hear);
@@ -391,7 +400,7 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
         buttonLabel: m.dialogAttach(),
       });
       return picked.canceled ? [] : picked.filePaths;
-    }),
+    }, openExternal),
     ...(diskVolumeProcessPath ? { diskDiscovery: diskDiscovery(diskVolumeProcessPath) } : {}),
     // Staying awake while this computer's crew works (docs/helper.md, "Staying awake while it works").
     awake: electronAwakePort({
@@ -411,6 +420,9 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
     ...(panelProcessPath ? { panelProcess: createPanelProcessSpawner(panelProcessPath) } : {}),
     ...(setAsideProcessPath
       ? { setAsideProcess: createSetAsideProcessSpawner(setAsideProcessPath) }
+      : {}),
+    ...(localDialProcessPath
+      ? { localDialProcess: createLocalDialProcessSpawner(localDialProcessPath) }
       : {}),
   };
 }

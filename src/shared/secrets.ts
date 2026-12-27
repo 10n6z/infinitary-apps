@@ -2,6 +2,7 @@ import { z } from "zod";
 import { HERE } from "./deviceNames.ts";
 import { formatList, formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { canReplaceSeal, sealStateSchema } from "./secretSeal.ts";
 import { secretUseFailureSchema } from "./secretUseFailure.ts";
 
 export const secretRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
@@ -43,6 +44,7 @@ export const secretConsumerSchema = z.enum([
   "web-search",
   "decision-models",
   "live-voice",
+  "custom-api",
 ]);
 export type SecretConsumer = z.infer<typeof secretConsumerSchema>;
 
@@ -306,7 +308,7 @@ export const secretsViewSchema = z.strictObject({
   recoveryAvailable: z.boolean(),
   reads: z.array(secretReadPermissionSchema),
   /**
-   * The task allowances this computer holds in memory (docs/secrets.md,
+   * The task allowances this computer holds (docs/secrets.md,
    * "Allow for this task"); absent from an older home.
    */
   allowances: z.array(secretTaskAllowanceSchema).optional(),
@@ -380,6 +382,8 @@ export const secretsViewSchema = z.strictObject({
    * is locked or has no keyring. Absent elsewhere, or from an older home.
    */
   keyringPassword: z.boolean().optional(),
+  seal: sealStateSchema.optional(),
+  copyLocked: z.literal(true).optional(),
   /**
    * The value Copy value last put on the clipboard, while Infinitary still
    * means to clear it: its secret and when it clears. `concealed` is false
@@ -474,7 +478,11 @@ export const secretActionSchema = z.discriminatedUnion("kind", [
      * inside this request, as a typed value does, and is never kept.
      */
     password: z
-      .strictObject({ value: z.string().min(1).max(1024), create: z.boolean() })
+      .strictObject({
+        value: z.string().min(1).max(1024),
+        create: z.boolean(),
+        recover: z.literal(true).optional(),
+      })
       .optional(),
   }),
   z.strictObject({ kind: z.literal("review-use"), request: z.string() }),
@@ -830,11 +838,13 @@ export function secretsCrewOff(view: Pick<SecretsView, "availability" | "allows"
  * first mate's own confirmation. An older home omits `allows`.
  */
 export function secretsRecoveryCannotConfirm(
-  view: Pick<SecretsView, "availability" | "allows" | "signedRecoveryHere">,
+  view: Pick<SecretsView, "availability" | "allows" | "signedRecoveryHere" | "seal">,
 ): boolean {
   return (
     !view.signedRecoveryHere &&
-    (view.availability === "lost" || view.availability === "tampered") &&
+    (view.availability === "lost" ||
+      view.availability === "tampered" ||
+      canReplaceSeal(view.seal)) &&
     (view.allows ?? "here") !== "here"
   );
 }

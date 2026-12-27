@@ -1,39 +1,4 @@
 ---
-source:
-  start:
-    "db66a3082a8aaf6b"
-  "#where-your-secrets-live":
-    "7c92e24963fa4af1"
-  "#keep-a-secret":
-    "8e559d5b98643e7a"
-  "#when-a-crewmate-needs-one-you-have-not-kept":
-    "2d0a0e30b49fc07e"
-  "#copy-a-value":
-    "d116053e95963140"
-  "#allow-a-use":
-    "692c4a07cffad99e"
-  "#when-several-runs-wait":
-    "93db47a9d10cc745"
-  "#saved-decisions":
-    "7da78f952c1c3a02"
-  "#always-allowed":
-    "8d60a801a9ee8e4c"
-  "#approve-from-your-phone":
-    "5a6f3b0d1431ae7a"
-  "#move-secrets-from-another-tool":
-    "7d70b65ca7f3fe05"
-  "#keys-for-your-integrations":
-    "e33fcbf98aab9345"
-  "#use-history-and-backups":
-    "6726f8e21a993e0e"
-  "#when-your-computer-cannot-confirm-you":
-    "c37dafdcde97b615"
-  "#when-secrets-cannot-open":
-    "d07749d460084ffb"
-  "#signed-in-sites":
-    "f344ddb68beb9138"
-  "#when-your-first-mate-moves":
-    "29256653bbb56725"
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -42,8 +7,8 @@ Segredos guarda as senhas e chaves de que sua tripulação precisa para trabalha
 Um tripulante usa um segredo pelo nome, e só depois que você permite esse uso.
 Cada valor vai direto para Segredos no seu computador: nem o imediato nem a tripulação o recebem, e ele fica oculto a menos que você mesmo o copie.
 
-<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Ajustes, seção Segredos: três segredos protegidos, a chave de e-mail da newsletter para Production, a senha do banco de dados da loja para Staging e a chave do serviço de clima para Personal, nenhum usado ainda, a linha da senha do banco de dados da loja aberta em Copiar valor, Substituir e Esquecer, com Buscar segredos, Adicionar segredo, Trazer de outra ferramenta e Acesso, histórico e recuperação, e uma lista vazia de Sites com login abaixo." width="1164" height="596" />
-<img class="picture-light" src="/pictures/secrets-light.webp" alt="Ajustes, seção Segredos: três segredos protegidos, a chave de e-mail da newsletter para Production, a senha do banco de dados da loja para Staging e a chave do serviço de clima para Personal, nenhum usado ainda, a linha da senha do banco de dados da loja aberta em Copiar valor, Substituir e Esquecer, com Buscar segredos, Adicionar segredo, Trazer de outra ferramenta e Acesso, histórico e recuperação, e uma lista vazia de Sites com login abaixo." width="1164" height="596" />
+<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Ajustes, seção Segredos: três segredos protegidos, a chave de e-mail da newsletter para Production, a senha do banco de dados da loja para Staging e a chave do serviço de clima para Personal, nenhum usado ainda, a linha da senha do banco de dados da loja aberta em Uso pela tripulação, com Pergunta a você escolhida ao lado de Sempre permitida, e em Copiar valor, Substituir e Esquecer, com Buscar segredos, Adicionar segredo, Trazer de outra ferramenta e Acesso, histórico e recuperação, e uma lista vazia de Sites com login abaixo." width="1186" height="667" />
+<img class="picture-light" src="/pictures/secrets-light.webp" alt="Ajustes, seção Segredos: três segredos protegidos, a chave de e-mail da newsletter para Production, a senha do banco de dados da loja para Staging e a chave do serviço de clima para Personal, nenhum usado ainda, a linha da senha do banco de dados da loja aberta em Uso pela tripulação, com Pergunta a você escolhida ao lado de Sempre permitida, e em Copiar valor, Substituir e Esquecer, com Buscar segredos, Adicionar segredo, Trazer de outra ferramenta e Acesso, histórico e recuperação, e uma lista vazia de Sites com login abaixo." width="1186" height="667" />
 
 ## Onde seus segredos ficam {#where-your-secrets-live}
 
@@ -55,6 +20,19 @@ Abra **Ajustes** e depois **Segredos**, ou procure **Abrir Segredos** na busca d
 Quando seu imediato mora em um Mac, a linha abaixo da lista nele diz “Guardados neste computador. Sua tripulação os usa, mas nunca os vê, a menos que você copie um.”
 Em um computador que o controla, a linha nomeia esse Mac, como “Guardados em Mac mini, onde vive seu imediato. Sua tripulação os usa, mas nunca os vê.”
 No Linux e no Windows, ela diz que sua tripulação só os usa com a sua aprovação, mas que qualquer programa que você executa pode alcançá-los enquanto o cofre de segredos do seu sistema estiver desbloqueado.
+
+No Linux sem tela ou após uma inicialização com o chaveiro bloqueado, o Infinitary usa o TPM do computador, se disponível, assim que você desbloqueia o chaveiro.
+Se o computador usa o TPM sem armazenamento de segredos, não há cópia no chaveiro.
+O TPM abre os segredos na inicialização.
+A partir daí, os programas executados na sua conta podem lê-los.
+Criptografe o disco para protegê-los em caso de roubo do computador.
+systemd 250–255: Outros membros do grupo tss também podem abri-los.
+
+No Ubuntu 24.04, por exemplo, o cartão de reinicialização pode oferecer o comando `sudo usermod -aG tss` seguido do nome da sua conta.
+Isso dá à sua conta acesso a todo o TPM.
+Escolha **Executar via SSH** em um computador que controla seu imediato ou escolha **Copiar linha**, execute o comando e escolha **Executei por conta própria**.
+Se o comando for concluído com sucesso, reinicie o computador Linux e desbloqueie o chaveiro uma vez para que o TPM possa abrir os segredos nas próximas reinicializações.
+Se o cartão indicar pacotes ausentes em vez do comando, instale-os primeiro.
 
 Os segredos ficam no computador onde seu imediato mora.
 Em um computador que controla seu imediato de outro lugar, **Ajustes** e depois **Segredos** mostra os mesmos segredos.
@@ -127,7 +105,7 @@ Depois escolha:
 
 - **Só desta vez** dá o segredo só para esta execução.
 - **Permitir nesta tarefa** dá o segredo para esta execução e deixa qualquer programa dessa tarefa usar os mesmos segredos de novo até a tarefa fechar, com quaisquer argumentos ou script.
-  Isso vale até a tarefa fechar, o Infinitary reiniciar, você substituir o segredo ou clicar em **Encerrar acesso** na linha do segredo em Ajustes → Segredos.
+  Isso continua valendo quando o Infinitary reinicia, até a tarefa fechar, você substituir o segredo ou clicar em **Encerrar acesso** na linha do segredo em Ajustes → Segredos.
   Só aparece para a tarefa de um tripulante, e nunca para um segredo configurado para perguntar toda vez.
   Você também pode escolhê-lo em um celular, Mac ou PC com Windows que aprova usos de segredos, para que uma série de execuções de uma tarefa pergunte a você uma vez só.
   Quando o programa roda em outro computador que executa trabalho, vale só para as execuções dessa tarefa nesse computador, e a linha ao lado do botão diz o nome do computador.
@@ -162,6 +140,30 @@ Um pedido que o Infinitary faz para si mesmo, e não para um tripulante, fica co
 Um celular, Mac ou PC com Windows que aprova pelo computador onde seu imediato mora permite todas as execuções marcadas com um toque e uma confirmação nele, como Face ID, Touch ID ou Windows Hello, desta vez ou em cada tarefa.
 Um aparelho com uma versão mais antiga do Infinitary permite uma execução marcada a cada toque.
 
+### Quando uma conexão precisa de um {#when-a-connection-needs-one}
+
+Um servidor MCP que executa um programa pode precisar de uma chave que você já guarda em Segredos.
+Peça ao seu imediato para dá-la: o Infinitary mostra um cartão com o segredo, a conexão, o programa dela e a variável em que a chave chega.
+**Permitir** pede que você confirme uma vez, e a conexão passa a receber a chave em cada início sem mais perguntas.
+O que você tinha ali em Sempre permitir continua, e você pode adicionar um novo servidor com o mesmo toque.
+Se o programa não iniciar com a chave, nada muda.
+A conexão guarda a própria cópia: **Substituir** a atualiza ali também, enquanto **Esquecer** a deixa ali até você remover a conexão.
+
+### Quando outro serviço precisa de um {#when-another-service-needs-one}
+
+Seu imediato também pode dar um segredo guardado a qualquer outra coisa em Ajustes que peça uma chave, para que você nunca precise colá-la ali:
+
+- um serviço de **Pesquisa na web**, o Gemini em **Voz ao vivo**, um modelo de decisão e os **Relatórios de uso**
+- o bot do Discord, seu próprio cliente do Google e seu próprio app para um servidor MCP
+- um host de código, como o GitLab, e uma API personalizada
+
+O cartão mostra o segredo, o que o recebe e cada endereço para onde a chave é enviada.
+**Permitir** pede que você confirme uma vez; depois o Infinitary testa a chave ali e só guarda uma cópia se funcionar.
+A cópia é usada sem mais perguntas até você removê-la em Ajustes.
+O Google e um servidor MCP ainda pedem que você faça login no navegador depois.
+**Substituir** atualiza a cópia ali também, enquanto **Esquecer** a deixa ali e diz onde.
+Você ainda pode digitar uma chave em Ajustes.
+
 ## Decisões salvas {#saved-decisions}
 
 Abra **Acesso, histórico e recuperação** abaixo da lista de segredos e depois **Decisões salvas**.
@@ -176,9 +178,9 @@ Um segredo em **Sempre permitida** é usado sem cartão por qualquer programa qu
 Serve para uma chave cujo provedor limita o quanto ela pode gastar, como uma chave de API com limite de uso, em que aprovar cada uso só atrasa você.
 O que a recebe pode guardá-la ou enviá-la, então escolha isto só para uma chave com limite de gastos no provedor.
 
-Abra a linha do segredo em Ajustes → **Segredos** e pressione **Pergunta a você** para mudar para **Sempre permitida**; seu computador pede que você confirme.
-A linha passa a mostrar “Sempre permitida” antes do último uso.
-Pressione **Sempre permitida** para voltar: a linha pergunta “Perguntar antes de usar?”, e depois seu computador pede que você confirme.
+Abra a linha do segredo em Ajustes → **Segredos** e pressione **Sempre permitida** ao lado de **Uso pela tripulação**: a linha diz qual é o risco, e quando você escolhe **Sempre permitir** seu computador pede que você confirme.
+A linha passa a mostrar “Sempre permitida” antes do último uso e mantém esse aviso abaixo da opção.
+Pressione **Pergunta a você** para voltar: a linha pergunta “Perguntar antes de usar?”, e depois seu computador pede que você confirme.
 Em um Mac ou PC Windows vinculado que aprova usos de segredos, você também pode ativar ou desativar a opção, remover uma decisão salva ou parar as aprovações.
 
 Um uso com vários segredos roda sem cartão só quando todos estão em Sempre permitida.
@@ -226,6 +228,19 @@ O cartão continua aparecendo no computador onde seu imediato mora, com uma linh
 Quando você escolhe **Trazer para Segredos**, esse computador executa o comando e envia só os segredos que você marcou, uma vez, pela conexão entre seus computadores.
 **Ler** envia uma vez cada valor que o arquivo contém, para que o cartão possa listar os nomes, e Segredos continua guardando só o que você marcar.
 Quando esse comando precisa de uma chave que o Segredos guarda, você confirma do mesmo jeito, e o Infinitary envia a chave para esse computador só para essa execução.
+
+## Trazer uma chave de um site {#move-a-key-from-a-website}
+
+Quando você cria uma chave nova em um site no navegador de uma tarefa, o tripulante vê que a página mostra uma chave, nunca a chave em si.
+Ele pode mostrar um cartão que traz a chave para Segredos, e você não copia nada.
+
+1. Leia o cartão: ele diz o site, a página, as palavras ao lado da chave, o nome com que ela será guardada e por quê.
+2. Escolha **Trazer para Segredos**, ou **Não trazer**.
+
+Quando você escolhe, o Infinitary lê a chave na página de novo, e não guarda nada se a página mudou.
+O tripulante recebe o nome da chave, nunca a chave.
+Texto digitado em uma página, como um número de cartão, um código ou uma senha, nunca é trazido assim.
+Quando um site só dá a chave pelo próprio botão Copiar ou dentro de uma caixa de texto, o tripulante pede em um cartão que você a cole em Segredos.
 
 ## Chaves das suas integrações {#keys-for-your-integrations}
 
@@ -281,6 +296,14 @@ Com o GNOME Keyring, digite a senha do chaveiro no cartão, mesmo em outro compu
 Com o KWallet ou o KeePassXC, desbloqueie o armazenamento no próprio computador Linux.
 O cartão desaparece de todas as janelas assim que Segredos abre.
 
+Se o TPM for trocado ou apagado, escolha **Recuperar segredos** no cartão ou em Ajustes → Segredos e digite a senha do GNOME Keyring.
+O Infinitary bloqueia o chaveiro para verificar sua senha.
+Se ela estiver errada, ele permanece bloqueado.
+A recuperação mantém os valores, mas redefine as permissões salvas, “Sempre permitida” e os dispositivos de aprovação.
+Se você esqueceu a senha, usa KWallet ou KeePassXC ou não tem uma cópia válida, restaure um backup ou escolha **Recomeçar** em Ajustes → Segredos. O computador precisa confirmar sua identidade. Recomeçar apaga os valores. Se o computador usa um chaveiro, o Infinitary salva nele uma nova cópia de recuperação. Se ele estiver bloqueado, o Infinitary salva a cópia na próxima vez que ler os segredos com o chaveiro desbloqueado.
+
+Se o TPM abre os segredos mas o chaveiro impede a substituição, escolha **Desbloquear** e tente de novo. Se o TPM falhar em um computador que executa trabalho, entre novamente no serviço de hospedagem de código nesse computador.
+
 Se o cofre de segredos do seu computador estiver bloqueado, Segredos mostra **Armazenamento bloqueado**, com **Desbloquear ou verificar de novo**.
 Os pedidos continuam aguardando até ele abrir.
 
@@ -288,7 +311,7 @@ Se Segredos não conseguiu confirmar se um salvamento foi mantido, ele para até
 Depois de reiniciar, Segredos mantém o salvamento só se o seu cofre de segredos o aceitou.
 
 No Linux, se o armazenamento de segredos ainda não tem chaveiro, Segredos mostra **Sem chaveiro**, com **Configurar chaveiro**: o sistema pede, no próprio computador Linux, a senha do novo chaveiro; escolha sua senha de login para que o chaveiro abra sempre que você entrar.
-Sem nenhum armazenamento de segredos em execução, Segredos mostra **Sem armazenamento de segredos**: instale o GNOME Keyring, ou ative o armazenamento de segredos no KWallet ou no KeePassXC, e pressione **Verificar de novo**.
+Se nem o armazenamento de segredos nem o TPM estiverem disponíveis, Segredos mostra **Sem armazenamento de segredos**: instale o GNOME Keyring, ou ative o armazenamento de segredos no KWallet ou no KeePassXC, e pressione **Verificar de novo**.
 Um cartão que pede para você adicionar um segredo mostra o mesmo passo no lugar de **Salvar segredo**.
 
 Se seu imediato mora em um computador Linux sem tela, o aviso do próprio armazenamento de segredos não tem onde aparecer.

@@ -1,4 +1,5 @@
 import type { AutomationList, AutomationRule } from "@shared/automation";
+import { DISCORD_APPLICATIONS_PAGE, DISCORD_NAME } from "@shared/discord";
 import { hostOfSignInKey } from "@shared/forgeAccounts";
 import { isServerIntegration } from "@shared/forgeKinds";
 import type { ForgeSignInView, ForgesView } from "@shared/forges";
@@ -28,6 +29,7 @@ import type { KeptOutsideData } from "@shared/savedOutsideData";
 import { SLACK_NAME } from "@shared/slack";
 import { isXAddress, X_CONNECTED_APPS_PAGE, X_CONSOLE_PAGE, X_NAME } from "@shared/x";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ChipLead } from "../accounts/BrandMark";
 import { choicesForUseOn, UseOnPanel, useUseOnProjects } from "../accounts/UseOnPanel";
 import { useShellStore } from "../app/store";
 import { Button } from "../design";
@@ -47,6 +49,7 @@ import { splitIntegrations } from "./integrationSplit";
 import "./integrations.css";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
 import { DeviceForgeRows } from "./DeviceForgeRows";
+import { DiscordRowDetail, DiscordSetup } from "./DiscordSetup";
 import { ForgeSignInStep, HostChip, plusIcon, useForgeHostSignIn } from "./ForgeSection";
 import { GoogleClientSetup, googleClientState, useGoogleReturnCheck } from "./GoogleClientSetup";
 import {
@@ -133,6 +136,7 @@ export function IntegrationsTab() {
   const addChip = useRef<HTMLButtonElement>(null);
   const slackChip = useRef<HTMLButtonElement>(null);
   const xChip = useRef<HTMLButtonElement>(null);
+  const discordChip = useRef<HTMLButtonElement>(null);
   /** What the MCP form opens with - a pick, or a card's server - and whether it connects at once. */
   const [mcpPreset, setMcpPreset] = useState<{ server: IntegrationMcpAdd; go: boolean } | null>(
     null,
@@ -142,6 +146,13 @@ export function IntegrationsTab() {
   const [slackSetup, setSlackSetup] = useState<{ name?: string } | null>(null);
   /** X's setup, in the form's place as Slack's is (docs/integrations.md, "X"). */
   const [xSetup, setXSetup] = useState<{ name?: string } | null>(null);
+  /**
+   * Discord's setup, in the form's place as X's is (docs/integrations.md,
+   * "Discord"), with the row it connected once Connect went through.
+   */
+  const [discordSetup, setDiscordSetup] = useState<{ connected?: string } | null>(null);
+  /** A Discord row was removed here: its token works until the person resets it in Discord. */
+  const [discordRemoved, setDiscordRemoved] = useState(false);
   /** An X row was removed here: X keeps the app's access until the person removes it there. */
   const [xRemoved, setXRemoved] = useState(false);
   /**
@@ -389,6 +400,7 @@ export function IntegrationsTab() {
     setMcpPreset(preset);
     setSlackSetup(null);
     setXSetup(null);
+    setDiscordSetup(null);
     setAdding(true);
   }, []);
   // Slack's setup opens in the form's place, with the form's own wait.
@@ -406,6 +418,10 @@ export function IntegrationsTab() {
     },
     [openMcpForm],
   );
+  const openDiscordSetup = useCallback(() => {
+    openMcpForm(null);
+    setDiscordSetup({});
+  }, [openMcpForm]);
   // A signed-out MCP server signs in again in the browser; its row waits meanwhile.
   const mcpSignInAgain = (id: string) => {
     setError(null);
@@ -465,9 +481,27 @@ export function IntegrationsTab() {
   }, [askUseOn, view.integrations]);
   const formCancel = () => {
     setAdding(false);
-    (slackSetup ? slackChip : xSetup ? xChip : addChip).current?.focus();
+    (slackSetup
+      ? slackChip
+      : xSetup
+        ? xChip
+        : discordSetup
+          ? discordChip
+          : addChip
+    ).current?.focus();
   };
 
+  // A card's Discord (`settingsItem` "discord") opens Discord's setup; nothing starts before Connect.
+  const discordArrival = useShellStore((s) =>
+    s.settingsItem?.section === "integrations" && /^discord(\?|$)/.test(s.settingsItem.item)
+      ? s.settingsItem.item
+      : null,
+  );
+  useEffect(() => {
+    if (!discordArrival || !loaded) return;
+    useShellStore.getState().clearSettingsItem();
+    openDiscordSetup();
+  }, [discordArrival, loaded, openDiscordSetup]);
   // A card's MCP server (`settingsItem` "mcp?name=…&runs=…") opens the form
   // filled in; connecting stays the captain's press.
   const mcpArrival = useShellStore((s) =>
@@ -603,6 +637,7 @@ export function IntegrationsTab() {
     setRemoving(null);
     if (integration.kind === "mcp" && integration.runs && isXAddress(integration.runs))
       setXRemoved(true);
+    if (integration.kind === "discord") setDiscordRemoved(true);
     change(() => window.infinitary.integrations.remove(integration.id));
   };
 
@@ -681,7 +716,10 @@ export function IntegrationsTab() {
   const { codeHosts, connections: others, inbox } = splitIntegrations(view.integrations);
   // The first mate's computer as its group and its rows name it: this computer here, its name on a computer that controls it.
   const homeName = firstMateName ?? m.placeThisComputer();
-  const homeWhere = m.placeOn({ computer: homeName });
+  // This computer takes its own phrase: a language bends it where it leaves a name alone.
+  const homeWhere = firstMateName
+    ? m.placeOn({ computer: firstMateName })
+    : m.placeOnThisComputer();
   const hostNames = [...new Set(codeHosts.map((integration) => integration.name))];
   const githubAddable = view.addable.find((entry) => entry.kind === "github");
 
@@ -753,13 +791,21 @@ export function IntegrationsTab() {
               ? () => signIn(forge?.key ?? INTEGRATIONS_SIGN_IN_HOST)
               : integration.kind === "mcp"
                 ? () => mcpSignInAgain(integration.id)
-                : integration.host
-                  ? () => hostSignIn.connect(integration.host ?? "")
-                  : () =>
-                      beginSignIn(
-                        integration.kind,
-                        integration.kind === "google" ? googleRowAt(integration.id) : undefined,
-                      )
+                : integration.kind === "discord"
+                  ? // A bot signs in again with a new token, pasted in the field under its row.
+                    () =>
+                      document
+                        .querySelector<HTMLInputElement>(
+                          `[data-integration-discord-new-token="${CSS.escape(integration.id)}"]`,
+                        )
+                        ?.focus()
+                  : integration.host
+                    ? () => hostSignIn.connect(integration.host ?? "")
+                    : () =>
+                        beginSignIn(
+                          integration.kind,
+                          integration.kind === "google" ? googleRowAt(integration.id) : undefined,
+                        )
           }
           onCheck={() => change(() => window.infinitary.integrations.check(integration.id))}
           onPause={(paused) => configure(integration.id, { paused })}
@@ -824,6 +870,9 @@ export function IntegrationsTab() {
             }}
             onCancel={() => setForgeRemoving(null)}
           />
+        )}
+        {integration.kind === "discord" && (
+          <DiscordRowDetail integration={integration} onView={setView} />
         )}
         {integration.outOfCredits && (
           <p className="fm-integrations-renamed" data-integration-out-of-credits={integration.id}>
@@ -990,12 +1039,17 @@ export function IntegrationsTab() {
 
   const connectionKinds = view.addable.filter(
     (entry) =>
-      !isServerIntegration(entry.kind) && entry.kind !== "inbox" && entry.kind !== "github",
+      !isServerIntegration(entry.kind) &&
+      entry.kind !== "inbox" &&
+      entry.kind !== "github" &&
+      entry.kind !== "discord",
   );
+  const discordAddable = view.addable.some((entry) => entry.kind === "discord");
   const mcpAddable = view.addable.some((entry) => entry.kind === "mcp");
   const xOffered = !isView(thisMac) || thisMac.xIntegration === true;
   const connectionsFootOpen =
     connectionKinds.length > 0 ||
+    discordAddable ||
     adding ||
     (setup && googleAt.place === null) ||
     (notice !== null && inFoot(notice)) ||
@@ -1010,9 +1064,11 @@ export function IntegrationsTab() {
         <div style={{ fontSize: "var(--text-md)", color: "var(--fg-1)", fontWeight: 500 }}>
           {INTEGRATIONS_WORDS.title}
         </div>
-        <div style={{ fontSize: "var(--text-sm)", color: "var(--fg-3)", marginTop: LABEL_GAP }}>
-          {INTEGRATIONS_WORDS.intro}
-        </div>
+        {codeHosts.length + others.length > 0 && (
+          <div style={{ fontSize: "var(--text-sm)", color: "var(--fg-3)", marginTop: LABEL_GAP }}>
+            {INTEGRATIONS_WORDS.intro}
+          </div>
+        )}
       </div>
       <SettingError error={error} />
       {/* Each computer's own sign-ins where projects live, the first mate's computer first (docs/forge.md, "A computer's own sign-in"). */}
@@ -1026,10 +1082,13 @@ export function IntegrationsTab() {
           <div id={`${ids}-places`} className="fm-integrations-inbox-title">
             {m.settingsIntegrationsPlacesTitle()}
           </div>
-          <p className="fm-integrations-door-lead">{m.settingsIntegrationsPlacesLead()}</p>
+          {codeHosts.length > 0 && (
+            <p className="fm-integrations-door-lead">{m.settingsIntegrationsPlacesLead()}</p>
+          )}
         </div>
         <ComputerGroup
           id="home"
+          quiet={codeHosts.length === 0}
           label={homeName}
           line={
             hostNames.length > 0
@@ -1056,14 +1115,24 @@ export function IntegrationsTab() {
           <div id={`${ids}-connections`} className="fm-integrations-inbox-title">
             {m.settingsIntegrationsConnectionsTitle()}
           </div>
-          <p className="fm-integrations-door-lead">{m.settingsIntegrationsConnectionsLead()}</p>
+          {others.length > 0 && (
+            <p className="fm-integrations-door-lead">{m.settingsIntegrationsConnectionsLead()}</p>
+          )}
         </div>
-        {loaded && codeHosts.length === 0 && others.length === 0 && (
-          <div className="fm-forges-quiet" data-integrations-quiet="">
-            {INTEGRATIONS_WORDS.quiet}
-          </div>
-        )}
         {others.map((integration) => connectionBlock(integration, { where: homeWhere }))}
+        {discordRemoved && (
+          <p className="fm-integrations-renamed" role="status" data-integration-discord-removed="">
+            {m.integrationsDiscordRemoved()}{" "}
+            <Button
+              variant="ghost"
+              size="sm"
+              data-integration-discord-portal-removed=""
+              onClick={() => void window.infinitary.app.openExternal(DISCORD_APPLICATIONS_PAGE)}
+            >
+              {m.integrationsDiscordOpenPortal()}
+            </Button>
+          </p>
+        )}
         {xRemoved && (
           <p className="fm-integrations-renamed" role="status" data-integration-x-removed="">
             {m.integrationsXRemoved()}{" "}
@@ -1079,7 +1148,7 @@ export function IntegrationsTab() {
         )}
         {connectionsFootOpen && (
           <div className="fm-forges-add">
-            {connectionKinds.length > 0 && (
+            {(connectionKinds.length > 0 || discordAddable) && (
               <div className="fm-connect-chips" data-connect-chips="connections">
                 {connectionKinds.map((kind) => (
                   <span
@@ -1093,7 +1162,9 @@ export function IntegrationsTab() {
                         type="button"
                         className="fm-connect-chip"
                         aria-label={INTEGRATIONS_MCP_WORDS.title}
-                        aria-expanded={adding && slackSetup === null && xSetup === null}
+                        aria-expanded={
+                          adding && slackSetup === null && xSetup === null && discordSetup === null
+                        }
                         onClick={() => openMcpForm(null)}
                       >
                         {plusIcon}
@@ -1144,7 +1215,7 @@ export function IntegrationsTab() {
                         )
                       }
                     >
-                      {plusIcon}
+                      <ChipLead name={pick.name} plus={plusIcon} />
                       <span>{pick.name}</span>
                     </button>
                   ))}
@@ -1178,6 +1249,21 @@ export function IntegrationsTab() {
                     <span>{X_NAME}</span>
                   </button>
                 )}
+                {/* Discord connects a bot of the person's own; another bot adds another row. */}
+                {discordAddable && (
+                  <button
+                    ref={discordChip}
+                    type="button"
+                    className="fm-connect-chip"
+                    data-integration-discord=""
+                    aria-label={m.integrationsMcpAdd({ name: DISCORD_NAME })}
+                    aria-expanded={adding && discordSetup !== null}
+                    onClick={openDiscordSetup}
+                  >
+                    {plusIcon}
+                    <span>{m.integrationsDiscordChip()}</span>
+                  </button>
+                )}
               </div>
             )}
             {adding && slackSetup && (
@@ -1205,7 +1291,25 @@ export function IntegrationsTab() {
                 onCancel={formCancel}
               />
             )}
-            {adding && !slackSetup && !xSetup && (
+            {adding && discordSetup && (
+              <DiscordSetup
+                key={mcpForm.current}
+                connected={view.integrations.find((row) => row.id === discordSetup.connected)}
+                onAdded={(id, next) => {
+                  setView(next);
+                  setDiscordSetup({ connected: id });
+                }}
+                onView={setView}
+                onDone={() => {
+                  const connected = discordSetup.connected;
+                  setAdding(false);
+                  setDiscordSetup(null);
+                  if (connected) setOpen(connected);
+                  else discordChip.current?.focus();
+                }}
+              />
+            )}
+            {adding && !slackSetup && !xSetup && !discordSetup && (
               <McpAddForm
                 key={mcpForm.current}
                 preset={mcpPreset}

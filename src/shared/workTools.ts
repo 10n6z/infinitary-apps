@@ -8,8 +8,10 @@ import { checkChangeInputSchema } from "./checkRepair";
 import { crewResponseSchema } from "./crewResponses";
 import { CREW_STOP_OWNERS } from "./crewStopOwners";
 import { keptValidationInputSchema } from "./liveValidation";
+import { putOffUntilSchema } from "./putOff";
 import { keptRecoveryWaySchema, workWaitSchema } from "./recovery";
 import { requiredActionRevisionInputSchema } from "./requiredActions";
+import { SQL_LIMITS, sqlAnswerSchema } from "./sql";
 import { placedCardAnswerSchema, placedCardSchema } from "./workCards";
 import { asked } from "./workIdentity";
 import { knowledgeReadInputSchema, recordKnowledgeInputSchema } from "./workKnowledge";
@@ -99,6 +101,8 @@ export const WORK_TOOL_REQUESTS = {
         issue: z.number().int().optional(),
         offer: z.string().optional(),
         startAs: z.enum(["reproduce", "plan"]).optional(),
+        // Strings later work finds it by (`task-markers.md`).
+        markers: z.array(z.string()).optional(),
       }),
     }),
     response: toolTextSchema,
@@ -198,6 +202,8 @@ export const WORK_TOOL_REQUESTS = {
       signsOff: z.boolean().optional(),
       /** What the captain's message decided, settling the card (`reply-settles.md`). */
       settles: z.string().optional(),
+      /** When the captain's message asked to see the card again, putting it off (`reply-puts-off.md`). */
+      putsOff: putOffUntilSchema.optional(),
       operationId: z.string().optional(),
       response: crewResponseSchema.optional(),
     }),
@@ -248,6 +254,9 @@ export const WORK_TOOL_REQUESTS = {
         // A review window, in milliseconds (`review-window-reads.md`).
         since: z.number().optional(),
         until: z.number().optional(),
+        // Only tasks a marker or a marker prefix finds (`task-markers.md`).
+        marker: z.string().optional(),
+        marker_prefix: z.string().optional(),
       }),
     }),
     response: z.object({
@@ -290,6 +299,25 @@ export const WORK_TOOL_REQUESTS = {
       more: z.boolean(),
     }),
   },
+  /**
+   * sql: the home runs a crewmate's read-only query over the record's views
+   * on its agents' query process and answers the engine's rows, which the
+   * computer that runs work shows or writes with `--out` itself
+   * (`agent-sql.md`; docs/ui-plugins.md, "Agents' queries").
+   */
+  "inf:work:sql": {
+    tool: "sql",
+    slot: "onSql",
+    carries: ["input"],
+    effect: "read",
+    request: asked({
+      input: z.object({
+        query: z.string().min(1),
+        param: z.array(z.string()).max(SQL_LIMITS.params).optional(),
+      }),
+    }),
+    response: sqlAnswerSchema,
+  },
   "inf:work:read-workflow": {
     tool: "read_workflow",
     slot: "onReadWorkflow",
@@ -302,6 +330,8 @@ export const WORK_TOOL_REQUESTS = {
         jobId: z.number().int().positive().optional(),
         offset: z.number().int().positive().optional(),
         limit: z.number().int().min(1).max(500).optional(),
+        // Saves the job's whole log into task evidence (`save-job-log.md`).
+        save: z.boolean().optional(),
       }),
     }),
     response: toolTextSchema,

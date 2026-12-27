@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { secretBringInputSchema, secretBringSchema } from "../secretBring";
+import { sealSetupSchema, sealStateSchema } from "../secretSeal";
 import {
   pairedCopyAnswerSchema,
   pairedCopyInputSchema,
@@ -25,6 +26,8 @@ const restartLockSchema = z.object({
   id: z.string(),
   computer: z.string(),
   takesPassword: z.boolean(),
+  seal: sealStateSchema.optional(),
+  setup: sealSetupSchema.optional(),
 });
 export type RestartLock = z.infer<typeof restartLockSchema>;
 

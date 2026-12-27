@@ -221,6 +221,17 @@ function crewJobEnds(
   });
 }
 
+/** The session reads the prompt it was last handed, naming its order, as Pi does once its conversation holds it. */
+export function readPrompt(crewmate: FakeCrewmate): void {
+  const text = crewmate.promptCalls.at(-1) ?? "";
+  const order = crewmate.promptOrders.at(-1);
+  crewmate.emit({
+    type: "input_read",
+    textSha256: createHash("sha256").update(text).digest("hex"),
+    ...(order ? { order } : {}),
+  });
+}
+
 export function reboot(
   over: RebootOver,
   open: (spec: SessionSpec) => Promise<ModelSession>,
@@ -274,9 +285,7 @@ export type SetupExtras = {
    * computers that run work on the list (docs/helper.md,
    * "Automatic starts"); nothing asks those computers anything here.
    */
-  automatic?: Pick<AutomaticPlacement, "choose">;
-  /** Whether Automatic follows a direction's hours now; absent, not. */
-  automaticReadsHours?: () => boolean;
+  automatic?: Pick<AutomaticPlacement, "choose"> & Partial<Pick<AutomaticPlacement, "startRan">>;
   reasoningChoice?: import("@core/routing/router").Router["reasoningChoice"];
   /** The level a session opens at for an asked one; absent, the stand-in router cannot say. */
   servedReasoning?: import("@core/routing/router").Router["servedReasoning"];
@@ -311,11 +320,15 @@ export type SetupExtras = {
   ) => import("@core/orchestrator/costLimits").CostLimitFacts;
   /**
    * What the router evaluates for a move (INF-849): the model it would pick
-   * for the shape with `withoutProvider` left out. Absent, nothing serves.
+   * for the shape with `withoutProvider` left out, or among the models `only`
+   * admits. Absent, nothing serves.
    */
   movePick?: (
     shape: WorkShape,
-    options: { withoutProvider?: string; pool?: import("@core/routing/router").RoutingPool },
+    options: Pick<
+      import("@core/routing/router").PreparedRouteOptions,
+      "withoutProvider" | "only" | "pool"
+    >,
   ) => { provider: string; id: string } | undefined;
   noteCutOff?: (accountId: string, cutOff: import("@shared/authFailure").CutOff) => void;
   /** A model's Settings name (`ModelSlots.nameOf`). */
@@ -337,7 +350,7 @@ export type SetupExtras = {
   oldestRunningJob?: (
     taskId: string,
   ) => { jobId: string; command: string; startedAt: number } | undefined;
-  killJobs?: (taskId: string) => void;
+  killJobs?: (taskId: string, also?: { inLimit: true }) => void;
   /** The purge's holds on folders kept across a quit, over the harness's own database. */
   purgedFolders?: (
     db: ReturnType<typeof openInMemoryDatabase>,
@@ -401,6 +414,8 @@ export type SetupExtras = {
   readRunWatch?: CrewSupervisorOptions["readRunWatch"];
   readMainChecks?: CrewSupervisorOptions["readMainChecks"];
   knowledge?: (repos: RepoRegistry) => KnowledgeService;
+  /** The agents' query over the record's views (`sql`); absent, no crewmate holds it. */
+  agentSql?: CrewSupervisorOptions["agentSql"];
   /** The kind classifier (S3); absent keeps S2's every-shape-unclear behaviour. */
   classifier?: import("@core/routing/kindClassifier").KindClassifier;
   /**
@@ -505,6 +520,7 @@ export function catalogLessRouter(
       namedOfferings: (named: string) => namedAmong(models, named).map(offeringKey),
       namedSlots: (named: string) => namedAmong(models, named).flatMap((model) => slotsFor(model)),
       reasoningChoice: () => undefined,
+      persistentChoice: () => false,
       nameOf: () => undefined,
     } as unknown as import("@core/routing/modelSlots").ModelSlots,
   });
@@ -565,12 +581,16 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     installDependencies: vi.fn(async () => ({ outcome: "skipped" as const })),
     listTaskBranches: vi.fn(async () => [] as { branch: string; taskId: string }[]),
     retireTaskBranch: vi.fn(async () => ({ outcome: "removed" as const })),
+    // A project past the size of a new one that holds no screen, so a runbook naming `files` stays out.
+    projectFileNames: vi.fn(async () => Array.from({ length: 11 }, (_, n) => `src/meter${n}.ts`)),
     branchHead: vi.fn(async () => null as string | null),
     reviewChangedFiles: vi.fn(async () => ["src/meter.ts", "tests/meter.test.ts"]),
     reviewChangeReading: vi.fn(async () => "a".repeat(64)),
     // A task that follows its project's branch has no own base to measure from.
     taskReviewBase: vi.fn(async () => undefined as string | undefined),
     filesTree: vi.fn(async () => null as string | null),
+    // No commit past the default branch, so none is another task's approved version.
+    commitsUnder: vi.fn(async () => [] as string[]),
     changeLines: vi.fn(
       async () => null as import("@core/workspace/workspaceService").ChangeLineCount | null,
     ),
@@ -659,16 +679,17 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
           // and no model is placed at one.
           holdsAtALevel: () => true,
           slotsOf: () => [],
+          persistentChoice: () => false,
           // It keeps no routing record, so an account-less start records nothing.
           recordNamedAccountless: () => {},
           // A move's evaluation, never recorded until it is committed.
           preview: (
             _prompt: string,
             shape: WorkShape,
-            options: {
-              withoutProvider?: string;
-              pool?: import("@core/routing/router").RoutingPool;
-            },
+            options: Pick<
+              import("@core/routing/router").PreparedRouteOptions,
+              "withoutProvider" | "only" | "pool"
+            >,
           ) => {
             const choice = extras.movePick?.(shape, options);
             return {
@@ -719,12 +740,15 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     inbox,
     paths,
     ...(extras.knowledge ? { knowledge: extras.knowledge(repos) } : {}),
+    ...(extras.agentSql ? { agentSql: extras.agentSql } : {}),
     ...(extras.reviewerChooser ? { reviewerChooser: extras.reviewerChooser } : {}),
     ...(router ? { router: router as unknown as import("@core/routing/router").Router } : {}),
-    ...(extras.automaticReadsHours ? { automaticReadsHours: extras.automaticReadsHours } : {}),
     ...(extras.automatic
       ? {
-          automaticPlacement: extras.automatic as AutomaticPlacement,
+          automaticPlacement: {
+            startRan: () => {},
+            ...extras.automatic,
+          } as unknown as AutomaticPlacement,
           // Automatic compares no computers of its own here; a crewmate's brief reads the list.
           machines: { computers: () => [] } as unknown as CrewMachines,
         }
@@ -835,6 +859,9 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
       cardDrafts.prefill(cardId, lifecycle, answers);
     },
     emptyCardField: (cardId) => cardDrafts.replied(cardId),
+    keptCardDraft: (cardId) => cardDrafts.kept(cardId),
+    giveBackCardDraft: (cardId, lifecycle, draft) =>
+      void cardDrafts.giveBack(cardId, lifecycle, draft),
   });
   const hooks: FirstmateHooks = {
     notifyOp: (wake, origin, ref) => {

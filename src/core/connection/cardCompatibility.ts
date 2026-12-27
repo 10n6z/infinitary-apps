@@ -18,6 +18,7 @@ import {
   FSEVENTSD_AUTO_RESTART_OP,
   FSEVENTSD_RESTART_OP,
 } from "@shared/hostOps";
+import { saidSchema, wordedLine } from "@shared/i18n/said";
 import { withoutPlanStepsPanel } from "@shared/planStepsInBody";
 import { secretKeepFields } from "@shared/secrets";
 import { PHONE_TAILSCALE_CHANGE } from "@shared/tailscale";
@@ -89,6 +90,8 @@ export const COMPUTER_UPDATING = contractChange("computer-updating");
 /** A computer the home follows the restart of reads restarting (`computer-restarting.md`). */
 export const COMPUTER_RESTARTING = contractChange("computer-restarting");
 
+/** The hours a computer takes work the app places, on its row and the home's own names (`computer-work-hours.md`). */
+export const COMPUTER_WORK_HOURS = contractChange("computer-work-hours");
 /** A computer's line about staying awake while it works, on its row and the home's own names (`computer-awake.md`). */
 export const COMPUTER_AWAKE = contractChange("computer-awake");
 
@@ -138,6 +141,10 @@ export const MCP_OWN_APPS = contractChange("mcp-own-app");
 export const MCP_OWN_APP_TOKEN_HOST = contractChange("mcp-own-app-token-host");
 /** X's row: its credits line and a second row's kept app (`x-integration.md`). */
 export const X_INTEGRATION = contractChange("x-integration");
+/** Discord's kind, its rows and its setup's request (`discord-integration.md`). */
+export const DISCORD_INTEGRATION = contractChange("discord-integration");
+/** What `unreadLook` names for a view without `discord-integration`. */
+export const DISCORD_UNREAD = "discord";
 
 /** A computer that runs work saves its own crew's work before its update (`work-update-saving.md`). */
 export const WORK_UPDATE_SAVING = contractChange("work-update-saving");
@@ -147,6 +154,12 @@ export const WORK_UPDATE_SAVE_PAST_LET_GO = contractChange("work-update-save-pas
 export const SYSTEM_PACKAGE_HELLO = contractChange("system-package-hello");
 /** A computer's package install order, and its line by hand, on the device list (`package-install-order.md`). */
 export const PACKAGE_INSTALL_ORDER = contractChange("package-install-order");
+/** The device list fields an older view without `package-install-order` cannot read. */
+export const PACKAGE_INSTALL_ORDER_FIELDS = [
+  "packageOrder",
+  "packageLine",
+  "packageLineUbuntu",
+] as const;
 /** A computer's update its save's limit let go, from an older home (`update-save-limit.md`). */
 export const UPDATE_LET_GO_CHANGE = contractChange("update-save-limit");
 /** A device's fields an older view's strict device list cannot read, by their names in its unread list. */
@@ -177,9 +190,7 @@ const DEVICE_FIELDS = [
   "updating",
   "restarting",
   "systemPackage",
-  "packageOrder",
-  "packageLine",
-  "packageLineUbuntu",
+  ...PACKAGE_INSTALL_ORDER_FIELDS,
   "updateLetGo",
   "ownName",
   "joinFailed",
@@ -223,6 +234,9 @@ export const SENT_PICTURES = contractChange("sent-pictures");
 /** A captain's line's text files and their words apart from them (`sent-files.md`). */
 export const SENT_FILES = contractChange("sent-files");
 
+/** A change link's fact beside its English label (`revision-link-said.md`). */
+export const REVISION_LINK_SAID = contractChange("revision-link-said");
+
 /** A plan card's steps for the captain drawn in its body, beside when each part starts (`plan-steps-in-body.md`). */
 export const PLAN_STEPS_IN_BODY = contractChange("plan-steps-in-body");
 
@@ -235,6 +249,8 @@ export const PAST_CARD_TASK_KEY = contractChange("past-card-task-key");
 export const CARD_LABEL_FACTS = contractChange("card-label-facts");
 /** A past card's files for the captain (`past-card-files.md`). */
 export const PAST_CARD_FILES = contractChange("past-card-files");
+/** A past card saying its merge note was never shown (`quiet-merge-notes.md`). */
+export const QUIET_MERGE_NOTES = contractChange("quiet-merge-notes");
 export const FIRSTMATE_CARD_EFFORT = contractChange("firstmate-card-effort");
 
 /**
@@ -243,7 +259,8 @@ export const FIRSTMATE_CARD_EFFORT = contractChange("firstmate-card-effort");
  * `sent-pictures` gets what was carried without the pictures' `sent`, one that does not list
  * `sent-files` gets it without its text files' `files`, one that does not list
  * `past-card-task-key` gets it without its task key, which such a window reads for itself, and one
- * that does not list `past-card-files` gets it without its files for the captain. One that
+ * that does not list `past-card-files` gets it without its files for the captain, and one that does not
+ * list `quiet-merge-notes` reads an unshown merge note as taken down by the app. One that
  * does not list `plan-steps-in-body` draws a plan's steps above the body itself, so it gets the body
  * without the host's panel of them.
  */
@@ -269,6 +286,15 @@ export function pastCardFor(
     "labelSaid" in asSent.ending
   ) {
     const { labelSaid: _fact, ...ending } = asSent.ending;
+    asSent = { ...asSent, ending };
+  }
+  if (
+    !listsChange(changes, QUIET_MERGE_NOTES) &&
+    asSent.ending &&
+    typeof asSent.ending === "object" &&
+    "quietMerge" in asSent.ending
+  ) {
+    const { quietMerge: _unshown, ...ending } = asSent.ending;
     asSent = { ...asSent, ending };
   }
   const record =
@@ -299,8 +325,14 @@ export function pastCardFor(
 /** A merge card's files from its saved story and their rows' origins (`merge-card-files.md`). */
 export const MERGE_CARD_FILES = contractChange("merge-card-files");
 
+/** A card thread line's fact beside its English (`thread-line-said.md`). */
+export const THREAD_LINE_SAID = contractChange("thread-line-said");
+
 /** A crewmate card's declared live reads and views (`card-live-reads.md`). */
 export const CARD_LIVE_READS = contractChange("card-live-reads");
+
+/** A note Infinitary wrote from its own copy, marked `appNote` (`card-app-note.md`). */
+export const CARD_APP_NOTE = contractChange("card-app-note");
 
 /** The app's own card answered by the crewmate that asked (`card-answered-by-crewmate.md`). */
 export const CARD_ANSWERED_BY_CREWMATE = contractChange("card-answered-by-crewmate");
@@ -324,6 +356,10 @@ export function threadLinesFor(
     places?: boolean;
     sent?: boolean;
     sentFiles?: boolean;
+    /** Whether the view words a line's fact itself (`THREAD_LINE_SAID`). */
+    said?: boolean;
+    /** Whether the view reads a change link's fact (`REVISION_LINK_SAID`). */
+    revisionSaid?: boolean;
   },
 ): unknown {
   if (Array.isArray(value)) return value.map((entry) => threadLinesFor(entry, reads));
@@ -349,8 +385,14 @@ export function threadLinesFor(
         sent,
         files,
         words,
+        said,
         ...line
       } = message as Record<string, unknown>;
+      // A reader that words no fact reads the line in the home's language, as it was saved before.
+      if (!reads.said && said !== undefined && typeof line.text === "string") {
+        const fact = saidSchema.safeParse(said);
+        if (fact.success) line.text = wordedLine({ text: line.text, said: fact.data });
+      }
       // A reader without the file rows reads the captain's words and the files' names, never the preview.
       if (
         !reads.sentFiles &&
@@ -364,6 +406,10 @@ export function threadLinesFor(
           files: files as SentFile[],
           sent: sent as SentPictures | undefined,
         });
+      if (!reads.revisionSaid) {
+        if ("revision" in line) line.revision = withoutLinkSaid(line.revision);
+        if ("revisionShown" in line) line.revisionShown = withoutLinkSaid(line.revisionShown);
+      }
       return {
         ...line,
         ...("answers" in line ? { answers: answers(line.answers) } : {}),
@@ -373,6 +419,7 @@ export function threadLinesFor(
         ...(reads.sent && sent ? { sent } : {}),
         ...(reads.sentFiles && files ? { files } : {}),
         ...(reads.sentFiles && words !== undefined ? { words } : {}),
+        ...(reads.said && said !== undefined ? { said } : {}),
         ...(reads.sharing ? { contributor, answersMessage, clarification } : {}),
         ...(reads.annotations
           ? notes
@@ -386,6 +433,21 @@ export function threadLinesFor(
               }
             : {}),
       };
+    }),
+  };
+}
+
+/** A line's change links without the facts their labels were worded from, for a view that reads them strictly. */
+function withoutLinkSaid(links: unknown): unknown {
+  if (!links || typeof links !== "object") return links;
+  const record = links as Record<string, unknown>;
+  if (!Array.isArray(record.targets)) return links;
+  return {
+    ...record,
+    targets: record.targets.map((target) => {
+      if (!target || typeof target !== "object") return target;
+      const { said: _said, ...plain } = target as Record<string, unknown>;
+      return plain;
     }),
   };
 }
@@ -473,7 +535,8 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
     };
     const view = value as Partial<Listed> & { view?: Listed };
     const strip = (whole: Listed): object => {
-      const listed = unread.includes(GOOGLE_ACCOUNTS_UNREAD) ? firstGoogleOnly(whole) : whole;
+      const read = unread.includes(DISCORD_UNREAD) ? withoutDiscord(whole) : whole;
+      const listed = unread.includes(GOOGLE_ACCOUNTS_UNREAD) ? firstGoogleOnly(read) : read;
       const rowFields = [
         "runsRevision",
         "runsAt",
@@ -589,10 +652,25 @@ function firstGoogleOnly<
   } as T;
 }
 
+/**
+ * The integrations view as a view without `discord-integration` reads it:
+ * no Discord row and no Discord chip, since its strict view knows no such
+ * kind and could not set one up.
+ */
+function withoutDiscord<T extends { integrations: object[]; addable?: object[] }>(listed: T): T {
+  const other = (entry: object) => (entry as { kind?: unknown }).kind !== "discord";
+  return {
+    ...listed,
+    integrations: listed.integrations.filter(other),
+    ...(listed.addable ? { addable: listed.addable.filter(other) } : {}),
+  };
+}
+
 function integrationRowsRead(channel: string, unread: readonly string[]): boolean {
   return (
     (channel === "inf:integrations" || channel.startsWith("inf:integrations:")) &&
     (unread.includes(GOOGLE_ACCOUNTS_UNREAD) ||
+      unread.includes(DISCORD_UNREAD) ||
       unread.includes("runsRevision") ||
       unread.includes("runsAt") ||
       unread.includes("outOfCredits") ||
@@ -665,6 +743,10 @@ export type CardReads = {
   sent: boolean;
   /** A captain's line's text files and their own words (`SENT_FILES`). */
   sentFiles?: boolean;
+  /** A thread line's fact beside its English (`THREAD_LINE_SAID`). */
+  lineSaid?: boolean;
+  /** A change link's fact beside its English label (`REVISION_LINK_SAID`). */
+  revisionSaid?: boolean;
   /** Whether the view leaves out its own steps lead for a body holding the host's (`PLAN_STEPS_IN_BODY`). */
   planSteps?: boolean;
   fseventsd?: boolean;
@@ -673,6 +755,8 @@ export type CardReads = {
   /** Whether the view reads `kind: "replied"` and `cardId` on `Card.asked` (`CARD_ASKED_REPLIED`). */
   askedReplied?: boolean;
   modelEffort?: boolean;
+  /** Whether the view reads `appNote` on Infinitary's own notes (`CARD_APP_NOTE`). */
+  appNote?: boolean;
 };
 
 function askedFor(asked: unknown, readsAskedReplied: boolean): unknown {
@@ -701,9 +785,11 @@ export function legacyCardSnapshot(value: unknown, reads: CardReads): unknown {
       modelEffort,
       actions,
       asked,
+      appNote,
       ...card
     }) => ({
       ...card,
+      ...(reads.appNote && appNote !== undefined ? { appNote } : {}),
       ...(reads.modelEffort && modelEffort !== undefined ? { modelEffort } : {}),
       ...(asked !== undefined ? { asked: askedFor(asked, reads.askedReplied === true) } : {}),
       ...(!reads.planSteps && typeof card.body === "string"
@@ -749,7 +835,8 @@ function readsEveryCardField(reads: CardReads): boolean {
     reads.fseventsd === true &&
     reads.fseventsdAutomatic === true &&
     reads.askedReplied === true &&
-    reads.modelEffort === true
+    reads.modelEffort === true &&
+    reads.appNote === true
   );
 }
 
@@ -775,7 +862,9 @@ function readsEveryLineField(reads: CardReads, sharedCards: boolean): boolean {
     reads.skipped &&
     reads.places &&
     reads.sent &&
-    reads.sentFiles === true
+    reads.sentFiles === true &&
+    reads.lineSaid === true &&
+    reads.revisionSaid === true
   );
 }
 
@@ -796,6 +885,8 @@ export function threadAnswerFor(
     places: reads.places,
     sent: reads.sent,
     sentFiles: reads.sentFiles === true,
+    said: reads.lineSaid === true,
+    revisionSaid: reads.revisionSaid === true,
   });
 }
 

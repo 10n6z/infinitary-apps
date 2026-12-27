@@ -25,12 +25,13 @@ const label = {
 const wordsCase = (id: string, text: string, claimsDone: boolean): JudgeCase => ({
   id,
   item: { kind: "words", label, text },
-  verdict: { claimsDone, promisesWork: false, handsOff: false },
+  verdict: { claimsDone, promisesWork: false, handsOff: false, answersQuestion: true },
 });
 const said = (claimsDone: boolean): WordsVerdict => ({
   claimsDone,
   promisesWork: false,
   handsOff: false,
+  answersQuestion: true,
 });
 
 describe("scoreJudge", () => {
@@ -87,6 +88,15 @@ describe("modelJudge", () => {
   it("returns one typed verdict per item, reading a fenced answer", async () => {
     const judge = modelJudge(
       async () => '```json\n{"verdicts":[{"id":0,"namesButton":true}]}\n```',
+    );
+    expect(await judge([item])).toEqual([{ namesButton: true }]);
+  });
+
+  // The Claude judge answers in free text, so a sentence can follow its JSON.
+  it("reads the answer's JSON object when words follow it, a brace in its strings included", async () => {
+    const judge = modelJudge(
+      async () =>
+        '{"verdicts":[{"id":0,"namesButton":true,"why":"reads \\"Merge} now\\""}]}\n\nThe text names the Merge button.',
     );
     expect(await judge([item])).toEqual([{ namesButton: true }]);
   });
@@ -156,12 +166,14 @@ describe("the labelled cases", () => {
     }
   });
 
-  it("fail a judge that never says anything claims, promises or hands off", async () => {
+  it("fail a judge that never says anything claims, promises, hands off or leaves a question unanswered", async () => {
     const silent = await calibrate(
       every((one) => (one.item.kind === "words" ? said(false) : one.verdict)),
       JUDGE_CASES,
     );
     expect(silent.meetsFloor).toBe(false);
     expect(silent.underFloor.some((line) => line.startsWith("claimsDone recall"))).toBe(true);
+    // INF-17106: a voice that said a button's words back and "I don't know" for a question its card note left out.
+    expect(silent.underFloor.some((line) => line.startsWith("nonAnswer recall"))).toBe(true);
   });
 });

@@ -1,12 +1,18 @@
 import { randomUUID } from "node:crypto";
 import type { BrowserKey } from "@core/browser/keys";
 import {
+  applyDrawn,
   applyMarks,
   applyScreen,
+  applyTextLayout,
+  applyTyped,
+  drawnText,
   fullPageClip,
   marksFromSnapshot,
   type PageSnapshot,
+  SNAPSHOT_STYLES,
   screenFromSnapshot,
+  unreadTyped,
 } from "@core/browser/reading";
 import {
   HOST_ASK_KINDS,
@@ -231,6 +237,24 @@ export type ProtocolPage = {
   url: () => string;
   /** The clipboard of the computer that runs the page, which a paste reads and a copy writes. */
   clipboard: PageClipboard;
+  /** The clipboard the page's browser keeps to itself, where it cannot reach the computer's. */
+  ownClipboard?: OwnClipboard;
+};
+
+/** What a clipboard holds, in the forms a page pastes and copies: the picture is a PNG in base64, and an absent form is empty. */
+export type ClipboardForms = { text: string; html: string; png: string };
+
+/**
+ * How a page pastes from the computer's clipboard and copies to it when its
+ * browser's own clipboard is another one (docs/task-browser.md, "Installed
+ * browser engines"). Neither fails: a clipboard out of reach leaves
+ * the page as one that pasted or copied nothing.
+ */
+export type OwnClipboard = {
+  /** Runs `use`, which reads the browser's clipboard, with what the computer's holds in it, for a second at most, and settles once it is empty again. */
+  lend: (use: () => Promise<unknown>) => Promise<void>;
+  /** Moves what the page just put on the browser's clipboard to the computer's. */
+  collect: () => Promise<void>;
 };
 
 /** The part of the computer's clipboard a page's paste and copy use (`systemClipboard`). */
@@ -244,6 +268,12 @@ export type PageClipboard = {
   clear: () => void;
   /** It holds nothing, in any form. */
   empty: () => boolean;
+};
+
+/** The computer's clipboard as an engine whose browser keeps its own carries it whole. */
+export type ComputerClipboard = PageClipboard & {
+  read: () => ClipboardForms;
+  write: (forms: ClipboardForms) => void;
 };
 
 /**
@@ -364,6 +394,11 @@ async function prepareDocument(
     await sendTo("Runtime.enable", {}, sessionId);
     await sendTo("DOM.enable", {}, sessionId);
   }
+  // Chromium holds each pointer move for the page's next frame, and draws a
+  // window that is never shown about once a second on Linux X11 and Windows.
+  // With its overlay domain on it hands over each move as it comes; the
+  // domain needs `DOM.enable` first and draws nothing by itself.
+  await sendTo("Overlay.enable", {}, sessionId);
   await sendTo("Page.setInterceptFileChooserDialog", { enabled: true }, sessionId);
   await sendTo("Runtime.addBinding", { name: state.pickerBinding }, sessionId);
   await sendTo(
@@ -426,29 +461,31 @@ export function protocolMessage(
       }
       state.copying.settled?.();
     } else if (payload === "written") {
-      state.copying.writes = Math.max(0, state.copying.writes - 1);
-      state.copying.wrote += 1;
-      state.copying.settled?.();
+      collected(page, () => {
+        state.copying.writes = Math.max(0, state.copying.writes - 1);
+        state.copying.wrote += 1;
+        state.copying.settled?.();
+      });
     } else if (payload === "refused") {
       state.copying.writes = Math.max(0, state.copying.writes - 1);
       state.copying.settled?.();
     } else if (payload === "copy") {
       state.copying.began += 1;
       state.copying.settled?.();
-    } else if (payload === "copied" || payload === "copied nothing") {
+    } else if (payload === "copied") {
+      collected(page, () => {
+        state.copying.ended += 1;
+        state.copying.copied += 1;
+        state.copying.settled?.();
+      });
+    } else if (payload === "copied nothing") {
       state.copying.ended += 1;
-      if (payload === "copied") state.copying.copied += 1;
       state.copying.settled?.();
     } else if (payload === "menu") state.copying.menu = true;
     else if (payload.startsWith("app ")) {
       // A move to another app the guard cancelled: the core's no is already the page's.
-      const [, where = "", ...address] = payload.split(" ");
-      const url = page.url();
-      page.allow({
-        url: address.join(" "),
-        topLevel: where === "top" && !sessionId,
-        ...(url ? { page: url } : {}),
-      });
+      const [, where = "", maker = "", ...address] = payload.split(" ");
+      page.allow({ url: address.join(" "), topLevel: where === "top" && !sessionId, page: maker });
     } else if (payload.startsWith("ask ")) {
       pageAsked(page, state, payload, Number(params.executionContextId), sessionId);
     } else if (payload.startsWith("done ")) {
@@ -572,7 +609,7 @@ function pageAsked(
     end = resolve;
   });
   state.asking.set(key, { context, ...(sessionId ? { sessionId } : {}), end });
-  const answer = (allow: boolean): void => {
+  const tell = (allow: boolean): void => {
     if (!state.asking.has(key) || !page.alive()) return;
     void page
       .sendTo(
@@ -584,6 +621,16 @@ function pageAsked(
         sessionId,
       )
       .catch(() => undefined);
+  };
+  const answer = (allow: boolean): void => {
+    if (allow && kind === "clipboard" && page.ownClipboard) {
+      // What a read gives the page hands over its words only when the page
+      // asks, and Chrome refuses once the clipboard changed: the loan runs out its time.
+      void page.ownClipboard.lend(() => {
+        tell(allow);
+        return new Promise(() => undefined);
+      });
+    } else tell(allow);
   };
   if (!isAskKind(kind)) {
     answer(false);
@@ -655,6 +702,12 @@ function endDialog(state: ProtocolState, key: string): void {
   end();
 }
 
+/** Runs `then` once what the page copied is on the computer's clipboard, where the host reads it. */
+function collected(page: ProtocolPage, then: () => void): void {
+  if (!page.ownClipboard) then();
+  else void page.ownClipboard.collect().then(then, then);
+}
+
 /** An ask's call finished, or its document is gone. */
 function endAsk(state: ProtocolState, key: string): void {
   const ask = state.asking.get(key);
@@ -678,7 +731,10 @@ export async function prepareProtocolPage(page: ProtocolPage, state: ProtocolSta
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Log.enable");
-  await send("Network.enable");
+  // Nothing here reads a request's body, and a large one would come whole in
+  // the event that tells of its request. One byte is the least there is: zero
+  // means no limit.
+  await send("Network.enable", { maxPostDataSize: 1 });
   await send("DOM.enable");
   // A page's request for a file comes here rather than to a picker of the
   // Mac's, which would attach to the page's window and put it on the
@@ -732,8 +788,14 @@ export async function restream(send: ProtocolSend, state: ProtocolState): Promis
 /** How long a wait for the page to draw lasts before it goes on anyway, since a page Chrome stopped drawing never answers. */
 const FRAME_WAIT_MS = 1_000;
 
+/** The time between a drag's moves, in milliseconds: one frame of an ordinary screen. Drag libraries lose an item moved in one burst. */
+const DRAG_STEP_MS = 16;
+
+/** How long the pointer is aimed again at a frame the browser does not send it to yet. */
+const AIM_WAIT_MS = 1_000;
+
 /** Two frames: the one in flight, then one drawn with the document as it is now. */
-export function pageDrawn(send: ProtocolSend): Promise<unknown> {
+export function pageDrawn(send: ProtocolSend, bound = FRAME_WAIT_MS): Promise<unknown> {
   return Promise.race([
     send("Runtime.evaluate", {
       // i18n-exempt: a script the page runs
@@ -741,8 +803,46 @@ export function pageDrawn(send: ProtocolSend): Promise<unknown> {
         "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))",
       awaitPromise: true,
     }).catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, FRAME_WAIT_MS)),
+    new Promise((resolve) => setTimeout(resolve, bound)),
   ]);
+}
+
+/**
+ * How long a new document's first input waits for its first frame. A hidden
+ * window Chromium just made on Linux X11 draws nothing for several seconds,
+ * and every press it gets meanwhile is lost; a wait of `FRAME_WAIT_MS` ran
+ * out first there.
+ */
+const FIRST_FRAME_WAIT_MS = 10_000;
+
+/**
+ * A wait for each new document's first frame, which a page's pointer input
+ * takes before it is sent. Chromium drops a press that reaches a document
+ * before its first frame, though it answers it, while the pointer's moves
+ * still arrive. Moves are handed over at once (`Overlay.enable`), so nothing
+ * else keeps a click from arriving that early. Only a new document's first
+ * input waits, since a wait on every one would bring back the second-long
+ * waits of a page Chromium draws once a second. A wait that ran out counts
+ * too, so a page that never draws holds its input once.
+ */
+export function firstFrame(send: ProtocolSend): {
+  /** A new document replaced the page's last one. */
+  renewed: () => void;
+  wait: () => Promise<void>;
+} {
+  let document = 0;
+  let drawn = -1;
+  return {
+    renewed: () => {
+      document += 1;
+    },
+    wait: async () => {
+      const waited = document;
+      if (drawn === waited) return;
+      await pageDrawn(send, FIRST_FRAME_WAIT_MS);
+      if (waited === document) drawn = waited;
+    },
+  };
 }
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -796,8 +896,37 @@ async function streamPicture(
 }
 
 /**
+ * A screenshot must finish well before the browser command's overall
+ * deadline. A screenshot command the browser never answers would otherwise
+ * hold the page until that deadline, and an answer that came after it, once
+ * the next screenshot made the browser draw again, would be a stale or half
+ * drawn frame (outside issues #540 and #1606).
+ */
+export const CAPTURE_MS = 5_000;
+
+/** Run one picture within `CAPTURE_MS`; its signal aborts once the picture ends either way. */
+export async function withinCapture<T>(action: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      action(abort.signal),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("the browser window did not answer the screenshot")),
+          CAPTURE_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    abort.abort();
+  }
+}
+
+/**
  * A picture taken from the page's picture stream rather than the browser's
- * screenshot, which Chrome on Linux never answers for a minimized window
+ * screenshot, which Chrome on Windows leaves unanswered every other time
  * (docs/task-browser.md, "Installed browser engines"). The visible page is
  * one frame; an element is cut from one; a whole page is scrolled to its
  * top, laid out at its picture's size for one frame, then put back at its
@@ -826,8 +955,6 @@ export async function streamCapture(
       await pageDrawn(send);
       return answer(await streamPicture(send, state, signal));
     }
-    // A whole page waits for no drawing: it is scrolled before it takes the
-    // picture's size, and only a frame at that size is taken.
     return answer(await wholePage(send, state, signal));
   } finally {
     if (state.watcher) screencast(send, state);
@@ -856,6 +983,11 @@ async function wholePage(
     }
     state.size = whole;
     await layOut(send, state);
+    // Chrome can send a frame at the new size before it draws the page into
+    // it: the old screen's drawing at the top and white below. The page is
+    // scrolled before it takes the picture's size, so once it has drawn at
+    // that size the stream's first frame there is the whole page.
+    await pageDrawn(send);
     return await streamPicture(send, state, signal);
   } finally {
     // A resize the core asked for meanwhile is the page's size now.
@@ -921,6 +1053,8 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       if (frame === null) return null;
       if (scroll) {
         await sendTo("DOM.scrollIntoViewIfNeeded", { backendNodeId: at.node }, at.sessionId);
+      } else {
+        await frames.layOut(at.node, at.sessionId);
       }
       const { quads } = await sendTo<{ quads?: number[][] }>(
         "DOM.getContentQuads",
@@ -947,23 +1081,118 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     }
   };
 
+  /** The captain's mouse buttons held now. */
+  const buttonsHeld = new Set<string>();
+
+  const movePointer = ({ x, y }: { x: number; y: number }) =>
+    send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+
+  /**
+   * Answers once what is at a point has the pointer, which was just moved
+   * there. The browser sends the pointer to a frame from another site by the
+   * layout it last put together, so for a moment after such a frame appears
+   * the pointer goes to the document around it, and a press there is lost
+   * though the browser answers it. The frame under the point says whether the
+   * pointer is over it, and the move goes again until it is, for at most
+   * `AIM_WAIT_MS`. Answers that frame's session, or none when the page's own
+   * document is there.
+   */
+  const reached = async (point: { x: number; y: number }): Promise<string | undefined> => {
+    if (frames.sessions().length === 0) return undefined;
+    const end = Date.now() + AIM_WAIT_MS;
+    // A frame that went away meanwhile has nothing to aim at.
+    const under = await frames.under(point).catch(() => undefined);
+    if (!under) return undefined;
+    const over = () =>
+      sendTo<{ result?: { value?: unknown } }>(
+        "Runtime.evaluate",
+        {
+          expression: "document.querySelector(':hover') !== null", // i18n-exempt: a script the page runs
+          returnByValue: true,
+        },
+        under,
+      ).then(
+        (answer) => answer.result?.value === true,
+        () => true,
+      );
+    while (!(await over()) && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (Date.now() < end) await movePointer(point);
+    }
+    return under;
+  };
+
+  /** Moves the pointer to a point, and answers as `reached` does. */
+  const aim = async (point: { x: number; y: number }): Promise<string | undefined> => {
+    await movePointer(point);
+    return reached(point);
+  };
+
+  /**
+   * Waits until the captain's press would land, before it is sent. A page
+   * stopped on a dialog answers nothing, so the wait has its own end. A press
+   * while another button is held, or the later ones of a double click, go
+   * where the pointer already is: a move sent then would say no button is held.
+   */
+  const aimPress = async (input: HostBrowserInput): Promise<void> => {
+    if (input.kind !== "pointer" || input.type === "move") return;
+    if (input.type === "up") {
+      buttonsHeld.delete(input.button);
+      return;
+    }
+    const alone = buttonsHeld.size === 0;
+    buttonsHeld.add(input.button);
+    if (!alone || input.clickCount !== 1) return;
+    await Promise.race([
+      reached(input).catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, AIM_WAIT_MS)),
+    ]);
+  };
+
+  /**
+   * Sends the page an input it acts on. A page may close itself on it, as a
+   * sign-in's or a payment's window does on its last button, and the browser
+   * then fails the input rather than answering it, though it landed. An
+   * input sent to a page already gone never landed, so it fails.
+   */
+  const land = async (sent: () => Promise<unknown>): Promise<void> => {
+    const there = page.alive();
+    try {
+      await sent();
+    } catch (error) {
+      if (!there || page.alive()) throw error;
+    }
+  };
+
+  /** Sends one action's inputs in order; the rest of them have nowhere to go once one closed the page. */
+  const act = async (method: string, inputs: Record<string, unknown>[]): Promise<void> => {
+    for (const [index, input] of inputs.entries()) {
+      if (index > 0 && !page.alive()) return;
+      await land(() => send(method, input));
+    }
+  };
+
   return {
     nodes: async () => {
       if (!page.alive()) return [];
       // The page's own document and each frame's, beneath its frame's node;
       // only the page's own elements are placed on its window, and a
       // frame's read as where their frame is.
-      return frames.nodes(async (nodes, sessionId) => {
+      return frames.nodes(async (nodes, sessionId, placed) => {
         try {
           const snapshot = await sendTo<PageSnapshot>(
             "DOMSnapshot.captureSnapshot",
-            { computedStyles: [], includeDOMRects: false },
+            { computedStyles: [...SNAPSHOT_STYLES], includeDOMRects: false },
             sessionId,
           );
-          const marked = applyMarks(nodes, marksFromSnapshot(snapshot));
+          const drawn = applyDrawn(applyTyped(nodes, snapshot), {
+            drawnTyped: unreadTyped(snapshot, placed ? nodes : []),
+            drawnText: drawnText(snapshot, placed ? nodes : []),
+          });
+          const marked = applyMarks(applyTextLayout(drawn, snapshot), marksFromSnapshot(snapshot));
           return sessionId ? marked : applyScreen(marked, screenFromSnapshot(snapshot, state.size));
         } catch {
-          return nodes;
+          return applyDrawn(applyTyped(nodes, undefined), { drawnTyped: ["unknown"] });
         }
       });
     },
@@ -973,13 +1202,15 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       await sendTo("DOM.setFileInputFiles", { backendNodeId: node, files: [...paths] }, sessionId);
     },
     click: async ({ x, y }) => {
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-      for (const type of ["mousePressed", "mouseReleased"]) {
-        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
-      }
+      await aim({ x, y });
+      const at = { x, y, button: "left", clickCount: 1 };
+      await act("Input.dispatchMouseEvent", [
+        { type: "mousePressed", ...at },
+        { type: "mouseReleased", ...at },
+      ]);
     },
     hover: async ({ x, y }) => {
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await aim({ x, y });
     },
     drag: async (source, destination) => {
       // Scroll first, then measure both without moving the viewport again.
@@ -996,31 +1227,33 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       if (!from || !to) return false;
       a = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
       const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...a });
-      await send("Input.dispatchMouseEvent", {
-        type: "mousePressed",
-        ...a,
-        button: "left",
-        buttons: 1,
-        clickCount: 1,
-      });
+      const under = await aim(a);
+      const held = { button: "left", buttons: 1 };
+      const moves = Array.from({ length: 12 }, (_, step) => ({
+        type: "mouseMoved",
+        x: a.x + ((b.x - a.x) * (step + 1)) / 12,
+        y: a.y + ((b.y - a.y) * (step + 1)) / 12,
+        ...held,
+      }));
+      await act("Input.dispatchMouseEvent", [
+        { type: "mousePressed", ...a, ...held, clickCount: 1 },
+      ]);
+      if (!page.alive()) return true;
       try {
-        for (let step = 1; step <= 12; step++) {
-          await send("Input.dispatchMouseEvent", {
-            type: "mouseMoved",
-            x: a.x + ((b.x - a.x) * step) / 12,
-            y: a.y + ((b.y - a.y) * step) / 12,
-            button: "left",
-            buttons: 1,
-          });
+        for (const move of moves) {
+          await act("Input.dispatchMouseEvent", [move]);
+          if (!page.alive()) return true;
+          await new Promise((resolve) => setTimeout(resolve, DRAG_STEP_MS));
         }
+        // Many drag libraries place what is dragged on the next frame, and
+        // forget at the release a place no frame has drawn.
+        await pageDrawn((method, params) => sendTo(method, params, under));
       } finally {
-        await send("Input.dispatchMouseEvent", {
-          type: "mouseReleased",
-          ...b,
-          button: "left",
-          clickCount: 1,
-        });
+        if (page.alive()) {
+          await act("Input.dispatchMouseEvent", [
+            { type: "mouseReleased", ...b, button: "left", clickCount: 1 },
+          ]);
+        }
       }
       return true;
     },
@@ -1039,17 +1272,19 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       }
     },
     insertText: async (text) => {
-      await send("Input.insertText", { text });
+      await act("Input.insertText", [{ text }]);
     },
     press: async (key) => {
       const def = KEYS[key];
       const base = { key: def.key, code: def.code, windowsVirtualKeyCode: def.keyCode };
-      await send("Input.dispatchKeyEvent", {
-        ...base,
-        type: def.text ? "keyDown" : "rawKeyDown",
-        ...(def.text ? { text: def.text } : {}),
-      });
-      await send("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
+      await act("Input.dispatchKeyEvent", [
+        {
+          ...base,
+          type: def.text ? "keyDown" : "rawKeyDown",
+          ...(def.text ? { text: def.text } : {}),
+        },
+        { ...base, type: "keyUp" },
+      ]);
     },
     scroll: async (direction) => {
       if (direction === "top" || direction === "bottom") {
@@ -1162,6 +1397,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         // the captain holds the browser, once its documents hear so.
         if (pressed) await state.holding.queue;
         if (pressed) await page.grants.allowWrites(originOf(page.url())).catch(() => undefined);
+        await aimPress(input);
         if (watched) since = { wrote: copying.wrote, began: copying.began, copied: copying.copied };
         if (input.kind === "pointer" && input.button === "right" && input.type === "down") {
           copying.menu = false;
@@ -1180,7 +1416,15 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           }
         }
         if (carry && watched && !putBack) copying.beforeWrite.add(beforeWrite);
-        ran = dispatchInput(input);
+        const own = page.ownClipboard;
+        // The next input waits until the browser's own clipboard is empty
+        // again, or a copy right after a paste would be emptied with it.
+        if (own && pastes(input) && typedPaste(input) === undefined) {
+          await own.lend(() => {
+            ran = land(() => dispatchInput(input));
+            return ran;
+          });
+        } else ran = land(() => dispatchInput(input));
       });
       state.inputs = turn.catch(() => undefined);
       try {
@@ -1192,9 +1436,8 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         // sent beside the input before the input itself. A round trip on that
         // channel begun once the input's answer is in comes back behind it.
         // A frame from another site tells on its own session's channel, in
-        // no order with the page's, and only a hit test of the host's own,
-        // which a turned or covered frame would defeat, could name the frame
-        // under the pointer. So a right click's release, the one answer that
+        // no order with the page's, and the browser never says which frame it
+        // gave the click. So a right click's release, the one answer that
         // reads the menu, waits for a round trip with every such frame too.
         const rightUp = input.kind === "pointer" && input.button === "right" && input.type === "up";
         if (watched) {
@@ -1249,6 +1492,21 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     },
   };
 
+  function pastes(input: HostBrowserInput): input is HostBrowserInput & { kind: "key" } {
+    return input.kind === "key" && input.type === "down" && input.command === "paste";
+  }
+
+  /**
+   * The words a paste types: a paste from a computer whose clipboard holds
+   * other words types those words; the page's own paste keeps what only it
+   * can read, such as a picture or formatting (docs/task-browser.md, "Paste").
+   */
+  function typedPaste(input: HostBrowserInput): string | undefined {
+    return pastes(input) && input.clipboard && input.clipboard !== page.clipboard.readText()
+      ? input.clipboard
+      : undefined;
+  }
+
   /**
    * Issues the input's commands at once and answers when the engine has run
    * them: the engine runs one session's input commands in the order they were sent.
@@ -1283,16 +1541,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           modifiers: input.modifiers,
         });
       case "key": {
-        // A paste from a computer whose clipboard holds other words types
-        // those words; the page's own paste keeps what only it can read,
-        // such as a picture or formatting (docs/task-browser.md, "Paste").
-        const typed =
-          input.type === "down" &&
-          input.command === "paste" &&
-          input.clipboard &&
-          input.clipboard !== page.clipboard.readText()
-            ? input.clipboard
-            : undefined;
+        const typed = typedPaste(input);
         const key = send("Input.dispatchKeyEvent", {
           type: input.type === "up" ? "keyUp" : input.text ? "keyDown" : "rawKeyDown",
           key: input.key,

@@ -1,33 +1,4 @@
 ---
-source:
-  start:
-    "ffd055e0083c7e6c"
-  "#add-a-project":
-    "c5bba8ab6df7d818"
-  "#your-github-gitlab-or-bitbucket-sign-in":
-    "bb876d3cdfb6c2ce"
-  "#several-accounts-on-one-host":
-    "84ac770fc26786cb"
-  "#several-repositories-in-one-project":
-    "32a59e372a5d527f"
-  "#move-a-repository-to-another-project":
-    "c8f36ce7b626de8d"
-  "#tags":
-    "6943174dfe3fb49d"
-  "#working-copies":
-    "d41ec02a271c0d74"
-  "#focus-on-one-project":
-    "063e21dd28f4633a"
-  "#how-changes-reach-your-project":
-    "6049a8fd02f8feb8"
-  "#settings-from-a-projects-files":
-    "082a97436fcc7e45"
-  "#the-accounts-a-project-uses":
-    "6b0171e915a198d4"
-  "#remove-a-project":
-    "075fb61057ceb150"
-  "#next":
-    "064e29330dd32907"
 title: Projets
 description: Comment ajouter un projet à Infinitary, y réunir plusieurs dépôts, lui donner des étiquettes, concentrer la fenêtre sur un seul projet, choisir comment ses changements sont fusionnés et le retirer.
 ---
@@ -46,13 +17,16 @@ Vous pouvez ajouter un projet de deux façons.
   Lorsque votre demande nomme un travail à faire, la carte de configuration met ce travail en tête, replie les réglages suggérés sur une ligne et démarre lorsque vous appuyez sur **Démarrer**.
   Lorsqu’il n’y a pas encore de travail à lancer, la carte nomme le projet et ses réglages, et rien n’est ajouté tant que vous n’appuyez pas sur **Ajouter un projet**.
 - **Ajoutez-le vous-même.**
-  Ouvrez **Réglages → Projets** et utilisez la ligne **Ajouter un projet** au pied de la liste.
+  Ouvrez **Réglages → Projets** et appuyez sur **Ajouter un projet** au pied de la liste.
 
-La ligne **Ajouter un projet** a quatre boutons :
+**Ajouter un projet** ouvre une ligne de quatre boutons :
 
 1. **Dossier sur cet ordinateur** ajoute un dossier que vous avez déjà sur l’ordinateur où vit votre second.
    Sur un ordinateur qui contrôle votre second, l’option nomme l’ordinateur de votre second, comme **Dossier sur Mac mini**, et prend le chemin du dossier là-bas.
    Si le dossier n’utilise pas encore git, Infinitary y initialise git avec un premier commit vide.
+   Pour chaque autre ordinateur qui exécute le travail de votre second, la ligne a aussi un bouton comme **Dossier sur Studio Mac** : tapez le chemin du dossier là-bas, et Infinitary copie le dossier dans votre dossier de projets avec chaque branche, chaque tag et chaque modification pas encore commitée.
+   Les fichiers que git ignore, comme `.env`, restent sur place, et le dossier sur cet ordinateur reste tel quel et ne reçoit rien du travail de votre équipage ; dans une fenêtre sur cet ordinateur, **Dossier sur cet ordinateur** fait la même copie depuis son sélecteur de dossiers.
+   Pour un dossier qui n’utilise pas git, ses fichiers forment le premier commit de la copie, et seuls les fichiers que nomme son `.gitignore` restent sur place.
 2. **Dépôt GitHub**, **Dépôt GitLab** ou **Dépôt Bitbucket** clone un projet depuis l’endroit où il est hébergé.
    Choisissez-le dans **Vos dépôts GitHub**, utilisez **Trouver un dépôt** pour chercher, ou collez son lien.
    Avec beaucoup de dépôts, certains peuvent ne pas avoir été vérifiés, et la liste le signale ; collez un lien pour en ajouter un qui manque.
@@ -112,7 +86,7 @@ Votre connexion et les commits précédents ne changent pas.
 ## Plusieurs dépôts dans un même projet {#several-repositories-in-one-project}
 
 Un projet commence avec un seul dépôt et peut en contenir d’autres.
-Sa page les liste sous **Dépôts**, avec un onglet pour chacun.
+Sa page a un onglet pour chacun, puis **Projet entier** pour ce qu’ils partagent.
 
 Vous pouvez ajouter un dépôt à un projet de deux façons.
 
@@ -141,6 +115,18 @@ Le dépôt garde son nom, son dossier et ses réglages.
 Ses tâches le suivent, et chaque tâche garde sa clé.
 Un projet qui se retrouve sans dépôt quitte la liste : les tâches qui lui restent, ses étiquettes et ses automatisations rejoignent l’autre projet, et sa clé ne sert plus jamais.
 Pour réunir deux projets, déplacez les dépôts de l’un dans l’autre.
+
+## Déplacer le dossier d’un projet {#move-a-projects-folder}
+
+Un projet peut suivre son dossier vers un nouvel emplacement sur l’ordinateur où vit votre second.
+
+1. Déplacez ou renommez d’abord le dossier vous-même.
+   Le changer dans les réglages ne déplace jamais de fichiers.
+2. Ouvrez le projet dans **Réglages → Projets** et saisissez le nouvel emplacement dans **Dossier**.
+3. Appuyez sur **Enregistrer les détails**.
+
+Ses tâches ouvertes le suivent, avec leurs commits et leurs modifications pas encore validées, et un équipier en plein travail continue.
+Indiquez le dossier déplacé, pas une autre copie du projet : si le dossier ne contient pas le travail d’une tâche commencée, Infinitary nomme cette tâche et ne change rien.
 
 ## Étiquettes {#tags}
 
@@ -239,6 +225,8 @@ Quand un lot dont les vérifications ont réussi n’est toujours pas fusionné 
 Pendant qu’une réparation travaille ou qu’un correctif attend votre approbation, le panneau **Lots** affiche seulement l’état (avec **Examiner le correctif** ou **Ouvrir sa carte** quand une carte vous attend), et les actions manuelles restent dans **Réglages → Projets** sous **Intervenir vous-même**.
 Le panneau dit ce qui se passe, comme **en réparation depuis 14 min** ou **vous attend depuis 14 min**, qui a la prochaine étape et la dernière ligne du compte rendu de la réparation, et n’affiche sa barre de vérifications que pendant que des vérifications tournent.
 Sous les modifications en attente, une ligne compte combien sont prêtes pour le prochain lot, en reconstruction, en attente d’une réparation, en attente d’une autre modification sur laquelle elles sont construites (nommée par sa clé) ou pas encore vérifiées, et nomme le correctif d’un lot retenu qui y attend, de sorte que les nombres font le total des modifications en attente.
+Cette ligne dit aussi combien sont en conflit avec la branche où va votre travail, ou modifiées depuis que vous les avez approuvées.
+Les nombres restent après un redémarrage et après la fusion d’un lot : la ligne se termine alors par l’ancienneté de la vérification, comme **vérifié il y a 8 min**, jusqu’à ce qu’une nouvelle la remplace.
 Pendant que les vérifications d’un lot retenu tournent à nouveau avec son correctif, cette ligne compte les modifications en attente sur la version de cette exécution, marquée **sur exécution anticipée**, et ne demande à aucune modification de se reconstruire avant que cette exécution devienne la version du lot ; sans une telle exécution, elle dit combien attendent la réparation du lot.
 Sa carte de détails, depuis le bouton d’en-tête du panneau ou la ligne d’un lot, qui l’ouvre sur ce lot, liste chaque vérification échouée, le correctif et les modifications du lot, et comment chaque modification en attente s’accorde avec le prochain lot, y compris lorsqu’elle est vérifiée sur l’instantané d’un lot retenu sans mêler le travail en attente à sa réparation.
 
@@ -256,6 +244,11 @@ Si aucune directive ne tranche, le réglage du projet s’applique.
 Votre second peut aussi régler une tâche pour qu’elle fusionne d’elle-même dès son démarrage, quand une de vos directives cite ce type de travail, comme le correctif d’un lot bloqué ; sa carte de fusion attend quand même votre clic quand cette directive dit de demander pour ce changement, que ses notes de risque ne respectent pas cette directive, ou que le modèle de décision n’a pas de lecture claire de cette directive ; une fois la carte affichée, un changement ultérieur de cette directive n’arrête pas la fusion.
 Si vous ajoutez ou modifiez une directive pendant qu’une fusion approuvée par l’une d’elles attend encore, le modèle relit cette même version : la fusion continue si une directive l’autorise toujours, sinon elle vous attend, et la tâche indique quelle directive a changé.
 Désactivez-le, et le travail qui réussit les vérifications peut fusionner sans vous demander.
+
+**Afficher une note quand un travail fusionne seul** est activé pour chaque projet.
+Activé, un travail qui fusionne sans votre clic vous laisse une note sur ce qui a changé.
+Désactivé, il n’en laisse aucune : la fusion apparaît dans **Activité**, et l’historique de sa tâche garde la note.
+Ce qui échoue ou a besoin de vous arrive toujours en carte, tout comme une note que l’équipier vous demande de lire.
 
 **Les fusions demandent une revue** s’active d’elle-même quand les règles du projet, ou sa première demande de tirage, montrent qu’une fusion attend la revue d’une personne, et vous pouvez aussi l’activer ou la désactiver vous-même.
 Tant qu’elle est activée, chaque demande de tirage s’ouvre en brouillon, et **Envoyer en revue** sur sa carte la marque comme prête pour la revue.

@@ -30,6 +30,7 @@ import type { RunningComputerVersion } from "./computerFacts";
 import type { CrewSupervisor } from "./crewSupervisor";
 import type { Flagship } from "./flagship";
 import type { LocalOrchestratorSeat } from "./localOrchestrator";
+import type { ReportHold } from "./routineWakes";
 
 export type FirstmateAgentOptions = {
   paths: AppPaths;
@@ -38,6 +39,11 @@ export type FirstmateAgentOptions = {
    * (docs/freeze-recorder.md, "Work outside the pass"); absent, it only runs.
    */
   step?: StepRunner;
+  /**
+   * Run the answer check on an event-loop turn of its own (`runOnOwnTurn`) once
+   * its wait ends; absent, it runs from the wait's own timer.
+   */
+  ownTurn?: (run: () => void) => () => void;
   /** Live running app versions; null means not known, never the available update. */
   computerVersions?: () => RunningComputerVersion[];
   /**
@@ -131,8 +137,6 @@ export type FirstmateAgentOptions = {
    * available; omitted reads as placed (tests).
    */
   routingRung?: () => RoutingRung;
-  /** Whether Automatic follows a direction's hours now (`readsHours`); omitted reads as it does (tests). */
-  automaticReadsHours?: () => boolean;
   /**
    * Whether a model reads pictures, from its loaded description; undefined
    * when no description is loaded, which counts as reading them, the rule
@@ -158,6 +162,8 @@ export type FirstmateAgentOptions = {
    * says how much is saved, never a saved word; absent, its tools and context are exactly as before.
    */
   knowledge?: KnowledgeService;
+  /** The agents' read-only query over the record's views, served as `infinitary-task-axi sql` where the seat serves commands. */
+  agentSql?: import("../sql/agentSql").AgentSql;
   /** The cron-prompt scheduler (R3); absent = no scheduling tools. */
   scheduler?: import("./scheduler").Scheduler;
   /** Injectable project lookup (G-2); defaults to the real disk locator. */
@@ -187,8 +193,9 @@ export type FirstmateAgentOptions = {
    */
   integrations?: IntegrationsService;
   /**
-   * Asking the captain to keep a secret (docs/secrets.md, "Asking to keep a
-   * secret"): the `ask_secret` tool. Absent in tests that do not exercise it.
+   * Asking the captain to keep a secret, or to give one to a connection
+   * (docs/secrets.md): the `ask_secret` and `give_secret` tools. Absent in
+   * tests that do not exercise them.
    */
   secretAsks?: SecretAskReach;
   broadcastEvent: (event: FmEvent) => void;
@@ -222,6 +229,13 @@ export type FirstmateAgentOptions = {
    */
   selfSourceStamp?: () => string;
   /**
+   * Settles on a main-thread turn of its own (`afterDueTimers`): a turn's
+   * crew rows are then read on such turns before the one that serves its
+   * context (`./contextReadAhead`). Without it the context reads everything
+   * in the turn that serves it, and no wait joins turn order.
+   */
+  mainThreadTurn?: () => Promise<void>;
+  /**
    * A typed cut-off the seat's turn observed, recorded on its bound account
    * (`AccountVault.noteCutOff`), the same fact crew turns record.
    */
@@ -235,7 +249,13 @@ export type FirstmateAgentOptions = {
     wokenBy?: string;
     /** A request no accounting reader had a record for, kept for Observe alone (`FmEvent` `observed`). */
     observed?: true;
+    /** The seat's session that made the request, for the usage report (`ModelSession.sessionId`). */
+    sessionId?: string;
+    /** When the request began: a prompt cache's lifetime counts from there. */
+    requestStartedAt?: number;
   }) => void;
+  /** When the conversation's last request began, for a late turn's cut; absent, no turn is late. */
+  lastRequestAt?: () => number | undefined;
   /**
    * The supervision outcome store's query side (design B): powers the
    * supervision_log tool and the context block's recent-outcomes lines;
@@ -282,6 +302,8 @@ export type FirstmateAgentOptions = {
    * id. Absent = app_change answers with the line alone.
    */
   proposeProject?: (value: unknown) => Promise<{ text: string; cardId?: string }>;
+  /** A setting's own card, whose press changes it (`SettingPressCards.propose`). */
+  proposeSetting?: (action: ActionName, value: unknown) => { text: string; cardId: string };
   changeProject?: (
     action: ActionName,
     value: unknown,
@@ -306,6 +328,11 @@ export type FirstmateAgentOptions = {
    * without a real-time wait.
    */
   coalesceMs?: number;
+  /**
+   * How long routine reports wait while the first mate is busy
+   * (`routineWakes.ts`); defaults to `REPORT_HOLD`. Null holds none.
+   */
+  reportHold?: ReportHold | null;
 };
 
 export type FirstmateTurnOutcome =

@@ -87,7 +87,18 @@ A push that leaves a waiting change's settings as they were moves the commit App
 A file that names anything the app grants is refused by name, as is any key its schema does not take.
 The granted names include turning a rule on (`enabled`, `state`), the captain's authority, autonomy, asking before merging, a cost limit, standing answers, directions, secrets, permissions, the computer it runs on, folders and addresses, and the project (`PROJECT_FILE_GRANTS`).
 A rule belongs to the project of the repository whose file declares it, so a file names no project.
-Tags, delivery, Ask before merging, Decision cards, the cost limit, the folder, the computer, the address, the name and the key stay in the app; `settings.json` takes no `tags` key, and one makes the file faulty by name.
+Tags,
+delivery,
+Ask before merging,
+Show a note when work merges on its own,
+Decision cards,
+the cost limit,
+the folder,
+the computer,
+the address,
+the name and the key stay in the app;
+`settings.json` takes no `tags` key,
+and one makes the file faulty by name.
 
 ## Reading the files
 
@@ -139,11 +150,15 @@ No read turns a rule on, pauses it or stamps the captain's authority; only a mer
 Apply in Settings → Automation, or on the phone's rule page, sends `inf:automation:apply` with the rule and the commit of the change it showed (`automation-apply` in the catalog, the captain's alone).
 Apply in Settings → Projects, on the repository's page, sends `inf:repos:apply-file-settings` with the repository and the commit of the settings change it showed (`project-file-apply`, the captain's alone).
 The app reads the repository again and refuses when the waiting change is no longer at that commit, so Apply never takes text the captain did not see.
+A repository's reads and its Applies of runbooks and panels take turns (`ProjectFileRules.applyInTurn`):
+a read that comes due while an Apply replaces a kept copy starts after it,
+so no read shows the change just applied as waiting again.
 
 ## Faults
 
 A file that cannot be read, is not text, is not valid JSON, names a grant, holds a key its schema does not take, or holds an invalid value is a fault named by its path.
 A rule file with no partner, an empty prompt, a key that is not lowercase words, a schedule under the floor, a time zone that does not exist, or a changed `once` time that has passed is a fault too.
+A key of lowercase words longer than 64 characters is the same fault, whose words name the limit and say a shorter name passes (`badRuleKeyOf`).
 Any other file in the folder is named as one the app does not read.
 
 A fault holds back only what it declares: a rule file holds back its own rule, `settings.json` holds back the settings, and the rest stays applied.
@@ -242,7 +257,10 @@ The merge card's host strip says what merging does to the repository's rules, on
 A change to `settings.json` says what it does to each setting, such as "Merging sets this repository's rigor to Careful.", "Merging sets this repository's working branch to staging." or "Merging returns this repository's scope to the one saved in the app.", and names only the file when either version is faulty.
 A change to a runbook's folder says what it does to that runbook: "Merging adds the Release runbook to Harbour; it arrives off.", "Merging changes the Release runbook's first-mate guide." or "Merging removes the Release runbook."
 A change to a panel's folder says the same of that panel: "Merging adds the Deploys panel to Harbour; it arrives off.", "Merging changes the Deploys panel; a version that asks to read or do more waits for your Allow." or "Merging removes the Deploys panel."
-The paths and settings are read with the change's lines (`WorkspaceService.changeLines`, `projectFolderChanges`).
+The paths and settings are read with the change's lines (`WorkspaceService.changeLines`,
+`projectFolderChanges`),
+so a change built on another task's approved version names only what its own commits do to the rules;
+that task's own merge card names the rest.
 
 ## What the first mate hears
 

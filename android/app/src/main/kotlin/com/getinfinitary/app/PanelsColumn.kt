@@ -49,16 +49,15 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.getinfinitary.kit.PhoneCardFileOpening
@@ -69,19 +68,36 @@ import com.getinfinitary.kit.PhonePanelStatus
 import com.getinfinitary.kit.PhonePanelWords
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.launch
 
-/** The Panels tab: every panel under its title, its status mark and an added one's owner word, one under another. */
+/**
+ * The Panels tab: every panel under its title, its status mark and an added one's owner word, one under another.
+ * [readingRoom] is the room the top bar has left the column while it is read.
+ */
 @Composable
-fun PanelsColumn(model: PanelsModel, modifier: Modifier) {
+fun PanelsColumn(model: PanelsModel, modifier: Modifier, readingRoom: Dp = 0.dp) {
     val scroll = rememberScrollState()
     PhoneMotion.Scroll(scroll)
+    // The captain's full-screen reading: the column's scroll steps the top bar aside (`HomeChrome.panelsScrolled`),
+    // and the column scrolls by the bar's move, so what is read keeps its place.
+    val chrome = LocalHomeChrome.current
+    val density = LocalDensity.current.density
+    LaunchedEffect(scroll, chrome) {
+        if (chrome == null) return@LaunchedEffect
+        launch {
+            snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
+                chrome.panelsScrolled(value / density.toDouble(), max / density.toDouble())
+            }
+        }
+        chrome.holdWords(scroll, density)
+    }
     // The column's scroller moves a panel's whole view with the finger, which its page cannot tell: a press it holds
     // does nothing once the column moves.
     LaunchedEffect(scroll) {
         snapshotFlow { scroll.isScrollInProgress }.collect { moving -> if (moving) for (page in model.pages.values) page.pressMoved() }
     }
     BoxWithConstraints(modifier.fillMaxWidth().testTag("panels-list"), contentAlignment = Alignment.TopCenter) {
-        val fillHeight = maxOf(240, (maxHeight.value * 0.7f).toInt())
+        val fillHeight = panelFillHeight(maxHeight, readingRoom)
         Column(
             Modifier.widthIn(max = 576.dp).fillMaxWidth().verticalScroll(scroll)
                 .padding(start = PhoneTheme.space4, end = PhoneTheme.space4, top = PhoneTheme.space2, bottom = PhoneTheme.space5),
@@ -94,6 +110,12 @@ fun PanelsColumn(model: PanelsModel, modifier: Modifier) {
     }
 }
 
+/**
+ * The height in dp of a panel that fills its rail, in a column [room] tall. It takes none of the [readingRoom] the top bar
+ * left while the column is read: growing by it would move every panel below.
+ */
+internal fun panelFillHeight(room: Dp, readingRoom: Dp): Int = maxOf(240, ((room - readingRoom).value * 0.7f).toInt())
+
 /** One panel, as a rail draws it on the computer: its title, its status mark, an added one's maker and a fold, then its body. */
 @Composable
 private fun PanelSection(model: PanelsModel, panel: PhonePanel, page: PanelPage, fillHeight: Int) {
@@ -105,7 +127,7 @@ private fun PanelSection(model: PanelsModel, panel: PhonePanel, page: PanelPage,
         // shows only while its body does (`headerButtons`).
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                panel.title.uppercase(), style = PhoneFonts.micro, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                panel.shownTitle.uppercase(), style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = fold).padding(vertical = 16.dp)
                     .testTag("panel-header-${panel.id}").semantics { stateDescription = if (folded) "folded" else "open" },
             )
@@ -114,7 +136,7 @@ private fun PanelSection(model: PanelsModel, panel: PhonePanel, page: PanelPage,
                 Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClick = fold).padding(start = PhoneTheme.space2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                panel.owner?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                panel.owner?.let { Text(it, style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             for (button in panel.headerButtons(folded)) {
                 IconButton(
@@ -170,6 +192,7 @@ internal fun PanelView(page: PanelPage, tag: String, modifier: Modifier, measure
     val dark = LocalDark.current
     val colorTheme = LocalColorTheme.current
     val scale = PhoneTextSize.scale(LocalConfiguration.current.fontScale)
+    if (page.waiting) { Spacer(modifier); return }
     PanelPageView(
         page, page.generation, modifier.testTag(tag), measuresAgain,
         make = { context -> page.makeView(context, dark, colorTheme, scale).also { (it.parent as? ViewGroup)?.removeView(it) } },
@@ -240,7 +263,7 @@ private fun PanelStatusMark(model: PanelsModel, panel: PhonePanel) {
         // A menu is a window of its own, so it says again that its tags are its views' names.
         DropdownMenu(open, onDismissRequest = { open = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
             Column(
-                Modifier.width(320.dp).padding(PhoneTheme.space4).semantics { contentDescription = PhoneMessages.`panelMarkDetails`(panel.title) },
+                Modifier.width(320.dp).padding(PhoneTheme.space4).semantics { contentDescription = PhoneMessages.`panelMarkDetails`(panel.shownTitle) },
                 verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4),
             ) {
                 for (section in sections) {
@@ -272,7 +295,7 @@ private fun StatusSection(model: PanelsModel, panel: PhonePanel, section: PhoneP
                 if (row.answer.isNotEmpty()) {
                     Row {
                         Box(Modifier.width(2.dp).height(16.dp).background(palette.lineStrong))
-                        Text(row.answer, style = PhoneFonts.mono, color = palette.secondary, modifier = Modifier.padding(start = PhoneTheme.space2))
+                        Text(row.answer, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.padding(start = PhoneTheme.space2))
                     }
                 }
             }
@@ -364,14 +387,7 @@ fun PanelFileStrip(opening: PhoneCardFileOpening, computer: String) {
             if (file != null) {
                 val size = received?.let { PhoneMessages.`phoneCardFileProgress`(PhoneFileSize.words(it), PhoneFileSize.words(file.bytes)) }
                     ?: PhoneFileSize.words(file.bytes)
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontFamily = PhoneFonts.mono.fontFamily, color = palette.text)) { append(file.name) }
-                        append(" · $size")
-                    },
-                    style = PhoneFonts.caption, color = palette.secondary, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
-                    modifier = Modifier.weight(1f).testTag("panel-file-line"),
-                )
+                FileLine(file.name, size, Modifier.weight(1f).testTag("panel-file-line"))
             } else {
                 Text(
                     if (received != null) PhoneMessages.`phonePanelFileWaiting`(`computer` = computer) else "", style = PhoneFonts.caption, color = palette.secondary,
@@ -386,7 +402,7 @@ fun PanelFileStrip(opening: PhoneCardFileOpening, computer: String) {
                 color = palette.accent, trackColor = palette.line, modifier = Modifier.fillMaxWidth().testTag("panel-file-progress"),
             )
         }
-        failure?.let { Text(it, style = PhoneFonts.caption, color = palette.text, modifier = Modifier.testTag("panel-file-failure")) }
+        failure?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.testTag("panel-file-failure")) }
     }
 }
 
@@ -417,8 +433,8 @@ fun PanelCardPage(model: PanelsModel, entryId: String, shown: Boolean) {
             Box(Modifier.fillMaxWidth().height(PhoneTheme.cardEdgeHeight(dark)).background(PhoneTheme.cardEdge(dark)))
             Row(Modifier.fillMaxWidth().padding(start = PhoneTheme.space4, end = PhoneTheme.space2, top = PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(entry.title, style = PhoneFonts.headline, color = palette.text, maxLines = 2, modifier = Modifier.testTag("panel-card-title"))
-                    model.panelOf(entryId)?.owner?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, maxLines = 1) }
+                    Text(entry.title, style = PhoneFonts.headline.ownDirectionFromLeading(), color = palette.text, maxLines = 2, modifier = Modifier.testTag("panel-card-title"))
+                    model.panelOf(entryId)?.owner?.let { Text(it, style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.muted, maxLines = 1) }
                 }
                 CardAsideKeys.Register(active = true, inPanel = true) { model.hide(entryId) }
                 IconButton(

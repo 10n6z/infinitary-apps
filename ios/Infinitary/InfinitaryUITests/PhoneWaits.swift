@@ -132,6 +132,11 @@ struct PhoneSteadyTarget {
     waitForTarget(element, timeout: timeout) { _ in true }
 }
 
+/// Points a second for a drag whose travel a check measures. Holding still before the lift does not always stop a glide:
+/// in phone run 51725918896 the app stalled for 0.27 s mid-drag, and a 125 point drag at 300 points a second glided
+/// 148 points on after a 0.6 s hold. A glide runs about half its speed in points, so at this one it stays within 15.
+let phoneNoGlideSpeed: CGFloat = 30
+
 /// INF-1477 / INF-1541 piece 1: XCTest no longer waits out a view's entrance either, and a control that has just appeared
 /// can read no tap point yet: on a busy iPad the sidebar's first group read none right after it appeared. So a check that
 /// a control can be pressed waits on the load clock until XCTest finds its tap point (`isHittable`).
@@ -319,6 +324,7 @@ func phoneTargetCrop(frame: CGRect, screen: CGRect, scale: CGFloat, orientation:
 /// below proves the tap reached it.
 @MainActor func focusForPhoneTyping(_ input: XCUIElement, in app: XCUIApplication, overWebContent: Bool = false) {
     XCTAssertTrue(input.waitForPresence(timeout: 10), app.debugDescription)
+    if !overWebContent && !input.isHittable { chromeBackOnPhone(in: app) }
     let window = app.windows.firstMatch
     let reachable = { overWebContent ? window.frame.contains(input.frame) : input.isHittable }
     XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in input.isEnabled && reachable() },
@@ -328,8 +334,12 @@ func phoneTargetCrop(frame: CGRect, screen: CGRect, scale: CGFloat, orientation:
     // known interruption before observing focus; send no tap beyond tapOnPhone's proven second one, and no priming text.
     // INF-1525: the guide rises with the keyboard, after the tap returns, so look for it only once
     // the keyboard or the guide is up; reading it at once missed it and typing found no focus.
+    // INF-17139: the guide takes the keys' place only as the keyboard finishes rising. In phone run 51471799742 the keys
+    // read first and the guide came up to 0.45 s later, so one look then missed it, and the panel card's keyboard check
+    // found no keys to measure from. Without the guide, the keys must hold still before the last look for it.
     let guide = app.staticTexts["Speed up your typing by sliding your finger across the letters to compose a word."]
-    XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in app.keyboards.firstMatch.exists || guide.exists },
+    var keys = PhoneSteadyTarget()
+    XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in guide.exists || keys.read(readPhoneTarget(app.keyboards.firstMatch)) != nil },
         object: input, timeout: 10), .completed, app.debugDescription)
     if guide.exists {
         tapOnPhone(app.buttons["Continue"])

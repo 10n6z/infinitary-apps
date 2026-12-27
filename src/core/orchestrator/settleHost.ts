@@ -21,6 +21,7 @@ import type { WorkspaceService } from "../workspace/workspaceService";
 import type { AskEnding } from "./askEnding";
 import type { CardService } from "./cardService";
 import type { MergeBoundary, MergeGuard, PrOutcome } from "./changeMerge";
+import type { CardStillAsking } from "./keepsOpen";
 import type { MergedStory } from "./mergedStory";
 import type { MergeActor } from "./settleRefusals";
 import type { GuidanceUnfit, TypedWake } from "./wakes";
@@ -208,6 +209,11 @@ export type SettleServiceHost = {
    * the freeze recorder (`PassSteps.run`); absent, the part only runs.
    */
   step?: <T>(name: string, run: () => T) => T;
+  /**
+   * Settles on an event-loop turn of its own (`src/core/ownTurns.ts`), for a
+   * close's sweep; absent, the sweep runs on the close's own turn.
+   */
+  ownTurn?: () => Promise<void>;
   localRepair?: (
     taskId: string,
     clash: import("../workspace/localLand").LocalConflict,
@@ -240,6 +246,11 @@ export type SettleServiceHost = {
     result: SettleOutcome,
     change?: string,
   ) => void;
+  /**
+   * Done on a saved answer whose task another card keeps open (outside
+   * #1940): its crewmate hears it with the card that still asks.
+   */
+  answerDoneHeld?: (card: Card, stillAsks: CardStillAsking) => void;
   /**
    * A kept merge stopped on something only a new version clears (a conflict,
    * a moved version, a removal from the host's merge queue): the task's own
@@ -300,6 +311,8 @@ export type SettleServiceHost = {
   taskDelivery(taskId: string): RepoDelivery | undefined;
   taskAutonomy(taskId: string): boolean;
   mergeDecision?: import("./mergeDirections").MergeDirections["current"];
+  /** The read ahead every reading of all the kept approvals waits for, while it is out. */
+  approvalsRead?: import("./mergeDirections").MergeDirections["approvalsRead"];
   /** Asks the merge question again for a direction-issued approval whose facts changed. */
   recheckMergeDecision?: import("./mergeDirections").MergeDirections["recheck"];
   resolveTaskRef(ref: string, param: string): TaskRecord;
