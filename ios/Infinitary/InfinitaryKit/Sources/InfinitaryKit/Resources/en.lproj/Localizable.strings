@@ -5398,6 +5398,7 @@
 "recordNoteCrewDependenciesFailed" = "could not install the project's dependencies - %1$@; the crewmate can do it itself";
 "recordNoteCrewDependenciesFetched" = "dependencies installed; the shared pnpm store was missing packages, so they were fetched (%1$@)";
 "recordNoteCrewDependenciesInstalled" = "the project's dependencies are installed (%1$@)";
+"recordNoteCrewDependenciesLeadOut" = "did not install the project's dependencies: node_modules links to a folder outside this working copy, which the install would change";
 "recordNoteCrewEarlierConversationUnopenable" = "its earlier conversation could not be reopened, so it starts a fresh one";
 "recordNoteCrewGuidanceDropped" = "The first mate dropped guidance waiting for its crewmate: %1$@";
 "recordNoteCrewGuidanceNeverDelivered" = "guidance never delivered - %2$@: %1$@";

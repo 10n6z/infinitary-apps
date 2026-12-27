@@ -6028,6 +6028,7 @@
     <string name="recordNoteCrewDependenciesFailed">không thể cài đặt các gói phụ thuộc của dự án - %1$s; thủy thủ có thể tự làm việc này</string>
     <string name="recordNoteCrewDependenciesFetched">đã cài đặt các gói phụ thuộc; kho pnpm dùng chung thiếu một số gói, nên chúng đã được tải về (%1$s)</string>
     <string name="recordNoteCrewDependenciesInstalled">các gói phụ thuộc của dự án đã được cài đặt (%1$s)</string>
+    <string name="recordNoteCrewDependenciesLeadOut">chưa cài đặt các gói phụ thuộc của dự án: node_modules liên kết tới một thư mục nằm ngoài bản sao làm việc này, và việc cài đặt sẽ thay đổi thư mục đó</string>
     <string name="recordNoteCrewEarlierConversationUnopenable">không thể mở lại cuộc trò chuyện trước đó của nó, nên nó bắt đầu một cuộc trò chuyện mới</string>
     <string name="recordNoteCrewGuidanceDropped">Thuyền phó đã bỏ các hướng dẫn đang chờ gửi cho thủy thủ của nó: %1$s</string>
     <string name="recordNoteCrewGuidanceNeverDelivered">hướng dẫn đã không được gửi tới - %2$s: %1$s</string>

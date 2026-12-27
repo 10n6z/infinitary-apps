@@ -161907,6 +161907,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `the project's dependencies are installed (${seconds})`;
   }
+  function recordNoteCrewDependenciesLeadOut() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم تُثبَّت تبعيات المشروع: يشير node_modules إلى مجلد خارج نسخة العمل هذه، وكان التثبيت سيغيّره`;
+      case "cs":
+        return `závislosti projektu se nenainstalovaly: node_modules odkazuje na složku mimo tuto pracovní kopii a instalace by ji změnila`;
+      case "de":
+        return `hat die Abhängigkeiten des Projekts nicht installiert: node_modules verweist auf einen Ordner außerhalb dieser Arbeitskopie, den die Installation ändern würde`;
+      case "es":
+        return `no se instalaron las dependencias del proyecto: node_modules enlaza a una carpeta fuera de esta copia de trabajo, y la instalación la modificaría`;
+      case "fr":
+        return `dépendances du projet non installées : node_modules pointe vers un dossier hors de cette copie de travail, que l’installation modifierait`;
+      case "ja":
+        return `プロジェクトの依存関係はインストールしませんでした。node_modules がこの作業コピーの外にあるフォルダへのリンクになっていて、インストールするとそのフォルダが変更されるためです`;
+      case "ko":
+        return `프로젝트의 의존성을 설치하지 않았어요: node_modules가 이 작업 사본 밖의 폴더로 연결되어 있어, 설치하면 그 폴더가 바뀌어요`;
+      case "pl":
+        return `nie zainstalowano zależności projektu: node_modules prowadzi do folderu poza tą kopią roboczą, a instalacja by go zmieniła`;
+      case "pt-BR":
+        return `as dependências do projeto não foram instaladas: node_modules aponta para uma pasta fora desta cópia de trabalho, e a instalação a alteraria`;
+      case "ru":
+        return `зависимости проекта не установлены: node_modules ведёт в папку за пределами этой рабочей копии, и установка изменила бы её`;
+      case "vi":
+        return `chưa cài đặt các gói phụ thuộc của dự án: node_modules liên kết tới một thư mục nằm ngoài bản sao làm việc này, và việc cài đặt sẽ thay đổi thư mục đó`;
+      case "zh-Hans":
+        return `未安装项目的依赖：node_modules 链接到此工作副本之外的文件夹，安装会更改该文件夹`;
+      case "zh-Hant":
+        return `未安裝專案的相依套件：node_modules 連結到此工作副本之外的資料夾，安裝會變更該資料夾`;
+      case "en-XA":
+        return `[ðîð ñöţ îñšţáļļ ţĥé þŕöĵéçţ'š ðéþéñðéñçîéš: ñöðé_ɱöðûļéš ļîñķš ţö á ƒöļðéŕ öûţšîðé ţĥîš ŵöŕķîñĝ çöþý, ŵĥîçĥ ţĥé îñšţáļļ ŵöûļð çĥáñĝé ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮did not install the project's dependencies: node_modules links to a folder outside this working copy, which the install would change‬`;
+    }
+    return `did not install the project's dependencies: node_modules links to a folder outside this working copy, which the install would change`;
+  }
   function recordNoteCrewEarlierConversationUnopenable() {
     switch (currentLanguage()) {
       case "ar":
@@ -367005,6 +367040,7 @@ var PhoneCardCatalog = (function(exports) {
     recordNoteCrewDependenciesFailed,
     recordNoteCrewDependenciesFetched,
     recordNoteCrewDependenciesInstalled,
+    recordNoteCrewDependenciesLeadOut,
     recordNoteCrewEarlierConversationUnopenable,
     recordNoteCrewGuidanceDropped,
     recordNoteCrewGuidanceNeverDelivered,
@@ -376458,6 +376494,7 @@ var PhoneCardCatalog = (function(exports) {
     "recordNoteCrewDependenciesFailed": ["error"],
     "recordNoteCrewDependenciesFetched": ["seconds"],
     "recordNoteCrewDependenciesInstalled": ["seconds"],
+    "recordNoteCrewDependenciesLeadOut": [],
     "recordNoteCrewEarlierConversationUnopenable": [],
     "recordNoteCrewGuidanceDropped": ["messages"],
     "recordNoteCrewGuidanceNeverDelivered": ["guidance", "why"],
@@ -385916,6 +385953,7 @@ var PhoneCardCatalog = (function(exports) {
     recordNoteCrewDependenciesFailed,
     recordNoteCrewDependenciesFetched,
     recordNoteCrewDependenciesInstalled,
+    recordNoteCrewDependenciesLeadOut,
     recordNoteCrewEarlierConversationUnopenable,
     recordNoteCrewGuidanceDropped,
     recordNoteCrewGuidanceNeverDelivered,

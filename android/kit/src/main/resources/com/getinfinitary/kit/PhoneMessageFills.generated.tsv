@@ -5606,6 +5606,7 @@ recordNoteCrewCostLimitPassed	limit,spent
 recordNoteCrewDependenciesFailed	error	
 recordNoteCrewDependenciesFetched	seconds	
 recordNoteCrewDependenciesInstalled	seconds	
+recordNoteCrewDependenciesLeadOut		
 recordNoteCrewEarlierConversationUnopenable		
 recordNoteCrewGuidanceDropped	messages	
 recordNoteCrewGuidanceNeverDelivered	guidance,why	

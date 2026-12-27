@@ -6446,6 +6446,7 @@
     <string name="recordNoteCrewDependenciesFailed">não foi possível instalar as dependências do projeto - %1$s; o tripulante pode fazer isso por conta própria</string>
     <string name="recordNoteCrewDependenciesFetched">dependências instaladas; faltavam pacotes no store compartilhado do pnpm, então eles foram baixados (%1$s)</string>
     <string name="recordNoteCrewDependenciesInstalled">as dependências do projeto estão instaladas (%1$s)</string>
+    <string name="recordNoteCrewDependenciesLeadOut">as dependências do projeto não foram instaladas: node_modules aponta para uma pasta fora desta cópia de trabalho, e a instalação a alteraria</string>
     <string name="recordNoteCrewEarlierConversationUnopenable">não foi possível reabrir a conversa anterior, então começa uma nova</string>
     <string name="recordNoteCrewGuidanceDropped">O imediato descartou orientações que aguardavam o tripulante: %1$s</string>
     <string name="recordNoteCrewGuidanceNeverDelivered">orientação nunca entregue - %2$s: %1$s</string>
