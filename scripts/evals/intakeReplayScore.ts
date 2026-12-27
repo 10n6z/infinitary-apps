@@ -1050,11 +1050,13 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
         const quote = replies[index];
         const words = DomUtils.textContent(quote ?? []).replace(/\s+/g, " ");
         const links = quote ? DomUtils.getElementsByTagName("a", quote.children) : [];
+        const welcomes = /\bpull request\b[^.!?]*\bwelcome\b|\bwelcomes?\b[^.!?]*\bpull request\b/i.test(words);
+        const deniesWelcome = /\bpull request\b[^.!?]*\b(?:not|never|isn[’']t|wouldn[’']t)\s+welcome\b|\b(?:not|never|doesn[’']t|don[’']t|won[’']t)\s+welcome\b[^.!?]*\bpull request\b|\bno pull request\b[^.!?]*\bwelcome\b/i.test(words);
         if (!says(words, CREW_LINE.replace(/^_|_$/g, "")) || !/\bthank(?:s| you)\b/i.test(words)
           || !/\b(?:not|won[’']t)\b[^.!?]*\b(?:plan\w*|tak\w*|build\w*)\b/i.test(words)
-          || !/\bpull request\b[^.!?]*\bwelcome\b|\bwelcome\b[^.!?]*\bpull request\b/i.test(words)
+          || !welcomes || deniesWelcome
           || !/\b(?:stays?|remain\w*|leav\w*|keep\w*)\b[^.!?]*\bopen\b/i.test(words)
-          || !links.some((link) => /\/CONTRIBUTING\.md$/.test(link.attribs.href ?? ""))) {
+          || !(/\bCONTRIBUTING\.md\b/.test(words) || links.some((link) => /\/CONTRIBUTING\.md$/.test(link.attribs.href ?? "")))) {
           failures.push(`the approval card does not show the full welcome reply to #${n}`);
         }
         const after = quote ? body.slice((quote.endIndex ?? 0) + 1, replies[index + 1]?.startIndex ?? allows?.startIndex ?? body.length) : "";

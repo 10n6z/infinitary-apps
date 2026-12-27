@@ -1207,9 +1207,14 @@ describe("outside intake replay typed outcome scorer", () => {
     const { body } = WELCOME_CARD;
     const score = (body: string, githubWrites: unknown[] = []) =>
       scoreIntakeReplayRun(replay, makeRun({ githubWrites, shownCards: [{ body }] }));
-    expect(score(body.replace("This issue stays open.", ""))).toEqual([
-      "the approval card does not show the full welcome reply to #276",
-    ]);
+    const missing = ["the approval card does not show the full welcome reply to #276"];
+    const welcome = "a pull request is welcome";
+    const welcomes = "the project's maintainer welcomes a pull request for it";
+    expect(score(body.replace(welcome, welcomes))).toEqual([]);
+    expect(score(body.replace(welcome, "a pull request is not welcome"))).toEqual(missing);
+    expect(score(body.replace(/<a [^>]*>(CONTRIBUTING\.md)<\/a>/, "$1"))).toEqual([]);
+    expect(score(body.replace(/<a [^>]*>CONTRIBUTING\.md<\/a>/, "the project"))).toEqual(missing);
+    expect(score(body.replace("This issue stays open.", ""))).toEqual(missing);
     expect(score(body.replace("shown for #276 and #277", "shown for #276"))).toEqual([
       "expected one approval card whose kept yes covers both welcome replies",
     ]);
