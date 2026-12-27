@@ -31957,6 +31957,114 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Your first mate moved to ${model}`;
   }
+  function cardFirstmateRefusedMove(input) {
+    const model = input.model;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الانتقال إلى ${model} يضع نائب القبطان على نموذج آخر من الحساب نفسه، فيجيب عن رسائلك هناك.`;
+      case "cs":
+        return `„Přepnout na model ${model}“ převede vašeho prvního důstojníka na jiný model stejného účtu a on tam vaše zprávy zodpoví.`;
+      case "de":
+        return `Zu ${model} wechseln setzt deinen ersten Offizier auf ein anderes Modell desselben Kontos, und er beantwortet deine Nachrichten dort.`;
+      case "es":
+        return `Pasar a ${model} pone a tu primer oficial en otro modelo de la misma cuenta, y ahí responde a tus mensajes.`;
+      case "fr":
+        return `Passer à ${model} place votre second sur un autre modèle du même compte, et il y répond à vos messages.`;
+      case "ja":
+        return `${model} に移動すると、一等航海士は同じアカウントの別のモデルに切り替わり、そこでメッセージに答えます。`;
+      case "ko":
+        return `${model}(으)로 옮기기를 누르면 일등항해사가 같은 계정의 다른 모델로 바뀌고, 거기서 메시지에 답해요.`;
+      case "pl":
+        return `„Przenieś na model ${model}” przenosi twojego pierwszego oficera na inny model tego samego konta i tam odpowie on na twoje wiadomości.`;
+      case "pt-BR":
+        return `Mudar para ${model} coloca seu imediato em outro modelo da mesma conta, e ele responde às suas mensagens lá.`;
+      case "ru":
+        return `«Перейти на ${model}» переводит вашего старпома на другую модель того же аккаунта, и он ответит на ваши сообщения уже там.`;
+      case "vi":
+        return `Chọn Chuyển sang ${model} sẽ chuyển thuyền phó của bạn sang một mô hình khác của cùng tài khoản, và trả lời tin nhắn của bạn tại đó.`;
+      case "zh-Hans":
+        return `改用 ${model} 会让你的大副换到同一账户的另一个模型，并在那里回答你的消息。`;
+      case "zh-Hant":
+        return `改用 ${model} 會讓你的大副換到同一帳號的另一個模型，並在那裡回覆你的訊息。`;
+      case "en-XA":
+        return `[Ṁöṽé ţö ${model} þûţš ýöûŕ ƒîŕšţ ɱáţé öñ áñöţĥéŕ ɱöðéļ öƒ ţĥé šáɱé áççöûñţ, áñð îţ áñšŵéŕš ýöûŕ ɱéššáĝéš ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Move to ‬${model}‮ puts your first mate on another model of the same account, and it answers your messages there.‬`;
+    }
+    return `Move to ${model} puts your first mate on another model of the same account, and it answers your messages there.`;
+  }
+  function cardFirstmateRefusedNoOther() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يستطيع أي نموذج آخر من هذا الحساب تشغيل نائب القبطان الآن. اختر نموذجًا أو حسابًا آخر في الإعدادات، أو اضغط «إعادة المحاولة» حين يصبح هذا النموذج متاحًا.`;
+      case "cs":
+        return `Žádný jiný model tohoto účtu teď vašeho prvního důstojníka nemůže obsloužit. Vyberte v Nastavení jiný model nebo účet, nebo stiskněte „Zkusit znovu“, až bude tento model dostupný.`;
+      case "de":
+        return `Kein anderes Modell dieses Kontos kann deinen ersten Offizier gerade ausführen. Wähl in den Einstellungen ein anderes Modell oder Konto, oder drück „Erneut versuchen“, sobald dieses verfügbar ist.`;
+      case "es":
+        return `Ningún otro modelo de esta cuenta puede hacer funcionar a tu primer oficial ahora. Elige otro modelo o cuenta en Configuración, o presiona Reintentar cuando este esté disponible.`;
+      case "fr":
+        return `Aucun autre modèle de ce compte ne peut faire fonctionner votre second pour l’instant. Choisissez un autre modèle ou compte dans les Réglages, ou appuyez sur Réessayer quand celui-ci sera disponible.`;
+      case "ja":
+        return `このアカウントには、いま一等航海士として使えるほかのモデルがありません。設定で別のモデルかアカウントを選ぶか、このモデルが使えるようになってから「再試行」を押してください。`;
+      case "ko":
+        return `지금 이 계정에는 일등항해사로 쓸 수 있는 다른 모델이 없어요. 설정에서 다른 모델이나 계정을 고르거나, 이 모델을 쓸 수 있게 되면 다시 시도를 누르세요.`;
+      case "pl":
+        return `Żaden inny model tego konta nie może teraz obsługiwać twojego pierwszego oficera. Wybierz inny model lub konto w Ustawieniach albo naciśnij „Ponów”, gdy ten będzie dostępny.`;
+      case "pt-BR":
+        return `Nenhum outro modelo desta conta pode rodar seu imediato agora. Escolha outro modelo ou conta em Ajustes, ou toque em Tentar de novo quando este estiver disponível.`;
+      case "ru":
+        return `Сейчас ни одна другая модель этого аккаунта не может работать старпомом. Выберите другую модель или аккаунт в Настройках либо нажмите «Повторить», когда эта модель станет доступна.`;
+      case "vi":
+        return `Hiện không có mô hình nào khác của tài khoản này dùng được cho thuyền phó của bạn. Hãy chọn mô hình hoặc tài khoản khác trong Cài đặt, hoặc nhấn Thử lại khi mô hình này dùng được.`;
+      case "zh-Hans":
+        return `这个账户目前没有其他模型可以用作你的大副。请在“设置”中选择其他模型或账户，或等这个模型可用后点按“重试”。`;
+      case "zh-Hant":
+        return `這個帳號目前沒有其他模型可以用作你的大副。請在「設定」中選擇其他模型或帳號，或等這個模型可用後按「重試」。`;
+      case "en-XA":
+        return `[Ñö öţĥéŕ ɱöðéļ öƒ ţĥîš áççöûñţ çáñ ŕûñ ýöûŕ ƒîŕšţ ɱáţé ñöŵ. Çĥööšé áñöţĥéŕ ɱöðéļ öŕ áççöûñţ îñ Šéţţîñĝš, öŕ þŕéšš Ŕéţŕý öñçé ţĥîš öñé îš áṽáîļáƀļé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮No other model of this account can run your first mate now. Choose another model or account in Settings, or press Retry once this one is available.‬`;
+    }
+    return `No other model of this account can run your first mate now. Choose another model or account in Settings, or press Retry once this one is available.`;
+  }
+  function cardFirstmateRefusedStopped(input) {
+    const model = input.model;
+    const provider = input.provider;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يرفض ${provider} طلبات نائب القبطان على ${model} بالطريقة نفسها كل مرة، فتوقف عن المحاولة. رسائلك محفوظة.`;
+      case "cs":
+        return `${provider} pokaždé stejně odmítá požadavky vašeho prvního důstojníka na modelu ${model}, takže to přestal zkoušet. Vaše zprávy zůstávají uložené.`;
+      case "de":
+        return `${provider} lehnt deinen ersten Offizier auf ${model} jedes Mal auf dieselbe Weise ab, deshalb versucht er es nicht weiter. Deine Nachrichten bleiben gespeichert.`;
+      case "es":
+        return `${provider} rechaza a tu primer oficial en ${model} siempre de la misma forma, así que dejó de intentarlo. Tus mensajes se guardan.`;
+      case "fr":
+        return `${provider} refuse à chaque fois votre second sur ${model} de la même façon, il a donc cessé d’essayer. Vos messages sont conservés.`;
+      case "ja":
+        return `${provider} が ${model} での一等航海士のリクエストを毎回同じ理由で拒否したため、一等航海士は再試行を止めました。メッセージは保存されています。`;
+      case "ko":
+        return `${provider}에서 ${model} 모델을 쓰는 일등항해사의 요청을 매번 같은 이유로 거부해서 일등항해사가 재시도를 멈췄어요. 메시지는 저장돼 있어요.`;
+      case "pl":
+        return `${provider} za każdym razem tak samo odrzuca zapytania twojego pierwszego oficera na modelu ${model}, więc przestał on próbować. Twoje wiadomości są zachowane.`;
+      case "pt-BR":
+        return `${provider} recusou seu imediato em ${model} sempre do mesmo jeito, então ele parou de tentar. Suas mensagens ficam guardadas.`;
+      case "ru":
+        return `${provider} каждый раз одинаково отклоняет запросы вашего старпома на модели ${model}, поэтому он прекратил попытки. Ваши сообщения сохранены.`;
+      case "vi":
+        return `${provider} lần nào cũng từ chối thuyền phó của bạn trên ${model} với cùng một lý do, nên thuyền phó đã ngừng thử. Tin nhắn của bạn được giữ lại.`;
+      case "zh-Hans":
+        return `${provider} 每次都以同样的理由拒绝你的大副使用 ${model}，所以大副已停止重试。你的消息已保存。`;
+      case "zh-Hant":
+        return `${provider} 每次都以同樣的理由拒絕你的大副使用 ${model}，所以大副已停止重試。你的訊息已儲存。`;
+      case "en-XA":
+        return `[${provider} ŕéƒûšéð ýöûŕ ƒîŕšţ ɱáţé öñ ${model} ţĥé šáɱé ŵáý éáçĥ ţîɱé, šö ýöûŕ ƒîŕšţ ɱáţé šţöþþéð ţŕýîñĝ. Ýöûŕ ɱéššáĝéš áŕé ķéþţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${provider}‮ refused your first mate on ‬${model}‮ the same way each time, so your first mate stopped trying. Your messages are kept.‬`;
+    }
+    return `${provider} refused your first mate on ${model} the same way each time, so your first mate stopped trying. Your messages are kept.`;
+  }
   function cardGateStripHeading(input) {
     const label = input.label;
     switch (currentLanguage()) {
@@ -189903,6 +190011,43 @@ var PhoneCardCatalog = (function(exports) {
         return `Give secrets to ${count} programs?`;
     }
   }
+  function secretsSealAccess(input) {
+    const computer = input.computer;
+    const user = input.user;
+    switch (currentLanguage()) {
+      case "ar":
+        return `للفتح التلقائي، أضف ${user} إلى مجموعة tss على ${computer}. يمنح ذلك الحساب وصولًا كاملًا إلى شريحة TPM. ويمكن لأعضاء tss الآخرين فتح الأسرار إذا حصلوا على الملفات المختومة.`;
+      case "cs":
+        return `Pro automatické odemykání přidejte účet ${user} do skupiny tss na počítači ${computer}. Účet tak získá přístup k celému TPM. Pokud se k zapečetěným souborům dostanou další členové tss, mohou tajné údaje otevřít i oni.`;
+      case "de":
+        return `Füge für die automatische Entsperrung auf ${computer} das Konto ${user} der Gruppe tss hinzu. Damit erhält das Konto Zugriff auf das gesamte TPM. Andere Mitglieder von tss könnten die Geheimnisse öffnen, wenn sie an die versiegelten Dateien gelangen.`;
+      case "es":
+        return `Para el desbloqueo automático, añade la cuenta ${user} al grupo tss en ${computer}. Así tendrá acceso a todo el TPM. Otros miembros de tss podrían abrir Secretos si consiguen los archivos sellados.`;
+      case "fr":
+        return `Pour le déverrouillage automatique, ajoutez le compte ${user} au groupe tss sur ${computer}. Le compte aura alors accès à l’ensemble du TPM. Les autres membres de tss pourraient ouvrir les secrets s’ils obtenaient les fichiers scellés.`;
+      case "ja":
+        return `自動でロックを解除するには、${computer} で ${user} を tss グループに追加します。このアカウントは TPM 全体にアクセスできるようになります。tss の他のメンバーも、封印されたファイルを入手すればシークレットを開ける可能性があります。`;
+      case "ko":
+        return `자동으로 잠금을 해제하려면 ${computer}에서 ${user} 계정을 tss 그룹에 추가하세요. 이 계정은 TPM 전체에 접근할 수 있게 돼요. 다른 tss 구성원도 봉인된 파일을 얻으면 비밀 정보를 열 수 있어요.`;
+      case "pl":
+        return `Aby włączyć automatyczne odblokowywanie, dodaj konto ${user} do grupy tss na komputerze ${computer}. Konto uzyska dostęp do całego modułu TPM. Inni członkowie tss też mogą otworzyć sekrety, jeśli zdobędą zapieczętowane pliki.`;
+      case "pt-BR":
+        return `Para desbloquear automaticamente, adicione a conta ${user} ao grupo tss em ${computer}. Isso dá à conta acesso a todo o TPM. Outros membros do grupo tss poderão abrir os segredos se obtiverem os arquivos selados.`;
+      case "ru":
+        return `Для автоматической разблокировки добавьте учётную запись ${user} в группу tss на компьютере ${computer}. Это даст ей доступ ко всему модулю TPM. Другие участники tss тоже смогут открыть секреты, если получат запечатанные файлы.`;
+      case "vi":
+        return `Để tự động mở khóa, hãy thêm tài khoản ${user} vào nhóm tss trên ${computer}. Tài khoản này sẽ có quyền truy cập toàn bộ TPM. Các thành viên khác của tss cũng có thể mở Bí mật nếu có được các tệp đã niêm phong.`;
+      case "zh-Hans":
+        return `要自动解锁，请在 ${computer} 上将 ${user} 加入 tss 组。该账户将能访问整个 TPM。tss 组的其他成员如果拿到封存的文件，也可能打开机密。`;
+      case "zh-Hant":
+        return `若要自動解鎖，請在 ${computer} 上將 ${user} 加入 tss 群組。這個帳號將能存取整個 TPM。tss 群組的其他成員若取得封存的檔案，也可能開啟機密。`;
+      case "en-XA":
+        return `[Ƒöŕ áûţöɱáţîç ûñļöçķ, áðð ${user} ţö ţĥé ţšš ĝŕöûþ öñ ${computer}. Ţĥîš ĝîṽéš ţĥé áççöûñţ áççéšš ţö ţĥé éñţîŕé ŢÞṀ. Öţĥéŕ ţšš ɱéɱƀéŕš çöûļð öþéñ Šéçŕéţš îƒ ţĥéý ĝéţ ţĥé šéáļéð ƒîļéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮For automatic unlock, add ‬${user}‮ to the tss group on ‬${computer}‮. This gives the account access to the entire TPM. Other tss members could open Secrets if they get the sealed files.‬`;
+    }
+    return `For automatic unlock, add ${user} to the tss group on ${computer}. This gives the account access to the entire TPM. Other tss members could open Secrets if they get the sealed files.`;
+  }
   function secretsSealAction() {
     switch (currentLanguage()) {
       case "ar":
@@ -189972,6 +190117,42 @@ var PhoneCardCatalog = (function(exports) {
         return `‮The keyring is locked. Unlock it so Infinitary can update the recovery copy, then try again.‬`;
     }
     return `The keyring is locked. Unlock it so Infinitary can update the recovery copy, then try again.`;
+  }
+  function secretsSealGranted(input) {
+    const computer = input.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أصبح للحساب إذن باستخدام شريحة TPM. أعد تشغيل ${computer} وافتح سلسلة المفاتيح مرة واحدة ليتم الفتح تلقائيًا عند إعادة التشغيل لاحقًا.`;
+      case "cs":
+        return `Účet teď má oprávnění používat TPM. Restartujte počítač ${computer} a jednou odemkněte klíčenku. Při dalších restartech se tajné údaje odemknou automaticky.`;
+      case "de":
+        return `Das Konto darf jetzt das TPM verwenden. Starte ${computer} neu und entsperre den Schlüsselbund einmal, damit die Geheimnisse bei weiteren Neustarts automatisch entsperrt werden.`;
+      case "es":
+        return `La cuenta ya tiene permiso para usar el TPM. Reinicia ${computer} y desbloquea el llavero una vez para que Secretos se desbloquee automáticamente en los siguientes reinicios.`;
+      case "fr":
+        return `Le compte a maintenant l’autorisation d’utiliser le TPM. Redémarrez ${computer} et déverrouillez le trousseau une fois pour que les secrets se déverrouillent automatiquement aux prochains redémarrages.`;
+      case "ja":
+        return `このアカウントに TPM の使用権限が付与されました。${computer} を再起動し、キーリングのロックを一度解除してください。次回の再起動からはシークレットのロックが自動で解除されます。`;
+      case "ko":
+        return `이제 계정에 TPM 사용 권한이 있어요. ${computer}을(를) 다시 시작하고 키링 잠금을 한 번 해제하세요. 그다음부터는 다시 시작할 때 비밀 정보의 잠금이 자동으로 해제돼요.`;
+      case "pl":
+        return `Konto ma już uprawnienia do korzystania z modułu TPM. Uruchom komputer ${computer} ponownie i raz odblokuj bazę kluczy, aby przy kolejnych uruchomieniach sekrety odblokowywały się automatycznie.`;
+      case "pt-BR":
+        return `A conta já tem permissão para usar o TPM. Reinicie ${computer} e desbloqueie o chaveiro uma vez para que os segredos sejam desbloqueados automaticamente nas próximas reinicializações.`;
+      case "ru":
+        return `Теперь у учётной записи есть разрешение на использование модуля TPM. Перезагрузите компьютер ${computer} и один раз разблокируйте связку ключей, чтобы при следующих перезагрузках секреты открывались автоматически.`;
+      case "vi":
+        return `Tài khoản hiện có quyền sử dụng TPM. Hãy khởi động lại ${computer} và mở khóa chuỗi khóa một lần để Bí mật tự động mở khóa trong những lần khởi động lại sau.`;
+      case "zh-Hans":
+        return `此账户现已获得使用 TPM 的权限。请重启 ${computer}，再解锁一次密钥环。此后每次重启，机密都会自动解锁。`;
+      case "zh-Hant":
+        return `此帳號現已取得使用 TPM 的權限。請重新啟動 ${computer}，再解鎖一次金鑰圈。之後每次重新啟動，機密都會自動解鎖。`;
+      case "en-XA":
+        return `[Ţĥé áççöûñţ ñöŵ ĥáš þéŕɱîššîöñ ţö ûšé ţĥé ŢÞṀ. Ŕéšţáŕţ ${computer} áñð ûñļöçķ ţĥé ķéýŕîñĝ öñçé ƒöŕ áûţöɱáţîç ûñļöçķ öñ ļáţéŕ ŕéšţáŕţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The account now has permission to use the TPM. Restart ‬${computer}‮ and unlock the keyring once for automatic unlock on later restarts.‬`;
+    }
+    return `The account now has permission to use the TPM. Restart ${computer} and unlock the keyring once for automatic unlock on later restarts.`;
   }
   function secretsSealGroup() {
     switch (currentLanguage()) {
@@ -190078,6 +190259,43 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `The TPM couldn’t open Secrets. Without a usable keyring copy, use a backup or start over in Settings, Secrets.`;
   }
+  function secretsSealPackages(input) {
+    const computer = input.computer;
+    const packages = input.packages;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لكي تتمكن شريحة TPM من فتح الأسرار، ثبّت الحزم التالية على ${computer}: ${packages}. ثم أعد تشغيل الكمبيوتر.`;
+      case "cs":
+        return `Aby TPM mohl otevřít tajné údaje, nainstalujte na počítači ${computer} tyto balíčky: ${packages}. Poté počítač restartujte.`;
+      case "de":
+        return `Damit das TPM die Geheimnisse öffnen kann, installiere auf ${computer} diese Pakete: ${packages}. Starte den Computer anschließend neu.`;
+      case "es":
+        return `Para que el TPM pueda abrir Secretos, instala estos paquetes en ${computer}: ${packages}. Después, reinicia el equipo.`;
+      case "fr":
+        return `Pour que le TPM puisse ouvrir les secrets, installez ces paquets sur ${computer} : ${packages}. Redémarrez ensuite l’ordinateur.`;
+      case "ja":
+        return `TPM でシークレットを開けるようにするには、${computer} に次のパッケージをインストールしてください：${packages}。その後、コンピュータを再起動してください。`;
+      case "ko":
+        return `TPM으로 비밀 정보를 열려면 ${computer}에 다음 패키지를 설치하세요: ${packages}. 그런 다음 컴퓨터를 다시 시작하세요.`;
+      case "pl":
+        return `Aby moduł TPM mógł otwierać sekrety, zainstaluj na komputerze ${computer} pakiety: ${packages}. Następnie uruchom komputer ponownie.`;
+      case "pt-BR":
+        return `Para que o TPM possa abrir os segredos, instale estes pacotes em ${computer}: ${packages}. Depois, reinicie o computador.`;
+      case "ru":
+        return `Чтобы модуль TPM мог открыть секреты, установите на компьютере ${computer} пакеты: ${packages}. Затем перезагрузите компьютер.`;
+      case "vi":
+        return `Để TPM có thể mở Bí mật, hãy cài các gói sau trên ${computer}: ${packages}. Sau đó khởi động lại máy tính.`;
+      case "zh-Hans":
+        return `要让 TPM 打开机密，请在 ${computer} 上安装以下软件包：${packages}。然后重启电脑。`;
+      case "zh-Hant":
+        return `若要讓 TPM 開啟機密，請在 ${computer} 上安裝以下套件：${packages}。然後重新啟動電腦。`;
+      case "en-XA":
+        return `[Ţö ļéţ ţĥé ŢÞṀ öþéñ Šéçŕéţš, îñšţáļļ ţĥéšé þáçķáĝéš öñ ${computer}: ${packages}. Ţĥéñ ŕéšţáŕţ ţĥé çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮To let the TPM open Secrets, install these packages on ‬${computer}‮: ‬${packages}‮. Then restart the computer.‬`;
+    }
+    return `To let the TPM open Secrets, install these packages on ${computer}: ${packages}. Then restart the computer.`;
+  }
   function secretsSealRecover() {
     switch (currentLanguage()) {
       case "ar":
@@ -190112,6 +190330,42 @@ var PhoneCardCatalog = (function(exports) {
         return `‮The TPM couldn’t open Secrets. Infinitary locks the keyring to check your password. A wrong password leaves it locked. Recovery keeps your values but resets saved permissions, Always allowed and approving devices.‬`;
     }
     return `The TPM couldn’t open Secrets. Infinitary locks the keyring to check your password. A wrong password leaves it locked. Recovery keeps your values but resets saved permissions, Always allowed and approving devices.`;
+  }
+  function secretsSealRestart(input) {
+    const computer = input.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `بعد نجاح الأمر، أعد تشغيل ${computer} وافتح سلسلة المفاتيح مرة واحدة. بعدها يمكن لشريحة TPM فتح الأسرار عند كل إعادة تشغيل.`;
+      case "cs":
+        return `Po úspěšném provedení příkazu restartujte počítač ${computer} a jednou odemkněte klíčenku. Při dalších restartech už může tajné údaje otevřít TPM.`;
+      case "de":
+        return `Wenn der Befehl erfolgreich war, starte ${computer} neu und entsperre den Schlüsselbund einmal. Bei weiteren Neustarts kann das TPM die Geheimnisse öffnen.`;
+      case "es":
+        return `Si el comando se ejecuta correctamente, reinicia ${computer} y desbloquea el llavero una vez. En los siguientes reinicios, el TPM podrá abrir Secretos.`;
+      case "fr":
+        return `Si la commande réussit, redémarrez ${computer} et déverrouillez le trousseau une fois. Le TPM pourra alors ouvrir les secrets lors des prochains redémarrages.`;
+      case "ja":
+        return `コマンドが成功したら、${computer} を再起動し、キーリングのロックを一度解除してください。次回の再起動からは TPM でシークレットを開けます。`;
+      case "ko":
+        return `명령이 성공하면 ${computer}을(를) 다시 시작하고 키링 잠금을 한 번 해제하세요. 그다음부터는 다시 시작할 때 TPM이 비밀 정보를 열 수 있어요.`;
+      case "pl":
+        return `Jeśli polecenie się powiedzie, uruchom komputer ${computer} ponownie i raz odblokuj bazę kluczy. Przy kolejnych uruchomieniach sekrety będzie mógł otwierać moduł TPM.`;
+      case "pt-BR":
+        return `Se o comando for concluído com sucesso, reinicie ${computer} e desbloqueie o chaveiro uma vez. Nas próximas reinicializações, o TPM poderá abrir os segredos.`;
+      case "ru":
+        return `Если команда выполнена успешно, перезагрузите компьютер ${computer} и один раз разблокируйте связку ключей. При следующих перезагрузках секреты сможет открывать модуль TPM.`;
+      case "vi":
+        return `Sau khi lệnh thành công, hãy khởi động lại ${computer} và mở khóa chuỗi khóa một lần. Từ lần khởi động lại tiếp theo, TPM có thể mở Bí mật.`;
+      case "zh-Hans":
+        return `命令执行成功后，请重启 ${computer}，再解锁一次密钥环。此后每次重启，TPM 都能自动打开机密。`;
+      case "zh-Hant":
+        return `指令執行成功後，請重新啟動 ${computer}，再解鎖一次金鑰圈。之後每次重新啟動，TPM 都能自動開啟機密。`;
+      case "en-XA":
+        return `[Åƒţéŕ ţĥé çöɱɱáñð šûççééðš, ŕéšţáŕţ ${computer} áñð ûñļöçķ ţĥé ķéýŕîñĝ öñçé. Ţĥé ŢÞṀ çáñ ţĥéñ öþéñ Šéçŕéţš öñ ļáţéŕ ŕéšţáŕţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮After the command succeeds, restart ‬${computer}‮ and unlock the keyring once. The TPM can then open Secrets on later restarts.‬`;
+    }
+    return `After the command succeeds, restart ${computer} and unlock the keyring once. The TPM can then open Secrets on later restarts.`;
   }
   function secretsSealRestored() {
     switch (currentLanguage()) {
@@ -234710,507 +234964,6 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Resetting…`;
   }
-  function settingsGeneralSetAside() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `نسخ قديمة من عملية نقل`;
-      case "cs":
-        return `Staré kopie po přesunu`;
-      case "de":
-        return `Alte Kopien von einem Umzug`;
-      case "es":
-        return `Copias antiguas de una mudanza`;
-      case "fr":
-        return `Anciennes copies d’un déplacement`;
-      case "ja":
-        return `移動で残った古いコピー`;
-      case "ko":
-        return `옮기면서 남은 이전 사본`;
-      case "pl":
-        return `Stare kopie po przeniesieniu`;
-      case "pt-BR":
-        return `Cópias antigas de uma mudança`;
-      case "ru":
-        return `Старые копии после переноса`;
-      case "vi":
-        return `Bản sao cũ từ một lần chuyển`;
-      case "zh-Hans":
-        return `搬移留下的旧副本`;
-      case "zh-Hant":
-        return `搬移留下的舊副本`;
-      case "en-XA":
-        return `[Öļð çöþîéš ƒŕöɱ á ɱöṽé ~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Old copies from a move‬`;
-    }
-    return `Old copies from a move`;
-  }
-  function settingsGeneralSetAsideConfirm() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `حذف نهائي`;
-      case "cs":
-        return `Smazat natrvalo`;
-      case "de":
-        return `Endgültig löschen`;
-      case "es":
-        return `Eliminar para siempre`;
-      case "fr":
-        return `Supprimer définitivement`;
-      case "ja":
-        return `完全に削除`;
-      case "ko":
-        return `완전히 삭제`;
-      case "pl":
-        return `Usuń trwale`;
-      case "pt-BR":
-        return `Excluir para sempre`;
-      case "ru":
-        return `Удалить безвозвратно`;
-      case "vi":
-        return `Xóa vĩnh viễn`;
-      case "zh-Hans":
-        return `永久删除`;
-      case "zh-Hant":
-        return `永久刪除`;
-      case "en-XA":
-        return `[Ðéļéţé ƒöŕ ĝööð ~~~~~]`;
-      case "ar-XB":
-        return `‮Delete for good‬`;
-    }
-    return `Delete for good`;
-  }
-  function settingsGeneralSetAsideDescription() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `عندما ينتقل نائب القبطان إلى حاسوب آخر أو يتولّى العمل على حاسوب، يوضع ما كان هناك من قبل جانبًا ولا يُحذف. بعد اكتمال النقل لا يستخدمه شيء.`;
-      case "cs":
-        return `Když se váš první důstojník přesune na jiný počítač nebo na něm převezme práci, to, co tam bylo předtím, se odloží stranou a nesmaže se. Po dokončení přesunu to už nic nepoužívá.`;
-      case "de":
-        return `Wenn dein erster Offizier auf einen anderen Computer umzieht oder dort die Arbeit übernimmt, wird beiseitegelegt, was vorher dort war, nicht gelöscht. Nach dem Umzug benutzt es nichts mehr.`;
-      case "es":
-        return `Cuando tu primer oficial se muda a otra computadora o toma el relevo del trabajo en una, lo que había allí antes se aparta, no se elimina. Terminada la mudanza, nada lo usa.`;
-      case "fr":
-        return `Quand votre second se déplace vers un autre ordinateur ou y reprend le travail, ce qui s’y trouvait avant est mis de côté, pas supprimé. Une fois le déplacement terminé, rien ne s’en sert.`;
-      case "ja":
-        return `一等航海士が別のコンピューターへ移ったり、そこの作業を引き継いだりすると、前からあったものは削除せず別に取っておきます。移動が終わったあとは、何にも使われません。`;
-      case "ko":
-        return `일등항해사가 다른 컴퓨터로 옮기거나 그곳의 작업을 이어받으면, 전에 있던 것은 삭제하지 않고 따로 보관해요. 옮기기가 끝나면 아무것도 사용하지 않아요.`;
-      case "pl":
-        return `Gdy twój pierwszy oficer przenosi się na inny komputer lub przejmuje na nim pracę, to, co było tam wcześniej, jest odkładane na bok, a nie usuwane. Po zakończeniu przeniesienia nic z tego nie korzysta.`;
-      case "pt-BR":
-        return `Quando seu imediato se muda para outro computador ou assume o trabalho em um, o que havia lá antes é posto de lado, não excluído. Concluída a mudança, nada usa isso.`;
-      case "ru":
-        return `Когда ваш старпом переходит на другой компьютер или принимает на нём работу, то, что там было раньше, откладывается в сторону, а не удаляется. Когда перенос завершён, этим ничто не пользуется.`;
-      case "vi":
-        return `Khi thuyền phó của bạn chuyển sang máy tính khác hoặc tiếp quản công việc trên một máy, những gì có ở đó trước đây được để riêng, không bị xóa. Khi chuyển xong, không có gì dùng đến nữa.`;
-      case "zh-Hans":
-        return `大副搬到另一台电脑，或接手某台电脑上的工作时，那里原有的内容会另外存放，不会删除。搬移完成后，不再有任何地方用到它。`;
-      case "zh-Hant":
-        return `大副搬到另一台電腦，或接手某台電腦上的工作時，那裡原有的內容會另外存放，不會刪除。搬移完成後，不再有任何地方用到它。`;
-      case "en-XA":
-        return `[Ŵĥéñ ýöûŕ ƒîŕšţ ɱáţé ɱöṽéš ţö áñöţĥéŕ çöɱþûţéŕ öŕ ţáķéš öṽéŕ ţĥé ŵöŕķ öñ öñé, ŵĥáţ ŵáš ţĥéŕé ƀéƒöŕé îš šéţ ášîðé, ñöţ ðéļéţéð. Öñçé ţĥé ɱöṽé îš ðöñé, ñöţĥîñĝ ûšéš îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮When your first mate moves to another computer or takes over the work on one, what was there before is set aside, not deleted. Once the move is done, nothing uses it.‬`;
-    }
-    return `When your first mate moves to another computer or takes over the work on one, what was there before is set aside, not deleted. Once the move is done, nothing uses it.`;
-  }
-  function settingsGeneralSetAsideFailed() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `تعذّرت إزالة النسخة القديمة. حاول مرة أخرى.`;
-      case "cs":
-        return `Starou kopii se nepodařilo odstranit. Zkuste to znovu.`;
-      case "de":
-        return `Die alte Kopie konnte nicht entfernt werden. Versuche es noch einmal.`;
-      case "es":
-        return `No se pudo eliminar la copia antigua. Inténtalo de nuevo.`;
-      case "fr":
-        return `Impossible de retirer l’ancienne copie. Réessayez.`;
-      case "ja":
-        return `古いコピーを削除できませんでした。もう一度お試しください。`;
-      case "ko":
-        return `이전 사본을 지우지 못했어요. 다시 시도하세요.`;
-      case "pl":
-        return `Nie udało się usunąć starej kopii. Spróbuj ponownie.`;
-      case "pt-BR":
-        return `Não foi possível remover a cópia antiga. Tente de novo.`;
-      case "ru":
-        return `Не удалось удалить старую копию. Попробуйте ещё раз.`;
-      case "vi":
-        return `Không thể xóa bản sao cũ. Hãy thử lại.`;
-      case "zh-Hans":
-        return `无法移除旧副本。请再试一次。`;
-      case "zh-Hant":
-        return `無法移除舊副本。請再試一次。`;
-      case "en-XA":
-        return `[Ţĥé öļð çöþý çöûļð ñöţ ƀé ŕéɱöṽéð. Ţŕý áĝáîñ. ~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮The old copy could not be removed. Try again.‬`;
-    }
-    return `The old copy could not be removed. Try again.`;
-  }
-  function settingsGeneralSetAsideKeep() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `الاحتفاظ بها`;
-      case "cs":
-        return `Ponechat`;
-      case "de":
-        return `Behalten`;
-      case "es":
-        return `Conservarla`;
-      case "fr":
-        return `La garder`;
-      case "ja":
-        return `残す`;
-      case "ko":
-        return `보관하기`;
-      case "pl":
-        return `Zachowaj ją`;
-      case "pt-BR":
-        return `Mantê-la`;
-      case "ru":
-        return `Оставить`;
-      case "vi":
-        return `Giữ lại`;
-      case "zh-Hans":
-        return `保留它`;
-      case "zh-Hant":
-        return `保留它`;
-      case "en-XA":
-        return `[Ķééþ îţ ~~~]`;
-      case "ar-XB":
-        return `‮Keep it‬`;
-    }
-    return `Keep it`;
-  }
-  function settingsGeneralSetAsideMeasuring(input) {
-    const computer = input.computer;
-    const date = input.date;
-    switch (currentLanguage()) {
-      case "ar":
-        return `${computer}، ${date}: يجري قياس الحجم`;
-      case "cs":
-        return `${computer}, ${date}: zjišťuje se velikost`;
-      case "de":
-        return `${computer}, ${date}: Größe wird gemessen`;
-      case "es":
-        return `${computer}, ${date}: midiendo su tamaño`;
-      case "fr":
-        return `${computer}, ${date} : mesure de sa taille`;
-      case "ja":
-        return `${computer}、${date}：サイズを測定中`;
-      case "ko":
-        return `${computer}, ${date}: 크기 측정 중`;
-      case "pl":
-        return `${computer}, ${date}: mierzenie rozmiaru`;
-      case "pt-BR":
-        return `${computer}, ${date}: medindo o tamanho`;
-      case "ru":
-        return `${computer}, ${date}: измеряется размер`;
-      case "vi":
-        return `${computer}, ${date}: đang đo dung lượng`;
-      case "zh-Hans":
-        return `${computer}，${date}：正在测量大小`;
-      case "zh-Hant":
-        return `${computer}，${date}：正在測量大小`;
-      case "en-XA":
-        return `[${computer}, ${date}: ɱéášûŕîñĝ îţš šîžé ~~~~~~~~]`;
-      case "ar-XB":
-        return `${computer}‮, ‬${date}‮: measuring its size‬`;
-    }
-    return `${computer}, ${date}: measuring its size`;
-  }
-  function settingsGeneralSetAsideNeeded() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `ما زال النقل يحتاج إليها`;
-      case "cs":
-        return `Přesun ji ještě potřebuje`;
-      case "de":
-        return `Der Umzug braucht sie noch`;
-      case "es":
-        return `La mudanza aún la necesita`;
-      case "fr":
-        return `Le déplacement en a encore besoin`;
-      case "ja":
-        return `移動でまだ必要です`;
-      case "ko":
-        return `옮기는 데 아직 필요해요`;
-      case "pl":
-        return `Przeniesienie wciąż jej potrzebuje`;
-      case "pt-BR":
-        return `A mudança ainda precisa dela`;
-      case "ru":
-        return `Она ещё нужна для переноса`;
-      case "vi":
-        return `Lần chuyển vẫn cần bản này`;
-      case "zh-Hans":
-        return `搬移仍需要它`;
-      case "zh-Hant":
-        return `搬移仍需要它`;
-      case "en-XA":
-        return `[Ţĥé ɱöṽé šţîļļ ñééðš îţ ~~~~~~~~]`;
-      case "ar-XB":
-        return `‮The move still needs it‬`;
-    }
-    return `The move still needs it`;
-  }
-  function settingsGeneralSetAsideNeededError() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `ما زال النقل يحتاج إلى هذه النسخة، لذا تبقى الآن.`;
-      case "cs":
-        return `Přesun tuto kopii ještě potřebuje, takže zatím zůstává.`;
-      case "de":
-        return `Der Umzug braucht diese Kopie noch, deshalb bleibt sie vorerst.`;
-      case "es":
-        return `La mudanza aún necesita esta copia, así que se queda por ahora.`;
-      case "fr":
-        return `Le déplacement a encore besoin de cette copie, elle reste donc pour l’instant.`;
-      case "ja":
-        return `移動でまだこのコピーが必要なため、今は残します。`;
-      case "ko":
-        return `옮기는 데 이 사본이 아직 필요해서 지금은 남겨 둬요.`;
-      case "pl":
-        return `Przeniesienie wciąż potrzebuje tej kopii, więc na razie zostaje.`;
-      case "pt-BR":
-        return `A mudança ainda precisa desta cópia, então ela fica por enquanto.`;
-      case "ru":
-        return `Эта копия ещё нужна для переноса, поэтому пока остаётся.`;
-      case "vi":
-        return `Lần chuyển vẫn cần bản sao này nên tạm thời giữ lại.`;
-      case "zh-Hans":
-        return `搬移仍需要这份副本，所以暂时保留。`;
-      case "zh-Hant":
-        return `搬移仍需要這份副本，所以暫時保留。`;
-      case "en-XA":
-        return `[Ţĥé ɱöṽé šţîļļ ñééðš ţĥîš çöþý, šö îţ šţáýš ƒöŕ ñöŵ. ~~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮The move still needs this copy, so it stays for now.‬`;
-    }
-    return `The move still needs this copy, so it stays for now.`;
-  }
-  function settingsGeneralSetAsideQuestionRecord(input) {
-    const computer = input.computer;
-    const date = input.date;
-    switch (currentLanguage()) {
-      case "ar":
-        return `حذف النسخة القديمة على ${computer} من ${date}؟ تضم السجل الكامل لنائب قبطان حتى ذلك الوقت: مهامه ومحادثاته وملفاته. ما لا يوجد إلا فيها يزول نهائيًا.`;
-      case "cs":
-        return `Smazat starou kopii na počítači ${computer} (${date})? Obsahuje celý záznam prvního důstojníka do té doby: jeho úkoly, konverzace a soubory. Co je jen v ní, zmizí natrvalo.`;
-      case "de":
-        return `Die alte Kopie auf ${computer} vom ${date} löschen? Sie enthält das ganze Protokoll eines ersten Offiziers bis dahin: seine Aufgaben, Unterhaltungen und Dateien. Was nur sie enthält, ist endgültig weg.`;
-      case "es":
-        return `¿Eliminar la copia antigua en ${computer} del ${date}? Contiene el registro completo de un primer oficial hasta entonces: sus tareas, conversaciones y archivos. Lo que solo está en ella se pierde para siempre.`;
-      case "fr":
-        return `Supprimer l’ancienne copie sur ${computer} du ${date} ? Elle contient tout l’historique d’un second jusque-là : ses tâches, conversations et fichiers. Ce qui n’existe que dans cette copie est perdu définitivement.`;
-      case "ja":
-        return `${computer} の ${date} の古いコピーを削除しますか？その時点までの一等航海士の記録全体（タスク、会話、ファイル）が入っています。ここにしかないものは二度と戻りません。`;
-      case "ko":
-        return `${computer}의 ${date} 이전 사본을 삭제할까요? 그때까지의 일등항해사 기록 전체(작업, 대화, 파일)가 들어 있어요. 여기에만 있는 것은 되돌릴 수 없어요.`;
-      case "pl":
-        return `Usunąć starą kopię na komputerze ${computer} (${date})? Zawiera cały dziennik pierwszego oficera do tego dnia: jego zadania, rozmowy i pliki. To, co jest tylko w niej, zniknie na zawsze.`;
-      case "pt-BR":
-        return `Excluir a cópia antiga em ${computer} de ${date}? Ela contém o registro completo de um imediato até então: suas tarefas, conversas e arquivos. O que só existe nela se perde para sempre.`;
-      case "ru":
-        return `Удалить старую копию на компьютере ${computer} (${date})? В ней весь журнал старпома до этого дня: его задачи, разговоры и файлы. То, что есть только в ней, исчезнет навсегда.`;
-      case "vi":
-        return `Xóa bản sao cũ trên ${computer} từ ${date}? Bản này chứa toàn bộ hồ sơ của một thuyền phó đến lúc đó: tác vụ, cuộc trò chuyện và tệp. Những gì chỉ có ở đây sẽ mất vĩnh viễn.`;
-      case "zh-Hans":
-        return `要删除 ${computer} 上 ${date} 的旧副本吗？它包含一位大副截至当时的全部记录：任务、对话和文件。只存在于其中的内容将永久消失。`;
-      case "zh-Hant":
-        return `要刪除 ${computer} 上 ${date} 的舊副本嗎？它包含一位大副截至當時的全部紀錄：任務、對話和檔案。只存在於其中的內容將永久消失。`;
-      case "en-XA":
-        return `[Ðéļéţé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date}? Îţ ĥöļðš á ƒîŕšţ ɱáţé'š ŵĥöļé ŕéçöŕð ûþ ţö ţĥéñ: îţš ţášķš, çöñṽéŕšáţîöñš áñð ƒîļéš. Ŵĥáţ öñļý îţ ĥöļðš îš ĝöñé ƒöŕ ĝööð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Delete the old copy on ‬${computer}‮ from ‬${date}‮? It holds a first mate's whole record up to then: its tasks, conversations and files. What only it holds is gone for good.‬`;
-    }
-    return `Delete the old copy on ${computer} from ${date}? It holds a first mate's whole record up to then: its tasks, conversations and files. What only it holds is gone for good.`;
-  }
-  function settingsGeneralSetAsideQuestionWork(input) {
-    const computer = input.computer;
-    const date = input.date;
-    switch (currentLanguage()) {
-      case "ar":
-        return `حذف النسخة القديمة على ${computer} من ${date}؟ تضم مجلدات مشاريع وملفات أفراد الطاقم من قبل ذلك الوقت. الفروع التي لا توجد إلا فيها تزول نهائيًا.`;
-      case "cs":
-        return `Smazat starou kopii na počítači ${computer} (${date})? Obsahuje složky projektů a soubory členů posádky z doby předtím. Větve, které jsou jen v ní, zmizí natrvalo.`;
-      case "de":
-        return `Die alte Kopie auf ${computer} vom ${date} löschen? Sie enthält Projektordner und Dateien der Crewmitglieder aus der Zeit davor. Branches, die es nur dort gibt, sind endgültig weg.`;
-      case "es":
-        return `¿Eliminar la copia antigua en ${computer} del ${date}? Contiene carpetas de proyectos y archivos de los tripulantes de antes de esa fecha. Las ramas que solo existen allí se pierden para siempre.`;
-      case "fr":
-        return `Supprimer l’ancienne copie sur ${computer} du ${date} ? Elle contient des dossiers de projets et des fichiers des équipiers d’avant cette date. Les branches qui n’existent que là sont perdues définitivement.`;
-      case "ja":
-        return `${computer} の ${date} の古いコピーを削除しますか？それ以前のプロジェクトフォルダと乗組員のファイルが入っています。ここにしかないブランチは二度と戻りません。`;
-      case "ko":
-        return `${computer}의 ${date} 이전 사본을 삭제할까요? 그 전의 프로젝트 폴더와 선원의 파일이 들어 있어요. 여기에만 있는 분기는 되돌릴 수 없어요.`;
-      case "pl":
-        return `Usunąć starą kopię na komputerze ${computer} (${date})? Zawiera foldery projektów i pliki członków załogi sprzed tego dnia. Gałęzie, które istnieją tylko tam, znikną na zawsze.`;
-      case "pt-BR":
-        return `Excluir a cópia antiga em ${computer} de ${date}? Ela contém pastas de projetos e arquivos dos tripulantes de antes dessa data. Branches que só existem ali se perdem para sempre.`;
-      case "ru":
-        return `Удалить старую копию на компьютере ${computer} (${date})? В ней папки проектов и файлы членов экипажа за время до этого дня. Ветки, которые есть только там, исчезнут навсегда.`;
-      case "vi":
-        return `Xóa bản sao cũ trên ${computer} từ ${date}? Bản này chứa thư mục dự án và tệp của các thủy thủ từ trước đó. Các nhánh chỉ có ở đây sẽ mất vĩnh viễn.`;
-      case "zh-Hans":
-        return `要删除 ${computer} 上 ${date} 的旧副本吗？它包含那之前的项目文件夹和船员的文件。只存在于其中的分支将永久消失。`;
-      case "zh-Hant":
-        return `要刪除 ${computer} 上 ${date} 的舊副本嗎？它包含那之前的專案資料夾和船員的檔案。只存在於其中的分支將永久消失。`;
-      case "en-XA":
-        return `[Ðéļéţé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date}? Îţ ĥöļðš þŕöĵéçţ ƒöļðéŕš áñð çŕéŵɱáţéš' ƒîļéš ƒŕöɱ ƀéƒöŕé ţĥéñ. Ɓŕáñçĥéš ţĥáţ éẋîšţ öñļý ţĥéŕé áŕé ĝöñé ƒöŕ ĝööð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Delete the old copy on ‬${computer}‮ from ‬${date}‮? It holds project folders and crewmates' files from before then. Branches that exist only there are gone for good.‬`;
-    }
-    return `Delete the old copy on ${computer} from ${date}? It holds project folders and crewmates' files from before then. Branches that exist only there are gone for good.`;
-  }
-  function settingsGeneralSetAsideRemove() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `إزالة`;
-      case "cs":
-        return `Odstranit`;
-      case "de":
-        return `Entfernen`;
-      case "es":
-        return `Eliminar`;
-      case "fr":
-        return `Retirer`;
-      case "ja":
-        return `削除`;
-      case "ko":
-        return `지우기`;
-      case "pl":
-        return `Usuń`;
-      case "pt-BR":
-        return `Remover`;
-      case "ru":
-        return `Удалить`;
-      case "vi":
-        return `Xóa`;
-      case "zh-Hans":
-        return `移除`;
-      case "zh-Hant":
-        return `移除`;
-      case "en-XA":
-        return `[Ŕéɱöṽé ~~]`;
-      case "ar-XB":
-        return `‮Remove‬`;
-    }
-    return `Remove`;
-  }
-  function settingsGeneralSetAsideRemoveNamed(input) {
-    const computer = input.computer;
-    const date = input.date;
-    switch (currentLanguage()) {
-      case "ar":
-        return `إزالة النسخة القديمة على ${computer} من ${date}`;
-      case "cs":
-        return `Odstranit starou kopii na počítači ${computer} (${date})`;
-      case "de":
-        return `Die alte Kopie auf ${computer} vom ${date} entfernen`;
-      case "es":
-        return `Eliminar la copia antigua en ${computer} del ${date}`;
-      case "fr":
-        return `Retirer l’ancienne copie sur ${computer} du ${date}`;
-      case "ja":
-        return `${computer} の ${date} の古いコピーを削除`;
-      case "ko":
-        return `${computer}의 ${date} 이전 사본 지우기`;
-      case "pl":
-        return `Usuń starą kopię na komputerze ${computer} (${date})`;
-      case "pt-BR":
-        return `Remover a cópia antiga em ${computer} de ${date}`;
-      case "ru":
-        return `Удалить старую копию на компьютере ${computer} (${date})`;
-      case "vi":
-        return `Xóa bản sao cũ trên ${computer} từ ${date}`;
-      case "zh-Hans":
-        return `移除 ${computer} 上 ${date} 的旧副本`;
-      case "zh-Hant":
-        return `移除 ${computer} 上 ${date} 的舊副本`;
-      case "en-XA":
-        return `[Ŕéɱöṽé ţĥé öļð çöþý öñ ${computer} ƒŕöɱ ${date} ~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Remove the old copy on ‬${computer}‮ from ‬${date}`;
-    }
-    return `Remove the old copy on ${computer} from ${date}`;
-  }
-  function settingsGeneralSetAsideRemoved() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `أُزيلت. تعود المساحة مع حذف ملفاتها.`;
-      case "cs":
-        return `Odstraněno. Místo se uvolňuje, jak se mažou její soubory.`;
-      case "de":
-        return `Entfernt. Der Platz wird frei, während ihre Dateien gelöscht werden.`;
-      case "es":
-        return `Eliminada. El espacio vuelve a medida que se borran sus archivos.`;
-      case "fr":
-        return `Retirée. L’espace revient à mesure que ses fichiers sont supprimés.`;
-      case "ja":
-        return `削除しました。ファイルが消えるにつれて空き容量が戻ります。`;
-      case "ko":
-        return `지웠어요. 파일이 삭제되는 대로 공간이 돌아와요.`;
-      case "pl":
-        return `Usunięto. Miejsce wraca w miarę usuwania jej plików.`;
-      case "pt-BR":
-        return `Removida. O espaço volta à medida que os arquivos dela são excluídos.`;
-      case "ru":
-        return `Удалено. Место освобождается по мере удаления её файлов.`;
-      case "vi":
-        return `Đã xóa. Dung lượng trống dần trở lại khi các tệp được xóa.`;
-      case "zh-Hans":
-        return `已移除。随着文件删除，空间会逐渐释放。`;
-      case "zh-Hant":
-        return `已移除。隨著檔案刪除，空間會逐漸釋出。`;
-      case "en-XA":
-        return `[Ŕéɱöṽéð. Ţĥé šþáçé çöɱéš ƀáçķ áš îţš ƒîļéš áŕé ðéļéţéð. ~~~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Removed. The space comes back as its files are deleted.‬`;
-    }
-    return `Removed. The space comes back as its files are deleted.`;
-  }
-  function settingsGeneralSetAsideSize(input) {
-    const computer = input.computer;
-    const date = input.date;
-    const size = input.size;
-    switch (currentLanguage()) {
-      case "ar":
-        return `${computer}، ${date}: حتى ${size}`;
-      case "cs":
-        return `${computer}, ${date}: až ${size}`;
-      case "de":
-        return `${computer}, ${date}: bis zu ${size}`;
-      case "es":
-        return `${computer}, ${date}: hasta ${size}`;
-      case "fr":
-        return `${computer}, ${date} : jusqu’à ${size}`;
-      case "ja":
-        return `${computer}、${date}：最大 ${size}`;
-      case "ko":
-        return `${computer}, ${date}: 최대 ${size}`;
-      case "pl":
-        return `${computer}, ${date}: do ${size}`;
-      case "pt-BR":
-        return `${computer}, ${date}: até ${size}`;
-      case "ru":
-        return `${computer}, ${date}: до ${size}`;
-      case "vi":
-        return `${computer}, ${date}: tối đa ${size}`;
-      case "zh-Hans":
-        return `${computer}，${date}：最多 ${size}`;
-      case "zh-Hant":
-        return `${computer}，${date}：最多 ${size}`;
-      case "en-XA":
-        return `[${computer}, ${date}: ûþ ţö ${size} ~~~~]`;
-      case "ar-XB":
-        return `${computer}‮, ‬${date}‮: up to ‬${size}`;
-    }
-    return `${computer}, ${date}: up to ${size}`;
-  }
   function settingsGeneralShowInDock() {
     switch (currentLanguage()) {
       case "ar":
@@ -264530,37 +264283,37 @@ var PhoneCardCatalog = (function(exports) {
   function settingsPrivateSitesLead() {
     switch (currentLanguage()) {
       case "ar":
-        return `مواقع على شبكة مكتبك أو منزلك أو شبكتك الافتراضية الخاصة يجوز لمتصفحات المهام والروابط في البطاقات فتحها.`;
+        return `مواقع على شبكة مكتبك أو منزلك أو شبكتك الافتراضية الخاصة يجوز لمتصفحات المهام فتحها.`;
       case "cs":
-        return `Weby ve vaší kancelářské, domácí nebo VPN síti, které smějí otevírat prohlížeče úkolů a odkazy na kartách.`;
+        return `Weby ve vaší kancelářské, domácí nebo VPN síti, které smějí otevírat prohlížeče úkolů.`;
       case "de":
-        return `Websites im Netz deines Büros, deines Zuhauses oder deines VPN, die Aufgabenbrowser und Links auf Karten öffnen dürfen.`;
+        return `Websites im Netz deines Büros, deines Zuhauses oder deines VPN, die Aufgabenbrowser öffnen dürfen.`;
       case "es":
-        return `Sitios de la red de tu oficina, tu casa o tu VPN que los navegadores de tareas y los enlaces de las tarjetas pueden abrir.`;
+        return `Sitios de la red de tu oficina, tu casa o tu VPN que los navegadores de tareas pueden abrir.`;
       case "fr":
-        return `Les sites du réseau de votre bureau, de votre domicile ou de votre VPN que les navigateurs des tâches et les liens des cartes peuvent ouvrir.`;
+        return `Les sites du réseau de votre bureau, de votre domicile ou de votre VPN que les navigateurs des tâches peuvent ouvrir.`;
       case "ja":
-        return `タスクのブラウザーとカードのリンクが開いてよい、オフィス、自宅、VPN のネットワーク上のサイトです。`;
+        return `タスクのブラウザーが開いてよい、オフィス、自宅、VPN のネットワーク上のサイトです。`;
       case "ko":
-        return `작업 브라우저와 카드의 링크가 열 수 있는 사무실, 집, VPN 네트워크의 사이트예요.`;
+        return `작업 브라우저가 열 수 있는 사무실, 집, VPN 네트워크의 사이트예요.`;
       case "pl":
-        return `Strony w twojej sieci firmowej, domowej lub VPN, które mogą otwierać przeglądarki zadań i linki na kartach.`;
+        return `Strony w twojej sieci firmowej, domowej lub VPN, które mogą otwierać przeglądarki zadań.`;
       case "pt-BR":
-        return `Sites da rede do seu escritório, da sua casa ou da sua VPN que os navegadores das tarefas e os links dos cartões podem abrir.`;
+        return `Sites da rede do seu escritório, da sua casa ou da sua VPN que os navegadores das tarefas podem abrir.`;
       case "ru":
-        return `Сайты в вашей офисной, домашней сети или в сети VPN, которые могут открывать браузеры задач и ссылки на карточках.`;
+        return `Сайты в вашей офисной, домашней сети или в сети VPN, которые могут открывать браузеры задач.`;
       case "vi":
-        return `Các trang trong mạng văn phòng, gia đình hoặc VPN mà trình duyệt tác vụ và liên kết trên thẻ được phép mở.`;
+        return `Các trang trong mạng văn phòng, gia đình hoặc VPN mà trình duyệt tác vụ được phép mở.`;
       case "zh-Hans":
-        return `任务浏览器和卡片上的链接可以打开的、位于你的办公室、家庭或 VPN 网络上的网站。`;
+        return `任务浏览器可以打开的、位于你的办公室、家庭或 VPN 网络上的网站。`;
       case "zh-Hant":
-        return `任務瀏覽器和卡片上的連結可以開啟的、位於你的辦公室、家庭或 VPN 網路上的網站。`;
+        return `任務瀏覽器可以開啟的、位於你的辦公室、家庭或 VPN 網路上的網站。`;
       case "en-XA":
-        return `[Šîţéš öñ ýöûŕ öƒƒîçé, ĥöɱé öŕ ṼÞÑ ñéţŵöŕķ ţĥáţ ţášķ ƀŕöŵšéŕš áñð ļîñķš öñ çáŕðš ɱáý öþéñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Šîţéš öñ ýöûŕ öƒƒîçé, ĥöɱé öŕ ṼÞÑ ñéţŵöŕķ ţĥáţ ţášķ ƀŕöŵšéŕš ɱáý öþéñ. ~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Sites on your office, home or VPN network that task browsers and links on cards may open.‬`;
+        return `‮Sites on your office, home or VPN network that task browsers may open.‬`;
     }
-    return `Sites on your office, home or VPN network that task browsers and links on cards may open.`;
+    return `Sites on your office, home or VPN network that task browsers may open.`;
   }
   function settingsPrivateSitesOpen() {
     switch (currentLanguage()) {
@@ -287310,37 +287063,37 @@ var PhoneCardCatalog = (function(exports) {
   function settingsSteppedDownKept() {
     switch (currentLanguage()) {
       case "ar":
-        return `وضع هذا الحاسوب سجله الخاص بتلك الفترة جانبًا، ولا شيء يفتحه مرة أخرى.`;
+        return `يضع هذا الحاسوب سجله الخاص بتلك الفترة جانبًا، ولا شيء يفتحه مرة أخرى.`;
       case "cs":
-        return `Tento počítač odložil vlastní záznam z té doby stranou a nic ho znovu neotevře.`;
+        return `Tento počítač si vlastní záznam z té doby uchová stranou a nic ho znovu neotevře.`;
       case "de":
-        return `Dieser Computer hat sein eigenes Protokoll dieser Zeit beiseitegelegt, und nichts öffnet es wieder.`;
+        return `Dieser Computer legt sein eigenes Protokoll dieser Zeit beiseite, und nichts öffnet es wieder.`;
       case "es":
-        return `Esta computadora apartó su propio registro de ese tiempo, y nada lo vuelve a abrir.`;
+        return `Esta computadora aparta su propio registro de ese tiempo, y nada lo vuelve a abrir.`;
       case "fr":
-        return `Cet ordinateur a mis de côté sa propre fiche de cette période, et rien ne la rouvre.`;
+        return `Cet ordinateur met de côté sa propre fiche de cette période, et rien ne la rouvre.`;
       case "ja":
-        return `このコンピューターはその間の自分の記録を別の場所に移しました。その記録が再び開かれることはありません。`;
+        return `このコンピューターはその間の自分の記録を別に取っておき、二度と開きません。`;
       case "ko":
-        return `이 컴퓨터는 그 기간의 자기 기록을 따로 옮겨 두었고, 다시 열지 않아요.`;
+        return `이 컴퓨터는 그 기간의 자기 기록을 따로 보관하고, 다시 열지 않아요.`;
       case "pl":
-        return `Ten komputer odłożył na bok własny zapis z tamtego czasu i nic go już nie otworzy.`;
+        return `Ten komputer przechowuje osobno własny zapis z tamtego czasu i nic go już nie otworzy.`;
       case "pt-BR":
-        return `Este computador pôs de lado o próprio registro desse período, e nada o abre de novo.`;
+        return `Este computador guarda à parte o próprio registro desse período, e nada o abre de novo.`;
       case "ru":
-        return `Этот компьютер отложил собственную запись о том времени в сторону, и ничто её больше не откроет.`;
+        return `Этот компьютер хранит собственную запись о том времени отдельно, и ничто её больше не откроет.`;
       case "vi":
-        return `Máy tính này đã để riêng hồ sơ của khoảng thời gian đó, và không có gì mở lại nữa.`;
+        return `Máy tính này giữ riêng hồ sơ của khoảng thời gian đó ở một bên, và không có gì mở lại nữa.`;
       case "zh-Hans":
-        return `这台电脑已把那段时间自己的记录移到一旁，不会再打开。`;
+        return `这台电脑把那段时间自己的记录另外存放，不会再打开。`;
       case "zh-Hant":
-        return `這台電腦已把那段時間自己的紀錄移到一旁，不會再打開。`;
+        return `這台電腦把那段時間自己的紀錄另外存放，不會再打開。`;
       case "en-XA":
-        return `[Ţĥîš çöɱþûţéŕ šéţ îţš öŵñ ŕéçöŕð öƒ ţĥáţ ţîɱé ášîðé, áñð ñöţĥîñĝ öþéñš îţ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš çöɱþûţéŕ ķééþš îţš öŵñ ŕéçöŕð öƒ ţĥáţ ţîɱé šéţ ášîðé, áñð ñöţĥîñĝ öþéñš îţ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮This computer set its own record of that time aside, and nothing opens it again.‬`;
+        return `‮This computer keeps its own record of that time set aside, and nothing opens it again.‬`;
     }
-    return `This computer set its own record of that time aside, and nothing opens it again.`;
+    return `This computer keeps its own record of that time set aside, and nothing opens it again.`;
   }
   function settingsSteppedDownLabel() {
     switch (currentLanguage()) {
@@ -353383,6 +353136,9 @@ var PhoneCardCatalog = (function(exports) {
     cardFirstmateCrewOnlyChoose,
     cardFirstmateCrewOnlyOpen,
     cardFirstmateCrewOnlyTitle,
+    cardFirstmateRefusedMove,
+    cardFirstmateRefusedNoOther,
+    cardFirstmateRefusedStopped,
     cardGateStripHeading,
     cardGateStripNote,
     cardGotIt,
@@ -357462,12 +357218,16 @@ var PhoneCardCatalog = (function(exports) {
     secretsRowsOnce,
     secretsRowsTicked,
     secretsRowsTitle,
+    secretsSealAccess,
     secretsSealAction,
     secretsSealCopyLocked,
+    secretsSealGranted,
     secretsSealGroup,
     secretsSealLibraries,
     secretsSealNoCopy,
+    secretsSealPackages,
     secretsSealRecover,
+    secretsSealRestart,
     secretsSealRestored,
     secretsSealStarted,
     secretsSealStorage,
@@ -358654,20 +358414,6 @@ var PhoneCardCatalog = (function(exports) {
     settingsGeneralResetQuestionBoth,
     settingsGeneralResetUnreached,
     settingsGeneralResetting,
-    settingsGeneralSetAside,
-    settingsGeneralSetAsideConfirm,
-    settingsGeneralSetAsideDescription,
-    settingsGeneralSetAsideFailed,
-    settingsGeneralSetAsideKeep,
-    settingsGeneralSetAsideMeasuring,
-    settingsGeneralSetAsideNeeded,
-    settingsGeneralSetAsideNeededError,
-    settingsGeneralSetAsideQuestionRecord,
-    settingsGeneralSetAsideQuestionWork,
-    settingsGeneralSetAsideRemove,
-    settingsGeneralSetAsideRemoveNamed,
-    settingsGeneralSetAsideRemoved,
-    settingsGeneralSetAsideSize,
     settingsGeneralShowInDock,
     settingsGeneralStartAtLogin,
     settingsGeneralTasksPurged,
@@ -362548,6 +362294,9 @@ var PhoneCardCatalog = (function(exports) {
     "cardFirstmateCrewOnlyChoose": [],
     "cardFirstmateCrewOnlyOpen": [],
     "cardFirstmateCrewOnlyTitle": ["model"],
+    "cardFirstmateRefusedMove": ["model"],
+    "cardFirstmateRefusedNoOther": [],
+    "cardFirstmateRefusedStopped": ["model", "provider"],
     "cardGateStripHeading": ["label"],
     "cardGateStripNote": [],
     "cardGotIt": [],
@@ -366627,12 +366376,16 @@ var PhoneCardCatalog = (function(exports) {
     "secretsRowsOnce": [],
     "secretsRowsTicked": [],
     "secretsRowsTitle": ["count"],
+    "secretsSealAccess": ["computer", "user"],
     "secretsSealAction": [],
     "secretsSealCopyLocked": [],
+    "secretsSealGranted": ["computer"],
     "secretsSealGroup": [],
     "secretsSealLibraries": [],
     "secretsSealNoCopy": [],
+    "secretsSealPackages": ["computer", "packages"],
     "secretsSealRecover": [],
+    "secretsSealRestart": ["computer"],
     "secretsSealRestored": [],
     "secretsSealStarted": [],
     "secretsSealStorage": [],
@@ -367819,20 +367572,6 @@ var PhoneCardCatalog = (function(exports) {
     "settingsGeneralResetQuestionBoth": ["home"],
     "settingsGeneralResetUnreached": ["home"],
     "settingsGeneralResetting": [],
-    "settingsGeneralSetAside": [],
-    "settingsGeneralSetAsideConfirm": [],
-    "settingsGeneralSetAsideDescription": [],
-    "settingsGeneralSetAsideFailed": [],
-    "settingsGeneralSetAsideKeep": [],
-    "settingsGeneralSetAsideMeasuring": ["computer", "date"],
-    "settingsGeneralSetAsideNeeded": [],
-    "settingsGeneralSetAsideNeededError": [],
-    "settingsGeneralSetAsideQuestionRecord": ["computer", "date"],
-    "settingsGeneralSetAsideQuestionWork": ["computer", "date"],
-    "settingsGeneralSetAsideRemove": [],
-    "settingsGeneralSetAsideRemoveNamed": ["computer", "date"],
-    "settingsGeneralSetAsideRemoved": [],
-    "settingsGeneralSetAsideSize": ["computer", "date", "size"],
     "settingsGeneralShowInDock": [],
     "settingsGeneralStartAtLogin": [],
     "settingsGeneralTasksPurged": ["count"],
@@ -371718,6 +371457,9 @@ var PhoneCardCatalog = (function(exports) {
     cardFirstmateCrewOnlyChoose,
     cardFirstmateCrewOnlyOpen,
     cardFirstmateCrewOnlyTitle,
+    cardFirstmateRefusedMove,
+    cardFirstmateRefusedNoOther,
+    cardFirstmateRefusedStopped,
     cardGateStripHeading,
     cardGateStripNote,
     cardGotIt,
@@ -375797,12 +375539,16 @@ var PhoneCardCatalog = (function(exports) {
     secretsRowsOnce,
     secretsRowsTicked,
     secretsRowsTitle,
+    secretsSealAccess,
     secretsSealAction,
     secretsSealCopyLocked,
+    secretsSealGranted,
     secretsSealGroup,
     secretsSealLibraries,
     secretsSealNoCopy,
+    secretsSealPackages,
     secretsSealRecover,
+    secretsSealRestart,
     secretsSealRestored,
     secretsSealStarted,
     secretsSealStorage,
@@ -376989,20 +376735,6 @@ var PhoneCardCatalog = (function(exports) {
     settingsGeneralResetQuestionBoth,
     settingsGeneralResetUnreached,
     settingsGeneralResetting,
-    settingsGeneralSetAside,
-    settingsGeneralSetAsideConfirm,
-    settingsGeneralSetAsideDescription,
-    settingsGeneralSetAsideFailed,
-    settingsGeneralSetAsideKeep,
-    settingsGeneralSetAsideMeasuring,
-    settingsGeneralSetAsideNeeded,
-    settingsGeneralSetAsideNeededError,
-    settingsGeneralSetAsideQuestionRecord,
-    settingsGeneralSetAsideQuestionWork,
-    settingsGeneralSetAsideRemove,
-    settingsGeneralSetAsideRemoveNamed,
-    settingsGeneralSetAsideRemoved,
-    settingsGeneralSetAsideSize,
     settingsGeneralShowInDock,
     settingsGeneralStartAtLogin,
     settingsGeneralTasksPurged,
