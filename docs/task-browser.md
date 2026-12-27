@@ -378,10 +378,8 @@ the browser's fact carries it as `reach` (`browser-reach` in `src/shared/contrac
   and nothing waits for it.
   Chrome sends a request it still holds on its way when its page closes,
   so the host answers what waits before it closes a page.
-  A site that closes its own page can still reach a port the guard carries:
-  with a call it makes just before,
-  or with a `no-cors` read that waits,
-  which it can draw out to `MAKER_WAIT_MS` by keeping its script busy.
+  A call that still waited when a site closed its own page is judged once more at Chrome's browser session,
+  as the calls below are.
   A worker made from a `data:` address has no site,
   so it never uses Allow once.
   A frame's own document load is judged by the page the frame was made in.
