@@ -261,10 +261,12 @@ const KEY_HEADER = AXI_KEY_HEADER;
 const CAP_MARGIN_MS = 750;
 /**
  * How long an operation is given at the least, however late in its shell it
- * starts: its answer waits for the disk (`onDisk`), 13 ms at the middle and 129 at
- * most when measured, and one put by for that would have the shell's next command
- * read it back instead of running. Past the shell's limit is safe, since a shell
- * told its command reached the app waits up to one limit more (`answering`).
+ * starts: its answer waits for the disk (`onDisk`), and one put by for that would
+ * have the shell's next command read it back instead of running. It covers a disk
+ * that keeps up, where the wait measured 13 ms at the middle and 129 at most; an
+ * overloaded one took seconds, and still has a late command put by. Past the
+ * shell's limit is safe, since a shell told its command reached the app waits up to
+ * one limit more (`answering`).
  */
 const LATE_ANSWER_MS = 250;
 /** A command process that has not answered by now is stopped. */
