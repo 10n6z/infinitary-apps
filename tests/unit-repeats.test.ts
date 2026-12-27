@@ -818,6 +818,9 @@ describe("the pull request's direct-reader round", () => {
         join(checkout, ".github", "windows-tests", "folder-panel.yml"),
         `name: Folder panel\ntest: ${added}\n`,
       );
+      mkdirSync(join(checkout, "tests"));
+      for (const file of ["tsconfig.node.json", "tsconfig.web.json"])
+        cpSync(resolve(import.meta.dirname, "..", file), join(checkout, file));
       for (const file of [added, portable]) {
         mkdirSync(dirname(join(checkout, file)), { recursive: true });
         writeFileSync(join(checkout, file), "");
