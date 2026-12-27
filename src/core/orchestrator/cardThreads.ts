@@ -50,7 +50,6 @@ import {
 } from "./cardMutationText";
 import { resolveRevisionTargets, revisionLinks } from "./cardNavigation";
 import { putOffRefusal } from "./cardPutOff";
-import { authorOnlyRefusal, taskOwnedRefusal } from "./contributionFields";
 import {
   crewmateSettleRefusal,
   firstmateSettleRefusal,
@@ -58,6 +57,7 @@ import {
   signOffRefusal,
 } from "./cardSignOff";
 import type { CardAuthorRef, CardServiceHost, CardStack } from "./cardStackTypes";
+import { authorOnlyRefusal, taskOwnedRefusal } from "./contributionFields";
 import { FIRSTMATE_DOWN_CARD_IDS } from "./hostCards";
 import { waitingCardWords } from "./idleWakes";
 import { type AnswerClose, stillAskingOf } from "./keepsOpen";

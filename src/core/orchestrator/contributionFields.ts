@@ -55,5 +55,6 @@ export function taskOwnedRefusal(raw: EmittedCardInput): string | undefined {
       "browser controls",
   ].filter(Boolean);
   if (owned.length === 0) return undefined;
+  // i18n-exempt: a refusal served only to the writer's model, never shown to a person
   return `${owned.join(", ")} belong to the card's own task and author; leave them out of a contribution.`;
 }
