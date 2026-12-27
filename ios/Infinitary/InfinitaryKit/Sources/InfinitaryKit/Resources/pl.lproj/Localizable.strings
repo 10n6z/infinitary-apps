@@ -2587,6 +2587,7 @@
 "feedNoted" = "Odnotowano: %1$@";
 "feedPersonalized" = "Pierwszy oficer · spersonalizowano: %1$@";
 "feedProblem" = "Problem: %1$@";
+"feedProblemClientStartShortage" = "komputer nie miał miejsca, by uruchomić program członka załogi – spróbuj ponownie za chwilę";
 "feedProblemFirstMateTold" = "coś poszło nie tak – twój pierwszy oficer już wie";
 "feedProblemNamedFirstMateTold" = "%1$@ – twój pierwszy oficer już wie";
 "feedProblemRetriedOnItsOwn" = "%1$@ – aplikacja sama spróbuje ponownie";

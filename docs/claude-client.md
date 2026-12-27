@@ -17,6 +17,9 @@ the client or on Linux the keeper above it (`docs/helper/leftover-parent.md`),
 as its task's process root and releases the root on process exit.
 The resource observer never signals that process; the existing session lifecycle still owns close and cancellation.
 The client's stderr goes to the existing host log callback.
+A client the system refuses to start for want of room for one more program, the child's error event naming `EAGAIN`, `ENOMEM`, `EMFILE` or `ENFILE` with no pid, is a passing shortage: the hook keeps that code (`ClaudeClientExit.startShortage`), since the SDK's wrapped error may not, and the session ends the prompt with `ClientStartShortage`.
+No model read that prompt, so a crewmate's turn takes the honest retry with its task open (`docs/inbox.md`, "The honest retry"), and its Activity line says the computer had no room to start the crewmate's program.
+A missing or refused program (`ENOENT`, `EACCES`) keeps its own handling.
 The SDK's custom-process contract delivers plain process exit, unlike its default local adapter's bounded stderr-close delay and built-in stderr tail in exit errors, so a client's exit error carries its code but no stderr tail; diagnostics remain in the host log.
 Task attribution and its limitations are owned by `docs/helper.md`, "Running tasks’ resource use".
 

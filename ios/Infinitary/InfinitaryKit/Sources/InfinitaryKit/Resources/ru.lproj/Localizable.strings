@@ -2587,6 +2587,7 @@
 "feedNoted" = "Заметка: %1$@";
 "feedPersonalized" = "Старпом · персонализация: %1$@";
 "feedProblem" = "Проблема: %1$@";
+"feedProblemClientStartShortage" = "на компьютере не было места, чтобы запустить программу члена экипажа — попробуйте снова чуть позже";
 "feedProblemFirstMateTold" = "что-то пошло не так — ваш старпом в курсе";
 "feedProblemNamedFirstMateTold" = "%1$@ — ваш старпом в курсе";
 "feedProblemRetriedOnItsOwn" = "%1$@ — приложение повторит попытку само";

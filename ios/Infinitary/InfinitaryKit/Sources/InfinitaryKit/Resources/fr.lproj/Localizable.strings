@@ -2587,6 +2587,7 @@
 "feedNoted" = "Noté : %1$@";
 "feedPersonalized" = "Second · personnalisé : %1$@";
 "feedProblem" = "Problème : %1$@";
+"feedProblemClientStartShortage" = "l’ordinateur n’avait pas la place de lancer le programme de l’équipier – réessayez dans un instant";
 "feedProblemFirstMateTold" = "un problème est survenu – votre second est prévenu";
 "feedProblemNamedFirstMateTold" = "%1$@ – votre second est prévenu";
 "feedProblemRetriedOnItsOwn" = "%1$@ – l’app réessaie automatiquement";

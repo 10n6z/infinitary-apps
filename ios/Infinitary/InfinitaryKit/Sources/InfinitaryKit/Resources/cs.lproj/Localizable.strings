@@ -2587,6 +2587,7 @@
 "feedNoted" = "Poznamenáno: %1$@";
 "feedPersonalized" = "První důstojník · přizpůsobeno: %1$@";
 "feedProblem" = "Problém: %1$@";
+"feedProblemClientStartShortage" = "počítač neměl místo ke spuštění programu člena posádky – zkuste to za chvíli znovu";
 "feedProblemFirstMateTold" = "něco se pokazilo – váš první důstojník o tom ví";
 "feedProblemNamedFirstMateTold" = "%1$@ – váš první důstojník o tom ví";
 "feedProblemRetriedOnItsOwn" = "%1$@ – aplikace to sama zkouší znovu";

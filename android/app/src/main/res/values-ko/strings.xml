@@ -2893,6 +2893,7 @@
     <string name="feedNoted">기록함: %1$s</string>
     <string name="feedPersonalized">일등항해사 · 맞춤 설정: %1$s</string>
     <string name="feedProblem">문제: %1$s</string>
+    <string name="feedProblemClientStartShortage">컴퓨터에 선원의 프로그램을 시작할 여유가 없었어요. 잠시 후 다시 시도하세요</string>
     <string name="feedProblemFirstMateTold">문제가 생겼어요. 일등항해사에게 알렸어요</string>
     <string name="feedProblemNamedFirstMateTold">%1$s. 일등항해사에게 알렸어요</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s. 앱이 자동으로 다시 시도해요</string>

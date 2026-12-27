@@ -2587,6 +2587,7 @@
 "feedNoted" = "Anotado: %1$@";
 "feedPersonalized" = "Primer oficial · personalizó: %1$@";
 "feedProblem" = "Problema: %1$@";
+"feedProblemClientStartShortage" = "la computadora no tenía espacio para iniciar el programa del tripulante: inténtalo de nuevo en un momento";
 "feedProblemFirstMateTold" = "algo salió mal: tu primer oficial ya lo sabe";
 "feedProblemNamedFirstMateTold" = "%1$@: tu primer oficial ya lo sabe";
 "feedProblemRetriedOnItsOwn" = "%1$@: la app lo vuelve a intentar sola";

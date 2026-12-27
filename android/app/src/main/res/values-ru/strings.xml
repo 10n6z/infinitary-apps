@@ -3196,6 +3196,7 @@
     <string name="feedNoted">Заметка: %1$s</string>
     <string name="feedPersonalized">Старпом · персонализация: %1$s</string>
     <string name="feedProblem">Проблема: %1$s</string>
+    <string name="feedProblemClientStartShortage">на компьютере не было места, чтобы запустить программу члена экипажа — попробуйте снова чуть позже</string>
     <string name="feedProblemFirstMateTold">что-то пошло не так — ваш старпом в курсе</string>
     <string name="feedProblemNamedFirstMateTold">%1$s — ваш старпом в курсе</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s — приложение повторит попытку само</string>

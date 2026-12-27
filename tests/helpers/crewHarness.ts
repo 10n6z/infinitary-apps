@@ -98,7 +98,7 @@ export type FakeCrewmate = FakeSession & {
   /** The order each prompt was handed with, which a read the case plays names. */
   promptOrders: (string | undefined)[];
   finishPrompt: () => void;
-  failPrompt: (message: string) => void;
+  failPrompt: (message: string | Error) => void;
   steer: Mock<ModelSession["steer"]>;
   dispose: Mock<ModelSession["dispose"]>;
 };
@@ -152,7 +152,7 @@ export function fakeCrewmate(options: FakeSessionOptions = {}): FakeCrewmate {
       session.aborts.push(failure);
     },
     finishPrompt: () => session.settle(),
-    failPrompt: (message: string) => session.rejectPrompt(message),
+    failPrompt: (message: string | Error) => session.rejectPrompt(message),
     steer: vi.fn(steer),
     dispose: vi.fn(dispose),
   });

@@ -19,6 +19,7 @@ import {
 } from "../session/personalResources";
 import { projectSkillNames } from "../session/projectResources";
 import {
+  ClientStartShortage,
   type ContractStamp,
   type ModelSession,
   type SafeStopOptions,
@@ -144,6 +145,8 @@ type Connection = {
   /** Hands this client's lease on the account's store back. */
   release: () => void;
   costReports?: ClaudeCostSubscription;
+  /** Watches the clients this attachment spawned, and whether the system refused to start one. */
+  exit: ClaudeClientExit;
 };
 
 /** One prompt's caller, owned by its starting or running turn. */
@@ -1092,6 +1095,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       closing: false,
       done: Promise.resolve(),
       release,
+      exit,
       ...(costReports ? { costReports } : {}),
     };
     this.connection = connection;
@@ -1560,7 +1564,11 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     const turn = this.turn;
     if (turn.kind === "idle") return;
     if (!this.promptAcked() && this.backToWhole(message)) return;
-    this.settle(turn.kind === "running" && turn.failed ? undefined : caught);
+    // The child's error event came before the SDK's wrapped error, so the
+    // typed fact is already there.
+    const shortage = connection.exit.startShortage();
+    const failure = shortage !== undefined ? new ClientStartShortage(shortage, message) : caught;
+    this.settle(turn.kind === "running" && turn.failed ? undefined : failure);
   }
 
   protected streamEnded(stream: AsyncIterable<unknown>): void {

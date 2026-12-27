@@ -2994,6 +2994,7 @@
     <string name="feedNoted">Notiert: %1$s</string>
     <string name="feedPersonalized">Erster Offizier · personalisiert: %1$s</string>
     <string name="feedProblem">Problem: %1$s</string>
+    <string name="feedProblemClientStartShortage">auf dem Computer war kein Platz, um das Programm des Crewmitglieds zu starten – versuche es gleich erneut</string>
     <string name="feedProblemFirstMateTold">etwas ist schiefgelaufen – dein erster Offizier ist informiert</string>
     <string name="feedProblemNamedFirstMateTold">%1$s – dein erster Offizier ist informiert</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s – die App versucht es automatisch erneut</string>

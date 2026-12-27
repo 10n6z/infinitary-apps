@@ -2693,6 +2693,7 @@ object PhoneMessages {
     fun `feedNoted`(`text`: String): String = PhoneWords.format("feedNoted", listOf(`text`))
     fun `feedPersonalized`(`text`: String): String = PhoneWords.format("feedPersonalized", listOf(`text`))
     fun `feedProblem`(`problem`: String): String = PhoneWords.format("feedProblem", listOf(`problem`))
+    fun `feedProblemClientStartShortage`(): String = PhoneWords.format("feedProblemClientStartShortage", listOf())
     fun `feedProblemFirstMateTold`(): String = PhoneWords.format("feedProblemFirstMateTold", listOf())
     fun `feedProblemNamedFirstMateTold`(`problem`: String): String = PhoneWords.format("feedProblemNamedFirstMateTold", listOf(`problem`))
     fun `feedProblemRetriedOnItsOwn`(`problem`: String): String = PhoneWords.format("feedProblemRetriedOnItsOwn", listOf(`problem`))
