@@ -1314,6 +1314,7 @@ public enum PhoneMessages {
     public static func `cardShareKindComputer`() -> String { PhoneWords.format("cardShareKindComputer", []) }
     public static func `cardShareKindEmail`() -> String { PhoneWords.format("cardShareKindEmail", []) }
     public static func `cardShareKindKey`() -> String { PhoneWords.format("cardShareKindKey", []) }
+    public static func `cardShareKindNamed`() -> String { PhoneWords.format("cardShareKindNamed", []) }
     public static func `cardShareKindPath`() -> String { PhoneWords.format("cardShareKindPath", []) }
     public static func `cardShareLead`() -> String { PhoneWords.format("cardShareLead", []) }
     public static func `cardShareLinkUntil`(`date`: String) -> String { PhoneWords.format("cardShareLinkUntil", [`date`]) }
@@ -11996,6 +11997,7 @@ extension PhoneWords {
         "cardShareKindComputer": [],
         "cardShareKindEmail": [],
         "cardShareKindKey": [],
+        "cardShareKindNamed": [],
         "cardShareKindPath": [],
         "cardShareLead": [],
         "cardShareLinkUntil": ["date"],
