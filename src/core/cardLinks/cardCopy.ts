@@ -48,8 +48,8 @@ const TYPEFACE_ADDRESS = new RegExp(
   "g",
 );
 /**
- * Any other address at the app's own scheme in a style or script - a recording, a sound, a data file or a log, which
- * stay on this computer - but the design system's typefaces, which the page carries itself.
+ * Any other address at the app's own scheme in a style or an attribute - a recording, a sound, a data file or a log,
+ * which stay on this computer - but the design system's typefaces, which the page carries itself.
  */
 const FRAME_ADDRESS = new RegExp(`${APP_FRAME_SCHEME}://(?!fonts/)[^\\s"')]*`, "g");
 

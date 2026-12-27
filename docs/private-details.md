@@ -16,7 +16,7 @@ Names, computer names, user names, a user name at a computer's local name (`sam@
   local network names and the first mate's computers' names,
   keys by `KEY_FORMATS` (`src/shared/keyFormats.ts`),
   and values that follow a sensitive name ("Values found by their name").
-  A computer's name is found however its apostrophe is written: macOS names a computer `Sam’s MacBook Pro`, a keyboard types `Sam's MacBook Pro`, and a card's script may write `Sam\'s MacBook Pro`.
+  A computer's name is found however its apostrophe is written: macOS names a computer `Sam’s MacBook Pro`, a keyboard types `Sam's MacBook Pro`, and code may write `Sam\'s MacBook Pro`.
   Words an author hides in the Share panel are found the same way (`writtenEitherWay`): with `O'Brien` typed, `O’Brien` is hidden too.
   Task search and the `/feedback` guard read apostrophes and quotes by the same rule (`plainQuotes`, `src/shared/searchText.ts`).
   The Share panel lists the name once however often and whichever way the card writes it, and showing it shows each place as written.
@@ -85,7 +85,7 @@ A name and a value in separate elements, such as a table's two cells or a label 
 - After a terminal's color code, or a line break or tab written as code writes it: `Saved to\n/Users/sam/notes.md`.
   Before anything but a path's own start, `\n` may open a Windows folder's name (`C:\notes`), so there it is read as written.
 - A color code inside a web address, such as the one before a port a development server prints in bold, starts only a home folder, as a colon does there.
-- A script's pattern after a colon, as in `{ dark:/night/.test(name) }`, is no path, so the script still runs.
+- A script's pattern after a colon, as in `{ dark:/night/.test(name) }`, is no path: code a card shows stays readable.
 - A Windows path starts at its drive, and its slashes may lean either way, be doubled as code writes them, or mix: `C:\Users\sam`, `C:/Users/sam`, `C:\\Users\\sam`.
 - A slash JSON writes as `\/` reads as a plain one, so `\/Users\/sam\/notes.md` is a path and `https:\/\/example.com\/photos\/new` a web address.
   JSON writes every slash that way, so a word holding a plain slash too, such as the script's pattern `/^\/api\/orders/`, is read as it stands.

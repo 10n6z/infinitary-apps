@@ -320,8 +320,8 @@ const WRITTEN_BREAKS =
 /**
  * `text` as its paths are read, and where a place in it stands in `text`: a color code is `COLOR`s, a written line
  * break is real ones, and a slash JSON writes as `\/` is a plain one. JSON writes every slash of a word that way, so a
- * word that also holds a plain one is a script's pattern (`/^\/api\/orders/`) and stays as it is, or the card's own
- * script would no longer run.
+ * word that also holds a plain one is a script's pattern (`/^\/api\/orders/`): code a card shows is no path, and stays
+ * readable.
  */
 function asPathsRead(text: string): { read: string; place: (at: number) => number } {
   const coded = text
