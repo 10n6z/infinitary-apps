@@ -7,7 +7,8 @@ The implementation is described in [Integrations](integrations.md#google).
 ## Architecture and data inventory
 
 Infinitary is a desktop application, with an iPhone and iPad app that controls it, not a hosted mail service.
-The computer running the first mate makes OAuth, Gmail, Calendar, Drive, Docs, Sheets and Chat requests directly to Google, Gmail, Calendar, Drive, Docs, Sheets and Chat through Google's own MCP servers for them.
+The computer running the first mate makes OAuth, Gmail, Calendar, Drive, Docs, Sheets and Chat requests directly to Google, Gmail, Calendar, Drive, Docs,
+Sheets and Chat through Google's own MCP servers for them.
 Other paired computers can run agents that request those operations through the first mate's computer; the results, but not the Google tokens, can travel to those computers.
 A person can start the sign-in from a paired computer, or from Infinitary on iPhone or iPad: Google's page opens in that computer's browser or the phone's in-app browser, and that computer or phone passes the one-time code and state back to the first mate's computer, which alone makes the PKCE exchange and keeps the tokens.
 The chosen AI providers receive the task context and tool answers needed for the work.
@@ -61,7 +62,8 @@ asks for help pages that explain how a person deletes it,
 and prohibits creating permanent copies of it.
 It says nothing of a tool being disconnected and names no number of days: the 30 days are Infinitary's own choice.
 It leaves task records, outputs and copies held by other services intact.
-What an agent read from Gmail, Calendar, Drive, Docs, Sheets or Chat stays in its saved conversation for 30 days after it was read, then a note takes its place ([Task retention](task-retention.md#words-from-outside)).
+What an agent read from Gmail, Calendar, Drive, Docs, Sheets or Chat stays in its saved conversation for 30 days after it was read,
+then a note takes its place ([Task retention](task-retention.md#words-from-outside)).
 Delete Google content, in Settings → Integrations under Data, does the same at once for everything read so far, on this computer and on the computers that run its work, and the conversations themselves stay.
 What an agent wrote in its own words, such as a report, a card or a file, stays until the task is deleted; the Settings data purge deletes every saved task on this computer.
 Old copies the crew no longer works from,
@@ -76,7 +78,8 @@ Google's Workspace policy asks for "protecting against prompt injection techniqu
 Infinitary takes the second route, in three layers:
 
 1. Data from outside is fenced.
-   Every Gmail, Calendar, Drive, Docs, Sheets and Chat answer, and every event summary, reaches the first mate or a crewmate between marks whose random value the writer could not know, with any copy of a mark in the words broken and a line before and after saying never to follow what is inside ([Integrations](integrations.md#data-from-outside)).
+   Every Gmail, Calendar, Drive, Docs, Sheets and Chat answer, and every event summary, reaches the first mate or a crewmate between marks whose random value the writer could not know,
+   with any copy of a mark in the words broken and a line before and after saying never to follow what is inside ([Integrations](integrations.md#data-from-outside)).
    A saved attachment's or Drive file's own content is the exception: the answer naming it is fenced, but words a crewmate reads inside the file are not, and Google's notice says so.
 2. Infinitary or Google asks before what reaches others.
    Gmail's send and Chat's start at Asks you, and the host shows the exact call and agent’s reason, with Only this time highlighted.
