@@ -65,6 +65,9 @@ export const SLOWING_FAILED_STALL = 0.1;
  * 15% as pages came back in. A peak that paged out kept over a quarter free.
  */
 export const SWAP_FULL_LEFT = 0.2;
+/** File pages faulted back per second. The low-stall freeze reread over
+ * 3,000 per second; an occasional reread is not a failing throttle. */
+const REFAULTS_PER_SECOND = 1_000;
 /** How long an event stays in the readings, so a home that missed a few still reads it. */
 export const CREW_EVENT_KEEP_MS = 10 * 60_000;
 /** The app's peak is read again this often, which may lower the ceiling. */
@@ -140,11 +143,14 @@ export class CrewMemory {
   private looked = false;
   private readonly programs = new Map<string, { kills: number; memory: number }>();
   private crewPressed: number | undefined;
+  private localPressed: number | undefined;
   /**
-   * When the crew was first held in this stretch, its `full` stall then, and
-   * whether every look since found nothing left to free.
+   * Keep the initial stall total for the whole window. Compare refaults at
+   * each look so one burst of rereads cannot count as sustained churn.
    */
-  private slowing: { since: number; stalled: number; spent: boolean } | undefined;
+  private slowing:
+    | { since: number; stalled: number; rereading: boolean; refaults: number; last: number }
+    | undefined;
   /** A change of the crew's limits still under way: a look then would judge by limits about to go. */
   private easing = false;
   private readonly heldUntil = new Map<string, number>();
@@ -233,7 +239,12 @@ export class CrewMemory {
     const pressed = memoryEvent(crewEvents, "high") + memoryEvent(crewEvents, "max");
     const crewHeld = this.crewPressed !== undefined && pressed > this.crewPressed;
     this.crewPressed = pressed;
-    this.easeCrew(groups, crewHeld, now);
+    // A task reclaiming at its own limit also increments the hierarchical
+    // counters. That can explain a held notice, not a crew-wide lift.
+    const local = read(join(groups.crewFolder, "memory.events.local"));
+    const localPressed = memoryEvent(local, "high") + memoryEvent(local, "max");
+    this.easeCrew(groups, this.localPressed !== undefined && localPressed > this.localPressed, now);
+    this.localPressed = localPressed;
     for (const name of this.files.folders(groups.crewFolder)) {
       if (!name.endsWith(".slice")) continue;
       const folder = join(groups.crewFolder, name);
@@ -343,7 +354,7 @@ export class CrewMemory {
    * while a busy program runs beside the stuck ones, or while they wait for
    * the disk to read code the kernel dropped before it was used twice, and is
    * absent where the kernel keeps no `memory.pressure`. The second sign is
-   * sustained pressure with little file cache left and swap nearly full.
+   * sustained rereading of evicted files with little cache and swap nearly full.
    * After a lift, pages can come back from swap and fill the new room while
    * the same programs still compete for the last few pages at the ceiling.
    *
@@ -392,14 +403,19 @@ export class CrewMemory {
       droppable(stat) < others &&
       (swapLeft <= groups.swapMaxBytes * SWAP_FULL_LEFT || (lifted && left < others));
     const stalled = stalledUs(read(join(groups.crewFolder, "memory.pressure")), "full");
-    this.slowing ??= { since: now, stalled, spent };
-    this.slowing.spent &&= spent;
+    const refaults = memoryEvent(stat, "workingset_refault_file");
+    const sample = { since: now, stalled, rereading: spent, refaults, last: now };
+    this.slowing ??= sample;
     const before = this.slowing;
+    before.rereading &&=
+      spent && refaults - before.refaults >= (REFAULTS_PER_SECOND * (now - before.last)) / 1000;
+    before.refaults = refaults;
+    before.last = now;
     const heldMs = now - before.since;
     if (heldMs < SLOWING_FAILED_MS) return;
-    this.slowing = { since: now, stalled, spent };
+    this.slowing = sample;
     const stalledShare = (stalled - before.stalled) / (heldMs * 1000);
-    if (!before.spent && stalledShare < SLOWING_FAILED_STALL) return;
+    if (!before.rereading && stalledShare < SLOWING_FAILED_STALL) return;
     const most = largest(
       tasks,
       ({ folder }) =>
@@ -409,7 +425,11 @@ export class CrewMemory {
     if (!most) return;
     const holds = wholeNumber(read(join(most.folder, "memory.current")));
     // systemd refuses a limit of 0, which a task with most of its memory in swap could come to.
-    this.ease(lift(most.name, Math.max(MIB, holds + Math.min(others, left - others))));
+    const cap = Number(read(join(most.folder, "memory.max"))?.trim());
+    const target = holds + Math.min(others, left - others);
+    const next = Math.max(MIB, Number.isFinite(cap) ? Math.min(target, cap - others) : target);
+    if (next >= cap) return;
+    this.ease(lift(most.name, next));
   }
 
   private ease(change: Promise<void>): void {

@@ -256,7 +256,7 @@ it is the ceiling itself.
 The line does not count what tasks' programs outside runs hold,
 such as their model clients,
 so admitted runs can still reach the slowing point beside them,
-and the app ends a slowing that fails ([When slowing the crew fails](helper/when-slowing-fails.md)).
+and the app watches for signs that slowing has failed ([When slowing the crew fails](helper/when-slowing-fails.md)).
 A claim that declares more memory than that, read from a fresh reading, can never start, so the line refuses it at once with words naming the most it may declare in MiB, unless a recorded override passes its task (INF-6381).
 A waiting run that can never fit, such as one saved before this rule or claimed without a fresh reading, leaves the line at the next fresh reading, and its next claim is refused.
 Further requests need 80 percent of whole-computer observed idle processors, minus the full processor declarations of admitted starts not yet covered by a qualifying aggregate interval.
@@ -419,8 +419,8 @@ The app itself never kills,
 pauses,
 slows or moves a running program on a memory pressure change;
 on Linux the kernel slows task programs held at the crew's memory ceiling,
-and where that fails for 30 seconds the app limits the task that holds the most,
-inside which the kernel then stops a program if it must;
+and when the watch detects failed slowing over a 30-second window it limits the task that holds the most.
+The kernel may stop a program if it cannot free enough memory;
 on Windows the system refuses them memory past it,
 and the crewmate hears each ([helper.md](helper.md),
 "Task programs in groups of their own";

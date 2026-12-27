@@ -108,7 +108,14 @@ export function crewCeiling(totalBytes: number, appPeakBytes = 0): CrewCeiling {
   const reserveBytes = Math.ceil(
     Math.max(RESERVE_FLOOR_BYTES, totalBytes * RESERVE_SHARE, appShare),
   );
-  const ceilingBytes = Math.max(0, Math.floor(totalBytes - reserveBytes));
+  return atCeiling(totalBytes, Math.max(0, Math.floor(totalBytes - reserveBytes)), reserveBytes);
+}
+
+function atCeiling(
+  totalBytes: number,
+  ceilingBytes: number,
+  reserveBytes = totalBytes - ceilingBytes,
+): CrewCeiling {
   return {
     totalBytes,
     reserveBytes,
@@ -204,15 +211,23 @@ const localHost = (): CrewHost => ({
 
 let current: CrewGroups = { kind: "off", why: "not-linux" };
 let starting: Promise<CrewGroups> | undefined;
+let readLimit: CrewHost["read"] | undefined;
 
-/** The groups as the last start found them; off until one has finished. */
+/** A timed-out refresh can still lower the hard ceiling after systemctl returns.
+ * Reconcile it for both admission and the watch, never raising a known limit. */
 export function crewGroups(): CrewGroups {
+  if (current.kind === "on" && readLimit) {
+    const max = numberIn(readLimit(join(current.crewFolder, "memory.max")));
+    if (max !== undefined && max < current.ceilingBytes)
+      current = { ...current, ...atCeiling(current.totalBytes, max) };
+  }
   return current;
 }
 
 /** The crew's memory ceiling where the groups are on. */
 export function crewCeilingBytes(): number | undefined {
-  return current.kind === "on" ? current.ceilingBytes : undefined;
+  const groups = crewGroups();
+  return groups.kind === "on" ? groups.ceilingBytes : undefined;
 }
 
 /**
@@ -221,7 +236,8 @@ export function crewCeilingBytes(): number | undefined {
  * every task's programs. A lift leaves it as it is.
  */
 export function crewLineBytes(): number | undefined {
-  return current.kind === "on" ? current.highBytes : undefined;
+  const groups = crewGroups();
+  return groups.kind === "on" ? groups.highBytes : undefined;
 }
 
 /**
@@ -232,6 +248,7 @@ export function crewLineBytes(): number | undefined {
 export function startCrewGroups(host: CrewHost = localHost()): Promise<CrewGroups> {
   starting ??= detect(host).then((found) => {
     current = found;
+    readLimit = host.read;
     console.info(
       found.kind === "on"
         ? `[crew-groups] on: ceiling ${Math.round(found.ceilingBytes / MIB)} MiB of ${Math.round(found.totalBytes / MIB)} MiB`
@@ -245,6 +262,7 @@ export function startCrewGroups(host: CrewHost = localHost()): Promise<CrewGroup
 /** Tests only: forget what a start found. */
 export function resetCrewGroups(groups: CrewGroups = { kind: "off", why: "not-linux" }): void {
   current = groups;
+  readLimit = undefined;
   starting = undefined;
   setting = Promise.resolve();
   appMost = 0;
@@ -433,22 +451,22 @@ type SetSlice = (slice: string, properties: string[]) => Promise<boolean>;
  */
 export function crewLifted(groups: CrewGroupsOn, read: CrewHost["read"]): boolean {
   const high = read(join(groups.crewFolder, "memory.high"))?.trim();
-  return high === "max" || Number(high) > groups.highBytes;
+  const max = numberIn(read(join(groups.crewFolder, "memory.max"))) ?? groups.ceilingBytes;
+  return high === "max" || Number(high) >= max;
 }
 
 let setting: Promise<void> = Promise.resolve();
 
 /**
- * Sets limits on the running slices, one change at a time: the ceiling's
- * refresh, a lift and its end each write every limit of the crew slice from
- * the ones in force, so two at once would undo one.
+ * A refresh, a lift and its end all set MemoryHigh. Serialize them so one
+ * cannot restore an earlier slowing point while another is still writing.
  */
 function setSlices(
   host: CrewHost,
   change: (groups: CrewGroupsOn, set: SetSlice) => Promise<void>,
 ): Promise<void> {
   const turn = setting.then(async () => {
-    const groups = current;
+    const groups = crewGroups();
     if (groups.kind !== "on") return;
     const env = { ...host.env, XDG_RUNTIME_DIR: groups.runtimeDir };
     await change(groups, async (slice, properties) => {
@@ -491,12 +509,15 @@ export async function liftCrew(
   taskMaxBytes: number,
   host: CrewHost = localHost(),
 ): Promise<void> {
-  await setSlices(host, async (groups, set) => {
+  await setSlices(host, async (_groups, set) => {
     // The task first: it would take the room meant for the others.
     if (!(await set(slice, [`MemoryMax=${taskMaxBytes}`]))) return;
-    if (!(await set(CREW_SLICE, crewSliceProperties(groups, true)))) return;
+    // Only a refresh owns the hard and swap limits. One may have landed while
+    // systemd was applying the task cap.
+    const ceiling = crewCeilingBytes();
+    if (ceiling === undefined || !(await set(CREW_SLICE, [`MemoryHigh=${ceiling}`]))) return;
     console.info(
-      `[crew-groups] slowing failed: ${slice} held to ${Math.round(taskMaxBytes / MIB)} MiB, the crew slowed from ${Math.round(groups.ceilingBytes / MIB)} MiB`,
+      `[crew-groups] slowing failed: ${slice} held to ${Math.round(taskMaxBytes / MIB)} MiB, the crew slowed from ${Math.round(ceiling / MIB)} MiB`,
     );
   });
 }
@@ -509,7 +530,8 @@ export async function liftCrew(
  */
 export async function endLift(slices: string[], host: CrewHost = localHost()): Promise<void> {
   await setSlices(host, async (groups, set) => {
-    if (!(await set(CREW_SLICE, crewSliceProperties(groups)))) return;
+    if (!(await set(CREW_SLICE, [`MemoryHigh=${groups.highBytes}`]))) return;
+    if (crewLifted(groups, host.read)) return;
     for (const slice of slices) await set(slice, ["MemoryMax=infinity"]);
     console.info(`[crew-groups] slowing again from ${Math.round(groups.highBytes / MIB)} MiB`);
   });

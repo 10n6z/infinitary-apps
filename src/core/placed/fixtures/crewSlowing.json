@@ -724,7 +724,8 @@
       "file": 62914560,
       "slab": 142672,
       "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": null },
-      "other": { "anon": 42053632, "shmem": 0, "swap": 0, "current": 105426944 }
+      "other": { "anon": 42053632, "shmem": 0, "swap": 0, "current": 105426944 },
+      "refaults": 0
     },
     {
       "seconds": 7.5,
@@ -738,7 +739,8 @@
       "file": 122880,
       "slab": 145040,
       "run": { "anon": 232833024, "shmem": 0, "swap": 364544, "current": 233410560, "max": null },
-      "other": { "anon": 9269248, "shmem": 0, "swap": 32784384, "current": 10756096 }
+      "other": { "anon": 9269248, "shmem": 0, "swap": 32784384, "current": 10756096 },
+      "refaults": 8450
     },
     {
       "seconds": 12.5,
@@ -752,7 +754,8 @@
       "file": 0,
       "slab": 145040,
       "run": { "anon": 232636416, "shmem": 0, "swap": 413696, "current": 233586688, "max": null },
-      "other": { "anon": 9621504, "shmem": 0, "swap": 33034240, "current": 10514432 }
+      "other": { "anon": 9621504, "shmem": 0, "swap": 33034240, "current": 10514432 },
+      "refaults": 31815
     },
     {
       "seconds": 17.5,
@@ -766,7 +769,8 @@
       "file": 0,
       "slab": 145040,
       "run": { "anon": 225480704, "shmem": 0, "swap": 8376320, "current": 226746368, "max": null },
-      "other": { "anon": 17285120, "shmem": 0, "swap": 25088000, "current": 18001920 }
+      "other": { "anon": 17285120, "shmem": 0, "swap": 25088000, "current": 18001920 },
+      "refaults": 47844
     },
     {
       "seconds": 22.5,
@@ -780,7 +784,8 @@
       "file": 122880,
       "slab": 145040,
       "run": { "anon": 232828928, "shmem": 0, "swap": 368640, "current": 233672704, "max": null },
-      "other": { "anon": 8904704, "shmem": 0, "swap": 33173504, "current": 10559488 }
+      "other": { "anon": 8904704, "shmem": 0, "swap": 33173504, "current": 10559488 },
+      "refaults": 57969
     },
     {
       "seconds": 27.5,
@@ -794,7 +799,8 @@
       "file": 208896,
       "slab": 145040,
       "run": { "anon": 232828928, "shmem": 0, "swap": 225280, "current": 233394176, "max": null },
-      "other": { "anon": 9207808, "shmem": 0, "swap": 32940032, "current": 10665984 }
+      "other": { "anon": 9207808, "shmem": 0, "swap": 32940032, "current": 10665984 },
+      "refaults": 79378
     },
     {
       "seconds": 32.5,
@@ -808,7 +814,8 @@
       "file": 0,
       "slab": 145040,
       "run": { "anon": 232828928, "shmem": 0, "swap": 598016, "current": 233394176, "max": null },
-      "other": { "anon": 10870784, "shmem": 0, "swap": 32710656, "current": 11776000 }
+      "other": { "anon": 10870784, "shmem": 0, "swap": 32710656, "current": 11776000 },
+      "refaults": 95113
     },
     {
       "seconds": 37.5,
@@ -822,7 +829,8 @@
       "file": 77824,
       "slab": 145040,
       "run": { "anon": 232828928, "shmem": 0, "swap": 315392, "current": 233394176, "max": null },
-      "other": { "anon": 9211904, "shmem": 0, "swap": 32997376, "current": 10141696 }
+      "other": { "anon": 9211904, "shmem": 0, "swap": 32997376, "current": 10141696 },
+      "refaults": 115496
     },
     {
       "seconds": 42.5,
@@ -842,7 +850,8 @@
         "current": 231120896,
         "max": 244572160
       },
-      "other": { "anon": 36368384, "shmem": 0, "swap": 5971968, "current": 37027840 }
+      "other": { "anon": 36368384, "shmem": 0, "swap": 5971968, "current": 37027840 },
+      "refaults": 142170
     },
     {
       "seconds": 47.5,
@@ -862,7 +871,8 @@
         "current": 233394176,
         "max": 244572160
       },
-      "other": { "anon": 32710656, "shmem": 0, "swap": 9850880, "current": 34770944 }
+      "other": { "anon": 32710656, "shmem": 0, "swap": 9850880, "current": 34770944 },
+      "refaults": 159012
     },
     {
       "seconds": 52.5,
@@ -882,7 +892,8 @@
         "current": 230768640,
         "max": 244572160
       },
-      "other": { "anon": 36757504, "shmem": 0, "swap": 5992448, "current": 37572608 }
+      "other": { "anon": 36757504, "shmem": 0, "swap": 5992448, "current": 37572608 },
+      "refaults": 188250
     },
     {
       "seconds": 57.5,
@@ -902,7 +913,8 @@
         "current": 233398272,
         "max": 244572160
       },
-      "other": { "anon": 33165312, "shmem": 0, "swap": 9400320, "current": 34811904 }
+      "other": { "anon": 33165312, "shmem": 0, "swap": 9400320, "current": 34811904 },
+      "refaults": 210824
     },
     {
       "seconds": 62.5,
@@ -922,7 +934,8 @@
         "current": 233390080,
         "max": 244572160
       },
-      "other": { "anon": 31621120, "shmem": 0, "swap": 11177984, "current": 34811904 }
+      "other": { "anon": 31621120, "shmem": 0, "swap": 11177984, "current": 34811904 },
+      "refaults": 240496
     },
     {
       "seconds": 67.5,
@@ -942,7 +955,8 @@
         "current": 233394176,
         "max": 244572160
       },
-      "other": { "anon": 32714752, "shmem": 0, "swap": 9637888, "current": 34902016 }
+      "other": { "anon": 32714752, "shmem": 0, "swap": 9637888, "current": 34902016 },
+      "refaults": 273516
     }
   ]
 }

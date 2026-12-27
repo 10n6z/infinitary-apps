@@ -4,6 +4,7 @@ import {
   crewCeiling,
   crewCeilingBytes,
   crewGroups,
+  crewLifted,
   crewLineBytes,
   crewPrograms,
   endLift,
@@ -347,34 +348,48 @@ describe("ending a slowing that failed", () => {
     slice,
     ...properties,
   ];
-  const crewSlowedFrom = (bytes: number) =>
-    set(
-      "infinitary-crew.slice",
-      "CPUWeight=20",
-      `MemoryHigh=${bytes}`,
-      "MemoryMax=1421201408",
-      "MemorySwapMax=177650176",
-    );
-  // Sets answer as the real command does, and the kernel's own figure follows the ones systemd applied:
-  // none of `refuse`, and those of `late` only after the command ran past its time limit.
+  const crewSlowedFrom = (bytes: number) => set("infinitary-crew.slice", `MemoryHigh=${bytes}`);
+  const crew = `/sys/fs/cgroup${MANAGER}/infinitary.slice/infinitary-crew.slice`;
+  const appStat = `/sys/fs/cgroup${MANAGER}/app.slice/infinitary.service/memory.stat`;
   async function started(
     answers: { refuse?: string; late?: string } = {},
     files: Record<string, string> = {},
   ) {
     const vm = ubuntuVm({ files });
-    await startCrewGroups(vm.host);
-    vm.calls.length = 0;
     const run = vm.host.run;
+    let pending: (() => void) | undefined;
+    let starting = true;
     vm.host.run = async (file, args, env) => {
       const answer = await run(file, args, env);
-      const slowedFrom = args.find((arg) => arg.startsWith("MemoryHigh="))?.split("=")[1];
-      const about = (word?: string) => word !== undefined && args.includes(word);
-      if (slowedFrom && !about(answers.refuse))
-        vm.files[`/sys/fs/cgroup${MANAGER}/infinitary.slice/infinitary-crew.slice/memory.high`] =
-          `${slowedFrom}\n`;
-      return about(answers.refuse) || about(answers.late) ? { ok: false, out: "" } : answer;
+      if (!args.includes("set-property")) return answer;
+      if (!starting && answers.refuse && args.includes(answers.refuse))
+        return { ok: false, out: "" };
+      if (!args.includes("infinitary-crew.slice")) return answer;
+      const apply = () => {
+        for (const arg of args) {
+          const [key, value] = arg.split("=");
+          if (key === "MemoryHigh") vm.files[`${crew}/memory.high`] = value;
+          if (key === "MemoryMax") vm.files[`${crew}/memory.max`] = value;
+        }
+      };
+      if (!starting && answers.late && args.includes(answers.late)) {
+        pending = apply;
+        return { ok: false, out: "" };
+      }
+      apply();
+      return answer;
     };
-    return vm;
+    await startCrewGroups(vm.host);
+    starting = false;
+    vm.calls.length = 0;
+    return {
+      ...vm,
+      applyLate: () => {
+        if (!pending) throw new Error("Expected a timed-out set-property");
+        pending();
+        pending = undefined;
+      },
+    };
   }
 
   it("limits the heaviest task before it lets the crew up to its ceiling, then puts both back", async () => {
@@ -405,23 +420,58 @@ describe("ending a slowing that failed", () => {
   // systemctl gets ten seconds, and a computer short on memory is where it takes longer.
   it.each([
     { lift: "answered in time", answers: {} },
-    { lift: "applied past the command's time limit", answers: { late: "infinitary-crew.slice" } },
+    { lift: "applied past the command's time limit", answers: { late: "MemoryHigh=13743895347" } },
   ])(
     "keeps a crew lifted when its ceiling comes down for a growing app meanwhile, its lift $lift",
     async ({ answers }) => {
-      const appStat = `/sys/fs/cgroup${MANAGER}/app.slice/infinitary.service/memory.stat`;
-      const { host, files, calls } = await started(answers, {
+      const { host, files, calls, applyLate } = await started(answers, {
         "/proc/meminfo": `MemTotal:       ${16 * 1024 * 1024} kB\n`,
       });
       files[appStat] = `anon ${2.5 * GIB}\n`;
-      // Together, as one look of the watch asks for both.
-      await Promise.all([liftCrew(HEAVY, 8 * GIB, host), refreshCrewCeiling(host)]);
+      if ("late" in answers) {
+        await liftCrew(HEAVY, 8 * GIB, host);
+        applyLate();
+        await refreshCrewCeiling(host);
+      } else {
+        // Together, as one look of the watch asks for both.
+        await Promise.all([liftCrew(HEAVY, 8 * GIB, host), refreshCrewCeiling(host)]);
+      }
       // 16 GiB less the app's 2.5 GiB and 1 GiB beside it, with the slowing point at the ceiling.
       expect(calls.at(-1)).toEqual(
         expect.arrayContaining([`MemoryHigh=${12.5 * GIB}`, `MemoryMax=${12.5 * GIB}`]),
       );
     },
   );
+
+  // A late refresh can put the new hard ceiling below the old slowing point.
+  it("uses a lower ceiling applied after timeout for admission, relief and restoration", async () => {
+    const { host, calls, files, applyLate } = await started(
+      { late: `MemoryMax=${10 * GIB}` },
+      {
+        "/proc/meminfo": `MemTotal:       ${16 * 1024 * 1024} kB\n`,
+      },
+    );
+    await liftCrew(HEAVY, 8 * GIB, host);
+    files[appStat] = `anon ${5 * GIB}\n`;
+    await refreshCrewCeiling(host);
+    expect(crewCeilingBytes()).toBe(13_743_895_347);
+    applyLate();
+    expect(crewLineBytes()).toBe(9 * GIB);
+    const groups = crewGroups();
+    if (groups.kind !== "on") throw new Error("Expected the crew slice");
+    expect(groups.ceilingBytes).toBe(10 * GIB);
+    expect(groups.swapMaxBytes).toBe(1.25 * GIB);
+    expect(crewLifted(groups, host.read)).toBe(true);
+    calls.length = 0;
+    await liftCrew(HEAVY, 7 * GIB, host);
+    await endLift([HEAVY], host);
+    expect(calls).toEqual([
+      set(HEAVY, `MemoryMax=${7 * GIB}`),
+      crewSlowedFrom(10 * GIB),
+      crewSlowedFrom(9 * GIB),
+      set(HEAVY, "MemoryMax=infinity"),
+    ]);
+  });
 });
 
 describe("a task's programs in its group", () => {

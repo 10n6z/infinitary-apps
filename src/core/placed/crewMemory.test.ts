@@ -289,7 +289,13 @@ describe("the crew's memory watch", () => {
 describe("a crew the kernel only slows", () => {
   const RUN = "infinitary-crew-heavyrun.slice";
   type Reading = (typeof slowing)["own memory"][number];
-  async function replay(readings: readonly Reading[], lifted = false, pressureOn = true) {
+  async function replay(
+    readings: readonly Reading[],
+    lifted = false,
+    pressureOn = true,
+    activeCap?: number,
+    local = true,
+  ) {
     const done: unknown[] = [];
     const files = new Map<string, string>();
     let seconds = 0;
@@ -321,6 +327,11 @@ describe("a crew the kernel only slows", () => {
     for (const reading of readings) {
       seconds = reading.seconds;
       files.set(`${CREW}/memory.events`, events(reading.high, 0, reading.max));
+      files.set(
+        `${CREW}/memory.events.local`,
+        local ? events(reading.high, 0, reading.max) : events(0),
+      );
+      files.set(`${CREW}/memory.max`, "268435456");
       files.set(`${CREW}/memory.high`, lifted ? "268435456" : "241590272");
       if (pressureOn) files.set(`${CREW}/memory.pressure`, pressure("0.00", reading.fullStallUs));
       for (const [folder, held] of [
@@ -329,11 +340,15 @@ describe("a crew the kernel only slows", () => {
         [`${CREW}/infinitary-crew-othertask.slice`, reading.other],
       ] as const) {
         const cache = "file" in held ? `file ${held.file}\nslab_reclaimable ${held.slab}\n` : "";
-        files.set(`${folder}/memory.stat`, `anon ${held.anon}\nshmem ${held.shmem}\n${cache}`);
+        const churn = "refaults" in held ? `workingset_refault_file ${held.refaults}\n` : "";
+        files.set(
+          `${folder}/memory.stat`,
+          `anon ${held.anon}\nshmem ${held.shmem}\n${cache}${churn}`,
+        );
         files.set(`${folder}/memory.current`, `${held.current}\n`);
         files.set(`${folder}/memory.swap.current`, `${held.swap}\n`);
       }
-      files.set(`${CREW}/${RUN}/memory.max`, `${reading.run.max ?? "max"}\n`);
+      files.set(`${CREW}/${RUN}/memory.max`, `${activeCap ?? reading.run.max ?? "max"}\n`);
       await memory.look();
     }
     return done;
@@ -382,6 +397,39 @@ describe("a crew the kernel only slows", () => {
     expect(await replay(slowing["in-memory files, nothing lifted"], true)).toEqual([
       { seconds: 42.5, limits: RUN, to: 223_141_888 - 10_501_325 },
     ]);
+  });
+
+  // The same continued pressure with a cap already applied must take another share from it,
+  // even if the task has paged out and the crew appears to have room to raise that cap.
+  it("tightens an existing cap by the neighbours' share on a second relief", async () => {
+    const cap = slowing["in-memory files"].find((reading) => reading.run.max !== null)?.run.max;
+    if (!cap) throw new Error("Expected a recorded task limit");
+    expect(await replay(slowing["in-memory files, nothing lifted"], true, true, cap)).toEqual([
+      { seconds: 42.5, limits: RUN, to: cap - 13_421_773 },
+    ]);
+  });
+
+  it("does not count events at a child limit as pressure at the crew limit", async () => {
+    expect(
+      await replay(
+        slowing["own memory"].filter((r) => r.seconds <= 37.5),
+        false,
+        true,
+        undefined,
+        false,
+      ),
+    ).toEqual([]);
+  });
+
+  it("does not diagnose a freeze from near-full swap and low cache alone", async () => {
+    // Without pressure accounting or a refault reading the recorded occupancy is not proof.
+    expect(
+      await replay(
+        slowing["own memory"].filter((r) => r.seconds <= 37.5),
+        false,
+        false,
+      ),
+    ).toEqual([]);
   });
 
   it("takes off a limit an app that quit during the relief left on a task", async () => {
