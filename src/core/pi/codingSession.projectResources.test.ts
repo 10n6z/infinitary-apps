@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -28,6 +28,20 @@ import { createPiSessionFactory } from "./session";
  * Pi's own loader would look, never does.
  */
 
+/** The folder whose listing never answers, given up at a limit short enough to wait for. */
+const reads = vi.hoisted(() => ({ held: undefined as string | undefined }));
+vi.mock("../workspace/heldReads", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../workspace/heldReads")>();
+  return {
+    ...real,
+    FOLDER_READ_LIMIT_MS: 1_000,
+    sharedRead: <T>(key: string, read: () => Promise<T>) =>
+      reads.held && key.includes(reads.held)
+        ? new Promise<T>(() => {})
+        : real.sharedRead(key, read),
+  };
+});
+
 const PROVIDER = "fm-project";
 const MODEL = "stub-1";
 
@@ -41,7 +55,10 @@ afterAll(async () => {
   await api.close();
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  reads.held = undefined;
+  vi.unstubAllEnvs();
+});
 
 function put(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -116,6 +133,27 @@ async function world() {
 }
 
 describe("a Pi crewmate's working copy", () => {
+  // docs/personal-resources.md: a skill digest worked out from part of the
+  // project's skill names is recorded as unknown.
+  it("records the person's skill digest as unknown when the project's skills were read only in part", async () => {
+    const { cwd, open, system, home } = await world();
+    put(join(home, "AGENTS.md"), "Personal tone.");
+    const recordDir = join(home, "record");
+    mkdirSync(recordDir);
+    reads.held = join(cwd, ".claude", "skills");
+    const session = await open({ personalResources: true, personalRoot: home }, recordDir);
+    await system(session);
+    session.dispose();
+    const [file] = readdirSync(recordDir).filter((name) => name.endsWith(".jsonl"));
+    const recorded = readFileSync(join(recordDir, file as string), "utf8")
+      .split("\n")
+      .filter((line) => line.includes('"personal-resources"'))
+      .map((line) => JSON.parse(line).data);
+    expect(recorded).toEqual([
+      { instructions: expect.stringMatching(/^[0-9a-f]{64}$/), skills: null },
+    ]);
+  });
+
   it("reaches the model as its AGENTS.md and the skills in both of its skill folders, and nothing from above or the agentDir", async () => {
     const { cwd, served } = await world();
     put(join(cwd, "AGENTS.md"), "Rivets are counted in pairs.\n");

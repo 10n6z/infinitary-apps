@@ -30,8 +30,9 @@ so a project's own instructions and skills are only ever files of that project.
 The file read is the very file that was checked (`openFound`, `src/core/files/noFollow.ts`), so a link put in its place in between is left out too.
 The reads run off the app's main thread,
 one at a time,
-each within the folder read limit (`docs/macos-privacy.md`) and all of them within 10 seconds (`INSIDE_READS_LIMIT_MS`);
-the first one still held at either limit ends them,
+each within the folder read limit (`docs/macos-privacy.md`) and each set of them within 10 seconds (`INSIDE_READS_LIMIT_MS`),
+where global instructions and skills add a second set, the names of the project's skills;
+the first one still held at either limit ends its set,
 and the conversation opens without the rest.
 The crewmate is told in its instructions what was left out and why,
 and the task's timeline names each such file once for the person (`src/core/orchestrator/skippedProjectFiles.ts`);

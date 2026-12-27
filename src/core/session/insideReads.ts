@@ -77,13 +77,17 @@ async function linkTarget(
   }
 }
 
-/** How long one conversation's reads of its working copy may take together. */
+/**
+ * How long one set of reads of a working copy may take together. An open
+ * with the global instructions and skills on reads two sets: the names of
+ * the project's skills, then its files.
+ */
 export const INSIDE_READS_LIMIT_MS = 10_000;
 
 export type InsideLimits = { eachMs?: number; allMs?: number };
 
 /**
- * One conversation's reads of its working copy, one at a time off the main
+ * One set of reads of a working copy, one at a time off the main
  * thread, each within the folder read limit (docs/macos-privacy.md) and all
  * of them within `INSIDE_READS_LIMIT_MS`, since links that stay inside can
  * lead to more folders than the project holds. A read still held at either
