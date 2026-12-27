@@ -395,7 +395,7 @@ describe("checks GitHub holds a pull request for without a check run or status (
   );
 
   it("says the reading may be incomplete when GitHub reads blocked for a rule it cannot read", async () => {
-    // A branch protection rule's required check: only an administrator can read it.
+    // A check a branch protection rule requires: the reading does not list it until it reports.
     const blocked = await github({
       mergeableState: "blocked",
       checkRuns: [lintPassed],
