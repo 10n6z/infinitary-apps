@@ -428,7 +428,8 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
       // settings only the token command, address and gateway headers ride
       // the flag settings (`accessFlagSettings`), a company's usage
       // reporting setup is passed on by the app's receiver
-      // (`claudeReporting.ts`), and an organization's
+      // (`claudeReporting.ts`), their proxy and certificate authority come
+      // through `claudeNetwork.ts`, and an organization's
       // managed settings reach the client whatever this says. Nor is a
       // project's configuration the app's: its settings
       // file would bring its hooks, permission rules and environment, so a
