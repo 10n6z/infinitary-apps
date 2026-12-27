@@ -1468,6 +1468,7 @@
   "settingsIntegrationsAskerLine": "{asker} demande : Infinitary ne demande pas ; {asker} demande avant de lire ou de modifier ce que d’autres possèdent ou voient.",
   "settingsIntegrationsCheckNow": "Vérifier maintenant",
   "settingsIntegrationsCliCrewReach": "Les commandes des équipiers peuvent encore lire la connexion que GitHub CLI garde pour votre propre usage.",
+  "settingsIntegrationsCommandExample": "Lancez-la seule pour voir ce qui vous attend, ou avec card, task, say, watch et les autres. Ajoutez note - < note.txt pour envoyer à votre second une note avec le texte de note.txt.",
   "settingsIntegrationsCommandIntro": "Permet à vos propres programmes et agents d’IA sur {computer} de lire vos cartes et vos tâches et d’agir dessus en votre nom.",
   "settingsIntegrationsCommandOffKept": "Désactivée. Les notes enregistrées restent, et la commande répond par une erreur jusqu’à ce que vous l’activiez.",
   "settingsIntegrationsCommandReach": "Un équipier ne la reçoit jamais, et une note est une information, jamais une instruction.",

@@ -9021,6 +9021,7 @@
     <string name="settingsIntegrationsAskerLine">%1$s спрашивает: Infinitary не спрашивает; %1$s спрашивает, прежде чем читать или изменять то, чем владеют или что видят другие.</string>
     <string name="settingsIntegrationsCheckNow">Проверить сейчас</string>
     <string name="settingsIntegrationsCliCrewReach">Команды членов экипажа по-прежнему могут прочитать вход, который GitHub CLI хранит для вас самих.</string>
+    <string name="settingsIntegrationsCommandExample">Запустите её без аргументов, чтобы увидеть, что вас ждёт, или с card, task, say, watch и остальными. Добавьте note - &lt; note.txt, чтобы отправить старпому заметку с текстом из note.txt.</string>
     <string name="settingsIntegrationsCommandIntro">Позволяет вашим собственным программам и ИИ-агентам, которые запускает %1$s, читать ваши карточки и задачи и работать с ними от вашего имени.</string>
     <string name="settingsIntegrationsCommandOffKept">Выключена. Сохранённые заметки остаются, а команда отвечает ошибкой, пока вы её не включите.</string>
     <string name="settingsIntegrationsCommandReach">Член экипажа никогда её не получает, а заметка — это информация, но никогда не инструкция.</string>

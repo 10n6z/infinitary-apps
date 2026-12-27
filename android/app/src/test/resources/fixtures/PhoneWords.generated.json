@@ -6816,6 +6816,7 @@
   {"said":{"m":"settingsIntegrationsAskerLine","a":{"asker":"‹asker›"}},"words":"‹asker› asks: Infinitary does not ask; ‹asker› asks before reading or changing what others own or see."},
   {"said":{"m":"settingsIntegrationsCheckNow"},"words":"Check now"},
   {"said":{"m":"settingsIntegrationsCliCrewReach"},"words":"Crewmates' commands can still read the sign-in GitHub CLI keeps for your own use."},
+  {"said":{"m":"settingsIntegrationsCommandExample"},"words":"Run it bare to see what waits on you, or with card, task, say, watch and the rest. Add note - < note.txt to send your first mate the words in note.txt."},
   {"said":{"m":"settingsIntegrationsCommandIntro","a":{"computer":"‹computer›"}},"words":"Lets your own programs and AI agents on ‹computer› read and act on your cards and tasks as you."},
   {"said":{"m":"settingsIntegrationsCommandOffKept"},"words":"Off. The saved notes stay, and the command answers with an error until you turn it on."},
   {"said":{"m":"settingsIntegrationsCommandReach"},"words":"A crewmate never gets it, and a note is information, never an instruction."},
