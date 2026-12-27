@@ -8,12 +8,14 @@ import { appTool } from "../axi/appToolWords";
 import { type BatchPassedRefusal, NO_DECLARED_FIX_REFUSAL } from "../batches/batches";
 import {
   combineStops,
-  fixesInLine,
   keepsHeldVersion,
   otherAwaited,
-  takesTrial,
+  otherFixesFirst,
+  otherFixesInLine,
+  trialBlock,
 } from "../batches/line";
 import type { CombineStop } from "../batches/repairSet";
+import type { DeclaredRun } from "../batches/trial";
 import { type Forge, type ForgeChange, isSignInForgeFailure } from "../forge";
 import type { TaskRecord } from "../storage/taskRecords";
 import { readChangeReading } from "../workspace/changeReading";
@@ -76,13 +78,26 @@ const FIX_APPROVED_NEXT =
   "Approved at that version once they passed, the batch merges as it is, and changes approved meanwhile wait for the next batch. Otherwise, once approved, it joins the held batch behind the changes already there, the batch is combined again with nothing else, and its checks run again; changes approved meanwhile wait for the next batch.";
 
 // i18n-exempt: a tool answer served to the agent, not shown to a person
+const RUN_MERGES = "Approved at that version once they passed, the batch merges as it is.";
+// i18n-exempt: a tool answer served to the agent, not shown to a person
+const NO_EARLY_RUN = "No early run starts with it while the batch is held as it is now.";
+// i18n-exempt: a tool answer served to the agent, not shown to a person
 const MERGES_ELSE =
   "at that version once they passed, the batch merges as it is. Otherwise the batch";
 // i18n-exempt: a tool answer served to the agent, not shown to a person
-const fixBesideSentBack = (run?: DeclaredRun) =>
-  run
-    ? `${confirmedRunWords(run, ", without the changes sent back,")} Show its merge card as usual. ${run.noRun ? "Once it is approved, the batch" : `Approved ${MERGES_ELSE}`}`
-    : `Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual, unless its approved version already waits in line: then it joins at once. Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back; approved ${MERGES_ELSE}`;
+const fixBesideSentBack = (
+  run: DeclaredRun | undefined,
+  blocked: boolean,
+  others: readonly string[],
+) => {
+  const runs = run ? !run.noRun : !blocked;
+  const told = run
+    ? `${confirmedRunWords(run, ", without the changes sent back,")} Show its merge card as usual.`
+    : `Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual, unless its approved version already waits in line: then it joins at once. ${blocked ? NO_EARLY_RUN : "Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back."}`;
+  const then =
+    runs && !others.length ? `Approved ${MERGES_ELSE}` : "Once it is approved, the batch";
+  return `${told} ${then} is combined again with the fix${others.map((name) => `, ${name}'s approved fix`).join("")} and the remaining changes alone, and its checks run again; changes waiting in line go up in the next batch.`;
+};
 
 /** What check_change answers a declaration about the project's held batch. */
 export const BATCH_DECLARATION_WORDS = {
@@ -132,7 +147,7 @@ export const BATCH_DECLARATION_WORDS = {
   noEarlyRun: (first: readonly string[]) =>
     first.length
       ? `${first.map((name) => `${name}'s approved fix`).join(" and ")} already ${first.length === 1 ? "waits in line and goes" : "wait in line and go"} first, so no early run with this fix stands beside it.`
-      : "No early run starts with it while the batch is held as it is now.",
+      : NO_EARLY_RUN,
   // i18n-exempt: a tool answer served to the agent, not shown to a person
   fixNoEarlyRun: (first: readonly string[]): string =>
     `Recorded: this task's change is the held batch's fix. Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual. ${BATCH_DECLARATION_WORDS.noEarlyRun(first)} Once approved, it joins the batch if that is still held, behind the changes already there: the batch is combined again and its checks run again. If the batch has merged by then, this change goes to the next one.`,
@@ -155,7 +170,13 @@ export const BATCH_DECLARATION_WORDS = {
       place,
       earlyRun,
       refused,
-    }: { place: "line" | "batch" | undefined; earlyRun: boolean; refused: boolean },
+      run,
+    }: {
+      place: "line" | "batch" | undefined;
+      earlyRun: boolean;
+      refused: boolean;
+      run?: DeclaredRun;
+    },
   ) =>
     `Recorded: this task's change is the held batch's fix, but the batch combines nothing with it until everything named here is answered. ${stops.join(" ")}${
       place
@@ -164,7 +185,9 @@ export const BATCH_DECLARATION_WORDS = {
           : place === "line"
             ? " This change's approved version already waits in line and joins the held batch then: show no new merge card for this version."
             : " The batch already carries this change at its approved version: show no new merge card for that version."
-        : ` Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual. ${earlyRun ? "Once its story is confirmed, the batch runs its checks at its held version plus the fix, and you hear if they fail." : "No early run starts with it before then, so confirm its story again once that is answered, if the batch is still held."}`
+        : run && !refused
+          ? ` ${confirmedRunWords(run)} Show its merge card as usual.${run.noRun ? "" : ` ${RUN_MERGES}`}`
+          : ` Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual. ${earlyRun ? `Once its story is confirmed, the batch runs its checks at its held version plus the fix, and you hear if they fail. ${RUN_MERGES}` : "No early run starts with it before then; once that is answered, the batch starts one by itself if it is still held and the story is confirmed."}`
     }`,
   /** One refusal that stops a held batch from combining, and the answers that end it (`combineStops`). */
   stop: ({ head, reason, role, cause, base }: CombineStop, name: string | undefined) => {
@@ -190,10 +213,14 @@ export const BATCH_DECLARATION_WORDS = {
   // i18n-exempt: a tool answer served to the agent, not shown to a person
   fixAndSentBack: (
     count: number,
-    stops: readonly string[] = [],
-    first?: readonly string[],
-  ): string =>
-    `Sent back ${count === 1 ? "one change" : `${count} changes`}: each lost its approval and its crewmate was told the reason. Recorded: this task's change is the held batch's fix, and the batch stays held at its version${first?.length ? " until an approved fix joins it" : ", combining nothing, until it is approved"}. Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual, unless its approved version already waits in line: then it joins at once. ${first ? `${BATCH_DECLARATION_WORDS.noEarlyRun(first)} Once this change is approved,` : "Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back; approved at that version once they passed, the batch merges as it is. Otherwise"} the batch is combined again with ${first ? "its approved fixes" : "the fix"} and the remaining changes alone, and its checks run again; changes waiting in line go up in the next batch.${stops.length ? ` The batch combines nothing, and no early run with this fix stands, before this is answered too: ${stops.join(" ")}` : ""}`,
+    run?: DeclaredRun,
+    {
+      blocked = false,
+      others = [],
+      stops = [],
+    }: { blocked?: boolean; others?: readonly string[]; stops?: readonly string[] } = {},
+  ) =>
+    `Sent back ${count === 1 ? "one change" : `${count} changes`}: each lost its approval and its crewmate was told the reason. Recorded: this task's change is the held batch's fix, and the batch stays held at its version, combining nothing, until it is approved. ${fixBesideSentBack(run, blocked, others)}${stops.length ? ` The batch combines nothing${blocked ? ", and no early run with this fix stands," : ""} before this is answered too: ${stops.join(" ")}` : ""}`,
   sentBack: (count: number) =>
     `Sent back ${count === 1 ? "one change" : `${count} changes`}: each one's crewmate was told the reason, with its earlier send-backs and the batch's checks that never ran on it, and a kept approval waits for its repair. The rest of the batch is being combined again, with nothing from the line, and its checks run again; with no change left, the batch ends and the line forms the next one.`,
 } as const;
@@ -849,6 +876,7 @@ export class CheckChangeTool {
       const stops = combineStops(waits, record.id);
       const awaited = otherAwaited(waits, record.id);
       const noEarlyRun = this.noEarlyRun(waits, record.id);
+      const run = batches.earlyRun(repoId, record.id);
       if (stops.length || awaited)
         return BATCH_DECLARATION_WORDS.fixStopped(
           [
@@ -859,10 +887,12 @@ export class CheckChangeTool {
             place: inLine ? "line" : carried ? "batch" : undefined,
             earlyRun: !awaited && noEarlyRun === undefined,
             refused: stops.some((stop) => stop.taskId === record.id && stop.role === "fix"),
+            ...(run ? { run } : {}),
           },
         );
       if (inLine) return BATCH_DECLARATION_WORDS.fixApproved;
       if (carried) return BATCH_DECLARATION_WORDS.fixCarried(carried.head);
+      if (run) return BATCH_DECLARATION_WORDS.fixConfirmed(run);
       return noEarlyRun
         ? BATCH_DECLARATION_WORDS.fixNoEarlyRun(noEarlyRun)
         : BATCH_DECLARATION_WORDS.fix;
@@ -899,8 +929,14 @@ export class CheckChangeTool {
     return batch.fix === true
       ? BATCH_DECLARATION_WORDS.fixAndSentBack(
           changes.length,
-          this.stopWords(combineStops(waits, record.id), record.id),
-          this.noEarlyRun(waits, record.id),
+          batches.earlyRun(repoId, record.id),
+          {
+            blocked: trialBlock(waits) !== undefined,
+            others: otherFixesInLine(waits, { taskId: record.id }).map((entry) =>
+              this.keyOf(entry.taskId),
+            ),
+            stops: this.stopWords(combineStops(waits, record.id), record.id),
+          },
         )
       : BATCH_DECLARATION_WORDS.sentBack(changes.length);
   }
@@ -917,13 +953,13 @@ export class CheckChangeTool {
 
   /**
    * The other tasks' approved fixes that go before `taskId`'s, or none named where the batch takes
-   * no early run as it is held (`takesTrial`). Undefined where an early run with its fix would
-   * stand: a pass drops one while another declared fix waits in line (`followTrial`).
+   * no early run as it is held (`trialBlock`). Undefined where an early run with its fix would
+   * stand.
    */
   private noEarlyRun(held: BatchRecord, taskId: string): string[] | undefined {
-    const first = fixesInLine(held).filter((entry) => entry.taskId !== taskId);
+    const first = otherFixesFirst(held, { taskId });
     if (first.length) return first.map((entry) => this.keyOf(entry.taskId));
-    return takesTrial(held) ? undefined : [];
+    return trialBlock(held) === undefined ? undefined : [];
   }
 
   private keyOf(taskId: string): string {

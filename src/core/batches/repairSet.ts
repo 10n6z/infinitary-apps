@@ -274,29 +274,22 @@ export function otherAwaited(record: BatchRecord, taskId: string): string | unde
   return awaited !== undefined && awaited === commitOf(taskId) ? undefined : awaits;
 }
 
-/** The approved changes in line that carry a declared fix. */
-export function fixesInLine(record: BatchRecord): BatchRecord["line"] {
-  return record.line.filter((entry) => declarationsOf(record, entry).length > 0);
-}
+/** What in the record alone stops every early run with a declared fix (`trialBlock`). */
+export type RecordTrialBlock = "not-held" | "other-hold" | "passed" | "merging" | "refused";
 
 /**
- * Whether the held batch, as its record stands, takes an early run with a declared fix at all:
- * held for its checks at its version, with no rerun declared passed there, no merge sent and no
- * held change or joined fix refused. `trialStartTarget` starts none otherwise, and the answer to
- * a declaration promises none.
+ * What stops the held batch, as its record stands, from taking an early run with any declared
+ * fix. Undefined while it is held for its checks at its version, with no rerun declared passed
+ * there, no merge sent and no held change or joined fix refused. `trialStartTarget` starts none
+ * otherwise, and the answer to a declaration promises none.
  */
-export function takesTrial(record: BatchRecord): boolean {
+export function trialBlock(record: BatchRecord): RecordTrialBlock | undefined {
   const open = record.open;
-  return (
-    open?.number !== undefined &&
-    open.hold?.reason === "checks" &&
-    open.hold.head === open.head &&
-    record.repairSet?.passed?.head !== open.head &&
-    !open.unconfirmed &&
-    !open.queued &&
-    !hasMemberRefusal(record) &&
-    !hasJoinedFixRefusal(record)
-  );
+  if (open?.number === undefined || !open.hold || open.hold.head !== open.head) return "not-held";
+  if (open.hold.reason !== "checks") return "other-hold";
+  if (record.repairSet?.passed?.head === open.head) return "passed";
+  if (open.unconfirmed || open.queued) return "merging";
+  return hasMemberRefusal(record) || hasJoinedFixRefusal(record) ? "refused" : undefined;
 }
 
 /** Whether an approved change in line is refused at its current version in `repairSet`. */
@@ -417,25 +410,41 @@ export function fixWaits(record: BatchRecord): boolean {
 }
 
 /**
- * Whether an approved declared fix other than `fix` at its version joins the held batch's next
- * combine. An early run with `fix` alone could not answer for that combine, so none starts
- * (`trialStartTarget`) and one that runs ends (`followTrial`): the two read this one rule, or a
- * run would start only to be dropped, over the run an approved fix waits for. While the batch
- * waits for one repair's fix (`awaits`), the others join only with it, so they leave its run be.
+ * The approved declared fixes in line other than `fix` that no refusal stops. A `fix` that names
+ * no version is one not approved yet, so no entry of its task is another's.
  */
+export function otherFixesInLine(
+  record: BatchRecord,
+  fix: Pick<BatchChange, "taskId"> & { head?: string },
+): BatchRecord["line"] {
+  return record.line.filter(
+    (entry) =>
+      !(entry.taskId === fix.taskId && (fix.head === undefined || entry.head === fix.head)) &&
+      declarationsOf(record, entry).length > 0 &&
+      !isRefusedFix(record, entry),
+  );
+}
+
+/**
+ * Those of `otherFixesInLine` that join the held batch's next combine. An early run with `fix`
+ * alone could not answer for that combine, so none starts (`trialStartTarget`) and one that runs
+ * ends (`followTrial`): the two and the answer to a declaration read this one rule, or a run would
+ * start only to be dropped, over the run an approved fix waits for. While the batch waits for one
+ * repair's fix (`awaits`), the others join only with it, so they leave its run be.
+ */
+export function otherFixesFirst(
+  record: BatchRecord,
+  fix: Pick<BatchChange, "taskId"> & { head?: string },
+): BatchRecord["line"] {
+  return awaitedJoins(record) ? otherFixesInLine(record, fix) : [];
+}
+
+/** Whether another approved fix joins the held batch's next combine (`otherFixesFirst`). */
 export function otherFixWaits(
   record: BatchRecord,
   fix: Pick<BatchChange, "taskId" | "head">,
 ): boolean {
-  return (
-    awaitedJoins(record) &&
-    record.line.some(
-      (entry) =>
-        !(entry.taskId === fix.taskId && entry.head === fix.head) &&
-        declarationsOf(record, entry).length > 0 &&
-        !isRefusedFix(record, entry),
-    )
-  );
+  return otherFixesFirst(record, fix).length > 0;
 }
 
 /**

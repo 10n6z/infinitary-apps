@@ -558,12 +558,13 @@ describe("a repair's answer to its project's held batch", () => {
   );
 
   // Intent: outside request #978: another fix refused in line also stops the combine this fix joins,
-  // and every pass drops an early run while it waits there.
+  // and the answer names it. That refused fix joins nothing, so a fix not approved yet still gets
+  // its early run, and the batch merges as it is once that passed and the fix is approved.
   it.each([
     ["approved", true],
     ["not approved yet", false],
   ])(
-    "answers a fix declared behind another refused fix, %s, with that fix and why, and promises no early run",
+    "answers a fix declared behind another refused fix, %s, with that fix, why and what the batch still does",
     async (_when, approved) => {
       const at = await held({ fixOnHeld: true });
       const before = at.forge.batchHead;
@@ -583,12 +584,26 @@ describe("a repair's answer to its project's held batch", () => {
       for (let pass = 0; pass < 2; pass++) await at.pass();
 
       expect(at.open()).toMatchObject({ head: before, hold: { head: before } });
-      expect(repairTrialOf(at.batches.record(REPO))).toBeUndefined();
+      const run = repairTrialOf(at.batches.record(REPO));
+      expect(run?.task).toBe(approved ? undefined : TASK);
       const first = at.tasks.get("first001")?.key;
       expect(first).toBeTruthy();
       expect(answer).toContain(`${first}'s fix could not be carried at ${AXIS_HEAD}`);
-      expect(answer).not.toContain("the batch runs its checks at its held version plus the fix");
-      if (!approved) expect(answer).toContain("No early run starts with it before then");
+      if (!run) {
+        expect(answer).not.toContain("the batch runs its checks at its held version plus the fix");
+        return;
+      }
+      expect(answer).toContain("the batch runs its checks at its held version plus the fix");
+      expect(answer).toContain(
+        "Approved at that version once they passed, the batch merges as it is",
+      );
+      at.forge.report([{ name: "unit-tests", state: "success" }], "clean");
+      await at.pass();
+      await at.service.merges.merge(TASK, at.guard());
+      await at.pass();
+      expect(at.forge.calls.filter((call) => call.startsWith("putIn"))).toEqual([
+        expect.stringContaining(run.head),
+      ]);
     },
   );
 
@@ -648,12 +663,13 @@ describe("a repair's answer to its project's held batch", () => {
   );
 
   // Intent: outside request #978: a declaration says truly what the batch does with the fix. An
-  // approved fix in line goes first, and the pass that takes it drops any other fix's early run.
+  // approved fix in line goes first, whose run stands; a send-back waits for the declaring task's
+  // fix instead, so that one gets the run, and both fixes combine once it is approved.
   it.each([
     ["alone", false],
     ["beside a send-back", true],
   ])(
-    "answers a fix declared %s while another approved fix waits unrefused in line with that fix, and no early run stands",
+    "answers a fix declared %s while another approved fix waits unrefused in line with that fix, and the batch does as said",
     async (_how, sendsBack) => {
       const at = await held({ fixOnHeld: true });
       const fix = {
@@ -692,13 +708,28 @@ describe("a repair's answer to its project's held batch", () => {
       await at.confirmed();
       await at.pass();
 
-      const others = sendsBack ? ["export02", "legend03"] : ["parser01", "export02", "legend03"];
-      expect(at.open()?.members.map((member) => member.taskId)).toEqual([...others, fix.taskId]);
+      expect(at.open()?.members.map((member) => member.taskId)).toEqual([
+        ...(sendsBack ? [] : ["parser01"]),
+        "export02",
+        "legend03",
+      ]);
+      expect(repairTrialOf(at.batches.record(REPO))?.task).toBe(sendsBack ? TASK : fix.taskId);
+      if (!sendsBack) {
+        expect(answer).toContain(`${first}'s approved fix already waits in line`);
+        expect(answer).toContain("no early run with this fix stands");
+        expect(answer).not.toContain("the batch runs its checks at its held version plus the fix");
+        return;
+      }
+      expect(answer).toContain("the batch runs its checks at its held version plus the fix");
+      expect(answer).toContain(
+        `the batch is combined again with the fix, ${first}'s approved fix and the remaining changes alone`,
+      );
+      expect(answer).not.toContain("the batch merges as it is");
+      await at.service.merges.merge(TASK, at.guard());
+      await at.pass();
+      const members = at.open()?.members.map((member) => member.taskId) ?? [];
+      expect([...members].sort()).toEqual(["export02", "legend03", fix.taskId, TASK].sort());
       expect(repairTrialOf(at.batches.record(REPO))).toBeUndefined();
-      expect(answer).toContain(`${first}'s approved fix already waits in line`);
-      expect(answer).toContain("no early run with this fix stands");
-      expect(answer).not.toContain("the batch runs its checks at its held version plus the fix");
-      expect(answer).not.toContain("combining nothing");
     },
   );
 

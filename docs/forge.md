@@ -2948,7 +2948,8 @@ instead of saying the batch combines now (`combineStops`,
 `otherAwaited`,
 `BATCH_DECLARATION_WORDS.fixStopped`);
 every answer promises an early run only where one would stand:
-the batch's record takes one (`takesTrial`, which `startTrial` reads too) and no other approved fix waits in line, which goes first (`BATCH_DECLARATION_WORDS.noEarlyRun`).
+nothing in the batch's record stops one (`trialBlock`, which `trialStartTarget` reads too) and no other approved fix joins the next combine first (`otherFixesFirst`,
+`BATCH_DECLARATION_WORDS.noEarlyRun`).
 A fix declared again once the batch carries it hears that nothing combines until a rerun passes or a new version of it is approved (`BATCH_DECLARATION_WORDS.fixCarried`).
 `startTrial` records the same refusals instead of returning in silence (`src/core/batches/trial.ts`);
 its combine reads what the batch's own combine reads,
@@ -3062,7 +3063,22 @@ even for a change marked as built on it (`onBatch`) or a held batch's fix built 
 unless the change merged at the version carried there:
 its files are then on the default branch,
 so that version hides none of them.
-It starts only while the batch is held for its checks at its version, with no rerun declared passed and nothing queued or unconfirmed, the fix declared and its task open, the awaited fix after a send-back, and that version not approved yet; otherwise nothing is pushed.
+It starts only while the batch is held for its checks at its version,
+with no rerun declared passed and nothing queued or unconfirmed,
+the fix declared and its task open,
+the awaited fix after a send-back,
+no other approved declared fix joining the next combine (`otherFixesFirst`,
+the rule that also ends a run;
+while the batch waits for one fix after a send-back,
+other approved fixes wait in line for it and leave its run be),
+and that version not approved yet and neither carried by the batch nor sent back from it;
+otherwise nothing is pushed.
+Its crewmate hears which of these stops it in the answer to its own call,
+from the one rule the start reads (`trialStartTarget`,
+`BATCH_WORDS.trialBlocked`):
+`open_change` and a merge card that confirms the story say it for a declared fix and for the batch's recorded repair (`BATCH_OPEN_WORDS.noRun`),
+and `check_change` answers a declaration whose story is already confirmed with the run that starts or why none does (`Batches.earlyRun`,
+`BATCH_DECLARATION_WORDS.fixConfirmed`).
 When its combine leaves nothing out yet cannot be the run,
 because the fix does not build on the newest held version or a held member would wait for the change it was built on,
 or when the held version already carries an earlier version of the fix,
@@ -3074,7 +3090,8 @@ where another task,
 each hear it in the `batch-trial-not-started` wake,
 once for each version and reason (`Batches.trialsNotStarted`,
 kept in memory,
-so after the app restarts a confirmation tells it once more).
+so after the app restarts the next pass tells it once more).
+A start that fails, such as a push the host did not take, reaches the same two crewmates in the same wake, once for each version and held version, and each pass tries it again.
 A new version, a different request title or a different squash message starts a new early run; changes to the description alone do not.
 When confirming the fix's story would replace a passed early run with the same files, `open_change`'s answer names that passed run and says the earlier request title and squash message keep it (`Batches.revise`, `BATCH_OPEN_WORDS.replacesPassedTrial`).
 The batch route reads a story's live validation only once the story carries an accepted verdict (`confirmBranch`, `src/core/orchestrator/changePresentations.ts`), so a Careful fix confirms its story, and starts the run, before its proof is accepted; the Batched pull requests runbook's Careful section has it do so once its code review passes and count the run as its delivery check, never a proof scenario, and its story prepared again once the proof is accepted, with the same request title and squash message, starts no second run (`docs/runbooks.md`, "Built-ins").
