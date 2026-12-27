@@ -392,6 +392,21 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // These journeys start the home's connection through tests/e2e/runWork.ts,
+    // whose import reaches connection.ts but not the owners only it imports.
+    paths: ["src/core/connection/connectionContacts.ts", "src/core/connection/connectionCuts.ts"],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+    ],
+    request: true,
+  },
+  {
     // The dependency-wait stand-in reads the served prompt, not its builder (INF-10609).
     paths: ["src/core/orchestrator/promptContext.ts"],
     specs: ["dependency-wait.spec.ts"],
