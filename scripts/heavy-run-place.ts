@@ -5,7 +5,7 @@ import { availableParallelism, totalmem } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { emptyCapacity } from "../src/core/placed/resourceCapacity.ts";
+import { emptyCapacity, HIGH_SHARE } from "../src/core/placed/resourceCapacity.ts";
 import { LOAD_COMMAND } from "../src/shared/loadCommand.ts";
 import { PHONE_LANE_NEEDS } from "./phone-test-plan.ts";
 
@@ -189,11 +189,12 @@ function readOrNothing(path: string): string | undefined {
 }
 
 /**
- * The lowest memory limit on Linux's control groups from the root down to this process's own, or undefined where there
- * is none, as off Linux: where the kernel starts slowing a group (`memory.high`) or its most (`memory.max`). Where task
- * programs run in groups of their own, that is where it starts slowing the crew slice, which is the most the load line
- * gives out (`crewLineBytes`, src/core/crewGroups.ts). Node's `process.constrainedMemory()` reads only the process's
- * own group, a task's scope, which carries no limit.
+ * What Linux's control groups from the root down to this process's own leave one run, or undefined where none sets a
+ * limit, as off Linux: 90% of the lowest `memory.max`. Where task programs run in groups of their own, that is the crew
+ * slice's point where the kernel starts slowing them, the most the load line gives out (`crewLineBytes`,
+ * src/core/crewGroups.ts). Its `memory.high` says the same but moves to the ceiling while the app ends a slowing that
+ * failed, and the line's most stays. Node's `process.constrainedMemory()` reads only the process's own group, a task's
+ * scope, which carries no limit.
  */
 export function cgroupMemoryLimitBytes(read: (path: string) => string | undefined = readOrNothing): number | undefined {
   const own = read("/proc/self/cgroup")
@@ -205,18 +206,16 @@ export function cgroupMemoryLimitBytes(read: (path: string) => string | undefine
   const parts = own.split("/").filter(Boolean);
   let lowest: number | undefined;
   for (let depth = 0; depth <= parts.length; depth++) {
-    for (const file of ["memory.high", "memory.max"]) {
-      // "max" where a group sets no limit, and no file at the root.
-      const limit = Number(read(join("/sys/fs/cgroup", ...parts.slice(0, depth), file))?.trim());
-      if (Number.isFinite(limit) && limit > 0) lowest = Math.min(lowest ?? limit, limit);
-    }
+    // "max" where a group sets no limit, and no file at the root.
+    const limit = Number(read(join("/sys/fs/cgroup", ...parts.slice(0, depth), "memory.max"))?.trim());
+    if (Number.isFinite(limit) && limit > 0) lowest = Math.min(lowest ?? limit, limit);
   }
-  return lowest;
+  return lowest && Math.floor(lowest * HIGH_SHARE);
 }
 
 /**
  * The most memory this computer's load line gives one run, in whole 256 MiB steps below it: installed memory less the
- * line's margin (`emptyCapacity`), and no more than a control group's limit above this process
+ * line's margin (`emptyCapacity`), and no more than the control groups above this process leave it
  * (`cgroupMemoryLimitBytes`), as the line keeps runs under where the kernel starts slowing the crew
  * (docs/heavy-runs.md, "Capacity and pressure").
  */

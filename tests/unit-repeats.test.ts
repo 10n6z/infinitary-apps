@@ -281,18 +281,19 @@ describe("the local rounds' place in the load line", () => {
     // INF-15350's run of 323 direct readers, the widest round measured.
     const wide = { repeat: files(3, "edited"), once: files(323, "readers"), onMac: [] };
     // A task program's own group on Linux where the person's systemd holds task programs, laid out as
-    // src/core/crewGroups.ts makes it, with the crew slice's limits and "max" in every other group's files.
+    // src/core/crewGroups.ts makes it, with the crew slice's limits and "max" in every other group's files. Once
+    // slowing the crew has failed, its slowing point is at the ceiling for a while, and the line's most is not.
     const crewSlice =
       "/user.slice/user-1000.slice/user@1000.service/infinitary.slice/infinitary-crew.slice";
     const linux =
-      (crew: CrewCeiling) =>
+      (crew: CrewCeiling, lifted = false) =>
       (path: string): string | undefined =>
         path === "/proc/self/cgroup"
           ? `0::${crewSlice}/infinitary-crew-INF_16199.slice/infinitary-task-INF_16199-3.scope\n`
           : path === `/sys/fs/cgroup${crewSlice}/memory.max`
             ? `${crew.ceilingBytes}\n`
             : path === `/sys/fs/cgroup${crewSlice}/memory.high`
-              ? `${crew.highBytes}\n`
+              ? `${lifted ? crew.ceilingBytes : crew.highBytes}\n`
               : /\/memory\.(max|high)$/.test(path) && !path.startsWith("/sys/fs/cgroup/memory.")
                 ? "max\n"
                 : undefined;
@@ -316,6 +317,7 @@ describe("the local rounds' place in the load line", () => {
       for (const [read, most] of [
         [mac, lineMostBytes(total)],
         [linux(crew), lineMostBytes(total, crew)],
+        [linux(crew, true), lineMostBytes(total, crew)],
       ] as const) {
         const sized = localRunNeeds(wide, undefined, oneRunMostMib(total, limitFrom(read)));
         expect(sized.needs.memoryMib * MIB).toBeLessThanOrEqual(most);

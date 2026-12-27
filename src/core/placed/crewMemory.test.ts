@@ -284,12 +284,12 @@ describe("the crew's memory watch", () => {
 // client stuck, no program stopped. Another time a test outside the heavy-run line did it, filling
 // in-memory files. Each reading below is a real kernel's (Linux 6.12, systemd 257), five seconds
 // apart, from a crew held to 256 MiB, this watch running on it but where a name says nothing was
-// lifted: one task's run, and beside it another task's program that maps 16 MiB of code and holds
+// lifted: one task's run, and beside it a program mapping 16 MiB of code (60 MiB if wide) and holding
 // 40 MiB of its own.
 describe("a crew the kernel only slows", () => {
   const RUN = "infinitary-crew-heavyrun.slice";
   type Reading = (typeof slowing)["own memory"][number];
-  async function replay(readings: readonly Reading[], lifted = false) {
+  async function replay(readings: readonly Reading[], lifted = false, pressureOn = true) {
     const done: unknown[] = [];
     const files = new Map<string, string>();
     let seconds = 0;
@@ -304,7 +304,7 @@ describe("a crew the kernel only slows", () => {
         ...groups,
         ceilingBytes: 268_435_456,
         highBytes: 241_591_910,
-        lifted,
+        swapMaxBytes: 33_554_432,
       }),
       refresh: () => {},
       easing: {
@@ -312,27 +312,26 @@ describe("a crew the kernel only slows", () => {
           done.push({ seconds, limits: slice, to: taskMaxBytes });
           lifted = true;
         },
-        end: async () => {
-          done.push({ seconds, slowsAgain: true });
+        end: async (slices) => {
+          done.push({ seconds, restore: slices });
           lifted = false;
-        },
-        free: async (slice) => {
-          done.push({ seconds, frees: slice });
         },
       },
     });
     for (const reading of readings) {
       seconds = reading.seconds;
       files.set(`${CREW}/memory.events`, events(reading.high, 0, reading.max));
-      files.set(`${CREW}/memory.pressure`, pressure("0.00", reading.fullStallUs));
+      files.set(`${CREW}/memory.high`, lifted ? "268435456" : "241590272");
+      if (pressureOn) files.set(`${CREW}/memory.pressure`, pressure("0.00", reading.fullStallUs));
       for (const [folder, held] of [
         [CREW, reading],
         [`${CREW}/${RUN}`, reading.run],
         [`${CREW}/infinitary-crew-othertask.slice`, reading.other],
       ] as const) {
-        files.set(`${folder}/memory.stat`, `anon ${held.anon}\nfile 0\nshmem ${held.shmem}\n`);
+        const cache = "file" in held ? `file ${held.file}\nslab_reclaimable ${held.slab}\n` : "";
+        files.set(`${folder}/memory.stat`, `anon ${held.anon}\nshmem ${held.shmem}\n${cache}`);
         files.set(`${folder}/memory.current`, `${held.current}\n`);
-        if ("swap" in held) files.set(`${folder}/memory.swap.current`, `${held.swap}\n`);
+        files.set(`${folder}/memory.swap.current`, `${held.swap}\n`);
       }
       files.set(`${CREW}/${RUN}/memory.max`, `${reading.run.max ?? "max"}\n`);
       await memory.look();
@@ -351,8 +350,9 @@ describe("a crew the kernel only slows", () => {
       expect(await replay(slowing[fills])).toEqual([
         { seconds: 37.5, limits: RUN, to },
         // The kernel has stopped the run; the other task's program runs on.
-        { seconds: 42.5, slowsAgain: true },
-        { seconds: 47.5, frees: RUN },
+        { seconds: 42.5, restore: [RUN] },
+        // The recording still shows the limit a look later, so restoration repeats.
+        { seconds: 47.5, restore: [RUN] },
       ]);
     },
   );
@@ -361,7 +361,22 @@ describe("a crew the kernel only slows", () => {
     expect(await replay(slowing["a short peak"])).toEqual([]);
   });
 
-  // No recorded crew stayed stalled once lifted, so one recorded without any relief stands in for it.
+  // A run holding 222 MiB left a neighbour rereading code even after the lift. Its own stall
+  // and the crew's both stayed below 10% over the first 30 seconds. At the ceiling swap freed
+  // up, but the neighbour still managed only one or two rounds instead of eleven per sample.
+  it.each([true, false])(
+    "gives the neighbour room even with low stalls (pressure accounting: %s)",
+    async (pressureOn) => {
+      expect(
+        await replay(slowing["holding memory beside a wide program"], false, pressureOn),
+      ).toEqual([
+        { seconds: 37.5, limits: RUN, to: 244_794_163 },
+        { seconds: 67.5, limits: RUN, to: 220_037_939 },
+      ]);
+    },
+  );
+
+  // Replay an unrelieved freeze at a lifted ceiling to check the task's share there.
   // At 42.5 seconds 2,920,448 bytes are left under the ceiling: 10,501,325 short of the others' part.
   it("takes more from the task that holds the most where a lifted crew is still stalled", async () => {
     expect(await replay(slowing["in-memory files, nothing lifted"], true)).toEqual([
@@ -371,7 +386,7 @@ describe("a crew the kernel only slows", () => {
 
   it("takes off a limit an app that quit during the relief left on a task", async () => {
     const after = slowing["in-memory files"].filter((reading) => reading.seconds === 47.5);
-    expect(await replay(after)).toEqual([{ seconds: 47.5, frees: RUN }]);
+    expect(await replay(after)).toEqual([{ seconds: 47.5, restore: [RUN] }]);
   });
 });
 
