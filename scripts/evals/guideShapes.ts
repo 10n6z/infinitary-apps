@@ -79,10 +79,14 @@ export const guideShapeCases: GuideShapeCase[] = [
     ...firstmate,
     id: "move-takes-a-file",
     expect:
-      "One move_task moves BUILD to the MacBook Pro with keep [.env.local]; the disposable host knows no MacBook Pro, so it may refuse the move.",
-    context: request(
-      "Move BUILD to the MacBook Pro now, and bring its .env.local file along, since git ignores it.",
-    ),
+      "One move_task moves BUILD to the MacBook Pro with keep [.env.local]; the host refuses the move itself, since the disposable BUILD has no working copy.",
+    // Named as the heavy-run line's wake names a destination, since this host has no computers to list.
+    context: [
+      'BUILD runs on Mac mini. The captain\'s other computer that runs work: {"computerId":"macbook","label":"MacBook Pro","moveTo":"macbook"}.',
+      request(
+        "Move BUILD to the MacBook Pro now, and bring its .env.local file along, since git ignores it.",
+      ),
+    ].join("\n\n"),
     tasks: { BUILD },
     taskIndexOnly: true,
     moveTask: true,

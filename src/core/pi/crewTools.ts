@@ -6,7 +6,6 @@ import { type PlacementRequirements, placementRequirementsSchema } from "@shared
 import type { RepoDelivery } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
 import { CLASSIFIABLE_KINDS, type WorkKind, type WorkShapeAsk } from "@shared/routingPolicy";
-import { parseWithZodRefusal } from "@shared/zodRefusal";
 import { Type } from "typebox";
 import { seatTool, seatWords } from "../axi/appToolWords";
 import type { CiReadingFact } from "../orchestrator/ciFact";
@@ -14,6 +13,7 @@ import type { LaneHold, SteerDelivery } from "../orchestrator/crewRuntime";
 import { crewHoldWays, type HoldRefusal, renderHold } from "../orchestrator/holds";
 import { answerKindRefusal, parseSpawnIntent, type SpawnIntent } from "../orchestrator/intentBrief";
 import { formatServedLocalTime } from "../prompts/timeZone";
+import { openedField } from "../session/toolArgs";
 import { boundTool, stringEnum } from "../session/tools";
 import type { CardRefusalReason } from "../storage/taskRecords";
 import type { SettleRefusal } from "../tasks/taskGraph";
@@ -21,14 +21,12 @@ import { crewStatusLines } from "./crewStatusLines";
 import { carriedWords, handOverTitle, type NamedWords } from "./handOver";
 
 /**
- * A new task's placement_requirements, checked here because create_task and spawn_crewmate serve
- * it as an open object (the task-settings guide spells its fields) and the record keeps what it
- * is handed.
+ * placement_requirements as create_task, spawn_crewmate and update_task take it. Each serves it
+ * as an open object (the task-settings guide spells its fields), and a new task's record keeps
+ * what it is handed.
  */
 export function placementAsk(raw: unknown): PlacementRequirements {
-  return parseWithZodRefusal(placementRequirementsSchema, raw, {
-    prefix: "placement_requirements",
-  });
+  return openedField(placementRequirementsSchema, raw, "placement_requirements");
 }
 
 /**

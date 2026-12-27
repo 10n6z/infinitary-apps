@@ -17,12 +17,13 @@ const refused = () => {
 
 function tools() {
   const plan = vi.fn(() => ({ taskId: "ab12cd34", key: "SCR-3", text: "Planned SCR-3" }));
+  const update = vi.fn(() => ({ text: "Updated SCR-3." }));
   const reviseRequiredAction = vi.fn(() => "Corrected the instructions.");
   const commission = vi.fn(async () => ({ taskId: "ab12cd34", crewmate: "starting" }));
   const tasks: TaskToolsDelegate = {
     plan,
     reviseRequiredAction,
-    update: refused,
+    update,
     drop: refused,
     withdrawMerge: refused,
     pin: refused,
@@ -47,9 +48,11 @@ function tools() {
   const run = async (name: string, args: Record<string, unknown>) => {
     const tool = served.find((candidate) => candidate.name === name);
     if (!tool) throw new Error(`No tool named ${name}`);
-    return tool.execute("call-1", args as never, undefined, undefined, {} as never);
+    // Pi readies a call's arguments before it runs the tool, as a served session does.
+    const ready = tool.prepareArguments?.(args) ?? args;
+    return tool.execute("call-1", ready as never, undefined, undefined, {} as never);
   };
-  return { plan, reviseRequiredAction, commission, run };
+  return { plan, update, reviseRequiredAction, commission, run };
 }
 
 const WORK = {
@@ -59,7 +62,7 @@ const WORK = {
 };
 const NEEDS = { systems: ["linux"], chips: ["arm64"], tools: ["docker"], profile: "heavy" };
 
-describe("placement_requirements on new work", () => {
+describe("placement_requirements", () => {
   it.each([
     ["a system no worker runs", { systems: ["windows"] }, "placement_requirements.systems[0]"],
     ["a field the guide does not list", { os: "linux" }, "os"],
@@ -68,25 +71,46 @@ describe("placement_requirements on new work", () => {
       { tools: ["docker compose"] },
       "placement_requirements.tools[0]",
     ],
-  ])("refuses %s by name and files or starts nothing", async (_what, needs, named) => {
-    const { plan, commission, run } = tools();
+  ])("refuses %s by name and files, starts or changes nothing", async (_what, needs, named) => {
+    const { plan, update, commission, run } = tools();
     await expect(run("create_task", { ...WORK, placement_requirements: needs })).rejects.toThrow(
       named,
     );
     await expect(run("spawn_crewmate", { ...WORK, placement_requirements: needs })).rejects.toThrow(
       named,
     );
+    await expect(
+      run("update_task", { task: "SCR-3", placement_requirements: needs }),
+    ).rejects.toThrow(named);
     expect(plan).not.toHaveBeenCalled();
     expect(commission).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("files and starts work with every need the guide lists, as asked", async () => {
-    const { plan, commission, run } = tools();
-    await run("create_task", { ...WORK, placement_requirements: NEEDS });
-    await run("spawn_crewmate", { ...WORK, placement_requirements: NEEDS });
-    const kept = { shape: expect.objectContaining({ placement_requirements: NEEDS }) };
-    expect(plan).toHaveBeenCalledWith(expect.objectContaining(kept));
-    expect(commission).toHaveBeenCalledWith(expect.objectContaining(kept));
+  // The loose forms are ones Pi converts in a field its served schema lists, so they passed
+  // before the shape moved to the guide.
+  it.each([
+    ["every need the guide lists, as asked", NEEDS, NEEDS],
+    [
+      "one system and program outside a list, and an empty profile",
+      { systems: "linux", tools: "docker", profile: null },
+      { systems: ["linux"], tools: ["docker"] },
+    ],
+  ])("files, starts and changes work with %s", async (_what, needs, kept) => {
+    const { plan, update, commission, run } = tools();
+    await run("create_task", { ...WORK, placement_requirements: needs });
+    await run("spawn_crewmate", { ...WORK, placement_requirements: needs });
+    await run("update_task", { task: "SCR-3", placement_requirements: needs });
+    const shaped = { shape: expect.objectContaining({ placement_requirements: kept }) };
+    expect(plan).toHaveBeenCalledWith(expect.objectContaining(shaped));
+    expect(commission).toHaveBeenCalledWith(expect.objectContaining(shaped));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ placementRequirements: kept }));
+  });
+
+  it("resets a saved task's needs with null", async () => {
+    const { update, run } = tools();
+    await run("update_task", { task: "SCR-3", placement_requirements: null });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ placementRequirements: null }));
   });
 });
 
@@ -105,11 +129,12 @@ const CORRECTION = {
 describe("update_task revise_required_action", () => {
   it.each([
     ["a left out generation", { expected_generation: undefined }, "expected_generation"],
+    ["an empty source", { source: null }, "source"],
     ["a field no correction changes", { patch: { target: "the office PC" } }, "target"],
     [
-      "one instruction that is no list",
-      { patch: { instructions: "Run it" } },
-      "patch.instructions",
+      "an instruction that is no text",
+      { patch: { instructions: [["Run it"]] } },
+      "patch.instructions[0]",
     ],
   ])("refuses %s by name and corrects nothing", async (_what, wrong, named) => {
     const { reviseRequiredAction, run } = tools();
@@ -119,9 +144,21 @@ describe("update_task revise_required_action", () => {
     expect(reviseRequiredAction).not.toHaveBeenCalled();
   });
 
-  it("hands a correction in the guide's shape to the record whole", async () => {
+  it.each([
+    ["in the guide's shape", CORRECTION],
+    [
+      "with its generation as text, its operation id as a number, one instruction outside a list and an empty title",
+      {
+        ...CORRECTION,
+        expected_generation: "2",
+        operation_id: 217,
+        same_action: "true",
+        patch: { title: null, instructions: CORRECTION.patch.instructions[0] },
+      },
+    ],
+  ])("hands a correction %s to the record whole", async (_what, correction) => {
     const { reviseRequiredAction, run } = tools();
-    await run("update_task", { task: "DOP-217", revise_required_action: CORRECTION });
+    await run("update_task", { task: "DOP-217", revise_required_action: correction });
     expect(reviseRequiredAction).toHaveBeenCalledWith({
       action: "DOP-217",
       source: "DOP-208",
@@ -129,7 +166,7 @@ describe("update_task revise_required_action", () => {
       expectedGeneration: 2,
       patch: CORRECTION.patch,
       reason: "The remover lives under FleetCheckSetup",
-      operationId: "remover-path-1",
+      operationId: String(correction.operation_id),
       sameAction: true,
     });
   });

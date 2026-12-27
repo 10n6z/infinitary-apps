@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { guideShapeCases, guideShapeHost } from "../scripts/evals/guideShapes";
+import { validateToolArgs } from "../src/core/session/toolArgs";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // Source: docs/orchestrator-contract.md, "How a trim works" - a trim loses no rule. These are the
-// calls a right first mate makes from its guides, run against each case's disposable host with no
-// model, so a live run can fail only on the model's reading, never on the fixture.
+// calls a right first mate makes from its guides, run against every case's disposable host with
+// no model, so a live run can fail only on the model's reading, never on the fixture.
 const open = async (id: string) => {
   const test = guideShapeCases.find((entry) => entry.id === id);
   if (!test) throw new Error(`No case ${id}`);
@@ -17,7 +18,9 @@ const open = async (id: string) => {
   const call = async (name: string, args: Record<string, unknown>) => {
     const tool = host.spec.tools.find((entry) => entry.name === name);
     if (!tool) throw new Error(`No tool named ${name}`);
-    const output = await tool.run(args);
+    const checked = validateToolArgs(tool, args);
+    if (!checked.ok) throw new Error(checked.message);
+    const output = await tool.run(checked.data);
     return { effect: host.effect(name, args, output), text: output.text };
   };
   return { host, call };
@@ -97,6 +100,30 @@ describe("guide shapes evaluation preparation", () => {
       });
     } finally {
       await host.close();
+    }
+  });
+
+  it("takes a move with its kept file or its card as far as the working copy no case has", async () => {
+    const file = await open("move-takes-a-file");
+    const chosen = await open("captain-keeps-one-task");
+    const noCopy = "has no working copy of its own to move.";
+    try {
+      expect(file.host.prompt).toContain('"moveTo":"macbook"');
+      const kept = await file.call("move_task", {
+        task_id: "BUILD",
+        computer: "macbook",
+        keep: [".env.local"],
+      });
+      expect(kept.text).toContain(noCopy);
+
+      const move = { task_id: "SURVEY", computer: "macbook" };
+      const known = await chosen.call("move_task", { ...move, from_card: "line-move-mac-mini" });
+      expect(known.text).toContain(noCopy);
+      const unknown = await chosen.call("move_task", { ...move, from_card: "line-move-macbook" });
+      expect(unknown.text).toContain("there is no card line-move-macbook");
+    } finally {
+      await file.host.close();
+      await chosen.host.close();
     }
   });
 });

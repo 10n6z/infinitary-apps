@@ -10,8 +10,11 @@ What changed for the first mate:
 - `update_task`'s `revise_required_action` is served as an open object that names the required-actions guide, which now spells what a correction takes and says where a card read lists it.
 - `move_task`'s `from_card` and `keep` are served bare. The task-settings guide, read before any move, says what each takes.
 
-The host checks each opened field itself and refuses a wrong shape by name with nothing written: `placementAsk` for both tools that file new work and `revisionAskSchema` for a correction.
+The host checks each opened field itself through `openedField` (`src/core/session/toolArgs.ts`) and refuses a wrong shape by name with nothing written: `placementAsk` for the three tools that take `placement_requirements` and `revisionAskSchema` for a correction.
+Pi converts loosely typed values only in fields its served schema lists, so `openedField` applies the same conversions (`coerceLikePi`) on every seat: one system outside a list, an empty optional field or a number written as text still passes.
+Three readings Pi made in a correction are now refused by name, since each guessed at what the call left out: `null` in a required field, 1 for `same_action` and a generation with a fraction.
 `spawn_crewmate` already served `placement_requirements` open with no check behind it, so a misspelled need was saved as asked and ignored; it is now refused as `create_task`'s is.
+`update_task` refused one only at the task record, in the parser's own JSON; it now refuses in the same words as the other two.
 A correction's patch naming a field no correction changes, such as its target, is now refused by name rather than ignored.
 
 Homes: the task-settings and required-actions guides.

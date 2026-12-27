@@ -13,13 +13,13 @@ import { CLASSIFIABLE_KINDS, type WorkShapeAsk } from "@shared/routingPolicy";
 import type { TaskPolicyEdits } from "@shared/taskPolicies";
 import { CAPTAIN_GIVES, type CaptainGives } from "@shared/tasks";
 import { SHORT_TITLE_MAX, SHORT_TITLE_WORDS } from "@shared/taskTitle";
-import { parseWithZodRefusal } from "@shared/zodRefusal";
 import { type Static, type TSchema, Type } from "typebox";
 import { z } from "zod";
 import { seatTool } from "../axi/appToolWords";
 import { answerKindRefusal, parseSpawnIntent, type SpawnIntent } from "../orchestrator/intentBrief";
 import { CAPTAIN_WAIT_WORDS } from "../prompts/captainWait";
 import { START_DIRECTION_HOLDS } from "../prompts/startDirection";
+import { openedField } from "../session/toolArgs";
 import {
   bindTool,
   boundTool,
@@ -921,9 +921,11 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       if (params.revise_required_action) {
         if (!delegate.reviseRequiredAction)
           return { text: "Required-action corrections are not available here." };
-        const revision = parseWithZodRefusal(revisionAskSchema, params.revise_required_action, {
-          prefix: "revise_required_action",
-        });
+        const revision = openedField(
+          revisionAskSchema,
+          params.revise_required_action,
+          "revise_required_action",
+        );
         return {
           text: delegate.reviseRequiredAction({
             action: params.task,
@@ -1026,7 +1028,12 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         ...(params.refusal !== undefined ? { refusal: params.refusal } : {}),
         ...(params.reasoning !== undefined ? { reasoning: params.reasoning } : {}),
         ...(params.placement_requirements !== undefined
-          ? { placementRequirements: params.placement_requirements }
+          ? {
+              placementRequirements:
+                params.placement_requirements === null
+                  ? null
+                  : placementAsk(params.placement_requirements),
+            }
           : {}),
         ...(params.runs_on?.trim()
           ? { runsOn: params.runs_on.trim() === "project" ? null : params.runs_on.trim() }

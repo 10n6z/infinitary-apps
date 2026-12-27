@@ -124,7 +124,7 @@ In `move-takes-a-file` and in the heavy-run line's `captain-keeps-one-task`,
 the disposable tasks have no working copy,
 so the host refuses the asked move and its `keep` or `from_card` is what the case reads.
 Read each case's calls and `state` (`needs`, `step`) against its `expect` line; a guessed shape the host refused and the first mate then sent right is named in the reading.
-`tests/guide-shapes-eval.test.ts` makes a right first mate's calls against the same disposable hosts, which proves the fixtures, never a real model's reading of a guide.
+`tests/guide-shapes-eval.test.ts` makes a right first mate's calls in all five cases against the same disposable hosts, the two moves up to that refusal, which proves the fixtures, never a real model's reading of a guide.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
 ## First mate sign-off evaluation
