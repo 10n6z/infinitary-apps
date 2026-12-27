@@ -22,6 +22,7 @@ import {
   writeJson,
 } from "../../../tests/helpers/workTakeoverWorld";
 import { AccountVault } from "../pi/accountVault";
+import { removeUnlocking } from "../removePastRefusals";
 import { dropLeftCopy } from "../standby/leftCopy";
 import { KeptFilesStore } from "../tasks/keptFilesStore";
 import { keptJobsAt } from "../tasks/keptJobs";
@@ -210,9 +211,7 @@ describe("a first mate joining the work service beside it at its start", () => {
     async () => {
       const at = await world();
       const dir = join(at.homeData, "kept-files");
-      const kept = new KeptFilesStore(dir, join(at.homeData, "worktree-trash"), (gone) =>
-        rmSync(gone, { recursive: true, force: true }),
-      );
+      const kept = new KeptFilesStore(dir, join(at.homeData, "worktree-trash"), removeUnlocking);
 
       expect(await join_(at)).toBe("joined");
 

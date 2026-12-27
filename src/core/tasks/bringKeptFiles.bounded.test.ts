@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { HandOverJournal, type HandOverStep, undoHandOver } from "../homeMove/handOverJournal";
+import { removeUnlocking } from "../removePastRefusals";
 import { bringKeptFiles, type KeptEntry, readKeptIndex } from "./keptFilesFolder";
 import { KeptFilesStore } from "./keptFilesStore";
 
@@ -132,10 +133,7 @@ function folders() {
     },
     takeBack: (steps: readonly HandOverStep[]) =>
       expect(undoHandOver(steps, join(root, "made-since"), () => {})).toEqual([]),
-    store: () =>
-      new KeptFilesStore(at.home, join(root, "worktree-trash"), (dir) =>
-        rmSync(dir, { recursive: true, force: true }),
-      ),
+    store: () => new KeptFilesStore(at.home, join(root, "worktree-trash"), removeUnlocking),
   };
 }
 
