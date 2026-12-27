@@ -967,6 +967,43 @@ describe("the infinitary-files-axi command", () => {
     expect(refused.stdout).toContain("The disk did not confirm the app's newest saves.");
   });
 
+  // docs/architecture.md, "An answer waits for the disk": a refusal waits for none.
+  it("gives a command's own refusal at once, in its own words, whatever the disk does", async () => {
+    const onDisk = vi.fn(async () => {
+      throw new Error("The disk did not confirm the app's newest saves.");
+    });
+    const channel = await openChannel(undefined, undefined, onDisk);
+    const granted = channel.grant("task-a", { files: filesStandIn() });
+    const refused = await run(granted, ["get", "home:~/auth.json"]);
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stdout).toContain("holds the app's own sign-ins or keys");
+    expect(onDisk).not.toHaveBeenCalled();
+  });
+
+  // INF-19703's ask, "without a freeze people would notice": in a staged power cut's run, two of
+  // 36 commands started so late in their shell that the wait for the disk had them put by, and
+  // the next command read that answer back instead of running.
+  it("answers a command that starts in its shell's last moments, wait for the disk included", async () => {
+    const onDisk = vi.fn(() => new Promise<void>((done) => setTimeout(done, 20)));
+    const channel = await openChannel(undefined, undefined, onDisk);
+    const files = filesStandIn();
+    const granted = channel.grant("task-a", { files });
+    // The app's clock stands still, so the shell is as far along whatever this computer is doing.
+    const now = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    try {
+      const late = await run(granted, ["get", "home:~/clips.csv"], {
+        [SHELL_CAP_ENV]: "3000",
+        [SHELL_STARTED_ENV]: String(now - 2_350),
+      });
+      expect(late.exitCode).toBe(0);
+      expect(late.stdout).toContain("copied: /handover/0123456789abcdef-clips.csv");
+      expect(onDisk).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps a copy that runs past the shell's limit for the next command, never copying it twice", async () => {
     const channel = await openChannel();
     let release: () => void = () => {};

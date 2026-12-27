@@ -1380,7 +1380,8 @@ Whatever answers a change as saved therefore waits, off the main thread, until t
 - a callback from a computer that runs work, before its answer is kept, and the home's place in that computer's events, before it says they are kept (`docs/helper/place-the-home-lost.md`).
 
 One sync of a log runs at a time, and every answer waiting when it begins shares it, so an answer waits for two at most.
-A read, a refusal and a running turn's events wait for none.
+A read, a refusal and a running turn's events wait for none,
+except a read by a task command that is no app tool: it waits with the rest, since `AxiChannel` does not know which of those commands save.
 Syncing each commit in SQLite instead (`synchronous = FULL` with `fullfsync`) was measured and refused: it held the main thread 8 ms at a middling turn and 45 ms at the slowest hundredth.
 Work nothing was answered about, such as a turn's own words as they stream, is on the disk with the next answer or fold.
 Files beside the databases keep their own rules (`src/core/storage/appendLog.ts`, `awayFile.ts`).

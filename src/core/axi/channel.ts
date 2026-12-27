@@ -259,6 +259,13 @@ const KEY_HEADER = AXI_KEY_HEADER;
 
 /** Time a command needs around its operation: the launcher, the process, the answer's way back. */
 const CAP_MARGIN_MS = 750;
+/**
+ * How long a command that starts after its shell's deadline is still given: its
+ * answer waits for the disk (`onDisk`), 13 ms at the middle and 129 at most when
+ * measured, and one put by for that would have the shell's next command read it
+ * back instead of running.
+ */
+const LATE_ANSWER_MS = 250;
 /** A command process that has not answered by now is stopped. */
 const PROCESS_BOUND_MS = 60_000;
 /** The largest request a command sends: its arguments and working folder. */
@@ -344,6 +351,18 @@ async function within<T>(
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/**
+ * When an operation that starts now is put by: at its shell's deadline, or past
+ * it a moment later (`LATE_ANSWER_MS`), never beyond half of what the shell still
+ * waits, so the other half is left for the answer's way back.
+ */
+function startedDeadline(deadline: number | undefined): number | undefined {
+  if (deadline === undefined) return undefined;
+  const now = Date.now();
+  const stillWaits = deadline + CAP_MARGIN_MS - now;
+  return Math.max(deadline, now + Math.min(LATE_ANSWER_MS, stillWaits / 2));
 }
 
 /**
@@ -915,8 +934,10 @@ export class AxiChannel {
                         ? this.appTool(grant, tool, message)
                         : this.operate(grant, message, command.cwd),
     ).then(async (answer) => {
-      // An app tool's own answer waited already (`onceOnDisk`).
-      if (isAppToolCommand(tool)) return answer;
+      // An app tool's own answer waited already (`onceOnDisk`), and a refused
+      // command saved nothing. Any other waits, a read too: nothing here says
+      // which of them saved something.
+      if (isAppToolCommand(tool) || answer.refused !== undefined) return answer;
       try {
         await this.options.onDisk?.();
       } catch (error) {
@@ -927,11 +948,12 @@ export class AxiChannel {
     // A copy or bridged app-tool verb may outlast the command's process: park it
     // before the 60-second process bound even on shells with no cap (such as
     // Claude's) so a slow write never loses its answer while its effect lands.
+    const putBy = startedDeadline(deadline);
     const settled = await within(
       work,
       tool === FILES_COMMAND || isAppToolCommand(tool)
-        ? Math.min(deadline ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
-        : deadline,
+        ? Math.min(putBy ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
+        : putBy,
     );
     if (settled === TIMEOUT) {
       const kept = grant.parked.get(parkedKey);
