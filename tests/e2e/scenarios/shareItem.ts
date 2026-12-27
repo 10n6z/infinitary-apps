@@ -71,8 +71,10 @@ export const shareItem: Scenario =
     }
     if (body.includes(WRITE_ANSWERED_LEAD)) {
       if (results.length === 0) return bash(`${SHARE_COMMAND} status`);
-      if (back && last.includes("state: listed"))
-        return report(`${name} is taken back.`, { finished: true });
+      if (back)
+        return /state: \W*taken back/.test(last)
+          ? report(`${name} is taken back.`, { finished: true })
+          : { text: `${name} is not taken back yet.` };
       if (results.length === 1 && last.includes("state: listed"))
         return call({
           name: "emit_card",

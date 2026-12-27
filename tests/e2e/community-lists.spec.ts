@@ -232,7 +232,10 @@ test("Community says when the list is slow, empty or out of reach, and Runbooks,
   const at = await launch();
   const { app, page } = at;
   try {
-    const notice = page.locator('[data-community-notice="out-of-reach"]');
+    // Mine, which reads the same list, says it too.
+    const notice = page.locator(
+      '[data-community-panel="find"] [data-community-notice="out-of-reach"]',
+    );
     await test.step("never read: it says so, and Try again reads it", async () => {
       await openCommunity(app, page);
       await expect(notice).toContainText(m.communityOutOfReachNever());
