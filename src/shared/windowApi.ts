@@ -1,4 +1,5 @@
 import type { AccountView } from "./accounts";
+import type { AdminOffer, AdminResult, AdminSource } from "./adminStep";
 import type { AllowanceReaderCheck } from "./allowanceReader";
 import type { ApprovalMode, CrewActionsView } from "./approvalMode";
 import type { ChosenFile, DroppedPath, SentPictureOwner, SentPictureRead } from "./attachments";
@@ -9,9 +10,13 @@ import type {
   AutomationRule,
   AutomationSave,
   AutomationSpec,
+  AutomationWatchPreview,
+  AutomationWatchPreviewOptions,
 } from "./automation";
 import type { BatchAnswer } from "./batches";
 import type { AccountBudget } from "./budget";
+import type { CallAsk, SharedCall } from "./callShare";
+import type { CaptureKinds, CaptureStarted } from "./capture";
 import type { CardDraft, CardDraftChange, CardDraftChanged } from "./cardDrafts";
 import type {
   CardFileSaved,
@@ -21,6 +26,16 @@ import type {
   SavedCardFiles,
   TaskFileRef,
 } from "./cardFiles";
+import type { CardLinkInput, CardLinkInputCounts, CardLinkNoteRemoved } from "./cardLinkInput";
+import type {
+  CardLinkEndResult,
+  CardLinkResult,
+  CardLinksView,
+  CardShareState,
+  ShareChoices,
+  ShareLook,
+  SharePreviewResult,
+} from "./cardLinks";
 import type { CardNote } from "./cardNotes";
 import type {
   Card,
@@ -42,6 +57,7 @@ import type {
   WindowState,
 } from "./channels/shell";
 import type { ClaudeCrewMode } from "./claudeCrewMode";
+import type { SetupClient } from "./clientSetup";
 import type { ConversationPage, ConversationPageRequest } from "./conversation";
 import type { AppCostLimitView, CostLimit } from "./costLimit";
 import type { CrewSpeed } from "./crewSpeed";
@@ -94,13 +110,18 @@ import type {
 import type { HomeAtAnswer, HomeAtOptions } from "./homeAt";
 import type { HomeMoveProgress, HomeMoveReady } from "./homeMove";
 import type { HomeUpdate } from "./homeUpdate";
+import type { HookFileText, HooksChange, HooksView } from "./hooks";
+import type { ImageGenerationRow, ImageGenerationView } from "./imageGeneration";
 import type {
   IntegrationAddHow,
   IntegrationConfigure,
+  IntegrationDiscordRequest,
+  IntegrationEffect,
   IntegrationKind,
   IntegrationMcpAdd,
   IntegrationPlacesView,
   IntegrationSignInConsent,
+  IntegrationSignInTarget,
   IntegrationsView,
 } from "./integrations";
 import type { AppInfo, InvokeResponse, RecordedKey } from "./ipc";
@@ -110,10 +131,26 @@ import type { KeptJobsView, KeptJobView, KeptRemoveResult } from "./keptJobs";
 import type { MainCommandId, PanelCommand, PanelCommandId, ShellCommandId } from "./keyboard";
 import type { KeymapSnapshot, SavedKeymap } from "./keymap";
 import type { LastTurn } from "./lastTurn";
+import type { ShareItem, ShareStart } from "./listingShare";
+import type { ListingsApi } from "./listings";
+import type {
+  CallLive,
+  CallMoved,
+  CallStarted,
+  LiveVoicePick,
+  LiveVoiceSet,
+  LiveVoiceView,
+} from "./liveVoice";
+import type { LiveVoiceSample } from "./liveVoiceSample";
+import type { LiveVoiceStyleSet } from "./liveVoiceStyle";
+import type { SchedulerAnswer } from "./loadScheduler";
 import type { LocalOrchestratorSetting, LocalOrchestratorView } from "./localOrchestrator";
+import type { LocalYesAnswer, LocalYesState, LocalYesWorkState } from "./localYes";
+import type { MacPrompt, MacQuestion } from "./macosQuestions";
 import type { ManagedPolicy } from "./managedPolicy";
 import type { ModelCheck } from "./modelCheck";
 import type { ModelSlotsView, ReasoningChoice, Slot } from "./modelSlots";
+import type { SwitchOptions } from "./modelSwitch";
 import type { NearbyMacsView } from "./nearbyMacs";
 import type { ObserveSessionDetail, ObserveSessionSummary } from "./observe";
 import type { OwnList, OwnListRemoval } from "./ownList";
@@ -130,6 +167,7 @@ import type {
 } from "./personal/manifest";
 import type { PanelMounts } from "./personal/mounts";
 import type { OffPanel, PanelRemoveAnswer } from "./personal/panelRemoval";
+import type { ComputerDirected } from "./placement";
 import type { MediatedFetchCall, MediatedFetchResult } from "./plugins/fetch";
 import type { FrameMountAnswer, FrameMountRequest } from "./plugins/frameDocument";
 import type {
@@ -140,6 +178,7 @@ import type {
   ShellPreferences,
 } from "./preferences";
 import type { PrivateSiteChange, PrivateSitesView } from "./privateSites";
+import type { ProjectPanelView } from "./projectPanels";
 import type { AuthNotice, AuthPromptView, ProviderView } from "./providers";
 import type {
   ModelsCatalogView,
@@ -148,7 +187,7 @@ import type {
   RoutingSettings,
 } from "./quota";
 import type { ReadArgs, ReadGrant, ReadName, ReadResult } from "./reads";
-import type { ReleaseNotesView, ShownReleaseNote } from "./releaseTracking";
+import type { ReleaseNotesView, ShownReleaseNote, StarView } from "./releaseTracking";
 import type {
   PackageUpdateAddressQuestion,
   RemoteLoginAddAnswer,
@@ -172,6 +211,7 @@ import type {
 } from "./repos";
 import type { ResetAnswer, ResetScope } from "./reset";
 import type { ComputerResourcesView } from "./resources";
+import type { ReviewModels } from "./reviewModels";
 import type { RunbookView } from "./runbooks";
 import type { KeptOutsideData, OutsideDataDeleted } from "./savedOutsideData";
 import type { SavedResetResult, UseSavedResetOptions } from "./savedResets";
@@ -208,6 +248,7 @@ import type {
   TaskBrowserSize,
 } from "./taskBrowser";
 import type {
+  MoveAnswer,
   MoveOptions,
   ProjectView,
   TaskBoard,
@@ -227,8 +268,15 @@ import type {
   UsageConnectionSaved,
   UsageConnectionView,
 } from "./usageConnection";
-import type { MicAccess, RecognizerPlace, VoiceDownloadProgress, VoiceStatus } from "./voice";
+import type {
+  MicAccess,
+  RecognizerFailure,
+  RecognizerPlace,
+  VoiceDownloadProgress,
+  VoiceStatus,
+} from "./voice";
 import type { SearchService, WebSearchAdded, WebSearchRow, WebSearchView } from "./webSearch";
+import type { WorkHours } from "./workHours";
 
 /** The one frozen API surface the preload exposes as `window.infinitary`. */
 export type FirstmateApi = {
@@ -236,8 +284,9 @@ export type FirstmateApi = {
     /**
      * Whether this build keeps protected storage; without it Settings offers no Secrets tab.
      * `crewOff` is `secretsCrewOff` of the view (`secrets-crew-off-shown.md`).
+     * A Linux startup lock also names the window’s unlock step (`secrets-restart-lock.md`).
      */
-    shown: () => Promise<{ shown: boolean; crewOff?: boolean }>;
+    shown: () => Promise<InvokeResponse<"inf:secrets:shown">>;
     view: () => Promise<SecretsView>;
     entry: (input: SecretEntryInput) => Promise<SecretsView>;
     action: (input: SecretAction) => Promise<SecretsView>;
@@ -281,6 +330,7 @@ export type FirstmateApi = {
      * first mate. False where nothing offers it.
      */
     startHere: () => Promise<boolean>;
+    startDetails: (action: "copy" | "report") => Promise<boolean>;
     /**
      * Restart it, on the notice over a window whose command runs and does
      * not answer (`ThisMac.command`, ending `not-answering`): the command
@@ -348,6 +398,8 @@ export type FirstmateApi = {
     ) => Promise<{ ok: true }>;
     /** The captain's newest message and the Firstmate's reply line beside it, or null before the first. */
     lastTurn: () => Promise<LastTurn | null>;
+    /** Whether the first mate works now, for a window that missed the pushes saying so. */
+    state: () => Promise<{ busy: boolean }>;
     /** One page of the conversation, newest first (docs/composer.md "The conversation"). */
     thread: (request?: ConversationPageRequest) => Promise<ConversationPage>;
     /** Take back the newest message within the window (docs/task-capture.md, "Taking back a message"). */
@@ -394,7 +446,7 @@ export type FirstmateApi = {
       taskId: string,
       to: string | null,
       options?: { leaveBehind: true },
-    ) => Promise<{ ok: true; text: string } | { ok: false; text: string }>;
+    ) => Promise<MoveAnswer>;
     /** A line the captain typed in the Crewmate tab: his steer on the crewmate's lane. */
     steer: (
       taskId: string,
@@ -411,6 +463,27 @@ export type FirstmateApi = {
     ) => Promise<CrewSendResult>;
     /** ⌃C or Stop in the Crewmate tab: his interrupt of the crewmate's running turn. */
     interrupt: (taskId: string) => Promise<CrewSendResult>;
+    /**
+     * The record's switch to another model: a named model or a Difficulty
+     * level, which waits for a running turn to end; "now" for Switch now,
+     * which ends that turn and carries the work on on the new model; or null
+     * for Keep.
+     */
+    switchModel: (
+      taskId: string,
+      to: { model: string } | { level: Slot } | "now" | null,
+    ) => Promise<{ ok: true; text: string } | { ok: false; text: string }>;
+    /** What the record's model menu lists: each level's app pick and placed models, with why one cannot take it. */
+    switchOptions: (taskId: string) => Promise<SwitchOptions>;
+    /**
+     * The record's footer for a change of effort waiting for a running turn
+     * to end: "now" for Change now, which ends that turn and carries the work
+     * on at the new effort, or null for Keep.
+     */
+    switchEffort: (
+      taskId: string,
+      to: "now" | null,
+    ) => Promise<{ ok: true; text: string } | { ok: false; text: string }>;
   };
   automation: {
     list: () => Promise<AutomationList>;
@@ -419,6 +492,11 @@ export type FirstmateApi = {
       spec: AutomationSpec,
       options?: AutomationPreviewOptions,
     ) => Promise<{ dates: number[] }>;
+    /** A watch's read made once, its first lines; nothing is sent or changed. */
+    watchPreview: (
+      spec: AutomationSpec,
+      options?: AutomationWatchPreviewOptions,
+    ) => Promise<AutomationWatchPreview>;
     /** Save a new rule (no id) or an edit; refused with a readable reason. */
     save: (rule: AutomationSave) => Promise<AutomationRule>;
     /** Pause, or resume at the next future occurrence. */
@@ -553,9 +631,19 @@ export type FirstmateApi = {
     onKept: (listener: () => void) => () => void;
     /** The window: takes the kept words, once, or null when none are kept. */
     takeKept: () => Promise<import("./overlayDraft").MainDraft | null>;
+    /** The window: gives back words it could not take, typed in as they came, to be kept for the next opening or an empty box. */
+    keep: (draft: import("./overlayDraft").MainDraft) => Promise<{ ok: true }>;
   };
   /** Settings -> Devices (docs/devices.md): the captain's own, on this Mac's window. */
   devices: {
+    adminStep: (source: AdminSource) => Promise<AdminOffer | null>;
+    runAdminStep: (offer: AdminOffer, password: Uint8Array<ArrayBuffer>) => Promise<AdminResult>;
+    macPrompt: (taskId?: string) => Promise<MacPrompt | null>;
+    /** Each Mac whose macOS question still stands. */
+    macQuestions: () => Promise<MacQuestion[]>;
+    stopCommand: (taskId: string, token: string) => Promise<boolean>;
+    /** Opens Screen Sharing to the first mate's Mac, or to a Mac that runs work by its id. */
+    screenSharing: (computerId?: string) => Promise<boolean>;
     /**
      * Whether this computer offers the Devices tab and device cards.
      */
@@ -603,6 +691,14 @@ export type FirstmateApi = {
      * can do"); a refusal comes back as an answer, never thrown.
      */
     setAbility: (deviceId: string, ability: DeviceAbility, on: boolean) => Promise<AbilityAnswer>;
+    /** A computer's System resource scheduler; null is the first mate's own computer. */
+    setScheduler: (
+      computerId: string | null,
+      on: boolean,
+      startWaiting?: boolean,
+    ) => Promise<SchedulerAnswer>;
+    /** A computer's work hours, or `"this"` for the first mate's own; null is any time. */
+    setHours: (target: string, hours: WorkHours | null) => Promise<{ ok: true }>;
     /** Keep it: a computer waiting to be removed once it is back stays. */
     keep: (deviceId: string) => Promise<DeviceView>;
     /**
@@ -627,12 +723,19 @@ export type FirstmateApi = {
       /** The Ready list: each gap on that computer before the move. */
       ready: (deviceId: string, leave?: MoveLeave, address?: string) => Promise<HomeMoveReady>;
       /** The captain's click: answers at once, and progress pushes say the rest. */
-      /** `leave` is what this computer keeps on once the first mate left (`MoveLeave`); both when absent. */
+      /**
+       * `leave` is what this computer keeps on once the first mate left (`MoveLeave`); both when
+       * absent. `startAtLogin` is whether the first mate starts when that computer signs in,
+       * asked only where its Ready list offers it (`canStartAtLogin`).
+       */
       start: (
         deviceId: string,
         leave?: MoveLeave,
         address?: string,
+        startAtLogin?: boolean,
       ) => Promise<{ ok: boolean; text: string }>;
+      /** Where the running move stands, as its last push said; null with no move running. */
+      now: () => Promise<HomeMoveProgress | null>;
       /** Stops a move that has not stopped the first mate yet. */
       cancel: () => Promise<{ ok: boolean; text: string }>;
       /** Starts the first mate here again once the computer it moves to stayed out of reach. */
@@ -673,6 +776,10 @@ export type FirstmateApi = {
     /** Your devices, whole, after any change. */
     onDevices: (listener: (devices: DeviceView[]) => void) => () => void;
     onResources: (listener: (resources: ComputerResourcesView) => void) => () => void;
+    /** The computers' readings for a task record's Use cell, which the home may refresh less often than other readers' (`task-use-readings.md`). */
+    resourcesForUse: () => Promise<ComputerResourcesView>;
+    /** What the standing directions said of each computer, for its row. */
+    directions: () => Promise<ComputerDirected[]>;
     /** Macs nearby with Remote Login on: `true` looks for another minute, `false` stops. */
     nearby: (watching: boolean) => Promise<NearbyMacsView>;
     /** Macs nearby, whole, whenever the list reads differently. */
@@ -787,6 +894,13 @@ export type FirstmateApi = {
       submission?: CardSubmission,
     ) => Promise<InvokeResponse<"inf:cards:act">>;
     minimize: (cardId: string, minimized: boolean) => Promise<{ ok: true }>;
+    /**
+     * Bring a card forward (docs/card-threads.md, "Moving a card"): a row brings its
+     * automation card, and a crewmate's card held for its close-out shows now.
+     */
+    show: (cardId: string) => Promise<InvokeResponse<"inf:cards:show">>;
+    /** Where every open card stands, with the rows an automation card draws (`inf:cards:places`). */
+    places: () => Promise<InvokeResponse<"inf:cards:places">>;
     close: (cardId: string, submission?: CardSubmission) => Promise<{ ok: true }>;
     /**
      * A live note's own button: Done or Got it (INF-2794), with the words
@@ -808,6 +922,8 @@ export type FirstmateApi = {
      * follow you"), read at each welcome; absent on an older preload.
      */
     drafts?: () => Promise<CardDraft[]>;
+    /** What a review button's model menu lists (docs/delivery-rigor.md, "Choosing the model that reviews"); absent on an older preload. */
+    reviewModels?: (cardId: string, actionId: string) => Promise<ReviewModels>;
     /** What this window changed in one card's draft since it last heard it at `change.since`. */
     draft?: (cardId: string, change: CardDraftChange) => Promise<CardDraftChanged>;
     /** The card a click on its notification asked this window to open, once; null for none. */
@@ -830,6 +946,16 @@ export type FirstmateApi = {
      * the home did not mint is refused.
      */
     data: (name: string) => Promise<{ contentType: "application/json"; data: string }>;
+    /**
+     * A piece of a card's kept binary file by its minted name, base64, with
+     * the whole file's size: what its frame asks the bridge for
+     * (docs/card-authoring.md, "Code and binary files by reference").
+     */
+    library: (
+      name: string,
+      offset: number,
+      length: number,
+    ) => Promise<{ size: number; data: string }>;
     /**
      * Save a file the card carries into this computer's Downloads, on the
      * captain's click: the name it took there and its full path, or a
@@ -1030,9 +1156,25 @@ export type FirstmateApi = {
     getDictation: () => Promise<DictationSettings>;
     setDictation: (setting: DictationSettings) => Promise<DictationSettings>;
     getRunbooks: () => Promise<RunbookView[]>;
+    runbookFiles: (id?: string) => Promise<string[]>;
+    readRunbook: (
+      id: string | undefined,
+      file: string,
+      offset: number,
+    ) => Promise<InvokeResponse<"inf:runbooks:read">>;
     openRunbooksFolder: () => Promise<{ ok: true }>;
     viewRunbook: (id: string) => Promise<{ ok: true }>;
     setRunbook: (id: string, enabled: boolean) => Promise<RunbookView[]>;
+    /** Applies a project runbook's waiting change at the commit shown. */
+    applyRunbook: (id: string, commit: string) => Promise<RunbookView[]>;
+    /** The panels repositories' own folders bring, by project. */
+    getProjectPanels: () => Promise<ProjectPanelView[]>;
+    setProjectPanel: (id: string, enabled: boolean) => Promise<ProjectPanelView[]>;
+    /** Applies a project panel's waiting change at the commit shown, or puts its add card up when it asks for more. */
+    applyProjectPanel: (id: string, commit: string) => Promise<ProjectPanelView[]>;
+    removeRunbook: (id: string) => Promise<RunbookView[]>;
+    /** Starts the task that prepares one of the captain's own panels or runbooks for others (docs/listing-share.md). */
+    share: (item: ShareItem) => Promise<ShareStart>;
     getPersonalResources: () => Promise<boolean>;
     setPersonalResources: (enabled: boolean) => Promise<boolean>;
     /** The app's own cost limit for each task (docs/usage.md, "The cost limit"). */
@@ -1045,9 +1187,17 @@ export type FirstmateApi = {
     /** The person's Crew actions pick and what the policy allows (docs/managed-policy.md). */
     getCrewActions: () => Promise<CrewActionsView>;
     setCrewActions: (pick: ApprovalMode) => Promise<CrewActionsView>;
+    /** The person's own hooks for crew work (docs/hooks.md). */
+    getHooks: () => Promise<HooksView>;
+    changeHooks: (change: HooksChange) => Promise<HooksView>;
+    /** A file a listed hook names, by the hook's id and the file's fingerprint. */
+    readHookFile: (id: string, sha256: string) => Promise<HookFileText>;
     /** Where long conversations summarize (Settings → Intelligence; INF-6693). */
     getSummaryPoint: () => Promise<SummaryPointView>;
     setSummaryPoint: (point: SummaryPoint) => Promise<SummaryPointView>;
+    /** The Image generation list (docs/image-generation.md). */
+    getImageGeneration: () => Promise<ImageGenerationView>;
+    setImageGeneration: (row: ImageGenerationRow, allowed: boolean) => Promise<ImageGenerationView>;
     getWebSearch: () => Promise<WebSearchView>;
     setWebSearch: (row: WebSearchRow, allowed: boolean) => Promise<WebSearchView>;
     /** Keeps the key in Secrets and adds the service to the Web search list. */
@@ -1093,8 +1243,11 @@ export type FirstmateApi = {
     /** Re-read model/use/readiness state after any confirmed model mutation. */
     onChanged: (listener: () => void) => () => void;
     available: () => Promise<PiModelRefView[]>;
-    /** Check for new models: one account's model list read now, with no model turn. */
-    check: (accountId: string) => Promise<ModelCheck>;
+    /**
+     * Check for new models: one account's model list read now, with no model
+     * turn, on the computer that runs work `deviceId` names, else this home.
+     */
+    check: (accountId: string, deviceId?: string) => Promise<ModelCheck>;
     /** The slot-first Settings board. */
     slots: () => Promise<ModelSlotsView>;
     /** Adds or removes one slot from an offering's membership; returns the refreshed view. */
@@ -1105,6 +1258,8 @@ export type FirstmateApi = {
       slot: Slot,
       level: ReasoningChoice | null,
     ) => Promise<ModelSlotsView>;
+    /** Persistent goes as its own request, so a home that knows none refuses it rather than misreading it. */
+    setPersistentReasoning: (key: string, slot: Slot) => Promise<ModelSlotsView>;
     /** Reset offerings to the starter map; omit providerId for every provider. */
     resetSlots: (providerId?: string) => Promise<ModelSlotsView>;
     /**
@@ -1118,6 +1273,14 @@ export type FirstmateApi = {
     removeDecisionKey: (id: DecisionModelId) => Promise<DecisionsView>;
     /** One decision model use switched; `approve` only after the person agreed in the consent dialog. */
     setDecisionUse: (request: DecisionUseRequest) => Promise<DecisionsView>;
+    /** Live voice models (docs/live-voice.md): the pick and the list; the Gemini key is write-only. */
+    liveVoice: () => Promise<LiveVoiceView>;
+    setLiveVoice: (sent: LiveVoiceSet) => Promise<LiveVoiceView>;
+    setLiveVoiceStyle: (sent: LiveVoiceStyleSet) => Promise<LiveVoiceView>;
+    /** Hear it (docs/live-voice/hear-it.md): the kept sample, or a new one the voice reads now. */
+    hearLiveVoice: (pick: LiveVoicePick) => Promise<LiveVoiceSample>;
+    setLiveVoiceKey: (key: string) => Promise<LiveVoiceView>;
+    removeLiveVoiceKey: () => Promise<LiveVoiceView>;
   };
   update: {
     status: () => Promise<UpdateStatus>;
@@ -1125,10 +1288,11 @@ export type FirstmateApi = {
     check: () => Promise<UpdateStatus>;
     setChannel: (channel: UpdateChannel) => Promise<UpdateStatus>;
     openReleasePage: () => Promise<{ ok: true }>;
-    /** `now`, Update now: running work is cut rather than waited for. */
     install: (options?: UpdateInstallOptions) => Promise<UpdateInstallResult>;
     /** Update later: lets an update go while it saves the crew's work. */
     later: () => Promise<UpdateStatus>;
+    /** Turn off updates with no password (`inf:update:password-free-off`). */
+    passwordFreeOff: () => Promise<UpdateStatus>;
     /** A paired view started this computer's update (`inf:update:asked`): its name. */
     onAsked: (listener: (asked: UpdateAsked) => void) => () => void;
     /**
@@ -1146,6 +1310,10 @@ export type FirstmateApi = {
       status: () => Promise<HomeUpdate>;
       install: (options?: UpdateInstallOptions) => Promise<HomeUpdate>;
       later: () => Promise<HomeUpdate>;
+      /** Reads the first mate's computer's release source now (`home-update-check.md`). */
+      check: () => Promise<HomeUpdate>;
+      /** Sets the first mate's computer's update channel, which every computer follows. */
+      setChannel: (channel: UpdateChannel) => Promise<HomeUpdate>;
     };
   };
   /** The release notes the app showed (docs/release-notes.md "Reading a note again"). */
@@ -1155,11 +1323,55 @@ export type FirstmateApi = {
     show: (version: string | null) => Promise<ShownReleaseNote & { open: boolean }>;
     onChange: (listener: (view: ReleaseNotesView) => void) => () => void;
   };
+  /** The public list of shared panels and runbooks, as the first mate's computer keeps it; `fresh` asks for it again first. */
+  listings: ListingsApi;
+  /** The star on the project, for Settings → Community (docs/release-notes.md "The star ask"). */
+  star: {
+    get: () => Promise<StarView>;
+  };
+  /** Cards shared as links (docs/card-links.md): the first mate's computer builds, seals and sends each copy. */
+  cardLinks: {
+    get: () => Promise<CardLinksView>;
+    card: (cardId: string) => Promise<CardShareState>;
+    preview: (
+      cardId: string,
+      choices: ShareChoices | null,
+      look: ShareLook,
+    ) => Promise<SharePreviewResult>;
+    create: (cardId: string, choices: ShareChoices, look: ShareLook) => Promise<CardLinkResult>;
+    update: (linkId: string, choices: ShareChoices, look: ShareLook) => Promise<CardLinkResult>;
+    end: (linkId: string) => Promise<CardLinkEndResult>;
+    showDecision: (linkId: string, on: boolean) => Promise<CardLinkResult>;
+    onChange: (listener: (view: CardLinksView) => void) => () => void;
+    /** Votes and notes people left on a card's links; strangers' words, drawn as text. */
+    inputCounts: () => Promise<CardLinkInputCounts>;
+    input: (cardId: string) => Promise<CardLinkInput>;
+    removeNote: (cardId: string, noteId: string) => Promise<CardLinkNoteRemoved>;
+    onInput: (listener: (counts: CardLinkInputCounts) => void) => () => void;
+  };
   /** The first mate's computer's administrator policy (docs/managed-policy.md). */
   policy: {
     get: () => Promise<ManagedPolicy>;
     onChange: (listener: (policy: ManagedPolicy) => void) => () => void;
     onWorkerChange: (listener: (event: null) => void) => () => void;
+  };
+  /**
+   * The yes at this computer (docs/managed-policy.md, "A yes on this
+   * computer"): its own first mate's, answered through its connection, and
+   * the work it runs for another first mate's, answered through that run's
+   * door. Only the person here answers either.
+   */
+  localYes: {
+    get: () => Promise<LocalYesState>;
+    answer: (ask: string, answer: LocalYesAnswer) => Promise<LocalYesState>;
+    end: (device?: string) => Promise<LocalYesState>;
+    onChange: (listener: (state: LocalYesState) => void) => () => void;
+    work: {
+      get: () => Promise<LocalYesWorkState>;
+      answer: (ask: string, answer: LocalYesAnswer) => Promise<LocalYesWorkState>;
+      end: (device?: string) => Promise<LocalYesWorkState>;
+      onChange: (listener: (state: LocalYesWorkState) => void) => () => void;
+    };
   };
   /** How a Claude Code policy on the first mate's computer sets Claude's mode (docs/harness-policies.md). */
   claudePolicy: {
@@ -1167,6 +1379,8 @@ export type FirstmateApi = {
   };
   presence: {
     get: () => Promise<PresenceSettings>;
+    homeLogin: () => Promise<InvokeResponse<"inf:home-login:get">>;
+    setHomeLogin: (enabled: boolean) => Promise<InvokeResponse<"inf:home-login:set">>;
     set: (settings: PresenceSettings) => Promise<PresenceSettings>;
   };
   retention: {
@@ -1177,8 +1391,8 @@ export type FirstmateApi = {
      * for a while, which `deleteOutside` deletes on their own.
      */
     scope: () => Promise<{ knowledge: boolean; kept?: KeptOutsideData[] }>;
-    /** Replace the Google content every saved conversation holds with a note (INF-952). */
-    deleteOutside: () => Promise<OutsideDataDeleted>;
+    /** Replace the words from outside every saved conversation holds with a note (INF-952): one kind's by its label, or every kind's. */
+    deleteOutside: (label?: string) => Promise<OutsideDataDeleted>;
     /** Keep a closed task's working files: its length and what is kept (docs/task-retention.md). */
     keptFiles: () => Promise<KeptFilesView>;
     setKeptFiles: (length: KeptFilesLength) => Promise<KeptFilesView>;
@@ -1195,6 +1409,13 @@ export type FirstmateApi = {
      */
     enabled: () => Promise<{ enabled: boolean; held: boolean }>;
   };
+  /** A card's camera and microphone, in this window (docs/live-prototype-security.md). */
+  capture: {
+    camera: () => Promise<{ offered: boolean }>;
+    begin: (kinds: CaptureKinds) => Promise<CaptureStarted>;
+    end: (id: number) => Promise<{ ok: true }>;
+    onEnded: (listener: (ended: { id: number }) => void) => () => void;
+  };
   voice: {
     status: () => Promise<VoiceStatus>;
     ensureModel: () => Promise<{ ok: true }>;
@@ -1202,11 +1423,43 @@ export type FirstmateApi = {
     openMicSettings: () => Promise<{ ok: true }>;
     recognizer: () => Promise<{ where: RecognizerPlace }>;
     warmUp: () => Promise<{ ok: true }>;
-    transcribe: (audio: Float32Array) => Promise<{ text: string }>;
+    /** Keeps a failure of the window's own recognizer in the voice log. */
+    windowFailure: (failure: {
+      request: "warm-up" | "transcription";
+      message: string;
+    }) => Promise<{ ok: true }>;
+    transcribe: (audio: Float32Array) => Promise<{ text: string } | { failure: RecognizerFailure }>;
     onProgress: (listener: (progress: VoiceDownloadProgress) => void) => () => void;
+    /** Whether calls are offered here (docs/live-voice.md, "Where calls are offered"). */
+    callShown: () => Promise<{ shown: boolean }>;
+    /**
+     * A call with the first mate (docs/live-voice.md): it starts on the
+     * picked live voice model with the card in front, hears this window's
+     * speech, and says its state and the voice's speech on `onCall`.
+     */
+    callStart: (input: { cardId?: string }) => Promise<CallStarted>;
+    /** A piece of the captain's speech, 16 kHz 16-bit mono as base64. */
+    callAudio: (callId: string, pcm: string) => Promise<{ ok: true; heardAt?: number }>;
+    callCard: (callId: string, cardId: string | null) => Promise<{ ok: true }>;
+    /** What this window's run of a voice move came to (`inf:call:moved`). */
+    callMoved: (callId: string, moveId: string, moved: CallMoved) => Promise<{ ok: true }>;
+    callEnd: (callId: string) => Promise<{ ok: true }>;
+    onCall: (listener: (live: CallLive) => void) => () => void;
+    /**
+     * One call in every page of this program (docs/live-voice/one-call-in-every-page.md): the call
+     * another page holds, its changes, and what this page asks of it; the holder tells how its
+     * call stands and hears what other pages, or the mute key, ask.
+     */
+    sharedCall: () => Promise<SharedCall | null>;
+    onSharedCall: (listener: (call: SharedCall | null) => void) => () => void;
+    shareCall: (call: SharedCall | null) => Promise<{ ok: true }>;
+    askCall: (ask: CallAsk) => Promise<{ ok: true }>;
+    onCallAsked: (listener: (ask: CallAsk) => void) => () => void;
   };
   auth: {
     providers: () => Promise<ProviderView[]>;
+    missingClients: (deviceId?: string) => Promise<SetupClient[]>;
+    installClient: (client: SetupClient, deviceId?: string) => Promise<boolean>;
     replyPrompt: (
       promptId: string,
       value: string | null,
@@ -1394,10 +1647,20 @@ export type FirstmateApi = {
      * opens the page there and answers once the browser comes back. A kind
      * with a notice (`INTEGRATION_NOTICES`) needs the person's accept of it.
      */
+    /**
+     * Sign in in the person's browser; `target` names which account of a kind
+     * that takes several (Google's) and rides only beside `consent`.
+     */
     signIn: (
       kind: IntegrationKind,
       consent?: IntegrationSignInConsent,
+      target?: IntegrationSignInTarget,
     ) => Promise<{ id: string; view: IntegrationsView }>;
+    /** Add a sign-in held as another account as a row of its own, or let it go (`IntegrationsView.otherAccount`). */
+    answerOtherAccount: (
+      kind: IntegrationKind,
+      add: boolean,
+    ) => Promise<{ id?: string; view: IntegrationsView }>;
     /** End the sign-in waiting for the browser; with `attempt`, only that attempt. */
     cancelSignIn: (only?: { attempt: string }) => Promise<IntegrationsView>;
     /**
@@ -1416,6 +1679,13 @@ export type FirstmateApi = {
       allowed: boolean,
       expected?: string,
     ) => Promise<IntegrationsView>;
+    /** One press on a connection's group line: every action of the effect, in one write. */
+    groupRule: (
+      id: string,
+      effect: IntegrationEffect,
+      allowed: boolean,
+      expected?: string,
+    ) => Promise<IntegrationsView>;
     /** Always allow here's saved places and open tasks' yeses (INF-7339 piece 2). */
     places: () => Promise<IntegrationPlacesView>;
     /** The captain's Remove on one saved place; the next call there asks. */
@@ -1424,8 +1694,16 @@ export type FirstmateApi = {
     check: (id: string) => Promise<IntegrationsView>;
     /** Keep the captain's key for one slot, or forget it with null; nothing hands it back. */
     secret: (id: string, slot: string, value: string | null) => Promise<IntegrationsView>;
+    /** A Discord bot from its token, a new token for its row, or which team member is the person; nothing hands the token back. */
+    discord: (
+      request: IntegrationDiscordRequest,
+    ) => Promise<{ id?: string; view: IntegrationsView }>;
     /** Keep the person's own client from the file they dropped or pasted (Google's). */
-    keepClient: (kind: IntegrationKind, file: string) => Promise<IntegrationsView>;
+    keepClient: (
+      kind: IntegrationKind,
+      file: string,
+      target?: IntegrationSignInTarget,
+    ) => Promise<IntegrationsView>;
     onChange: (listener: (view: IntegrationsView) => void) => () => void;
   };
   observe: {
@@ -1469,8 +1747,15 @@ export type FirstmateApi = {
       retry: (extensionId: string, options?: PersonalInvokeOptions) => Promise<boolean>;
       /** The captain's Update panel on a panel whose background work the app refused. */
       update: (extensionId: string) => Promise<boolean>;
+      /** The status mark's Allow on a project's panel whose newer version asks for more: puts up its add card. */
+      allow: (extensionId: string) => Promise<boolean>;
       /** The captain's Ask the first mate on a panel whose reads keep failing. */
       askFirstmate: (extensionId: string) => Promise<boolean>;
+      /**
+       * The captain's first press in a panel's page, as the window counts their
+       * gestures in a frame: its pages may start sound from their next load on.
+       */
+      pressed: (extensionId: string) => Promise<boolean>;
       /** The captain's Remove of their own or an added panel, after its question. */
       offPanels: () => Promise<OffPanel[]>;
       remove: (extensionId: string, confirmed?: OffPanel) => Promise<PanelRemoveAnswer>;

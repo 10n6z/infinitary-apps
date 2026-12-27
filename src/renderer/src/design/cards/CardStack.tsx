@@ -54,6 +54,15 @@ export type CardViewSwitch = {
   onScreen?: readonly CardStageView[];
 };
 
+/**
+ * Whether the stack draws its lane under the card: the pager's, for two or
+ * more entries, or the view switch's. A maximized card stops short of that
+ * lane by this same rule (`app/stage/CardLayer.tsx`), so the two never
+ * disagree about a lone card under its switch.
+ */
+export const drawsLane = (count: number, viewSwitch: CardViewSwitch | undefined): boolean =>
+  count > 1 || viewSwitch !== undefined;
+
 /** The switch's icon side, px: each icon is drawn on a grid of this many units. */
 const SWITCH_ICON = 16;
 
@@ -198,6 +207,11 @@ export type CardStackProps = {
   onNext?: () => void;
   /** A press on "N new": shows the next new card besides the shown one (INF-4541). */
   onNew?: () => void;
+  /**
+   * A press on "1 new" when the shown card is the only new one: sends that
+   * card's sighting at once, the press itself being someone there (INF-13019).
+   */
+  onSeeShown?: (() => void) | undefined;
   /** A new card besides the shown one that "N new" has not yet shown (`newCardIndex`). */
   newLeft?: boolean;
   /**
@@ -218,11 +232,8 @@ export type CardStackProps = {
   envelopeHeight?: string;
   /** The switch between the stage's views, hung left of the pager. */
   viewSwitch?: CardViewSwitch | undefined;
-  /**
-   * The list rests on the stage, or the conversation is on it: the count of
-   * cards stands where the arrows and number are.
-   */
-  listing?: boolean;
+  /** The view this pager sits under; in columns it sits under the stack. */
+  pagerView?: CardStageView;
 };
 
 export function CardStack({
@@ -235,6 +246,7 @@ export function CardStack({
   onPrev,
   onNext,
   onNew,
+  onSeeShown,
   newLeft = true,
   turn,
   prevKeys,
@@ -245,8 +257,9 @@ export function CardStack({
   style,
   envelopeHeight,
   viewSwitch,
-  listing = false,
+  pagerView = "stack",
 }: CardStackProps) {
+  const showCardCount = pagerView !== "stack";
   const unread = unreadBefore + unreadAfter + Number(unreadCurrent);
   // Once "N new" has shown each new card besides the shown one it goes away,
   // as on the phone, rather than going round (INF-7399); the arrows' dots
@@ -268,7 +281,7 @@ export function CardStack({
       >
         <div style={{ position: "relative" }}>{children}</div>
       </div>
-      {(count > 1 || viewSwitch) && (
+      {drawsLane(count, viewSwitch) && (
         <div
           data-card-pager-lane=""
           data-card-pager={count > 1 ? "" : undefined}
@@ -312,11 +325,11 @@ export function CardStack({
               // hidden, so the switch and the badge stay put as the view changes.
               <div style={{ display: "grid", justifyItems: "center", alignItems: "center" }}>
                 <span
-                  data-card-list-count={listing ? "" : undefined}
-                  aria-hidden={listing ? undefined : true}
+                  data-card-list-count={showCardCount ? "" : undefined}
+                  aria-hidden={showCardCount ? undefined : true}
                   style={{
                     gridArea: "1 / 1",
-                    visibility: listing ? "visible" : "hidden",
+                    visibility: showCardCount ? "visible" : "hidden",
                     fontFamily: "var(--font-mono)",
                     fontSize: "var(--text-xs)",
                     color: "var(--fg-3)",
@@ -332,7 +345,7 @@ export function CardStack({
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    visibility: listing ? "hidden" : "visible",
+                    visibility: showCardCount ? "hidden" : "visible",
                   }}
                 >
                   <PagerArrows
@@ -363,9 +376,22 @@ export function CardStack({
                 }}
               >
                 {/* A new card besides the shown one: a press shows it. The shown
-                    card alone, its sighting not yet confirmed, is only counted. */}
-                {unreadBefore + unreadAfter > 0 && !listing ? (
-                  <NewBadgeButton count={unread} onPress={onNew} keys={newKeys} />
+                    card alone, its sighting not yet confirmed, is marked read by
+                    a press; the resting list's count is only counted. */}
+                {unreadBefore + unreadAfter > 0 && pagerView !== "list" ? (
+                  <NewBadgeButton
+                    count={unread}
+                    onPress={onNew}
+                    keys={newKeys}
+                    description={m.uiCardStackShowNew()}
+                  />
+                ) : onSeeShown && pagerView === "stack" ? (
+                  <NewBadgeButton
+                    count={unread}
+                    onPress={onSeeShown}
+                    keys={undefined}
+                    description={m.uiCardStackMarkShownRead()}
+                  />
                 ) : (
                   <Badge tone="accent" mono>
                     {m.uiCardStackNew({ count: unread })}
@@ -438,20 +464,23 @@ function NewBadgeButton({
   count,
   onPress,
   keys,
+  description,
 }: {
   count: number;
   onPress: (() => void) | undefined;
   keys: CommandKeyHint | undefined;
+  /** What a press does, read on rest and by a screen reader. */
+  description: string;
 }) {
   const [hover, setHover] = useState(false);
-  const restLabel = useRestLabel(m.uiCardStackShowNew(), { keys: keys?.keys });
+  const restLabel = useRestLabel(description, { keys: keys?.keys });
   return (
     <button
       {...restLabel}
       type="button"
       data-card-new=""
       aria-keyshortcuts={keys?.["aria-keyshortcuts"]}
-      aria-description={m.uiCardStackShowNew()}
+      aria-description={description}
       onClick={onPress}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}

@@ -22,7 +22,7 @@ import {
 } from "react";
 import * as m from "./messages.generated";
 import { barSegments, PartsBar, useBarRest } from "./partsBar";
-import { isPinned, type NowGroup, type PanelGroup, rowTrailing, wordOf } from "./rows";
+import { isPinned, type NowGroup, type PanelGroup, rowTrailing, rowWaitLine, wordOf } from "./rows";
 import { foldLabel, partsCountWords, ROW_COLLAPSED_WORDS } from "./words";
 
 /**
@@ -119,6 +119,7 @@ export const Row = memo(function Row({
   });
   const word = wordOf(task);
   const trailing = rowTrailing(task);
+  const waitLine = rowWaitLine(task, group, home);
   const place = task.place ? ` · ${task.place.where}` : "";
   const waiting =
     task.blockedBy.length > 0
@@ -161,21 +162,19 @@ export const Row = memo(function Row({
       <span data-now-dot="">
         <TaskStatusMark reading={taskStatusOf(task)} nativeTitle={false} />
       </span>
-      <span className="title" data-now-title="">
+      <span className={task.shortTitle ? "title" : "title whole"} data-now-title="">
         <TaskPriorityMark task={task} />
         <span className="title-key" data-now-title-key="">
           {`${task.key} `}
         </span>
-        <span data-now-title-text="">{task.title}</span>
+        <span data-now-title-text="">{task.shortTitle ?? task.title}</span>
         {word && (
           <span className="word" data-now-word={word}>
             {` · ${word}`}
           </span>
         )}
       </span>
-      {(group === "queued" || home === "queued") && task.queueWait && task.status === "open" && (
-        <span data-now-queue-wait="">{task.queueWait.line}</span>
-      )}
+      {waitLine !== undefined && <span data-now-queue-wait="">{waitLine}</span>}
       {bar && <PartsBar segments={segments} restedPart={barRest.restedPart} />}
       {trailing.outOfReach && (
         // The row names neither its project nor its computer; it says only

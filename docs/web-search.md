@@ -85,12 +85,13 @@ Pressing one opens a form on the list with one hidden field for its API key, whi
 Add keeps the key in Secrets as a hidden entry of the `web-search` consumer (`searchKeys`, `src/core/search/searchKeys.ts`), a key the app keeps for its own service (`docs/secrets.md`, "App services"), and saves only that entry's reference with the service in `web-search-services`; the key is never in a settings file and never comes back to the window.
 The service becomes a row after the others it was added after, before Exa Free, with its own switch, starting on.
 Adding the same service again replaces its key and forgets the old one.
+A secret already kept there can be the key instead, given with one Allow after one search with it (`docs/secrets.md`, "The other places a key goes").
 A home that keeps no Secrets offers no service to add.
 
 Each row has a Remove button, which asks on its row; Remove service drops the row and its switch and forgets the key in Secrets, and Keep service leaves it.
 A key a crash left in Secrets with no service naming it is forgotten when Secrets next opens, unless the saved services cannot be read whole.
 
-A search with a service runs at the home through Secrets' `web-search` broker, which applies the key inside Secrets and sends it only to that service's own address; adding the service was the person's consent, so a search asks nothing, and each one is a line in Secrets' Use history.
+A search with a service runs at the home through Secrets' `web-search` broker, which applies the key inside Secrets and sends it only to that service's own address; adding the service was the person's consent, so a search asks nothing, and Secrets' Use history lists each of the newest ten searches with a service and counts older ones by day (`docs/secrets.md`, "History").
 Each service's request and answers are typed from its API's own documents (`keyedSearch`, `src/core/search/keyedSearch.ts`), asking for five pages:
 
 - **Brave Search**: a GET to `https://api.search.brave.com/res/v1/web/search` with `q` and `count`, the key in `X-Subscription-Token`, pages from `web.results`.

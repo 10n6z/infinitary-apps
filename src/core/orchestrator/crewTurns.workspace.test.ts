@@ -72,6 +72,7 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
       endLiveTask: (taskId: string) => {
         live.ended.push(taskId);
       },
+      wrote: () => {},
       commitTurn: vi.fn(async (taskId: string, message: string) => {
         commits.push({ taskId, message });
         return { committed: true, sha: "abcdef0123456789", touched: ["tokyo-clock"], findings: [] };
@@ -530,6 +531,36 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     expect(h.tasks.get(taskId)?.status).toBe("active");
     expect(h.ops.filter((line) => line.includes("reported on task"))).toEqual([]);
     expect(h.sorts.at(-1)).toEqual({ taskId, verdict: "routine", rule: "captain-card" });
+  });
+
+  // Issue #2004's accepted fix: a declared wait with no card up wakes the first
+  // mate, and "no new wake for a routine report" keeps ongoing work's progress quiet.
+  it.each<[string, { wait: { reason: string } } | undefined, string[]]>([
+    ["commits an ongoing turn's progress without waking the first mate", undefined, []],
+    [
+      "wakes the first mate for an ongoing turn that waits on the captain",
+      { wait: { reason: "choose the zone" } },
+      ["captain-gate"],
+    ],
+  ])("%s", async (_name, declared, rules) => {
+    const crewmate = fakeCrewmate();
+    const h = liveSetup(crewmate);
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Tokyo clock",
+      intent: { goal: "g", userWords: "w", kind: "personal-ui" },
+      shape: { ongoing: true },
+    });
+    await tick();
+    const receipt = await h.specs.at(-1)?.onReport?.("Built the clock.", undefined, declared);
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await vi.waitFor(() => expect(h.commits).toHaveLength(1));
+    await tick();
+    expect(h.sorts.map((sort) => sort.rule)).toEqual(rules);
+    expect(h.ops.filter((line) => line.includes("Built the clock."))).toHaveLength(rules.length);
+    expect(String(receipt).includes("the first mate is woken to ask them")).toBe(
+      rules.length === 1,
+    );
   });
 
   // INF-3307's audit, row 16: a personal task whose conversation was let go

@@ -440,7 +440,8 @@ describe("account evaluation call allowances", () => {
       }
     expect(sheets).toBe(15 + 15 ** 2 + 15 ** 3 + 15 ** 4);
   });
-  it("opens every case in one run with their sheet allowance, whatever came before", async () => {
+  /** A sheet's dry and live runs, with the request bounds each case's session was opened with. */
+  async function openedBounds(module?: typeof approvalEvaluation) {
     const root = scratchDir("eval-allowance-");
     const api = await startMockProvider();
     closeProvider = api.close;
@@ -450,8 +451,9 @@ describe("account evaluation call allowances", () => {
     const vault = readOnlyVault(
       AccountVault.create(paths, { pi: new PiAccountBackend({ modelsPath: paths.modelsPath }) }),
     );
-    const opened: (number | undefined)[] = [];
+    const opened: NonNullable<SessionSpec["bounds"]>["request"][] = [];
     const deps = {
+      ...(module ? { module } : {}),
       scratch: () => scratchDir("eval-case-"),
       // The production Pi binding, recording the request bound each case's session receives.
       factory: async (role: AccountModel, dir: string) => {
@@ -461,7 +463,7 @@ describe("account evaluation call allowances", () => {
             backend: pi.backend,
             controlProfile: pi.controlProfile,
             open: (spec: SessionSpec) => {
-              opened.push(spec.bounds?.request?.maxModelTurns);
+              opened.push(spec.bounds?.request);
               return pi.open(spec);
             },
           },
@@ -475,12 +477,36 @@ describe("account evaluation call allowances", () => {
     };
     const dry = await runEvaluation(opts, deps);
     const result = await runEvaluation({ ...opts, live: true, approvedHash: dry.sheetHash }, deps);
-    expect(opened).toEqual(dry.sheet.cases.map((row) => row.calls));
+    return { opts, dry, result, opened };
+  }
+  it("opens every case in one run with their sheet allowance, whatever came before", async () => {
+    const { opts, dry, result, opened } = await openedBounds();
+    expect(opened.map((request) => request?.maxModelTurns)).toEqual(
+      dry.sheet.cases.map((row) => row.calls),
+    );
     expect(Object.values(result.responses!).every((run) => run.endedNormally)).toBe(true);
     const usage = JSON.parse(readFileSync(join(opts.out, "usage.json"), "utf8"));
     expect(usage.callsUsed).toBeGreaterThanOrEqual(approvalCases.length);
     expect(usage.inputTokensReserved).toBeLessThanOrEqual(dry.sheet.maximumInputTokens);
     expect(usage.stop).toBeUndefined();
+  });
+  // INF-15596: the picks card for 8 places ran past the first mate's cap, which no real crewmate has.
+  it("raises only the crewmate cases' answer cap, and reserves for the raised one", async () => {
+    const pair = (["firstmate", "builder"] as const).map(
+      (role) => approvalCases.find((test) => test.role === role)!,
+    );
+    const { dry, opened } = await openedBounds({
+      ...approvalEvaluation,
+      cases: pair,
+      builderOutputTokens: 16_384,
+    });
+    expect(opened.map((request) => request?.maxOutputTokens)).toEqual([8_192, 16_384]);
+    const builder = dry.sheet.cases[1]!;
+    // Four bytes for each token of every earlier answer, and that answer's 16 KB of tool results.
+    expect(builder.inputTokens).toBe(
+      builder.calls * builder.promptBytes +
+        ((16_384 * 4 + 16_384) * builder.calls * (builder.calls - 1)) / 2,
+    );
   });
 });
 
@@ -501,6 +527,8 @@ const FIXED_CARD = {
   ...REFUSED_CARD,
   actions: [...REFUSED_CARD.actions, { id: "not-now", label: "Not now", declines: true }],
 };
+/** The app adds Critique beside the default of a ready plan card (#426), so the open card has one action more than the planner gave. */
+const FIXED_CARD_SHOWN_ACTIONS = FIXED_CARD.actions.length + 1;
 
 describe("account evaluation stop reasons", () => {
   it("keeps its own tool-refusal stop when the turn it cut reports a failure", async () => {
@@ -597,7 +625,9 @@ describe("account evaluation stop reasons", () => {
       "success",
     ]);
     expect(record).toMatchObject({ ending: "normal", requests: 3 });
-    expect(record.state.openCards).toEqual([{ task_id: "BUILD", actions: 2 }]);
+    expect(record.state.openCards).toEqual([
+      { task_id: "BUILD", actions: FIXED_CARD_SHOWN_ACTIONS },
+    ]);
     expect(result.responses![next.id]!.endedNormally).toBe(true);
     const usage = JSON.parse(readFileSync(join(opts.out, "usage.json"), "utf8"));
     expect(usage.stop).toBeUndefined();
@@ -649,7 +679,9 @@ describe("account evaluation stop reasons", () => {
     expect(record.results[0].text).toMatch(/^Card refused: a decision gives 2 or 3 actions/);
     expect(told[0]).toEqual({ text: record.results[0].text, isError: true });
     expect(record).toMatchObject({ ending: "normal" });
-    expect(record.state.openCards).toEqual([{ task_id: "BUILD", actions: 2 }]);
+    expect(record.state.openCards).toEqual([
+      { task_id: "BUILD", actions: FIXED_CARD_SHOWN_ACTIONS },
+    ]);
   });
   // The intake replay run whose cases stopped at their request allowance, which the runner named
   // provider failures; a provider that fails that last request is still the provider's. A case at

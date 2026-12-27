@@ -1,4 +1,14 @@
 import * as m from "./i18n/messages.generated";
+import { type Said, said } from "./i18n/said";
+
+/**
+ * Where a kept rule applies, as the Keep card names it: a project by its
+ * name, every project, or the first mate alone (docs/knowledge.md, "Scope").
+ */
+export type KeepReach =
+  | { kind: "project"; name: string }
+  | { kind: "everywhere" }
+  | { kind: "first-mate" };
 
 /**
  * The Keep card's own words, shared by the independent correction offer and
@@ -9,9 +19,13 @@ export const CORRECTION_OFFER_WORDS = {
   get title() {
     return m.correctionOfferTitle();
   },
-  get keep() {
-    return m.correctionOfferKeep();
-  },
+  /** The Keep button that saves at one reach, named by it. */
+  keep: (reach: KeepReach) =>
+    reach.kind === "project"
+      ? m.correctionOfferKeepFor({ project: reach.name })
+      : reach.kind === "everywhere"
+        ? m.correctionOfferKeepEverywhere()
+        : m.correctionOfferKeepFirstMate(),
   /** A replacement's keep: it saves new wording for a kept direction, whatever its reach. */
   get keepWording() {
     return m.correctionOfferKeepWording();
@@ -19,7 +33,13 @@ export const CORRECTION_OFFER_WORDS = {
   get decline() {
     return m.correctionOfferDecline();
   },
-  question: (project: string) => m.correctionOfferQuestion({ project }),
+  /** The card's question names the proposed reach; a project's name is the slot the card draws bold. */
+  question: (reach: KeepReach) =>
+    reach.kind === "project"
+      ? m.correctionOfferQuestion({ project: reach.name })
+      : reach.kind === "everywhere"
+        ? m.correctionOfferQuestionEverywhere()
+        : m.correctionOfferQuestionFirstMate(),
   fromTask: (task: string) => m.correctionOfferFromTask({ task }),
   get fromConversation() {
     return m.correctionOfferFromConversation();
@@ -47,4 +67,25 @@ export const CORRECTION_OFFER_WORDS = {
 /** The kept confirmation; a project the app no longer knows reads as this project. */
 export function keptProjectDirection(project: string | undefined, text: string): string {
   return project ? m.correctionKept({ project, text }) : m.correctionKeptHere({ text });
+}
+
+/**
+ * `keptDirection` as a fact, for its line on a task's record, which the
+ * record words in the reader's language (docs/i18n.md, "Saved facts").
+ */
+export function keptDirectionSaid(reach: KeepReach | undefined, text: string): Said {
+  if (reach?.kind === "everywhere") return said("correctionKeptEverywhere", { text });
+  if (reach?.kind === "first-mate") return said("correctionKeptFirstMate", { text });
+  return reach?.name
+    ? said("correctionKept", { project: reach.name, text })
+    : said("correctionKeptHere", { text });
+}
+
+/** The kept confirmation at the reach the captain's Keep saved. */
+export function keptDirection(reach: KeepReach | undefined, text: string): string {
+  return reach?.kind === "everywhere"
+    ? m.correctionKeptEverywhere({ text })
+    : reach?.kind === "first-mate"
+      ? m.correctionKeptFirstMate({ text })
+      : keptProjectDirection(reach?.name, text);
 }

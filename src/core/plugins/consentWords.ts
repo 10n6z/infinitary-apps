@@ -1,15 +1,12 @@
 import { PLACE_SAID } from "@shared/deviceNames";
-import { inLanguage } from "@shared/i18n/current";
-import { formatList } from "@shared/i18n/format";
-import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
-import { said, saidMark } from "@shared/i18n/said";
-import { isPanelChange, type PanelChangeName } from "@shared/panelChanges";
+import { type SaidPart, said, saidMark, saidSentence } from "@shared/i18n/said";
+import { isPanelChange, type PanelChangeName, panelChangeLabel } from "@shared/panelChanges";
 import {
   type ConsentSummary,
   consentSummary,
   type PluginCapabilities,
 } from "@shared/plugins/manifest";
-import { READ_WORDS, viewWords } from "@shared/vocabulary";
+import { readsSaid } from "@shared/vocabulary";
 
 /**
  * The consent cards' bodies (`pluginInstaller.ts`, A2a): a runbook's add
@@ -17,7 +14,7 @@ import { READ_WORDS, viewWords } from "@shared/vocabulary";
  * (`dl.inf-grants`), one quiet line of what holds for every panel, and the
  * exact names, each integration's rule and reason, the moves and settings
  * fine print and what a panel keeps under Full details. Every word is a catalog message
- * placed with `saidMark`, so each reader words it in its own language.
+ * saved as a fact (`saidMark`, `saidSentence`), so each reader words it in its own language.
  */
 
 /** The consent card's title: adding a panel, or a newer version that asks for something different. */
@@ -26,7 +23,15 @@ export function panelConsentTitle(title: string, name: string, update = false): 
 }
 
 /** Where the added thing comes from: its author, then the whole source with a folder's own name lit. */
-export type ConsentSource = { author: string; spec: string; folder: boolean };
+export type ConsentSource = {
+  author: string;
+  spec: string;
+  folder: boolean;
+  /** The page showing exactly these files, where the place's own words open none. */
+  page?: string;
+  /** The public listing it was added by, named under its place. */
+  listing?: { id: string; version: string };
+};
 
 /** One panel a runbook shows, by its title, with what it was checked to ask for. */
 export type ConsentPanel = { title: string; capabilities: PluginCapabilities };
@@ -36,6 +41,12 @@ export function runbookConsentBody(input: {
   description: string;
   source: ConsentSource;
   projects: boolean;
+  /**
+   * The project a runbook from its repository's own folder serves, alone
+   * (docs/project-files.md, "Runbooks"): it reaches the first mate's guides
+   * and that project's tasks, and turns its replaced built-in off there only.
+   */
+  project?: string;
   replacement?: string;
   panels: readonly ConsentPanel[];
 }): string {
@@ -50,7 +61,11 @@ export function runbookConsentBody(input: {
     row(
       said("cardConsentReaches"),
       saidMark(
-        input.projects ? said("cardConsentReachesNamed") : said("cardConsentReachesAll"),
+        input.project !== undefined
+          ? said("cardConsentReachesProject", { project: input.project })
+          : input.projects
+            ? said("cardConsentReachesNamed")
+            : said("cardConsentReachesAll"),
         "dd",
       ),
     ),
@@ -58,7 +73,13 @@ export function runbookConsentBody(input: {
       ? [
           row(
             said("cardConsentTurnsOff"),
-            `<dd><b>${escapeHtml(input.replacement)}</b> ${saidMark(said("cardConsentTurnBackOn"), "span", 'class="inf-grants-quiet"')}</dd>`,
+            `<dd><b>${escapeHtml(input.replacement)}</b> ${saidMark(
+              input.project !== undefined
+                ? said("cardConsentTurnsOffInProject", { project: input.project })
+                : said("cardConsentTurnBackOn"),
+              "span",
+              'class="inf-grants-quiet"',
+            )}</dd>`,
           ),
         ]
       : []),
@@ -82,6 +103,9 @@ export function runbookConsentBody(input: {
   return (
     (input.description.trim() ? `<p>${escapeHtml(input.description)}</p>` : "") +
     `<dl class="inf-grants">${rows.join("")}</dl>` +
+    (input.source.listing
+      ? saidMark(said("cardConsentListedGuidance"), "p", 'class="inf-grants-note"')
+      : "") +
     saidMark(note, "p", 'class="inf-grants-note"') +
     (count > 0
       ? fullDetails(
@@ -108,10 +132,7 @@ export function panelConsentBody(input: {
   const rows = [
     fromRow(input.source),
     reads
-      ? row(
-          said("cardConsentReads"),
-          `<dd>${escapeHtml(reads[0]?.toUpperCase() + reads.slice(1))}</dd>`,
-        )
+      ? row(said("cardConsentReads"), saidSentence([reads], "dd"))
       : row(said("cardConsentReads"), saidMark(said("cardConsentNothingOfYours"), "dd")),
     ...(through
       ? [
@@ -155,10 +176,23 @@ function fromRow(source: ConsentSource): string {
   const spec =
     cut > 0
       ? `${escapeHtml(source.spec.slice(0, cut))}<b>${escapeHtml(source.spec.slice(cut).replace(/[\\/]+$/, ""))}</b>`
-      : escapeHtml(source.spec);
+      : source.page
+        ? `<a href="${escapeHtml(source.page)}">${escapeHtml(source.spec)}</a>`
+        : escapeHtml(source.spec);
   return row(
     said("cardConsentFrom"),
-    `<dd><b>${escapeHtml(source.author)}</b> <code class="inf-grants-source">${spec}</code></dd>`,
+    `<dd><b>${escapeHtml(source.author)}</b> <code class="inf-grants-source">${spec}</code>${
+      source.listing
+        ? saidMark(
+            said("cardConsentListed", {
+              listing: source.listing.id,
+              version: source.listing.version,
+            }),
+            "span",
+            'class="inf-grants-quiet"',
+          )
+        : ""
+    }</dd>`,
   );
 }
 
@@ -183,13 +217,9 @@ function permissionLines(summary: ConsentSummary): string[] {
   ];
 }
 
-/** What a panel reads, in the captain's words, as one English list: the words are the vocabulary's. */
-function readList(summary: ConsentSummary): string | null {
-  const words = [
-    ...summary.reads.map((name) => READ_WORDS[name] ?? name),
-    ...summary.views.map((view) => viewWords(view)),
-  ];
-  return words.length > 0 ? inLanguage(SOURCE_LANGUAGE, () => formatList(words)) : null;
+/** What a panel reads, in the captain's words, as one list. */
+function readList(summary: ConsentSummary): SaidPart | undefined {
+  return readsSaid(summary.reads, summary.views);
 }
 
 function namesOf(use: ConsentSummary["integrations"][number]): string {
@@ -289,14 +319,4 @@ function escapeHtml(text: string): string {
 /** The settings a panel may change, in the order it names them, each one the host allows. */
 function changesOf(summary: ConsentSummary): PanelChangeName[] {
   return summary.actions.filter(isPanelChange);
-}
-
-/**
- * A setting's label message, `panelChange` and its catalog name in
- * PascalCase: `theme` is `panelChangeTheme`. Each is a message with no
- * blanks, like the one its type names; `pluginInstaller.test.ts` holds every
- * allowed name to its message.
- */
-export function panelChangeLabel(name: PanelChangeName): "panelChangeTheme" {
-  return `panelChange${name.replace(/(^|-)([a-z])/g, (_, __, letter: string) => letter.toUpperCase())}` as "panelChangeTheme";
 }

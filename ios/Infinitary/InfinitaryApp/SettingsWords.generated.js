@@ -20,12 +20,35 @@ var PhoneSettingsWords = (function(exports) {
     language$1 = tag;
     for (const listener of listeners) listener(tag);
   }
+  function inLanguage(tag, word) {
+    const spoken = language$1;
+    language$1 = tag;
+    try {
+      return word();
+    } finally {
+      language$1 = spoken;
+    }
+  }
   function languageLocale() {
     return languageFormatTag(language$1);
   }
   let computerLocale;
   function regionalLocale(tag = language$1) {
     return tag === SOURCE_LANGUAGE ? computerLocale : languageFormatTag(tag);
+  }
+  function isHigh(code) {
+    return code >= 55296 && code <= 56319;
+  }
+  function isLow(code) {
+    return code >= 56320 && code <= 57343;
+  }
+  function cutText(text, max) {
+    if (text.length <= max) return text;
+    const end = Math.max(0, max);
+    if (end > 0 && isHigh(text.charCodeAt(end - 1)) && isLow(text.charCodeAt(end))) {
+      return text.slice(0, end - 1);
+    }
+    return text.slice(0, end);
   }
   function getEnumValues(entries) {
     const numericValues = Object.values(entries).filter((v) => typeof v === "number");
@@ -72,6 +95,29 @@ var PhoneSettingsWords = (function(exports) {
     if (Math.abs(ratio - roundedRatio) < tolerance)
       return 0;
     return ratio - roundedRatio;
+  }
+  const EVALUATING = /* @__PURE__ */ Symbol("evaluating");
+  function defineLazy(object2, key, getter) {
+    let value = void 0;
+    Object.defineProperty(object2, key, {
+      get() {
+        if (value === EVALUATING) {
+          return void 0;
+        }
+        if (value === void 0) {
+          value = EVALUATING;
+          value = getter();
+        }
+        return value;
+      },
+      set(v) {
+        Object.defineProperty(object2, key, {
+          value: v
+          // configurable: true,
+        });
+      },
+      configurable: true
+    });
   }
   function assignProp(target, prop, value) {
     Object.defineProperty(target, prop, {
@@ -3158,6 +3204,23 @@ ${content.join("\n")}
       payload.value = Object.freeze(payload.value);
     return payload;
   }
+  const $ZodLazy = /* @__PURE__ */ $constructor("$ZodLazy", (inst, def) => {
+    $ZodType.init(inst, def);
+    defineLazy(inst._zod, "innerType", () => {
+      const d = def;
+      if (!d._cachedInner)
+        d._cachedInner = def.getter();
+      return d._cachedInner;
+    });
+    defineLazyInternal(inst, "pattern", (zod) => zod.innerType?._zod?.pattern);
+    defineLazyInternal(inst, "propValues", (zod) => zod.innerType?._zod?.propValues);
+    defineLazyInternal(inst, "optin", (zod) => zod.innerType?._zod?.optin ?? void 0);
+    defineLazyInternal(inst, "optout", (zod) => zod.innerType?._zod?.optout ?? void 0);
+    inst._zod.parse = (payload, ctx) => {
+      const inner = inst._zod.innerType;
+      return inner._zod.run(payload, ctx);
+    };
+  });
   const $ZodCustom = /* @__PURE__ */ $constructor("$ZodCustom", (inst, def) => {
     $ZodCheck.init(inst, def);
     $ZodType.init(inst, def);
@@ -4187,13 +4250,13 @@ ${content.join("\n")}
       external: params?.external ?? void 0
     };
   }
-  function handleUnrepresentable(schema, ctx, json, params, message) {
+  function handleUnrepresentable(schema, ctx, json2, params, message) {
     const result = typeof ctx.unrepresentable === "function" ? ctx.unrepresentable({ zodSchema: schema, path: params.path, message }) : ctx.unrepresentable;
     if (result === "any")
       return false;
     if (result === void 0 || result === "throw")
       throw new Error(message);
-    Object.assign(json, result);
+    Object.assign(json2, result);
     return true;
   }
   function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
@@ -4429,12 +4492,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return folded;
   }
-  function foldIntersection(json) {
-    const allOf = json.allOf;
+  function foldIntersection(json2) {
+    const allOf = json2.allOf;
     if (!Array.isArray(allOf) || allOf.length < 2)
       return;
     for (const key of FOLDABLE_KEYS)
-      if (key in json)
+      if (key in json2)
         return;
     const unions = allOf.filter((m) => UNION_KEYS.some((k) => Array.isArray(m[k])));
     let folded = null;
@@ -4453,8 +4516,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     if (!folded)
       return;
-    delete json.allOf;
-    assignProps(json, folded);
+    delete json2.allOf;
+    assignProps(json2, folded);
   }
   function finalize(ctx, schema) {
     const root2 = ctx.seen.get(schema);
@@ -4536,20 +4599,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       if (ctx.intersections.length) {
         const carriers = /* @__PURE__ */ new Map();
         for (const seen of ctx.seen.values()) {
-          for (const json of [seen.schema, seen.def]) {
-            const allOf = json?.allOf;
+          for (const json2 of [seen.schema, seen.def]) {
+            const allOf = json2?.allOf;
             if (!Array.isArray(allOf))
               continue;
             const existing = carriers.get(allOf);
             if (existing)
-              existing.push(json);
+              existing.push(json2);
             else
-              carriers.set(allOf, [json]);
+              carriers.set(allOf, [json2]);
           }
         }
         for (const allOf of ctx.intersections) {
-          for (const json of carriers.get(allOf) ?? [])
-            foldIntersection(json);
+          for (const json2 of carriers.get(allOf) ?? [])
+            foldIntersection(json2);
         }
       }
     }
@@ -4781,29 +4844,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   ]);
   const exactPattern = (p) => exactPatterns.get(p) ?? p;
   const stringProcessor = (schema, ctx, _json, _params) => {
-    const json = _json;
-    json.type = "string";
+    const json2 = _json;
+    json2.type = "string";
     const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
     if (typeof minimum === "number")
-      json.minLength = minimum;
+      json2.minLength = minimum;
     if (typeof maximum === "number")
-      json.maxLength = maximum;
+      json2.maxLength = maximum;
     if (format) {
-      json.format = formatMap[format] ?? format;
-      if (json.format === "")
-        delete json.format;
+      json2.format = formatMap[format] ?? format;
+      if (json2.format === "")
+        delete json2.format;
       if (format === "time" || laxFormat) {
-        delete json.format;
+        delete json2.format;
       }
     }
     if (contentEncoding)
-      json.contentEncoding = contentEncoding;
+      json2.contentEncoding = contentEncoding;
     if (patterns && patterns.size > 0) {
       const patternList = [...patterns].map(exactPattern);
       if (patternList.length === 1)
-        json.pattern = patternList[0].source;
+        json2.pattern = patternList[0].source;
       else if (patternList.length > 1) {
-        json.allOf = [
+        json2.allOf = [
           ...patternList.map((regex) => ({
             ...ctx.target === "draft-07" || ctx.target === "draft-04" || ctx.target === "openapi-3.0" ? { type: "string" } : {},
             pattern: regex.source
@@ -4813,31 +4876,31 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
   };
   const numberProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const { minimum, maximum, multipleOf, exclusiveMaximum, exclusiveMinimum, isInt } = aggregateChecks(schema);
-    json.type = isInt ? "integer" : "number";
+    json2.type = isInt ? "integer" : "number";
     const exMin = typeof exclusiveMinimum === "number" && exclusiveMinimum >= (minimum ?? Number.NEGATIVE_INFINITY);
     const exMax = typeof exclusiveMaximum === "number" && exclusiveMaximum <= (maximum ?? Number.POSITIVE_INFINITY);
     const legacy = ctx.target === "draft-04" || ctx.target === "openapi-3.0";
     if (exMin) {
       if (legacy) {
-        json.minimum = exclusiveMinimum;
-        json.exclusiveMinimum = true;
+        json2.minimum = exclusiveMinimum;
+        json2.exclusiveMinimum = true;
       } else {
-        json.exclusiveMinimum = exclusiveMinimum;
+        json2.exclusiveMinimum = exclusiveMinimum;
       }
     } else if (typeof minimum === "number") {
-      json.minimum = minimum;
+      json2.minimum = minimum;
     }
     if (exMax) {
       if (legacy) {
-        json.maximum = exclusiveMaximum;
-        json.exclusiveMaximum = true;
+        json2.maximum = exclusiveMaximum;
+        json2.exclusiveMaximum = true;
       } else {
-        json.exclusiveMaximum = exclusiveMaximum;
+        json2.exclusiveMaximum = exclusiveMaximum;
       }
     } else if (typeof maximum === "number") {
-      json.maximum = maximum;
+      json2.maximum = maximum;
     }
     if (multipleOf) {
       const divisors = /* @__PURE__ */ new Set();
@@ -4845,58 +4908,58 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         if (Number.isFinite(divisor) && divisor !== 0)
           divisors.add(Math.abs(divisor));
         else
-          handleUnrepresentable(schema, ctx, json, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
+          handleUnrepresentable(schema, ctx, json2, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
       }
       const [first, ...rest] = divisors;
       if (first !== void 0)
-        json.multipleOf = first;
+        json2.multipleOf = first;
       if (rest.length)
-        json.allOf = [...json.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
+        json2.allOf = [...json2.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
     }
   };
-  const booleanProcessor = (_schema, _ctx, json, _params) => {
-    json.type = "boolean";
+  const booleanProcessor = (_schema, _ctx, json2, _params) => {
+    json2.type = "boolean";
   };
-  const nullProcessor = (_schema, ctx, json, _params) => {
+  const nullProcessor = (_schema, ctx, json2, _params) => {
     if (ctx.target === "openapi-3.0") {
-      json.type = "string";
-      json.nullable = true;
-      json.enum = [null];
+      json2.type = "string";
+      json2.nullable = true;
+      json2.enum = [null];
     } else {
-      json.type = "null";
+      json2.type = "null";
     }
   };
-  const neverProcessor = (_schema, _ctx, json, _params) => {
-    json.not = {};
+  const neverProcessor = (_schema, _ctx, json2, _params) => {
+    json2.not = {};
   };
   const unknownProcessor = (_schema, _ctx, _json, _params) => {
   };
-  const enumProcessor = (schema, _ctx, json, _params) => {
+  const enumProcessor = (schema, _ctx, json2, _params) => {
     const def = schema._zod.def;
     const values = getEnumValues(def.entries);
     if (values.length === 0) {
-      json.not = {};
+      json2.not = {};
       return;
     }
     if (values.every((v) => typeof v === "number"))
-      json.type = "number";
+      json2.type = "number";
     if (values.every((v) => typeof v === "string"))
-      json.type = "string";
-    json.enum = values;
+      json2.type = "string";
+    json2.enum = values;
   };
-  const literalProcessor = (schema, ctx, json, params) => {
+  const literalProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     if (def.values.length === 0) {
-      json.not = {};
+      json2.not = {};
       return;
     }
     const vals = [];
     for (const val of def.values) {
       if (val === void 0) {
-        if (handleUnrepresentable(schema, ctx, json, params, "Literal `undefined` cannot be represented in JSON Schema"))
+        if (handleUnrepresentable(schema, ctx, json2, params, "Literal `undefined` cannot be represented in JSON Schema"))
           return;
       } else if (typeof val === "bigint") {
-        if (handleUnrepresentable(schema, ctx, json, params, "BigInt literals cannot be represented in JSON Schema"))
+        if (handleUnrepresentable(schema, ctx, json2, params, "BigInt literals cannot be represented in JSON Schema"))
           return;
         vals.push(Number(val));
       } else {
@@ -4906,40 +4969,40 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (vals.length === 0) ;
     else if (vals.length === 1) {
       const val = vals[0];
-      json.type = val === null ? "null" : typeof val;
+      json2.type = val === null ? "null" : typeof val;
       if (ctx.target === "draft-04" || ctx.target === "openapi-3.0") {
-        json.enum = [val];
+        json2.enum = [val];
       } else {
-        json.const = val;
+        json2.const = val;
       }
     } else {
       if (vals.every((v) => typeof v === "number"))
-        json.type = "number";
+        json2.type = "number";
       if (vals.every((v) => typeof v === "string"))
-        json.type = "string";
+        json2.type = "string";
       if (vals.every((v) => typeof v === "boolean"))
-        json.type = "boolean";
+        json2.type = "boolean";
       if (vals.every((v) => v === null))
-        json.type = "null";
-      json.enum = vals;
+        json2.type = "null";
+      json2.enum = vals;
     }
   };
-  const customProcessor = (schema, ctx, json, params) => {
-    handleUnrepresentable(schema, ctx, json, params, "Custom types cannot be represented in JSON Schema");
+  const customProcessor = (schema, ctx, json2, params) => {
+    handleUnrepresentable(schema, ctx, json2, params, "Custom types cannot be represented in JSON Schema");
   };
-  const transformProcessor = (schema, ctx, json, params) => {
-    handleUnrepresentable(schema, ctx, json, params, "Transforms cannot be represented in JSON Schema");
+  const transformProcessor = (schema, ctx, json2, params) => {
+    handleUnrepresentable(schema, ctx, json2, params, "Transforms cannot be represented in JSON Schema");
   };
   const arrayProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const def = schema._zod.def;
     const { minimum, maximum } = aggregateChecks(schema);
     if (typeof minimum === "number")
-      json.minItems = minimum;
+      json2.minItems = minimum;
     if (typeof maximum === "number")
-      json.maxItems = maximum;
-    json.type = "array";
-    json.items = processSchema(def.element, ctx, {
+      json2.maxItems = maximum;
+    json2.type = "array";
+    json2.items = processSchema(def.element, ctx, {
       ...params,
       path: [...params.path, "items"]
     });
@@ -4955,17 +5018,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return schema._zod.optin;
   }
   const objectProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const def = schema._zod.def;
     const shape = def.shape;
     const symbolKeys = Object.getOwnPropertySymbols(shape);
-    if (symbolKeys.length && handleUnrepresentable(schema, ctx, json, params, "Symbol keys cannot be represented in JSON Schema")) {
+    if (symbolKeys.length && handleUnrepresentable(schema, ctx, json2, params, "Symbol keys cannot be represented in JSON Schema")) {
       return;
     }
-    json.type = "object";
-    json.properties = {};
+    json2.type = "object";
+    json2.properties = {};
     for (const key in shape) {
-      assignProp(json.properties, key, processSchema(shape[key], ctx, {
+      assignProp(json2.properties, key, processSchema(shape[key], ctx, {
         ...params,
         path: [...params.path, "properties", key]
       }));
@@ -4978,21 +5041,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
     }
     if (requiredKeys.length > 0) {
-      json.required = requiredKeys;
+      json2.required = requiredKeys;
     }
     if (def.catchall?._zod.def.type === "never") {
-      json.additionalProperties = false;
+      json2.additionalProperties = false;
     } else if (!def.catchall) {
       if (ctx.io === "output")
-        json.additionalProperties = false;
+        json2.additionalProperties = false;
     } else if (def.catchall) {
-      json.additionalProperties = processSchema(def.catchall, ctx, {
+      json2.additionalProperties = processSchema(def.catchall, ctx, {
         ...params,
         path: [...params.path, "additionalProperties"]
       });
     }
   };
-  const unionProcessor = (schema, ctx, json, params) => {
+  const unionProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     const isExclusive = def.inclusive === false;
     const options = def.options.map((x, i) => processSchema(x, ctx, {
@@ -5000,12 +5063,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
     }));
     if (isExclusive) {
-      json.oneOf = options;
+      json2.oneOf = options;
     } else {
-      json.anyOf = options;
+      json2.anyOf = options;
     }
   };
-  const intersectionProcessor = (schema, ctx, json, params) => {
+  const intersectionProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     const a = processSchema(def.left, ctx, {
       ...params,
@@ -5020,13 +5083,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       ...isSimpleIntersection(a) ? a.allOf : [a],
       ...isSimpleIntersection(b) ? b.allOf : [b]
     ];
-    json.allOf = allOf;
+    json2.allOf = allOf;
     ctx.intersections.push(allOf);
   };
   const tupleProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const def = schema._zod.def;
-    json.type = "array";
+    json2.type = "array";
     const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
     const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
     const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
@@ -5048,70 +5111,70 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const maxItems = def.items.length;
     const isClosed = !def.rest;
     if (ctx.target === "draft-2020-12") {
-      json.prefixItems = prefixItems;
+      json2.prefixItems = prefixItems;
       if (isClosed) {
-        json.items = false;
+        json2.items = false;
       } else if (rest) {
-        json.items = rest;
+        json2.items = rest;
       }
       if (minItems > 0)
-        json.minItems = minItems;
+        json2.minItems = minItems;
       if (isClosed)
-        json.maxItems = maxItems;
+        json2.maxItems = maxItems;
     } else if (ctx.target === "openapi-3.0") {
-      json.items = {
+      json2.items = {
         anyOf: prefixItems
       };
       if (rest) {
-        json.items.anyOf.push(rest);
+        json2.items.anyOf.push(rest);
       }
       if (minItems > 0)
-        json.minItems = minItems;
+        json2.minItems = minItems;
       if (isClosed)
-        json.maxItems = maxItems;
+        json2.maxItems = maxItems;
     } else {
-      json.items = prefixItems;
+      json2.items = prefixItems;
       if (isClosed) {
-        json.additionalItems = false;
+        json2.additionalItems = false;
       } else if (rest) {
-        json.additionalItems = rest;
+        json2.additionalItems = rest;
       }
       if (minItems > 0)
-        json.minItems = minItems;
+        json2.minItems = minItems;
       if (isClosed)
-        json.maxItems = maxItems;
+        json2.maxItems = maxItems;
     }
     const { minimum, maximum } = aggregateChecks(schema);
     if (typeof minimum === "number")
-      json.minItems = minimum;
+      json2.minItems = minimum;
     if (typeof maximum === "number")
-      json.maxItems = maximum;
+      json2.maxItems = maximum;
   };
-  function stringifyKeyNames(bySchema, json, visited) {
-    if (json.$ref) {
-      if (visited.has(json))
-        return json;
-      visited.add(json);
-      const def = bySchema.get(json)?.def;
+  function stringifyKeyNames(bySchema, json2, visited) {
+    if (json2.$ref) {
+      if (visited.has(json2))
+        return json2;
+      visited.add(json2);
+      const def = bySchema.get(json2)?.def;
       if (!def)
-        return json;
+        return json2;
       const inlined = stringifyKeyNames(bySchema, def, visited);
-      return inlined === def ? json : inlined;
+      return inlined === def ? json2 : inlined;
     }
     for (const keyword of ["anyOf", "oneOf"]) {
-      const branches = json[keyword];
+      const branches = json2[keyword];
       if (!Array.isArray(branches))
         continue;
       const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
       if (mapped.some((branch, i) => branch !== branches[i]))
-        json = { ...json, [keyword]: mapped };
+        json2 = { ...json2, [keyword]: mapped };
     }
-    const types = Array.isArray(json.type) ? json.type : [json.type];
+    const types = Array.isArray(json2.type) ? json2.type : [json2.type];
     const numericType = !types.includes("string") && types.some((t) => t === "number" || t === "integer");
-    const values = json.enum ?? (json.const !== void 0 ? [json.const] : void 0);
+    const values = json2.enum ?? (json2.const !== void 0 ? [json2.const] : void 0);
     if (!numericType && !values?.some((v) => typeof v === "number"))
-      return json;
-    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json;
+      return json2;
+    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json2;
     if (rest.enum)
       rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
     else if (typeof rest.const === "number")
@@ -5151,9 +5214,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
   }
   const recordProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const def = schema._zod.def;
-    json.type = "object";
+    json2.type = "object";
     const keyType = def.keyType;
     const patterns = aggregateChecks(keyType).patterns;
     if (def.mode === "loose" && patterns && patterns.size > 0) {
@@ -5161,13 +5224,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         ...params,
         path: [...params.path, "patternProperties", "*"]
       });
-      json.patternProperties = {};
+      json2.patternProperties = {};
       for (const pattern of patterns) {
-        assignProp(json.patternProperties, exactPattern(pattern).source, valueSchema);
+        assignProp(json2.patternProperties, exactPattern(pattern).source, valueSchema);
       }
     } else {
       if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-        json.propertyNames = processSchema(def.keyType, ctx, {
+        json2.propertyNames = processSchema(def.keyType, ctx, {
           ...params,
           path: [...params.path, "propertyNames"]
         });
@@ -5179,7 +5242,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         }
         pending.push(schema);
       }
-      json.additionalProperties = processSchema(def.valueType, ctx, {
+      json2.additionalProperties = processSchema(def.valueType, ctx, {
         ...params,
         path: [...params.path, "additionalProperties"]
       });
@@ -5189,19 +5252,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (keyValues && !def.partial && !omittableOnInput) {
       const validKeyValues = [...keyValues].filter((v) => typeof v === "string" || typeof v === "number");
       if (validKeyValues.length > 0) {
-        json.required = validKeyValues.map(String);
+        json2.required = validKeyValues.map(String);
       }
     }
   };
-  const nullableProcessor = (schema, ctx, json, params) => {
+  const nullableProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     const inner = processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     if (ctx.target === "openapi-3.0") {
       seen.ref = def.innerType;
-      json.nullable = true;
+      json2.nullable = true;
     } else {
-      json.anyOf = [inner, { type: "null" }];
+      json2.anyOf = [inner, { type: "null" }];
     }
   };
   const nonoptionalProcessor = (schema, ctx, _json, params) => {
@@ -5211,7 +5274,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     seen.ref = def.innerType;
   };
   const UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
-  function serializeDefaultValue(value, schema, ctx, json, params) {
+  function serializeDefaultValue(value, schema, ctx, json2, params) {
     let unrepresentable = false;
     const serialized = JSON.stringify(value, (_, val) => {
       if (typeof val !== "bigint")
@@ -5221,30 +5284,30 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     });
     if (!unrepresentable)
       return JSON.parse(serialized);
-    handleUnrepresentable(schema, ctx, json, params, "BigInt defaults cannot be represented in JSON Schema");
+    handleUnrepresentable(schema, ctx, json2, params, "BigInt defaults cannot be represented in JSON Schema");
     return UNREPRESENTABLE_DEFAULT;
   }
-  const defaultProcessor = (schema, ctx, json, params) => {
+  const defaultProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     seen.ref = def.innerType;
-    const value = serializeDefaultValue(def.defaultValue, schema, ctx, json, params);
+    const value = serializeDefaultValue(def.defaultValue, schema, ctx, json2, params);
     if (value !== UNREPRESENTABLE_DEFAULT)
-      json.default = value;
+      json2.default = value;
   };
-  const prefaultProcessor = (schema, ctx, json, params) => {
+  const prefaultProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     seen.ref = def.innerType;
     if (ctx.io !== "input")
       return;
-    const value = serializeDefaultValue(def.defaultValue, schema, ctx, json, params);
+    const value = serializeDefaultValue(def.defaultValue, schema, ctx, json2, params);
     if (value !== UNREPRESENTABLE_DEFAULT)
-      json._prefault = value;
+      json2._prefault = value;
   };
-  const catchProcessor = (schema, ctx, json, params) => {
+  const catchProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
@@ -5253,10 +5316,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     try {
       catchValue = def.catchValue(void 0);
     } catch {
-      handleUnrepresentable(schema, ctx, json, params, "Dynamic catch values are not supported in JSON Schema");
+      handleUnrepresentable(schema, ctx, json2, params, "Dynamic catch values are not supported in JSON Schema");
       return;
     }
-    json.default = catchValue;
+    json2.default = catchValue;
   };
   const pipeProcessor = (schema, ctx, _json, params) => {
     const def = schema._zod.def;
@@ -5266,18 +5329,24 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const seen = ctx.seen.get(schema);
     seen.ref = innerType;
   };
-  const readonlyProcessor = (schema, ctx, json, params) => {
+  const readonlyProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     seen.ref = def.innerType;
-    json.readOnly = true;
+    json2.readOnly = true;
   };
   const optionalProcessor = (schema, ctx, _json, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     seen.ref = def.innerType;
+  };
+  const lazyProcessor = (schema, ctx, _json, params) => {
+    const innerType = schema._zod.innerType;
+    processSchema(innerType, ctx, params);
+    const seen = ctx.seen.get(schema);
+    seen.ref = innerType;
   };
   const _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
   function _lazyMethod(proto, key, make) {
@@ -5522,7 +5591,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     (inst, def) => {
       $ZodString.init(inst, def);
       ZodType.init(inst, def);
-      inst._zod.processJSONSchema = (ctx, json, params) => stringProcessor(inst, ctx, json);
+      inst._zod.processJSONSchema = (ctx, json2, params) => stringProcessor(inst, ctx, json2);
     },
     /* @__PURE__ */ derived({
       format: (inst) => aggregateChecks(inst).format ?? null,
@@ -5766,7 +5835,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     (inst, def) => {
       $ZodNumber.init(inst, def);
       ZodType.init(inst, def);
-      inst._zod.processJSONSchema = (ctx, json, params) => numberProcessor(inst, ctx, json, params);
+      inst._zod.processJSONSchema = (ctx, json2, params) => numberProcessor(inst, ctx, json2, params);
       inst.isFinite = true;
     },
     /* @__PURE__ */ derived({
@@ -5844,7 +5913,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodBoolean = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
     $ZodBoolean.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => booleanProcessor(inst, ctx, json);
+    inst._zod.processJSONSchema = (ctx, json2, params) => booleanProcessor(inst, ctx, json2);
   });
   function boolean(params) {
     return /* @__PURE__ */ _boolean(ZodBoolean, params);
@@ -5852,7 +5921,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodNull = /* @__PURE__ */ $constructor("ZodNull", (inst, def) => {
     $ZodNull.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => nullProcessor(inst, ctx, json);
+    inst._zod.processJSONSchema = (ctx, json2, params) => nullProcessor(inst, ctx, json2);
   });
   function _null(params) {
     return /* @__PURE__ */ _null$1(ZodNull, params);
@@ -5860,7 +5929,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodUnknown = /* @__PURE__ */ $constructor("ZodUnknown", (inst, def) => {
     $ZodUnknown.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => unknownProcessor();
+    inst._zod.processJSONSchema = (ctx, json2, params) => unknownProcessor();
   });
   function unknown() {
     return /* @__PURE__ */ _unknown(ZodUnknown);
@@ -5868,7 +5937,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodNever = /* @__PURE__ */ $constructor("ZodNever", (inst, def) => {
     $ZodNever.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => neverProcessor(inst, ctx, json);
+    inst._zod.processJSONSchema = (ctx, json2, params) => neverProcessor(inst, ctx, json2);
   });
   function never(params) {
     return /* @__PURE__ */ _never(ZodNever, params);
@@ -5877,7 +5946,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodArray.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => arrayProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => arrayProcessor(inst, ctx, json2, params);
     inst.element = def.element;
   }, {
     min(n, params) {
@@ -5903,7 +5972,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodObjectJIT.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => objectProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => objectProcessor(inst, ctx, json2, params);
     installLazyProp(inst, "shape", (self) => self._zod.def.shape, false);
   }, {
     keyof() {
@@ -5968,7 +6037,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodUnion = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
     $ZodUnion.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => unionProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => unionProcessor(inst, ctx, json2, params);
     inst.options = def.options;
   });
   function union(options, params) {
@@ -5993,7 +6062,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodIntersection = /* @__PURE__ */ $constructor("ZodIntersection", (inst, def) => {
     $ZodIntersection.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => intersectionProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => intersectionProcessor(inst, ctx, json2, params);
   });
   function intersection(left, right) {
     return new ZodIntersection({
@@ -6006,7 +6075,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodTuple.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => tupleProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => tupleProcessor(inst, ctx, json2, params);
   }, {
     rest(rest) {
       return this.clone({
@@ -6039,7 +6108,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodRecord.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => recordProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => recordProcessor(inst, ctx, json2, params);
     inst.keyType = def.keyType;
     inst.valueType = def.valueType;
   });
@@ -6071,7 +6140,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
     $ZodEnum.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => enumProcessor(inst, ctx, json);
+    inst._zod.processJSONSchema = (ctx, json2, params) => enumProcessor(inst, ctx, json2);
     inst.enum = def.entries;
     inst.options = [...inst._zod.values];
     const keys = new Set(Object.keys(def.entries));
@@ -6117,7 +6186,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodLiteral = /* @__PURE__ */ $constructor("ZodLiteral", (inst, def) => {
     $ZodLiteral.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => literalProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => literalProcessor(inst, ctx, json2, params);
     inst.values = new Set(def.values);
     Object.defineProperty(inst, "value", {
       get() {
@@ -6139,7 +6208,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodTransform.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => transformProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => transformProcessor(inst, ctx, json2, params);
     inst._zod.parse = (payload, _ctx) => {
       if (_ctx.direction === "backward") {
         throw new $ZodEncodeError(inst.constructor.name);
@@ -6178,7 +6247,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodOptional = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
     $ZodOptional.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => optionalProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => optionalProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function optional(innerType) {
@@ -6190,7 +6259,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodExactOptional = /* @__PURE__ */ $constructor("ZodExactOptional", (inst, def) => {
     $ZodExactOptional.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => optionalProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => optionalProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function exactOptional(innerType) {
@@ -6202,7 +6271,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodNullable = /* @__PURE__ */ $constructor("ZodNullable", (inst, def) => {
     $ZodNullable.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => nullableProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => nullableProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function nullable(innerType) {
@@ -6214,7 +6283,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodDefault = /* @__PURE__ */ $constructor("ZodDefault", (inst, def) => {
     $ZodDefault.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => defaultProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => defaultProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
     inst.removeDefault = inst.unwrap;
   });
@@ -6230,7 +6299,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodPrefault = /* @__PURE__ */ $constructor("ZodPrefault", (inst, def) => {
     $ZodPrefault.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => prefaultProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => prefaultProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function prefault(innerType, defaultValue) {
@@ -6245,7 +6314,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodNonOptional = /* @__PURE__ */ $constructor("ZodNonOptional", (inst, def) => {
     $ZodNonOptional.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => nonoptionalProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => nonoptionalProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function nonoptional(innerType, params) {
@@ -6258,7 +6327,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodCatch = /* @__PURE__ */ $constructor("ZodCatch", (inst, def) => {
     $ZodCatch.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => catchProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => catchProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
     inst.removeCatch = inst.unwrap;
   });
@@ -6272,7 +6341,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodPipe = /* @__PURE__ */ $constructor("ZodPipe", (inst, def) => {
     $ZodPipe.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => pipeProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => pipeProcessor(inst, ctx, json2, params);
     inst.in = def.in;
     inst.out = def.out;
   });
@@ -6287,7 +6356,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodReadonly = /* @__PURE__ */ $constructor("ZodReadonly", (inst, def) => {
     $ZodReadonly.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => readonlyProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => readonlyProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function readonly(innerType) {
@@ -6296,10 +6365,22 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       innerType
     });
   }
+  const ZodLazy = /* @__PURE__ */ $constructor("ZodLazy", (inst, def) => {
+    $ZodLazy.init(inst, def);
+    ZodType.init(inst, def);
+    inst._zod.processJSONSchema = (ctx, json2, params) => lazyProcessor(inst, ctx, json2, params);
+    inst.unwrap = () => inst._zod.def.getter();
+  });
+  function lazy(getter) {
+    return new ZodLazy({
+      type: "lazy",
+      getter
+    });
+  }
   const ZodCustom = /* @__PURE__ */ $constructor("ZodCustom", (inst, def) => {
     $ZodCustom.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => customProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => customProcessor(inst, ctx, json2, params);
   });
   function refine(fn, _params = {}) {
     return /* @__PURE__ */ _refine(ZodCustom, fn, _params);
@@ -6335,6 +6416,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
     };
     return inst;
+  }
+  function json(params) {
+    const jsonSchema = lazy(() => {
+      return union([string(params), number(), boolean(), _null(), array(jsonSchema), record(string(), jsonSchema)]);
+    });
+    return jsonSchema;
   }
   function datetime(params) {
     return /* @__PURE__ */ _isoDateTime(ZodISODateTime, params);
@@ -6381,10 +6468,23 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (items.length <= 1) return items.join("");
     return `${items.slice(0, -1).join(", ")} ${join} ${items.at(-1)}`;
   }
+  const RIGHT_TO_LEFT_LETTER = /[\u200F\p{sc=Arab}\p{sc=Hebr}\p{sc=Thaa}\p{sc=Syrc}\p{sc=Nkoo}\p{sc=Adlm}\p{sc=Rohg}\p{sc=Mand}\p{sc=Samr}]/u;
+  function lettersOf(line) {
+    return line.match(/[\p{L}\u200F]/gu) ?? [];
+  }
+  function opensRightToLeft(line) {
+    return RIGHT_TO_LEFT_LETTER.test(lettersOf(line)[0] ?? "");
+  }
+  function ledRightToLeft(line) {
+    const turned = !opensRightToLeft(line) && lettersOf(line).some((letter) => RIGHT_TO_LEFT_LETTER.test(letter));
+    return turned ? `‏${line}` : line;
+  }
   function accountsAntigravityLinkFaq() {
     switch (currentLanguage()) {
       case "ar":
         return `الأسئلة الشائعة من Google`;
+      case "cs":
+        return `FAQ společnosti Google`;
       case "de":
         return `Googles FAQ`;
       case "es":
@@ -6395,6 +6495,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Google の FAQ`;
       case "ko":
         return `Google FAQ`;
+      case "pl":
+        return `FAQ Google`;
       case "pt-BR":
         return `Perguntas frequentes do Google`;
       case "ru":
@@ -6416,6 +6518,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ردّ Google على المشكلة 2065`;
+      case "cs":
+        return `Odpověď společnosti Google na issue 2065`;
       case "de":
         return `Googles Antwort auf Issue 2065`;
       case "es":
@@ -6426,6 +6530,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `課題 2065 への Google の返答`;
       case "ko":
         return `이슈 2065에 대한 Google의 답변`;
+      case "pl":
+        return `Odpowiedź Google w zgłoszeniu 2065`;
       case "pt-BR":
         return `A resposta do Google no problema 2065`;
       case "ru":
@@ -6447,6 +6553,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `شروط Google`;
+      case "cs":
+        return `Podmínky společnosti Google`;
       case "de":
         return `Googles Bedingungen`;
       case "es":
@@ -6457,6 +6565,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Google の規約`;
       case "ko":
         return `Google 약관`;
+      case "pl":
+        return `Warunki Google`;
       case "pt-BR":
         return `Termos do Google`;
       case "ru":
@@ -6478,6 +6588,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ليس الآن`;
+      case "cs":
+        return `Teď ne`;
       case "de":
         return `Nicht jetzt`;
       case "es":
@@ -6488,6 +6600,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `今はしない`;
       case "ko":
         return `나중에`;
+      case "pl":
+        return `Nie teraz`;
       case "pt-BR":
         return `Agora não`;
       case "ru":
@@ -6509,6 +6623,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سجّل الدخول باستخدام Google`;
+      case "cs":
+        return `Přihlásit se přes Google`;
       case "de":
         return `Mit Google anmelden`;
       case "es":
@@ -6519,6 +6635,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Google でサインイン`;
       case "ko":
         return `Google로 로그인`;
+      case "pl":
+        return `Zaloguj się przez Google`;
       case "pt-BR":
         return `Fazer login com o Google`;
       case "ru":
@@ -6540,6 +6658,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تسمح شروط Google للتطبيقات الأخرى بتشغيل Antigravity دون تعديل، مثلًا كوكيل فرعي، وهكذا يستخدمه Infinitary.`;
+      case "cs":
+        return `Podmínky společnosti Google dovolují jiným aplikacím spouštět Antigravity beze změn, například jako subagenta – a právě tak ho aplikace Infinitary používá.`;
       case "de":
         return `Googles Bedingungen erlauben anderen Apps, Antigravity unverändert auszuführen, etwa als Subagent – so nutzt Infinitary es.`;
       case "es":
@@ -6550,6 +6670,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Google の規約では、ほかのアプリが Antigravity を改変せずに動かすこと（たとえばサブエージェントとして）が認められています。Infinitary はその方法で使います。`;
       case "ko":
         return `Google 약관은 다른 앱이 Antigravity를 수정하지 않고 실행하는 것을 허용해요. 예를 들어 하위 에이전트로 쓰는 방식이고, Infinitary가 이렇게 사용해요.`;
+      case "pl":
+        return `Warunki Google pozwalają innym aplikacjom uruchamiać Antigravity bez zmian, na przykład jako podagenta, i właśnie tak używa go Infinitary.`;
       case "pt-BR":
         return `Os termos do Google permitem que outros apps executem o Antigravity sem modificações, por exemplo como subagente, que é como o Infinitary o usa.`;
       case "ru":
@@ -6567,10 +6689,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Google's terms allow other apps to run Antigravity unchanged, for example as a subagent, which is how Infinitary uses it.`;
   }
+  function accountsAntigravityWarningClaude() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تبدأ نماذج Claude التي تقدّمها خطتك في «غير مستخدمة»، فلا يستهلك أفراد الطاقم حصة Claude في خطتك إلا بعد أن تضع أحدها في مستوى في الإعدادات.`;
+      case "cs":
+        return `Modely Claude, které váš tarif nabízí, začínají mezi „Nepoužívané“, takže členové posádky čerpají limit vašeho tarifu pro Claude, až když některý z nich v Nastavení zařadíte do úrovně.`;
+      case "de":
+        return `Die Claude-Modelle deines Tarifs starten unter „Nicht in Gebrauch“, deshalb verbrauchen Crewmitglieder das Claude-Kontingent deines Tarifs erst, wenn du eines in den Einstellungen einer Stufe zuordnest.`;
+      case "es":
+        return `Los modelos de Claude que ofrece tu plan empiezan en Sin usar, así que los tripulantes gastan la cuota de Claude de tu plan solo cuando colocas uno en un nivel en Configuración.`;
+      case "fr":
+        return `Les modèles Claude de votre forfait démarrent dans Inutilisés, donc les équipiers ne consomment le quota Claude de votre forfait qu’après que vous en placez un à un niveau dans Réglages.`;
+      case "ja":
+        return `プランで使える Claude のモデルは「未使用」から始まります。設定でいずれかをレベルに配置するまで、乗組員がプランの Claude の利用枠を使うことはありません。`;
+      case "ko":
+        return `요금제가 제공하는 Claude 모델은 '사용 안 함'에서 시작해요. 그래서 설정에서 하나를 수준에 배치하기 전까지 선원들은 요금제의 Claude 사용 한도를 쓰지 않아요.`;
+      case "pl":
+        return `Modele Claude z twojego planu zaczynają w grupie Nieużywane, więc członkowie załogi zużywają limit Claude z twojego planu dopiero, gdy umieścisz jeden z nich na poziomie w Ustawieniach.`;
+      case "pt-BR":
+        return `Os modelos do Claude que seu plano oferece começam em Sem uso, então os tripulantes só gastam a cota do Claude do seu plano depois que você coloca um deles em um nível em Ajustes.`;
+      case "ru":
+        return `Модели Claude из вашего тарифа изначально стоят в группе «Не используются», поэтому члены экипажа расходуют лимит Claude вашего тарифа, только когда вы поставите одну из них на уровень в Настройках.`;
+      case "vi":
+        return `Các mô hình Claude trong gói của bạn bắt đầu ở Không dùng, nên các thủy thủ chỉ dùng hạn mức Claude trong gói của bạn sau khi bạn xếp một mô hình vào một mức trong Cài đặt.`;
+      case "zh-Hans":
+        return `你的套餐提供的 Claude 模型一开始在“未使用”中，所以只有在你于设置中把其中一个放到某个级别后，船员才会消耗你套餐中的 Claude 额度。`;
+      case "zh-Hant":
+        return `你的方案提供的 Claude 模型一開始在「未使用」中，所以只有在你於設定中把其中一個放到某個等級後，船員才會花用你方案中的 Claude 額度。`;
+      case "en-XA":
+        return `[Çļáûðé ɱöðéļš ýöûŕ þļáñ öƒƒéŕš šţáŕţ îñ Ñöţ îñ ûšé, šö çŕéŵɱáţéš šþéñð ýöûŕ þļáñ'š Çļáûðé áļļöŵáñçé öñļý áƒţéŕ ýöû þļáçé öñé îñ á ļéṽéļ îñ Šéţţîñĝš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Claude models your plan offers start in Not in use, so crewmates spend your plan's Claude allowance only after you place one in a level in Settings.‬`;
+    }
+    return `Claude models your plan offers start in Not in use, so crewmates spend your plan's Claude allowance only after you place one in a level in Settings.`;
+  }
   function accountsAntigravityWarningCrewOnly() {
     switch (currentLanguage()) {
       case "ar":
         return `يعمل على Antigravity أفراد الطاقم فقط، ويُسلَّم كل منهم مهمة كاملة، كما يسمح ردّ Google على متتبّع المشكلات الخاص به. يعمل نائب القبطان على اشتراك آخر.`;
+      case "cs":
+        return `V Antigravity běží jen členové posádky a každý dostane celý úkol, jak to dovoluje odpověď společnosti Google v jejím systému pro hlášení problémů. Váš první důstojník běží na jiném předplatném.`;
       case "de":
         return `Auf Antigravity laufen nur Crewmitglieder, jedes mit einer ganzen Aufgabe, wie es Googles Antwort in seinem Issue-Tracker erlaubt. Dein erster Offizier läuft auf einem anderen Abo.`;
       case "es":
@@ -6581,6 +6740,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Antigravity で動くのは乗組員だけで、それぞれにタスク全体を渡します。これは Google が課題トラッカーでの返答で認めている使い方です。一等航海士は別のサブスクリプションで動きます。`;
       case "ko":
         return `Antigravity에서는 선원만 실행되고, 각 선원에게 작업 전체를 맡겨요. Google이 이슈 트래커 답변에서 허용한 방식이에요. 일등항해사는 다른 구독에서 실행돼요.`;
+      case "pl":
+        return `Na Antigravity działają tylko członkowie załogi, z których każdy dostaje całe zadanie, na co pozwala odpowiedź Google w jego rejestrze zgłoszeń. Twój pierwszy oficer działa na innej subskrypcji.`;
       case "pt-BR":
         return `Só os tripulantes rodam no Antigravity, cada um com uma tarefa inteira, como a resposta do Google no rastreador de problemas dele permite. Seu imediato roda em outra assinatura.`;
       case "ru":
@@ -6602,6 +6763,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تقول الأسئلة الشائعة من Google الشيء نفسه الذي تقوله شروطها.`;
+      case "cs":
+        return `FAQ společnosti Google uvádí totéž co její podmínky.`;
       case "de":
         return `Googles FAQ sagt dasselbe wie seine Bedingungen.`;
       case "es":
@@ -6612,6 +6775,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Google の FAQ にも、規約と同じことが書かれています。`;
       case "ko":
         return `Google FAQ에도 약관과 같은 내용이 적혀 있어요.`;
+      case "pl":
+        return `FAQ Google mówi to samo co jego warunki.`;
       case "pt-BR":
         return `As perguntas frequentes do Google dizem o mesmo que os termos.`;
       case "ru":
@@ -6633,69 +6798,79 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const here = input.here;
     switch (currentLanguage()) {
       case "ar":
-        return `يعمل أفراد الطاقم على نماذج Gemini في خطتك، عبر Antigravity على ${here} وتسجيل دخولك إلى Google.`;
+        return `يعمل أفراد الطاقم على النماذج التي تقدّمها خطتك، ومنها نماذج Claude، عبر Antigravity على ${here} وتسجيل دخولك إلى Google.`;
+      case "cs":
+        return `Členové posádky běží na modelech, které váš tarif nabízí, včetně modelů Claude, přes Antigravity na ${here} a vaše vlastní přihlášení Google.`;
       case "de":
-        return `Crewmitglieder arbeiten mit den Gemini-Modellen deines Tarifs, über Antigravity auf ${here} und deine eigene Google-Anmeldung.`;
+        return `Crewmitglieder arbeiten mit den Modellen, die dein Tarif anbietet, Claude-Modelle eingeschlossen, über Antigravity auf ${here} und deine eigene Google-Anmeldung.`;
       case "es":
-        return `Los tripulantes usan los modelos Gemini de tu plan, a través de Antigravity en ${here} y tu propio inicio de sesión de Google.`;
+        return `Los tripulantes usan los modelos que ofrece tu plan, incluidos los modelos de Claude, a través de Antigravity en ${here} y tu propio inicio de sesión de Google.`;
       case "fr":
-        return `Les équipiers utilisent les modèles Gemini de votre forfait, via Antigravity sur ${here} et votre propre connexion Google.`;
+        return `Les équipiers utilisent les modèles que propose votre forfait, modèles Claude compris, via Antigravity sur ${here} et votre propre connexion Google.`;
       case "ja":
-        return `乗組員は、${here} の Antigravity とあなた自身の Google サインインを通じて、プランの Gemini モデルで動きます。`;
+        return `乗組員は、${here} の Antigravity とあなた自身の Google サインインを通じて、Claude のモデルを含め、プランが提供するモデルで動きます。`;
       case "ko":
-        return `선원들은 ${here}의 Antigravity와 본인의 Google 로그인을 통해 요금제의 Gemini 모델로 일해요.`;
+        return `선원들은 ${here}의 Antigravity와 본인의 Google 로그인을 통해, Claude 모델을 포함해 요금제가 제공하는 모델로 일해요.`;
+      case "pl":
+        return `Członkowie załogi działają na modelach, które oferuje twój plan, w tym na modelach Claude, przez Antigravity na ${here} i twoje własne logowanie Google.`;
       case "pt-BR":
-        return `Os tripulantes usam os modelos Gemini do seu plano, pelo Antigravity em ${here} e com o seu próprio login do Google.`;
+        return `Os tripulantes usam os modelos que seu plano oferece, incluindo os modelos do Claude, pelo Antigravity em ${here} e com o seu próprio login do Google.`;
       case "ru":
-        return `Члены экипажа работают на моделях Gemini из вашего тарифа — через Antigravity на ${here} и ваш собственный вход в Google.`;
+        return `Члены экипажа работают на моделях, которые предлагает ваш тариф, включая модели Claude, — через Antigravity на ${here} и ваш собственный вход в Google.`;
       case "vi":
-        return `Các thủy thủ chạy trên các mô hình Gemini trong gói của bạn, thông qua Antigravity trên ${here} và tài khoản đăng nhập Google của chính bạn.`;
+        return `Các thủy thủ chạy trên các mô hình mà gói của bạn cung cấp, gồm cả các mô hình Claude, thông qua Antigravity trên ${here} và tài khoản đăng nhập Google của chính bạn.`;
       case "zh-Hans":
-        return `船员通过 ${here} 上的 Antigravity 和你自己的 Google 登录，使用你套餐中的 Gemini 模型。`;
+        return `船员通过 ${here} 上的 Antigravity 和你自己的 Google 登录，使用你套餐提供的模型，包括 Claude 模型。`;
       case "zh-Hant":
-        return `船員會透過 ${here} 上的 Antigravity 和你自己的 Google 登入，使用你方案中的 Gemini 模型。`;
+        return `船員會透過 ${here} 上的 Antigravity 和你自己的 Google 登入，使用你方案提供的模型，包括 Claude 模型。`;
       case "en-XA":
-        return `[Çŕéŵɱáţéš ŕûñ öñ ţĥé Ĝéɱîñî ɱöðéļš îñ ýöûŕ þļáñ, ţĥŕöûĝĥ Åñţîĝŕáṽîţý öñ ${here} áñð ýöûŕ öŵñ Ĝööĝļé šîĝñ-îñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Çŕéŵɱáţéš ŕûñ öñ ţĥé ɱöðéļš ýöûŕ þļáñ öƒƒéŕš, Çļáûðé ɱöðéļš îñçļûðéð, ţĥŕöûĝĥ Åñţîĝŕáṽîţý öñ ${here} áñð ýöûŕ öŵñ Ĝööĝļé šîĝñ-îñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Crewmates run on the Gemini models in your plan, through Antigravity on ‬${here}‮ and your own Google sign-in.‬`;
+        return `‮Crewmates run on the models your plan offers, Claude models included, through Antigravity on ‬${here}‮ and your own Google sign-in.‬`;
     }
-    return `Crewmates run on the Gemini models in your plan, through Antigravity on ${here} and your own Google sign-in.`;
+    return `Crewmates run on the models your plan offers, Claude models included, through Antigravity on ${here} and your own Google sign-in.`;
   }
   function accountsAntigravityWarningSignIn() {
     switch (currentLanguage()) {
       case "ar":
-        return `يسجّل برنامج Google نفسه دخولك، ولا يرى Infinitary كلمة مرورك أو رموزك أبدًا.`;
+        return `يستخدم Infinitary حساب Google المسجَّل دخوله في Antigravity CLI ولا يحفظ أي تسجيل دخول خاص به، لذا لا يرى كلمة مرورك أو رموزك أبدًا.`;
+      case "cs":
+        return `Aplikace Infinitary používá účet Google, ke kterému je přihlášeno Antigravity CLI, a žádné vlastní přihlášení neukládá, takže nikdy neuvidí vaše heslo ani tokeny.`;
       case "de":
-        return `Googles eigenes Programm meldet dich an, und Infinitary sieht nie dein Passwort oder deine Tokens.`;
+        return `Infinitary nutzt das Google-Konto, mit dem Antigravity CLI angemeldet ist, und speichert keine eigene Anmeldung, sieht also nie dein Passwort oder deine Tokens.`;
       case "es":
-        return `El propio programa de Google inicia tu sesión, e Infinitary nunca ve tu contraseña ni tus tokens.`;
+        return `Infinitary usa la cuenta de Google con la que Antigravity CLI ha iniciado sesión y no guarda ningún inicio de sesión propio, así que nunca ve tu contraseña ni tus tokens.`;
       case "fr":
-        return `C’est le programme de Google qui vous connecte, et Infinitary ne voit jamais votre mot de passe ni vos jetons.`;
+        return `Infinitary utilise le compte Google auquel Antigravity CLI est connecté et n’enregistre aucune connexion à lui, il ne voit donc jamais votre mot de passe ni vos jetons.`;
       case "ja":
-        return `サインインは Google 自身のプログラムが行い、Infinitary がパスワードやトークンを見ることはありません。`;
+        return `Infinitary は Antigravity CLI がサインインしている Google アカウントを使い、独自のサインインは保存しないため、パスワードやトークンを見ることはありません。`;
       case "ko":
-        return `로그인은 Google의 프로그램이 직접 처리하고, Infinitary는 비밀번호나 토큰을 절대 보지 않아요.`;
+        return `Infinitary는 Antigravity CLI가 로그인한 Google 계정을 사용하고 자체 로그인을 저장하지 않으므로, 비밀번호나 토큰을 절대 보지 않아요.`;
+      case "pl":
+        return `Infinitary używa konta Google, na które zalogowane jest Antigravity CLI, i nie zapisuje własnego logowania, więc nigdy nie widzi twojego hasła ani tokenów.`;
       case "pt-BR":
-        return `O próprio programa do Google faz o seu login, e o Infinitary nunca vê sua senha nem seus tokens.`;
+        return `O Infinitary usa a conta do Google em que o Antigravity CLI fez login e não salva nenhum login próprio, então nunca vê sua senha nem seus tokens.`;
       case "ru":
-        return `Вход выполняет собственная программа Google, и Infinitary никогда не видит ваш пароль или токены.`;
+        return `Infinitary использует аккаунт Google, в который выполнен вход в Antigravity CLI, и не сохраняет собственного входа, поэтому никогда не видит ваш пароль или токены.`;
       case "vi":
-        return `Chương trình của chính Google thực hiện việc đăng nhập, và Infinitary không bao giờ thấy mật khẩu hay mã thông báo của bạn.`;
+        return `Infinitary dùng tài khoản Google mà Antigravity CLI đang đăng nhập và không lưu đăng nhập riêng nào, nên không bao giờ thấy mật khẩu hay mã thông báo của bạn.`;
       case "zh-Hans":
-        return `由 Google 自己的程序为你登录，Infinitary 永远看不到你的密码或令牌。`;
+        return `Infinitary 使用 Antigravity CLI 已登录的 Google 账户，不保存自己的登录，因此永远看不到你的密码或令牌。`;
       case "zh-Hant":
-        return `由 Google 自己的程式為你登入，Infinitary 永遠看不到你的密碼或權杖。`;
+        return `Infinitary 使用 Antigravity CLI 已登入的 Google 帳號，不儲存自己的登入，因此永遠看不到你的密碼或權杖。`;
       case "en-XA":
-        return `[Ĝööĝļé'š öŵñ þŕöĝŕáɱ šîĝñš ýöû îñ, áñð Îñƒîñîţáŕý ñéṽéŕ šééš ýöûŕ þáššŵöŕð öŕ ţöķéñš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Îñƒîñîţáŕý ûšéš ţĥé Ĝööĝļé áççöûñţ Åñţîĝŕáṽîţý ÇĻÎ îš šîĝñéð îñ ţö áñð šáṽéš ñö šîĝñ-îñ öƒ îţš öŵñ, šö îţ ñéṽéŕ šééš ýöûŕ þáššŵöŕð öŕ ţöķéñš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Google's own program signs you in, and Infinitary never sees your password or tokens.‬`;
+        return `‮Infinitary uses the Google account Antigravity CLI is signed in to and saves no sign-in of its own, so it never sees your password or tokens.‬`;
     }
-    return `Google's own program signs you in, and Infinitary never sees your password or tokens.`;
+    return `Infinitary uses the Google account Antigravity CLI is signed in to and saves no sign-in of its own, so it never sees your password or tokens.`;
   }
   function accountsAntigravityWarningSuspend() {
     switch (currentLanguage()) {
       case "ar":
         return `إذا رأت Google أن استخدامًا ما يخالف شروطها، فيمكنها تعليق وصولك إلى Antigravity، ويمكنك الاعتراض. لا يتأثر حسابك على Google.`;
+      case "cs":
+        return `Pokud Google usoudí, že určité použití porušuje jeho podmínky, může vám přístup k Antigravity pozastavit a vy se můžete odvolat. Váš účet Google tím dotčen není.`;
       case "de":
         return `Wenn Google eine Nutzung als Verstoß gegen seine Bedingungen einstuft, kann es deinen Antigravity-Zugang sperren, und du kannst Einspruch erheben. Dein Google-Konto ist nicht betroffen.`;
       case "es":
@@ -6706,6 +6881,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Google が規約違反と判断した場合、Antigravity へのアクセスが停止されることがあり、異議を申し立てられます。Google アカウントには影響しません。`;
       case "ko":
         return `Google이 약관 위반이라고 판단하면 Antigravity 접근을 정지할 수 있고, 이의를 제기할 수 있어요. Google 계정에는 영향이 없어요.`;
+      case "pl":
+        return `Jeśli Google uzna, że któreś użycie narusza jego warunki, może zawiesić twój dostęp do Antigravity, a ty możesz się odwołać. Nie wpływa to na twoje konto Google.`;
       case "pt-BR":
         return `Se o Google decidir que um uso viola os termos, pode suspender seu acesso ao Antigravity, e você pode recorrer. Sua conta do Google não é afetada.`;
       case "ru":
@@ -6727,6 +6904,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `استخدم خطة Google AI الخاصة بك`;
+      case "cs":
+        return `Použít svůj tarif Google AI`;
       case "de":
         return `Deinen Google-AI-Tarif nutzen`;
       case "es":
@@ -6737,6 +6916,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Google AI のプランを使う`;
       case "ko":
         return `Google AI 요금제 사용하기`;
+      case "pl":
+        return `Użyj swojego planu Google AI`;
       case "pt-BR":
         return `Use seu plano do Google AI`;
       case "ru":
@@ -6754,10 +6935,362 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Use your Google AI plan`;
   }
+  function automationDaysEveryDay() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم`;
+      case "cs":
+        return `Každý den`;
+      case "de":
+        return `Jeden Tag`;
+      case "es":
+        return `Todos los días`;
+      case "fr":
+        return `Tous les jours`;
+      case "ja":
+        return `毎日`;
+      case "ko":
+        return `매일`;
+      case "pl":
+        return `Codziennie`;
+      case "pt-BR":
+        return `Todo dia`;
+      case "ru":
+        return `Каждый день`;
+      case "vi":
+        return `Hằng ngày`;
+      case "zh-Hans":
+        return `每天`;
+      case "zh-Hant":
+        return `每天`;
+      case "en-XA":
+        return `[Éṽéŕý ðáý ~~~]`;
+      case "ar-XB":
+        return `‮Every day‬`;
+    }
+    return `Every day`;
+  }
+  function automationDaysFridays() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم جمعة`;
+      case "cs":
+        return `Každý pátek`;
+      case "de":
+        return `Freitags`;
+      case "es":
+        return `Los viernes`;
+      case "fr":
+        return `Le vendredi`;
+      case "ja":
+        return `毎週金曜日`;
+      case "ko":
+        return `매주 금요일`;
+      case "pl":
+        return `W piątki`;
+      case "pt-BR":
+        return `Às sextas`;
+      case "ru":
+        return `По пятницам`;
+      case "vi":
+        return `Thứ Sáu hằng tuần`;
+      case "zh-Hans":
+        return `每周五`;
+      case "zh-Hant":
+        return `每週五`;
+      case "en-XA":
+        return `[Ƒŕîðáýš ~~~]`;
+      case "ar-XB":
+        return `‮Fridays‬`;
+    }
+    return `Fridays`;
+  }
+  function automationDaysMondays() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم اثنين`;
+      case "cs":
+        return `Každé pondělí`;
+      case "de":
+        return `Montags`;
+      case "es":
+        return `Los lunes`;
+      case "fr":
+        return `Le lundi`;
+      case "ja":
+        return `毎週月曜日`;
+      case "ko":
+        return `매주 월요일`;
+      case "pl":
+        return `W poniedziałki`;
+      case "pt-BR":
+        return `Às segundas`;
+      case "ru":
+        return `По понедельникам`;
+      case "vi":
+        return `Thứ Hai hằng tuần`;
+      case "zh-Hans":
+        return `每周一`;
+      case "zh-Hant":
+        return `每週一`;
+      case "en-XA":
+        return `[Ṁöñðáýš ~~~]`;
+      case "ar-XB":
+        return `‮Mondays‬`;
+    }
+    return `Mondays`;
+  }
+  function automationDaysSaturdays() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم سبت`;
+      case "cs":
+        return `Každou sobotu`;
+      case "de":
+        return `Samstags`;
+      case "es":
+        return `Los sábados`;
+      case "fr":
+        return `Le samedi`;
+      case "ja":
+        return `毎週土曜日`;
+      case "ko":
+        return `매주 토요일`;
+      case "pl":
+        return `W soboty`;
+      case "pt-BR":
+        return `Aos sábados`;
+      case "ru":
+        return `По субботам`;
+      case "vi":
+        return `Thứ Bảy hằng tuần`;
+      case "zh-Hans":
+        return `每周六`;
+      case "zh-Hant":
+        return `每週六`;
+      case "en-XA":
+        return `[Šáţûŕðáýš ~~~]`;
+      case "ar-XB":
+        return `‮Saturdays‬`;
+    }
+    return `Saturdays`;
+  }
+  function automationDaysSundays() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم أحد`;
+      case "cs":
+        return `Každou neděli`;
+      case "de":
+        return `Sonntags`;
+      case "es":
+        return `Los domingos`;
+      case "fr":
+        return `Le dimanche`;
+      case "ja":
+        return `毎週日曜日`;
+      case "ko":
+        return `매주 일요일`;
+      case "pl":
+        return `W niedziele`;
+      case "pt-BR":
+        return `Aos domingos`;
+      case "ru":
+        return `По воскресеньям`;
+      case "vi":
+        return `Chủ Nhật hằng tuần`;
+      case "zh-Hans":
+        return `每周日`;
+      case "zh-Hant":
+        return `每週日`;
+      case "en-XA":
+        return `[Šûñðáýš ~~~]`;
+      case "ar-XB":
+        return `‮Sundays‬`;
+    }
+    return `Sundays`;
+  }
+  function automationDaysThursdays() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم خميس`;
+      case "cs":
+        return `Každý čtvrtek`;
+      case "de":
+        return `Donnerstags`;
+      case "es":
+        return `Los jueves`;
+      case "fr":
+        return `Le jeudi`;
+      case "ja":
+        return `毎週木曜日`;
+      case "ko":
+        return `매주 목요일`;
+      case "pl":
+        return `W czwartki`;
+      case "pt-BR":
+        return `Às quintas`;
+      case "ru":
+        return `По четвергам`;
+      case "vi":
+        return `Thứ Năm hằng tuần`;
+      case "zh-Hans":
+        return `每周四`;
+      case "zh-Hant":
+        return `每週四`;
+      case "en-XA":
+        return `[Ţĥûŕšðáýš ~~~]`;
+      case "ar-XB":
+        return `‮Thursdays‬`;
+    }
+    return `Thursdays`;
+  }
+  function automationDaysTuesdays() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم ثلاثاء`;
+      case "cs":
+        return `Každé úterý`;
+      case "de":
+        return `Dienstags`;
+      case "es":
+        return `Los martes`;
+      case "fr":
+        return `Le mardi`;
+      case "ja":
+        return `毎週火曜日`;
+      case "ko":
+        return `매주 화요일`;
+      case "pl":
+        return `We wtorki`;
+      case "pt-BR":
+        return `Às terças`;
+      case "ru":
+        return `По вторникам`;
+      case "vi":
+        return `Thứ Ba hằng tuần`;
+      case "zh-Hans":
+        return `每周二`;
+      case "zh-Hant":
+        return `每週二`;
+      case "en-XA":
+        return `[Ţûéšðáýš ~~~]`;
+      case "ar-XB":
+        return `‮Tuesdays‬`;
+    }
+    return `Tuesdays`;
+  }
+  function automationDaysWednesdays() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم أربعاء`;
+      case "cs":
+        return `Každou středu`;
+      case "de":
+        return `Mittwochs`;
+      case "es":
+        return `Los miércoles`;
+      case "fr":
+        return `Le mercredi`;
+      case "ja":
+        return `毎週水曜日`;
+      case "ko":
+        return `매주 수요일`;
+      case "pl":
+        return `W środy`;
+      case "pt-BR":
+        return `Às quartas`;
+      case "ru":
+        return `По средам`;
+      case "vi":
+        return `Thứ Tư hằng tuần`;
+      case "zh-Hans":
+        return `每周三`;
+      case "zh-Hant":
+        return `每週三`;
+      case "en-XA":
+        return `[Ŵéðñéšðáýš ~~~~]`;
+      case "ar-XB":
+        return `‮Wednesdays‬`;
+    }
+    return `Wednesdays`;
+  }
+  function automationDaysWeekdays() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أيام العمل`;
+      case "cs":
+        return `Ve všední dny`;
+      case "de":
+        return `Werktags`;
+      case "es":
+        return `Entre semana`;
+      case "fr":
+        return `En semaine`;
+      case "ja":
+        return `平日`;
+      case "ko":
+        return `평일`;
+      case "pl":
+        return `W dni robocze`;
+      case "pt-BR":
+        return `Em dias úteis`;
+      case "ru":
+        return `По будням`;
+      case "vi":
+        return `Các ngày trong tuần`;
+      case "zh-Hans":
+        return `工作日`;
+      case "zh-Hant":
+        return `平日`;
+      case "en-XA":
+        return `[Ŵééķðáýš ~~~]`;
+      case "ar-XB":
+        return `‮Weekdays‬`;
+    }
+    return `Weekdays`;
+  }
+  function automationDaysWeekends() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عطلات نهاية الأسبوع`;
+      case "cs":
+        return `O víkendech`;
+      case "de":
+        return `Am Wochenende`;
+      case "es":
+        return `Los fines de semana`;
+      case "fr":
+        return `Le week-end`;
+      case "ja":
+        return `週末`;
+      case "ko":
+        return `주말`;
+      case "pl":
+        return `W weekendy`;
+      case "pt-BR":
+        return `Nos fins de semana`;
+      case "ru":
+        return `По выходным`;
+      case "vi":
+        return `Cuối tuần`;
+      case "zh-Hans":
+        return `周末`;
+      case "zh-Hant":
+        return `週末`;
+      case "en-XA":
+        return `[Ŵééķéñðš ~~~]`;
+      case "ar-XB":
+        return `‮Weekends‬`;
+    }
+    return `Weekends`;
+  }
   function automationEventsSkipped() {
     switch (currentLanguage()) {
       case "ar":
         return `أحداث متخطاة`;
+      case "cs":
+        return `Přeskočené události`;
       case "de":
         return `Übersprungene Ereignisse`;
       case "es":
@@ -6768,6 +7301,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `スキップしたイベント`;
       case "ko":
         return `건너뛴 이벤트`;
+      case "pl":
+        return `Pominięte zdarzenia`;
       case "pt-BR":
         return `Eventos ignorados`;
       case "ru":
@@ -6790,6 +7325,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `فشلت كل محاولة للبحث عن أحداث جديدة منذ ${since}، لذا لا يصل أي جديد إلى نائب القبطان. ستعمل من جديد تلقائيًا بمجرد نجاح إحدى المحاولات.`;
+      case "cs":
+        return `Od ${since} selhává každé hledání nových událostí, takže se k vašemu prvnímu důstojníkovi nedostane nic nového. Jakmile hledání uspěje, automatizace se znovu rozběhne sama.`;
       case "de":
         return `Jede Suche nach neuen Ereignissen schlägt seit ${since} fehl, daher erreicht deinen ersten Offizier nichts Neues. Sie läuft von selbst wieder, sobald eine Suche gelingt.`;
       case "es":
@@ -6800,6 +7337,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${since} から新しいイベントの確認がすべて失敗しているため、一等航海士には何も届いていません。確認が成功すると自動的に再開します。`;
       case "ko":
         return `${since}부터 새 이벤트 확인이 모두 실패해 일등항해사에게 새로운 내용이 전달되지 않습니다. 확인이 성공하면 자동으로 다시 실행됩니다.`;
+      case "pl":
+        return `Od ${since} nie udało się żadne sprawdzenie nowych zdarzeń, więc nic nowego nie dociera do twojego pierwszego oficera. Automatyzacja ruszy sama, gdy tylko sprawdzenie się powiedzie.`;
       case "pt-BR":
         return `Toda verificação de novos eventos falha desde ${since}, então nada novo chega ao seu imediato. Ela volta a funcionar sozinha assim que uma verificação der certo.`;
       case "ru":
@@ -6822,6 +7361,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `أحدث رد: ${reason}`;
+      case "cs":
+        return `Poslední odpověď: ${reason}`;
       case "de":
         return `Die neueste Antwort: ${reason}`;
       case "es":
@@ -6832,6 +7373,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `最新の応答: ${reason}`;
       case "ko":
         return `최근 응답: ${reason}`;
+      case "pl":
+        return `Najnowsza odpowiedź: ${reason}`;
       case "pt-BR":
         return `A resposta mais recente: ${reason}`;
       case "ru":
@@ -6854,6 +7397,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تُخطّي ${count}`;
+      case "cs":
+        return `přeskočeno: ${count}`;
       case "de":
         return `${count} übersprungen`;
       case "es":
@@ -6864,6 +7409,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${count}件スキップ`;
       case "ko":
         return `${count}개 건너뜀`;
+      case "pl":
+        return `pominięto: ${count}`;
       case "pt-BR":
         return `${count} ignorados`;
       case "ru":
@@ -6900,6 +7447,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} حدث، ${date2}`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} událost, ${date2}`;
+          case "few":
+            return `${count} události, ${date2}`;
+          case "many":
+            return `${count} události, ${date2}`;
+          default:
+            return `${count} událostí, ${date2}`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -6934,6 +7492,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `이벤트 ${count}개, ${date2}`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} zdarzenie, ${date2}`;
+          case "few":
+            return `${count} zdarzenia, ${date2}`;
+          case "many":
+            return `${count} zdarzeń, ${date2}`;
+          default:
+            return `${count} zdarzenia, ${date2}`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -6996,6 +7565,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `متخطّى`;
+      case "cs":
+        return `Přeskočeno`;
       case "de":
         return `Übersprungen`;
       case "es":
@@ -7006,6 +7577,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `スキップ`;
       case "ko":
         return `건너뜀`;
+      case "pl":
+        return `Pominięto`;
       case "pt-BR":
         return `Ignorado`;
       case "ru":
@@ -7027,6 +7600,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم تُرسل إلى نائب القبطان: قرأ نموذج القرارات هذه الأحداث على أنها بوضوح لا تحقق شرط «فقط إذا» في هذه الأتمتة.`;
+      case "cs":
+        return `Neodesláno vašemu prvnímu důstojníkovi: model pro rozhodování vyhodnotil, že tyto události zjevně nesplňují podmínku „Jen pokud“ této automatizace.`;
       case "de":
         return `Nicht an deinen ersten Offizier gesendet: Das Entscheidungsmodell hat diese Ereignisse als eindeutig nicht passend zur Nur-wenn-Bedingung dieser Automatisierung gelesen.`;
       case "es":
@@ -7037,6 +7612,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士には送っていません。判断モデルが、これらのイベントはこの自動化の条件に明らかに当てはまらないと判断しました。`;
       case "ko":
         return `일등항해사에게 보내지 않았어요. 결정 모델이 이 이벤트들은 이 자동화의 조건에 분명히 맞지 않는다고 판단했어요.`;
+      case "pl":
+        return `Nie wysłano do twojego pierwszego oficera: model decyzji uznał, że te zdarzenia wyraźnie nie spełniają warunku „Tylko jeśli” tej automatyzacji.`;
       case "pt-BR":
         return `Não enviado ao seu imediato: o modelo de decisão leu estes eventos como claramente fora da condição Somente se desta automação.`;
       case "ru":
@@ -7054,10 +7631,117 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Not sent to your first mate: the decision model read these events as plainly not meeting this automation's Only if condition.`;
   }
+  function automationStateCompleted() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تمت`;
+      case "cs":
+        return `Hotovo`;
+      case "de":
+        return `Fertig`;
+      case "es":
+        return `Hecha`;
+      case "fr":
+        return `Terminée`;
+      case "ja":
+        return `完了`;
+      case "ko":
+        return `완료`;
+      case "pl":
+        return `Zakończona`;
+      case "pt-BR":
+        return `Concluída`;
+      case "ru":
+        return `Готово`;
+      case "vi":
+        return `Xong`;
+      case "zh-Hans":
+        return `已完成`;
+      case "zh-Hant":
+        return `已完成`;
+      case "en-XA":
+        return `[Ðöñé ~~]`;
+      case "ar-XB":
+        return `‮Done‬`;
+    }
+    return `Done`;
+  }
+  function automationStateDraft() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مسودة`;
+      case "cs":
+        return `Koncept`;
+      case "de":
+        return `Entwurf`;
+      case "es":
+        return `Borrador`;
+      case "fr":
+        return `Brouillon`;
+      case "ja":
+        return `下書き`;
+      case "ko":
+        return `초안`;
+      case "pl":
+        return `Wersja robocza`;
+      case "pt-BR":
+        return `Rascunho`;
+      case "ru":
+        return `Черновик`;
+      case "vi":
+        return `Bản nháp`;
+      case "zh-Hans":
+        return `草稿`;
+      case "zh-Hant":
+        return `草稿`;
+      case "en-XA":
+        return `[Ðŕáƒţ ~~]`;
+      case "ar-XB":
+        return `‮Draft‬`;
+    }
+    return `Draft`;
+  }
+  function automationStateEnabled() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قيد التشغيل`;
+      case "cs":
+        return `Běží`;
+      case "de":
+        return `Läuft`;
+      case "es":
+        return `En ejecución`;
+      case "fr":
+        return `Active`;
+      case "ja":
+        return `実行中`;
+      case "ko":
+        return `실행 중`;
+      case "pl":
+        return `Działa`;
+      case "pt-BR":
+        return `Em execução`;
+      case "ru":
+        return `Работает`;
+      case "vi":
+        return `Đang chạy`;
+      case "zh-Hans":
+        return `运行中`;
+      case "zh-Hant":
+        return `執行中`;
+      case "en-XA":
+        return `[Ŕûññîñĝ ~~~]`;
+      case "ar-XB":
+        return `‮Running‬`;
+    }
+    return `Running`;
+  }
   function automationStateFailing() {
     switch (currentLanguage()) {
       case "ar":
         return `تفشل`;
+      case "cs":
+        return `Selhává`;
       case "de":
         return `Schlägt fehl`;
       case "es":
@@ -7068,6 +7752,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `失敗中`;
       case "ko":
         return `실패 중`;
+      case "pl":
+        return `Nie działa`;
       case "pt-BR":
         return `Com falha`;
       case "ru":
@@ -7085,10 +7771,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Failing`;
   }
+  function automationStatePaused() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `متوقفة مؤقتًا`;
+      case "cs":
+        return `Pozastaveno`;
+      case "de":
+        return `Pausiert`;
+      case "es":
+        return `En pausa`;
+      case "fr":
+        return `En pause`;
+      case "ja":
+        return `一時停止中`;
+      case "ko":
+        return `일시 정지됨`;
+      case "pl":
+        return `Na pauzie`;
+      case "pt-BR":
+        return `Pausada`;
+      case "ru":
+        return `На паузе`;
+      case "vi":
+        return `Đang tạm dừng`;
+      case "zh-Hans":
+        return `已暂停`;
+      case "zh-Hant":
+        return `已暫停`;
+      case "en-XA":
+        return `[Þáûšéð ~~]`;
+      case "ar-XB":
+        return `‮Paused‬`;
+    }
+    return `Paused`;
+  }
   function automationWaitsFor() {
     switch (currentLanguage()) {
       case "ar":
         return `فقط إذا`;
+      case "cs":
+        return `Jen pokud`;
       case "de":
         return `Nur wenn`;
       case "es":
@@ -7099,6 +7822,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `条件`;
       case "ko":
         return `조건`;
+      case "pl":
+        return `Tylko jeśli`;
       case "pt-BR":
         return `Somente se`;
       case "ru":
@@ -7120,6 +7845,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا يتصرف نائب القبطان إلا في الأحداث التي تحقق هذا الشرط. ما دام فرز الأحداث مفعّلًا في الإعدادات، فإن الحدث الذي لا يحقق هذا الشرط بوضوح لا يصل إلى نائب القبطان ويبقى مدرجًا في سجل هذه الأتمتة.`;
+      case "cs":
+        return `Váš první důstojník reaguje jen na události, které tuto podmínku splňují. Dokud je v Nastavení zapnutý filtr událostí, událost, která ji zjevně nesplňuje, se k prvnímu důstojníkovi nedostane, ale v historii této automatizace zůstane uvedená.`;
       case "de":
         return `Dein erster Offizier handelt nur bei Ereignissen, die dies erfüllen. Solange die Ereignisprüfung in den Einstellungen an ist, überspringt ein Ereignis, das dies eindeutig nicht erfüllt, deinen ersten Offizier und steht weiter im Verlauf dieser Automatisierung.`;
       case "es":
@@ -7130,6 +7857,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士はこの条件に当てはまるイベントにだけ対応します。設定でイベントの選別がオンのあいだ、この条件に明らかに当てはまらないイベントは一等航海士に届かず、この自動化の履歴には残ります。`;
       case "ko":
         return `일등항해사는 이 조건에 맞는 이벤트에만 대응해요. 설정에서 이벤트 선별이 켜져 있는 동안, 이 조건에 분명히 맞지 않는 이벤트는 일등항해사에게 가지 않고 이 자동화의 기록에는 남아요.`;
+      case "pl":
+        return `Twój pierwszy oficer reaguje tylko na zdarzenia, które spełniają ten warunek. Gdy w Ustawieniach włączony jest filtr zdarzeń, zdarzenie, które wyraźnie go nie spełnia, omija twojego pierwszego oficera, ale nadal trafia do historii tej automatyzacji.`;
       case "pt-BR":
         return `Seu imediato só age nos eventos que atendem a isto. Enquanto o filtro de eventos estiver ativado nos Ajustes, um evento que claramente não atende a isto não chega ao seu imediato e continua no histórico desta automação.`;
       case "ru":
@@ -7147,10 +7876,455 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Your first mate acts only on events that meet this. While the event screen is on in Settings, an event that plainly does not meet this skips your first mate and is still listed in this automation's history.`;
   }
+  function automationWhenDaily(input) {
+    const times = input.times;
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل يوم الساعة ${times}`;
+      case "cs":
+        return `Každý den v ${times}`;
+      case "de":
+        return `Jeden Tag um ${times}`;
+      case "es":
+        return `Todos los días a las ${times}`;
+      case "fr":
+        return `Tous les jours à ${times}`;
+      case "ja":
+        return `毎日 ${times}`;
+      case "ko":
+        return `매일 ${times}`;
+      case "pl":
+        return `Codziennie o ${times}`;
+      case "pt-BR":
+        return `Todo dia às ${times}`;
+      case "ru":
+        return `Каждый день в ${times}`;
+      case "vi":
+        return `Hằng ngày lúc ${times}`;
+      case "zh-Hans":
+        return `每天 ${times}`;
+      case "zh-Hant":
+        return `每天 ${times}`;
+      case "en-XA":
+        return `[Éṽéŕý ðáý áţ ${times} ~~~~~]`;
+      case "ar-XB":
+        return `‮Every day at ‬${times}`;
+    }
+    return `Every day at ${times}`;
+  }
+  function automationWhenEventUnknown() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عند حدوث شيء في تكامل غير متصل الآن`;
+      case "cs":
+        return `Když se něco stane v integraci, která teď není připojená`;
+      case "de":
+        return `Wenn etwas in einer gerade nicht verbundenen Integration passiert`;
+      case "es":
+        return `Cuando pasa algo en una integración que ahora no está conectada`;
+      case "fr":
+        return `Quand quelque chose se produit dans une intégration non connectée pour l’instant`;
+      case "ja":
+        return `現在接続されていない連携で何かが起きたとき`;
+      case "ko":
+        return `지금 연결되지 않은 연동에서 어떤 일이 일어날 때`;
+      case "pl":
+        return `Gdy coś się wydarzy w integracji, która nie jest teraz połączona`;
+      case "pt-BR":
+        return `Quando algo acontece em uma integração não conectada agora`;
+      case "ru":
+        return `Когда что-то происходит в интеграции, которая сейчас не подключена`;
+      case "vi":
+        return `Khi có sự kiện xảy ra trong một tích hợp hiện chưa kết nối`;
+      case "zh-Hans":
+        return `当前未连接的集成中发生某事时`;
+      case "zh-Hant":
+        return `目前未連結的整合中發生某件事時`;
+      case "en-XA":
+        return `[Ŵĥéñ šöɱéţĥîñĝ ĥáþþéñš îñ áñ îñţéĝŕáţîöñ ñöţ çöññéçţéð ñöŵ ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮When something happens in an integration not connected now‬`;
+    }
+    return `When something happens in an integration not connected now`;
+  }
+  function automationWhenEveryHour() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كل ساعة`;
+      case "cs":
+        return `Každou hodinu`;
+      case "de":
+        return `Jede Stunde`;
+      case "es":
+        return `Cada hora`;
+      case "fr":
+        return `Toutes les heures`;
+      case "ja":
+        return `1時間ごと`;
+      case "ko":
+        return `1시간마다`;
+      case "pl":
+        return `Co godzinę`;
+      case "pt-BR":
+        return `A cada hora`;
+      case "ru":
+        return `Каждый час`;
+      case "vi":
+        return `Mỗi giờ`;
+      case "zh-Hans":
+        return `每小时`;
+      case "zh-Hant":
+        return `每小時`;
+      case "en-XA":
+        return `[Éṽéŕý ĥöûŕ ~~~~]`;
+      case "ar-XB":
+        return `‮Every hour‬`;
+    }
+    return `Every hour`;
+  }
+  function automationWhenEveryHours(input) {
+    const count = formatNumber(input.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return `كل ${count} ساعة`;
+          case "one":
+            return `كل ${count} ساعة`;
+          case "two":
+            return `كل ساعتين`;
+          case "few":
+            return `كل ${count} ساعات`;
+          case "many":
+            return `كل ${count} ساعة`;
+          default:
+            return `كل ${count} ساعة`;
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Každou ${count} hodinu`;
+          case "few":
+            return `Každé ${count} hodiny`;
+          case "many":
+            return `Každých ${count} hodiny`;
+          default:
+            return `Každých ${count} hodin`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Alle ${count} Stunde`;
+          default:
+            return `Alle ${count} Stunden`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Cada ${count} hora`;
+          case "many":
+            return `Cada ${count} de horas`;
+          default:
+            return `Cada ${count} horas`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Toutes les ${count} heures`;
+          case "many":
+            return `Toutes les ${count} heures`;
+          default:
+            return `Toutes les ${count} heures`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}時間ごと`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}시간마다`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Co ${count} godzinę`;
+          case "few":
+            return `Co ${count} godziny`;
+          case "many":
+            return `Co ${count} godzin`;
+          default:
+            return `Co ${count} godziny`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `A cada ${count} hora`;
+          case "many":
+            return `A cada ${count} horas`;
+          default:
+            return `A cada ${count} horas`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Каждый ${count} час`;
+          case "few":
+            return `Каждые ${count} часа`;
+          case "many":
+            return `Каждые ${count} часов`;
+          default:
+            return `Каждые ${count} часа`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `Mỗi ${count} giờ`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每 ${count} 小时`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每 ${count} 小時`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[Éṽéŕý ${count} ĥöûŕ ~~~~]`;
+          default:
+            return `[Éṽéŕý ${count} ĥöûŕš ~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `‮Every ‬${count}‮ hour‬`;
+          default:
+            return `‮Every ‬${count}‮ hours‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `Every ${count} hour`;
+      default:
+        return `Every ${count} hours`;
+    }
+  }
+  function automationWhenEveryMinutes(input) {
+    const count = formatNumber(input.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return `كل ${count} دقيقة`;
+          case "one":
+            return `كل دقيقة`;
+          case "two":
+            return `كل دقيقتين`;
+          case "few":
+            return `كل ${count} دقائق`;
+          case "many":
+            return `كل ${count} دقيقة`;
+          default:
+            return `كل ${count} دقيقة`;
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Každou minutu`;
+          case "few":
+            return `Každé ${count} minuty`;
+          case "many":
+            return `Každých ${count} minuty`;
+          default:
+            return `Každých ${count} minut`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Jede Minute`;
+          default:
+            return `Alle ${count} Minuten`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Cada minuto`;
+          case "many":
+            return `Cada ${count} de minutos`;
+          default:
+            return `Cada ${count} minutos`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Toutes les minutes`;
+          case "many":
+            return `Toutes les ${count} minutes`;
+          default:
+            return `Toutes les ${count} minutes`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}分ごと`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}분마다`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Co minutę`;
+          case "few":
+            return `Co ${count} minuty`;
+          case "many":
+            return `Co ${count} minut`;
+          default:
+            return `Co ${count} minuty`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `A cada minuto`;
+          case "many":
+            return `A cada ${count} minutos`;
+          default:
+            return `A cada ${count} minutos`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Каждую ${count} минуту`;
+          case "few":
+            return `Каждые ${count} минуты`;
+          case "many":
+            return `Каждые ${count} минут`;
+          default:
+            return `Каждые ${count} минуты`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `Mỗi ${count} phút`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每 ${count} 分钟`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每 ${count} 分鐘`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[Éṽéŕý ɱîñûţé ~~~~]`;
+          default:
+            return `[Éṽéŕý ${count} ɱîñûţéš ~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `‮Every minute‬`;
+          default:
+            return `‮Every ‬${count}‮ minutes‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `Every minute`;
+      default:
+        return `Every ${count} minutes`;
+    }
+  }
+  function automationWhenOnce(input) {
+    const date2 = input.date;
+    switch (currentLanguage()) {
+      case "ar":
+        return `مرة واحدة، ${date2}`;
+      case "cs":
+        return `Jednou, ${date2}`;
+      case "de":
+        return `Einmal, ${date2}`;
+      case "es":
+        return `Una vez, ${date2}`;
+      case "fr":
+        return `Une fois, ${date2}`;
+      case "ja":
+        return `1回、${date2}`;
+      case "ko":
+        return `한 번, ${date2}`;
+      case "pl":
+        return `Jednorazowo, ${date2}`;
+      case "pt-BR":
+        return `Uma vez, ${date2}`;
+      case "ru":
+        return `Один раз, ${date2}`;
+      case "vi":
+        return `Một lần, ${date2}`;
+      case "zh-Hans":
+        return `一次，${date2}`;
+      case "zh-Hant":
+        return `一次，${date2}`;
+      case "en-XA":
+        return `[Öñçé, ${date2} ~~]`;
+      case "ar-XB":
+        return `‮Once, ‬${date2}`;
+    }
+    return `Once, ${date2}`;
+  }
+  function automationWhenWeekly(input) {
+    const days = input.days;
+    const times = input.times;
+    switch (currentLanguage()) {
+      case "ar":
+        return ledRightToLeft(`${days} الساعة ${times}`);
+      case "cs":
+        return `${days} v ${times}`;
+      case "de":
+        return `${days} um ${times}`;
+      case "es":
+        return `${days} a las ${times}`;
+      case "fr":
+        return `${days} à ${times}`;
+      case "ja":
+        return `${days} ${times}`;
+      case "ko":
+        return `${days} ${times}`;
+      case "pl":
+        return `${days} o ${times}`;
+      case "pt-BR":
+        return `${days} às ${times}`;
+      case "ru":
+        return `${days} в ${times}`;
+      case "vi":
+        return `${days} lúc ${times}`;
+      case "zh-Hans":
+        return `${days} ${times}`;
+      case "zh-Hant":
+        return `${days} ${times}`;
+      case "en-XA":
+        return `[${days} áţ ${times} ~~]`;
+      case "ar-XB":
+        return `${days}‮ at ‬${times}`;
+    }
+    return `${days} at ${times}`;
+  }
   function devicesAwayRestarting() {
     switch (currentLanguage()) {
       case "ar":
         return `قيد إعادة التشغيل`;
+      case "cs":
+        return `restartuje se`;
       case "de":
         return `wird neu gestartet`;
       case "es":
@@ -7161,6 +8335,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `再起動中`;
       case "ko":
         return `다시 시작하는 중`;
+      case "pl":
+        return `uruchamia się ponownie`;
       case "pt-BR":
         return `reiniciando`;
       case "ru":
@@ -7182,6 +8358,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `قيد التحديث`;
+      case "cs":
+        return `aktualizuje se`;
       case "de":
         return `in Aktualisierung`;
       case "es":
@@ -7192,6 +8370,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `更新中`;
       case "ko":
         return `업데이트 중`;
+      case "pl":
+        return `aktualizuje się`;
       case "pt-BR":
         return `atualizando`;
       case "ru":
@@ -7213,6 +8393,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سريع`;
+      case "cs":
+        return `Rychlá`;
       case "de":
         return `Schnell`;
       case "es":
@@ -7223,6 +8405,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `クイック`;
       case "ko":
         return `빠르게`;
+      case "pl":
+        return `Szybko`;
       case "pt-BR":
         return `Rápido`;
       case "ru":
@@ -7244,6 +8428,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `متأنٍّ`;
+      case "cs":
+        return `Pečlivá`;
       case "de":
         return `Sorgfältig`;
       case "es":
@@ -7254,6 +8440,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `慎重`;
       case "ko":
         return `신중하게`;
+      case "pl":
+        return `Starannie`;
       case "pt-BR":
         return `Cuidadoso`;
       case "ru":
@@ -7275,6 +8463,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `افتراضي`;
+      case "cs":
+        return `Výchozí`;
       case "de":
         return `Standard`;
       case "es":
@@ -7285,6 +8475,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `標準`;
       case "ko":
         return `기본`;
+      case "pl":
+        return `Standardowo`;
       case "pt-BR":
         return `Padrão`;
       case "ru":
@@ -7302,11 +8494,48 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Default`;
   }
+  function panelAllow() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `سماح`;
+      case "cs":
+        return `Povolit`;
+      case "de":
+        return `Erlauben`;
+      case "es":
+        return `Permitir`;
+      case "fr":
+        return `Autoriser`;
+      case "ja":
+        return `許可`;
+      case "ko":
+        return `허용`;
+      case "pl":
+        return `Zezwól`;
+      case "pt-BR":
+        return `Permitir`;
+      case "ru":
+        return `Разрешить`;
+      case "vi":
+        return `Cho phép`;
+      case "zh-Hans":
+        return `允许`;
+      case "zh-Hant":
+        return `允許`;
+      case "en-XA":
+        return `[Åļļöŵ ~~]`;
+      case "ar-XB":
+        return `‮Allow‬`;
+    }
+    return `Allow`;
+  }
   function placeAs(input) {
     const user = input.user;
     switch (currentLanguage()) {
       case "ar":
         return `باسم ${user}`;
+      case "cs":
+        return `jako ${user}`;
       case "de":
         return `als ${user}`;
       case "es":
@@ -7317,6 +8546,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return ` ${user} として`;
       case "ko":
         return `${user}(으)로`;
+      case "pl":
+        return `jako ${user}`;
       case "pt-BR":
         return `como ${user}`;
       case "ru":
@@ -7339,6 +8570,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `على ${computer}`;
+      case "cs":
+        return `na počítači ${computer}`;
       case "de":
         return `auf ${computer}`;
       case "es":
@@ -7349,6 +8582,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return ` ${computer} で`;
       case "ko":
         return `${computer}에서`;
+      case "pl":
+        return `na komputerze ${computer}`;
       case "pt-BR":
         return `em ${computer}`;
       case "ru":
@@ -7370,6 +8605,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `على الحاسوب الآخر`;
+      case "cs":
+        return `na druhém počítači`;
       case "de":
         return `auf dem anderen Computer`;
       case "es":
@@ -7380,6 +8617,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `別のコンピューターで`;
       case "ko":
         return `다른 컴퓨터에서`;
+      case "pl":
+        return `na drugim komputerze`;
       case "pt-BR":
         return `no outro computador`;
       case "ru":
@@ -7401,6 +8640,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الحاسوب الآخر`;
+      case "cs":
+        return `Druhý počítač`;
       case "de":
         return `Der andere Computer`;
       case "es":
@@ -7411,6 +8652,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `別のコンピューター`;
       case "ko":
         return `다른 컴퓨터`;
+      case "pl":
+        return `Drugi komputer`;
       case "pt-BR":
         return `O outro computador`;
       case "ru":
@@ -7433,6 +8676,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `التشغيل باسم ${user}`;
+      case "cs":
+        return `Běží jako ${user}`;
       case "de":
         return `Läuft als ${user}`;
       case "es":
@@ -7443,6 +8688,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${user} として実行`;
       case "ko":
         return `${user}(으)로 실행`;
+      case "pl":
+        return `Działa jako ${user}`;
       case "pt-BR":
         return `Rodando como ${user}`;
       case "ru":
@@ -7464,6 +8711,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بعد`;
+      case "cs":
+        return `Po`;
       case "de":
         return `Nachher`;
       case "es":
@@ -7474,6 +8723,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `変更後`;
       case "ko":
         return `변경 후`;
+      case "pl":
+        return `Po`;
       case "pt-BR":
         return `Depois`;
       case "ru":
@@ -7495,6 +8746,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تطبيق`;
+      case "cs":
+        return `Použít`;
       case "de":
         return `Übernehmen`;
       case "es":
@@ -7505,6 +8758,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `適用`;
       case "ko":
         return `적용`;
+      case "pl":
+        return `Zastosuj`;
       case "pt-BR":
         return `Aplicar`;
       case "ru":
@@ -7522,11 +8777,48 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Apply`;
   }
+  function projectFilesBefore() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قبل`;
+      case "cs":
+        return `Před`;
+      case "de":
+        return `Vorher`;
+      case "es":
+        return `Antes`;
+      case "fr":
+        return `Avant`;
+      case "ja":
+        return `変更前`;
+      case "ko":
+        return `변경 전`;
+      case "pl":
+        return `Przed`;
+      case "pt-BR":
+        return `Antes`;
+      case "ru":
+        return `До`;
+      case "vi":
+        return `Trước`;
+      case "zh-Hans":
+        return `之前`;
+      case "zh-Hant":
+        return `之前`;
+      case "en-XA":
+        return `[Ɓéƒöŕé ~~]`;
+      case "ar-XB":
+        return `‮Before‬`;
+    }
+    return `Before`;
+  }
   function projectFilesPending(input) {
     const commit = input.commit;
     switch (currentLanguage()) {
       case "ar":
         return `تغيّر الملف عند الإيداع ${commit} في تغيير لم تدمجه أنت. تعمل الأتمتة بالنص الذي وافقت عليه حتى تطبّق هذا التغيير.`;
+      case "cs":
+        return `Soubor se změnil ve verzi ${commit}, a to ve změně, která nebyla sloučena. Automatizace pracuje s vámi schváleným textem, dokud tuto změnu nepoužijete.`;
       case "de":
         return `Die Datei hat sich bei ${commit} durch eine Änderung geändert, die du nicht zusammengeführt hast. Die Automatisierung läuft mit dem Text, den du freigegeben hast, bis du diese Änderung übernimmst.`;
       case "es":
@@ -7537,6 +8829,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `あなたがマージしていない変更で、コミット ${commit} でファイルが変わりました。この変更を適用するまで、自動化はあなたが承認したテキストで実行されます。`;
       case "ko":
         return `직접 병합하지 않은 변경으로 커밋 ${commit}에서 파일이 바뀌었어요. 이 변경을 적용할 때까지 자동화는 승인한 텍스트로 실행돼요.`;
+      case "pl":
+        return `Plik zmienił się w wersji ${commit}, w zmianie scalonej bez twojego udziału. Automatyzacja używa zatwierdzonego przez ciebie tekstu, dopóki nie zastosujesz tej zmiany.`;
       case "pt-BR":
         return `O arquivo mudou no commit ${commit}, em uma alteração que você não mesclou. A automação usa o texto que você aprovou até você aplicar esta alteração.`;
       case "ru":
@@ -7559,6 +8853,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `أُزيلت الملفات عند الإيداع ${commit} في تغيير لم تدمجه أنت. التطبيق يحذف الأتمتة.`;
+      case "cs":
+        return `Soubory byly odstraněny ve verzi ${commit}, a to ve změně, která nebyla sloučena. „Použít“ automatizaci smaže.`;
       case "de":
         return `Die Dateien wurden bei ${commit} durch eine Änderung entfernt, die du nicht zusammengeführt hast. Übernehmen löscht die Automatisierung.`;
       case "es":
@@ -7569,6 +8865,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `あなたがマージしていない変更で、コミット ${commit} でファイルが削除されました。適用すると自動化が削除されます。`;
       case "ko":
         return `직접 병합하지 않은 변경으로 커밋 ${commit}에서 파일이 제거됐어요. 적용하면 자동화가 삭제돼요.`;
+      case "pl":
+        return `Pliki usunięto w wersji ${commit}, w zmianie scalonej bez twojego udziału. „Zastosuj” usuwa automatyzację.`;
       case "pt-BR":
         return `Os arquivos foram removidos no commit ${commit}, em uma alteração que você não mesclou. Aplicar exclui a automação.`;
       case "ru":
@@ -7592,6 +8890,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `من ${path} عند ${commit}. لتغيير هذا، غيّر ذلك الملف على الفرع الافتراضي.`;
+      case "cs":
+        return `Ze souboru ${path} ve verzi ${commit}. Pokud to chcete změnit, upravte ten soubor ve výchozí větvi.`;
       case "de":
         return `Aus ${path} bei ${commit}. Ändere diese Datei im Standard-Branch, um das zu ändern.`;
       case "es":
@@ -7602,6 +8902,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${commit} 時点の ${path} から。変更するには、デフォルトブランチのそのファイルを変更してください。`;
       case "ko":
         return `${commit} 시점의 ${path}에서 가져옴. 바꾸려면 기본 브랜치에서 그 파일을 바꾸세요.`;
+      case "pl":
+        return `Z pliku ${path} w wersji ${commit}. Aby to zmienić, zmień ten plik na gałęzi domyślnej.`;
       case "pt-BR":
         return `De ${path} em ${commit}. Para mudar isto, mude esse arquivo no branch padrão.`;
       case "ru":
@@ -7620,37 +8922,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return `From ${path} at ${commit}. Change that file on the default branch to change this.`;
   }
   function projectFilesSetup(input) {
-    const json = input.json;
+    const json2 = input.json;
     const md = input.md;
     switch (currentLanguage()) {
       case "ar":
-        return `تأتي هذه الأتمتة من ملفات المستودع. لتغيير اسمها أو أوقاتها أو موجّهها، غيّر ${json} و${md} في الفرع الافتراضي.`;
+        return `تأتي هذه الأتمتة من ملفات المستودع. لتغيير اسمها أو أوقاتها أو موجّهها، غيّر ${json2} و${md} في الفرع الافتراضي.`;
+      case "cs":
+        return `Tato automatizace pochází ze souborů repozitáře. Pokud chcete změnit její název, časy nebo zprávu, upravte soubory ${json2} a ${md} ve výchozí větvi.`;
       case "de":
-        return `Diese Automatisierung stammt aus den Dateien des Repositorys. Um Namen, Zeiten oder Prompt zu ändern, ändere ${json} und ${md} auf dem Standardbranch.`;
+        return `Diese Automatisierung stammt aus den Dateien des Repositorys. Um Namen, Zeiten oder Prompt zu ändern, ändere ${json2} und ${md} auf dem Standardbranch.`;
       case "es":
-        return `Esta automatización viene de los archivos del repositorio. Para cambiar su nombre, horarios o instrucción, cambia ${json} y ${md} en la rama predeterminada.`;
+        return `Esta automatización viene de los archivos del repositorio. Para cambiar su nombre, horarios o instrucción, cambia ${json2} y ${md} en la rama predeterminada.`;
       case "fr":
-        return `Cette automatisation vient des fichiers du dépôt. Pour modifier son nom, ses horaires ou sa consigne, modifiez ${json} et ${md} sur la branche par défaut.`;
+        return `Cette automatisation vient des fichiers du dépôt. Pour modifier son nom, ses horaires ou sa consigne, modifiez ${json2} et ${md} sur la branche par défaut.`;
       case "ja":
-        return `この自動化はリポジトリのファイルから来ています。名前、時刻、プロンプトを変更するには、デフォルトブランチの ${json} と ${md} を変更してください。`;
+        return `この自動化はリポジトリのファイルから来ています。名前、時刻、プロンプトを変更するには、デフォルトブランチの ${json2} と ${md} を変更してください。`;
       case "ko":
-        return `이 자동화는 저장소의 파일에서 와요. 이름, 시간, 프롬프트를 바꾸려면 기본 브랜치에서 ${json} 및 ${md}을(를) 바꾸세요.`;
+        return `이 자동화는 저장소의 파일에서 와요. 이름, 시간, 프롬프트를 바꾸려면 기본 브랜치에서 ${json2} 및 ${md}을(를) 바꾸세요.`;
+      case "pl":
+        return `Ta automatyzacja pochodzi z plików repozytorium. Aby zmienić jej nazwę, godziny lub wiadomość, zmień pliki ${json2} i ${md} na gałęzi domyślnej.`;
       case "pt-BR":
-        return `Esta automação vem dos arquivos do repositório. Para alterar o nome, os horários ou o prompt, altere ${json} e ${md} no branch padrão.`;
+        return `Esta automação vem dos arquivos do repositório. Para alterar o nome, os horários ou o prompt, altere ${json2} e ${md} no branch padrão.`;
       case "ru":
-        return `Эта автоматизация взята из файлов репозитория. Чтобы изменить её название, время запуска или сообщение, измените ${json} и ${md} в основной ветке.`;
+        return `Эта автоматизация взята из файлов репозитория. Чтобы изменить её название, время запуска или сообщение, измените ${json2} и ${md} в основной ветке.`;
       case "vi":
-        return `Tự động hóa này đến từ các tệp của kho lưu trữ. Để đổi tên, thời gian hoặc yêu cầu, hãy sửa ${json} và ${md} trên nhánh mặc định.`;
+        return `Tự động hóa này đến từ các tệp của kho lưu trữ. Để đổi tên, thời gian hoặc yêu cầu, hãy sửa ${json2} và ${md} trên nhánh mặc định.`;
       case "zh-Hans":
-        return `此自动化来自仓库的文件。要更改其名称、时间或提示词，请在默认分支上修改 ${json} 和 ${md}。`;
+        return `此自动化来自仓库的文件。要更改其名称、时间或提示词，请在默认分支上修改 ${json2} 和 ${md}。`;
       case "zh-Hant":
-        return `此自動化來自儲存庫的檔案。若要變更它的名稱、時間或提示詞，請在預設分支上修改 ${json} 和 ${md}。`;
+        return `此自動化來自儲存庫的檔案。若要變更它的名稱、時間或提示詞，請在預設分支上修改 ${json2} 和 ${md}。`;
       case "en-XA":
-        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ ţĥé ŕéþöšîţöŕý'š ƒîļéš. Ţö çĥáñĝé îţš ñáɱé, ţîɱéš öŕ þŕöɱþţ, çĥáñĝé ${json} áñð ${md} öñ ţĥé ðéƒáûļţ ƀŕáñçĥ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ ţĥé ŕéþöšîţöŕý'š ƒîļéš. Ţö çĥáñĝé îţš ñáɱé, ţîɱéš öŕ þŕöɱþţ, çĥáñĝé ${json2} áñð ${md} öñ ţĥé ðéƒáûļţ ƀŕáñçĥ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮This automation comes from the repository's files. To change its name, times or prompt, change ‬${json}‮ and ‬${md}‮ on the default branch.‬`;
+        return `‮This automation comes from the repository's files. To change its name, times or prompt, change ‬${json2}‮ and ‬${md}‮ on the default branch.‬`;
     }
-    return `This automation comes from the repository's files. To change its name, times or prompt, change ${json} and ${md} on the default branch.`;
+    return `This automation comes from the repository's files. To change its name, times or prompt, change ${json2} and ${md} on the default branch.`;
   }
   function projectFilesSource(input) {
     const commit = input.commit;
@@ -7658,6 +8964,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `من ${file} عند الإيداع ${commit}`;
+      case "cs":
+        return `Ze souboru ${file} ve verzi ${commit}`;
       case "de":
         return `Aus ${file} bei ${commit}`;
       case "es":
@@ -7668,6 +8976,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${file}（コミット ${commit}）から`;
       case "ko":
         return `${file}, 커밋 ${commit}에서`;
+      case "pl":
+        return `Z pliku ${file} w wersji ${commit}`;
       case "pt-BR":
         return `De ${file} no commit ${commit}`;
       case "ru":
@@ -7703,6 +9013,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} حساب`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} účet`;
+          case "few":
+            return `${count} účty`;
+          case "many":
+            return `${count} účtu`;
+          default:
+            return `${count} účtů`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -7737,6 +9058,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `계정 ${count}개`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} konto`;
+          case "few":
+            return `${count} konta`;
+          case "many":
+            return `${count} kont`;
+          default:
+            return `${count} konta`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -7802,17 +9134,28 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ar":
         switch (pluralCategory(input.count)) {
           case "zero":
-            return `${accounts} · ${count} تحتاج إلى تسجيل الدخول`;
+            return ledRightToLeft(`${accounts} · ${count} تحتاج إلى تسجيل الدخول`);
           case "one":
-            return `${accounts} · ${count} يحتاج إلى تسجيل الدخول`;
+            return ledRightToLeft(`${accounts} · ${count} يحتاج إلى تسجيل الدخول`);
           case "two":
-            return `${accounts} · ${count} يحتاجان إلى تسجيل الدخول`;
+            return ledRightToLeft(`${accounts} · ${count} يحتاجان إلى تسجيل الدخول`);
           case "few":
-            return `${accounts} · ${count} تحتاج إلى تسجيل الدخول`;
+            return ledRightToLeft(`${accounts} · ${count} تحتاج إلى تسجيل الدخول`);
           case "many":
-            return `${accounts} · ${count} تحتاج إلى تسجيل الدخول`;
+            return ledRightToLeft(`${accounts} · ${count} تحتاج إلى تسجيل الدخول`);
           default:
-            return `${accounts} · ${count} تحتاج إلى تسجيل الدخول`;
+            return ledRightToLeft(`${accounts} · ${count} تحتاج إلى تسجيل الدخول`);
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${accounts} · ${count} potřebuje přihlášení`;
+          case "few":
+            return `${accounts} · ${count} potřebují přihlášení`;
+          case "many":
+            return `${accounts} · ${count} potřebuje přihlášení`;
+          default:
+            return `${accounts} · ${count} potřebuje přihlášení`;
         }
       case "de":
         switch (pluralCategory(input.count)) {
@@ -7848,6 +9191,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `${accounts} · ${count}개 로그인 필요`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${accounts} · ${count} wymaga logowania`;
+          case "few":
+            return `${accounts} · ${count} wymagają logowania`;
+          case "many":
+            return `${accounts} · ${count} wymaga logowania`;
+          default:
+            return `${accounts} · ${count} wymaga logowania`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -7910,6 +9264,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `رجوع`;
+      case "cs":
+        return `Zpět`;
       case "de":
         return `Zurück`;
       case "es":
@@ -7920,6 +9276,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `戻る`;
       case "ko":
         return `뒤로`;
+      case "pl":
+        return `Wstecz`;
       case "pt-BR":
         return `Voltar`;
       case "ru":
@@ -7937,10 +9295,48 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Back`;
   }
+  function settingsAutomationBroughtNote(input) {
+    const runbook = input.runbook;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يأتي مع دليل التشغيل ${runbook}. لتغييره أو إزالته، أوقف دليل التشغيل من الإعدادات، أدلة التشغيل.`;
+      case "cs":
+        return `Dodává ji postup ${runbook}. Chcete-li ji změnit nebo odebrat, vypněte tento postup v Nastavení, Postupy.`;
+      case "de":
+        return `Gehört zum Leitfaden ${runbook}. Um sie zu ändern oder zu entfernen, schalte den Leitfaden unter Einstellungen, Leitfäden aus.`;
+      case "es":
+        return `Viene con el manual ${runbook}. Para cambiarla o quitarla, desactiva el manual en Configuración, Manuales.`;
+      case "fr":
+        return `Fournie par la procédure ${runbook}. Pour la modifier ou la retirer, désactivez la procédure dans Réglages, Procédures.`;
+      case "ja":
+        return `ランブック「${runbook}」に付属しています。変更や削除をするには、設定のランブックでこのランブックをオフにしてください。`;
+      case "ko":
+        return `${runbook} 런북과 함께 제공됩니다. 바꾸거나 없애려면 설정의 런북에서 이 런북을 끄세요.`;
+      case "pl":
+        return `Jest częścią procedury ${runbook}. Aby ją zmienić lub usunąć, wyłącz tę procedurę w sekcji Ustawienia → Procedury.`;
+      case "pt-BR":
+        return `Vem com o manual ${runbook}. Para alterá-la ou removê-la, desative o manual em Ajustes, Manuais.`;
+      case "ru":
+        return `Появилась вместе с руководством ${runbook}. Чтобы изменить или удалить её, выключите это руководство в разделе Настройки → Руководства.`;
+      case "vi":
+        return `Đi kèm với quy trình ${runbook}. Để thay đổi hoặc gỡ bỏ, hãy tắt quy trình này trong Cài đặt, Quy trình.`;
+      case "zh-Hans":
+        return `随 ${runbook} 操作手册提供。要更改或移除它，请在设置的操作手册中关闭该手册。`;
+      case "zh-Hant":
+        return `隨 ${runbook} 作業手冊提供。若要變更或移除，請在設定的作業手冊中關閉該手冊。`;
+      case "en-XA":
+        return `[Çöɱéš ŵîţĥ ţĥé ${runbook} ŕûñƀööķ. Ţö çĥáñĝé öŕ ŕéɱöṽé îţ, ţûŕñ ţĥé ŕûñƀööķ öƒƒ îñ Šéţţîñĝš, Ŕûñƀööķš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Comes with the ‬${runbook}‮ runbook. To change or remove it, turn the runbook off in Settings, Runbooks.‬`;
+    }
+    return `Comes with the ${runbook} runbook. To change or remove it, turn the runbook off in Settings, Runbooks.`;
+  }
   function settingsAutomationCancelCleared() {
     switch (currentLanguage()) {
       case "ar":
         return `مُسحت محادثة نائب القبطان قبل أن يقرأ هذه.`;
+      case "cs":
+        return `Konverzace vašeho prvního důstojníka byla vymazána dřív, než si to přečetl.`;
       case "de":
         return `Die Unterhaltung deines ersten Offiziers wurde geleert, bevor er dies gelesen hat.`;
       case "es":
@@ -7951,6 +9347,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士がこれを読む前に、会話が消去されました。`;
       case "ko":
         return `일등항해사가 이것을 읽기 전에 일등항해사의 대화가 지워졌어요.`;
+      case "pl":
+        return `Rozmowę twojego pierwszego oficera wyczyszczono, zanim to przeczytał.`;
       case "pt-BR":
         return `A conversa do seu imediato foi apagada antes que ele lesse isto.`;
       case "ru":
@@ -7972,6 +9370,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سُحبت قبل أن يقرأها نائب القبطان، لأن الأتمتة تغيّرت.`;
+      case "cs":
+        return `Odvoláno dřív, než si to váš první důstojník přečetl, protože se automatizace změnila.`;
       case "de":
         return `Zurückgenommen, bevor dein erster Offizier es gelesen hat, weil die Automatisierung geändert wurde.`;
       case "es":
@@ -7982,6 +9382,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `自動化が変更されたため、一等航海士が読む前に取り消されました。`;
       case "ko":
         return `자동화가 바뀌어서 일등항해사가 읽기 전에 거둬들였어요.`;
+      case "pl":
+        return `Wycofano, zanim twój pierwszy oficer to przeczytał, ponieważ automatyzację zmieniono.`;
       case "pt-BR":
         return `Retirada antes que seu imediato a lesse, porque a automação foi alterada.`;
       case "ru":
@@ -8003,6 +9405,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سُحبت قبل أن يقرأها نائب القبطان، لأن الأتمتة أُوقفت مؤقتًا.`;
+      case "cs":
+        return `Odvoláno dřív, než si to váš první důstojník přečetl, protože byla automatizace pozastavena.`;
       case "de":
         return `Zurückgenommen, bevor dein erster Offizier es gelesen hat, weil die Automatisierung pausiert wurde.`;
       case "es":
@@ -8013,6 +9417,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `自動化が一時停止されたため、一等航海士が読む前に取り消されました。`;
       case "ko":
         return `자동화가 일시 정지되어서 일등항해사가 읽기 전에 거둬들였어요.`;
+      case "pl":
+        return `Wycofano, zanim twój pierwszy oficer to przeczytał, ponieważ automatyzację zapauzowano.`;
       case "pt-BR":
         return `Retirada antes que seu imediato a lesse, porque a automação foi pausada.`;
       case "ru":
@@ -8035,6 +9441,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بطاقة: ${title}`;
+      case "cs":
+        return `Karta: ${title}`;
       case "de":
         return `Karte: ${title}`;
       case "es":
@@ -8045,6 +9453,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `カード：${title}`;
       case "ko":
         return `카드: ${title}`;
+      case "pl":
+        return `Karta: ${title}`;
       case "pt-BR":
         return `Cartão: ${title}`;
       case "ru":
@@ -8066,6 +9476,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ساعة هذا الحاسوب`;
+      case "cs":
+        return `Hodiny tohoto počítače`;
       case "de":
         return `Die Uhr dieses Computers`;
       case "es":
@@ -8076,6 +9488,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `このコンピューターの時計`;
       case "ko":
         return `이 컴퓨터의 시계`;
+      case "pl":
+        return `Zegar tego komputera`;
       case "pt-BR":
         return `O relógio deste computador`;
       case "ru":
@@ -8098,6 +9512,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ساعة ${where}`;
+      case "cs":
+        return `Hodiny počítače ${where}`;
       case "de":
         return `Die Uhr auf ${where}`;
       case "es":
@@ -8108,6 +9524,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${where} の時計`;
       case "ko":
         return `${where}의 시계`;
+      case "pl":
+        return `Zegar komputera ${where}`;
       case "pt-BR":
         return `O relógio de ${where}`;
       case "ru":
@@ -8125,10 +9543,479 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `The clock on ${where}`;
   }
+  function settingsAutomationCost() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `التكلفة`;
+      case "cs":
+        return `Cena`;
+      case "de":
+        return `Kosten`;
+      case "es":
+        return `Costo`;
+      case "fr":
+        return `Coût`;
+      case "ja":
+        return `コスト`;
+      case "ko":
+        return `비용`;
+      case "pl":
+        return `Koszt`;
+      case "pt-BR":
+        return `Custo`;
+      case "ru":
+        return `Стоимость`;
+      case "vi":
+        return `Chi phí`;
+      case "zh-Hans":
+        return `成本`;
+      case "zh-Hant":
+        return `成本`;
+      case "en-XA":
+        return `[Çöšţ ~~]`;
+      case "ar-XB":
+        return `‮Cost‬`;
+    }
+    return `Cost`;
+  }
+  function settingsAutomationCostDay(input) {
+    const count = formatNumber(input.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return `يعمل نحو ${count} مرة في اليوم. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          case "one":
+            return `يعمل نحو مرة واحدة في اليوم. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          case "two":
+            return `يعمل نحو مرتين في اليوم. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          case "few":
+            return `يعمل نحو ${count} مرات في اليوم. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          case "many":
+            return `يعمل نحو ${count} مرة في اليوم. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          default:
+            return `يعمل نحو ${count} مرة في اليوم. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Běží asi jednou denně. Každý běh je jedno kolo vašeho prvního důstojníka, i když se nic nezměnilo.`;
+          case "few":
+            return `Běží asi ${count}krát denně. Každý běh je jedno kolo vašeho prvního důstojníka, i když se nic nezměnilo.`;
+          case "many":
+            return `Běží asi ${count}krát denně. Každý běh je jedno kolo vašeho prvního důstojníka, i když se nic nezměnilo.`;
+          default:
+            return `Běží asi ${count}krát denně. Každý běh je jedno kolo vašeho prvního důstojníka, i když se nic nezměnilo.`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Läuft etwa einmal am Tag. Jeder Lauf ist ein Durchgang deines ersten Offiziers, auch wenn sich nichts geändert hat.`;
+          default:
+            return `Läuft etwa ${count}-mal am Tag. Jeder Lauf ist ein Durchgang deines ersten Offiziers, auch wenn sich nichts geändert hat.`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Se ejecuta una vez al día, aproximadamente. Cada ejecución es un turno de tu primer oficial, aunque nada haya cambiado.`;
+          case "many":
+            return `Se ejecuta unas ${count} de veces al día. Cada ejecución es un turno de tu primer oficial, aunque nada haya cambiado.`;
+          default:
+            return `Se ejecuta unas ${count} veces al día. Cada ejecución es un turno de tu primer oficial, aunque nada haya cambiado.`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `S’exécute environ une fois par jour. Chaque exécution est un tour de votre second, même si rien n’a changé.`;
+          case "many":
+            return `S’exécute environ ${count} fois par jour. Chaque exécution est un tour de votre second, même si rien n’a changé.`;
+          default:
+            return `S’exécute environ ${count} fois par jour. Chaque exécution est un tour de votre second, même si rien n’a changé.`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `1日に約${count}回実行します。何も変わっていなくても、実行のたびに一等航海士の1ターンになります。`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `하루에 약 ${count}번 실행돼요. 바뀐 게 없어도 실행할 때마다 일등항해사의 차례 한 번이에요.`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Uruchamia się mniej więcej raz dziennie. Każde uruchomienie to tura pierwszego oficera, nawet gdy nic się nie zmieniło.`;
+          case "few":
+            return `Uruchamia się około ${count} razy dziennie. Każde uruchomienie to tura pierwszego oficera, nawet gdy nic się nie zmieniło.`;
+          case "many":
+            return `Uruchamia się około ${count} razy dziennie. Każde uruchomienie to tura pierwszego oficera, nawet gdy nic się nie zmieniło.`;
+          default:
+            return `Uruchamia się około ${count} razy dziennie. Każde uruchomienie to tura pierwszego oficera, nawet gdy nic się nie zmieniło.`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Executa cerca de uma vez por dia. Cada execução é um turno do seu imediato, mesmo quando nada mudou.`;
+          case "many":
+            return `Executa cerca de ${count} vezes por dia. Cada execução é um turno do seu imediato, mesmo quando nada mudou.`;
+          default:
+            return `Executa cerca de ${count} vezes por dia. Cada execução é um turno do seu imediato, mesmo quando nada mudou.`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Запускается примерно ${count} раз в день. Каждый запуск — это ход старпома, даже если ничего не изменилось.`;
+          case "few":
+            return `Запускается примерно ${count} раза в день. Каждый запуск — это ход старпома, даже если ничего не изменилось.`;
+          case "many":
+            return `Запускается примерно ${count} раз в день. Каждый запуск — это ход старпома, даже если ничего не изменилось.`;
+          default:
+            return `Запускается примерно ${count} раза в день. Каждый запуск — это ход старпома, даже если ничего не изменилось.`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `Chạy khoảng ${count} lần mỗi ngày. Mỗi lần chạy là một lượt của thuyền phó, kể cả khi không có gì thay đổi.`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每天约运行 ${count} 次。即使没有变化，每次运行也是大副的一轮。`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每天約執行 ${count} 次。即使沒有變化，每次執行也是大副的一輪。`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[Ŕûñš áƀöûţ öñçé á ðáý. Éáçĥ ŕûñ îš á ƒîŕšţ ɱáţé ţûŕñ, éṽéñ ŵĥéñ ñöţĥîñĝ çĥáñĝéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+          default:
+            return `[Ŕûñš áƀöûţ ${count} ţîɱéš á ðáý. Éáçĥ ŕûñ îš á ƒîŕšţ ɱáţé ţûŕñ, éṽéñ ŵĥéñ ñöţĥîñĝ çĥáñĝéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `‮Runs about once a day. Each run is a first mate turn, even when nothing changed.‬`;
+          default:
+            return `‮Runs about ‬${count}‮ times a day. Each run is a first mate turn, even when nothing changed.‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `Runs about once a day. Each run is a first mate turn, even when nothing changed.`;
+      default:
+        return `Runs about ${count} times a day. Each run is a first mate turn, even when nothing changed.`;
+    }
+  }
+  function settingsAutomationCostOnce() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يعمل مرة واحدة، في جولة واحدة لنائب القبطان.`;
+      case "cs":
+        return `Proběhne jednou, jako jedno kolo vašeho prvního důstojníka.`;
+      case "de":
+        return `Läuft einmal, als ein Durchgang deines ersten Offiziers.`;
+      case "es":
+        return `Se ejecuta una vez, como un turno de tu primer oficial.`;
+      case "fr":
+        return `S’exécute une fois, soit un tour de votre second.`;
+      case "ja":
+        return `1回だけ実行します。一等航海士の1ターンです。`;
+      case "ko":
+        return `한 번 실행돼요. 일등항해사의 차례 한 번이에요.`;
+      case "pl":
+        return `Uruchamia się raz, jako jedna tura pierwszego oficera.`;
+      case "pt-BR":
+        return `Executa uma vez, como um turno do seu imediato.`;
+      case "ru":
+        return `Запускается один раз — это один ход старпома.`;
+      case "vi":
+        return `Chạy một lần, là một lượt của thuyền phó.`;
+      case "zh-Hans":
+        return `运行一次，即大副的一轮。`;
+      case "zh-Hant":
+        return `執行一次，即大副的一輪。`;
+      case "en-XA":
+        return `[Ŕûñš öñçé, áš öñé ƒîŕšţ ɱáţé ţûŕñ. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Runs once, as one first mate turn.‬`;
+    }
+    return `Runs once, as one first mate turn.`;
+  }
+  function settingsAutomationCostWatch(input) {
+    const count = formatNumber(input.count);
+    const perHour = input.perHour;
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return `يتحقق كل ${count} دقيقة دون استهلاك حصتك. كل تغيير جولة واحدة لنائب القبطان، بحد أقصى ${perHour} في الساعة.`;
+          case "one":
+            return `يتحقق كل دقيقة دون استهلاك حصتك. كل تغيير جولة واحدة لنائب القبطان، بحد أقصى ${perHour} في الساعة.`;
+          case "two":
+            return `يتحقق كل دقيقتين دون استهلاك حصتك. كل تغيير جولة واحدة لنائب القبطان، بحد أقصى ${perHour} في الساعة.`;
+          case "few":
+            return `يتحقق كل ${count} دقائق دون استهلاك حصتك. كل تغيير جولة واحدة لنائب القبطان، بحد أقصى ${perHour} في الساعة.`;
+          case "many":
+            return `يتحقق كل ${count} دقيقة دون استهلاك حصتك. كل تغيير جولة واحدة لنائب القبطان، بحد أقصى ${perHour} في الساعة.`;
+          default:
+            return `يتحقق كل ${count} دقيقة دون استهلاك حصتك. كل تغيير جولة واحدة لنائب القبطان، بحد أقصى ${perHour} في الساعة.`;
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Kontroluje každou minutu a nečerpá váš limit. Každá změna je jedno kolo vašeho prvního důstojníka, nejvýš ${perHour} za hodinu.`;
+          case "few":
+            return `Kontroluje každé ${count} minuty a nečerpá váš limit. Každá změna je jedno kolo vašeho prvního důstojníka, nejvýš ${perHour} za hodinu.`;
+          case "many":
+            return `Kontroluje každých ${count} minuty a nečerpá váš limit. Každá změna je jedno kolo vašeho prvního důstojníka, nejvýš ${perHour} za hodinu.`;
+          default:
+            return `Kontroluje každých ${count} minut a nečerpá váš limit. Každá změna je jedno kolo vašeho prvního důstojníka, nejvýš ${perHour} za hodinu.`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Schaut jede Minute nach, ohne dein Kontingent zu belasten. Jede Änderung ist ein Durchgang deines ersten Offiziers, höchstens ${perHour} pro Stunde.`;
+          default:
+            return `Schaut alle ${count} Minuten nach, ohne dein Kontingent zu belasten. Jede Änderung ist ein Durchgang deines ersten Offiziers, höchstens ${perHour} pro Stunde.`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Revisa cada minuto sin gastar tu cuota. Cada cambio es un turno de tu primer oficial, como máximo ${perHour} por hora.`;
+          case "many":
+            return `Revisa cada ${count} de minutos sin gastar tu cuota. Cada cambio es un turno de tu primer oficial, como máximo ${perHour} por hora.`;
+          default:
+            return `Revisa cada ${count} minutos sin gastar tu cuota. Cada cambio es un turno de tu primer oficial, como máximo ${perHour} por hora.`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Vérifie chaque minute sans entamer votre quota. Chaque changement est un tour de votre second, ${perHour} par heure au plus.`;
+          case "many":
+            return `Vérifie toutes les ${count} minutes sans entamer votre quota. Chaque changement est un tour de votre second, ${perHour} par heure au plus.`;
+          default:
+            return `Vérifie toutes les ${count} minutes sans entamer votre quota. Chaque changement est un tour de votre second, ${perHour} par heure au plus.`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}分ごとに確認し、利用枠は使いません。変化があるたびに一等航海士の1ターンになり、1時間に最大${perHour}回です。`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}분마다 확인하고 사용 한도는 쓰지 않아요. 바뀔 때마다 일등항해사의 차례 한 번이며, 한 시간에 최대 ${perHour}번이에요.`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Sprawdza co minutę i nie zużywa twojego limitu. Każda zmiana to jedna tura pierwszego oficera, najwyżej ${perHour} na godzinę.`;
+          case "few":
+            return `Sprawdza co ${count} minuty i nie zużywa twojego limitu. Każda zmiana to jedna tura pierwszego oficera, najwyżej ${perHour} na godzinę.`;
+          case "many":
+            return `Sprawdza co ${count} minut i nie zużywa twojego limitu. Każda zmiana to jedna tura pierwszego oficera, najwyżej ${perHour} na godzinę.`;
+          default:
+            return `Sprawdza co ${count} minuty i nie zużywa twojego limitu. Każda zmiana to jedna tura pierwszego oficera, najwyżej ${perHour} na godzinę.`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Verifica a cada minuto sem gastar seu limite. Cada mudança é um turno do seu imediato, no máximo ${perHour} por hora.`;
+          case "many":
+            return `Verifica a cada ${count} minutos sem gastar seu limite. Cada mudança é um turno do seu imediato, no máximo ${perHour} por hora.`;
+          default:
+            return `Verifica a cada ${count} minutos sem gastar seu limite. Cada mudança é um turno do seu imediato, no máximo ${perHour} por hora.`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Проверяет раз в ${count} минуту, не расходуя ваш лимит. Каждое изменение — один ход старпома, не больше ${perHour} в час.`;
+          case "few":
+            return `Проверяет раз в ${count} минуты, не расходуя ваш лимит. Каждое изменение — один ход старпома, не больше ${perHour} в час.`;
+          case "many":
+            return `Проверяет раз в ${count} минут, не расходуя ваш лимит. Каждое изменение — один ход старпома, не больше ${perHour} в час.`;
+          default:
+            return `Проверяет раз в ${count} минуты, не расходуя ваш лимит. Каждое изменение — один ход старпома, не больше ${perHour} в час.`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `Kiểm tra mỗi ${count} phút mà không tốn hạn mức của bạn. Mỗi thay đổi là một lượt của thuyền phó, tối đa ${perHour} lượt mỗi giờ.`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每 ${count} 分钟查看一次，不占用你的额度。每次变化是大副的一轮，每小时最多 ${perHour} 轮。`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每 ${count} 分鐘查看一次，不佔用你的額度。每次變化是大副的一輪，每小時最多 ${perHour} 輪。`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[Ļööķš éṽéŕý ɱîñûţé áţ ñö çöšţ ţö ýöûŕ þļáñ. Éáçĥ çĥáñĝé îš öñé ƒîŕšţ ɱáţé ţûŕñ, áţ ɱöšţ ${perHour} áñ ĥöûŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+          default:
+            return `[Ļööķš éṽéŕý ${count} ɱîñûţéš áţ ñö çöšţ ţö ýöûŕ þļáñ. Éáçĥ çĥáñĝé îš öñé ƒîŕšţ ɱáţé ţûŕñ, áţ ɱöšţ ${perHour} áñ ĥöûŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `‮Looks every minute at no cost to your plan. Each change is one first mate turn, at most ‬${perHour}‮ an hour.‬`;
+          default:
+            return `‮Looks every ‬${count}‮ minutes at no cost to your plan. Each change is one first mate turn, at most ‬${perHour}‮ an hour.‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `Looks every minute at no cost to your plan. Each change is one first mate turn, at most ${perHour} an hour.`;
+      default:
+        return `Looks every ${count} minutes at no cost to your plan. Each change is one first mate turn, at most ${perHour} an hour.`;
+    }
+  }
+  function settingsAutomationCostWeek(input) {
+    const count = formatNumber(input.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return `يعمل نحو ${count} مرة في الأسبوع. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          case "one":
+            return `يعمل نحو مرة واحدة في الأسبوع. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          case "two":
+            return `يعمل نحو مرتين في الأسبوع. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          case "few":
+            return `يعمل نحو ${count} مرات في الأسبوع. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          case "many":
+            return `يعمل نحو ${count} مرة في الأسبوع. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+          default:
+            return `يعمل نحو ${count} مرة في الأسبوع. كل تشغيل جولة لنائب القبطان، حتى إن لم يتغير شيء.`;
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Běží asi jednou týdně. Každý běh je jedno kolo vašeho prvního důstojníka, i když se nic nezměnilo.`;
+          case "few":
+            return `Běží asi ${count}krát týdně. Každý běh je jedno kolo vašeho prvního důstojníka, i když se nic nezměnilo.`;
+          case "many":
+            return `Běží asi ${count}krát týdně. Každý běh je jedno kolo vašeho prvního důstojníka, i když se nic nezměnilo.`;
+          default:
+            return `Běží asi ${count}krát týdně. Každý běh je jedno kolo vašeho prvního důstojníka, i když se nic nezměnilo.`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Läuft etwa einmal pro Woche. Jeder Lauf ist ein Durchgang deines ersten Offiziers, auch wenn sich nichts geändert hat.`;
+          default:
+            return `Läuft etwa ${count}-mal pro Woche. Jeder Lauf ist ein Durchgang deines ersten Offiziers, auch wenn sich nichts geändert hat.`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Se ejecuta una vez por semana, aproximadamente. Cada ejecución es un turno de tu primer oficial, aunque nada haya cambiado.`;
+          case "many":
+            return `Se ejecuta unas ${count} de veces por semana. Cada ejecución es un turno de tu primer oficial, aunque nada haya cambiado.`;
+          default:
+            return `Se ejecuta unas ${count} veces por semana. Cada ejecución es un turno de tu primer oficial, aunque nada haya cambiado.`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `S’exécute environ une fois par semaine. Chaque exécution est un tour de votre second, même si rien n’a changé.`;
+          case "many":
+            return `S’exécute environ ${count} fois par semaine. Chaque exécution est un tour de votre second, même si rien n’a changé.`;
+          default:
+            return `S’exécute environ ${count} fois par semaine. Chaque exécution est un tour de votre second, même si rien n’a changé.`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `週に約${count}回実行します。何も変わっていなくても、実行のたびに一等航海士の1ターンになります。`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `일주일에 약 ${count}번 실행돼요. 바뀐 게 없어도 실행할 때마다 일등항해사의 차례 한 번이에요.`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Uruchamia się mniej więcej raz w tygodniu. Każde uruchomienie to tura pierwszego oficera, nawet gdy nic się nie zmieniło.`;
+          case "few":
+            return `Uruchamia się około ${count} razy w tygodniu. Każde uruchomienie to tura pierwszego oficera, nawet gdy nic się nie zmieniło.`;
+          case "many":
+            return `Uruchamia się około ${count} razy w tygodniu. Każde uruchomienie to tura pierwszego oficera, nawet gdy nic się nie zmieniło.`;
+          default:
+            return `Uruchamia się około ${count} razy w tygodniu. Każde uruchomienie to tura pierwszego oficera, nawet gdy nic się nie zmieniło.`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Executa cerca de uma vez por semana. Cada execução é um turno do seu imediato, mesmo quando nada mudou.`;
+          case "many":
+            return `Executa cerca de ${count} vezes por semana. Cada execução é um turno do seu imediato, mesmo quando nada mudou.`;
+          default:
+            return `Executa cerca de ${count} vezes por semana. Cada execução é um turno do seu imediato, mesmo quando nada mudou.`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Запускается примерно ${count} раз в неделю. Каждый запуск — это ход старпома, даже если ничего не изменилось.`;
+          case "few":
+            return `Запускается примерно ${count} раза в неделю. Каждый запуск — это ход старпома, даже если ничего не изменилось.`;
+          case "many":
+            return `Запускается примерно ${count} раз в неделю. Каждый запуск — это ход старпома, даже если ничего не изменилось.`;
+          default:
+            return `Запускается примерно ${count} раза в неделю. Каждый запуск — это ход старпома, даже если ничего не изменилось.`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `Chạy khoảng ${count} lần mỗi tuần. Mỗi lần chạy là một lượt của thuyền phó, kể cả khi không có gì thay đổi.`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每周约运行 ${count} 次。即使没有变化，每次运行也是大副的一轮。`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `每週約執行 ${count} 次。即使沒有變化，每次執行也是大副的一輪。`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[Ŕûñš áƀöûţ öñçé á ŵééķ. Éáçĥ ŕûñ îš á ƒîŕšţ ɱáţé ţûŕñ, éṽéñ ŵĥéñ ñöţĥîñĝ çĥáñĝéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+          default:
+            return `[Ŕûñš áƀöûţ ${count} ţîɱéš á ŵééķ. Éáçĥ ŕûñ îš á ƒîŕšţ ɱáţé ţûŕñ, éṽéñ ŵĥéñ ñöţĥîñĝ çĥáñĝéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `‮Runs about once a week. Each run is a first mate turn, even when nothing changed.‬`;
+          default:
+            return `‮Runs about ‬${count}‮ times a week. Each run is a first mate turn, even when nothing changed.‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `Runs about once a week. Each run is a first mate turn, even when nothing changed.`;
+      default:
+        return `Runs about ${count} times a week. Each run is a first mate turn, even when nothing changed.`;
+    }
+  }
   function settingsAutomationDeliveryCancelled() {
     switch (currentLanguage()) {
       case "ar":
         return `أُلغيت`;
+      case "cs":
+        return `Odvoláno`;
       case "de":
         return `Zurückgenommen`;
       case "es":
@@ -8139,6 +10026,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `キャンセル済み`;
       case "ko":
         return `취소됨`;
+      case "pl":
+        return `Anulowano`;
       case "pt-BR":
         return `Cancelada`;
       case "ru":
@@ -8160,6 +10049,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عولجت`;
+      case "cs":
+        return `Vyřízeno`;
       case "de":
         return `Erledigt`;
       case "es":
@@ -8170,6 +10061,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `対応済み`;
       case "ko":
         return `처리됨`;
+      case "pl":
+        return `Obsłużono`;
       case "pt-BR":
         return `Tratada`;
       case "ru":
@@ -8191,6 +10084,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إعادة المحاولة`;
+      case "cs":
+        return `Zkouší se znovu`;
       case "de":
         return `Neuer Versuch`;
       case "es":
@@ -8201,6 +10096,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `再試行中`;
       case "ko":
         return `다시 시도 중`;
+      case "pl":
+        return `Ponawianie`;
       case "pt-BR":
         return `Tentando de novo`;
       case "ru":
@@ -8222,6 +10119,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `أُرسلت`;
+      case "cs":
+        return `Odesláno`;
       case "de":
         return `Gesendet`;
       case "es":
@@ -8232,6 +10131,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `送信済み`;
       case "ko":
         return `보냄`;
+      case "pl":
+        return `Wysłano`;
       case "pt-BR":
         return `Enviada`;
       case "ru":
@@ -8253,6 +10154,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `في الانتظار`;
+      case "cs":
+        return `Čeká`;
       case "de":
         return `Wartet`;
       case "es":
@@ -8263,6 +10166,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `待機中`;
       case "ko":
         return `대기 중`;
+      case "pl":
+        return `Oczekuje`;
       case "pt-BR":
         return `Aguardando`;
       case "ru":
@@ -8284,6 +10189,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المسودة لا تعمل أبدًا. اختر «تشغيل» لفحصها وتشغيلها.`;
+      case "cs":
+        return `Koncept se nikdy nespustí. Zvolte „Zapnout“, aby se zkontroloval a zapnul.`;
       case "de":
         return `Ein Entwurf läuft nie. Wähl „Einschalten“, um ihn zu prüfen und einzuschalten.`;
       case "es":
@@ -8294,6 +10201,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `下書きは実行されません。「オンにする」を選ぶと確認してオンにできます。`;
       case "ko":
         return `초안은 실행되지 않아요. 확인하고 켜려면 켜기를 고르세요.`;
+      case "pl":
+        return `Wersja robocza nigdy się nie uruchamia. Wybierz „Włącz”, aby ją sprawdzić i włączyć.`;
       case "pt-BR":
         return `Um rascunho nunca roda. Escolha Ativar para verificá-lo e ligá-lo.`;
       case "ru":
@@ -8315,6 +10224,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تشغيل…`;
+      case "cs":
+        return `Zapnout…`;
       case "de":
         return `Einschalten …`;
       case "es":
@@ -8325,6 +10236,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `オンにする…`;
       case "ko":
         return `켜기…`;
+      case "pl":
+        return `Włącz…`;
       case "pt-BR":
         return `Ativar…`;
       case "ru":
@@ -8346,6 +10259,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `- (ملخص لكل حدث وصل)`;
+      case "cs":
+        return `- (shrnutí každé události, která dorazila)`;
       case "de":
         return `- (eine Zusammenfassung jedes eingetroffenen Ereignisses)`;
       case "es":
@@ -8356,6 +10271,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `-（届いた各イベントの要約）`;
       case "ko":
         return `- (도착한 각 이벤트의 요약)`;
+      case "pl":
+        return `- (podsumowanie każdego zdarzenia, które nadeszło)`;
       case "pt-BR":
         return `- (um resumo de cada evento que chegou)`;
       case "ru":
@@ -8377,6 +10294,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ما يتلقاه نائب القبطان`;
+      case "cs":
+        return `Váš první důstojník dostane`;
       case "de":
         return `Dein erster Offizier bekommt`;
       case "es":
@@ -8387,6 +10306,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士が受け取る内容`;
       case "ko":
         return `일등항해사가 받는 것`;
+      case "pl":
+        return `Twój pierwszy oficer dostaje`;
       case "pt-BR":
         return `Seu imediato recebe`;
       case "ru":
@@ -8404,10 +10325,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Your first mate gets`;
   }
+  function settingsAutomationFri() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `جمعة`;
+      case "cs":
+        return `Pá`;
+      case "de":
+        return `Fr`;
+      case "es":
+        return `Vie`;
+      case "fr":
+        return `Ven`;
+      case "ja":
+        return `金`;
+      case "ko":
+        return `금`;
+      case "pl":
+        return `pt.`;
+      case "pt-BR":
+        return `Sex`;
+      case "ru":
+        return `Пт`;
+      case "vi":
+        return `Th 6`;
+      case "zh-Hans":
+        return `周五`;
+      case "zh-Hant":
+        return `週五`;
+      case "en-XA":
+        return `[Ƒŕî ~]`;
+      case "ar-XB":
+        return `‮Fri‬`;
+    }
+    return `Fri`;
+  }
   function settingsAutomationHistory() {
     switch (currentLanguage()) {
       case "ar":
         return `السجل`;
+      case "cs":
+        return `Historie`;
       case "de":
         return `Verlauf`;
       case "es":
@@ -8418,6 +10376,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `履歴`;
       case "ko":
         return `기록`;
+      case "pl":
+        return `Historia`;
       case "pt-BR":
         return `Histórico`;
       case "ru":
@@ -8435,10 +10395,152 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `History`;
   }
+  function settingsAutomationInsertEvents() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الأحداث`;
+      case "cs":
+        return `Události`;
+      case "de":
+        return `Ereignisse`;
+      case "es":
+        return `Eventos`;
+      case "fr":
+        return `Événements`;
+      case "ja":
+        return `イベント`;
+      case "ko":
+        return `이벤트`;
+      case "pl":
+        return `Zdarzenia`;
+      case "pt-BR":
+        return `Eventos`;
+      case "ru":
+        return `События`;
+      case "vi":
+        return `Sự kiện`;
+      case "zh-Hans":
+        return `事件`;
+      case "zh-Hant":
+        return `事件`;
+      case "en-XA":
+        return `[Éṽéñţš ~~]`;
+      case "ar-XB":
+        return `‮Events‬`;
+    }
+    return `Events`;
+  }
+  function settingsAutomationInsertMissedRuns() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عمليات التشغيل الفائتة`;
+      case "cs":
+        return `Zmeškané běhy`;
+      case "de":
+        return `Verpasste Läufe`;
+      case "es":
+        return `Ejecuciones perdidas`;
+      case "fr":
+        return `Exécutions manquées`;
+      case "ja":
+        return `逃した実行`;
+      case "ko":
+        return `놓친 실행`;
+      case "pl":
+        return `Pominięte uruchomienia`;
+      case "pt-BR":
+        return `Execuções perdidas`;
+      case "ru":
+        return `Пропущенные запуски`;
+      case "vi":
+        return `Lần chạy bị lỡ`;
+      case "zh-Hans":
+        return `错过的运行`;
+      case "zh-Hant":
+        return `錯過的執行`;
+      case "en-XA":
+        return `[Ṁîššéð ŕûñš ~~~~]`;
+      case "ar-XB":
+        return `‮Missed runs‬`;
+    }
+    return `Missed runs`;
+  }
+  function settingsAutomationInsertScheduledTime() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الوقت المجدول`;
+      case "cs":
+        return `Plánovaný čas`;
+      case "de":
+        return `Geplante Zeit`;
+      case "es":
+        return `Hora programada`;
+      case "fr":
+        return `Heure prévue`;
+      case "ja":
+        return `予定時刻`;
+      case "ko":
+        return `예정 시간`;
+      case "pl":
+        return `Zaplanowana godzina`;
+      case "pt-BR":
+        return `Horário agendado`;
+      case "ru":
+        return `Запланированное время`;
+      case "vi":
+        return `Thời gian đã lên lịch`;
+      case "zh-Hans":
+        return `计划时间`;
+      case "zh-Hant":
+        return `預定時間`;
+      case "en-XA":
+        return `[Šçĥéðûļéð ţîɱé ~~~~~]`;
+      case "ar-XB":
+        return `‮Scheduled time‬`;
+    }
+    return `Scheduled time`;
+  }
+  function settingsAutomationInsertTimeZone() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `المنطقة الزمنية`;
+      case "cs":
+        return `Časové pásmo`;
+      case "de":
+        return `Zeitzone`;
+      case "es":
+        return `Zona horaria`;
+      case "fr":
+        return `Fuseau horaire`;
+      case "ja":
+        return `タイムゾーン`;
+      case "ko":
+        return `시간대`;
+      case "pl":
+        return `Strefa czasowa`;
+      case "pt-BR":
+        return `Fuso horário`;
+      case "ru":
+        return `Часовой пояс`;
+      case "vi":
+        return `Múi giờ`;
+      case "zh-Hans":
+        return `时区`;
+      case "zh-Hant":
+        return `時區`;
+      case "en-XA":
+        return `[Ţîɱé žöñé ~~~]`;
+      case "ar-XB":
+        return `‮Time zone‬`;
+    }
+    return `Time zone`;
+  }
   function settingsAutomationLedTo() {
     switch (currentLanguage()) {
       case "ar":
         return `أدّت إلى`;
+      case "cs":
+        return `Vedlo k`;
       case "de":
         return `Führte zu`;
       case "es":
@@ -8449,6 +10551,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `結果`;
       case "ko":
         return `결과`;
+      case "pl":
+        return `Doprowadziło do`;
       case "pt-BR":
         return `Resultou em`;
       case "ru":
@@ -8470,6 +10574,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تتبع هذه الأتمتة ساعة هذا الحاسوب، لذا يتغير وقتها حين تسافر. اختر منطقة زمنية لتثبيته.`;
+      case "cs":
+        return `Tato automatizace se řídí hodinami tohoto počítače, takže se při cestování posouvá. Aby zůstala pevná, vyberte časové pásmo.`;
       case "de":
         return `Diese Automatisierung folgt der Uhr dieses Computers und verschiebt sich daher, wenn du reist. Wähl eine Zeitzone, damit sie fest bleibt.`;
       case "es":
@@ -8480,6 +10586,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `この自動化はこのコンピューターの時計に従うため、移動すると時刻も変わります。固定するにはタイムゾーンを選んでください。`;
       case "ko":
         return `이 자동화는 이 컴퓨터의 시계를 따르므로, 선장님이 이동하면 시각도 바뀌어요. 고정하려면 시간대를 고르세요.`;
+      case "pl":
+        return `Ta automatyzacja korzysta z zegara tego komputera, więc przesuwa się, gdy podróżujesz. Wybierz strefę czasową, aby godzina była stała.`;
       case "pt-BR":
         return `Esta automação segue o relógio deste computador, então muda quando você viaja. Escolha um fuso horário para mantê-la fixa.`;
       case "ru":
@@ -8502,6 +10610,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تتبع هذه الأتمتة ساعة ${where}، لذا يتغير وقتها حين يسافر ذلك الحاسوب. اختر منطقة زمنية لتثبيته.`;
+      case "cs":
+        return `Tato automatizace se řídí hodinami počítače ${where}, takže se posouvá, když tento počítač cestuje. Aby zůstala pevná, vyberte časové pásmo.`;
       case "de":
         return `Diese Automatisierung folgt der Uhr auf ${where} und verschiebt sich daher, wenn dieser Computer reist. Wähl eine Zeitzone, damit sie fest bleibt.`;
       case "es":
@@ -8512,6 +10622,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `この自動化は ${where} の時計に従うため、そのコンピューターが移動すると時刻も変わります。固定するにはタイムゾーンを選んでください。`;
       case "ko":
         return `이 자동화는 ${where}의 시계를 따르므로, 그 컴퓨터가 이동하면 시각도 바뀌어요. 고정하려면 시간대를 고르세요.`;
+      case "pl":
+        return `Ta automatyzacja korzysta z zegara komputera ${where}, więc przesuwa się, gdy ten komputer podróżuje. Wybierz strefę czasową, aby godzina była stała.`;
       case "pt-BR":
         return `Esta automação segue o relógio de ${where}, então muda quando esse computador viaja. Escolha um fuso horário para mantê-la fixa.`;
       case "ru":
@@ -8533,6 +10645,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إذا كان Infinitary مغلقًا أو كان الحاسوب نائمًا، يُرسَل ما وصل في أثناء ذلك مرة واحدة عند عودته.`;
+      case "cs":
+        return `Pokud je aplikace Infinitary zavřená nebo počítač spí, co mezitím dorazilo, se odešle jednou, až bude zpět.`;
       case "de":
         return `Wenn Infinitary geschlossen ist oder der Computer schläft, wird das in der Zwischenzeit Eingetroffene einmal gesendet, sobald er zurück ist.`;
       case "es":
@@ -8543,6 +10657,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Infinitary が閉じているかコンピューターがスリープ中の場合、その間に届いたものは復帰時にまとめて1回送信されます。`;
       case "ko":
         return `Infinitary가 닫혀 있거나 컴퓨터가 잠자기 상태이면, 그동안 온 것은 돌아왔을 때 한 번에 보내요.`;
+      case "pl":
+        return `Jeśli aplikacja Infinitary jest zamknięta lub komputer jest uśpiony, to, co nadeszło w tym czasie, zostanie wysłane raz po wznowieniu pracy.`;
       case "pt-BR":
         return `Se o Infinitary estiver fechado ou o computador estiver em repouso, o que chegou nesse meio-tempo é enviado uma vez quando ele voltar.`;
       case "ru":
@@ -8565,6 +10681,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إذا كان Infinitary مغلقًا على ${where} أو كان الحاسوب نائمًا، يُرسَل ما وصل في أثناء ذلك مرة واحدة عند عودته.`;
+      case "cs":
+        return `Pokud je aplikace Infinitary na počítači ${where} zavřená nebo počítač spí, co mezitím dorazilo, se odešle jednou, až bude zpět.`;
       case "de":
         return `Wenn Infinitary auf ${where} geschlossen ist oder der Computer schläft, wird das in der Zwischenzeit Eingetroffene einmal gesendet, sobald er zurück ist.`;
       case "es":
@@ -8575,6 +10693,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${where} の Infinitary が閉じているかコンピューターがスリープ中の場合、その間に届いたものは復帰時にまとめて1回送信されます。`;
       case "ko":
         return `${where}에서 Infinitary가 닫혀 있거나 컴퓨터가 잠자기 상태이면, 그동안 온 것은 돌아왔을 때 한 번에 보내요.`;
+      case "pl":
+        return `Jeśli aplikacja Infinitary na komputerze ${where} jest zamknięta lub komputer jest uśpiony, to, co nadeszło w tym czasie, zostanie wysłane raz po wznowieniu pracy.`;
       case "pt-BR":
         return `Se o Infinitary estiver fechado em ${where} ou o computador estiver em repouso, o que chegou nesse meio-tempo é enviado uma vez quando ele voltar.`;
       case "ru":
@@ -8596,6 +10716,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إذا كان Infinitary مغلقًا في ذلك الوقت، فستعمل مرة واحدة عند فتح Infinitary.`;
+      case "cs":
+        return `Pokud je aplikace Infinitary v tu dobu zavřená, automatizace se spustí jednou, jakmile se aplikace otevře.`;
       case "de":
         return `Wenn Infinitary zu dieser Zeit geschlossen ist, läuft es einmal, sobald Infinitary geöffnet wird.`;
       case "es":
@@ -8606,6 +10728,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `その時刻に Infinitary が閉じていた場合は、Infinitary が開いたときに1回実行します。`;
       case "ko":
         return `그 시간에 Infinitary가 닫혀 있으면, Infinitary가 열릴 때 한 번 실행해요.`;
+      case "pl":
+        return `Jeśli o tej godzinie aplikacja Infinitary jest zamknięta, automatyzacja uruchomi się, gdy tylko Infinitary się otworzy.`;
       case "pt-BR":
         return `Se o Infinitary estiver fechado nesse horário, ela roda assim que o Infinitary abrir.`;
       case "ru":
@@ -8628,6 +10752,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إذا كان Infinitary مغلقًا على ${where} في ذلك الوقت، فستعمل مرة واحدة عند فتح Infinitary.`;
+      case "cs":
+        return `Pokud je aplikace Infinitary na počítači ${where} v tu dobu zavřená, automatizace se spustí jednou, jakmile se aplikace otevře.`;
       case "de":
         return `Wenn Infinitary zu dieser Zeit auf ${where} geschlossen ist, läuft es einmal, sobald Infinitary geöffnet wird.`;
       case "es":
@@ -8638,6 +10764,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `その時刻に ${where} の Infinitary が閉じていた場合は、Infinitary が開いたときに1回実行します。`;
       case "ko":
         return `그 시간에 ${where}에서 Infinitary가 닫혀 있으면, Infinitary가 열릴 때 한 번 실행해요.`;
+      case "pl":
+        return `Jeśli o tej godzinie aplikacja Infinitary na komputerze ${where} jest zamknięta, automatyzacja uruchomi się, gdy tylko Infinitary się otworzy.`;
       case "pt-BR":
         return `Se o Infinitary estiver fechado em ${where} nesse horário, ela roda assim que o Infinitary abrir.`;
       case "ru":
@@ -8659,6 +10787,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إذا كان Infinitary مغلقًا أو كان الحاسوب نائمًا، تُنفَّذ عمليات التشغيل الفائتة مرة واحدة عند عودته، مع عددها.`;
+      case "cs":
+        return `Pokud je aplikace Infinitary zavřená nebo počítač spí, zmeškané běhy proběhnou jednou, až bude zpět, i s údajem, kolik jich bylo.`;
       case "de":
         return `Wenn Infinitary geschlossen ist oder der Computer schläft, werden die verpassten Läufe einmal nachgeholt, sobald er zurück ist, mit der Angabe, wie viele es waren.`;
       case "es":
@@ -8669,6 +10799,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Infinitary が閉じているかコンピューターがスリープ中の場合、逃した実行は復帰時に、逃した回数を添えてまとめて1回行われます。`;
       case "ko":
         return `Infinitary가 닫혀 있거나 컴퓨터가 잠자기 상태이면, 놓친 실행은 돌아왔을 때 몇 번 놓쳤는지와 함께 한 번 실행해요.`;
+      case "pl":
+        return `Jeśli aplikacja Infinitary jest zamknięta lub komputer jest uśpiony, pominięte uruchomienia odbędą się raz po wznowieniu pracy, z informacją, ile ich pominięto.`;
       case "pt-BR":
         return `Se o Infinitary estiver fechado ou o computador estiver em repouso, as execuções perdidas acontecem uma vez quando ele voltar, informando quantas foram perdidas.`;
       case "ru":
@@ -8691,6 +10823,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إذا كان Infinitary مغلقًا على ${where} أو كان الحاسوب نائمًا، تُنفَّذ عمليات التشغيل الفائتة مرة واحدة عند عودته، مع عددها.`;
+      case "cs":
+        return `Pokud je aplikace Infinitary na počítači ${where} zavřená nebo počítač spí, zmeškané běhy proběhnou jednou, až bude zpět, i s údajem, kolik jich bylo.`;
       case "de":
         return `Wenn Infinitary auf ${where} geschlossen ist oder der Computer schläft, werden die verpassten Läufe einmal nachgeholt, sobald er zurück ist, mit der Angabe, wie viele es waren.`;
       case "es":
@@ -8701,6 +10835,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${where} の Infinitary が閉じているかコンピューターがスリープ中の場合、逃した実行は復帰時に、逃した回数を添えてまとめて1回行われます。`;
       case "ko":
         return `${where}에서 Infinitary가 닫혀 있거나 컴퓨터가 잠자기 상태이면, 놓친 실행은 돌아왔을 때 몇 번 놓쳤는지와 함께 한 번 실행해요.`;
+      case "pl":
+        return `Jeśli aplikacja Infinitary na komputerze ${where} jest zamknięta lub komputer jest uśpiony, pominięte uruchomienia odbędą się raz po wznowieniu pracy, z informacją, ile ich pominięto.`;
       case "pt-BR":
         return `Se o Infinitary estiver fechado em ${where} ou o computador estiver em repouso, as execuções perdidas acontecem uma vez quando ele voltar, informando quantas foram perdidas.`;
       case "ru":
@@ -8722,6 +10858,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `وقت فائت`;
+      case "cs":
+        return `Zmeškaný čas`;
       case "de":
         return `Eine verpasste Zeit`;
       case "es":
@@ -8732,6 +10870,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `逃した時刻`;
       case "ko":
         return `놓친 시간`;
+      case "pl":
+        return `Pominięta godzina`;
       case "pt-BR":
         return `Uma execução perdida`;
       case "ru":
@@ -8749,10 +10889,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `A missed time`;
   }
+  function settingsAutomationMon() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إثنين`;
+      case "cs":
+        return `Po`;
+      case "de":
+        return `Mo`;
+      case "es":
+        return `Lun`;
+      case "fr":
+        return `Lun`;
+      case "ja":
+        return `月`;
+      case "ko":
+        return `월`;
+      case "pl":
+        return `pon.`;
+      case "pt-BR":
+        return `Seg`;
+      case "ru":
+        return `Пн`;
+      case "vi":
+        return `Th 2`;
+      case "zh-Hans":
+        return `周一`;
+      case "zh-Hant":
+        return `週一`;
+      case "en-XA":
+        return `[Ṁöñ ~]`;
+      case "ar-XB":
+        return `‮Mon‬`;
+    }
+    return `Mon`;
+  }
   function settingsAutomationNextRuns() {
     switch (currentLanguage()) {
       case "ar":
         return `عمليات التشغيل التالية`;
+      case "cs":
+        return `Další běhy`;
       case "de":
         return `Nächste Läufe`;
       case "es":
@@ -8763,6 +10940,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `次回以降の実行`;
       case "ko":
         return `다음 실행`;
+      case "pl":
+        return `Następne uruchomienia`;
       case "pt-BR":
         return `Próximas execuções`;
       case "ru":
@@ -8784,6 +10963,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بلا مشروع`;
+      case "cs":
+        return `Bez projektu`;
       case "de":
         return `Kein Projekt`;
       case "es":
@@ -8794,6 +10975,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトなし`;
       case "ko":
         return `프로젝트 없음`;
+      case "pl":
+        return `Bez projektu`;
       case "pt-BR":
         return `Sem projeto`;
       case "ru":
@@ -8815,6 +10998,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `غير محدد`;
+      case "cs":
+        return `Neuvedeno`;
       case "de":
         return `Nicht angegeben`;
       case "es":
@@ -8825,6 +11010,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `指定なし`;
       case "ko":
         return `지정 안 됨`;
+      case "pl":
+        return `Nie określono`;
       case "pt-BR":
         return `Não especificado`;
       case "ru":
@@ -8846,6 +11033,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سُحبت قبل أن يقرأها نائب القبطان.`;
+      case "cs":
+        return `Odvoláno dřív, než si to váš první důstojník přečetl.`;
       case "de":
         return `Zurückgenommen, bevor dein erster Offizier es gelesen hat.`;
       case "es":
@@ -8856,6 +11045,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士が読む前に取り消されました。`;
       case "ko":
         return `일등항해사가 읽기 전에 거둬들였어요.`;
+      case "pl":
+        return `Wycofano, zanim twój pierwszy oficer to przeczytał.`;
       case "pt-BR":
         return `Retirada antes que seu imediato a lesse.`;
       case "ru":
@@ -8878,6 +11069,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عالجها نائب القبطان في ${time2}.`;
+      case "cs":
+        return `Váš první důstojník to vyřídil v ${time2}.`;
       case "de":
         return `Dein erster Offizier hat es um ${time2} bearbeitet.`;
       case "es":
@@ -8888,6 +11081,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士が ${time2} に対応しました。`;
       case "ko":
         return `일등항해사가 ${time2}에 처리했어요.`;
+      case "pl":
+        return `Twój pierwszy oficer zajął się tym o ${time2}.`;
       case "pt-BR":
         return `Seu imediato tratou dela às ${time2}.`;
       case "ru":
@@ -8910,6 +11105,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عالجها نائب القبطان في ${date2}.`;
+      case "cs":
+        return `Váš první důstojník to vyřídil dne ${date2}.`;
       case "de":
         return `Dein erster Offizier hat es am ${date2} bearbeitet.`;
       case "es":
@@ -8920,6 +11117,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士が ${date2} に対応しました。`;
       case "ko":
         return `일등항해사가 ${date2}에 처리했어요.`;
+      case "pl":
+        return `Twój pierwszy oficer zajął się tym ${date2}.`;
       case "pt-BR":
         return `Seu imediato tratou dela em ${date2}.`;
       case "ru":
@@ -8941,6 +11140,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم يتمكن نائب القبطان من استلامها بعد. تجري إعادة المحاولة.`;
+      case "cs":
+        return `Váš první důstojník to zatím nemohl převzít. Zkouší se to znovu.`;
       case "de":
         return `Dein erster Offizier konnte es noch nicht annehmen. Es wird erneut versucht.`;
       case "es":
@@ -8951,6 +11152,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士がまだ受け取れませんでした。もう一度試しています。`;
       case "ko":
         return `일등항해사가 아직 받을 수 없었어요. 다시 시도하고 있어요.`;
+      case "pl":
+        return `Twój pierwszy oficer nie mógł jeszcze tego przyjąć. Trwa ponowna próba.`;
       case "pt-BR":
         return `Seu imediato ainda não conseguiu recebê-la. Uma nova tentativa está em andamento.`;
       case "ru":
@@ -8972,6 +11175,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم يعالجها نائب القبطان بعد.`;
+      case "cs":
+        return `Váš první důstojník to zatím nevyřídil.`;
       case "de":
         return `Dein erster Offizier hat es noch nicht bearbeitet.`;
       case "es":
@@ -8982,6 +11187,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士はまだ対応していません。`;
       case "ko":
         return `일등항해사가 아직 처리하지 않았어요.`;
+      case "pl":
+        return `Twój pierwszy oficer jeszcze się tym nie zajął.`;
       case "pt-BR":
         return `Seu imediato ainda não tratou dela.`;
       case "ru":
@@ -9003,6 +11210,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم يعمل شيء بعد.`;
+      case "cs":
+        return `Zatím nic neběželo.`;
       case "de":
         return `Bisher ist nichts gelaufen.`;
       case "es":
@@ -9013,6 +11222,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `まだ何も実行されていません。`;
       case "ko":
         return `아직 실행된 것이 없어요.`;
+      case "pl":
+        return `Nic jeszcze nie zostało uruchomione.`;
       case "pt-BR":
         return `Nada foi executado ainda.`;
       case "ru":
@@ -9034,6 +11245,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لقد مضى ذلك الوقت بالفعل.`;
+      case "cs":
+        return `Ten čas už uplynul.`;
       case "de":
         return `Diese Zeit ist schon vorbei.`;
       case "es":
@@ -9044,6 +11257,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `その時刻はすでに過ぎています。`;
       case "ko":
         return `그 시간은 이미 지났어요.`;
+      case "pl":
+        return `Ta godzina już minęła.`;
       case "pt-BR":
         return `Esse horário já passou.`;
       case "ru":
@@ -9066,6 +11281,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بطاقة سابقة: ${title}`;
+      case "cs":
+        return `Dřívější karta: ${title}`;
       case "de":
         return `Frühere Karte: ${title}`;
       case "es":
@@ -9076,6 +11293,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `過去のカード：${title}`;
       case "ko":
         return `지난 카드: ${title}`;
+      case "pl":
+        return `Wcześniejsza karta: ${title}`;
       case "pt-BR":
         return `Cartão anterior: ${title}`;
       case "ru":
@@ -9097,6 +11316,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إيقاف مؤقت`;
+      case "cs":
+        return `Pozastavit`;
       case "de":
         return `Pausieren`;
       case "es":
@@ -9107,6 +11328,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一時停止`;
       case "ko":
         return `일시 정지`;
+      case "pl":
+        return `Zapauzuj`;
       case "pt-BR":
         return `Pausar`;
       case "ru":
@@ -9128,6 +11351,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إيقاف الكل مؤقتًا`;
+      case "cs":
+        return `Pozastavit vše`;
       case "de":
         return `Alle pausieren`;
       case "es":
@@ -9138,6 +11363,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `すべて一時停止`;
       case "ko":
         return `모두 일시 정지`;
+      case "pl":
+        return `Zapauzuj wszystkie`;
       case "pt-BR":
         return `Pausar todas`;
       case "ru":
@@ -9159,6 +11386,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المشروع`;
+      case "cs":
+        return `Projekt`;
       case "de":
         return `Projekt`;
       case "es":
@@ -9169,6 +11398,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクト`;
       case "ko":
         return `프로젝트`;
+      case "pl":
+        return `Projekt`;
       case "pt-BR":
         return `Projeto`;
       case "ru":
@@ -9190,6 +11421,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ما تقوله لنائب القبطان`;
+      case "cs":
+        return `Řekněte svému prvnímu důstojníkovi`;
       case "de":
         return `Sag deinem ersten Offizier`;
       case "es":
@@ -9200,6 +11433,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士に伝えること`;
       case "ko":
         return `일등항해사에게 전할 말`;
+      case "pl":
+        return `Powiedz pierwszemu oficerowi`;
       case "pt-BR":
         return `Diga ao seu imediato`;
       case "ru":
@@ -9221,6 +11456,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الرسالة كما أُرسلت`;
+      case "cs":
+        return `Odeslaná zpráva`;
       case "de":
         return `Nachricht wie gesendet`;
       case "es":
@@ -9231,6 +11468,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `送信したプロンプト`;
       case "ko":
         return `보낸 그대로의 메시지`;
+      case "pl":
+        return `Wiadomość w wysłanej postaci`;
       case "pt-BR":
         return `Pedido como foi enviado`;
       case "ru":
@@ -9252,6 +11491,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مشروع أُزيل`;
+      case "cs":
+        return `Odebraný projekt`;
       case "de":
         return `Ein entferntes Projekt`;
       case "es":
@@ -9262,6 +11503,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `削除されたプロジェクト`;
       case "ko":
         return `제거된 프로젝트`;
+      case "pl":
+        return `Usunięty projekt`;
       case "pt-BR":
         return `Um projeto removido`;
       case "ru":
@@ -9283,6 +11526,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `استئناف`;
+      case "cs":
+        return `Obnovit`;
       case "de":
         return `Fortsetzen`;
       case "es":
@@ -9293,6 +11538,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `再開`;
       case "ko":
         return `재개`;
+      case "pl":
+        return `Wznów`;
       case "pt-BR":
         return `Retomar`;
       case "ru":
@@ -9314,6 +11561,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تذهب هذه الرسالة وتفاصيل جدولها إلى اشتراكك في الذكاء الاصطناعي وتبقى في محادثة نائب القبطان. لا يحصل أي شيء آخر على صلاحية جديدة.`;
+      case "cs":
+        return `Tato zpráva a údaje jejího časového plánu jdou do vašeho předplatného AI a zůstanou v konverzaci vašeho prvního důstojníka. Nic jiného nový přístup nezíská.`;
       case "de":
         return `Diese Nachricht und ihre Zeitplanangaben gehen an dein KI-Abo und bleiben in der Unterhaltung deines ersten Offiziers. Sonst bekommt nichts neuen Zugriff.`;
       case "es":
@@ -9324,6 +11573,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `このプロンプトとスケジュールの詳細は AI サブスクリプションに送られ、一等航海士の会話に残ります。ほかに新しくアクセスできるようになるものはありません。`;
       case "ko":
         return `이 메시지와 일정 정보는 AI 구독으로 전달되고 일등항해사의 대화에 남아요. 그 밖에 새로 접근 권한을 얻는 것은 없어요.`;
+      case "pl":
+        return `Ta wiadomość i szczegóły jej harmonogramu trafiają do twojej subskrypcji AI i pozostają w rozmowie twojego pierwszego oficera. Nic innego nie otrzymuje nowego dostępu.`;
       case "pt-BR":
         return `Este pedido e os detalhes do agendamento vão para sua assinatura de IA e ficam na conversa do seu imediato. Nada mais ganha novo acesso.`;
       case "ru":
@@ -9345,6 +11596,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تذهب هذه الرسالة وملخص قصير لكل حدث إلى اشتراكك في الذكاء الاصطناعي وتبقى في محادثة نائب القبطان. لا يحصل أي شيء آخر على صلاحية جديدة.`;
+      case "cs":
+        return `Tato zpráva a krátké shrnutí každé události jdou do vašeho předplatného AI a zůstanou v konverzaci vašeho prvního důstojníka. Nic jiného nový přístup nezíská.`;
       case "de":
         return `Diese Nachricht und eine kurze Zusammenfassung jedes Ereignisses gehen an dein KI-Abo und bleiben in der Unterhaltung deines ersten Offiziers. Sonst bekommt nichts neuen Zugriff.`;
       case "es":
@@ -9355,6 +11608,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `このプロンプトと各イベントの短い要約は AI サブスクリプションに送られ、一等航海士の会話に残ります。ほかに新しくアクセスできるようになるものはありません。`;
       case "ko":
         return `이 메시지와 각 이벤트의 짧은 요약은 AI 구독으로 전달되고 일등항해사의 대화에 남아요. 그 밖에 새로 접근 권한을 얻는 것은 없어요.`;
+      case "pl":
+        return `Ta wiadomość i krótkie podsumowanie każdego zdarzenia trafiają do twojej subskrypcji AI i pozostają w rozmowie twojego pierwszego oficera. Nic innego nie otrzymuje nowego dostępu.`;
       case "pt-BR":
         return `Este pedido e um breve resumo de cada evento vão para sua assinatura de IA e ficam na conversa do seu imediato. Nada mais ganha novo acesso.`;
       case "ru":
@@ -9378,6 +11633,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المخطط ${planned}، الإرسال ${sent}، جارٍ التعويض بعد أن كان التطبيق مغلقًا`;
+      case "cs":
+        return `Plánováno ${planned}, odesláno ${sent}, dodatečně po zavření aplikace`;
       case "de":
         return `Geplant ${planned}, gesendet ${sent}, nachgeholt, nachdem die App geschlossen war`;
       case "es":
@@ -9388,6 +11645,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${planned} に予定、${sent} に送信、アプリが閉じていた分を取り戻し中`;
       case "ko":
         return `${planned} 예정, ${sent}에 보냄, 앱이 닫혀 있던 동안의 실행 따라잡는 중`;
+      case "pl":
+        return `Zaplanowano: ${planned}, wysłano: ${sent}, nadrabianie po zamknięciu aplikacji`;
       case "pt-BR":
         return `Prevista ${planned}, enviada ${sent}, recuperando depois que o app foi fechado`;
       case "ru":
@@ -9425,6 +11684,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `المخطط ${planned}، الإرسال ${sent}، جارٍ تعويض ${count} عملية تشغيل فائتة`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Plánováno ${planned}, odesláno ${sent}, dohání ${count} zmeškaný běh`;
+          case "few":
+            return `Plánováno ${planned}, odesláno ${sent}, dohání ${count} zmeškané běhy`;
+          case "many":
+            return `Plánováno ${planned}, odesláno ${sent}, dohání ${count} zmeškaného běhu`;
+          default:
+            return `Plánováno ${planned}, odesláno ${sent}, dohání ${count} zmeškaných běhů`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -9459,6 +11729,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `${planned} 예정, ${sent}에 보냄, 놓친 실행 ${count}번 따라잡는 중`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Zaplanowano: ${planned}, wysłano: ${sent}, nadrabianie ${count} pominiętego uruchomienia`;
+          case "few":
+            return `Zaplanowano: ${planned}, wysłano: ${sent}, nadrabianie ${count} pominiętych uruchomień`;
+          case "many":
+            return `Zaplanowano: ${planned}, wysłano: ${sent}, nadrabianie ${count} pominiętych uruchomień`;
+          default:
+            return `Zaplanowano: ${planned}, wysłano: ${sent}, nadrabianie ${count} pominiętego uruchomienia`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -9536,6 +11817,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} حدث، الإرسال ${sent}`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} událost, odesláno ${sent}`;
+          case "few":
+            return `${count} události, odesláno ${sent}`;
+          case "many":
+            return `${count} události, odesláno ${sent}`;
+          default:
+            return `${count} událostí, odesláno ${sent}`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -9570,6 +11862,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `이벤트 ${count}개, ${sent}에 보냄`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} zdarzenie, wysłano: ${sent}`;
+          case "few":
+            return `${count} zdarzenia, wysłano: ${sent}`;
+          case "many":
+            return `${count} zdarzeń, wysłano: ${sent}`;
+          default:
+            return `${count} zdarzenia, wysłano: ${sent}`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -9634,6 +11937,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المخطط ${planned}، الإرسال ${sent}`;
+      case "cs":
+        return `Plánováno ${planned}, odesláno ${sent}`;
       case "de":
         return `Geplant ${planned}, gesendet ${sent}`;
       case "es":
@@ -9644,6 +11949,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${planned} に予定、${sent} に送信`;
       case "ko":
         return `${planned} 예정, ${sent}에 보냄`;
+      case "pl":
+        return `Zaplanowano: ${planned}, wysłano: ${sent}`;
       case "pt-BR":
         return `Prevista ${planned}, enviada ${sent}`;
       case "ru":
@@ -9665,6 +11972,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `التشغيل`;
+      case "cs":
+        return `Běhy`;
       case "de":
         return `Läuft`;
       case "es":
@@ -9675,6 +11984,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `実行`;
       case "ko":
         return `실행`;
+      case "pl":
+        return `Uruchomienia`;
       case "pt-BR":
         return `Execuções`;
       case "ru":
@@ -9696,6 +12007,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `في كل مرة تصل فيها أحداث جديدة.`;
+      case "cs":
+        return `Pokaždé, když dorazí nové události.`;
       case "de":
         return `Jedes Mal, wenn neue Ereignisse eintreffen.`;
       case "es":
@@ -9706,6 +12019,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `新しいイベントが届くたびに実行します。`;
       case "ko":
         return `새 이벤트가 올 때마다.`;
+      case "pl":
+        return `Za każdym razem, gdy nadejdą nowe zdarzenia.`;
       case "pt-BR":
         return `Sempre que chegam novos eventos.`;
       case "ru":
@@ -9741,6 +12056,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `في كل مرة تصل فيها أحداث جديدة. يتحقق Infinitary كل ${count} دقيقة.`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Pokaždé, když dorazí nové události. Aplikace Infinitary kontroluje každou minutu.`;
+          case "few":
+            return `Pokaždé, když dorazí nové události. Aplikace Infinitary kontroluje každé ${count} minuty.`;
+          case "many":
+            return `Pokaždé, když dorazí nové události. Aplikace Infinitary kontroluje každých ${count} minuty.`;
+          default:
+            return `Pokaždé, když dorazí nové události. Aplikace Infinitary kontroluje každých ${count} minut.`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -9775,6 +12101,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `새 이벤트가 올 때마다. Infinitary는 ${count}분마다 확인해요.`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Za każdym razem, gdy nadejdą nowe zdarzenia. Infinitary sprawdza co minutę.`;
+          case "few":
+            return `Za każdym razem, gdy nadejdą nowe zdarzenia. Infinitary sprawdza co ${count} minuty.`;
+          case "many":
+            return `Za każdym razem, gdy nadejdą nowe zdarzenia. Infinitary sprawdza co ${count} minut.`;
+          default:
+            return `Za każdym razem, gdy nadejdą nowe zdarzenia. Infinitary sprawdza co ${count} minuty.`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -9833,10 +12170,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Each time new events arrive. Infinitary looks every ${count} minutes.`;
     }
   }
+  function settingsAutomationSat() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `سبت`;
+      case "cs":
+        return `So`;
+      case "de":
+        return `Sa`;
+      case "es":
+        return `Sáb`;
+      case "fr":
+        return `Sam`;
+      case "ja":
+        return `土`;
+      case "ko":
+        return `토`;
+      case "pl":
+        return `sob.`;
+      case "pt-BR":
+        return `Sáb`;
+      case "ru":
+        return `Сб`;
+      case "vi":
+        return `Th 7`;
+      case "zh-Hans":
+        return `周六`;
+      case "zh-Hant":
+        return `週六`;
+      case "en-XA":
+        return `[Šáţ ~]`;
+      case "ar-XB":
+        return `‮Sat‬`;
+    }
+    return `Sat`;
+  }
   function settingsAutomationStoppedWhen() {
     switch (currentLanguage()) {
       case "ar":
         return `في انتظار اختيار التكامل الخاص بها من جديد`;
+      case "cs":
+        return `Čeká, až bude její integrace znovu vybrána`;
       case "de":
         return `Wartet darauf, dass ihre Integration wieder gewählt wird`;
       case "es":
@@ -9847,6 +12221,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `連携がもう一度選ばれるのを待っています`;
       case "ko":
         return `연동이 다시 선택되기를 기다리는 중`;
+      case "pl":
+        return `Czeka na ponowne wybranie integracji`;
       case "pt-BR":
         return `Aguardando a integração ser escolhida de novo`;
       case "ru":
@@ -9864,10 +12240,118 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Waiting for its integration to be picked again`;
   }
+  function settingsAutomationSun() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أحد`;
+      case "cs":
+        return `Ne`;
+      case "de":
+        return `So`;
+      case "es":
+        return `Dom`;
+      case "fr":
+        return `Dim`;
+      case "ja":
+        return `日`;
+      case "ko":
+        return `일`;
+      case "pl":
+        return `niedz.`;
+      case "pt-BR":
+        return `Dom`;
+      case "ru":
+        return `Вс`;
+      case "vi":
+        return `CN`;
+      case "zh-Hans":
+        return `周日`;
+      case "zh-Hant":
+        return `週日`;
+      case "en-XA":
+        return `[Šûñ ~]`;
+      case "ar-XB":
+        return `‮Sun‬`;
+    }
+    return `Sun`;
+  }
+  function settingsAutomationThu() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `خميس`;
+      case "cs":
+        return `Čt`;
+      case "de":
+        return `Do`;
+      case "es":
+        return `Jue`;
+      case "fr":
+        return `Jeu`;
+      case "ja":
+        return `木`;
+      case "ko":
+        return `목`;
+      case "pl":
+        return `czw.`;
+      case "pt-BR":
+        return `Qui`;
+      case "ru":
+        return `Чт`;
+      case "vi":
+        return `Th 5`;
+      case "zh-Hans":
+        return `周四`;
+      case "zh-Hant":
+        return `週四`;
+      case "en-XA":
+        return `[Ţĥû ~]`;
+      case "ar-XB":
+        return `‮Thu‬`;
+    }
+    return `Thu`;
+  }
+  function settingsAutomationTiedNote(input) {
+    const runbook = input.runbook;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يأتي مع دليل التشغيل ${runbook}. يُزال عند إيقاف دليل التشغيل.`;
+      case "cs":
+        return `Dodává ji postup ${runbook}. Zmizí, když se tento postup vypne.`;
+      case "de":
+        return `Gehört zum Leitfaden ${runbook}. Sie wird entfernt, wenn der Leitfaden ausgeschaltet wird.`;
+      case "es":
+        return `Viene con el manual ${runbook}. Se quita al desactivar el manual.`;
+      case "fr":
+        return `Fournie par la procédure ${runbook}. Elle est retirée quand la procédure est désactivée.`;
+      case "ja":
+        return `ランブック「${runbook}」に付属しています。ランブックをオフにすると削除されます。`;
+      case "ko":
+        return `${runbook} 런북과 함께 제공됩니다. 런북을 끄면 함께 없어집니다.`;
+      case "pl":
+        return `Jest częścią procedury ${runbook}. Znika po wyłączeniu procedury.`;
+      case "pt-BR":
+        return `Vem com o manual ${runbook}. É removida quando o manual é desativado.`;
+      case "ru":
+        return `Появилась вместе с руководством ${runbook}. Удаляется, когда руководство выключают.`;
+      case "vi":
+        return `Đi kèm với quy trình ${runbook}. Sẽ bị gỡ khi tắt quy trình.`;
+      case "zh-Hans":
+        return `随 ${runbook} 操作手册提供。关闭该手册时会一并移除。`;
+      case "zh-Hant":
+        return `隨 ${runbook} 作業手冊提供。關閉該手冊時會一併移除。`;
+      case "en-XA":
+        return `[Çöɱéš ŵîţĥ ţĥé ${runbook} ŕûñƀööķ. Îţ ĝöéš ŵĥéñ ţĥé ŕûñƀööķ îš ţûŕñéð öƒƒ. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Comes with the ‬${runbook}‮ runbook. It goes when the runbook is turned off.‬`;
+    }
+    return `Comes with the ${runbook} runbook. It goes when the runbook is turned off.`;
+  }
   function settingsAutomationTimeZone() {
     switch (currentLanguage()) {
       case "ar":
         return `المنطقة الزمنية`;
+      case "cs":
+        return `Časové pásmo`;
       case "de":
         return `Zeitzone`;
       case "es":
@@ -9878,6 +12362,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `タイムゾーン`;
       case "ko":
         return `시간대`;
+      case "pl":
+        return `Strefa czasowa`;
       case "pt-BR":
         return `Fuso horário`;
       case "ru":
@@ -9895,10 +12381,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Time zone`;
   }
+  function settingsAutomationTue() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ثلاثاء`;
+      case "cs":
+        return `Út`;
+      case "de":
+        return `Di`;
+      case "es":
+        return `Mar`;
+      case "fr":
+        return `Mar`;
+      case "ja":
+        return `火`;
+      case "ko":
+        return `화`;
+      case "pl":
+        return `wt.`;
+      case "pt-BR":
+        return `Ter`;
+      case "ru":
+        return `Вт`;
+      case "vi":
+        return `Th 3`;
+      case "zh-Hans":
+        return `周二`;
+      case "zh-Hant":
+        return `週二`;
+      case "en-XA":
+        return `[Ţûé ~]`;
+      case "ar-XB":
+        return `‮Tue‬`;
+    }
+    return `Tue`;
+  }
   function settingsAutomationTurnOn() {
     switch (currentLanguage()) {
       case "ar":
         return `تشغيل`;
+      case "cs":
+        return `Zapnout`;
       case "de":
         return `Einschalten`;
       case "es":
@@ -9909,6 +12432,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `オンにする`;
       case "ko":
         return `켜기`;
+      case "pl":
+        return `Włącz`;
       case "pt-BR":
         return `Ativar`;
       case "ru":
@@ -9930,6 +12455,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تشغيل هذه الأتمتة؟`;
+      case "cs":
+        return `Zapnout tuto automatizaci?`;
       case "de":
         return `Diese Automatisierung einschalten?`;
       case "es":
@@ -9940,6 +12467,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `この自動化をオンにしますか？`;
       case "ko":
         return `이 자동화를 켤까요?`;
+      case "pl":
+        return `Włączyć tę automatyzację?`;
       case "pt-BR":
         return `Ativar esta automação?`;
       case "ru":
@@ -9957,11 +12486,83 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Turn on this automation?`;
   }
+  function settingsAutomationUnreadable() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّرت قراءة عمليات الأتمتة الآن.`;
+      case "cs":
+        return `Vaše automatizace teď nejde načíst.`;
+      case "de":
+        return `Deine Automatisierungen können gerade nicht gelesen werden.`;
+      case "es":
+        return `Ahora no se pueden leer tus automatizaciones.`;
+      case "fr":
+        return `Impossible de lire vos automatisations pour le moment.`;
+      case "ja":
+        return `自動化を今は読み込めません。`;
+      case "ko":
+        return `지금은 자동화를 읽을 수 없어요.`;
+      case "pl":
+        return `Nie można teraz odczytać twoich automatyzacji.`;
+      case "pt-BR":
+        return `Não é possível ler suas automações agora.`;
+      case "ru":
+        return `Сейчас не удаётся прочитать ваши автоматизации.`;
+      case "vi":
+        return `Hiện không thể đọc các tự động hóa của bạn.`;
+      case "zh-Hans":
+        return `目前无法读取你的自动化。`;
+      case "zh-Hant":
+        return `目前無法讀取你的自動化。`;
+      case "en-XA":
+        return `[Ýöûŕ áûţöɱáţîöñš çáññöţ ƀé ŕéáð ŕîĝĥţ ñöŵ. ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your automations cannot be read right now.‬`;
+    }
+    return `Your automations cannot be read right now.`;
+  }
+  function settingsAutomationUseOnWhen() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `في انتظار أن يضم «الاستخدام في» الخاص بتكاملها مشروعها`;
+      case "cs":
+        return `Čeká, až volba „Použít pro“ jeho integrace uvede jeho projekt`;
+      case "de":
+        return `Wartet darauf, dass „Verwenden für“ ihrer Integration ihr Projekt aufnimmt`;
+      case "es":
+        return `Esperando a que el «Usar en» de su integración incluya su proyecto`;
+      case "fr":
+        return `En attente que le réglage « Utiliser pour » de son intégration inclue son projet`;
+      case "ja":
+        return `連携の使用先にこのプロジェクトが加わるのを待っています`;
+      case "ko":
+        return `연동의 사용 범위에 프로젝트가 들어가기를 기다리는 중`;
+      case "pl":
+        return `Czeka, aż „Używaj w” jej integracji obejmie jej projekt`;
+      case "pt-BR":
+        return `Aguardando o “Usar em” da integração incluir o projeto dela`;
+      case "ru":
+        return `Ждёт, пока «Использовать в» её интеграции включит её проект`;
+      case "vi":
+        return `Đang chờ mục Dùng cho của tích hợp có dự án của nó`;
+      case "zh-Hans":
+        return `正在等待它的集成的“用于”包含它的项目`;
+      case "zh-Hant":
+        return `正在等待它的整合的「用於」包含它的專案`;
+      case "en-XA":
+        return `[Ŵáîţîñĝ ƒöŕ îţš îñţéĝŕáţîöñ'š Ûšé öñ ţö ļîšţ îţš þŕöĵéçţ ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Waiting for its integration's Use on to list its project‬`;
+    }
+    return `Waiting for its integration's Use on to list its project`;
+  }
   function settingsAutomationVersion(input) {
     const version2 = input.version;
     switch (currentLanguage()) {
       case "ar":
         return `النسخة ${version2}`;
+      case "cs":
+        return `verze ${version2}`;
       case "de":
         return `Version ${version2}`;
       case "es":
@@ -9972,6 +12573,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `バージョン ${version2}`;
       case "ko":
         return `버전 ${version2}`;
+      case "pl":
+        return `wersja ${version2}`;
       case "pt-BR":
         return `versão ${version2}`;
       case "ru":
@@ -9989,10 +12592,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `version ${version2}`;
   }
+  function settingsAutomationWed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أربعاء`;
+      case "cs":
+        return `St`;
+      case "de":
+        return `Mi`;
+      case "es":
+        return `Mié`;
+      case "fr":
+        return `Mer`;
+      case "ja":
+        return `水`;
+      case "ko":
+        return `수`;
+      case "pl":
+        return `śr.`;
+      case "pt-BR":
+        return `Qua`;
+      case "ru":
+        return `Ср`;
+      case "vi":
+        return `Th 4`;
+      case "zh-Hans":
+        return `周三`;
+      case "zh-Hant":
+        return `週三`;
+      case "en-XA":
+        return `[Ŵéð ~]`;
+      case "ar-XB":
+        return `‮Wed‬`;
+    }
+    return `Wed`;
+  }
   function settingsAutomationWhatItSends() {
     switch (currentLanguage()) {
       case "ar":
         return `ما ترسله`;
+      case "cs":
+        return `Co odesílá`;
       case "de":
         return `Was sie sendet`;
       case "es":
@@ -10003,6 +12643,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `送信する内容`;
       case "ko":
         return `보내는 것`;
+      case "pl":
+        return `Co wysyła`;
       case "pt-BR":
         return `O que ela envia`;
       case "ru":
@@ -10024,6 +12666,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `متى`;
+      case "cs":
+        return `Kdy`;
       case "de":
         return `Wann`;
       case "es":
@@ -10034,6 +12678,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `タイミング`;
       case "ko":
         return `언제`;
+      case "pl":
+        return `Kiedy`;
       case "pt-BR":
         return `Quando`;
       case "ru":
@@ -10055,6 +12701,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تعمل في هذا الوقت حسب المنطقة الزمنية التي تختارها، أينما كان هذا الحاسوب. تعمل الأتمتة فقط ما دام Infinitary مفتوحًا والحاسوب مستيقظًا؛ وأي تشغيل يفوت في أثناء ذلك يُنفَّذ مرة واحدة عند عودته.`;
+      case "cs":
+        return `Běží v tento čas ve vybraném pásmu, ať je tento počítač kdekoli. Automatizace běží jen tehdy, když je aplikace Infinitary otevřená a počítač nespí; běh zmeškaný mezitím proběhne jednou, až bude zpět.`;
       case "de":
         return `Läuft zu dieser Uhrzeit in der gewählten Zeitzone, wo auch immer dieser Computer ist. Die Automatisierung läuft nur, solange Infinitary geöffnet und der Computer wach ist; ein in der Zwischenzeit verpasster Lauf wird einmal nachgeholt, sobald er zurück ist.`;
       case "es":
@@ -10065,6 +12713,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `このコンピューターがどこにあっても、選んだタイムゾーンのこの時刻に実行します。自動化は Infinitary が開いていてコンピューターがスリープしていない間だけ実行されます。その間に逃した実行は、復帰時に1回行われます。`;
       case "ko":
         return `이 컴퓨터가 어디에 있든 고른 시간대의 이 시각에 실행돼요. 자동화는 Infinitary가 열려 있고 컴퓨터가 깨어 있을 때만 실행돼요. 그동안 놓친 실행은 돌아왔을 때 한 번 실행해요.`;
+      case "pl":
+        return `Uruchamia się o tej godzinie w wybranej strefie, gdziekolwiek jest ten komputer. Automatyzacja działa tylko wtedy, gdy aplikacja Infinitary jest otwarta, a komputer nie jest uśpiony; uruchomienie pominięte w tym czasie odbędzie się raz po wznowieniu pracy.`;
       case "pt-BR":
         return `Roda neste horário no fuso que você escolher, onde quer que este computador esteja. A automação só roda enquanto o Infinitary estiver aberto e o computador estiver ativo; uma execução perdida nesse meio-tempo acontece uma vez quando ele voltar.`;
       case "ru":
@@ -10087,6 +12737,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تعمل في هذا الوقت حسب المنطقة الزمنية التي تختارها. تعمل الأتمتة على ${where}، فقط ما دام Infinitary مفتوحًا هناك والحاسوب مستيقظًا؛ وأي تشغيل يفوت في أثناء ذلك يُنفَّذ مرة واحدة عند عودته.`;
+      case "cs":
+        return `Běží v tento čas ve vybraném pásmu. Automatizace běží na počítači ${where}, jen když je tam aplikace Infinitary otevřená a počítač nespí; běh zmeškaný mezitím proběhne jednou, až bude zpět.`;
       case "de":
         return `Läuft zu dieser Uhrzeit in der gewählten Zeitzone. Die Automatisierung läuft auf ${where}, nur solange Infinitary dort geöffnet und der Computer wach ist; ein in der Zwischenzeit verpasster Lauf wird einmal nachgeholt, sobald er zurück ist.`;
       case "es":
@@ -10097,6 +12749,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `選んだタイムゾーンのこの時刻に実行します。自動化は ${where} で、そこで Infinitary が開いていてスリープしていない間だけ実行されます。その間に逃した実行は、復帰時に1回行われます。`;
       case "ko":
         return `고른 시간대의 이 시각에 실행돼요. 자동화는 ${where}에서 실행되며, 그곳에서 Infinitary가 열려 있고 컴퓨터가 깨어 있을 때만 실행돼요. 그동안 놓친 실행은 돌아왔을 때 한 번 실행해요.`;
+      case "pl":
+        return `Uruchamia się o tej godzinie w wybranej strefie. Automatyzacja działa na komputerze ${where}, tylko wtedy, gdy aplikacja Infinitary jest tam otwarta, a komputer nie jest uśpiony; uruchomienie pominięte w tym czasie odbędzie się raz po wznowieniu pracy.`;
       case "pt-BR":
         return `Roda neste horário no fuso que você escolher. A automação roda em ${where}, só enquanto o Infinitary estiver aberto lá e o computador estiver ativo; uma execução perdida nesse meio-tempo acontece uma vez quando ele voltar.`;
       case "ru":
@@ -10119,6 +12773,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `حتى الساعة ${time2}`;
+      case "cs":
+        return `stav k ${time2}`;
       case "de":
         return `Stand ${time2}`;
       case "es":
@@ -10129,6 +12785,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${time2} 時点`;
       case "ko":
         return `${time2} 기준`;
+      case "pl":
+        return `stan z ${time2}`;
       case "pt-BR":
         return `às ${time2}`;
       case "ru":
@@ -10150,6 +12808,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا تسجيلات دخول بعد.`;
+      case "cs":
+        return `Zatím žádná přihlášení.`;
       case "de":
         return `Noch keine Anmeldungen.`;
       case "es":
@@ -10160,6 +12820,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `サインインはまだありません。`;
       case "ko":
         return `아직 로그인이 없어요.`;
+      case "pl":
+        return `Brak logowań.`;
       case "pt-BR":
         return `Nenhum login ainda.`;
       case "ru":
@@ -10182,6 +12844,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تسجيلات الدخول الخاصة به. المهمة التي تعمل ${where} تستخدم هذه فقط.`;
+      case "cs":
+        return `Vlastní přihlášení. Úkol, který běží ${where}, používá jen tato.`;
       case "de":
         return `Seine eigenen Anmeldungen. Eine Aufgabe, die ${where} läuft, nutzt nur diese.`;
       case "es":
@@ -10192,6 +12856,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `専用のサインインです。タスクを${where}実行するときは、これだけを使います。`;
       case "ko":
         return `전용 로그인이에요. ${where} 실행되는 작업은 이 로그인만 써요.`;
+      case "pl":
+        return `Własne logowania. Zadanie, które działa ${where}, używa tylko ich.`;
       case "pt-BR":
         return `Os logins próprios dele. Uma tarefa que roda ${where} usa só estes.`;
       case "ru":
@@ -10215,6 +12881,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم يذكر ${who} ما هو مسجّل الدخول إليه. قد يحتاج إلى نسخة Infinitary الموجودة على ${home}.`;
+      case "cs":
+        return `${who} neuvedl, k čemu je přihlášen. Možná potřebuje verzi aplikace Infinitary, kterou má ${home}.`;
       case "de":
         return `${who} hat nicht gesagt, wobei er angemeldet ist. Er braucht vielleicht die Infinitary-Version von ${home}.`;
       case "es":
@@ -10225,6 +12893,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${who} から、サインイン先の応答がありませんでした。${home} と同じバージョンの Infinitary が必要な可能性があります。`;
       case "ko":
         return `${who}이(가) 어디에 로그인되어 있는지 알려 주지 않았어요. ${home}의 Infinitary 버전이 필요할 수 있어요.`;
+      case "pl":
+        return `${who}: brak informacji o tym, gdzie jest zalogowane. Być może potrzebna jest tam ta sama wersja Infinitary, co na komputerze ${home}.`;
       case "pt-BR":
         return `${who} não disse em que está com login. Talvez precise da versão do Infinitary de ${home}.`;
       case "ru":
@@ -10246,6 +12916,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `واجهة API مخصصة`;
+      case "cs":
+        return `Vlastní API`;
       case "de":
         return `Eigene API`;
       case "es":
@@ -10256,6 +12928,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `カスタム API`;
       case "ko":
         return `사용자 지정 API`;
+      case "pl":
+        return `Własne API`;
       case "pt-BR":
         return `API personalizada`;
       case "ru":
@@ -10278,6 +12952,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تبقى عمليات تسجيل الدخول على ${home}. أضف حسابًا أو أوقفه مؤقتًا أو أزله هناك.`;
+      case "cs":
+        return `Přihlášení zůstávají na počítači ${home}. Účet tam můžete přidat, pozastavit nebo odebrat.`;
       case "de":
         return `Anmeldungen bleiben auf ${home}. Dort kannst du ein Konto hinzufügen, pausieren oder entfernen.`;
       case "es":
@@ -10288,6 +12964,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `サインインは ${home} に保管されます。アカウントの追加、一時停止、削除はそちらで行ってください。`;
       case "ko":
         return `로그인은 ${home}에 보관돼요. 계정 추가, 일시 정지, 제거는 그곳에서 하세요.`;
+      case "pl":
+        return `Logowania pozostają na komputerze ${home}. Tam dodasz, zapauzujesz lub usuniesz konto.`;
       case "pt-BR":
         return `Os logins ficam em ${home}. Adicione, pause ou remova uma conta lá.`;
       case "ru":
@@ -10305,10 +12983,144 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Sign-ins stay on ${home}. Add, pause or remove an account there.`;
   }
+  function settingsPhoneAutomationActive(input) {
+    const count = formatNumber(input.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return `نشطة: ${count}`;
+          case "one":
+            return `نشطة: ${count}`;
+          case "two":
+            return `نشطة: ${count}`;
+          case "few":
+            return `نشطة: ${count}`;
+          case "many":
+            return `نشطة: ${count}`;
+          default:
+            return `نشطة: ${count}`;
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} aktivní`;
+          case "few":
+            return `${count} aktivní`;
+          case "many":
+            return `${count} aktivní`;
+          default:
+            return `${count} aktivních`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} aktiv`;
+          default:
+            return `${count} aktiv`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `activas: ${count}`;
+          case "many":
+            return `activas: ${count}`;
+          default:
+            return `activas: ${count}`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} active`;
+          case "many":
+            return `${count} actives`;
+          default:
+            return `${count} actives`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}件が有効`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}개 실행 중`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} aktywna`;
+          case "few":
+            return `${count} aktywne`;
+          case "many":
+            return `${count} aktywnych`;
+          default:
+            return `${count} aktywnej`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} ativa`;
+          case "many":
+            return `${count} ativas`;
+          default:
+            return `${count} ativas`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} активная`;
+          case "few":
+            return `${count} активные`;
+          case "many":
+            return `${count} активных`;
+          default:
+            return `${count} активные`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count} đang hoạt động`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count} 个启用中`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count} 個啟用中`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[${count} áçţîṽé ~~~]`;
+          default:
+            return `[${count} áçţîṽé ~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `${count}‮ active‬`;
+          default:
+            return `${count}‮ active‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `${count} active`;
+      default:
+        return `${count} active`;
+    }
+  }
   function settingsPhoneAutomationLead() {
     switch (currentLanguage()) {
       case "ar":
         return `رسائل يتلقاها نائب القبطان وفق جدول.`;
+      case "cs":
+        return `Zprávy, které váš první důstojník dostává podle rozvrhu.`;
       case "de":
         return `Nachrichten, die dein erster Offizier nach Zeitplan bekommt.`;
       case "es":
@@ -10319,6 +13131,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `スケジュールに沿って一等航海士に届くプロンプトです。`;
       case "ko":
         return `일정에 따라 일등항해사가 받는 메시지예요.`;
+      case "pl":
+        return `Wiadomości, które twój pierwszy oficer dostaje według harmonogramu.`;
       case "pt-BR":
         return `Pedidos que seu imediato recebe em horários agendados.`;
       case "ru":
@@ -10336,11 +13150,182 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Prompts your first mate gets on a schedule.`;
   }
+  function settingsPhoneAutomationPaused(input) {
+    const active = input.active;
+    const count = formatNumber(input.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return ledRightToLeft(`${active} · موقوفة مؤقتًا: ${count}`);
+          case "one":
+            return ledRightToLeft(`${active} · موقوفة مؤقتًا: ${count}`);
+          case "two":
+            return ledRightToLeft(`${active} · موقوفة مؤقتًا: ${count}`);
+          case "few":
+            return ledRightToLeft(`${active} · موقوفة مؤقتًا: ${count}`);
+          case "many":
+            return ledRightToLeft(`${active} · موقوفة مؤقتًا: ${count}`);
+          default:
+            return ledRightToLeft(`${active} · موقوفة مؤقتًا: ${count}`);
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${active} · ${count} pozastavená`;
+          case "few":
+            return `${active} · ${count} pozastavené`;
+          case "many":
+            return `${active} · ${count} pozastavené`;
+          default:
+            return `${active} · ${count} pozastavených`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${active} · ${count} pausiert`;
+          default:
+            return `${active} · ${count} pausiert`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${active} · en pausa: ${count}`;
+          case "many":
+            return `${active} · en pausa: ${count}`;
+          default:
+            return `${active} · en pausa: ${count}`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${active} · ${count} en pause`;
+          case "many":
+            return `${active} · ${count} en pause`;
+          default:
+            return `${active} · ${count} en pause`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${active} · ${count}件が一時停止中`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${active} · ${count}개 일시 정지됨`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${active} · ${count} na pauzie`;
+          case "few":
+            return `${active} · ${count} na pauzie`;
+          case "many":
+            return `${active} · ${count} na pauzie`;
+          default:
+            return `${active} · ${count} na pauzie`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${active} · ${count} pausada`;
+          case "many":
+            return `${active} · ${count} pausadas`;
+          default:
+            return `${active} · ${count} pausadas`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${active} · ${count} на паузе`;
+          case "few":
+            return `${active} · ${count} на паузе`;
+          case "many":
+            return `${active} · ${count} на паузе`;
+          default:
+            return `${active} · ${count} на паузе`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${active} · ${count} đang tạm dừng`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${active} · ${count} 个已暂停`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${active} · ${count} 個已暫停`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[${active} · ${count} þáûšéð ~~~~]`;
+          default:
+            return `[${active} · ${count} þáûšéð ~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `${active}‮ · ‬${count}‮ paused‬`;
+          default:
+            return `${active}‮ · ‬${count}‮ paused‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `${active} · ${count} paused`;
+      default:
+        return `${active} · ${count} paused`;
+    }
+  }
+  function settingsPhoneAutomationUnreadable(input) {
+    const summary = input.summary;
+    switch (currentLanguage()) {
+      case "ar":
+        return ledRightToLeft(`${summary} · تتعذّر قراءتها`);
+      case "cs":
+        return `${summary} · nelze načíst`;
+      case "de":
+        return `${summary} · nicht lesbar`;
+      case "es":
+        return `${summary} · no se puede leer`;
+      case "fr":
+        return `${summary} · illisible`;
+      case "ja":
+        return `${summary} · 読み取れません`;
+      case "ko":
+        return `${summary} · 읽을 수 없음`;
+      case "pl":
+        return `${summary} · nie można odczytać`;
+      case "pt-BR":
+        return `${summary} · não pode ser lida`;
+      case "ru":
+        return `${summary} · не удаётся прочитать`;
+      case "vi":
+        return `${summary} · không thể đọc`;
+      case "zh-Hans":
+        return `${summary} · 无法读取`;
+      case "zh-Hant":
+        return `${summary} · 無法讀取`;
+      case "en-XA":
+        return `[${summary} · çáññöţ ƀé ŕéáð ~~~~~~]`;
+      case "ar-XB":
+        return `${summary}‮ · cannot be read‬`;
+    }
+    return `${summary} · cannot be read`;
+  }
   function settingsPhoneAutomationsThere(input) {
     const home = input.home;
     switch (currentLanguage()) {
       case "ar":
         return `لإنشاء أتمتة أو تغييرها أو حذفها، افتح الإعدادات ← الأتمتة على ${home}.`;
+      case "cs":
+        return `Chcete-li automatizaci vytvořit, změnit nebo smazat, otevřete na počítači ${home} Nastavení → Automatizace.`;
       case "de":
         return `Um eine Automatisierung zu erstellen, zu ändern oder zu löschen, öffne Einstellungen → Automatisierung auf ${home}.`;
       case "es":
@@ -10351,6 +13336,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `自動化を作成、変更、削除するには、${home} で「設定 → 自動化」を開いてください。`;
       case "ko":
         return `자동화를 만들거나 바꾸거나 삭제하려면 ${home}에서 설정 → 자동화를 여세요.`;
+      case "pl":
+        return `Aby utworzyć, zmienić lub usunąć automatyzację, otwórz Ustawienia → Automatyzacja na komputerze ${home}.`;
       case "pt-BR":
         return `Para criar, alterar ou apagar uma automação, abra Ajustes → Automação em ${home}.`;
       case "ru":
@@ -10372,6 +13359,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `من إعداد نائب القبطان`;
+      case "cs":
+        return `Nastavil váš první důstojník`;
       case "de":
         return `Von deinem ersten Offizier eingerichtet`;
       case "es":
@@ -10382,6 +13371,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士が設定`;
       case "ko":
         return `일등항해사가 설정함`;
+      case "pl":
+        return `Skonfigurowane przez twojego pierwszego oficera`;
       case "pt-BR":
         return `Configurada pelo seu imediato`;
       case "ru":
@@ -10403,6 +13394,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `آخر تشغيل`;
+      case "cs":
+        return `Naposledy spuštěno`;
       case "de":
         return `Zuletzt gelaufen`;
       case "es":
@@ -10413,6 +13406,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `前回の実行`;
       case "ko":
         return `마지막 실행`;
+      case "pl":
+        return `Ostatnie uruchomienie`;
       case "pt-BR":
         return `Última execução`;
       case "ru":
@@ -10434,6 +13429,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `التشغيل التالي`;
+      case "cs":
+        return `Další běh`;
       case "de":
         return `Nächster Lauf`;
       case "es":
@@ -10444,6 +13441,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `次回の実行`;
       case "ko":
         return `다음 실행`;
+      case "pl":
+        return `Następne uruchomienie`;
       case "pt-BR":
         return `Próxima execução`;
       case "ru":
@@ -10465,6 +13464,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا توجد حسابات بعد.`;
+      case "cs":
+        return `Zatím žádné účty.`;
       case "de":
         return `Noch keine Konten.`;
       case "es":
@@ -10475,6 +13476,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `アカウントはまだありません。`;
       case "ko":
         return `아직 계정이 없어요.`;
+      case "pl":
+        return `Nie ma jeszcze kont.`;
       case "pt-BR":
         return `Ainda não há contas.`;
       case "ru":
@@ -10497,6 +13500,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا توجد عمليات أتمتة بعد. أنشئ واحدة على ${home}، أو أخبر نائب القبطان بما تريد تشغيله ومتى.`;
+      case "cs":
+        return `Zatím žádné automatizace. Vytvořte nějakou na počítači ${home}, nebo řekněte prvnímu důstojníkovi, co a kdy má spouštět.`;
       case "de":
         return `Noch keine Automatisierungen. Erstell eine auf ${home} oder sag deinem ersten Offizier, was wann laufen soll.`;
       case "es":
@@ -10507,6 +13512,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `自動化はまだありません。${home} で作成するか、何をいつ実行するかを一等航海士に伝えてください。`;
       case "ko":
         return `아직 자동화가 없어요. ${home}에서 만들거나, 일등항해사에게 무엇을 언제 실행할지 말해 주세요.`;
+      case "pl":
+        return `Nie ma jeszcze automatyzacji. Utwórz ją na komputerze ${home} albo powiedz swojemu pierwszemu oficerowi, co i kiedy ma uruchamiać.`;
       case "pt-BR":
         return `Ainda não há automações. Crie uma em ${home} ou diga ao seu imediato o que executar e quando.`;
       case "ru":
@@ -10529,6 +13536,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا توجد مشاريع بعد. أضف واحدًا في الإعدادات ← المشاريع على ${home}.`;
+      case "cs":
+        return `Zatím žádné projekty. Přidejte nějaký na počítači ${home} v Nastavení → Projekty.`;
       case "de":
         return `Noch keine Projekte. Füg eins unter Einstellungen → Projekte auf ${home} hinzu.`;
       case "es":
@@ -10539,6 +13548,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトはまだありません。${home} の「設定 → プロジェクト」で追加してください。`;
       case "ko":
         return `아직 프로젝트가 없어요. ${home}의 설정 → 프로젝트에서 추가하세요.`;
+      case "pl":
+        return `Nie ma jeszcze projektów. Dodaj projekt w sekcji Ustawienia → Projekty na komputerze ${home}.`;
       case "pt-BR":
         return `Ainda não há projetos. Adicione um em Ajustes → Projetos em ${home}.`;
       case "ru":
@@ -10574,6 +13585,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `هل تريد إيقاف كل عمليات الأتمتة العاملة (${count}) مؤقتًا؟`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Pozastavit ${count} běžící automatizaci?`;
+          case "few":
+            return `Pozastavit všechny ${count} běžící automatizace?`;
+          case "many":
+            return `Pozastavit ${count} běžící automatizace?`;
+          default:
+            return `Pozastavit všech ${count} běžících automatizací?`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -10608,6 +13630,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `실행되는 자동화 ${count}개를 일시 정지할까요?`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `Zapauzować ${count} działającą automatyzację?`;
+          case "few":
+            return `Zapauzować wszystkie ${count} działające automatyzacje?`;
+          case "many":
+            return `Zapauzować wszystkie ${count} działających automatyzacji?`;
+          default:
+            return `Zapauzować wszystkie ${count} działającej automatyzacji?`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -10671,6 +13704,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لإضافة مشروع أو إزالته، أو تغيير مجلده، افتح الإعدادات ← المشاريع على ${home}.`;
+      case "cs":
+        return `Chcete-li přidat nebo odebrat projekt či změnit jeho složku, otevřete na počítači ${home} Nastavení → Projekty.`;
       case "de":
         return `Um ein Projekt hinzuzufügen oder zu entfernen oder seinen Ordner zu ändern, öffne Einstellungen → Projekte auf ${home}.`;
       case "es":
@@ -10681,6 +13716,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトの追加や削除、フォルダの変更をするには、${home} で「設定 → プロジェクト」を開いてください。`;
       case "ko":
         return `프로젝트를 추가하거나 제거하거나 폴더를 바꾸려면 ${home}에서 설정 → 프로젝트를 여세요.`;
+      case "pl":
+        return `Aby dodać lub usunąć projekt albo zmienić jego folder, otwórz Ustawienia → Projekty na komputerze ${home}.`;
       case "pt-BR":
         return `Para adicionar ou remover um projeto, ou mudar a pasta dele, abra Ajustes → Projetos em ${home}.`;
       case "ru":
@@ -10702,6 +13739,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إرشادات يتبعها نائب القبطان والطاقم. أوقف أحدها للعمل من دونه.`;
+      case "cs":
+        return `Návody, kterými se řídí váš první důstojník a posádka. Když některý vypnete, pracují bez něj.`;
       case "de":
         return `Anleitungen, denen dein erster Offizier und deine Crew folgen. Schalte eine aus, um ohne sie zu arbeiten.`;
       case "es":
@@ -10712,6 +13751,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士と乗組員が従う手引きです。オフにすると、その手引きなしで作業します。`;
       case "ko":
         return `일등항해사와 선원들이 따르는 안내예요. 하나를 끄면 그 안내 없이 일해요.`;
+      case "pl":
+        return `Wskazówki, którymi kierują się twój pierwszy oficer i załoga. Wyłącz procedurę, aby pracować bez niej.`;
       case "pt-BR":
         return `Orientações que seu imediato e a tripulação seguem. Desative uma para trabalhar sem ela.`;
       case "ru":
@@ -10729,10 +13770,277 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Guidance your first mate and crew follow. Turn one off to work without it.`;
   }
+  function settingsPhoneRunbooksOff(input) {
+    const count = formatNumber(input.count);
+    const on = input.on;
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return ledRightToLeft(`${on} · معطّلة: ${count}`);
+          case "one":
+            return ledRightToLeft(`${on} · معطّلة: ${count}`);
+          case "two":
+            return ledRightToLeft(`${on} · معطّلة: ${count}`);
+          case "few":
+            return ledRightToLeft(`${on} · معطّلة: ${count}`);
+          case "many":
+            return ledRightToLeft(`${on} · معطّلة: ${count}`);
+          default:
+            return ledRightToLeft(`${on} · معطّلة: ${count}`);
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${on} · ${count} vypnutý`;
+          case "few":
+            return `${on} · ${count} vypnuté`;
+          case "many":
+            return `${on} · ${count} vypnutého`;
+          default:
+            return `${on} · ${count} vypnutých`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${on} · ${count} aus`;
+          default:
+            return `${on} · ${count} aus`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${on} · desactivados: ${count}`;
+          case "many":
+            return `${on} · desactivados: ${count}`;
+          default:
+            return `${on} · desactivados: ${count}`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${on} · ${count} désactivée`;
+          case "many":
+            return `${on} · ${count} désactivées`;
+          default:
+            return `${on} · ${count} désactivées`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${on} · ${count}件がオフ`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${on} · ${count}개 꺼짐`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${on} · ${count} wyłączona`;
+          case "few":
+            return `${on} · ${count} wyłączone`;
+          case "many":
+            return `${on} · ${count} wyłączonych`;
+          default:
+            return `${on} · ${count} wyłączonej`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${on} · ${count} desativado`;
+          case "many":
+            return `${on} · ${count} desativados`;
+          default:
+            return `${on} · ${count} desativados`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${on} · выключено: ${count}`;
+          case "few":
+            return `${on} · выключено: ${count}`;
+          case "many":
+            return `${on} · выключено: ${count}`;
+          default:
+            return `${on} · выключено: ${count}`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${on} · ${count} đang tắt`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${on} · ${count} 个关闭`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${on} · ${count} 個關閉`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[${on} · ${count} öƒƒ ~~~]`;
+          default:
+            return `[${on} · ${count} öƒƒ ~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `${on}‮ · ‬${count}‮ off‬`;
+          default:
+            return `${on}‮ · ‬${count}‮ off‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `${on} · ${count} off`;
+      default:
+        return `${on} · ${count} off`;
+    }
+  }
+  function settingsPhoneRunbooksOn(input) {
+    const count = formatNumber(input.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input.count)) {
+          case "zero":
+            return `مفعّلة: ${count}`;
+          case "one":
+            return `مفعّلة: ${count}`;
+          case "two":
+            return `مفعّلة: ${count}`;
+          case "few":
+            return `مفعّلة: ${count}`;
+          case "many":
+            return `مفعّلة: ${count}`;
+          default:
+            return `مفعّلة: ${count}`;
+        }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} zapnutý`;
+          case "few":
+            return `${count} zapnuté`;
+          case "many":
+            return `${count} zapnutého`;
+          default:
+            return `${count} zapnutých`;
+        }
+      case "de":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} an`;
+          default:
+            return `${count} an`;
+        }
+      case "es":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `activados: ${count}`;
+          case "many":
+            return `activados: ${count}`;
+          default:
+            return `activados: ${count}`;
+        }
+      case "fr":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} activée`;
+          case "many":
+            return `${count} activées`;
+          default:
+            return `${count} activées`;
+        }
+      case "ja":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}件がオン`;
+        }
+      case "ko":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count}개 켜짐`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} włączona`;
+          case "few":
+            return `${count} włączone`;
+          case "many":
+            return `${count} włączonych`;
+          default:
+            return `${count} włączonej`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} ativado`;
+          case "many":
+            return `${count} ativados`;
+          default:
+            return `${count} ativados`;
+        }
+      case "ru":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `включено: ${count}`;
+          case "few":
+            return `включено: ${count}`;
+          case "many":
+            return `включено: ${count}`;
+          default:
+            return `включено: ${count}`;
+        }
+      case "vi":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count} đang bật`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count} 个开启`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input.count)) {
+          default:
+            return `${count} 個開啟`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `[${count} öñ ~]`;
+          default:
+            return `[${count} öñ ~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input.count, "en")) {
+          case "one":
+            return `${count}‮ on‬`;
+          default:
+            return `${count}‮ on‬`;
+        }
+    }
+    switch (pluralCategory(input.count)) {
+      case "one":
+        return `${count} on`;
+      default:
+        return `${count} on`;
+    }
+  }
   function settingsPhoneSave() {
     switch (currentLanguage()) {
       case "ar":
         return `حفظ`;
+      case "cs":
+        return `Uložit`;
       case "de":
         return `Speichern`;
       case "es":
@@ -10743,6 +14051,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `保存`;
       case "ko":
         return `저장`;
+      case "pl":
+        return `Zapisz`;
       case "pt-BR":
         return `Salvar`;
       case "ru":
@@ -10765,6 +14075,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const where = input.where;
     switch (currentLanguage()) {
       case "ar":
+        return ledRightToLeft(`${action} ${where}.`);
+      case "cs":
         return `${action} ${where}.`;
       case "de":
         return `${action} ${where}.`;
@@ -10776,6 +14088,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${action}は${where}行ってください。`;
       case "ko":
         return `${where} ${action}.`;
+      case "pl":
+        return `${action} ${where}.`;
       case "pt-BR":
         return `${action} ${where}.`;
       case "ru":
@@ -10797,6 +14111,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سجّل الدخول`;
+      case "cs":
+        return `Přihlásit se`;
       case "de":
         return `Anmelden`;
       case "es":
@@ -10807,6 +14123,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `サインイン`;
       case "ko":
         return `로그인하세요`;
+      case "pl":
+        return `Zaloguj się`;
       case "pt-BR":
         return `Faça login`;
       case "ru":
@@ -10829,7 +14147,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const reason = input.reason;
     switch (currentLanguage()) {
       case "ar":
-        return `${reason} اختر تكاملها مجددًا في الإعدادات ← الأتمتة على ${home}.`;
+        return ledRightToLeft(`${reason} اختر تكاملها مجددًا في الإعدادات ← الأتمتة على ${home}.`);
+      case "cs":
+        return `${reason} Integraci této automatizace znovu vyberte na počítači ${home} v Nastavení → Automatizace.`;
       case "de":
         return `${reason} Wähl ihre Integration unter Einstellungen → Automatisierung auf ${home} erneut aus.`;
       case "es":
@@ -10840,6 +14160,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${reason}連携は、${home} の「設定 → 自動化」で選び直してください。`;
       case "ko":
         return `${reason} ${home}의 설정 → 자동화에서 연동을 다시 고르세요.`;
+      case "pl":
+        return `${reason} Wybierz ponownie jej integrację w sekcji Ustawienia → Automatyzacja na komputerze ${home}.`;
       case "pt-BR":
         return `${reason} Escolha a integração dela de novo em Ajustes → Automação em ${home}.`;
       case "ru":
@@ -10861,6 +14183,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `اليوم غير مكتمل`;
+      case "cs":
+        return `Dnešní údaje jsou neúplné`;
       case "de":
         return `Heute ist unvollständig`;
       case "es":
@@ -10871,6 +14195,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `今日はまだ途中です`;
       case "ko":
         return `오늘은 아직 진행 중`;
+      case "pl":
+        return `Dane z dzisiaj są niepełne`;
       case "pt-BR":
         return `Hoje está incompleto`;
       case "ru":
@@ -10893,6 +14219,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المهام الأخيرة وتفاصيل كل نموذج موجودة في الإعدادات ← الاستخدام على ${home}.`;
+      case "cs":
+        return `Nedávné úkoly a podrobnosti o jednotlivých modelech najdete na počítači ${home} v Nastavení → Využití.`;
       case "de":
         return `Letzte Aufgaben und die Details zu jedem Modell stehen unter Einstellungen → Nutzung auf ${home}.`;
       case "es":
@@ -10903,6 +14231,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `最近のタスクと各モデルの詳細は、${home} の「設定 → 使用量」にあります。`;
       case "ko":
         return `최근 작업과 모델별 세부 정보는 ${home}의 설정 → 사용량에 있어요.`;
+      case "pl":
+        return `Ostatnie zadania i szczegóły każdego modelu są w sekcji Ustawienia → Użycie na komputerze ${home}.`;
       case "pt-BR":
         return `As tarefas recentes e os detalhes de cada modelo estão em Ajustes → Uso em ${home}.`;
       case "ru":
@@ -10920,11 +14250,49 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Recent tasks and each model's detail are in Settings → Usage on ${home}.`;
   }
+  function settingsPhoneUseOnThere(input) {
+    const home = input.home;
+    switch (currentLanguage()) {
+      case "ar":
+        return `«الاستخدام في» الخاص بتكاملها لا يضم مشروع هذه القاعدة، لذا لا تقرأ أي أحداث. غيّر «الاستخدام في» في الإعدادات ← التكاملات على ${home}.`;
+      case "cs":
+        return `Nastavení „Použít pro“ jeho integrace vylučuje projekt tohoto pravidla, takže nečte žádné události. Změňte „Použít pro“ na počítači ${home} v Nastavení → Integrace.`;
+      case "de":
+        return `„Verwenden für“ ihrer Integration schließt das Projekt dieser Regel aus, daher liest sie keine Ereignisse. Ändere „Verwenden für“ unter Einstellungen → Integrationen auf ${home}.`;
+      case "es":
+        return `El «Usar en» de su integración deja fuera el proyecto de esta regla, así que no lee eventos. Cambia «Usar en» en Configuración → Integraciones en ${home}.`;
+      case "fr":
+        return `Le réglage « Utiliser pour » de son intégration exclut le projet de cette règle : elle ne lit aucun événement. Modifiez « Utiliser pour » dans Réglages → Intégrations sur ${home}.`;
+      case "ja":
+        return `この連携の使用先にこのルールのプロジェクトが含まれていないため、イベントを読みません。${home} の「設定 → 連携」で使用先を変更してください。`;
+      case "ko":
+        return `이 연동의 사용 범위가 이 규칙의 프로젝트를 빼고 있어서 이벤트를 읽지 않아요. ${home}의 설정 → 연동에서 사용 범위를 바꾸세요.`;
+      case "pl":
+        return `Ustawienie „Używaj w” jej integracji pomija projekt tej reguły, więc nie odczytuje ona zdarzeń. Zmień „Używaj w” w sekcji Ustawienia → Integracje na komputerze ${home}.`;
+      case "pt-BR":
+        return `O “Usar em” da integração dela deixa de fora o projeto desta regra, então ela não lê eventos. Mude o “Usar em” em Ajustes → Integrações em ${home}.`;
+      case "ru":
+        return `«Использовать в» её интеграции не включает проект этой автоматизации, поэтому она не читает события. Измените «Использовать в» в разделе «Настройки → Интеграции» на компьютере ${home}.`;
+      case "vi":
+        return `Mục Dùng cho của tích hợp không có dự án của quy tắc này, nên nó không đọc sự kiện nào. Hãy đổi Dùng cho trong Cài đặt → Tích hợp trên ${home}.`;
+      case "zh-Hans":
+        return `它的集成的“用于”没有包含这条规则的项目，所以它不会读取任何事件。请在 ${home} 上的“设置” → “集成”中更改“用于”。`;
+      case "zh-Hant":
+        return `它的整合的「用於」沒有包含這條規則的專案，所以它不會讀取任何事件。請在 ${home} 上的「設定 → 整合」更改「用於」。`;
+      case "en-XA":
+        return `[Îţš îñţéĝŕáţîöñ'š Ûšé öñ ķééþš ţĥîš ŕûļé'š þŕöĵéçţ öûţ, šö îţ ŕéáðš ñö éṽéñţš. Çĥáñĝé Ûšé öñ îñ Šéţţîñĝš → Îñţéĝŕáţîöñš öñ ${home}. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Its integration's Use on keeps this rule's project out, so it reads no events. Change Use on in Settings → Integrations on ‬${home}‮.‬`;
+    }
+    return `Its integration's Use on keeps this rule's project out, so it reads no events. Change Use on in Settings → Integrations on ${home}.`;
+  }
   function settingsPolicyRefused(input) {
     const setting = input.setting;
     switch (currentLanguage()) {
       case "ar":
         return `مضبوط من مؤسستك على هذا الحاسوب: ${setting}. لا يمكن تغييره هنا.`;
+      case "cs":
+        return `Nastaveno vaší organizací na tomto počítači: ${setting}. Zde to nelze změnit.`;
       case "de":
         return `Von deiner Organisation auf diesem Computer festgelegt: ${setting}. Das lässt sich hier nicht ändern.`;
       case "es":
@@ -10935,6 +14303,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `このコンピューターで組織が設定しています：${setting}。ここでは変更できません。`;
       case "ko":
         return `이 컴퓨터에서 조직이 설정함: ${setting}. 여기서는 바꿀 수 없어요.`;
+      case "pl":
+        return `Ustawione przez twoją organizację na tym komputerze: ${setting}. Nie można tego tutaj zmienić.`;
       case "pt-BR":
         return `Definido pela sua organização neste computador: ${setting}. Não pode ser alterado aqui.`;
       case "ru":
@@ -10957,6 +14327,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `دليل التشغيل ${name}`;
+      case "cs":
+        return `postup ${name}`;
       case "de":
         return `der Leitfaden ${name}`;
       case "es":
@@ -10967,6 +14339,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ランブック「${name}」`;
       case "ko":
         return `${name} 런북`;
+      case "pl":
+        return `procedura ${name}`;
       case "pt-BR":
         return `o manual ${name}`;
       case "ru":
@@ -10989,6 +14363,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الحسابات: ${accounts}`;
+      case "cs":
+        return `Účty: ${accounts}`;
       case "de":
         return `Konten: ${accounts}`;
       case "es":
@@ -10999,6 +14375,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `アカウント: ${accounts}`;
       case "ko":
         return `계정: ${accounts}`;
+      case "pl":
+        return `Konta: ${accounts}`;
       case "pt-BR":
         return `Contas: ${accounts}`;
       case "ru":
@@ -11021,6 +14399,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const provider = input.provider;
     switch (currentLanguage()) {
       case "ar":
+        return ledRightToLeft(`${provider} ${account}`);
+      case "cs":
         return `${provider} ${account}`;
       case "de":
         return `${provider} ${account}`;
@@ -11031,6 +14411,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ja":
         return `${provider} ${account}`;
       case "ko":
+        return `${provider} ${account}`;
+      case "pl":
         return `${provider} ${account}`;
       case "pt-BR":
         return `${provider} ${account}`;
@@ -11053,6 +14435,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا شيء. ينتظر عمله حتى يشمل «الاستخدام في» لأحد الحسابات هذا المشروع.`;
+      case "cs":
+        return `Žádné. Práce projektu čeká, dokud některý účet nebude mít tento projekt ve volbě „Použít pro“.`;
       case "de":
         return `Keines. Seine Arbeit wartet, bis „Verwenden für“ eines Kontos dieses Projekt enthält.`;
       case "es":
@@ -11063,6 +14447,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ありません。どれかのアカウントの使用先にこのプロジェクトが入るまで、作業は待機します。`;
       case "ko":
         return `없습니다. 어떤 계정의 사용 범위에 이 프로젝트가 들어갈 때까지 작업이 기다립니다.`;
+      case "pl":
+        return `Brak. Praca w tym projekcie czeka, aż ustawienie „Używaj w” któregoś konta obejmie ten projekt.`;
       case "pt-BR":
         return `Nenhuma. O trabalho espera até que o “Usar em” de uma conta inclua este projeto.`;
       case "ru":
@@ -11085,6 +14471,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const where = input.where;
     switch (currentLanguage()) {
       case "ar":
+        return ledRightToLeft(`${account} ${where}`);
+      case "cs":
         return `${account} ${where}`;
       case "de":
         return `${account} ${where}`;
@@ -11096,6 +14484,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${account}（${where}）`;
       case "ko":
         return `${account} (${where})`;
+      case "pl":
+        return `${account} ${where}`;
       case "pt-BR":
         return `${account} ${where}`;
       case "ru":
@@ -11117,6 +14507,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `العمل المنتهي ينتظر كلمتك.`;
+      case "cs":
+        return `Hotová práce čeká na vaše slovo.`;
       case "de":
         return `Fertige Arbeit wartet auf dein Wort.`;
       case "es":
@@ -11127,6 +14519,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `完了した作業はあなたの承認を待ちます。`;
       case "ko":
         return `끝난 작업은 선장님의 말을 기다려요.`;
+      case "pl":
+        return `Ukończona praca czeka na twoje słowo.`;
       case "pt-BR":
         return `O trabalho concluído espera sua palavra.`;
       case "ru":
@@ -11148,6 +14542,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `العمل الذي يجتاز الفحوصات قد يُدمج دون سؤالك.`;
+      case "cs":
+        return `Práce, která projde kontrolami, se smí sloučit bez dotazu.`;
       case "de":
         return `Arbeit, die die Überprüfungen besteht, darf ohne Rückfrage zusammengeführt werden.`;
       case "es":
@@ -11158,6 +14554,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `チェックに合格した作業は、確認なしでマージされることがあります。`;
       case "ko":
         return `검사를 통과한 작업은 묻지 않고 병합될 수 있어요.`;
+      case "pl":
+        return `Praca, która zaliczy kontrole, może zostać scalona bez pytania cię o zgodę.`;
       case "pt-BR":
         return `O trabalho que passa nas verificações pode ser mesclado sem perguntar a você.`;
       case "ru":
@@ -11179,6 +14577,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يُبنى في مكانه. العمل الذي يجتاز الفحوصات يُكتب فور انتهائه.`;
+      case "cs":
+        return `Sestavuje přímo ve složce. Práce, která projde kontrolami, se zapíše, jakmile je hotová.`;
       case "de":
         return `Baut direkt im Ordner. Arbeit, die die Überprüfungen besteht, wird geschrieben, sobald sie fertig ist.`;
       case "es":
@@ -11189,6 +14589,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `その場で作成。チェックに合格した作業は、終わりしだい書き込まれます。`;
       case "ko":
         return `그 자리에서 만들어요. 검사를 통과한 작업은 끝나는 즉시 기록돼요.`;
+      case "pl":
+        return `Buduje bezpośrednio w folderze. Praca, która zaliczy kontrole, jest zapisywana od razu po ukończeniu.`;
       case "pt-BR":
         return `Feito no local. O trabalho que passa nas verificações é gravado assim que fica pronto.`;
       case "ru":
@@ -11210,6 +14612,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `طلبات السحب المجمّعة غير متاحة هنا: لا يستطيع Infinitary فتح طلب سحب مجمّع ودمجه حيث يُستضاف هذا المشروع.`;
+      case "cs":
+        return `Hromadné pull requesty tu nejsou k dispozici: Infinitary nemůže tam, kde tento projekt sídlí, otevřít a sloučit hromadný pull request.`;
       case "de":
         return `Gebündelte Pull Requests gibt es hier nicht: Infinitary kann dort, wo dieses Projekt liegt, keinen gebündelten Pull Request öffnen und zusammenführen.`;
       case "es":
@@ -11220,6 +14624,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ここでは一括プルリクエストは使えません：このプロジェクトの保管先では、Infinitary が一括プルリクエストを開いてマージできません。`;
       case "ko":
         return `여기서는 일괄 끌어오기 요청을 쓸 수 없어요: 이 프로젝트 호스트에서는 Infinitary가 일괄 끌어오기 요청을 열고 병합할 수 없어요.`;
+      case "pl":
+        return `Zbiorcze pull requesty nie są tu dostępne: Infinitary nie może otworzyć ani scalić zbiorczego pull requesta tam, gdzie znajduje się ten projekt.`;
       case "pt-BR":
         return `Solicitações de pull em lote não são oferecidas aqui: o Infinitary não consegue abrir e mesclar uma solicitação de pull em lote onde este projeto fica.`;
       case "ru":
@@ -11241,6 +14647,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `العناية`;
+      case "cs":
+        return `Důkladnost`;
       case "de":
         return `Sorgfalt`;
       case "es":
@@ -11251,6 +14659,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `慎重さ`;
       case "ko":
         return `주의 수준`;
+      case "pl":
+        return `Staranność`;
       case "pt-BR":
         return `Cuidado`;
       case "ru":
@@ -11272,6 +14682,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا شيء`;
+      case "cs":
+        return `žádná`;
       case "de":
         return `keine`;
       case "es":
@@ -11282,6 +14694,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `なし`;
       case "ko":
         return `없음`;
+      case "pl":
+        return `brak`;
       case "pt-BR":
         return `nenhum`;
       case "ru":
@@ -11303,6 +14717,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا شيء هنا يمر عبر بوابة.`;
+      case "cs":
+        return `Nic tu neprochází bránou.`;
       case "de":
         return `Hier geht nichts durch eine Prüfstelle.`;
       case "es":
@@ -11313,6 +14729,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ここでは何も関門を通りません。`;
       case "ko":
         return `여기서는 어떤 관문도 거치지 않아요.`;
+      case "pl":
+        return `Nic tutaj nie przechodzi przez bramkę.`;
       case "pt-BR":
         return `Nada aqui passa por uma etapa de controle.`;
       case "ru":
@@ -11334,6 +14752,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `حد تكلفة المشروع بالدولارات المقدّرة`;
+      case "cs":
+        return `Limit nákladů projektu v odhadovaných dolarech`;
       case "de":
         return `Kostengrenze des Projekts in geschätzten Dollar`;
       case "es":
@@ -11344,6 +14764,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトのコスト上限（推定ドル）`;
       case "ko":
         return `프로젝트 비용 한도(예상 달러)`;
+      case "pl":
+        return `Limit kosztów projektu w szacunkowych dolarach`;
       case "pt-BR":
         return `Limite de custo do projeto em dólares estimados`;
       case "ru":
@@ -11365,6 +14787,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الدولارات المقدّرة لكل مهمة وكل أجزائها. اتبع حد التطبيق في الذكاء، أو حدّد مبلغًا، أو اختر بلا حد.`;
+      case "cs":
+        return `Odhad v dolarech za každý úkol se všemi jeho částmi. Použijte limit aplikace z Inteligence, zadejte částku, nebo zvolte „Bez limitu“.`;
       case "de":
         return `Geschätzte Dollar für jede Aufgabe samt all ihren Teilen. Folge der Grenze der App unter Intelligenz, leg einen Betrag fest oder wähl keine Grenze.`;
       case "es":
@@ -11375,6 +14799,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `各タスクとそのすべてのパートにかかる推定金額（ドル）です。「インテリジェンス」のアプリの上限に従うか、金額を設定するか、上限なしを選びます。`;
       case "ko":
         return `각 작업과 그 모든 부분에 드는 예상 비용(달러)이에요. 지능에 있는 앱의 한도를 따르거나, 금액을 정하거나, 한도 없음을 고르세요.`;
+      case "pl":
+        return `Szacunkowe dolary na każde zadanie i wszystkie jego części. Stosuj limit aplikacji z sekcji Inteligencja, ustaw kwotę lub wybierz brak limitu.`;
       case "pt-BR":
         return `Dólares estimados para cada tarefa e todas as suas partes. Siga o limite do app em Inteligência, defina um valor ou escolha sem limite.`;
       case "ru":
@@ -11396,6 +14822,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `اتباع التطبيق`;
+      case "cs":
+        return `Podle aplikace`;
       case "de":
         return `Wie die App`;
       case "es":
@@ -11406,6 +14834,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `アプリに従う`;
       case "ko":
         return `앱 설정 따르기`;
+      case "pl":
+        return `Jak w aplikacji`;
       case "pt-BR":
         return `Seguir o app`;
       case "ru":
@@ -11427,6 +14857,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بلا حد`;
+      case "cs":
+        return `Bez limitu`;
       case "de":
         return `Keine Grenze`;
       case "es":
@@ -11437,6 +14869,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `上限なし`;
       case "ko":
         return `한도 없음`;
+      case "pl":
+        return `Bez limitu`;
       case "pt-BR":
         return `Sem limite`;
       case "ru":
@@ -11458,6 +14892,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مبلغ خاص`;
+      case "cs":
+        return `Vlastní částka`;
       case "de":
         return `Eigener Betrag`;
       case "es":
@@ -11468,6 +14904,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `独自の金額`;
       case "ko":
         return `직접 정한 금액`;
+      case "pl":
+        return `Własna kwota`;
       case "pt-BR":
         return `Valor próprio`;
       case "ru":
@@ -11489,6 +14927,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `حد التكلفة`;
+      case "cs":
+        return `Limit nákladů`;
       case "de":
         return `Kostengrenze`;
       case "es":
@@ -11499,6 +14939,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `コスト上限`;
       case "ko":
         return `비용 한도`;
+      case "pl":
+        return `Limit kosztów`;
       case "pt-BR":
         return `Limite de custo`;
       case "ru":
@@ -11534,6 +14976,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} مشروع`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} projekt`;
+          case "few":
+            return `${count} projekty`;
+          case "many":
+            return `${count} projektu`;
+          default:
+            return `${count} projektů`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -11568,6 +15021,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `프로젝트 ${count}개`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} projekt`;
+          case "few":
+            return `${count} projekty`;
+          case "many":
+            return `${count} projektów`;
+          default:
+            return `${count} projektu`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -11630,6 +15094,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بطاقات القرار`;
+      case "cs":
+        return `Karty rozhodnutí`;
       case "de":
         return `Entscheidungskarten`;
       case "es":
@@ -11640,6 +15106,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `判断カード`;
       case "ko":
         return `결정 카드`;
+      case "pl":
+        return `Karty decyzji`;
       case "pt-BR":
         return `Cartões de decisão`;
       case "ru":
@@ -11661,6 +15129,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `اسألني`;
+      case "cs":
+        return `Zeptat se mě`;
       case "de":
         return `Mich fragen`;
       case "es":
@@ -11671,6 +15141,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `毎回たずねる`;
       case "ko":
         return `나에게 묻기`;
+      case "pl":
+        return `Pytaj mnie`;
       case "pt-BR":
         return `Me perguntar`;
       case "ru":
@@ -11692,6 +15164,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كل قرار يطلبه فرد الطاقم ينتظر اختيارك.`;
+      case "cs":
+        return `Každé rozhodnutí, na které se člen posádky zeptá, čeká na vaši volbu.`;
       case "de":
         return `Jede Entscheidung, die ein Crewmitglied erfragt, wartet auf deine Wahl.`;
       case "es":
@@ -11702,6 +15176,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `乗組員が求める判断は、すべてあなたの選択を待ちます。`;
       case "ko":
         return `선원이 묻는 모든 결정은 선장님의 선택을 기다려요.`;
+      case "pl":
+        return `Każda decyzja, o którą pyta członek załogi, czeka na twój wybór.`;
       case "pt-BR":
         return `Cada decisão que um tripulante pede espera sua escolha.`;
       case "ru":
@@ -11723,6 +15199,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `القرار تلقائيًا`;
+      case "cs":
+        return `Rozhodnout automaticky`;
       case "de":
         return `Automatisch entscheiden`;
       case "es":
@@ -11733,6 +15211,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `自動で決める`;
       case "ko":
         return `자동으로 결정`;
+      case "pl":
+        return `Decyduj automatycznie`;
       case "pt-BR":
         return `Decidir automaticamente`;
       case "ru":
@@ -11754,6 +15234,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يأخذ التطبيق فورًا الخيار الافتراضي والإجابات الموصى بها من فرد الطاقم، وتعرض ملاحظة كل اختيار.`;
+      case "cs":
+        return `Aplikace hned přijme výchozí a doporučené odpovědi člena posádky a každou volbu ukáže v oznámení.`;
       case "de":
         return `Die App übernimmt sofort die Standardwahl und die empfohlenen Antworten des Crewmitglieds, und ein Hinweis zeigt jede Wahl.`;
       case "es":
@@ -11764,6 +15246,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `アプリが乗組員の既定の選択と推奨の回答をすぐに選び、選んだ内容をお知らせで伝えます。`;
       case "ko":
         return `앱이 선원의 기본 선택과 추천 답을 바로 고르고, 각 선택을 알림으로 보여 줘요.`;
+      case "pl":
+        return `Aplikacja od razu przyjmuje opcje domyślne i polecane odpowiedzi członka załogi, a notatka pokazuje każdy wybór.`;
       case "pt-BR":
         return `O app aceita na hora a opção padrão e as respostas recomendadas do tripulante, e uma nota mostra cada escolha.`;
       case "ru":
@@ -11785,6 +15269,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الدمج والأسرار والإنفاق وتسجيلات الدخول وغيرها من الموافقات تُطلب منك دائمًا.`;
+      case "cs":
+        return `U sloučení, tajných údajů, útrat, přihlášení a dalších souhlasů se vás aplikace vždy zeptá.`;
       case "de":
         return `Zusammenführen, Geheimnisse, Ausgaben, Anmeldungen und andere Zustimmungen fragen immer dich.`;
       case "es":
@@ -11795,6 +15281,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `マージ、シークレット、支出、サインインなどの同意は、必ずあなたに確認します。`;
       case "ko":
         return `병합, 시크릿, 지출, 로그인 같은 동의는 언제나 선장님께 물어요.`;
+      case "pl":
+        return `Scalanie, sekrety, wydatki, logowania i inne zgody zawsze czekają na twoją odpowiedź.`;
       case "pt-BR":
         return `Mesclar, segredos, gastos, logins e outros consentimentos sempre perguntam a você.`;
       case "ru":
@@ -11816,6 +15304,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `اقتراح الافتراضيات`;
+      case "cs":
+        return `Doporučit výchozí volby`;
       case "de":
         return `Standards vorschlagen`;
       case "es":
@@ -11826,6 +15316,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `既定をおすすめ`;
       case "ko":
         return `기본값 추천`;
+      case "pl":
+        return `Polecaj opcje`;
       case "pt-BR":
         return `Recomendar padrões`;
       case "ru":
@@ -11847,6 +15339,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كل قرار ما زال ينتظرك، مع تحديد الخيار الافتراضي والإجابات الموصى بها من فرد الطاقم مسبقًا، فتكفي ضغطة واحدة لقبولها.`;
+      case "cs":
+        return `Každé rozhodnutí na vás dál čeká, ale výchozí a doporučené odpovědi člena posádky už jsou vybrané, takže je přijmete jedním stisknutím.`;
       case "de":
         return `Jede Entscheidung wartet weiter auf dich, mit der Standardwahl und den empfohlenen Antworten des Crewmitglieds schon ausgewählt, sodass ein Klick sie übernimmt.`;
       case "es":
@@ -11857,6 +15351,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `判断はこれまでどおりあなたを待ちますが、乗組員の既定の選択と推奨の回答があらかじめ選ばれていて、ワンタップで受け入れられます。`;
       case "ko":
         return `결정은 여전히 선장님을 기다리지만, 선원의 기본 선택과 추천 답이 미리 골라져 있어 한 번 누르면 받아들여져요.`;
+      case "pl":
+        return `Każda decyzja nadal czeka na ciebie, ale opcje domyślne i polecane odpowiedzi członka załogi są już zaznaczone, więc wystarczy jedno naciśnięcie, aby je przyjąć.`;
       case "pt-BR":
         return `Cada decisão continua esperando por você, com a opção padrão e as respostas recomendadas do tripulante já marcadas, então um toque as aceita.`;
       case "ru":
@@ -11878,6 +15374,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يُقدَّم كطلب سحب حيث يُستضاف المشروع، أو يُدمج مع تغييراتك الأخرى الموافق عليها كطلب سحب مجمّع واحد، أو يُدمج محليًا دون طلب سحب.`;
+      case "cs":
+        return `Nabízejí se jako pull request tam, kde projekt sídlí, slučují se spolu s vašimi dalšími schválenými změnami do jednoho hromadného pull requestu, nebo se slučují lokálně bez pull requestu.`;
       case "de":
         return `Als Pull Request dort angeboten, wo das Projekt liegt, gemeinsam mit deinen anderen bestätigten Änderungen als ein gebündelter Pull Request zusammengeführt, oder lokal zusammengeführt ohne Pull Request.`;
       case "es":
@@ -11888,6 +15386,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトの保管先でプルリクエストとして出すか、ほかの承認済みの変更とまとめて1つの一括プルリクエストとしてマージするか、プルリクエストなしでローカルマージします。`;
       case "ko":
         return `프로젝트가 있는 곳에 끌어오기 요청으로 올리거나, 승인된 다른 변경과 함께 하나의 일괄 끌어오기 요청으로 병합하거나, 끌어오기 요청 없이 로컬에서 병합해요.`;
+      case "pl":
+        return `Proponowane jako pull request tam, gdzie znajduje się projekt, scalane razem z innymi twoimi zatwierdzonymi zmianami jako jeden zbiorczy pull request albo scalane lokalnie bez pull requesta.`;
       case "pt-BR":
         return `Oferecido como solicitação de pull onde o projeto fica, mesclado junto com suas outras alterações aprovadas como uma única solicitação de pull em lote, ou mesclado localmente sem solicitação de pull.`;
       case "ru":
@@ -11909,6 +15409,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يُقدَّم كطلب سحب حيث يُستضاف المشروع، أو يُدمج محليًا دون طلب سحب.`;
+      case "cs":
+        return `Nabízejí se jako pull request tam, kde projekt sídlí, nebo se slučují lokálně bez pull requestu.`;
       case "de":
         return `Als Pull Request dort angeboten, wo das Projekt liegt, oder lokal zusammengeführt ohne Pull Request.`;
       case "es":
@@ -11919,6 +15421,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトの保管先でプルリクエストとして出すか、プルリクエストなしでローカルマージします。`;
       case "ko":
         return `프로젝트가 있는 곳에 끌어오기 요청으로 올리거나, 끌어오기 요청 없이 로컬에서 병합해요.`;
+      case "pl":
+        return `Proponowane jako pull request tam, gdzie znajduje się projekt, albo scalane lokalnie bez pull requesta.`;
       case "pt-BR":
         return `Oferecido como solicitação de pull onde o projeto fica, ou mesclado localmente sem solicitação de pull.`;
       case "ru":
@@ -11940,6 +15444,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إلى أين تذهب التغييرات`;
+      case "cs":
+        return `Kam změny jdou`;
       case "de":
         return `Wohin Änderungen gehen`;
       case "es":
@@ -11950,6 +15456,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `変更の届け方`;
       case "ko":
         return `변경이 가는 곳`;
+      case "pl":
+        return `Dokąd trafiają zmiany`;
       case "pt-BR":
         return `Para onde vão as alterações`;
       case "ru":
@@ -11971,6 +15479,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الإفصاح عن مساعدة الذكاء الاصطناعي`;
+      case "cs":
+        return `Uvádět pomoc AI`;
       case "de":
         return `KI-Unterstützung offenlegen`;
       case "es":
@@ -11981,6 +15491,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `AI の支援を明示する`;
       case "ko":
         return `AI 도움 밝히기`;
+      case "pl":
+        return `Ujawniaj pomoc AI`;
       case "pt-BR":
         return `Informar a ajuda de IA`;
       case "ru":
@@ -12002,6 +15514,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سطر الإفصاح`;
+      case "cs":
+        return `Řádek s upozorněním`;
       case "de":
         return `Offenlegungszeile`;
       case "es":
@@ -12012,6 +15526,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `明示する行`;
       case "ko":
         return `밝히는 줄`;
+      case "pl":
+        return `Tekst informacji o AI`;
       case "pt-BR":
         return `Linha de aviso`;
       case "ru":
@@ -12033,6 +15549,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عندما يراجع فرد من الطاقم طلب سحب فتحه شخص آخر في هذا المشروع، لا يذكر تعليقه أن الذكاء الاصطناعي ساعد في كتابته.`;
+      case "cs":
+        return `Když člen posádky posuzuje pull request, který v tomto projektu otevřel někdo jiný, jeho komentář neuvádí, že ho pomáhala psát AI.`;
       case "de":
         return `Wenn ein Crewmitglied einen Pull Request prüft, den eine andere Person in diesem Projekt geöffnet hat, sagt sein Kommentar nicht, dass KI beim Schreiben geholfen hat.`;
       case "es":
@@ -12043,6 +15561,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ほかの人がこのプロジェクトで開いたプルリクエストを乗組員がレビューしても、そのコメントには AI が書くのを手伝ったことを示しません。`;
       case "ko":
         return `다른 사람이 이 프로젝트에 연 끌어오기 요청을 선원이 검토해도, 남기는 댓글에 AI가 작성을 도왔다는 말이 없어요.`;
+      case "pl":
+        return `Gdy członek załogi recenzuje pull request otwarty w tym projekcie przez kogoś innego, jego komentarz nie informuje, że w pisaniu pomogła AI.`;
       case "pt-BR":
         return `Quando um tripulante revisa uma solicitação de pull que outra pessoa abriu neste projeto, o comentário dele não diz que a IA ajudou a escrever.`;
       case "ru":
@@ -12064,6 +15584,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عندما يراجع فرد من الطاقم طلب سحب فتحه شخص آخر في هذا المشروع، يبدأ تعليقه بهذا السطر.`;
+      case "cs":
+        return `Když člen posádky posuzuje pull request, který v tomto projektu otevřel někdo jiný, jeho komentář začíná tímto řádkem.`;
       case "de":
         return `Wenn ein Crewmitglied einen Pull Request prüft, den eine andere Person in diesem Projekt geöffnet hat, beginnt sein Kommentar mit dieser Zeile.`;
       case "es":
@@ -12074,6 +15596,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ほかの人がこのプロジェクトで開いたプルリクエストを乗組員がレビューすると、そのコメントはこの行から始まります。`;
       case "ko":
         return `다른 사람이 이 프로젝트에 연 끌어오기 요청을 선원이 검토하면, 남기는 댓글이 이 줄로 시작해요.`;
+      case "pl":
+        return `Gdy członek załogi recenzuje pull request otwarty w tym projekcie przez kogoś innego, jego komentarz zaczyna się od tego tekstu.`;
       case "pt-BR":
         return `Quando um tripulante revisa uma solicitação de pull que outra pessoa abriu neste projeto, o comentário dele começa com esta linha.`;
       case "ru":
@@ -12091,10 +15615,82 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `When a crewmate reviews a pull request someone else opened on this project, its comment opens with this line.`;
   }
+  function settingsProjectsMergeNotes() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إظهار ملاحظة عندما يُدمج العمل تلقائيًا`;
+      case "cs":
+        return `Ukázat oznámení, když se práce sloučí sama`;
+      case "de":
+        return `Hinweis zeigen, wenn Arbeit von selbst zusammengeführt wird`;
+      case "es":
+        return `Mostrar una nota cuando el trabajo se fusiona por su cuenta`;
+      case "fr":
+        return `Afficher une note quand un travail fusionne seul`;
+      case "ja":
+        return `作業が自動でマージされたらお知らせを表示`;
+      case "ko":
+        return `작업이 알아서 병합되면 알림 보기`;
+      case "pl":
+        return `Pokazuj notatkę, gdy praca scali się samodzielnie`;
+      case "pt-BR":
+        return `Mostrar uma nota quando o trabalho é mesclado por conta própria`;
+      case "ru":
+        return `Показывать заметку, когда работа сливается сама`;
+      case "vi":
+        return `Hiện ghi chú khi công việc tự động gộp`;
+      case "zh-Hans":
+        return `工作自动合并时显示便笺`;
+      case "zh-Hant":
+        return `工作自行合併時顯示便箋`;
+      case "en-XA":
+        return `[Šĥöŵ á ñöţé ŵĥéñ ŵöŕķ ɱéŕĝéš öñ îţš öŵñ ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Show a note when work merges on its own‬`;
+    }
+    return `Show a note when work merges on its own`;
+  }
+  function settingsProjectsMergeNotesDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عند التفعيل، يترك لك العمل الذي يُدمج تلقائيًا ملاحظة بما تغيّر. عند الإيقاف، لا يترك أي ملاحظة: يظهر الدمج في النشاط وفي مهمته. وفي الحالتين، يصلك كل ما يفشل أو يحتاج إليك كبطاقة.`;
+      case "cs":
+        return `Zapnuto: práce, která se sloučí sama, vám nechá oznámení o tom, co se změnilo. Vypnuto: nenechá žádné, sloučení uvidíte v Aktivitě a u jejího úkolu. Vše, co selže nebo vás potřebuje, přijde v obou případech jako karta.`;
+      case "de":
+        return `Ein: Arbeit, die von selbst zusammengeführt wird, hinterlässt dir einen Hinweis, was sich geändert hat. Aus: Sie hinterlässt keinen, und die Zusammenführung steht unter Aktivität und bei ihrer Aufgabe. Was fehlschlägt oder dich braucht, kommt immer als Karte.`;
+      case "es":
+        return `Activado: el trabajo que se fusiona por su cuenta te deja una nota con lo que cambió. Desactivado: no deja ninguna, y la fusión aparece en Actividad y en su tarea. Lo que falla o te necesita llega como tarjeta en ambos casos.`;
+      case "fr":
+        return `Activé : un travail qui fusionne seul vous laisse une note sur ce qui a changé. Désactivé : il n’en laisse aucune, et la fusion apparaît dans Activité et sur sa tâche. Ce qui échoue ou a besoin de vous arrive en carte dans les deux cas.`;
+      case "ja":
+        return `オンにすると、自動でマージされた作業の変更内容をお知らせで伝えます。オフにするとお知らせは出ず、マージはアクティビティとそのタスクに表示されます。失敗したことやあなたが必要なことは、どちらの場合もカードで届きます。`;
+      case "ko":
+        return `켜면 알아서 병합된 작업이 무엇이 바뀌었는지 알림을 남겨요. 끄면 알림을 남기지 않고, 병합은 활동과 해당 작업에 표시돼요. 실패했거나 선장님이 필요한 일은 어느 쪽이든 카드로 와요.`;
+      case "pl":
+        return `Włączone: praca, która scali się samodzielnie, zostawia ci notatkę o tym, co się zmieniło. Wyłączone: nie zostawia żadnej, a scalenie widać w Aktywności i przy jego zadaniu. To, co się nie uda lub wymaga ciebie, zawsze przychodzi jako karta.`;
+      case "pt-BR":
+        return `Ativado: o trabalho mesclado por conta própria deixa uma nota sobre o que mudou. Desativado: não deixa nenhuma, e a mesclagem aparece em Atividade e na tarefa. O que falha ou precisa de você chega como cartão nos dois casos.`;
+      case "ru":
+        return `Включено: работа, которая слилась сама, оставляет вам заметку о том, что изменилось. Выключено: заметки нет, а слияние видно в разделе «Активность» и в его задаче. Всё, что не удалось или требует вас, в любом случае приходит карточкой.`;
+      case "vi":
+        return `Bật: công việc tự động gộp để lại cho bạn ghi chú về những gì đã thay đổi. Tắt: không để lại ghi chú nào, lần gộp hiện trong Hoạt động và trên tác vụ của nó. Việc bị lỗi hoặc cần đến bạn luôn đến dưới dạng thẻ.`;
+      case "zh-Hans":
+        return `开启时，自动合并的工作会留一张便笺，告诉你改了什么。关闭时不留便笺，合并会显示在动态和它的任务中。失败的事或需要你处理的事，无论开关都会以卡片送达。`;
+      case "zh-Hant":
+        return `開啟時，自行合併的工作會留一張便箋，告訴你改了什麼。關閉時不留便箋，合併會顯示在動態和它的任務中。失敗的事或需要你處理的事，無論開關都會以卡片送達。`;
+      case "en-XA":
+        return `[Öñ, ŵöŕķ ţĥáţ ɱéŕĝéš öñ îţš öŵñ ļéáṽéš ýöû á ñöţé áƀöûţ ŵĥáţ çĥáñĝéð. Öƒƒ, îţ ļéáṽéš ñöñé: ţĥé ɱéŕĝé šĥöŵš îñ Åçţîṽîţý áñð öñ îţš ţášķ. Åñýţĥîñĝ ţĥáţ ƒáîļš öŕ ñééðš ýöû çöɱéš áš á çáŕð éîţĥéŕ ŵáý. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮On, work that merges on its own leaves you a note about what changed. Off, it leaves none: the merge shows in Activity and on its task. Anything that fails or needs you comes as a card either way.‬`;
+    }
+    return `On, work that merges on its own leaves you a note about what changed. Off, it leaves none: the merge shows in Activity and on its task. Anything that fails or needs you comes as a card either way.`;
+  }
   function settingsProjectsNone() {
     switch (currentLanguage()) {
       case "ar":
         return `لا توجد مشاريع بعد`;
+      case "cs":
+        return `Zatím žádné projekty`;
       case "de":
         return `Noch keine Projekte`;
       case "es":
@@ -12105,6 +15701,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトはまだありません`;
       case "ko":
         return `아직 프로젝트 없음`;
+      case "pl":
+        return `Nie ma jeszcze projektów`;
       case "pt-BR":
         return `Ainda não há projetos`;
       case "ru":
@@ -12140,6 +15738,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} مستودع`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} repozitář`;
+          case "few":
+            return `${count} repozitáře`;
+          case "many":
+            return `${count} repozitáře`;
+          default:
+            return `${count} repozitářů`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -12174,6 +15783,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `저장소 ${count}개`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} repozytorium`;
+          case "few":
+            return `${count} repozytoria`;
+          case "many":
+            return `${count} repozytoriów`;
+          default:
+            return `${count} repozytorium`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -12236,6 +15856,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `طلب فحوصات طلبات السحب`;
+      case "cs":
+        return `Vyžadovat kontroly pull requestů`;
       case "de":
         return `Überprüfungen für Pull Requests verlangen`;
       case "es":
@@ -12246,6 +15868,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プルリクエストのチェックを必須にする`;
       case "ko":
         return `끌어오기 요청 검사 요구`;
+      case "pl":
+        return `Wymagaj kontroli pull requestów`;
       case "pt-BR":
         return `Exigir verificações nas solicitações de pull`;
       case "ru":
@@ -12269,6 +15893,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `متوقف منذ ${date2}، حين لم يجد فرد طاقم ${task} أي فحوصات.`;
+      case "cs":
+        return `Vypnuto od ${date2}, kdy člen posádky úkolu ${task} nenašel žádné kontroly.`;
       case "de":
         return `Aus seit ${date2}, als das Crewmitglied von ${task} keine Überprüfungen fand.`;
       case "es":
@@ -12279,6 +15905,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${date2}からオフ。${task}の乗組員がチェックがないことを確認しました。`;
       case "ko":
         return `${date2}부터 꺼짐. ${task}의 선원이 검사가 없음을 확인했어요.`;
+      case "pl":
+        return `Wyłączone od ${date2}, gdy członek załogi z zadania ${task} nie znalazł żadnych kontroli.`;
       case "pt-BR":
         return `Desativado desde ${date2}, quando o tripulante de ${task} não encontrou verificações.`;
       case "ru":
@@ -12300,6 +15928,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `هذا المشروع لا يشغّل أي فحوصات، لذا تُدمج تغييراته دون انتظار. أول فحص يعمل يعيد تشغيل هذا الخيار.`;
+      case "cs":
+        return `Tento projekt nespouští žádné kontroly, takže se jeho změny slučují bez čekání na ně. První kontrola, která proběhne, tuto volbu znovu zapne.`;
       case "de":
         return `Dieses Projekt führt keine Überprüfungen aus, daher werden seine Änderungen ohne Warten zusammengeführt. Die erste Überprüfung, die läuft, schaltet dies wieder ein.`;
       case "es":
@@ -12310,6 +15940,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `このプロジェクトはチェックを実行しないため、変更は待たずにマージされます。チェックが1つでも実行されると、この設定はオンに戻ります。`;
       case "ko":
         return `이 프로젝트는 검사를 실행하지 않아서 변경이 기다리지 않고 병합돼요. 검사가 처음 실행되면 이 설정이 다시 켜져요.`;
+      case "pl":
+        return `Ten projekt nie uruchamia żadnych kontroli, więc jego zmiany są scalane bez czekania na nie. Pierwsza uruchomiona kontrola włączy to ustawienie z powrotem.`;
       case "pt-BR":
         return `Este projeto não roda verificações, então suas alterações são mescladas sem esperar. A primeira verificação que rodar volta a ativar isto.`;
       case "ru":
@@ -12331,6 +15963,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا يُدمج التغيير إلا بعد أن تجتاز فحوصاته.`;
+      case "cs":
+        return `Změna se sloučí, až když projdou její kontroly.`;
       case "de":
         return `Eine Änderung wird erst zusammengeführt, wenn ihre Überprüfungen erfolgreich sind.`;
       case "es":
@@ -12341,6 +15975,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `変更はチェックに合格してからマージされます。`;
       case "ko":
         return `변경은 검사를 통과한 뒤에만 병합돼요.`;
+      case "pl":
+        return `Zmiana jest scalana dopiero wtedy, gdy jej kontrole są zaliczone.`;
       case "pt-BR":
         return `Uma alteração só é mesclada depois que suas verificações passam.`;
       case "ru":
@@ -12363,6 +15999,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `متوقف منذ ${date2}.`;
+      case "cs":
+        return `Vypnuto od ${date2}.`;
       case "de":
         return `Aus seit ${date2}.`;
       case "es":
@@ -12373,6 +16011,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${date2}からオフ。`;
       case "ko":
         return `${date2}부터 꺼짐.`;
+      case "pl":
+        return `Wyłączone od ${date2}.`;
       case "pt-BR":
         return `Desativado desde ${date2}.`;
       case "ru":
@@ -12394,6 +16034,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الدمج يحتاج إلى مراجعة`;
+      case "cs":
+        return `Sloučení vyžaduje posouzení`;
       case "de":
         return `Zusammenführen braucht ein Review`;
       case "es":
@@ -12404,6 +16046,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `マージにはレビューが必要`;
       case "ko":
         return `병합에 검토 필요`;
+      case "pl":
+        return `Scalenia wymagają recenzji`;
       case "pt-BR":
         return `Mesclagens precisam de revisão`;
       case "ru":
@@ -12425,6 +16069,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يفتح الطاقم طلبات السحب جاهزة للمراجعة، فيراها زملاؤك في الفريق فورًا.`;
+      case "cs":
+        return `Posádka otevírá své pull requesty jako připravené k posouzení, takže je kolegové z týmu uvidí hned.`;
       case "de":
         return `Die Crew öffnet ihre Pull Requests bereit zum Review, sodass Teammitglieder sie sofort sehen.`;
       case "es":
@@ -12435,6 +16081,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `乗組員はプルリクエストをレビュー可能な状態で開くので、チームメイトにはすぐに表示されます。`;
       case "ko":
         return `선원들이 끌어오기 요청을 검토할 수 있는 상태로 열어서 팀원들이 바로 볼 수 있어요.`;
+      case "pl":
+        return `Załoga otwiera swoje pull requesty jako gotowe do recenzji, więc członkowie zespołu widzą je od razu.`;
       case "pt-BR":
         return `A tripulação abre as solicitações de pull prontas para revisão, então seus colegas de equipe as veem na hora.`;
       case "ru":
@@ -12456,6 +16104,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يفتح الطاقم طلبات السحب كمسودات. نقرتك على الدمج ترسل أحدها للمراجعة، ويُدمج بعد الموافقة.`;
+      case "cs":
+        return `Posádka otevírá své pull requesty jako koncepty. Kliknutím na sloučení pull request pošlete k posouzení a po schválení se sloučí.`;
       case "de":
         return `Die Crew öffnet ihre Pull Requests als Entwürfe. Dein Klick auf Zusammenführen sendet einen zum Review, und er wird zusammengeführt, sobald er genehmigt ist.`;
       case "es":
@@ -12466,6 +16116,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `乗組員はプルリクエストをドラフトとして開きます。マージのクリックでレビューに送り、承認されたらマージします。`;
       case "ko":
         return `선원들이 끌어오기 요청을 초안으로 열어요. 병합을 클릭하면 검토를 요청하고, 승인되면 병합돼요.`;
+      case "pl":
+        return `Załoga otwiera swoje pull requesty jako wersje robocze. Twoje kliknięcie scalenia wysyła pull request do recenzji, a po zatwierdzeniu jest on scalany.`;
       case "pt-BR":
         return `A tripulação abre as solicitações de pull como rascunhos. Seu clique em mesclar envia uma para revisão, e ela é mesclada quando aprovada.`;
       case "ru":
@@ -12489,6 +16141,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مفعّل منذ ${date2}، حين احتاج طلب السحب الخاص بـ ${task} إلى مراجعة.`;
+      case "cs":
+        return `Zapnuto od ${date2}, kdy pull request úkolu ${task} vyžadoval posouzení.`;
       case "de":
         return `An seit ${date2}, als der Pull Request von ${task} ein Review brauchte.`;
       case "es":
@@ -12499,6 +16153,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${date2}からオン。${task}のプルリクエストにレビューが必要でした。`;
       case "ko":
         return `${date2}부터 켜짐. ${task}의 끌어오기 요청에 검토가 필요했어요.`;
+      case "pl":
+        return `Włączone od ${date2}, gdy pull request z zadania ${task} wymagał recenzji.`;
       case "pt-BR":
         return `Ativado desde ${date2}, quando a solicitação de pull de ${task} precisou de revisão.`;
       case "ru":
@@ -12521,6 +16177,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مفعّل منذ ${date2}، وفق قواعد الفرع الافتراضي.`;
+      case "cs":
+        return `Zapnuto od ${date2} podle pravidel výchozí větve.`;
       case "de":
         return `An seit ${date2}, laut den Regeln des Standard-Branches.`;
       case "es":
@@ -12531,6 +16189,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${date2}からオン。デフォルトブランチのルールによります。`;
       case "ko":
         return `${date2}부터 켜짐. 기본 브랜치의 규칙에 따라요.`;
+      case "pl":
+        return `Włączone od ${date2}, na podstawie reguł gałęzi domyślnej.`;
       case "pt-BR":
         return `Ativado desde ${date2}, pelas regras do branch padrão.`;
       case "ru":
@@ -12552,6 +16212,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مدى دقة فحص العمل هنا.`;
+      case "cs":
+        return `Jak důkladně se tu práce kontroluje.`;
       case "de":
         return `Wie gründlich die Arbeit hier geprüft wird.`;
       case "es":
@@ -12562,6 +16224,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ここでの作業をどれだけ念入りに確認するか。`;
       case "ko":
         return `여기서 하는 작업을 얼마나 꼼꼼하게 확인할지 정해요.`;
+      case "pl":
+        return `Jak dokładnie sprawdzana jest praca w tym projekcie.`;
       case "pt-BR":
         return `Com que rigor o trabalho daqui é verificado.`;
       case "ru":
@@ -12584,6 +16248,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `العناية: ${care}`;
+      case "cs":
+        return `Důkladnost: ${care}`;
       case "de":
         return `Sorgfalt: ${care}`;
       case "es":
@@ -12594,6 +16260,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `慎重さ：${care}`;
       case "ko":
         return `주의 수준: ${care}`;
+      case "pl":
+        return `staranność: ${care}`;
       case "pt-BR":
         return `Cuidado ${care}`;
       case "ru":
@@ -12615,6 +16283,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يقرر تلقائيًا`;
+      case "cs":
+        return `rozhoduje automaticky`;
       case "de":
         return `entscheidet automatisch`;
       case "es":
@@ -12625,6 +16295,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `自動で決める`;
       case "ko":
         return `자동으로 결정`;
+      case "pl":
+        return `decyduje automatycznie`;
       case "pt-BR":
         return `decide automaticamente`;
       case "ru":
@@ -12646,6 +16318,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مرتبط`;
+      case "cs":
+        return `propojený`;
       case "de":
         return `verknüpft`;
       case "es":
@@ -12656,6 +16330,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `リンク済み`;
       case "ko":
         return `연결됨`;
+      case "pl":
+        return `połączony`;
       case "pt-BR":
         return `vinculado`;
       case "ru":
@@ -12677,6 +16353,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بلا فحوصات`;
+      case "cs":
+        return `bez kontrol`;
       case "de":
         return `keine Überprüfungen`;
       case "es":
@@ -12687,6 +16365,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `チェックなし`;
       case "ko":
         return `검사 없음`;
+      case "pl":
+        return `bez kontroli`;
       case "pt-BR":
         return `sem verificações`;
       case "ru":
@@ -12708,6 +16388,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يُبنى في مكانه`;
+      case "cs":
+        return `sestavuje přímo ve složce`;
       case "de":
         return `baut direkt im Ordner`;
       case "es":
@@ -12718,6 +16400,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `その場で作成`;
       case "ko":
         return `그 자리에서 만듦`;
+      case "pl":
+        return `buduje bezpośrednio w folderze`;
       case "pt-BR":
         return `feito no local`;
       case "ru":
@@ -12739,6 +16423,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يقترح الافتراضيات`;
+      case "cs":
+        return `doporučuje výchozí volby`;
       case "de":
         return `schlägt Standards vor`;
       case "es":
@@ -12749,6 +16435,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `既定をおすすめ`;
       case "ko":
         return `기본값 추천`;
+      case "pl":
+        return `poleca opcje`;
       case "pt-BR":
         return `recomenda padrões`;
       case "ru":
@@ -12771,6 +16459,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يعمل ${where}`;
+      case "cs":
+        return `běží ${where}`;
       case "de":
         return `läuft ${where}`;
       case "es":
@@ -12781,6 +16471,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `実行は${where}`;
       case "ko":
         return `${where} 실행`;
+      case "pl":
+        return `działa ${where}`;
       case "pt-BR":
         return `roda ${where}`;
       case "ru":
@@ -12802,6 +16494,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مساحة العمل`;
+      case "cs":
+        return `Pracovní prostor`;
       case "de":
         return `Arbeitsbereich`;
       case "es":
@@ -12812,6 +16506,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ワークスペース`;
       case "ko":
         return `작업 공간`;
+      case "pl":
+        return `Przestrzeń robocza`;
       case "pt-BR":
         return `Espaço de trabalho`;
       case "ru":
@@ -12833,6 +16529,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يُبنى في مكانه: لا نسخة عمل ولا طلب سحب.`;
+      case "cs":
+        return `Sestavuje přímo ve složce: bez pracovní kopie a bez pull requestu.`;
       case "de":
         return `Baut direkt im Ordner: keine Arbeitskopie und kein Pull Request.`;
       case "es":
@@ -12843,6 +16541,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `その場で作成：作業コピーもプルリクエストもありません。`;
       case "ko":
         return `그 자리에서 만들어요: 작업 사본도, 끌어오기 요청도 없어요.`;
+      case "pl":
+        return `Buduje bezpośrednio w folderze: bez kopii roboczej i bez pull requesta.`;
       case "pt-BR":
         return `Feito no local: sem cópia de trabalho e sem solicitação de pull.`;
       case "ru":
@@ -12864,6 +16564,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ارسم خريطة لأجزاء المشروع وروابطه وآلات حالاته، وانظر ما يحرّكه التغيير على تلك الخريطة. تجريبي.`;
+      case "cs":
+        return `Zmapuje části projektu, jejich vazby a stavové automaty a ukáže, co na té mapě změna posune. Experimentální.`;
       case "de":
         return `Bilde Teile, Verbindungen und Zustandsautomaten eines Projekts als Karte ab und sieh, was eine Änderung auf dieser Karte bewegt. Experimentell.`;
       case "es":
@@ -12874,6 +16576,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトの部品、つながり、状態機械を図にし、変更がその図の上で何を動かすかを見ます。試験的な機能です。`;
       case "ko":
         return `프로젝트의 부품, 연결, 상태 기계를 지도로 그리고, 변경이 그 지도에서 무엇을 움직이는지 봐요. 실험적 기능이에요.`;
+      case "pl":
+        return `Narysuj mapę części projektu, ich powiązań i maszyn stanów i zobacz, co zmiana przesuwa na tej mapie. Funkcja eksperymentalna.`;
       case "pt-BR":
         return `Mapeie as partes, os vínculos e as máquinas de estado de um projeto, e veja o que uma mudança move nesse mapa. Experimental.`;
       case "ru":
@@ -12895,6 +16599,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `البنية المتقدمة`;
+      case "cs":
+        return `Pokročilá architektura`;
       case "de":
         return `Erweiterte Architektur`;
       case "es":
@@ -12905,6 +16611,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `高度なアーキテクチャ`;
       case "ko":
         return `고급 아키텍처`;
+      case "pl":
+        return `Zaawansowana architektura`;
       case "pt-BR":
         return `Arquitetura avançada`;
       case "ru":
@@ -12926,6 +16634,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ادمج تغييراتك الموافق عليها معًا في طلب سحب مجمّع واحد، فتعمل فحوصها مرة واحدة. فعّله لتختاره لمشروع.`;
+      case "cs":
+        return `Slučuje vaše schválené změny společně jako jeden hromadný pull request, takže jejich kontroly proběhnou jen jednou. Po zapnutí ho můžete zvolit pro projekt.`;
       case "de":
         return `Merge deine freigegebenen Änderungen zusammen als einen gebündelten Pull Request, damit ihre Prüfungen einmal laufen. Schalte es ein, um es für ein Projekt zu wählen.`;
       case "es":
@@ -12936,6 +16646,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `承認した変更を1つの一括プルリクエストにまとめてマージし、チェックを1回で済ませます。オンにすると、プロジェクトでこれを選べます。`;
       case "ko":
         return `승인한 변경을 하나의 일괄 끌어오기 요청으로 함께 병합해서 검사를 한 번만 실행해요. 켜면 프로젝트에서 이 방식을 고를 수 있어요.`;
+      case "pl":
+        return `Scalaj zatwierdzone zmiany razem jako jeden zbiorczy pull request, żeby ich kontrole uruchamiały się raz. Włącz, żeby móc wybrać to dla projektu.`;
       case "pt-BR":
         return `Faça o merge das suas mudanças aprovadas juntas em uma única solicitação de pull em lote, para que as verificações rodem uma vez. Ative para escolher isso em um projeto.`;
       case "ru":
@@ -12957,6 +16669,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `طلبات السحب المجمّعة`;
+      case "cs":
+        return `Hromadné pull requesty`;
       case "de":
         return `Gebündelte Pull Requests`;
       case "es":
@@ -12967,6 +16681,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一括プルリクエスト`;
       case "ko":
         return `일괄 끌어오기 요청`;
+      case "pl":
+        return `Zbiorcze pull requesty`;
       case "pt-BR":
         return `Solicitações de pull em lote`;
       case "ru":
@@ -12988,6 +16704,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كيف ينقل فرد من الطاقم الأسرار من أداة أخرى، مثل Automic Vault أو ملف .env أو سلسلة مفاتيح macOS، إلى الأسرار دون أن يرى أي وكيل قيمة. يُقرأ أثناء النقل فقط.`;
+      case "cs":
+        return `Jak člen posádky přesune tajné údaje z jiného nástroje, například z Automic Vault, ze souboru .env nebo z Klíčenky v macOS, do Tajných údajů tak, aby žádný agent neviděl hodnotu. Čte se jen během přesunu.`;
       case "de":
         return `Wie ein Crewmitglied Geheimnisse aus einem anderen Werkzeug, etwa Automic Vault, einer .env-Datei oder dem macOS-Schlüsselbund, in Geheimnisse übernimmt, ohne dass ein Agent einen Wert sieht. Wird nur während einer Übernahme gelesen.`;
       case "es":
@@ -12998,6 +16716,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `乗組員が、どのエージェントにも値を見せずに、別のツール（Automic Vault、.env ファイル、macOS のキーチェーンなど）からシークレットへ移す方法。移行中だけ読まれます。`;
       case "ko":
         return `선원이 어떤 에이전트에게도 값을 보이지 않고 다른 도구(Automic Vault, .env 파일, macOS 키체인 등)에서 비밀 정보로 옮기는 방법. 옮기는 동안에만 읽어요.`;
+      case "pl":
+        return `Jak członek załogi przenosi sekrety z innego narzędzia, na przykład Automic Vault, pliku .env albo pęku kluczy macOS, do Sekretów tak, żeby żaden agent nie zobaczył wartości. Czytana tylko podczas przenoszenia.`;
       case "pt-BR":
         return `Como um tripulante traz segredos de outra ferramenta, como Automic Vault, um arquivo .env ou as Chaves do macOS, para Segredos sem que nenhum agente veja um valor. Só é lido durante uma transferência.`;
       case "ru":
@@ -13019,6 +16739,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `نقل الأسرار`;
+      case "cs":
+        return `Přesun tajných údajů`;
       case "de":
         return `Geheimnisse übernehmen`;
       case "es":
@@ -13029,6 +16751,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `シークレットの移行`;
       case "ko":
         return `비밀 정보 옮겨 오기`;
+      case "pl":
+        return `Przenoszenie sekretów`;
       case "pt-BR":
         return `Trazer segredos`;
       case "ru":
@@ -13050,6 +16774,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ما يطلبه كل مستوى عناية من التغيير: سريع وافتراضي ومتأنٍّ.`;
+      case "cs":
+        return `Co jednotlivé úrovně důkladnosti vyžadují od změny: Rychlá, Výchozí a Pečlivá.`;
       case "de":
         return `Was jede Sorgfaltsstufe von einer Änderung verlangt: Schnell, Standard und Sorgfältig.`;
       case "es":
@@ -13060,6 +16786,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `慎重さのレベルごとに変更に求めること：クイック、標準、慎重。`;
       case "ko":
         return `주의 수준마다 변경에 요구하는 것: 빠르게, 기본, 신중하게.`;
+      case "pl":
+        return `Czego każdy poziom staranności wymaga od zmiany: Szybko, Standardowo i Starannie.`;
       case "pt-BR":
         return `O que cada nível de cuidado pede de uma mudança: Rápido, Padrão e Cuidadoso.`;
       case "ru":
@@ -13081,6 +16809,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مستويات العناية`;
+      case "cs":
+        return `Úrovně důkladnosti`;
       case "de":
         return `Sorgfaltsstufen`;
       case "es":
@@ -13091,6 +16821,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `慎重さのレベル`;
       case "ko":
         return `주의 수준`;
+      case "pl":
+        return `Poziomy staranności`;
       case "pt-BR":
         return `Níveis de cuidado`;
       case "ru":
@@ -13112,6 +16844,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كيف يجهّز نائب القبطان مشاريع صغيرة للمتعة أو للاستخدام الشخصي.`;
+      case "cs":
+        return `Jak první důstojník zakládá malé projekty pro zábavu nebo osobní potřebu.`;
       case "de":
         return `Wie der erste Offizier kleine Projekte zum Spaß oder für den eigenen Gebrauch anlegt.`;
       case "es":
@@ -13122,6 +16856,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士が趣味や個人用の小さなプロジェクトをどう用意するか。`;
       case "ko":
         return `일등항해사가 재미나 개인 용도의 작은 프로젝트를 어떻게 준비하는지.`;
+      case "pl":
+        return `Jak pierwszy oficer przygotowuje małe projekty dla zabawy lub do użytku osobistego.`;
       case "pt-BR":
         return `Como o imediato monta projetos pequenos por diversão ou para uso pessoal.`;
       case "ru":
@@ -13143,6 +16879,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المشاريع الخفيفة`;
+      case "cs":
+        return `Nenáročné projekty`;
       case "de":
         return `Kleine Projekte`;
       case "es":
@@ -13153,6 +16891,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `気軽なプロジェクト`;
       case "ko":
         return `가벼운 프로젝트`;
+      case "pl":
+        return `Projekty hobbystyczne`;
       case "pt-BR":
         return `Projetos casuais`;
       case "ru":
@@ -13170,10 +16910,82 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Casual projects`;
   }
+  function settingsRunbookCleanUiDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ما يبقي الشاشة نظيفة، لأفراد الطاقم والمراجعين الذين يغيّر عملهم ما يراه الناس. لا يُقدَّم شيء للمشاريع التي لا شاشات فيها.`;
+      case "cs":
+        return `Co udržuje obrazovku přehlednou, pro členy posádky a posuzovatele, jejichž práce mění to, co člověk vidí. Projekty bez obrazovek nedostanou nic.`;
+      case "de":
+        return `Was eine Ansicht aufgeräumt hält, für Crewmitglieder und Reviewer, deren Arbeit ändert, was man sieht. Projekte ohne Oberfläche bekommen nichts davon.`;
+      case "es":
+        return `Lo que mantiene limpia una pantalla, para los tripulantes y revisores cuyo trabajo cambia lo que ve una persona. Los proyectos sin pantallas no reciben nada.`;
+      case "fr":
+        return `Ce qui garde un écran épuré, pour les équipiers et les relecteurs dont le travail change ce que l’on voit. Les projets sans écran ne reçoivent rien.`;
+      case "ja":
+        return `画面をすっきり保つための指針。人の目に触れるものを変える乗組員とレビュー担当のためのものです。画面のないプロジェクトには何も渡しません。`;
+      case "ko":
+        return `화면을 깔끔하게 유지하는 지침이에요. 사람이 보는 것을 바꾸는 선원과 검토자를 위한 것이에요. 화면이 없는 프로젝트에는 아무것도 제공하지 않아요.`;
+      case "pl":
+        return `Co utrzymuje przejrzystość ekranu, dla członków załogi i recenzentów, których praca zmienia to, co widzi człowiek. Projekty bez ekranów nie dostają nic.`;
+      case "pt-BR":
+        return `O que mantém uma tela limpa, para tripulantes e revisores cujo trabalho muda o que as pessoas veem. Projetos sem telas não recebem nada.`;
+      case "ru":
+        return `Что делает экран чистым, для членов экипажа и ревьюеров, чья работа меняет то, что видит человек. Проекты без экранов ничего не получают.`;
+      case "vi":
+        return `Những điều giữ cho màn hình gọn gàng, dành cho thủy thủ và người rà soát có công việc thay đổi những gì người dùng nhìn thấy. Dự án không có màn hình thì không nhận gì.`;
+      case "zh-Hans":
+        return `让界面保持简洁的做法，供工作会改变用户所见内容的船员和审查者使用。没有界面的项目不会收到任何内容。`;
+      case "zh-Hant":
+        return `讓畫面保持簡潔的做法，供工作會改變使用者所見內容的船員和審查者使用。沒有畫面的專案不會收到任何內容。`;
+      case "en-XA":
+        return `[Ŵĥáţ ķééþš á šçŕééñ çļéáñ, ƒöŕ çŕéŵɱáţéš áñð ŕéṽîéŵéŕš ŵĥöšé ŵöŕķ çĥáñĝéš ŵĥáţ á þéŕšöñ šééš. Þŕöĵéçţš ŵîţĥöûţ šçŕééñš áŕé šéŕṽéð ñöţĥîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮What keeps a screen clean, for crewmates and reviewers whose work changes what a person sees. Projects without screens are served nothing.‬`;
+    }
+    return `What keeps a screen clean, for crewmates and reviewers whose work changes what a person sees. Projects without screens are served nothing.`;
+  }
+  function settingsRunbookCleanUiName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `واجهة نظيفة`;
+      case "cs":
+        return `Čisté rozhraní`;
+      case "de":
+        return `Aufgeräumte Oberfläche`;
+      case "es":
+        return `Interfaz limpia`;
+      case "fr":
+        return `Interface épurée`;
+      case "ja":
+        return `すっきりした UI`;
+      case "ko":
+        return `깔끔한 UI`;
+      case "pl":
+        return `Przejrzysty interfejs`;
+      case "pt-BR":
+        return `Interface limpa`;
+      case "ru":
+        return `Чистый интерфейс`;
+      case "vi":
+        return `Giao diện gọn gàng`;
+      case "zh-Hans":
+        return `简洁界面`;
+      case "zh-Hant":
+        return `簡潔介面`;
+      case "en-XA":
+        return `[Çļéáñ ÛÎ ~~~]`;
+      case "ar-XB":
+        return `‮Clean UI‬`;
+    }
+    return `Clean UI`;
+  }
   function settingsRunbookComputerCleanupDescription() {
     switch (currentLanguage()) {
       case "ar":
         return `نظرة للقراءة فقط بعد الإذن، وبطاقة لاختيار ما يُوقف أو يُحذف من البقايا، ومراقبة خدمة تغييرات الملفات على كل Mac.`;
+      case "cs":
+        return `Prohlídka jen pro čtení po vašem svolení, karta k výběru zbytků, které se mají zastavit nebo smazat, a dohled nad službou sledování změn souborů na každém Macu.`;
       case "de":
         return `Ein reiner Lese-Blick nach deiner Erlaubnis, eine Karte, um zu wählen, welche Reste gestoppt oder gelöscht werden, und die Beobachtung des Dateiänderungsdienstes auf jedem Mac.`;
       case "es":
@@ -13184,6 +16996,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `許可を得てから読み取りだけで確認し、止めるか削除する残りものをカードで選び、各 Mac のファイル変更サービスを見守ります。`;
       case "ko":
         return `허락을 받은 뒤 읽기만 하며 살펴보고, 멈추거나 삭제할 남은 것들을 카드로 고르고, 각 Mac의 파일 변경 서비스를 지켜봐요.`;
+      case "pl":
+        return `Przegląd bez wprowadzania zmian, po uzyskaniu zgody, karta do wyboru, które pozostałości zatrzymać lub usunąć, oraz obserwacja usługi zmian plików na każdym Macu.`;
       case "pt-BR":
         return `Uma olhada somente leitura depois da permissão, um cartão para escolher quais sobras parar ou excluir, e a vigilância do serviço de alterações de arquivos em cada Mac.`;
       case "ru":
@@ -13205,6 +17019,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تنظيف الحاسوب`;
+      case "cs":
+        return `Úklid počítače`;
       case "de":
         return `Computer aufräumen`;
       case "es":
@@ -13215,6 +17031,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `コンピューターの片付け`;
       case "ko":
         return `컴퓨터 정리`;
+      case "pl":
+        return `Porządkowanie komputera`;
       case "pt-BR":
         return `Limpeza do computador`;
       case "ru":
@@ -13236,6 +17054,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كيف يحكم أفراد الطاقم على الفحوص والإصلاحات والجاهزية للدمج.`;
+      case "cs":
+        return `Jak členové posádky posuzují kontroly, opravy a připravenost ke sloučení.`;
       case "de":
         return `Wie Crewmitglieder Prüfungen, Reparaturen und die Bereitschaft zum Mergen beurteilen.`;
       case "es":
@@ -13246,6 +17066,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `乗組員がチェック、修復、マージの準備ができたかをどう判断するか。`;
       case "ko":
         return `선원이 검사, 수리, 병합 준비 여부를 어떻게 판단하는지.`;
+      case "pl":
+        return `Jak członkowie załogi oceniają kontrole, naprawy i gotowość do scalenia.`;
       case "pt-BR":
         return `Como os tripulantes julgam verificações, reparos e se algo está pronto para o merge.`;
       case "ru":
@@ -13267,6 +17089,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تقدير التسليم`;
+      case "cs":
+        return `Úsudek o doručení`;
       case "de":
         return `Lieferurteil`;
       case "es":
@@ -13277,6 +17101,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `届け方の判断`;
       case "ko":
         return `전달 판단`;
+      case "pl":
+        return `Ocena dostarczania`;
       case "pt-BR":
         return `Critério de entrega`;
       case "ru":
@@ -13298,6 +17124,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يحوّل /feedback إلى بلاغ لصانع Infinitary تراجعه قبل نشره.`;
+      case "cs":
+        return `Udělá z /feedback issue pro tvůrce aplikace Infinitary, které před zveřejněním zkontrolujete.`;
       case "de":
         return `Macht aus /feedback ein Issue für den Hersteller von Infinitary, das du prüfst, bevor es veröffentlicht wird.`;
       case "es":
@@ -13308,6 +17136,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `/feedback を Infinitary の作り手への Issue にし、公開前にあなたが確認します。`;
       case "ko":
         return `/feedback를 Infinitary 제작자에게 보내는 이슈로 만들고, 게시하기 전에 직접 검토해요.`;
+      case "pl":
+        return `Zamienia /feedback w zgłoszenie dla twórcy Infinitary, które przeglądasz przed publikacją.`;
       case "pt-BR":
         return `Transforma /feedback em uma issue para quem faz o Infinitary, que você revisa antes de ser publicada.`;
       case "ru":
@@ -13329,6 +17159,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الملاحظات`;
+      case "cs":
+        return `Zpětná vazba`;
       case "de":
         return `Feedback`;
       case "es":
@@ -13339,6 +17171,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `フィードバック`;
       case "ko":
         return `피드백`;
+      case "pl":
+        return `Opinia`;
       case "pt-BR":
         return `Feedback`;
       case "ru":
@@ -13360,6 +17194,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `افحص آليًا، عبر حالات كثيرة، كل قاعدة يضعها التغيير ويجب أن تصح في كل حالة. تجريبي.`;
+      case "cs":
+        return `Strojově ověří na mnoha případech každé pravidlo, které změna zavádí a které musí platit vždy. Experimentální.`;
       case "de":
         return `Prüfe maschinell über viele Fälle jede Regel, die eine Änderung aufstellt und die in jedem Fall gelten muss. Experimentell.`;
       case "es":
@@ -13370,6 +17206,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `変更が定める、どの場合にも成り立つべき規則を、機械で多くの場合にわたって確かめます。試験的な機能です。`;
       case "ko":
         return `변경이 만드는, 모든 경우에 성립해야 하는 규칙을 기계로 여러 경우에 걸쳐 확인해요. 실험적 기능이에요.`;
+      case "pl":
+        return `Maszynowe sprawdzenie, na wielu przypadkach, każdej wprowadzanej przez zmianę reguły, która musi obowiązywać zawsze. Funkcja eksperymentalna.`;
       case "pt-BR":
         return `Verifique por máquina, em muitos casos, cada regra que uma mudança cria e que precisa valer em todos os casos. Experimental.`;
       case "ru":
@@ -13391,6 +17229,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `التحقق الرسمي`;
+      case "cs":
+        return `Formální verifikace`;
       case "de":
         return `Formale Verifikation`;
       case "es":
@@ -13401,6 +17241,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `形式検証`;
       case "ko":
         return `형식 검증`;
+      case "pl":
+        return `Weryfikacja formalna`;
       case "pt-BR":
         return `Verificação formal`;
       case "ru":
@@ -13422,6 +17264,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كيف تنتقل مشاريع الشخص والأعمال المنتظرة والتفضيلات الدائمة من مجلد kunchenguid/firstmate إلى Infinitary، مع بقاء ذلك المجلد كما كان. يُقرأ أثناء الانتقال فقط.`;
+      case "cs":
+        return `Jak se projekty, práce ve frontě a trvalé preference člověka přesunou ze složky kunchenguid/firstmate do aplikace Infinitary, aniž by se ta složka změnila. Čte se jen během přesunu.`;
       case "de":
         return `Wie Projekte, geplante Aufgaben und feste Vorgaben einer Person aus einem kunchenguid/firstmate-Ordner in Infinitary übernommen werden, während der Ordner unverändert bleibt. Wird nur während eines Umzugs gelesen.`;
       case "es":
@@ -13432,6 +17276,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `kunchenguid/firstmate のフォルダーからプロジェクト、待機中の作業、常時の設定を Infinitary へ移し、元のフォルダーをそのまま残す方法。移行中だけ読まれます。`;
       case "ko":
         return `kunchenguid/firstmate 폴더의 프로젝트, 대기 중인 작업, 상시 지침을 원래 폴더는 그대로 둔 채 Infinitary로 옮기는 방법. 옮기는 동안에만 읽어요.`;
+      case "pl":
+        return `Jak projekty, praca w kolejce i stałe preferencje danej osoby przechodzą z folderu kunchenguid/firstmate do Infinitary, a sam folder zostaje bez zmian. Czytana tylko podczas przenoszenia.`;
       case "pt-BR":
         return `Como os projetos, o trabalho na fila e as preferências permanentes de uma pessoa passam de uma pasta do kunchenguid/firstmate para o Infinitary, deixando essa pasta como estava. Só é lido durante uma migração.`;
       case "ru":
@@ -13453,6 +17299,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الانتقال من kunchenguid/firstmate`;
+      case "cs":
+        return `Přesun z kunchenguid/firstmate`;
       case "de":
         return `Von kunchenguid/firstmate umziehen`;
       case "es":
@@ -13463,6 +17311,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `kunchenguid/firstmate からの移行`;
       case "ko":
         return `kunchenguid/firstmate에서 옮겨 오기`;
+      case "pl":
+        return `Przenosiny z kunchenguid/firstmate`;
       case "pt-BR":
         return `Migrar do kunchenguid/firstmate`;
       case "ru":
@@ -13484,6 +17334,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `حين يبدأ العمل بالانتظار دون ما يعيده إلى الواجهة، أو بعد 55 دقيقة هادئة، يراجعه نائب القبطان، أو يدفعه إلى الأمام، أو يسألك مرة واحدة.`;
+      case "cs":
+        return `Když práce začne čekat a nic ji znovu nepřipomene, nebo po 55 minutách klidu ji váš první důstojník projde, posune dál, nebo se vás jednou zeptá.`;
       case "de":
         return `Wenn Arbeit zu warten beginnt und nichts sie wieder aufbringt, oder nach 55 ruhigen Minuten, sieht dein erster Offizier sie durch, bringt sie voran oder fragt dich einmal.`;
       case "es":
@@ -13494,6 +17346,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `作業が待ち状態になり、それを再び取り上げるものがないとき、または静かな状態が55分続いたとき、一等航海士が様子を見て、先に進めるか、あなたに一度尋ねます。`;
       case "ko":
         return `작업이 기다리기 시작했는데 다시 꺼낼 계기가 없거나 55분 동안 조용하면, 일등항해사가 살펴보고 진행시키거나 한 번 물어봐요.`;
+      case "pl":
+        return `Gdy praca zaczyna czekać i nic jej nie wznowi albo po 55 minutach ciszy, twój pierwszy oficer ją przegląda, popycha dalej albo pyta cię jeden raz.`;
       case "pt-BR":
         return `Quando um trabalho começa a esperar sem nada que o retome, ou depois de 55 minutos sem atividade, seu imediato dá uma olhada, faz ele andar ou pergunta a você uma vez.`;
       case "ru":
@@ -13515,6 +17369,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `نبض القلب`;
+      case "cs":
+        return `Tep`;
       case "de":
         return `Herzschlag`;
       case "es":
@@ -13525,6 +17381,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ハートビート`;
       case "ko":
         return `하트비트`;
+      case "pl":
+        return `Puls`;
       case "pt-BR":
         return `Pulsação`;
       case "ru":
@@ -13546,6 +17404,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إرشادات وأجزاء بطاقات للتعلم والتمرين.`;
+      case "cs":
+        return `Návody a části karet pro učení a procvičování.`;
       case "de":
         return `Anleitung und Kartenteile zum Lernen und Üben.`;
       case "es":
@@ -13556,6 +17416,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `学習と練習のための指針とカードの部品。`;
       case "ko":
         return `배우고 연습하기 위한 지침과 카드 부품.`;
+      case "pl":
+        return `Wskazówki i części kart do nauki i ćwiczeń.`;
       case "pt-BR":
         return `Orientações e partes de cartão para aprender e praticar.`;
       case "ru":
@@ -13577,6 +17439,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الدروس`;
+      case "cs":
+        return `Lekce`;
       case "de":
         return `Lektionen`;
       case "es":
@@ -13587,6 +17451,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `レッスン`;
       case "ko":
         return `수업`;
+      case "pl":
+        return `Lekcje`;
       case "pt-BR":
         return `Lições`;
       case "ru":
@@ -13608,6 +17474,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `أسماء متعارف عليها للإيداعات وطلبات السحب وفروع العمل.`;
+      case "cs":
+        return `Ustálené názvy commitů, pull requestů a pracovních větví.`;
       case "de":
         return `Konventionelle Namen für Commits, Pull Requests und Arbeitszweige.`;
       case "es":
@@ -13618,6 +17486,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `コミット、プルリクエスト、作業ブランチの慣例的な名前。`;
       case "ko":
         return `커밋, 끌어오기 요청, 작업 브랜치의 관례적인 이름.`;
+      case "pl":
+        return `Konwencje nazw commitów, pull requestów i gałęzi roboczych.`;
       case "pt-BR":
         return `Nomes convencionais para commits, solicitações de pull e branches de trabalho.`;
       case "ru":
@@ -13639,6 +17509,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تسمية الإيداعات وطلبات السحب`;
+      case "cs":
+        return `Názvy commitů a PR`;
       case "de":
         return `Commit- und PR-Namen`;
       case "es":
@@ -13649,6 +17521,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `コミットと PR の命名`;
       case "ko":
         return `커밋과 PR 이름 짓기`;
+      case "pl":
+        return `Nazwy commitów i PR`;
       case "pt-BR":
         return `Nomes de commits e PRs`;
       case "ru":
@@ -13670,6 +17544,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `حين يجيب العمل عن بلاغ أو تذكرة أو طلب محفوظ خارج التطبيق، تخبر مهمة خاصة به ذلك العنصر كيف انتهى العمل، بعد نقرتك.`;
+      case "cs":
+        return `Když práce odpovídá na issue, tiket nebo požadavek vedený mimo aplikaci, samostatný úkol po vašem kliknutí dané položce oznámí, jak práce dopadla.`;
       case "de":
         return `Wenn Arbeit ein Issue, Ticket oder Anliegen außerhalb der App beantwortet, teilt eine eigene Aufgabe diesem Element nach deinem Klick mit, wie die Arbeit ausging.`;
       case "es":
@@ -13680,6 +17556,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `作業がアプリの外にある Issue、チケット、依頼に応えるとき、専用のタスクがあなたのクリック後に、その項目へ作業の結果を伝えます。`;
       case "ko":
         return `작업이 앱 밖의 이슈, 티켓, 요청에 답할 때, 별도의 작업이 내가 누른 뒤에 그 항목에 작업이 어떻게 끝났는지 알려요.`;
+      case "pl":
+        return `Gdy praca odpowiada na zgłoszenie, ticket lub prośbę przechowywane poza aplikacją, osobne zadanie – po twoim kliknięciu – przekazuje tam, jak praca się zakończyła.`;
       case "pt-BR":
         return `Quando um trabalho responde a uma issue, um ticket ou um pedido mantido fora do app, uma tarefa própria conta a esse item como o trabalho terminou, depois do seu clique.`;
       case "ru":
@@ -13701,6 +17579,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عناصر العمل الخارجية`;
+      case "cs":
+        return `Externí pracovní položky`;
       case "de":
         return `Externe Arbeitselemente`;
       case "es":
@@ -13711,6 +17591,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `外部の作業項目`;
       case "ko":
         return `외부 작업 항목`;
+      case "pl":
+        return `Zewnętrzne elementy pracy`;
       case "pt-BR":
         return `Itens de trabalho externos`;
       case "ru":
@@ -13732,6 +17614,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كيف يصبح العمل الذي يستطيع نص برمجي أن يقرره برنامجًا: يسلّمه نائب القبطان إلى فرد من الطاقم، فيكتبه ويبدأه.`;
+      case "cs":
+        return `Jak se z práce, o které může rozhodnout skript, stane program: první důstojník ji předá členovi posádky, který program napíše a spustí.`;
       case "de":
         return `Wie Arbeit, die ein Skript entscheiden kann, zu einem Programm wird: Der erste Offizier gibt sie einem Crewmitglied, das es schreibt und startet.`;
       case "es":
@@ -13742,6 +17626,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `スクリプトで決められる作業がプログラムになる仕組み：一等航海士が乗組員に渡し、乗組員がそれを書いて開始します。`;
       case "ko":
         return `스크립트로 정할 수 있는 작업이 프로그램이 되는 방식: 일등항해사가 선원에게 맡기면 선원이 작성하고 시작해요.`;
+      case "pl":
+        return `Jak praca, o której może decydować skrypt, staje się programem: pierwszy oficer przekazuje ją członkowi załogi, który pisze program i go uruchamia.`;
       case "pt-BR":
         return `Como um trabalho que um script pode decidir vira um programa: o imediato o passa a um tripulante, que o escreve e o inicia.`;
       case "ru":
@@ -13763,6 +17649,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `البرامج`;
+      case "cs":
+        return `Programy`;
       case "de":
         return `Programme`;
       case "es":
@@ -13773,6 +17661,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プログラム`;
       case "ko":
         return `프로그램`;
+      case "pl":
+        return `Programy`;
       case "pt-BR":
         return `Programas`;
       case "ru":
@@ -13794,6 +17684,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يجيب فرد الطاقم عن التعليقات على طلب السحب الخاص به حتى يُدمج: الإصلاحات الواضحة بنفسه، وغير الواضحة خيارًا لك.`;
+      case "cs":
+        return `Člen posádky odpovídá na komentáře ke svému pull requestu, dokud se nesloučí: jasné opravy provede sám, nejasné vám předloží k rozhodnutí.`;
       case "de":
         return `Ein Crewmitglied beantwortet Kommentare zu seinem Pull Request, bis er gemergt ist: klare Korrekturen selbst, unklare als Wahl für dich.`;
       case "es":
@@ -13804,6 +17696,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `乗組員はマージされるまで自分のプルリクエストのコメントに答えます。明確な修正は自分で行い、不明確なものはあなたの選択に回します。`;
       case "ko":
         return `선원이 병합될 때까지 자기 끌어오기 요청의 댓글에 답해요. 분명한 수정은 직접 하고, 분명하지 않은 건 선택지로 보여 드려요.`;
+      case "pl":
+        return `Członek załogi odpowiada na komentarze w swoim pull requeście, aż ten zostanie scalony: jasne poprawki wprowadza sam, niejasne przedstawia ci jako wybór.`;
       case "pt-BR":
         return `Um tripulante responde aos comentários da sua solicitação de pull até o merge: correções claras por conta própria, as incertas como uma escolha para você.`;
       case "ru":
@@ -13825,6 +17719,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تعليقات طلبات السحب`;
+      case "cs":
+        return `Komentáře k pull requestům`;
       case "de":
         return `Pull-Request-Kommentare`;
       case "es":
@@ -13835,6 +17731,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プルリクエストのコメント`;
       case "ko":
         return `끌어오기 요청 댓글`;
+      case "pl":
+        return `Komentarze w pull requestach`;
       case "pt-BR":
         return `Comentários de solicitações de pull`;
       case "ru":
@@ -13852,10 +17750,82 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Pull request comments`;
   }
+  function settingsRunbookSelfImprovementDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يضيف مراجعة أسبوعية لعمل الطاقم تقترح تغييرات على إعدادك، وبطاقة تخطيط يساعدك فيها نائب القبطان على اختيار المراجعات لكل مشروع.`;
+      case "cs":
+        return `Přidá týdenní posouzení posádky, které navrhuje změny vašeho nastavení, a plánovací kartu, na které vám první důstojník pomůže vybrat posouzení pro každý projekt.`;
+      case "de":
+        return `Bringt einen wöchentlichen Crew-Rückblick, der Änderungen an deinem Setup vorschlägt, und eine Planungskarte, auf der dein erster Offizier dir hilft, Rückblicke für jedes Projekt zu wählen.`;
+      case "es":
+        return `Añade una revisión semanal de la tripulación que propone cambios en tu configuración, y una tarjeta de planificación donde tu primer oficial te ayuda a elegir revisiones para cada proyecto.`;
+      case "fr":
+        return `Ajoute une revue hebdomadaire de l’équipage qui propose des changements à votre configuration, et une carte de planification où votre second vous aide à choisir les revues de chaque projet.`;
+      case "ja":
+        return `設定の変更を提案する毎週の乗組員レビューと、一等航海士がプロジェクトごとのレビュー選びを手伝う計画カードを追加します。`;
+      case "ko":
+        return `설정 변경을 제안하는 주간 선원 검토와, 일등항해사가 프로젝트마다 받을 검토를 고르도록 돕는 계획 카드를 추가해요.`;
+      case "pl":
+        return `Dodaje cotygodniowy przegląd załogi, który proponuje zmiany w twojej konfiguracji, i kartę planowania, na której pierwszy oficer pomaga ci wybrać przeglądy dla każdego projektu.`;
+      case "pt-BR":
+        return `Traz uma revisão semanal da tripulação que propõe mudanças na sua configuração, e um cartão de planejamento em que o seu imediato ajuda você a escolher revisões para cada projeto.`;
+      case "ru":
+        return `Добавляет еженедельный обзор работы экипажа, который предлагает изменения в вашей настройке, и карточку планирования, где старпом помогает выбрать обзоры для каждого проекта.`;
+      case "vi":
+        return `Thêm một buổi rà soát thủy thủ đoàn hằng tuần đề xuất thay đổi cho thiết lập của bạn, và một thẻ lập kế hoạch nơi thuyền phó giúp bạn chọn các buổi rà soát cho từng dự án.`;
+      case "zh-Hans":
+        return `带来每周一次的船员回顾，提出对你的设置的改动；还有一张规划卡片，由大副帮你为每个项目选择回顾。`;
+      case "zh-Hant":
+        return `帶來每週一次的船員回顧，提出對你的設定的改動；還有一張規劃卡片，由大副幫你為每個專案選擇回顧。`;
+      case "en-XA":
+        return `[Ɓŕîñĝš á ŵééķļý çŕéŵ ŕéṽîéŵ ţĥáţ þŕöþöšéš çĥáñĝéš ţö ýöûŕ šéţûþ, áñð á þļáññîñĝ çáŕð ŵĥéŕé ýöûŕ ƒîŕšţ ɱáţé ĥéļþš ýöû çĥööšé ŕéṽîéŵš ƒöŕ éáçĥ þŕöĵéçţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Brings a weekly crew review that proposes changes to your setup, and a planning card where your first mate helps you choose reviews for each project.‬`;
+    }
+    return `Brings a weekly crew review that proposes changes to your setup, and a planning card where your first mate helps you choose reviews for each project.`;
+  }
+  function settingsRunbookSelfImprovementName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `التحسين الذاتي`;
+      case "cs":
+        return `Sebezlepšování`;
+      case "de":
+        return `Selbstverbesserung`;
+      case "es":
+        return `Automejora`;
+      case "fr":
+        return `Auto-amélioration`;
+      case "ja":
+        return `自己改善`;
+      case "ko":
+        return `자기 개선`;
+      case "pl":
+        return `Samodoskonalenie`;
+      case "pt-BR":
+        return `Autoaperfeiçoamento`;
+      case "ru":
+        return `Самосовершенствование`;
+      case "vi":
+        return `Tự cải thiện`;
+      case "zh-Hans":
+        return `自我改进`;
+      case "zh-Hant":
+        return `自我改進`;
+      case "en-XA":
+        return `[Šéļƒ-îɱþŕöṽéɱéñţ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Self-improvement‬`;
+    }
+    return `Self-improvement`;
+  }
   function settingsRunbookSequencesDescription() {
     switch (currentLanguage()) {
       case "ar":
         return `كيف يتناول نائب القبطان التخطيط والبناء والإصلاح والبحث.`;
+      case "cs":
+        return `Jak první důstojník přistupuje k plánování, vývoji, opravám a průzkumu.`;
       case "de":
         return `Wie der erste Offizier Planung, Umsetzung, Fehlerbehebung und Recherche angeht.`;
       case "es":
@@ -13866,6 +17836,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士が計画、構築、修正、調査にどう取り組むか。`;
       case "ko":
         return `일등항해사가 계획, 구현, 수정, 조사를 어떻게 진행하는지.`;
+      case "pl":
+        return `Jak pierwszy oficer podchodzi do planowania, budowania, poprawiania i badań.`;
       case "pt-BR":
         return `Como o imediato aborda planejamento, construção, correções e pesquisa.`;
       case "ru":
@@ -13887,6 +17859,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سير العمل الشائع`;
+      case "cs":
+        return `Běžné pracovní procesy`;
       case "de":
         return `Gängige Abläufe`;
       case "es":
@@ -13897,6 +17871,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一般的なワークフロー`;
       case "ko":
         return `일반 작업 흐름`;
+      case "pl":
+        return `Typowe schematy pracy`;
       case "pt-BR":
         return `Fluxos de trabalho comuns`;
       case "ru":
@@ -13914,10 +17890,82 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Common workflows`;
   }
+  function settingsRunbookShareDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يشارك لوحة أو دليل تشغيل أنشأته ليضيفه الآخرون، بعد أن تراجع كل ملف.`;
+      case "cs":
+        return `Zpřístupní ostatním panel nebo postup, který jste vytvořili, až zkontrolujete každý soubor.`;
+      case "de":
+        return `Teilt ein Panel oder einen Leitfaden von dir, damit andere es hinzufügen können, nachdem du jede Datei geprüft hast.`;
+      case "es":
+        return `Comparte un panel o manual que hiciste para que otros lo agreguen, después de que revises cada archivo.`;
+      case "fr":
+        return `Partage un panneau ou une procédure que vous avez créé pour que d’autres l’ajoutent, une fois chaque fichier relu.`;
+      case "ja":
+        return `自分で作ったパネルやランブックを、すべてのファイルを確認したうえで、ほかの人が追加できるように共有します。`;
+      case "ko":
+        return `직접 만든 패널이나 런북을 모든 파일을 검토한 뒤 다른 사람이 추가할 수 있게 공유해요.`;
+      case "pl":
+        return `Udostępnia twój panel lub procedurę, aby inni mogli je dodać, gdy przejrzysz każdy plik.`;
+      case "pt-BR":
+        return `Compartilha um painel ou manual que você fez para outras pessoas adicionarem, depois que você revisa cada arquivo.`;
+      case "ru":
+        return `Публикует созданную вами панель или руководство, чтобы их могли добавить другие, после того как вы просмотрите каждый файл.`;
+      case "vi":
+        return `Chia sẻ một bảng hoặc quy trình bạn đã tạo để người khác thêm vào, sau khi bạn rà soát từng tệp.`;
+      case "zh-Hans":
+        return `把你制作的面板或操作手册分享给其他人添加，之前由你审阅每个文件。`;
+      case "zh-Hant":
+        return `把你製作的面板或作業手冊分享給其他人加入，之前由你審閱每個檔案。`;
+      case "en-XA":
+        return `[Šĥáŕéš á þáñéļ öŕ ŕûñƀööķ ýöû ɱáðé šö öţĥéŕš çáñ áðð îţ, áƒţéŕ ýöû ŕéṽîéŵ éṽéŕý ƒîļé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Shares a panel or runbook you made so others can add it, after you review every file.‬`;
+    }
+    return `Shares a panel or runbook you made so others can add it, after you review every file.`;
+  }
+  function settingsRunbookShareName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `المشاركة`;
+      case "cs":
+        return `Sdílení`;
+      case "de":
+        return `Teilen`;
+      case "es":
+        return `Compartir`;
+      case "fr":
+        return `Partage`;
+      case "ja":
+        return `共有`;
+      case "ko":
+        return `공유`;
+      case "pl":
+        return `Udostępnianie`;
+      case "pt-BR":
+        return `Compartilhar`;
+      case "ru":
+        return `Публикация`;
+      case "vi":
+        return `Chia sẻ`;
+      case "zh-Hans":
+        return `分享`;
+      case "zh-Hant":
+        return `分享`;
+      case "en-XA":
+        return `[Šĥáŕé ~~]`;
+      case "ar-XB":
+        return `‮Share‬`;
+    }
+    return `Share`;
+  }
   function settingsRunbookTestingDescription() {
     switch (currentLanguage()) {
       case "ar":
         return `إرشادات الاختبار لتخطيط تغييرات الشيفرة في المشروع.`;
+      case "cs":
+        return `Návod k testování při plánování a změnách kódu v projektu.`;
       case "de":
         return `Testanleitung für Planung und Codeänderungen in einem Projekt.`;
       case "es":
@@ -13928,6 +17976,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトの計画とコード変更のためのテストの指針。`;
       case "ko":
         return `프로젝트의 계획과 코드 변경을 위한 테스트 지침.`;
+      case "pl":
+        return `Wskazówki dotyczące testowania przy planowaniu i zmianach w kodzie projektu.`;
       case "pt-BR":
         return `Orientações de teste para planejar e mudar o código de um projeto.`;
       case "ru":
@@ -13949,6 +17999,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `قواعد الاختبار`;
+      case "cs":
+        return `Pravidla testování`;
       case "de":
         return `Testregeln`;
       case "es":
@@ -13959,6 +18011,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `テストのルール`;
       case "ko":
         return `테스트 규칙`;
+      case "pl":
+        return `Zasady testowania`;
       case "pt-BR":
         return `Regras de teste`;
       case "ru":
@@ -13976,10 +18030,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Testing rules`;
   }
+  function settingsRunbooksBlockedPolicy() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `غير مستخدم: لا تسمح مؤسستك بالمكان الذي أُضيف منه دليل التشغيل هذا. يُستخدم دليل التشغيل المضمّن الذي استبدله مكانه.`;
+      case "cs":
+        return `Nepoužívá se: vaše organizace nepovoluje místo, odkud byl tento postup přidán. Místo něj se použije vestavěný postup, který nahrazoval.`;
+      case "de":
+        return `Nicht verwendet: Deine Organisation erlaubt den Ort nicht, von dem dieser Leitfaden hinzugefügt wurde. Ein mitgelieferter Leitfaden, den er ersetzt hat, wird stattdessen verwendet.`;
+      case "es":
+        return `Sin usar: tu organización no permite el lugar desde el que se agregó este manual. Se usa en su lugar el manual incluido que reemplazó.`;
+      case "fr":
+        return `Non utilisée : votre organisation n’autorise pas l’emplacement d’où cette procédure a été ajoutée. La procédure intégrée qu’elle remplaçait est utilisée à sa place.`;
+      case "ja":
+        return `使用されません。このランブックを追加した場所を組織が許可していません。これが置き換えていた組み込みランブックが代わりに使われます。`;
+      case "ko":
+        return `사용 안 함: 이 런북을 추가한 곳을 조직이 허용하지 않아요. 이 런북이 대신하던 기본 제공 런북이 대신 사용돼요.`;
+      case "pl":
+        return `Nieużywana: twoja organizacja nie pozwala na miejsce, z którego dodano tę procedurę. Zamiast niej używana jest wbudowana procedura, którą zastąpiła.`;
+      case "pt-BR":
+        return `Não usado: sua organização não permite o lugar de onde este manual foi adicionado. O manual incluído que ele substituía é usado no lugar dele.`;
+      case "ru":
+        return `Не используется: ваша организация не разрешает место, откуда добавлено это руководство. Вместо него используется встроенное руководство, которое оно заменяло.`;
+      case "vi":
+        return `Không dùng: tổ chức của bạn không cho phép nơi đã thêm quy trình này. Quy trình có sẵn mà nó đã thay thế sẽ được dùng thay vào đó.`;
+      case "zh-Hans":
+        return `未使用：你的组织不允许添加此操作手册的位置。被它替换的内置操作手册会代替它使用。`;
+      case "zh-Hant":
+        return `未使用：你的組織不允許新增此作業手冊的位置。被它取代的內建作業手冊會代替它使用。`;
+      case "en-XA":
+        return `[Ñöţ ûšéð: ýöûŕ öŕĝáñîžáţîöñ ðöéš ñöţ áļļöŵ ţĥé þļáçé ţĥîš ŕûñƀööķ ŵáš áððéð ƒŕöɱ. Å ƀûîļţ-îñ ŕûñƀööķ îţ ŕéþļáçéð îš ûšéð îñ îţš þļáçé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Not used: your organization does not allow the place this runbook was added from. A built-in runbook it replaced is used in its place.‬`;
+    }
+    return `Not used: your organization does not allow the place this runbook was added from. A built-in runbook it replaced is used in its place.`;
+  }
   function settingsRunbooksBuiltIn() {
     switch (currentLanguage()) {
       case "ar":
         return `مدمجة`;
+      case "cs":
+        return `Vestavěné`;
       case "de":
         return `Mitgeliefert`;
       case "es":
@@ -13990,6 +18081,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `組み込み`;
       case "ko":
         return `기본 제공`;
+      case "pl":
+        return `Wbudowane`;
       case "pt-BR":
         return `Incluídos`;
       case "ru":
@@ -14012,6 +18105,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مجلد أدلة التشغيل الخاص بك موجود على ${computer}. افتح أدلة التشغيل واعرضها هناك.`;
+      case "cs":
+        return `Vaše složka postupů je na počítači ${computer}. Postupy otevřete a prohlédnete tam.`;
       case "de":
         return `Dein Leitfäden-Ordner liegt auf ${computer}. Öffne und lies die Leitfäden dort.`;
       case "es":
@@ -14022,6 +18117,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ランブックのフォルダは ${computer} にあります。ランブックはそちらで開いて表示してください。`;
       case "ko":
         return `런북 폴더는 ${computer}에 있어요. 런북은 그곳에서 열어 보세요.`;
+      case "pl":
+        return `Twój folder procedur jest na komputerze ${computer}. Tam otwieraj i przeglądaj procedury.`;
       case "pt-BR":
         return `Sua pasta de manuais está em ${computer}. Abra e veja os manuais lá.`;
       case "ru":
@@ -14039,10 +18136,48 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Your runbooks folder is on ${computer}. Open and view runbooks there.`;
   }
+  function settingsRunbooksFromProjectNamed(input) {
+    const project = input.project;
+    switch (currentLanguage()) {
+      case "ar":
+        return `من مشاريعك: ${project}`;
+      case "cs":
+        return `Z vašich projektů: ${project}`;
+      case "de":
+        return `Aus deinen Projekten: ${project}`;
+      case "es":
+        return `De tus proyectos: ${project}`;
+      case "fr":
+        return `De vos projets : ${project}`;
+      case "ja":
+        return `プロジェクトから：${project}`;
+      case "ko":
+        return `내 프로젝트에서: ${project}`;
+      case "pl":
+        return `Z twoich projektów: ${project}`;
+      case "pt-BR":
+        return `Dos seus projetos: ${project}`;
+      case "ru":
+        return `Из ваших проектов: ${project}`;
+      case "vi":
+        return `Từ các dự án của bạn: ${project}`;
+      case "zh-Hans":
+        return `来自你的项目：${project}`;
+      case "zh-Hant":
+        return `來自你的專案：${project}`;
+      case "en-XA":
+        return `[Ƒŕöɱ ýöûŕ þŕöĵéçţš: ${project} ~~~~~~~]`;
+      case "ar-XB":
+        return `‮From your projects: ‬${project}`;
+    }
+    return `From your projects: ${project}`;
+  }
   function settingsRunbooksPersonalPolicy() {
     switch (currentLanguage()) {
       case "ar":
         return `غير مستخدم: أوقفت مؤسستك أدلة التشغيل الخاصة بك، بما فيها نسخك من أدلة التشغيل المضمّنة. يُستخدم دليل التشغيل المضمّن الذي استبدلته نسختك مكانها.`;
+      case "cs":
+        return `Nepoužívá se: vaše organizace vypnula vaše vlastní postupy včetně vašich kopií vestavěných postupů. Místo vaší kopie se použije vestavěný postup, který nahrazovala.`;
       case "de":
         return `Nicht verwendet: Deine Organisation hat deine eigenen Leitfäden ausgeschaltet, auch deine Kopien mitgelieferter Leitfäden. Ein mitgelieferter Leitfaden, den deine Kopie ersetzt hat, wird stattdessen verwendet.`;
       case "es":
@@ -14053,6 +18188,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `使用されません。組織があなた自身のランブックをオフにしています。組み込みランブックのコピーも含みます。コピーが置き換えていた組み込みランブックが代わりに使われます。`;
       case "ko":
         return `사용 안 함: 조직이 내 런북을 껐어요. 기본 제공 런북의 사본도 포함돼요. 사본이 대신하던 기본 제공 런북이 대신 사용돼요.`;
+      case "pl":
+        return `Nieużywana: twoja organizacja wyłączyła twoje własne procedury, w tym twoje kopie wbudowanych procedur. Zamiast twojej kopii używana jest wbudowana procedura, którą ta kopia zastępowała.`;
       case "pt-BR":
         return `Não usado: sua organização desativou seus próprios manuais, incluindo suas cópias de manuais incluídos. O manual incluído que sua cópia substituía é usado no lugar dela.`;
       case "ru":
@@ -14070,11 +18207,408 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Not used: your organization turned off your own runbooks, your copies of built-in runbooks included. A built-in runbook your copy replaced is used in its place.`;
   }
+  function settingsRunbooksProjectAsking() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `بطاقة إضافته بانتظار إجابتك.`;
+      case "cs":
+        return `Karta pro jeho přidání čeká na vaši odpověď.`;
+      case "de":
+        return `Seine Karte zum Hinzufügen wartet auf deine Antwort.`;
+      case "es":
+        return `Su tarjeta para agregarlo espera tu respuesta.`;
+      case "fr":
+        return `Sa carte d’ajout attend votre réponse.`;
+      case "ja":
+        return `追加の確認カードが回答を待っています。`;
+      case "ko":
+        return `추가 카드가 답을 기다리고 있어요.`;
+      case "pl":
+        return `Jej karta dodawania czeka na twoją odpowiedź.`;
+      case "pt-BR":
+        return `O cartão para adicioná-lo espera a sua resposta.`;
+      case "ru":
+        return `Его карточка добавления ждёт вашего ответа.`;
+      case "vi":
+        return `Thẻ thêm quy trình này đang chờ câu trả lời của bạn.`;
+      case "zh-Hans":
+        return `它的添加卡片正在等你回答。`;
+      case "zh-Hant":
+        return `它的加入卡片正在等你回答。`;
+      case "en-XA":
+        return `[Îţš áðð çáŕð îš ŵáîţîñĝ ƒöŕ ýöûŕ áñšŵéŕ. ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Its add card is waiting for your answer.‬`;
+    }
+    return `Its add card is waiting for your answer.`;
+  }
+  function settingsRunbooksProjectAsksMore(input) {
+    const commit = input.commit;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تطلب لوحاته عند ${commit} أن تقرأ أو تفعل أكثر مما وافقت عليه. تبقى النسخة التي أضفتها تعمل حتى تسمح بها.`;
+      case "cs":
+        return `Jeho panely ve verzi ${commit} žádají o víc čtení nebo akcí, než kolik zahrnuje váš souhlas. Dokud je nepovolíte, slouží dál dříve přidaná verze.`;
+      case "de":
+        return `Seine Panels bei ${commit} möchten mehr lesen oder tun, als du erlaubt hast. Die Version, die du hinzugefügt hast, gilt weiter, bis du sie erlaubst.`;
+      case "es":
+        return `Sus paneles en ${commit} piden leer o hacer más de lo que aceptaste. La versión que añadiste sigue en uso hasta que los permitas.`;
+      case "fr":
+        return `Ses panneaux à ${commit} demandent à lire ou à faire plus que ce que vous avez accepté. La version que vous avez ajoutée reste en service jusqu’à ce que vous les autorisiez.`;
+      case "ja":
+        return `${commit} のパネルが、同意した範囲より多くの読み取りや操作を求めています。許可するまで、追加したバージョンが使われます。`;
+      case "ko":
+        return `${commit}의 패널이 동의한 것보다 더 많이 읽거나 하려고 합니다. 허용할 때까지 추가한 버전이 계속 쓰입니다.`;
+      case "pl":
+        return `Jego panele w ${commit} proszą o więcej odczytów lub działań, niż zgoda obejmuje. Dodana przez ciebie wersja działa, dopóki na nie nie zezwolisz.`;
+      case "pt-BR":
+        return `Os painéis dele em ${commit} pedem para ler ou fazer mais do que você aceitou. A versão que você adicionou continua valendo até você permitir.`;
+      case "ru":
+        return `Его панели в ${commit} просят читать или делать больше, чем вы согласились. Добавленная вами версия работает, пока вы их не разрешите.`;
+      case "vi":
+        return `Các bảng của nó tại ${commit} muốn đọc hoặc làm nhiều hơn những gì bạn đã đồng ý. Phiên bản bạn đã thêm vẫn được dùng cho đến khi bạn cho phép.`;
+      case "zh-Hans":
+        return `它在 ${commit} 的面板要求读取或执行超出你同意范围的内容。在你允许之前，仍使用你添加的版本。`;
+      case "zh-Hant":
+        return `它在 ${commit} 的面板要求讀取或執行超出你同意範圍的內容。在你允許之前，仍使用你新增的版本。`;
+      case "en-XA":
+        return `[Îţš þáñéļš áţ ${commit} ášķ ţö ŕéáð öŕ ðö ɱöŕé ţĥáñ ýöû áĝŕééð ţö. Ţĥé ṽéŕšîöñ ýöû áððéð šéŕṽéš ûñţîļ ýöû áļļöŵ ţĥéɱ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Its panels at ‬${commit}‮ ask to read or do more than you agreed to. The version you added serves until you allow them.‬`;
+    }
+    return `Its panels at ${commit} ask to read or do more than you agreed to. The version you added serves until you allow them.`;
+  }
+  function settingsRunbooksProjectFileAdded(input) {
+    const path = input.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُضيف ${path}`;
+      case "cs":
+        return `Přidáno: ${path}`;
+      case "de":
+        return `${path} hinzugefügt`;
+      case "es":
+        return `${path} agregado`;
+      case "fr":
+        return `${path} ajouté`;
+      case "ja":
+        return `${path}（追加）`;
+      case "ko":
+        return `${path} 추가됨`;
+      case "pl":
+        return `Dodano: ${path}`;
+      case "pt-BR":
+        return `${path} adicionado`;
+      case "ru":
+        return `Файл ${path} добавлен`;
+      case "vi":
+        return `Đã thêm ${path}`;
+      case "zh-Hans":
+        return `已添加 ${path}`;
+      case "zh-Hant":
+        return `已新增 ${path}`;
+      case "en-XA":
+        return `[${path} áððéð ~~]`;
+      case "ar-XB":
+        return `${path}‮ added‬`;
+    }
+    return `${path} added`;
+  }
+  function settingsRunbooksProjectFileChanged(input) {
+    const path = input.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تغيّر ${path}`;
+      case "cs":
+        return `Změněno: ${path}`;
+      case "de":
+        return `${path} geändert`;
+      case "es":
+        return `${path} cambiado`;
+      case "fr":
+        return `${path} modifié`;
+      case "ja":
+        return `${path}（変更）`;
+      case "ko":
+        return `${path} 변경됨`;
+      case "pl":
+        return `Zmieniono: ${path}`;
+      case "pt-BR":
+        return `${path} alterado`;
+      case "ru":
+        return `Файл ${path} изменён`;
+      case "vi":
+        return `Đã thay đổi ${path}`;
+      case "zh-Hans":
+        return `已更改 ${path}`;
+      case "zh-Hant":
+        return `已變更 ${path}`;
+      case "en-XA":
+        return `[${path} çĥáñĝéð ~~~]`;
+      case "ar-XB":
+        return `${path}‮ changed‬`;
+    }
+    return `${path} changed`;
+  }
+  function settingsRunbooksProjectFileRemoved(input) {
+    const path = input.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُزيل ${path}`;
+      case "cs":
+        return `Odebráno: ${path}`;
+      case "de":
+        return `${path} entfernt`;
+      case "es":
+        return `${path} quitado`;
+      case "fr":
+        return `${path} retiré`;
+      case "ja":
+        return `${path}（削除）`;
+      case "ko":
+        return `${path} 제거됨`;
+      case "pl":
+        return `Usunięto: ${path}`;
+      case "pt-BR":
+        return `${path} removido`;
+      case "ru":
+        return `Файл ${path} удалён`;
+      case "vi":
+        return `Đã xóa ${path}`;
+      case "zh-Hans":
+        return `已移除 ${path}`;
+      case "zh-Hant":
+        return `已移除 ${path}`;
+      case "en-XA":
+        return `[${path} ŕéɱöṽéð ~~~]`;
+      case "ar-XB":
+        return `${path}‮ removed‬`;
+    }
+    return `${path} removed`;
+  }
+  function settingsRunbooksProjectFrom(input) {
+    const commit = input.commit;
+    const repository = input.repository;
+    switch (currentLanguage()) {
+      case "ar":
+        return `من ${repository} عند الإيداع ${commit}`;
+      case "cs":
+        return `Z repozitáře ${repository} ve verzi ${commit}`;
+      case "de":
+        return `Aus ${repository} bei ${commit}`;
+      case "es":
+        return `De ${repository} en ${commit}`;
+      case "fr":
+        return `Depuis ${repository} au commit ${commit}`;
+      case "ja":
+        return `${commit} 時点の ${repository} から`;
+      case "ko":
+        return `${repository}의 버전 ${commit}에서 가져옴`;
+      case "pl":
+        return `Z repozytorium ${repository}, wersja ${commit}`;
+      case "pt-BR":
+        return `De ${repository}, no commit ${commit}`;
+      case "ru":
+        return `Из репозитория ${repository} на коммите ${commit}`;
+      case "vi":
+        return `Từ ${repository} tại ${commit}`;
+      case "zh-Hans":
+        return `来自 ${repository}，提交 ${commit}`;
+      case "zh-Hant":
+        return `來自 ${repository}，提交 ${commit}`;
+      case "en-XA":
+        return `[Ƒŕöɱ ${repository} áţ ${commit} ~~~]`;
+      case "ar-XB":
+        return `‮From ‬${repository}‮ at ‬${commit}`;
+    }
+    return `From ${repository} at ${commit}`;
+  }
+  function settingsRunbooksProjectPanels(input) {
+    const panels = input.panels;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعرض اللوحات ${panels} في هذا المشروع ما دامت مفعّلة.`;
+      case "cs":
+        return `Dokud je zapnutý, zobrazuje v tomto projektu panely ${panels}.`;
+      case "de":
+        return `Er zeigt die Panels ${panels} in diesem Projekt, solange er eingeschaltet ist.`;
+      case "es":
+        return `Muestra los paneles ${panels} en este proyecto mientras está activado.`;
+      case "fr":
+        return `Elle affiche les panneaux ${panels} dans ce projet tant qu’elle est activée.`;
+      case "ja":
+        return `オンの間、このプロジェクトでパネル ${panels} を表示します。`;
+      case "ko":
+        return `켜져 있는 동안 이 프로젝트에서 패널 ${panels}을(를) 보여 줘요.`;
+      case "pl":
+        return `Pokazuje panele ${panels} w tym projekcie, dopóki jest włączona.`;
+      case "pt-BR":
+        return `Ele mostra os painéis ${panels} neste projeto enquanto está ativado.`;
+      case "ru":
+        return `Пока оно включено, оно показывает панели ${panels} в этом проекте.`;
+      case "vi":
+        return `Quy trình này hiển thị các bảng ${panels} trong dự án này khi đang bật.`;
+      case "zh-Hans":
+        return `开启时，它会在此项目中显示面板 ${panels}。`;
+      case "zh-Hant":
+        return `開啟時，它會在這個專案中顯示面板 ${panels}。`;
+      case "en-XA":
+        return `[Îţ šĥöŵš ţĥé þáñéļš ${panels} îñ ţĥîš þŕöĵéçţ ŵĥîļé îţ îš öñ. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮It shows the panels ‬${panels}‮ in this project while it is on.‬`;
+    }
+    return `It shows the panels ${panels} in this project while it is on.`;
+  }
+  function settingsRunbooksProjectPolicy() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `غير مستخدم: أوقفت مؤسستك أدلة التشغيل الآتية من ملفات مشاريعك نفسها.`;
+      case "cs":
+        return `Nepoužívá se: vaše organizace vypnula postupy z vlastních souborů vašich projektů.`;
+      case "de":
+        return `Nicht verwendet: Deine Organisation hat Leitfäden aus den eigenen Dateien deiner Projekte ausgeschaltet.`;
+      case "es":
+        return `Sin usar: tu organización desactivó los manuales de los propios archivos de tus proyectos.`;
+      case "fr":
+        return `Non utilisée : votre organisation a désactivé les procédures issues des propres fichiers de vos projets.`;
+      case "ja":
+        return `使用されません。組織がプロジェクト自身のファイルにあるランブックをオフにしています。`;
+      case "ko":
+        return `사용 안 함: 조직이 프로젝트 자체 파일에서 온 런북을 껐어요.`;
+      case "pl":
+        return `Nieużywana: twoja organizacja wyłączyła procedury z własnych plików twoich projektów.`;
+      case "pt-BR":
+        return `Não usado: sua organização desativou os manuais dos próprios arquivos dos seus projetos.`;
+      case "ru":
+        return `Не используется: ваша организация отключила руководства из собственных файлов ваших проектов.`;
+      case "vi":
+        return `Không dùng: tổ chức của bạn đã tắt các quy trình đến từ chính tệp của các dự án của bạn.`;
+      case "zh-Hans":
+        return `未使用：你的组织关闭了来自你项目自身文件的操作手册。`;
+      case "zh-Hant":
+        return `未使用：你的組織關閉了來自你專案本身檔案的作業手冊。`;
+      case "en-XA":
+        return `[Ñöţ ûšéð: ýöûŕ öŕĝáñîžáţîöñ ţûŕñéð öƒƒ ŕûñƀööķš ƒŕöɱ ýöûŕ þŕöĵéçţš' öŵñ ƒîļéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Not used: your organization turned off runbooks from your projects' own files.‬`;
+    }
+    return `Not used: your organization turned off runbooks from your projects' own files.`;
+  }
+  function settingsRunbooksProjectRemoved(input) {
+    const commit = input.commit;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُزيل مجلده عند الإيداع ${commit} في تغيير لم تدمجه أنت. التطبيق يوقفه.`;
+      case "cs":
+        return `Jeho složka byla odstraněna ve verzi ${commit}, a to ve změně, která nebyla sloučena. „Použít“ ho vypne.`;
+      case "de":
+        return `Sein Ordner wurde bei ${commit} in einer Änderung entfernt, die du nicht zusammengeführt hast. Übernehmen schaltet ihn aus.`;
+      case "es":
+        return `Su carpeta se quitó en ${commit} con un cambio que no fusionaste tú. Aplicar lo desactiva.`;
+      case "fr":
+        return `Son dossier a été retiré au commit ${commit}, dans une modification que vous n’avez pas fusionnée. Appliquer la désactive.`;
+      case "ja":
+        return `あなたがマージしていない変更で、コミット ${commit} でフォルダが削除されました。「適用」でオフになります。`;
+      case "ko":
+        return `직접 병합하지 않은 변경으로 커밋 ${commit}에서 폴더가 제거됐어요. 적용하면 꺼져요.`;
+      case "pl":
+        return `Jej folder usunięto w wersji ${commit}, w zmianie scalonej bez twojego udziału. „Zastosuj” ją wyłącza.`;
+      case "pt-BR":
+        return `A pasta dele foi removida no commit ${commit}, em uma alteração que você não mesclou. Aplicar o desativa.`;
+      case "ru":
+        return `Его папка удалена на коммите ${commit} в изменении, которое вы не сливали. «Применить» выключит его.`;
+      case "vi":
+        return `Thư mục của quy trình này đã bị xóa tại ${commit} trong một thay đổi bạn chưa gộp. Nhấn Áp dụng sẽ tắt quy trình.`;
+      case "zh-Hans":
+        return `它的文件夹在提交 ${commit} 中被移除，该更改不是你合并的。应用会关闭它。`;
+      case "zh-Hant":
+        return `它的資料夾在提交 ${commit} 中被移除，這項變更不是你合併的。套用會關閉它。`;
+      case "en-XA":
+        return `[Îţš ƒöļðéŕ ŵáš ŕéɱöṽéð áţ ${commit} îñ á çĥáñĝé ýöû ðîð ñöţ ɱéŕĝé. Åþþļý ţûŕñš îţ öƒƒ. ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Its folder was removed at ‬${commit}‮ in a change you did not merge. Apply turns it off.‬`;
+    }
+    return `Its folder was removed at ${commit} in a change you did not merge. Apply turns it off.`;
+  }
+  function settingsRunbooksProjectReplaces(input) {
+    const name = input.name;
+    switch (currentLanguage()) {
+      case "ar":
+        return `ما دام قيد التشغيل، يكون ${name} متوقفًا لمهام هذا المشروع.`;
+      case "cs":
+        return `Dokud je zapnutý, je postup ${name} pro úkoly tohoto projektu vypnutý.`;
+      case "de":
+        return `Solange er an ist, ist ${name} für die Aufgaben dieses Projekts aus.`;
+      case "es":
+        return `Mientras está activo, ${name} está desactivado para las tareas de este proyecto.`;
+      case "fr":
+        return `Tant qu’elle est activée, ${name} est désactivée pour les tâches de ce projet.`;
+      case "ja":
+        return `オンの間、このプロジェクトのタスクでは ${name} がオフになります。`;
+      case "ko":
+        return `켜져 있는 동안 이 프로젝트의 작업에서는 ${name}이(가) 꺼져요.`;
+      case "pl":
+        return `Gdy jest włączona, procedura ${name} jest wyłączona w zadaniach tego projektu.`;
+      case "pt-BR":
+        return `Enquanto ele estiver ativado, ${name} fica desativado nas tarefas deste projeto.`;
+      case "ru":
+        return `Пока оно включено, руководство «${name}» выключено для задач этого проекта.`;
+      case "vi":
+        return `Khi quy trình này đang bật, ${name} sẽ tắt với các tác vụ của dự án này.`;
+      case "zh-Hans":
+        return `它开启期间，${name} 在此项目的任务中保持关闭。`;
+      case "zh-Hant":
+        return `它開啟期間，${name} 在這個專案的任務中維持關閉。`;
+      case "en-XA":
+        return `[Ŵĥîļé îţ îš öñ, ${name} îš öƒƒ ƒöŕ ţĥîš þŕöĵéçţ'š ţášķš. ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮While it is on, ‬${name}‮ is off for this project's tasks.‬`;
+    }
+    return `While it is on, ${name} is off for this project's tasks.`;
+  }
+  function settingsRunbooksProjectWaiting(input) {
+    const commit = input.commit;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تغيّر مجلده عند الإيداع ${commit} في تغيير لم تدمجه أنت. تبقى النسخة التي أضفتها مستخدمة حتى تطبّق هذا التغيير.`;
+      case "cs":
+        return `Jeho složka se změnila ve verzi ${commit}, a to ve změně, která nebyla sloučena. Dokud tuto změnu nepoužijete, slouží dál dříve přidaná verze.`;
+      case "de":
+        return `Sein Ordner hat sich bei ${commit} in einer Änderung geändert, die du nicht zusammengeführt hast. Die Version, die du hinzugefügt hast, gilt weiter, bis du diese Änderung übernimmst.`;
+      case "es":
+        return `Su carpeta cambió en ${commit} con un cambio que no fusionaste tú. La versión que agregaste sigue en uso hasta que apliques este cambio.`;
+      case "fr":
+        return `Son dossier a changé au commit ${commit}, dans une modification que vous n’avez pas fusionnée. La version que vous avez ajoutée reste utilisée jusqu’à ce que vous appliquiez cette modification.`;
+      case "ja":
+        return `あなたがマージしていない変更で、コミット ${commit} でフォルダが変わりました。この変更を適用するまで、追加したバージョンが使われます。`;
+      case "ko":
+        return `직접 병합하지 않은 변경으로 커밋 ${commit}에서 폴더가 바뀌었어요. 이 변경을 적용할 때까지 추가한 버전이 계속 안내해요.`;
+      case "pl":
+        return `Jej folder zmienił się w wersji ${commit}, w zmianie scalonej bez twojego udziału. Dodana przez ciebie wersja działa, dopóki nie zastosujesz tej zmiany.`;
+      case "pt-BR":
+        return `A pasta dele mudou no commit ${commit}, em uma alteração que você não mesclou. A versão que você adicionou continua orientando até você aplicar esta alteração.`;
+      case "ru":
+        return `Его папка изменилась на коммите ${commit} в изменении, которое вы не сливали. Добавленная вами версия действует, пока вы не примените это изменение.`;
+      case "vi":
+        return `Thư mục của quy trình này đã thay đổi tại ${commit} trong một thay đổi bạn chưa gộp. Phiên bản bạn đã thêm vẫn được dùng cho đến khi bạn áp dụng thay đổi này.`;
+      case "zh-Hans":
+        return `它的文件夹在提交 ${commit} 中被更改，该更改不是你合并的。在你应用此更改之前，仍使用你添加的版本。`;
+      case "zh-Hant":
+        return `它的資料夾在提交 ${commit} 中被變更，這項變更不是你合併的。在你套用這項變更之前，仍會使用你加入的版本。`;
+      case "en-XA":
+        return `[Îţš ƒöļðéŕ çĥáñĝéð áţ ${commit} îñ á çĥáñĝé ýöû ðîð ñöţ ɱéŕĝé. Ţĥé ṽéŕšîöñ ýöû áððéð šéŕṽéš ûñţîļ ýöû áþþļý ţĥîš çĥáñĝé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Its folder changed at ‬${commit}‮ in a change you did not merge. The version you added serves until you apply this change.‬`;
+    }
+    return `Its folder changed at ${commit} in a change you did not merge. The version you added serves until you apply this change.`;
+  }
   function settingsRunbooksReplacedByPolicy(input) {
     const name = input.name;
     switch (currentLanguage()) {
       case "ar":
         return `متوقف: تُبقي مؤسستك دليل التشغيل ${name} قيد التشغيل مكانه. لا يمكن تغيير ذلك هنا.`;
+      case "cs":
+        return `Vypnuto: vaše organizace místo něj ponechává zapnutý postup ${name}. Zde to nelze změnit.`;
       case "de":
         return `Aus: Deine Organisation hält stattdessen den Leitfaden ${name} eingeschaltet. Das lässt sich hier nicht ändern.`;
       case "es":
@@ -14085,6 +18619,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `オフ: 組織が代わりにランブック「${name}」をオンにしています。ここでは変更できません。`;
       case "ko":
         return `꺼짐: 조직이 대신 ${name} 런북을 켜 두었어요. 여기서는 바꿀 수 없어요.`;
+      case "pl":
+        return `Wyłączona: twoja organizacja utrzymuje w jej miejscu włączoną procedurę ${name}. Nie można tego zmienić tutaj.`;
       case "pt-BR":
         return `Desativado: sua organização mantém o manual ${name} ativado no lugar dele. Não é possível alterar isso aqui.`;
       case "ru":
@@ -14106,6 +18642,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `أدلتك`;
+      case "cs":
+        return `Vaše`;
       case "de":
         return `Deine`;
       case "es":
@@ -14116,6 +18654,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `あなたのランブック`;
       case "ko":
         return `내 런북`;
+      case "pl":
+        return `Twoje`;
       case "pt-BR":
         return `Seus`;
       case "ru":
@@ -14137,6 +18677,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تظهر هنا أدلة التشغيل التي تضيفها أو تصنعها مع نائب القبطان.`;
+      case "cs":
+        return `Tady se zobrazí postupy, které přidáte nebo vytvoříte s prvním důstojníkem.`;
       case "de":
         return `Leitfäden, die du hinzufügst oder mit deinem ersten Offizier erstellst, erscheinen hier.`;
       case "es":
@@ -14147,6 +18689,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `追加したランブックや、一等航海士と作ったランブックがここに表示されます。`;
       case "ko":
         return `직접 추가하거나 일등항해사와 함께 만든 런북이 여기에 나타나요.`;
+      case "pl":
+        return `Tu pojawią się procedury, które dodasz lub utworzysz z pierwszym oficerem.`;
       case "pt-BR":
         return `Os manuais que você adicionar ou criar com o imediato aparecem aqui.`;
       case "ru":
@@ -14168,6 +18712,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تلقائيًا`;
+      case "cs":
+        return `automaticky`;
       case "de":
         return `automatisch`;
       case "es":
@@ -14178,6 +18724,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `自動`;
       case "ko":
         return `자동`;
+      case "pl":
+        return `automatycznie`;
       case "pt-BR":
         return `automaticamente`;
       case "ru":
@@ -14199,7 +18747,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const model = input.model;
     switch (currentLanguage()) {
       case "ar":
-        return `${model} بلا سعر`;
+        return ledRightToLeft(`${model} بلا سعر`);
+      case "cs":
+        return `Model ${model} nemá cenu`;
       case "de":
         return `${model} hat keinen Preis`;
       case "es":
@@ -14210,6 +18760,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${model}に価格がありません`;
       case "ko":
         return `${model}에 가격이 없습니다`;
+      case "pl":
+        return `Model ${model} nie ma ceny`;
       case "pt-BR":
         return `${model} não tem preço`;
       case "ru":
@@ -14245,6 +18797,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} نموذج بلا سعر`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} model nemá cenu`;
+          case "few":
+            return `${count} modely nemají cenu`;
+          case "many":
+            return `${count} modelu nemá cenu`;
+          default:
+            return `${count} modelů nemá cenu`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -14279,6 +18842,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `모델 ${count}개에 가격이 없습니다`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} model nie ma ceny`;
+          case "few":
+            return `${count} modele nie mają ceny`;
+          case "many":
+            return `${count} modeli nie ma ceny`;
+          default:
+            return `${count} modelu nie ma ceny`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -14342,6 +18916,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `نحو ${amount} هذا الشهر، تقديري`;
+      case "cs":
+        return `Tento měsíc odhadem ${amount}`;
       case "de":
         return `Etwa ${amount} diesen Monat, geschätzt`;
       case "es":
@@ -14352,6 +18928,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `今月は約${amount}(推定)`;
       case "ko":
         return `이번 달 약 ${amount}(추정)`;
+      case "pl":
+        return `Około ${amount} w tym miesiącu, szacunek`;
       case "pt-BR":
         return `Cerca de ${amount} este mês, estimado`;
       case "ru":
@@ -14387,6 +18965,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} رد لم يذكر عدد الرموز`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} odpověď nehlásila žádné tokeny`;
+          case "few":
+            return `${count} odpovědi nehlásily žádné tokeny`;
+          case "many":
+            return `${count} odpovědi nehlásilo žádné tokeny`;
+          default:
+            return `${count} odpovědí nehlásilo žádné tokeny`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -14421,6 +19010,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `응답 ${count}개가 토큰 수를 알리지 않았습니다`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} odpowiedź nie zgłosiła tokenów`;
+          case "few":
+            return `${count} odpowiedzi nie zgłosiły tokenów`;
+          case "many":
+            return `${count} odpowiedzi nie zgłosiło tokenów`;
+          default:
+            return `${count} odpowiedzi nie zgłosiło tokenów`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -14483,6 +19083,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا تقدير لهذا الشهر`;
+      case "cs":
+        return `Tento měsíc bez odhadu`;
       case "de":
         return `Diesen Monat keine Schätzung`;
       case "es":
@@ -14493,6 +19095,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `今月の推定はありません`;
       case "ko":
         return `이번 달 추정치 없음`;
+      case "pl":
+        return `Brak szacunku za ten miesiąc`;
       case "pt-BR":
         return `Sem estimativa este mês`;
       case "ru":
@@ -14528,6 +19132,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} رد بلا سعر`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} odpověď neměla cenu`;
+          case "few":
+            return `${count} odpovědi neměly cenu`;
+          case "many":
+            return `${count} odpovědi nemělo cenu`;
+          default:
+            return `${count} odpovědí nemělo cenu`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -14562,6 +19177,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `응답 ${count}개에 가격이 없었습니다`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} odpowiedź nie miała ceny`;
+          case "few":
+            return `${count} odpowiedzi nie miały ceny`;
+          case "many":
+            return `${count} odpowiedzi nie miało ceny`;
+          default:
+            return `${count} odpowiedzi nie miało ceny`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -14624,6 +19250,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم يُسجَّل شيء هذا الشهر`;
+      case "cs":
+        return `Tento měsíc nic nezaznamenáno`;
       case "de":
         return `Diesen Monat nichts erfasst`;
       case "es":
@@ -14634,6 +19262,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `今月の記録はありません`;
       case "ko":
         return `이번 달 기록 없음`;
+      case "pl":
+        return `Nic nie zapisano w tym miesiącu`;
       case "pt-BR":
         return `Nada registrado este mês`;
       case "ru":
@@ -14655,6 +19285,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تسجيل دخول Antigravity الذي تستخدمه الطرفية`;
+      case "cs":
+        return `přihlášení k Antigravity, které používá váš terminál`;
       case "de":
         return `die Antigravity-Anmeldung deines Terminals`;
       case "es":
@@ -14665,6 +19297,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ターミナルで使っている Antigravity サインイン`;
       case "ko":
         return `터미널에서 사용하는 Antigravity 로그인`;
+      case "pl":
+        return `logowanie Antigravity, którego używa twój terminal`;
       case "pt-BR":
         return `o login do Antigravity que seu terminal usa`;
       case "ru":
@@ -14686,7 +19320,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const apiKey = input.apiKey;
     switch (currentLanguage()) {
       case "ar":
-        return `${apiKey} مضبوط`;
+        return ledRightToLeft(`${apiKey} مضبوط`);
+      case "cs":
+        return `Nastaveno: ${apiKey}`;
       case "de":
         return `${apiKey} gesetzt`;
       case "es":
@@ -14697,6 +19333,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${apiKey} 設定済み`;
       case "ko":
         return `${apiKey} 설정됨`;
+      case "pl":
+        return `${apiKey}: ustawiono`;
       case "pt-BR":
         return `${apiKey} definida`;
       case "ru":
@@ -14719,6 +19357,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `قبل ${days} ي`;
+      case "cs":
+        return `stav: před ${days} d`;
       case "de":
         return `Stand: vor ${days} T.`;
       case "es":
@@ -14729,6 +19369,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${days}日前の時点`;
       case "ko":
         return `${days}일 전 기준`;
+      case "pl":
+        return `stan sprzed ${days} d`;
       case "pt-BR":
         return `há ${days} d`;
       case "ru":
@@ -14751,6 +19393,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `قبل ${hours} س`;
+      case "cs":
+        return `stav: před ${hours} h`;
       case "de":
         return `Stand: vor ${hours} Std.`;
       case "es":
@@ -14761,6 +19405,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${hours}時間前の時点`;
       case "ko":
         return `${hours}시간 전 기준`;
+      case "pl":
+        return `stan sprzed ${hours} godz.`;
       case "pt-BR":
         return `há ${hours} h`;
       case "ru":
@@ -14782,6 +19428,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `قبل لحظات`;
+      case "cs":
+        return `stav: právě teď`;
       case "de":
         return `Stand: gerade eben`;
       case "es":
@@ -14792,6 +19440,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `たった今の時点`;
       case "ko":
         return `방금 기준`;
+      case "pl":
+        return `stan sprzed chwili`;
       case "pt-BR":
         return `agora mesmo`;
       case "ru":
@@ -14814,6 +19464,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `قبل ${minutes} د`;
+      case "cs":
+        return `stav: před ${minutes} min`;
       case "de":
         return `Stand: vor ${minutes} Min.`;
       case "es":
@@ -14824,6 +19476,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${minutes}分前の時点`;
       case "ko":
         return `${minutes}분 전 기준`;
+      case "pl":
+        return `stan sprzed ${minutes} min`;
       case "pt-BR":
         return `há ${minutes} min`;
       case "ru":
@@ -14846,6 +19500,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عند ${time2}`;
+      case "cs":
+        return `stav: ${time2}`;
       case "de":
         return `Stand: ${time2}`;
       case "es":
@@ -14856,6 +19512,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${time2} の時点`;
       case "ko":
         return `${time2} 기준`;
+      case "pl":
+        return `stan z ${time2}`;
       case "pt-BR":
         return `às ${time2}`;
       case "ru":
@@ -14878,6 +19536,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سجّل الدخول بـ Claude على ${here}.`;
+      case "cs":
+        return `Přihlaste se pomocí Claude (${here}).`;
       case "de":
         return `Melde dich auf ${here} mit Claude an.`;
       case "es":
@@ -14888,6 +19548,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${here} で Claude にサインインしてください。`;
       case "ko":
         return `${here}에서 Claude로 로그인하세요.`;
+      case "pl":
+        return `Zaloguj się w Claude, aby mógł z niego korzystać ${here}.`;
       case "pt-BR":
         return `Faça login com o Claude em ${here}.`;
       case "ru":
@@ -14909,6 +19571,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مسجّل الدخول لـ Infinitary فقط`;
+      case "cs":
+        return `přihlášeno jen pro aplikaci Infinitary`;
       case "de":
         return `nur für Infinitary angemeldet`;
       case "es":
@@ -14919,6 +19583,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Infinitary 専用にサインイン済み`;
       case "ko":
         return `Infinitary 전용으로 로그인됨`;
+      case "pl":
+        return `logowanie tylko dla Infinitary`;
       case "pt-BR":
         return `conectado só para o Infinitary`;
       case "ru":
@@ -14940,6 +19606,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تسجيل دخول Claude في الطرفية لديك`;
+      case "cs":
+        return `přihlášení ke Claude, které používá váš terminál`;
       case "de":
         return `die Claude-Anmeldung deines Terminals`;
       case "es":
@@ -14950,6 +19618,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ターミナルの Claude サインイン`;
       case "ko":
         return `터미널의 Claude 로그인`;
+      case "pl":
+        return `logowanie Claude, którego używa twój terminal`;
       case "pt-BR":
         return `o login do Claude do seu terminal`;
       case "ru":
@@ -14967,10 +19637,84 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `the Claude sign-in your terminal uses`;
   }
+  function settingsSubscriptionsComputerMarked(input) {
+    const computer = input.computer;
+    const why = input.why;
+    switch (currentLanguage()) {
+      case "ar":
+        return ledRightToLeft(`${computer}: ${why}`);
+      case "cs":
+        return `${computer}: ${why}`;
+      case "de":
+        return `${computer}: ${why}`;
+      case "es":
+        return `${computer}: ${why}`;
+      case "fr":
+        return `${computer} : ${why}`;
+      case "ja":
+        return `${computer}：${why}`;
+      case "ko":
+        return `${computer}: ${why}`;
+      case "pl":
+        return `${computer}: ${why}`;
+      case "pt-BR":
+        return `${computer}: ${why}`;
+      case "ru":
+        return `${computer}: ${why}`;
+      case "vi":
+        return `${computer}: ${why}`;
+      case "zh-Hans":
+        return `${computer}：${why}`;
+      case "zh-Hant":
+        return `${computer}：${why}`;
+      case "en-XA":
+        return `[${computer}: ${why} ~]`;
+      case "ar-XB":
+        return `${computer}‮: ‬${why}`;
+    }
+    return `${computer}: ${why}`;
+  }
+  function settingsSubscriptionsComputers() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الحواسيب`;
+      case "cs":
+        return `Počítače`;
+      case "de":
+        return `Computer`;
+      case "es":
+        return `Computadoras`;
+      case "fr":
+        return `Ordinateurs`;
+      case "ja":
+        return `コンピューター`;
+      case "ko":
+        return `컴퓨터`;
+      case "pl":
+        return `Komputery`;
+      case "pt-BR":
+        return `Computadores`;
+      case "ru":
+        return `Компьютеры`;
+      case "vi":
+        return `Máy tính`;
+      case "zh-Hans":
+        return `电脑`;
+      case "zh-Hant":
+        return `電腦`;
+      case "en-XA":
+        return `[Çöɱþûţéŕš ~~~]`;
+      case "ar-XB":
+        return `‮Computers‬`;
+    }
+    return `Computers`;
+  }
   function settingsSubscriptionsCreditsClaudeAvailable() {
     switch (currentLanguage()) {
       case "ar":
         return `الاستخدام الإضافي مفعّل`;
+      case "cs":
+        return `Využití navíc zapnuto`;
       case "de":
         return `Zusätzliche Nutzung an`;
       case "es":
@@ -14981,6 +19725,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `追加使用量オン`;
       case "ko":
         return `추가 사용량 켜짐`;
+      case "pl":
+        return `Dodatkowe użycie włączone`;
       case "pt-BR":
         return `Uso extra ativado`;
       case "ru":
@@ -15003,6 +19749,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الاستخدام الإضافي مفعّل · استُخدم ${percent}% من حدّك الشهري`;
+      case "cs":
+        return `Využití navíc zapnuto · využito ${percent} % vašeho měsíčního limitu`;
       case "de":
         return `Zusätzliche Nutzung an · ${percent} % deines Monatslimits verbraucht`;
       case "es":
@@ -15013,6 +19761,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `追加使用量オン · 月間上限の${percent}%を使用`;
       case "ko":
         return `추가 사용량 켜짐 · 월 한도의 ${percent}% 사용`;
+      case "pl":
+        return `Dodatkowe użycie włączone · wykorzystano ${percent}% twojego limitu miesięcznego`;
       case "pt-BR":
         return `Uso extra ativado · ${percent}% do seu limite mensal usado`;
       case "ru":
@@ -15034,6 +19784,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يجيب الآن على الاستخدام الإضافي`;
+      case "cs":
+        return `Teď odpovídá z využití navíc`;
       case "de":
         return `Antwortet gerade über zusätzliche Nutzung`;
       case "es":
@@ -15044,6 +19796,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `現在、追加使用量で応答中`;
       case "ko":
         return `지금 추가 사용량으로 응답 중`;
+      case "pl":
+        return `Odpowiada teraz w ramach dodatkowego użycia`;
       case "pt-BR":
         return `Respondendo agora com uso extra`;
       case "ru":
@@ -15066,6 +19820,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يجيب الآن على الاستخدام الإضافي · استُخدم ${percent}% من حدّك الشهري`;
+      case "cs":
+        return `Teď odpovídá z využití navíc · využito ${percent} % vašeho měsíčního limitu`;
       case "de":
         return `Antwortet gerade über zusätzliche Nutzung · ${percent} % deines Monatslimits verbraucht`;
       case "es":
@@ -15076,6 +19832,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `現在、追加使用量で応答中 · 月間上限の${percent}%を使用`;
       case "ko":
         return `지금 추가 사용량으로 응답 중 · 월 한도의 ${percent}% 사용`;
+      case "pl":
+        return `Odpowiada teraz w ramach dodatkowego użycia · wykorzystano ${percent}% twojego limitu miesięcznego`;
       case "pt-BR":
         return `Respondendo agora com uso extra · ${percent}% do seu limite mensal usado`;
       case "ru":
@@ -15097,6 +19855,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الاستخدام الإضافي متوقف`;
+      case "cs":
+        return `Využití navíc vypnuto`;
       case "de":
         return `Zusätzliche Nutzung aus`;
       case "es":
@@ -15107,6 +19867,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `追加使用量オフ`;
       case "ko":
         return `추가 사용량 꺼짐`;
+      case "pl":
+        return `Dodatkowe użycie wyłączone`;
       case "pt-BR":
         return `Uso extra desativado`;
       case "ru":
@@ -15128,6 +19890,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `نفد الاستخدام الإضافي`;
+      case "cs":
+        return `Využití navíc vyčerpáno`;
       case "de":
         return `Zusätzliche Nutzung aufgebraucht`;
       case "es":
@@ -15138,6 +19902,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `追加使用量を使い切りました`;
       case "ko":
         return `추가 사용량 소진`;
+      case "pl":
+        return `Dodatkowe użycie wyczerpane`;
       case "pt-BR":
         return `Uso extra esgotado`;
       case "ru":
@@ -15159,6 +19925,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `توجد اعتمادات`;
+      case "cs":
+        return `Kredity k dispozici`;
       case "de":
         return `Guthaben vorhanden`;
       case "es":
@@ -15169,6 +19937,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `クレジットあり`;
       case "ko":
         return `크레딧 있음`;
+      case "pl":
+        return `Kredyty dostępne`;
       case "pt-BR":
         return `Créditos disponíveis`;
       case "ru":
@@ -15191,6 +19961,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الاعتمادات: متبقٍّ ${balance}`;
+      case "cs":
+        return `Kredity: zbývá ${balance}`;
       case "de":
         return `Guthaben: noch ${balance}`;
       case "es":
@@ -15201,6 +19973,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `クレジット: 残り${balance}`;
       case "ko":
         return `크레딧: ${balance} 남음`;
+      case "pl":
+        return `Kredyty: pozostało ${balance}`;
       case "pt-BR":
         return `Créditos: restam ${balance}`;
       case "ru":
@@ -15222,6 +19996,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا توجد اعتمادات`;
+      case "cs":
+        return `Žádné kredity`;
       case "de":
         return `Kein Guthaben`;
       case "es":
@@ -15232,6 +20008,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `クレジットなし`;
       case "ko":
         return `크레딧 없음`;
+      case "pl":
+        return `Brak kredytów`;
       case "pt-BR":
         return `Sem créditos`;
       case "ru":
@@ -15253,6 +20031,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بلغت حدّ الإنفاق على الاعتمادات`;
+      case "cs":
+        return `Dosažen limit útraty za kredity`;
       case "de":
         return `Ausgabelimit für Guthaben erreicht`;
       case "es":
@@ -15263,6 +20043,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `クレジットの支出上限に達しました`;
       case "ko":
         return `크레딧 지출 한도 도달`;
+      case "pl":
+        return `Osiągnięto limit wydatków na kredyty`;
       case "pt-BR":
         return `Limite de gasto de créditos atingido`;
       case "ru":
@@ -15284,6 +20066,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الاعتمادات: بلا حد`;
+      case "cs":
+        return `Kredity: bez limitu`;
       case "de":
         return `Guthaben: ohne Limit`;
       case "es":
@@ -15294,6 +20078,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `クレジット: 上限なし`;
       case "ko":
         return `크레딧: 한도 없음`;
+      case "pl":
+        return `Kredyty: bez limitu`;
       case "pt-BR":
         return `Créditos: sem limite`;
       case "ru":
@@ -15315,6 +20101,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `طلبات مميزة مدفوعة مفعّلة`;
+      case "cs":
+        return `Placené prémiové požadavky zapnuty`;
       case "de":
         return `Bezahlte Premium-Anfragen an`;
       case "es":
@@ -15325,6 +20113,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `有料プレミアムリクエストオン`;
       case "ko":
         return `유료 프리미엄 요청 켜짐`;
+      case "pl":
+        return `Płatne żądania premium włączone`;
       case "pt-BR":
         return `Solicitações premium pagas ativadas`;
       case "ru":
@@ -15346,6 +20136,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `طلبات مميزة مدفوعة متوقفة`;
+      case "cs":
+        return `Placené prémiové požadavky vypnuty`;
       case "de":
         return `Bezahlte Premium-Anfragen aus`;
       case "es":
@@ -15356,6 +20148,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `有料プレミアムリクエストオフ`;
       case "ko":
         return `유료 프리미엄 요청 꺼짐`;
+      case "pl":
+        return `Płatne żądania premium wyłączone`;
       case "pt-BR":
         return `Solicitações premium pagas desativadas`;
       case "ru":
@@ -15377,6 +20171,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يواصل على الاعتمادات`;
+      case "cs":
+        return `pokračuje na kredity`;
       case "de":
         return `macht mit Guthaben weiter`;
       case "es":
@@ -15387,6 +20183,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `クレジットで続行`;
       case "ko":
         return `크레딧으로 계속함`;
+      case "pl":
+        return `kontynuuje na kredytach`;
       case "pt-BR":
         return `continua com créditos`;
       case "ru":
@@ -15408,6 +20206,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يحتاج إلى اعتمادات`;
+      case "cs":
+        return `potřebuje kredity`;
       case "de":
         return `braucht Guthaben`;
       case "es":
@@ -15418,6 +20218,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `クレジットが必要`;
       case "ko":
         return `크레딧 필요`;
+      case "pl":
+        return `potrzebuje kredytów`;
       case "pt-BR":
         return `precisa de créditos`;
       case "ru":
@@ -15439,6 +20241,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `رصيد الاعتمادات لتسجيل الدخول هذا غير كافٍ.`;
+      case "cs":
+        return `Zůstatek kreditů tohoto přihlášení je příliš nízký.`;
       case "de":
         return `Das Guthaben dieser Anmeldung reicht nicht aus.`;
       case "es":
@@ -15449,6 +20253,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `このサインインのクレジット残高が足りません。`;
       case "ko":
         return `이 로그인의 크레딧 잔액이 부족해요.`;
+      case "pl":
+        return `Saldo kredytów tego logowania jest zbyt niskie.`;
       case "pt-BR":
         return `O saldo de créditos deste login está baixo demais.`;
       case "ru":
@@ -15471,6 +20277,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `غيّره على ${site}`;
+      case "cs":
+        return `změňte to na webu ${site}`;
       case "de":
         return `ändern auf ${site}`;
       case "es":
@@ -15481,6 +20289,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${site} で変更`;
       case "ko":
         return `${site}에서 변경`;
+      case "pl":
+        return `zmień to na stronie ${site}`;
       case "pt-BR":
         return `altere em ${site}`;
       case "ru":
@@ -15502,6 +20312,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يفضّل عمل الطاقم هذا الحساب`;
+      case "cs":
+        return `Práce posádky dává přednost tomuto účtu`;
       case "de":
         return `Crew-Arbeit bevorzugt dieses Konto`;
       case "es":
@@ -15512,6 +20324,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `乗組員の作業はこのアカウントを優先します`;
       case "ko":
         return `선원들의 작업은 이 계정을 우선해요`;
+      case "pl":
+        return `Praca załogi preferuje to konto`;
       case "pt-BR":
         return `O trabalho da tripulação prefere esta conta`;
       case "ru":
@@ -15533,7 +20347,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const signedIn = input.signedIn;
     switch (currentLanguage()) {
       case "ar":
-        return `${signedIn} · لا قراءة للرصيد`;
+        return ledRightToLeft(`${signedIn} · لا قراءة للرصيد`);
+      case "cs":
+        return `${signedIn} · limit nenačten`;
       case "de":
         return `${signedIn} · kein Kontingent gelesen`;
       case "es":
@@ -15544,6 +20360,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${signedIn} · 利用枠の読み取りなし`;
       case "ko":
         return `${signedIn} · 읽은 사용 한도 없음`;
+      case "pl":
+        return `${signedIn} · limit nieodczytany`;
       case "pt-BR":
         return `${signedIn} · sem leitura da franquia`;
       case "ru":
@@ -15565,6 +20383,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم يُسجَّل الدخول بعد`;
+      case "cs":
+        return `zatím nepřihlášeno`;
       case "de":
         return `noch nicht angemeldet`;
       case "es":
@@ -15575,6 +20395,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `まだサインインしていません`;
       case "ko":
         return `아직 로그인 안 함`;
+      case "pl":
+        return `jeszcze bez logowania`;
       case "pt-BR":
         return `login ainda não feito`;
       case "ru":
@@ -15596,7 +20418,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const signedIn = input.signedIn;
     switch (currentLanguage()) {
       case "ar":
-        return `${signedIn} · جارٍ القراءة…`;
+        return ledRightToLeft(`${signedIn} · جارٍ القراءة…`);
+      case "cs":
+        return `${signedIn} · načítání…`;
       case "de":
         return `${signedIn} · wird gelesen …`;
       case "es":
@@ -15607,6 +20431,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${signedIn} · 読み取り中…`;
       case "ko":
         return `${signedIn} · 읽는 중…`;
+      case "pl":
+        return `${signedIn} · odczytywanie…`;
       case "pt-BR":
         return `${signedIn} · lendo…`;
       case "ru":
@@ -15628,6 +20454,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سجّل الدخول مجددًا`;
+      case "cs":
+        return `znovu se přihlaste`;
       case "de":
         return `erneut anmelden`;
       case "es":
@@ -15638,6 +20466,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `もう一度サインイン`;
       case "ko":
         return `다시 로그인`;
+      case "pl":
+        return `zaloguj się ponownie`;
       case "pt-BR":
         return `faça login de novo`;
       case "ru":
@@ -15659,7 +20489,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const signedIn = input.signedIn;
     switch (currentLanguage()) {
       case "ar":
-        return `${signedIn} · آخر قراءة قديمة`;
+        return ledRightToLeft(`${signedIn} · آخر قراءة قديمة`);
+      case "cs":
+        return `${signedIn} · poslední stav je zastaralý`;
       case "de":
         return `${signedIn} · letzter Stand veraltet`;
       case "es":
@@ -15670,6 +20502,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${signedIn} · 前回の読み取りは古くなっています`;
       case "ko":
         return `${signedIn} · 마지막으로 읽은 값이 오래됨`;
+      case "pl":
+        return `${signedIn} · dane nieaktualne`;
       case "pt-BR":
         return `${signedIn} · a última leitura está desatualizada`;
       case "ru":
@@ -15692,6 +20526,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `ينفد خلال ${duration2}`;
+      case "cs":
+        return `vyčerpáno za ${duration2}`;
       case "de":
         return `leer in ${duration2}`;
       case "es":
@@ -15702,6 +20538,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${duration2} で使い切り`;
       case "ko":
         return `${duration2} 후 소진`;
+      case "pl":
+        return `wyczerpany za ${duration2}`;
       case "pt-BR":
         return `esgota em ${duration2}`;
       case "ru":
@@ -15723,6 +20561,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا قراءة للرصيد بعد.`;
+      case "cs":
+        return `Limit zatím nenačten.`;
       case "de":
         return `Noch kein Kontingent gelesen.`;
       case "es":
@@ -15733,6 +20573,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `利用枠はまだ読み取っていません。`;
       case "ko":
         return `아직 읽은 사용 한도가 없어요.`;
+      case "pl":
+        return `Limit jeszcze nieodczytany.`;
       case "pt-BR":
         return `Ainda não há leitura da franquia.`;
       case "ru":
@@ -15754,6 +20596,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `نفد الآن`;
+      case "cs":
+        return `vyčerpáno teď`;
       case "de":
         return `jetzt leer`;
       case "es":
@@ -15764,6 +20608,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `使い切りました`;
       case "ko":
         return `지금 소진됨`;
+      case "pl":
+        return `wyczerpany teraz`;
       case "pt-BR":
         return `esgotada`;
       case "ru":
@@ -15785,6 +20631,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سجّل الدخول مجددًا لترى رصيد باقتك.`;
+      case "cs":
+        return `Chcete-li vidět svůj limit, znovu se přihlaste.`;
       case "de":
         return `Melde dich erneut an, um dein Kontingent zu sehen.`;
       case "es":
@@ -15795,6 +20643,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `利用枠を見るには、もう一度サインインしてください。`;
       case "ko":
         return `사용 한도를 보려면 다시 로그인하세요.`;
+      case "pl":
+        return `Zaloguj się ponownie, aby zobaczyć swój limit.`;
       case "pt-BR":
         return `Faça login de novo para ver sua franquia.`;
       case "ru":
@@ -15816,6 +20666,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تتعذّر قراءة رصيد باقتك الآن - طلب المزوّد منّا التمهّل.`;
+      case "cs":
+        return `Váš limit teď nelze načíst – poskytovatel požádal o zpomalení.`;
       case "de":
         return `Dein Kontingent kann gerade nicht gelesen werden – der Anbieter hat uns gebeten, langsamer zu machen.`;
       case "es":
@@ -15826,6 +20678,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `現在、利用枠を読み取れません - プロバイダーから間隔をあけるよう求められました。`;
       case "ko":
         return `지금은 사용 한도를 읽을 수 없어요 - 제공자가 요청 속도를 늦춰 달라고 했어요.`;
+      case "pl":
+        return `Nie można teraz odczytać twojego limitu – dostawca poprosił nas o zwolnienie tempa.`;
       case "pt-BR":
         return `Não dá para ler sua franquia agora - o provedor pediu para irmos mais devagar.`;
       case "ru":
@@ -15847,6 +20701,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تعذّرت قراءة رصيد باقتك الآن.`;
+      case "cs":
+        return `Váš limit se teď nepodařilo načíst.`;
       case "de":
         return `Dein Kontingent konnte gerade nicht gelesen werden.`;
       case "es":
@@ -15857,6 +20713,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `現在、利用枠を読み取れませんでした。`;
       case "ko":
         return `지금은 사용 한도를 읽을 수 없었어요.`;
+      case "pl":
+        return `Nie udało się przed chwilą odczytać twojego limitu.`;
       case "pt-BR":
         return `Não foi possível ler sua franquia agora.`;
       case "ru":
@@ -15878,6 +20736,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `النائب`;
+      case "cs":
+        return `důstojník`;
       case "de":
         return `Offizier`;
       case "es":
@@ -15888,6 +20748,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `航海士`;
       case "ko":
         return `일등항해사`;
+      case "pl":
+        return `pierwszy oficer`;
       case "pt-BR":
         return `imediato`;
       case "ru":
@@ -15909,6 +20771,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يعمل نائب القبطان على هذا الحساب`;
+      case "cs":
+        return `Váš první důstojník běží na tomto účtu`;
       case "de":
         return `Dein erster Offizier läuft mit diesem Konto`;
       case "es":
@@ -15919,6 +20783,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士はこのアカウントで動いています`;
       case "ko":
         return `일등항해사가 이 계정에서 실행돼요`;
+      case "pl":
+        return `Twój pierwszy oficer działa na tym koncie`;
       case "pt-BR":
         return `Seu imediato roda nesta conta`;
       case "ru":
@@ -15940,6 +20806,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `اشتراك`;
+      case "cs":
+        return `předplatné`;
       case "de":
         return `Abo`;
       case "es":
@@ -15950,6 +20818,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `サブスクリプション`;
       case "ko":
         return `구독`;
+      case "pl":
+        return `subskrypcja`;
       case "pt-BR":
         return `assinatura`;
       case "ru":
@@ -15971,6 +20841,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا يقرأ Infinitary الرصيد لدى هذا المزوّد.`;
+      case "cs":
+        return `Aplikace Infinitary limit tohoto poskytovatele nenačítá.`;
       case "de":
         return `Infinitary liest das Kontingent dieses Anbieters nicht.`;
       case "es":
@@ -15981,6 +20853,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `Infinitary はこのプロバイダーの利用枠を読み取りません。`;
       case "ko":
         return `Infinitary는 이 제공자의 사용 한도를 읽지 않아요.`;
+      case "pl":
+        return `Infinitary nie odczytuje limitu dla tego dostawcy.`;
       case "pt-BR":
         return `O Infinitary não lê a franquia deste provedor.`;
       case "ru":
@@ -16002,7 +20876,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const apiKey = input.apiKey;
     switch (currentLanguage()) {
       case "ar":
-        return `${apiKey} مضبوط · لا يقرأ Infinitary الرصيد لدى هذا المزوّد.`;
+        return ledRightToLeft(`${apiKey} مضبوط · لا يقرأ Infinitary الرصيد لدى هذا المزوّد.`);
+      case "cs":
+        return `Nastaveno: ${apiKey} · Aplikace Infinitary limit tohoto poskytovatele nenačítá.`;
       case "de":
         return `${apiKey} gesetzt · Infinitary liest das Kontingent dieses Anbieters nicht.`;
       case "es":
@@ -16013,6 +20889,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${apiKey} 設定済み · Infinitary はこのプロバイダーの利用枠を読み取りません。`;
       case "ko":
         return `${apiKey} 설정됨 · Infinitary는 이 제공자의 사용 한도를 읽지 않아요.`;
+      case "pl":
+        return `${apiKey}: ustawiono · Infinitary nie odczytuje limitu dla tego dostawcy.`;
       case "pt-BR":
         return `${apiKey} definida · O Infinitary não lê a franquia deste provedor.`;
       case "ru":
@@ -16034,6 +20912,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `غير نشط`;
+      case "cs":
+        return `neaktivní`;
       case "de":
         return `nicht aktiv`;
       case "es":
@@ -16044,6 +20924,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `非アクティブ`;
       case "ko":
         return `비활성`;
+      case "pl":
+        return `nieaktywne`;
       case "pt-BR":
         return `não ativa`;
       case "ru":
@@ -16065,6 +20947,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `غير جاهز`;
+      case "cs":
+        return `nepřipraveno`;
       case "de":
         return `nicht bereit`;
       case "es":
@@ -16075,6 +20959,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `準備中`;
       case "ko":
         return `준비 안 됨`;
+      case "pl":
+        return `niegotowe`;
       case "pt-BR":
         return `não está pronta`;
       case "ru":
@@ -16096,6 +20982,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الوتيرة مناسبة`;
+      case "cs":
+        return `podle plánu`;
       case "de":
         return `im Plan`;
       case "es":
@@ -16106,6 +20994,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ペースどおり`;
       case "ko":
         return `속도 적정`;
+      case "pl":
+        return `w normie`;
       case "pt-BR":
         return `no ritmo`;
       case "ru":
@@ -16127,6 +21017,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الوتيرة مناسبة ✓`;
+      case "cs":
+        return `podle plánu ✓`;
       case "de":
         return `im Plan ✓`;
       case "es":
@@ -16137,6 +21029,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `ペースどおり ✓`;
       case "ko":
         return `속도 적정 ✓`;
+      case "pl":
+        return `w normie ✓`;
       case "pt-BR":
         return `no ritmo ✓`;
       case "ru":
@@ -16158,6 +21052,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `واحد في كل مرة`;
+      case "cs":
+        return `vždy jen jeden`;
       case "de":
         return `jeweils eines`;
       case "es":
@@ -16168,6 +21064,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一度に1つ`;
       case "ko":
         return `한 번에 하나`;
+      case "pl":
+        return `po jednym naraz`;
       case "pt-BR":
         return `uma por vez`;
       case "ru":
@@ -16189,6 +21087,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `واحد في كل مرة · لا يوجد نشط`;
+      case "cs":
+        return `vždy jen jeden · žádný aktivní`;
       case "de":
         return `jeweils eines · keines aktiv`;
       case "es":
@@ -16199,6 +21099,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一度に1つ · アクティブなし`;
       case "ko":
         return `한 번에 하나 · 활성 없음`;
+      case "pl":
+        return `po jednym naraz · brak aktywnego`;
       case "pt-BR":
         return `uma por vez · nenhuma ativa`;
       case "ru":
@@ -16220,6 +21122,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `متوقف مؤقتًا`;
+      case "cs":
+        return `pozastaveno`;
       case "de":
         return `pausiert`;
       case "es":
@@ -16230,6 +21134,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一時停止中`;
       case "ko":
         return `일시 정지됨`;
+      case "pl":
+        return `pauza`;
       case "pt-BR":
         return `pausada`;
       case "ru":
@@ -16251,6 +21157,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يمكن لقارئ الرصيد قياسه: اختر قارئ الرصيد من قائمة هذا الصف.`;
+      case "cs":
+        return `Může ho měřit čtečka limitu: v nabídce tohoto řádku zvolte „Čtečka limitu“.`;
       case "de":
         return `Ein Kontingent-Leser kann es messen: Wähle „Kontingent-Leser“ im Menü dieser Zeile.`;
       case "es":
@@ -16261,6 +21169,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `利用枠リーダーで測れます。この行のメニューから「利用枠リーダー」を選んでください。`;
       case "ko":
         return `한도 리더로 측정할 수 있습니다. 이 행의 메뉴에서 한도 리더를 선택하세요.`;
+      case "pl":
+        return `Może go zmierzyć odczyt limitu: wybierz „Odczyt limitu” w menu tego wiersza.`;
       case "pt-BR":
         return `Um leitor de franquia pode medi-la: escolha Leitor de franquia no menu desta linha.`;
       case "ru":
@@ -16282,6 +21192,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `جارٍ القراءة…`;
+      case "cs":
+        return `načítání…`;
       case "de":
         return `wird gelesen …`;
       case "es":
@@ -16292,6 +21204,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `読み取り中…`;
       case "ko":
         return `읽는 중…`;
+      case "pl":
+        return `odczytywanie…`;
       case "pt-BR":
         return `lendo…`;
       case "ru":
@@ -16313,6 +21227,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مرفوض`;
+      case "cs":
+        return `odmítáno`;
       case "de":
         return `abgelehnt`;
       case "es":
@@ -16323,6 +21239,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `拒否されています`;
       case "ko":
         return `거부 중`;
+      case "pl":
+        return `odmowa`;
       case "pt-BR":
         return `recusado`;
       case "ru":
@@ -16344,6 +21262,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يُرفض تسجيل الدخول هذا.`;
+      case "cs":
+        return `Toto přihlášení je odmítáno.`;
       case "de":
         return `Diese Anmeldung wird abgelehnt.`;
       case "es":
@@ -16354,6 +21274,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `このサインインは拒否されています。`;
       case "ko":
         return `이 로그인이 거부되고 있어요.`;
+      case "pl":
+        return `To logowanie jest odrzucane.`;
       case "pt-BR":
         return `Este login está sendo recusado.`;
       case "ru":
@@ -16390,6 +21312,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `إعادات تعيين محفوظة: ${count} · استخدم واحدة على ${site}`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} uložený reset · uplatněte ho na webu ${site}`;
+          case "few":
+            return `${count} uložené resety · uplatněte jeden na webu ${site}`;
+          case "many":
+            return `${count} uloženého resetu · uplatněte jeden na webu ${site}`;
+          default:
+            return `${count} uložených resetů · uplatněte jeden na webu ${site}`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -16424,6 +21357,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `저장된 재설정 ${count}개 · ${site}에서 사용`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} zapisany reset · wykorzystaj go na stronie ${site}`;
+          case "few":
+            return `${count} zapisane resety · wykorzystaj jeden na stronie ${site}`;
+          case "many":
+            return `${count} zapisanych resetów · wykorzystaj jeden na stronie ${site}`;
+          default:
+            return `${count} zapisanego resetu · wykorzystaj jeden na stronie ${site}`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -16487,6 +21431,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مُرسَل عبر ${host}`;
+      case "cs":
+        return `odesláno přes ${host}`;
       case "de":
         return `gesendet über ${host}`;
       case "es":
@@ -16497,6 +21443,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${host} 経由で送信`;
       case "ko":
         return `${host}을(를) 거쳐 전송`;
+      case "pl":
+        return `wysyłane przez ${host}`;
       case "pt-BR":
         return `enviado por ${host}`;
       case "ru":
@@ -16518,6 +21466,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سجّل الدخول مجددًا.`;
+      case "cs":
+        return `Znovu se přihlaste.`;
       case "de":
         return `Melde dich erneut an.`;
       case "es":
@@ -16528,6 +21478,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `もう一度サインインしてください。`;
       case "ko":
         return `다시 로그인하세요.`;
+      case "pl":
+        return `Zaloguj się ponownie.`;
       case "pt-BR":
         return `Faça login de novo.`;
       case "ru":
@@ -16549,6 +21501,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `مسجّل الدخول`;
+      case "cs":
+        return `přihlášeno`;
       case "de":
         return `angemeldet`;
       case "es":
@@ -16559,6 +21513,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `サインイン済み`;
       case "ko":
         return `로그인됨`;
+      case "pl":
+        return `zalogowano`;
       case "pt-BR":
         return `login feito`;
       case "ru":
@@ -16580,6 +21536,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `معلّق`;
+      case "cs":
+        return `zadrženo`;
       case "de":
         return `angehalten`;
       case "es":
@@ -16590,6 +21548,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `保留中`;
       case "ko":
         return `보류 중`;
+      case "pl":
+        return `zablokowane`;
       case "pt-BR":
         return `em espera`;
       case "ru":
@@ -16611,6 +21571,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `العمل متوقف مؤقتًا حتى تسجّل الدخول مجددًا.`;
+      case "cs":
+        return `Práce je pozastavená, dokud se znovu nepřihlásíte.`;
       case "de":
         return `Die Arbeit ist pausiert, bis du dich erneut anmeldest.`;
       case "es":
@@ -16621,6 +21583,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `もう一度サインインするまで作業は一時停止します。`;
       case "ko":
         return `다시 로그인할 때까지 작업이 일시 정지돼요.`;
+      case "pl":
+        return `Praca jest na pauzie, dopóki nie zalogujesz się ponownie.`;
       case "pt-BR":
         return `O trabalho está pausado até você fazer login de novo.`;
       case "ru":
@@ -16642,6 +21606,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `قديم`;
+      case "cs":
+        return `zastaralé`;
       case "de":
         return `veraltet`;
       case "es":
@@ -16652,6 +21618,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `古い情報`;
       case "ko":
         return `오래됨`;
+      case "pl":
+        return `nieaktualne`;
       case "pt-BR":
         return `desatualizada`;
       case "ru":
@@ -16674,7 +21642,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const provider = input.provider;
     switch (currentLanguage()) {
       case "ar":
-        return `${account}، حساب ${provider} النشط`;
+        return ledRightToLeft(`${account}، حساب ${provider} النشط`);
+      case "cs":
+        return `${account}, aktivní účet ${provider}`;
       case "de":
         return `${account}, das aktive ${provider}-Konto`;
       case "es":
@@ -16685,6 +21655,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${account}、アクティブな ${provider} アカウント`;
       case "ko":
         return `${account}, 활성 ${provider} 계정`;
+      case "pl":
+        return `${account}, aktywne konto ${provider}`;
       case "pt-BR":
         return `${account}, a conta ativa do ${provider}`;
       case "ru":
@@ -16706,7 +21678,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const account = input.account;
     switch (currentLanguage()) {
       case "ar":
-        return `${account}، غير نشط`;
+        return ledRightToLeft(`${account}، غير نشط`);
+      case "cs":
+        return `${account}, neaktivní`;
       case "de":
         return `${account}, nicht aktiv`;
       case "es":
@@ -16717,6 +21691,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${account}、非アクティブ`;
       case "ko":
         return `${account}, 비활성`;
+      case "pl":
+        return `${account}, nieaktywne`;
       case "pt-BR":
         return `${account}, não ativa`;
       case "ru":
@@ -16752,6 +21728,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           default:
             return `${count} مشروع`;
         }
+      case "cs":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} projekt`;
+          case "few":
+            return `${count} projekty`;
+          case "many":
+            return `${count} projektu`;
+          default:
+            return `${count} projektů`;
+        }
       case "de":
         switch (pluralCategory(input.count)) {
           case "one":
@@ -16786,6 +21773,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         switch (pluralCategory(input.count)) {
           default:
             return `프로젝트 ${count}개`;
+        }
+      case "pl":
+        switch (pluralCategory(input.count)) {
+          case "one":
+            return `${count} projekt`;
+          case "few":
+            return `${count} projekty`;
+          case "many":
+            return `${count} projektów`;
+          default:
+            return `${count} projektu`;
         }
       case "pt-BR":
         switch (pluralCategory(input.count)) {
@@ -16848,6 +21846,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الاستخدام اليومي`;
+      case "cs":
+        return `Denní využití`;
       case "de":
         return `Tägliche Nutzung`;
       case "es":
@@ -16858,6 +21858,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `日別の使用量`;
       case "ko":
         return `일별 사용량`;
+      case "pl":
+        return `Dzienne użycie`;
       case "pt-BR":
         return `Uso diário`;
       case "ru":
@@ -16879,6 +21881,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يظهر الاستخدام بعد أن يُنهي نائب القبطان أو فرد من الطاقم ردًّا من نموذج.`;
+      case "cs":
+        return `Využití se zobrazí, jakmile první důstojník nebo člen posádky dokončí odpověď modelu.`;
       case "de":
         return `Die Nutzung erscheint, sobald dein erster Offizier oder ein Crewmitglied eine Modellantwort abschließt.`;
       case "es":
@@ -16889,6 +21893,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士か乗組員がモデルの応答を1回終えると、使用量が表示されます。`;
       case "ko":
         return `일등항해사나 선원이 모델 응답을 하나 끝내면 사용량이 나타나요.`;
+      case "pl":
+        return `Użycie pojawia się, gdy pierwszy oficer lub członek załogi zakończy odpowiedź modelu.`;
       case "pt-BR":
         return `O uso aparece depois que o imediato ou um tripulante termina uma resposta de um modelo.`;
       case "ru":
@@ -16910,6 +21916,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا نشاط مسجّل`;
+      case "cs":
+        return `Žádná zaznamenaná aktivita`;
       case "de":
         return `Keine erfasste Aktivität`;
       case "es":
@@ -16920,6 +21928,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `記録されたアクティビティはありません`;
       case "ko":
         return `기록된 활동 없음`;
+      case "pl":
+        return `Brak zapisanej aktywności`;
       case "pt-BR":
         return `Nenhuma atividade registrada`;
       case "ru":
@@ -16941,6 +21951,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الصيانة`;
+      case "cs":
+        return `Údržba`;
       case "de":
         return `Wartung`;
       case "es":
@@ -16951,6 +21963,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `メンテナンス`;
       case "ko":
         return `유지 관리`;
+      case "pl":
+        return `Utrzymanie`;
       case "pt-BR":
         return `Manutenção`;
       case "ru":
@@ -16972,6 +21986,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الإصلاحات`;
+      case "cs":
+        return `Opravy chyb`;
       case "de":
         return `Korrekturen`;
       case "es":
@@ -16982,6 +21998,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `修正`;
       case "ko":
         return `수정`;
+      case "pl":
+        return `Poprawki`;
       case "pt-BR":
         return `Correções`;
       case "ru":
@@ -17003,6 +22021,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `التنفيذ`;
+      case "cs":
+        return `Implementace`;
       case "de":
         return `Umsetzung`;
       case "es":
@@ -17013,6 +22033,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `実装`;
       case "ko":
         return `구현`;
+      case "pl":
+        return `Budowa`;
       case "pt-BR":
         return `Implementação`;
       case "ru":
@@ -17034,6 +22056,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `العمليات`;
+      case "cs":
+        return `Provoz`;
       case "de":
         return `Betrieb`;
       case "es":
@@ -17044,6 +22068,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `運用`;
       case "ko":
         return `운영`;
+      case "pl":
+        return `Operacje`;
       case "pt-BR":
         return `Operações`;
       case "ru":
@@ -17065,6 +22091,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عمل آخر للمهام`;
+      case "cs":
+        return `Jiná práce na úkolech`;
       case "de":
         return `Andere Aufgabenarbeit`;
       case "es":
@@ -17075,6 +22103,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `その他のタスク作業`;
       case "ko":
         return `기타 작업`;
+      case "pl":
+        return `Inna praca nad zadaniami`;
       case "pt-BR":
         return `Outro trabalho de tarefas`;
       case "ru":
@@ -17096,6 +22126,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الخطط`;
+      case "cs":
+        return `Plány`;
       case "de":
         return `Pläne`;
       case "es":
@@ -17106,6 +22138,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `計画`;
       case "ko":
         return `계획`;
+      case "pl":
+        return `Plany`;
       case "pt-BR":
         return `Planos`;
       case "ru":
@@ -17127,6 +22161,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إعادة إنتاج المشكلات`;
+      case "cs":
+        return `Reprodukce problémů`;
       case "de":
         return `Nachstellen von Problemen`;
       case "es":
@@ -17137,6 +22173,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `問題の再現`;
       case "ko":
         return `문제 재현`;
+      case "pl":
+        return `Odtwarzanie zgłoszeń`;
       case "pt-BR":
         return `Reprodução de problemas`;
       case "ru":
@@ -17158,6 +22196,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `البحث`;
+      case "cs":
+        return `Průzkum`;
       case "de":
         return `Recherche`;
       case "es":
@@ -17168,6 +22208,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `調査`;
       case "ko":
         return `조사`;
+      case "pl":
+        return `Badania`;
       case "pt-BR":
         return `Pesquisa`;
       case "ru":
@@ -17189,6 +22231,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الاستعلامات والشروح`;
+      case "cs":
+        return `Dohledávání a vysvětlení`;
       case "de":
         return `Nachschlagen und Erklärungen`;
       case "es":
@@ -17199,6 +22243,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `調べものと説明`;
       case "ko":
         return `찾아보기와 설명`;
+      case "pl":
+        return `Wyszukiwania i wyjaśnienia`;
       case "pt-BR":
         return `Consultas e explicações`;
       case "ru":
@@ -17220,6 +22266,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المراجعات`;
+      case "cs":
+        return `Posouzení`;
       case "de":
         return `Reviews`;
       case "es":
@@ -17230,6 +22278,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `レビュー`;
       case "ko":
         return `검토`;
+      case "pl":
+        return `Recenzje`;
       case "pt-BR":
         return `Revisões`;
       case "ru":
@@ -17252,6 +22302,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المهام المنتهية: ${count}`;
+      case "cs":
+        return `Dokončené úkoly: ${count}`;
       case "de":
         return `${count} Aufgaben erledigt`;
       case "es":
@@ -17262,6 +22314,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${count}件のタスクが完了`;
       case "ko":
         return `작업 ${count}개 완료`;
+      case "pl":
+        return `Ukończone zadania: ${count}`;
       case "pt-BR":
         return `${count} tarefas concluídas`;
       case "ru":
@@ -17283,6 +22337,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `انتهت مهمة واحدة`;
+      case "cs":
+        return `1 dokončený úkol`;
       case "de":
         return `1 Aufgabe erledigt`;
       case "es":
@@ -17293,6 +22349,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `1件のタスクが完了`;
       case "ko":
         return `작업 1개 완료`;
+      case "pl":
+        return `1 ukończone zadanie`;
       case "pt-BR":
         return `1 tarefa concluída`;
       case "ru":
@@ -17314,6 +22372,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `أول إنجاز عند 1`;
+      case "cs":
+        return `První milník: 1`;
       case "de":
         return `Erster Meilenstein bei 1`;
       case "es":
@@ -17324,6 +22384,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `最初の節目は1件`;
       case "ko":
         return `첫 이정표는 1개`;
+      case "pl":
+        return `Pierwszy kamień milowy przy 1`;
       case "pt-BR":
         return `Primeiro marco em 1`;
       case "ru":
@@ -17346,6 +22408,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الإنجاز التالي عند ${count}`;
+      case "cs":
+        return `Další milník: ${count}`;
       case "de":
         return `Nächster Meilenstein bei ${count}`;
       case "es":
@@ -17356,6 +22420,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `次の節目は${count}件`;
       case "ko":
         return `다음 이정표는 ${count}개`;
+      case "pl":
+        return `Następny kamień milowy przy ${count}`;
       case "pt-BR":
         return `Próximo marco em ${count}`;
       case "ru":
@@ -17377,6 +22443,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم تنتهِ أي مهمة بعد`;
+      case "cs":
+        return `Zatím žádné dokončené úkoly`;
       case "de":
         return `Noch keine Aufgaben erledigt`;
       case "es":
@@ -17387,6 +22455,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `完了したタスクはまだありません`;
       case "ko":
         return `아직 완료된 작업 없음`;
+      case "pl":
+        return `Nie ukończono jeszcze żadnego zadania`;
       case "pt-BR":
         return `Nenhuma tarefa concluída ainda`;
       case "ru":
@@ -17408,6 +22478,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كل السجل المحفوظ. التقدم يأتي من العمل المنتهي، لا من مزيد من الرموز.`;
+      case "cs":
+        return `Celá uchovaná historie. Pokrok přináší dokončená práce, ne víc tokenů.`;
       case "de":
         return `Der gesamte aufbewahrte Verlauf. Fortschritt entsteht durch erledigte Arbeit, nicht durch mehr Tokens.`;
       case "es":
@@ -17418,6 +22490,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `保存されているすべての履歴です。進み具合は完了した作業で決まり、トークンの量では決まりません。`;
       case "ko":
         return `보관된 전체 기록이에요. 진행은 토큰을 더 쓰는 것이 아니라 완료한 작업에서 나와요.`;
+      case "pl":
+        return `Cała zachowana historia. Postęp bierze się z ukończonej pracy, a nie z większej liczby tokenów.`;
       case "pt-BR":
         return `Todo o histórico guardado. O progresso vem do trabalho concluído, não de mais tokens.`;
       case "ru":
@@ -17440,6 +22514,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `بلغت ${count}`;
+      case "cs":
+        return `Dosaženo: ${count}`;
       case "de":
         return `${count} erreicht`;
       case "es":
@@ -17450,6 +22526,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${count}件に到達`;
       case "ko":
         return `${count}개 달성`;
+      case "pl":
+        return `Osiągnięto ${count}`;
       case "pt-BR":
         return `Alcançado: ${count}`;
       case "ru":
@@ -17472,6 +22550,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const where = input.where;
     switch (currentLanguage()) {
       case "ar":
+        return ledRightToLeft(`${finished} · ${where}`);
+      case "cs":
         return `${finished} · ${where}`;
       case "de":
         return `${finished} · ${where}`;
@@ -17482,6 +22562,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ja":
         return `${finished} · ${where}`;
       case "ko":
+        return `${finished} · ${where}`;
+      case "pl":
         return `${finished} · ${where}`;
       case "pt-BR":
         return `${finished} · ${where}`;
@@ -17504,7 +22586,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const provider = input.provider;
     switch (currentLanguage()) {
       case "ar":
-        return `${provider} · نموذج مسجّل`;
+        return ledRightToLeft(`${provider} · نموذج مسجّل`);
+      case "cs":
+        return `${provider} · Zaznamenaný model`;
       case "de":
         return `${provider} · Erfasstes Modell`;
       case "es":
@@ -17515,6 +22599,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${provider} · 記録されたモデル`;
       case "ko":
         return `${provider} · 기록된 모델`;
+      case "pl":
+        return `${provider} · Zapisany model`;
       case "pt-BR":
         return `${provider} · Modelo registrado`;
       case "ru":
@@ -17536,6 +22622,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `النموذج غير مسجّل`;
+      case "cs":
+        return `Model nezaznamenán`;
       case "de":
         return `Modell nicht erfasst`;
       case "es":
@@ -17546,6 +22634,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `モデルの記録なし`;
       case "ko":
         return `모델이 기록되지 않음`;
+      case "pl":
+        return `Nie zapisano modelu`;
       case "pt-BR":
         return `Modelo não registrado`;
       case "ru":
@@ -17567,6 +22657,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الرموز لكل نموذج`;
+      case "cs":
+        return `Tokeny podle modelu`;
       case "de":
         return `Tokens pro Modell`;
       case "es":
@@ -17577,6 +22669,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `モデル別のトークン`;
       case "ko":
         return `모델별 토큰`;
+      case "pl":
+        return `Tokeny na model`;
       case "pt-BR":
         return `Tokens por modelo`;
       case "ru":
@@ -17598,6 +22692,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الدولارات التقديرية لكل نموذج`;
+      case "cs":
+        return `Odhadované dolary podle modelu`;
       case "de":
         return `Geschätzte Dollar pro Modell`;
       case "es":
@@ -17608,6 +22704,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `モデル別の推定ドル`;
       case "ko":
         return `모델별 추정 달러`;
+      case "pl":
+        return `Szacunkowe dolary na model`;
       case "pt-BR":
         return `Dólares estimados por modelo`;
       case "ru":
@@ -17629,6 +22727,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لا نشاط`;
+      case "cs":
+        return `Žádná aktivita`;
       case "de":
         return `Keine Aktivität`;
       case "es":
@@ -17639,6 +22739,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `アクティビティなし`;
       case "ko":
         return `활동 없음`;
+      case "pl":
+        return `Brak aktywności`;
       case "pt-BR":
         return `Sem atividade`;
       case "ru":
@@ -17660,6 +22762,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `غير متاح`;
+      case "cs":
+        return `Není k dispozici`;
       case "de":
         return `Nicht verfügbar`;
       case "es":
@@ -17670,6 +22774,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `利用できません`;
       case "ko":
         return `알 수 없음`;
+      case "pl":
+        return `Niedostępne`;
       case "pt-BR":
         return `Indisponível`;
       case "ru":
@@ -17691,6 +22797,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `لم يُسجَّل شيء بعد`;
+      case "cs":
+        return `Zatím nic nezaznamenáno`;
       case "de":
         return `Noch nichts erfasst`;
       case "es":
@@ -17701,6 +22809,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `まだ記録がありません`;
       case "ko":
         return `아직 기록된 것이 없음`;
+      case "pl":
+        return `Nic jeszcze nie zapisano`;
       case "pt-BR":
         return `Nada registrado ainda`;
       case "ru":
@@ -17722,6 +22832,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `آخر 30 يومًا`;
+      case "cs":
+        return `Posledních 30 dní`;
       case "de":
         return `Letzte 30 Tage`;
       case "es":
@@ -17732,6 +22844,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `過去30日間`;
       case "ko":
         return `지난 30일`;
+      case "pl":
+        return `Ostatnie 30 dni`;
       case "pt-BR":
         return `Últimos 30 dias`;
       case "ru":
@@ -17753,6 +22867,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `آخر 7 أيام`;
+      case "cs":
+        return `Posledních 7 dní`;
       case "de":
         return `Letzte 7 Tage`;
       case "es":
@@ -17763,6 +22879,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `過去7日間`;
       case "ko":
         return `지난 7일`;
+      case "pl":
+        return `Ostatnie 7 dni`;
       case "pt-BR":
         return `Últimos 7 dias`;
       case "ru":
@@ -17784,6 +22902,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `كل المدة المسجّلة`;
+      case "cs":
+        return `Celé zaznamenané období`;
       case "de":
         return `Gesamter erfasster Zeitraum`;
       case "es":
@@ -17794,6 +22914,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `記録されたすべての期間`;
       case "ko":
         return `기록된 전체 기간`;
+      case "pl":
+        return `Cały zapisany czas`;
       case "pt-BR":
         return `Todo o período registrado`;
       case "ru":
@@ -17816,7 +22938,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const last = input.last;
     switch (currentLanguage()) {
       case "ar":
-        return `${first}–${last} · بالتواريخ المحلية`;
+        return ledRightToLeft(`${first}–${last} · بالتواريخ المحلية`);
+      case "cs":
+        return `${first}–${last} · Místní data`;
       case "de":
         return `${first}–${last} · Lokale Daten`;
       case "es":
@@ -17827,6 +22951,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${first}–${last} · 現地の日付`;
       case "ko":
         return `${first}–${last} · 현지 날짜`;
+      case "pl":
+        return `${first}–${last} · Daty lokalne`;
       case "pt-BR":
         return `${first}–${last} · Datas locais`;
       case "ru":
@@ -17849,6 +22975,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `منذ ${date2} · بالتواريخ المحلية`;
+      case "cs":
+        return `Od ${date2} · Místní data`;
       case "de":
         return `Seit ${date2} · Lokale Daten`;
       case "es":
@@ -17859,6 +22987,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${date2} 以降 · 現地の日付`;
       case "ko":
         return `${date2}부터 · 현지 날짜`;
+      case "pl":
+        return `Od ${date2} · Daty lokalne`;
       case "pt-BR":
         return `Desde ${date2} · Datas locais`;
       case "ru":
@@ -17881,7 +23011,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const records = input.records;
     switch (currentLanguage()) {
       case "ar":
-        return `${priced} من أصل ${records} سجل لها سعر`;
+        return ledRightToLeft(`${priced} من أصل ${records} سجل لها سعر`);
+      case "cs":
+        return `Položky s cenou: ${priced} z ${records}`;
       case "de":
         return `${priced} von ${records} Einträgen mit Preis`;
       case "es":
@@ -17892,6 +23024,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${records}件の記録のうち${priced}件に価格あり`;
       case "ko":
         return `기록 ${records}개 중 ${priced}개에 가격 있음`;
+      case "pl":
+        return `Wyceniono ${priced} z ${records} wpisów`;
       case "pt-BR":
         return `Registros com preço: ${priced} de ${records}`;
       case "ru":
@@ -17913,6 +23047,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المشروع غير متاح`;
+      case "cs":
+        return `Projekt není k dispozici`;
       case "de":
         return `Projekt nicht verfügbar`;
       case "es":
@@ -17923,6 +23059,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロジェクトを利用できません`;
       case "ko":
         return `프로젝트를 알 수 없음`;
+      case "pl":
+        return `Projekt niedostępny`;
       case "pt-BR":
         return `Projeto indisponível`;
       case "ru":
@@ -17944,6 +23082,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المزوّد غير مسجّل`;
+      case "cs":
+        return `Poskytovatel nezaznamenán`;
       case "de":
         return `Anbieter nicht erfasst`;
       case "es":
@@ -17954,6 +23094,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `プロバイダーの記録なし`;
       case "ko":
         return `제공자가 기록되지 않음`;
+      case "pl":
+        return `Nie zapisano dostawcy`;
       case "pt-BR":
         return `Provedor não registrado`;
       case "ru":
@@ -17975,6 +23117,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `قيمة تقديرية · دولار`;
+      case "cs":
+        return `Odhadovaná hodnota · USD`;
       case "de":
         return `Geschätzter Wert · USD`;
       case "es":
@@ -17985,6 +23129,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `推定値 · 米ドル`;
       case "ko":
         return `추정 금액 · USD`;
+      case "pl":
+        return `Szacunkowa wartość · USD`;
       case "pt-BR":
         return `Valor estimado · USD`;
       case "ru":
@@ -18006,6 +23152,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `المهام المنتهية`;
+      case "cs":
+        return `Dokončené úkoly`;
       case "de":
         return `Erledigte Aufgaben`;
       case "es":
@@ -18016,6 +23164,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `完了したタスク`;
       case "ko":
         return `완료된 작업`;
+      case "pl":
+        return `Ukończone zadania`;
       case "pt-BR":
         return `Tarefas concluídas`;
       case "ru":
@@ -18037,6 +23187,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `في هذه المدة وهذا العمل`;
+      case "cs":
+        return `V tomto období a práci`;
       case "de":
         return `In diesem Zeitraum und dieser Arbeit`;
       case "es":
@@ -18047,6 +23199,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `この期間と作業の範囲`;
       case "ko":
         return `이 기간과 작업 범위에서`;
+      case "pl":
+        return `W tym okresie i w tej pracy`;
       case "pt-BR":
         return `Neste período e trabalho`;
       case "ru":
@@ -18068,6 +23222,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تقدير معروف · دولار`;
+      case "cs":
+        return `Známý odhad · USD`;
       case "de":
         return `Bekannte Schätzung · USD`;
       case "es":
@@ -18078,6 +23234,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `判明している推定 · 米ドル`;
       case "ko":
         return `확인된 추정 · USD`;
+      case "pl":
+        return `Znany szacunek · USD`;
       case "pt-BR":
         return `Estimativa conhecida · USD`;
       case "ru":
@@ -18099,6 +23257,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عبر العمل المحدد`;
+      case "cs":
+        return `Napříč vybranou prací`;
       case "de":
         return `Über die gewählte Arbeit hinweg`;
       case "es":
@@ -18109,6 +23269,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `選択した作業全体`;
       case "ko":
         return `선택한 작업 전체에서`;
+      case "pl":
+        return `W całej wybranej pracy`;
       case "pt-BR":
         return `Em todo o trabalho selecionado`;
       case "ru":
@@ -18130,6 +23292,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `النماذج المستخدمة`;
+      case "cs":
+        return `Použité modely`;
       case "de":
         return `Verwendete Modelle`;
       case "es":
@@ -18140,6 +23304,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `使用したモデル`;
       case "ko":
         return `사용한 모델`;
+      case "pl":
+        return `Użyte modele`;
       case "pt-BR":
         return `Modelos usados`;
       case "ru":
@@ -18161,6 +23327,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `النماذج المسجّلة`;
+      case "cs":
+        return `Zaznamenané modely`;
       case "de":
         return `Erfasste Modelle`;
       case "es":
@@ -18171,6 +23339,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `記録されたモデル`;
       case "ko":
         return `기록된 모델`;
+      case "pl":
+        return `Zapisane modele`;
       case "pt-BR":
         return `Modelos registrados`;
       case "ru":
@@ -18192,6 +23362,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الرموز المسجّلة`;
+      case "cs":
+        return `Zaznamenané tokeny`;
       case "de":
         return `Erfasste Tokens`;
       case "es":
@@ -18202,6 +23374,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `記録されたトークン`;
       case "ko":
         return `기록된 토큰`;
+      case "pl":
+        return `Zapisane tokeny`;
       case "pt-BR":
         return `Tokens registrados`;
       case "ru":
@@ -18223,6 +23397,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الإدخال والإخراج والذاكرة المؤقتة`;
+      case "cs":
+        return `Vstup, výstup a mezipaměť`;
       case "de":
         return `Eingabe, Ausgabe und Cache`;
       case "es":
@@ -18233,6 +23409,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `入力、出力、キャッシュ`;
       case "ko":
         return `입력, 출력, 캐시`;
+      case "pl":
+        return `Wejście, wyjście i pamięć podręczna`;
       case "pt-BR":
         return `Entrada, saída e cache`;
       case "ru":
@@ -18254,6 +23432,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `الفئات المُبلَّغ عنها فقط`;
+      case "cs":
+        return `Jen hlášené kategorie`;
       case "de":
         return `Nur gemeldete Kategorien`;
       case "es":
@@ -18264,6 +23444,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `報告されたカテゴリのみ`;
       case "ko":
         return `보고된 항목만`;
+      case "pl":
+        return `Tylko zgłoszone kategorie`;
       case "pt-BR":
         return `Só as categorias informadas`;
       case "ru":
@@ -18285,6 +23467,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `نائب القبطان`;
+      case "cs":
+        return `První důstojník`;
       case "de":
         return `Erster Offizier`;
       case "es":
@@ -18295,6 +23479,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `一等航海士`;
       case "ko":
         return `일등항해사`;
+      case "pl":
+        return `Pierwszy oficer`;
       case "pt-BR":
         return `Imediato`;
       case "ru":
@@ -18316,6 +23502,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عمل آخر`;
+      case "cs":
+        return `Jiná práce`;
       case "de":
         return `Andere Arbeit`;
       case "es":
@@ -18326,6 +23514,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `その他の作業`;
       case "ko":
         return `기타 작업`;
+      case "pl":
+        return `Inna praca`;
       case "pt-BR":
         return `Outro trabalho`;
       case "ru":
@@ -18348,7 +23538,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const tokens = input.tokens;
     switch (currentLanguage()) {
       case "ar":
-        return `${tokens} رمز · ${period}`;
+        return ledRightToLeft(`${tokens} رمز · ${period}`);
+      case "cs":
+        return `Tokeny: ${tokens} · ${period}`;
       case "de":
         return `${tokens} Tokens · ${period}`;
       case "es":
@@ -18359,6 +23551,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${tokens} トークン · ${period}`;
       case "ko":
         return `${tokens} 토큰 · ${period}`;
+      case "pl":
+        return `Tokeny: ${tokens} · ${period}`;
       case "pt-BR":
         return `${tokens} tokens · ${period}`;
       case "ru":
@@ -18381,6 +23575,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `سُجّل ${tokens} من الرموز، بلا سعر`;
+      case "cs":
+        return `Zaznamenané tokeny: ${tokens}, bez ceny`;
       case "de":
         return `${tokens} Tokens erfasst, kein Preis`;
       case "es":
@@ -18391,6 +23587,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${tokens}トークンを記録、価格なし`;
       case "ko":
         return `${tokens} 토큰 기록, 가격 없음`;
+      case "pl":
+        return `Zapisane tokeny: ${tokens}, bez ceny`;
       case "pt-BR":
         return `${tokens} tokens registrados, sem preço`;
       case "ru":
@@ -18412,6 +23610,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `رموز`;
+      case "cs":
+        return `Tokeny`;
       case "de":
         return `Tokens`;
       case "es":
@@ -18422,6 +23622,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `トークン`;
       case "ko":
         return `토큰`;
+      case "pl":
+        return `Tokeny`;
       case "pt-BR":
         return `Tokens`;
       case "ru":
@@ -18443,6 +23645,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `$ تقديري`;
+      case "cs":
+        return `Odhad v $`;
       case "de":
         return `Geschätzt $`;
       case "es":
@@ -18453,6 +23657,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `推定 $`;
       case "ko":
         return `추정 $`;
+      case "pl":
+        return `Szacunek w $`;
       case "pt-BR":
         return `$ estimados`;
       case "ru":
@@ -18474,6 +23680,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `أين ذهب`;
+      case "cs":
+        return `Kam šlo využití`;
       case "de":
         return `Wofür es verwendet wurde`;
       case "es":
@@ -18484,6 +23692,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `使われた先`;
       case "ko":
         return `어디에 쓰였는지`;
+      case "pl":
+        return `Na co poszło`;
       case "pt-BR":
         return `Para onde foi`;
       case "ru":
@@ -18505,6 +23715,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يشمل كل مجموع فرعي استدعاءات النماذج التي أُجريت لمهامه.`;
+      case "cs":
+        return `Každý mezisoučet zahrnuje volání modelů provedená pro jeho úkoly.`;
       case "de":
         return `Jede Zwischensumme enthält die Modellaufrufe für ihre Aufgaben.`;
       case "es":
@@ -18515,6 +23727,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `各小計には、そのタスクのために行ったモデルの呼び出しが含まれます。`;
       case "ko":
         return `각 소계에는 해당 작업을 위해 호출한 모델 사용량이 포함돼요.`;
+      case "pl":
+        return `Każda suma częściowa obejmuje wywołania modeli wykonane dla jej zadań.`;
       case "pt-BR":
         return `Cada subtotal inclui as chamadas de modelo feitas para as tarefas dele.`;
       case "ru":
@@ -18532,6 +23746,356 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Each subtotal includes the model calls made for its tasks.`;
   }
+  function updateChannelFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر تغيير قناة التحديث. حاول مرة أخرى بعد انتهاء أي تحديث جارٍ.`;
+      case "cs":
+        return `Kanál aktualizací se nepodařilo změnit. Zkuste to znovu, až žádná aktualizace nepoběží.`;
+      case "de":
+        return `Der Update-Kanal konnte nicht gewechselt werden. Versuche es erneut, sobald kein Update mehr läuft.`;
+      case "es":
+        return `No se pudo cambiar el canal de actualizaciones. Inténtalo de nuevo cuando no haya ninguna actualización en curso.`;
+      case "fr":
+        return `Le canal de mise à jour n’a pas pu être changé. Réessayez une fois toute mise à jour terminée.`;
+      case "ja":
+        return `アップデートチャンネルを変更できませんでした。進行中のアップデートが終わってから、もう一度お試しください。`;
+      case "ko":
+        return `업데이트 채널을 바꾸지 못했어요. 진행 중인 업데이트가 끝난 후 다시 시도하세요.`;
+      case "pl":
+        return `Nie udało się zmienić kanału aktualizacji. Spróbuj ponownie, gdy żadna aktualizacja nie będzie już trwać.`;
+      case "pt-BR":
+        return `Não foi possível trocar o canal de atualização. Tente de novo quando nenhuma atualização estiver em andamento.`;
+      case "ru":
+        return `Не удалось сменить канал обновлений. Попробуйте снова, когда ни одно обновление не будет выполняться.`;
+      case "vi":
+        return `Không đổi được kênh cập nhật. Hãy thử lại khi không còn bản cập nhật nào đang chạy.`;
+      case "zh-Hans":
+        return `无法更改更新渠道。请等正在进行的更新完成后重试。`;
+      case "zh-Hant":
+        return `無法變更更新管道。請等進行中的更新完成後再試一次。`;
+      case "en-XA":
+        return `[Ţĥé ûþðáţé çĥáññéļ çöûļð ñöţ ƀé çĥáñĝéð. Ţŕý áĝáîñ áƒţéŕ áñý ûþðáţé ĥáš ƒîñîšĥéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The update channel could not be changed. Try again after any update has finished.‬`;
+    }
+    return `The update channel could not be changed. Try again after any update has finished.`;
+  }
+  function updateCheckFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر التحقق من التحديثات.`;
+      case "cs":
+        return `Nepodařilo se vyhledat aktualizace.`;
+      case "de":
+        return `Es konnte nicht nach Updates gesucht werden.`;
+      case "es":
+        return `No se pudieron buscar actualizaciones.`;
+      case "fr":
+        return `Impossible de rechercher les mises à jour.`;
+      case "ja":
+        return `アップデートを確認できませんでした。`;
+      case "ko":
+        return `업데이트를 확인하지 못했어요.`;
+      case "pl":
+        return `Nie udało się sprawdzić aktualizacji.`;
+      case "pt-BR":
+        return `Não foi possível verificar atualizações.`;
+      case "ru":
+        return `Не удалось проверить обновления.`;
+      case "vi":
+        return `Không kiểm tra được bản cập nhật.`;
+      case "zh-Hans":
+        return `未能检查更新。`;
+      case "zh-Hant":
+        return `無法檢查更新。`;
+      case "en-XA":
+        return `[Ûþðáţéš çöûļð ñöţ ƀé çĥéçķéð. ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Updates could not be checked.‬`;
+    }
+    return `Updates could not be checked.`;
+  }
+  function updateLater() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ينتظر التحديث حتى تختاره من جديد. ويستمر عملك.`;
+      case "cs":
+        return `Aktualizace počká, dokud ji znovu nevyberete. Vaše práce pokračuje.`;
+      case "de":
+        return `Das Update wartet, bis du es wieder wählst. Deine Arbeit läuft weiter.`;
+      case "es":
+        return `La actualización espera hasta que vuelvas a elegirla. Tu trabajo continúa.`;
+      case "fr":
+        return `La mise à jour attend que vous la choisissiez de nouveau. Votre travail continue.`;
+      case "ja":
+        return `アップデートは、もう一度選ぶまで待ちます。作業はそのまま続きます。`;
+      case "ko":
+        return `업데이트는 다시 고를 때까지 기다려요. 작업은 계속 진행돼요.`;
+      case "pl":
+        return `Aktualizacja czeka, aż wybierzesz ją ponownie. Twoja praca trwa dalej.`;
+      case "pt-BR":
+        return `A atualização espera até você escolhê-la de novo. Seu trabalho continua.`;
+      case "ru":
+        return `Обновление подождёт, пока вы снова его не выберете. Ваша работа продолжается.`;
+      case "vi":
+        return `Bản cập nhật sẽ chờ đến khi bạn chọn lại. Công việc của bạn vẫn tiếp tục.`;
+      case "zh-Hans":
+        return `更新会等到你再次选择它。你的工作会继续进行。`;
+      case "zh-Hant":
+        return `更新會等到你再次選擇它。你的工作會繼續進行。`;
+      case "en-XA":
+        return `[Ţĥé ûþðáţé ŵáîţš ûñţîļ ýöû çĥööšé îţ áĝáîñ. Ýöûŕ ŵöŕķ çáŕŕîéš öñ. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The update waits until you choose it again. Your work carries on.‬`;
+    }
+    return `The update waits until you choose it again. Your work carries on.`;
+  }
+  function updateMacNotInApplications() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `انسخ Infinitary إلى التطبيقات وافتح تلك النسخة قبل التحديث.`;
+      case "cs":
+        return `Před aktualizací zkopírujte Infinitary do složky Aplikace a otevřete tuto kopii.`;
+      case "de":
+        return `Kopiere Infinitary in den Ordner „Programme“ und öffne diese Kopie, bevor du aktualisierst.`;
+      case "es":
+        return `Copia Infinitary en Aplicaciones y abre esa copia antes de actualizar.`;
+      case "fr":
+        return `Copiez Infinitary dans Applications et ouvrez cette copie avant de mettre à jour.`;
+      case "ja":
+        return `アップデートの前に、Infinitary をアプリケーションフォルダーにコピーし、そのコピーを開いてください。`;
+      case "ko":
+        return `업데이트하기 전에 Infinitary를 응용 프로그램 폴더로 복사하고 그 사본을 여세요.`;
+      case "pl":
+        return `Przed aktualizacją skopiuj Infinitary do folderu Aplikacje i otwórz tę kopię.`;
+      case "pt-BR":
+        return `Copie o Infinitary para Aplicativos e abra essa cópia antes de atualizar.`;
+      case "ru":
+        return `Перед обновлением скопируйте Infinitary в «Программы» и откройте эту копию.`;
+      case "vi":
+        return `Hãy sao chép Infinitary vào Ứng dụng (Applications) và mở bản sao đó trước khi cập nhật.`;
+      case "zh-Hans":
+        return `更新前，请把 Infinitary 复制到“应用程序”，并打开那份副本。`;
+      case "zh-Hant":
+        return `更新前，請把 Infinitary 複製到「應用程式」，並開啟那份副本。`;
+      case "en-XA":
+        return `[Çöþý Îñƒîñîţáŕý îñţö Åþþļîçáţîöñš áñð öþéñ ţĥáţ çöþý ƀéƒöŕé ûþðáţîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Copy Infinitary into Applications and open that copy before updating.‬`;
+    }
+    return `Copy Infinitary into Applications and open that copy before updating.`;
+  }
+  function updateMacTooOld() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ثبّت Infinitary على macOS Monterey أو أحدث لاستخدام التحديثات داخل التطبيق.`;
+      case "cs":
+        return `Chcete-li aktualizovat přímo v aplikaci, nainstalujte Infinitary na macOS Monterey nebo novější.`;
+      case "de":
+        return `Installiere Infinitary auf macOS Monterey oder neuer, um Updates in der App zu nutzen.`;
+      case "es":
+        return `Instala Infinitary en macOS Monterey o posterior para usar las actualizaciones dentro de la app.`;
+      case "fr":
+        return `Installez Infinitary sur macOS Monterey ou une version ultérieure pour utiliser les mises à jour dans l’app.`;
+      case "ja":
+        return `アプリ内アップデートを使うには、macOS Monterey 以降に Infinitary をインストールしてください。`;
+      case "ko":
+        return `앱 안에서 업데이트하려면 macOS Monterey 이상에 Infinitary를 설치하세요.`;
+      case "pl":
+        return `Aby korzystać z aktualizacji w aplikacji, zainstaluj Infinitary na macOS Monterey lub nowszym.`;
+      case "pt-BR":
+        return `Instale o Infinitary no macOS Monterey ou posterior para usar as atualizações no app.`;
+      case "ru":
+        return `Чтобы обновляться в приложении, установите Infinitary на macOS Monterey или новее.`;
+      case "vi":
+        return `Hãy cài Infinitary trên macOS Monterey trở lên để dùng cập nhật trong ứng dụng.`;
+      case "zh-Hans":
+        return `要使用应用内更新，请在 macOS Monterey 或更高版本上安装 Infinitary。`;
+      case "zh-Hant":
+        return `若要使用 App 內更新，請在 macOS Monterey 或以上版本安裝 Infinitary。`;
+      case "en-XA":
+        return `[Îñšţáļļ Îñƒîñîţáŕý öñ ɱáçÖŠ Ṁöñţéŕéý öŕ ļáţéŕ ţö ûšé îñ-áþþ ûþðáţéš. ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Install Infinitary on macOS Monterey or later to use in-app updates.‬`;
+    }
+    return `Install Infinitary on macOS Monterey or later to use in-app updates.`;
+  }
+  function updateNotFromImage() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `التحديثات داخل التطبيق مخصّصة للنسخ المثبّتة من صورة القرص فقط. حدّث نسخ Homebrew عبر Homebrew.`;
+      case "cs":
+        return `Aktualizace přímo v aplikaci jsou jen pro kopie nainstalované z obrazu disku. Kopie z Homebrew aktualizujte přes Homebrew.`;
+      case "de":
+        return `Updates in der App gibt es nur für Kopien, die vom Disk-Image installiert wurden. Halte Homebrew-Kopien über Homebrew aktuell.`;
+      case "es":
+        return `Las actualizaciones dentro de la app son solo para copias instaladas desde la imagen de disco. Mantén actualizadas las copias de Homebrew con Homebrew.`;
+      case "fr":
+        return `Les mises à jour dans l’app ne concernent que les copies installées depuis l’image disque. Gardez les copies Homebrew à jour avec Homebrew.`;
+      case "ja":
+        return `アプリ内アップデートは、ディスクイメージからインストールしたコピーだけで使えます。Homebrew のコピーは Homebrew でアップデートしてください。`;
+      case "ko":
+        return `앱 안의 업데이트는 디스크 이미지로 설치한 사본에서만 쓸 수 있어요. Homebrew 사본은 Homebrew로 업데이트하세요.`;
+      case "pl":
+        return `Aktualizacje w aplikacji są tylko dla kopii zainstalowanych z obrazu dysku. Kopie z Homebrew aktualizuj przez Homebrew.`;
+      case "pt-BR":
+        return `As atualizações no app são só para cópias instaladas pela imagem de disco. Mantenha as cópias do Homebrew atualizadas pelo Homebrew.`;
+      case "ru":
+        return `Обновления в приложении доступны только для копий, установленных из образа диска. Копии из Homebrew обновляйте через Homebrew.`;
+      case "vi":
+        return `Cập nhật trong ứng dụng chỉ dành cho bản sao được cài từ ảnh đĩa. Hãy cập nhật bản sao Homebrew bằng Homebrew.`;
+      case "zh-Hans":
+        return `应用内更新仅适用于从磁盘映像安装的副本。请通过 Homebrew 更新 Homebrew 副本。`;
+      case "zh-Hant":
+        return `App 內更新僅適用於從磁碟映像檔安裝的副本。請透過 Homebrew 更新 Homebrew 副本。`;
+      case "en-XA":
+        return `[Îñ-áþþ ûþðáţéš áŕé öñļý ƒöŕ çöþîéš îñšţáļļéð ƒŕöɱ ţĥé ðîšķ îɱáĝé. Ķééþ Ĥöɱéƀŕéŵ çöþîéš ûþðáţéð ţĥŕöûĝĥ Ĥöɱéƀŕéŵ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮In-app updates are only for copies installed from the disk image. Keep Homebrew copies updated through Homebrew.‬`;
+    }
+    return `In-app updates are only for copies installed from the disk image. Keep Homebrew copies updated through Homebrew.`;
+  }
+  function updateNotRestarted() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `التحديث جاهز، لكن تعذّر على Infinitary إكمال إعادة التشغيل. حاول إعادة التشغيل مرة أخرى بعد توقف عملك الجاري.`;
+      case "cs":
+        return `Aktualizace je připravená, ale aplikaci Infinitary se nepodařilo dokončit restart. Zkuste restart znovu, až se vaše běžící práce zastaví.`;
+      case "de":
+        return `Das Update ist bereit, aber Infinitary konnte den Neustart nicht abschließen. Versuche den Neustart erneut, wenn deine laufende Arbeit angehalten hat.`;
+      case "es":
+        return `La actualización está lista, pero Infinitary no pudo terminar de reiniciarse. Intenta reiniciar de nuevo cuando se detenga tu trabajo en curso.`;
+      case "fr":
+        return `La mise à jour est prête, mais Infinitary n’a pas pu finir de redémarrer. Essayez de redémarrer de nouveau une fois votre travail en cours arrêté.`;
+      case "ja":
+        return `アップデートの準備はできていますが、Infinitary は再起動を完了できませんでした。実行中の作業が止まってから、もう一度再起動してください。`;
+      case "ko":
+        return `업데이트는 준비됐지만 Infinitary가 다시 시작을 마치지 못했어요. 실행 중인 작업이 멈춘 후 다시 시작해 보세요.`;
+      case "pl":
+        return `Aktualizacja jest gotowa, ale Infinitary nie udało się dokończyć ponownego uruchamiania. Spróbuj uruchomić ponownie, gdy twoja trwająca praca się zatrzyma.`;
+      case "pt-BR":
+        return `A atualização está pronta, mas o Infinitary não conseguiu terminar de reiniciar. Tente reiniciar de novo depois que seu trabalho em andamento parar.`;
+      case "ru":
+        return `Обновление готово, но Infinitary не удалось завершить перезапуск. Попробуйте перезапустить снова, когда текущая работа остановится.`;
+      case "vi":
+        return `Bản cập nhật đã sẵn sàng, nhưng Infinitary không thể khởi động lại xong. Hãy thử khởi động lại sau khi công việc đang chạy dừng.`;
+      case "zh-Hans":
+        return `更新已就绪，但 Infinitary 未能完成重启。请在正在运行的工作停下后再次尝试重启。`;
+      case "zh-Hant":
+        return `更新已就緒，但 Infinitary 沒能完成重新啟動。請在執行中的工作停下後再次嘗試重新啟動。`;
+      case "en-XA":
+        return `[Ţĥé ûþðáţé îš ŕéáðý, ƀûţ Îñƒîñîţáŕý çöûļð ñöţ ƒîñîšĥ ŕéšţáŕţîñĝ. Ţŕý ŕéšţáŕţîñĝ áĝáîñ áƒţéŕ ýöûŕ ŕûññîñĝ ŵöŕķ šţöþš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The update is ready, but Infinitary could not finish restarting. Try restarting again after your running work stops.‬`;
+    }
+    return `The update is ready, but Infinitary could not finish restarting. Try restarting again after your running work stops.`;
+  }
+  function updateUnconfirmed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر تأكيد التحديث. راجع «الإصدار» في الإعدادات قبل المحاولة مرة أخرى.`;
+      case "cs":
+        return `Aktualizaci se nepodařilo potvrdit. Než to zkusíte znovu, podívejte se v Nastavení na řádek „Verze“.`;
+      case "de":
+        return `Das Update konnte nicht bestätigt werden. Sieh in den Einstellungen unter „Version“ nach, bevor du es erneut versuchst.`;
+      case "es":
+        return `No se pudo confirmar la actualización. Mira «Versión» en Configuración antes de volver a intentarlo.`;
+      case "fr":
+        return `La mise à jour n’a pas pu être confirmée. Regardez « Version » dans les Réglages avant de réessayer.`;
+      case "ja":
+        return `アップデートを確認できませんでした。もう一度試す前に、設定の「バージョン」を確認してください。`;
+      case "ko":
+        return `업데이트가 됐는지 확인하지 못했어요. 다시 시도하기 전에 설정의 “버전”을 확인하세요.`;
+      case "pl":
+        return `Nie udało się potwierdzić aktualizacji. Zanim spróbujesz ponownie, sprawdź wiersz „Wersja” w Ustawieniach.`;
+      case "pt-BR":
+        return `Não foi possível confirmar a atualização. Veja “Versão” em Ajustes antes de tentar de novo.`;
+      case "ru":
+        return `Не удалось подтвердить обновление. Прежде чем пробовать снова, посмотрите строку «Версия» в Настройках.`;
+      case "vi":
+        return `Không xác nhận được bản cập nhật. Hãy xem “Phiên bản” trong Cài đặt trước khi thử lại.`;
+      case "zh-Hans":
+        return `无法确认更新是否完成。重试前，请查看设置中的“版本”。`;
+      case "zh-Hant":
+        return `無法確認更新是否完成。再試一次前，請查看設定裡的「版本」。`;
+      case "en-XA":
+        return `[Ţĥé ûþðáţé çöûļð ñöţ ƀé çöñƒîŕɱéð. Çĥéçķ Ṽéŕšîöñ îñ Šéţţîñĝš ƀéƒöŕé ţŕýîñĝ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The update could not be confirmed. Check Version in Settings before trying again.‬`;
+    }
+    return `The update could not be confirmed. Check Version in Settings before trying again.`;
+  }
+  function updateUnknownInstallation() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر على Infinitary التأكد من طريقة تثبيت هذه النسخة. أعد تثبيتها من صفحة الإصدارات، وسيبقى عملك المحفوظ.`;
+      case "cs":
+        return `Aplikaci Infinitary se nepodařilo zjistit, jak byla tato kopie nainstalována. Nainstalujte ji znovu ze stránky s vydáními; vaše uložená práce zůstane zachována.`;
+      case "de":
+        return `Infinitary konnte nicht feststellen, wie diese Kopie installiert wurde. Installiere sie von der Release-Seite neu; deine gesicherte Arbeit bleibt erhalten.`;
+      case "es":
+        return `Infinitary no pudo confirmar cómo se instaló esta copia. Vuelve a instalarla desde la página de versiones; tu trabajo guardado se conserva.`;
+      case "fr":
+        return `Infinitary n’a pas pu confirmer comment cette copie a été installée. Réinstallez-la depuis la page des versions ; votre travail enregistré est conservé.`;
+      case "ja":
+        return `Infinitary は、このコピーがどのようにインストールされたかを確認できませんでした。リリースページからインストールし直してください。保存済みの作業はそのまま残ります。`;
+      case "ko":
+        return `Infinitary가 이 사본이 어떻게 설치됐는지 확인하지 못했어요. 릴리스 페이지에서 다시 설치하세요. 저장된 작업은 그대로 남아요.`;
+      case "pl":
+        return `Infinitary nie udało się ustalić, jak zainstalowano tę kopię. Zainstaluj ją ponownie ze strony wydań; twoja zapisana praca pozostanie.`;
+      case "pt-BR":
+        return `O Infinitary não conseguiu confirmar como esta cópia foi instalada. Reinstale-a pela página de versões; seu trabalho salvo é mantido.`;
+      case "ru":
+        return `Infinitary не удалось определить, как была установлена эта копия. Переустановите её со страницы выпусков; ваша сохранённая работа останется.`;
+      case "vi":
+        return `Infinitary không xác nhận được bản sao này đã được cài đặt như thế nào. Hãy cài lại từ trang phát hành; công việc đã lưu của bạn được giữ nguyên.`;
+      case "zh-Hans":
+        return `Infinitary 无法确认这份副本是如何安装的。请从发布页面重新安装，你已保存的工作会保留。`;
+      case "zh-Hant":
+        return `Infinitary 無法確認這份副本是如何安裝的。請從發行頁面重新安裝，你已儲存的工作會保留。`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý çöûļð ñöţ çöñƒîŕɱ ĥöŵ ţĥîš çöþý ŵáš îñšţáļļéð. Ŕéîñšţáļļ îţ ƒŕöɱ ţĥé ŕéļéášéš þáĝé, ķééþîñĝ ýöûŕ šáṽéð ŵöŕķ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary could not confirm how this copy was installed. Reinstall it from the releases page, keeping your saved work.‬`;
+    }
+    return `Infinitary could not confirm how this copy was installed. Reinstall it from the releases page, keeping your saved work.`;
+  }
+  function updateUnwritable() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يستطيع Infinitary استبدال هذه النسخة. اطلب من مسؤول الحاسوب تثبيت صورة القرص الجديدة، وسيبقى عملك المحفوظ.`;
+      case "cs":
+        return `Aplikace Infinitary nemůže tuto kopii nahradit. Požádejte správce, aby nainstaloval nový obraz disku; vaše uložená práce zůstane zachována.`;
+      case "de":
+        return `Infinitary kann diese Kopie nicht ersetzen. Bitte einen Administrator, das neue Disk-Image zu installieren; deine gesicherte Arbeit bleibt erhalten.`;
+      case "es":
+        return `Infinitary no puede reemplazar esta copia. Pide a un administrador que instale la nueva imagen de disco; tu trabajo guardado se conserva.`;
+      case "fr":
+        return `Infinitary ne peut pas remplacer cette copie. Demandez à un administrateur d’installer la nouvelle image disque ; votre travail enregistré est conservé.`;
+      case "ja":
+        return `Infinitary はこのコピーを置き換えられません。新しいディスクイメージのインストールを管理者に依頼してください。保存済みの作業はそのまま残ります。`;
+      case "ko":
+        return `Infinitary가 이 사본을 바꿀 수 없어요. 관리자에게 새 디스크 이미지를 설치해 달라고 요청하세요. 저장된 작업은 그대로 남아요.`;
+      case "pl":
+        return `Infinitary nie może zastąpić tej kopii. Poproś administratora o zainstalowanie nowego obrazu dysku; twoja zapisana praca pozostanie.`;
+      case "pt-BR":
+        return `O Infinitary não consegue substituir esta cópia. Peça a um administrador que instale a nova imagem de disco; seu trabalho salvo é mantido.`;
+      case "ru":
+        return `Infinitary не может заменить эту копию. Попросите администратора установить новый образ диска; ваша сохранённая работа останется.`;
+      case "vi":
+        return `Infinitary không thể thay thế bản sao này. Hãy nhờ quản trị viên cài ảnh đĩa mới; công việc đã lưu của bạn được giữ nguyên.`;
+      case "zh-Hans":
+        return `Infinitary 无法替换这份副本。请让管理员安装新的磁盘映像，你已保存的工作会保留。`;
+      case "zh-Hant":
+        return `Infinitary 無法取代這份副本。請讓管理員安裝新的磁碟映像檔，你已儲存的工作會保留。`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý çáññöţ ŕéþļáçé ţĥîš çöþý. Åšķ áñ áðɱîñîšţŕáţöŕ ţö îñšţáļļ ţĥé ñéŵ ðîšķ îɱáĝé, ķééþîñĝ ýöûŕ šáṽéð ŵöŕķ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary cannot replace this copy. Ask an administrator to install the new disk image, keeping your saved work.‬`;
+    }
+    return `Infinitary cannot replace this copy. Ask an administrator to install the new disk image, keeping your saved work.`;
+  }
   const saidTimeSchema = strictObject({ time: number() });
   const leafFillSchema = union([string(), number(), saidTimeSchema]);
   const saidPartSchema = strictObject({
@@ -18542,6 +24106,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     m: string(),
     a: record(string(), union([leafFillSchema, saidPartSchema])).optional()
   });
+  array(union([string(), saidSchema])).min(1);
   array(strictObject({ text: string(), said: saidSchema }));
   const rigorSchema = _enum(["quick", "standard", "reviewed"]);
   _enum(["pass", "findings", "blocked"]);
@@ -18556,6 +24121,377 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     text: string().trim().min(1).max(4e3),
     action: findingActionSchema
   });
+  const CARD_SECTION_PLACES = [
+    "why",
+    "what-changed",
+    "before-after",
+    "checked",
+    "how-it-was-checked",
+    "heading"
+  ];
+  const CARD_SECTION_RECORDS = ["live-validation", "checked", "verification"];
+  function isCardSectionRecord(id) {
+    return CARD_SECTION_RECORDS.includes(id);
+  }
+  const sectionId = string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64);
+  const sectionTitle = string().trim().min(1).max(100);
+  const order = number().int().min(0).max(1e3);
+  const SECTION_DATA_MAX = 2e4;
+  const sectionData = json().refine((data) => JSON.stringify(data).length <= SECTION_DATA_MAX, {
+    // i18n-exempt: served to the crewmate as a tool answer
+    message: "A section's data is at most 20,000 characters of JSON."
+  });
+  const cardSectionDeclarationSchema = strictObject({
+    id: sectionId,
+    title: sectionTitle,
+    place: _enum(CARD_SECTION_PLACES),
+    order: order.optional(),
+    /** The host record the data comes from, in place of the crewmate (`CARD_SECTION_RECORDS`). */
+    from: _enum(CARD_SECTION_RECORDS).optional(),
+    /** A JSON Schema file the data must match: the crewmate's, or the host's for a section drawn from a record. */
+    schema: string().min(1),
+    /** The card template, filled with each value escaped as HTML text. */
+    card: string().min(1),
+    /** The pull request template, filled with each value escaped as Markdown text. */
+    pullRequest: string().min(1),
+    /** Shared files the templates draw with `{{>name}}`, by name. */
+    partials: record(string().regex(/^[A-Za-z0-9_-]+$/), string().min(1)).optional(),
+    /**
+     * A state on the merge card's foot counting a list in the data
+     * (docs/card-authoring.md, "The fact strip"): `label` and `value` name
+     * words in the runbook's `messages/<language>.json`, `value` filled with
+     * `{count}`, and `count` names the list. `rest` is a template whose plain
+     * text the state shows on rest.
+     */
+    foot: strictObject({
+      label: string().min(1),
+      value: string().min(1),
+      count: string().min(1),
+      rest: string().min(1).optional()
+    }).optional()
+  }).superRefine((section, context) => {
+    if (section.from !== void 0 && section.from !== section.id)
+      context.addIssue({
+        code: "custom",
+        path: ["id"],
+        // i18n-exempt: a runbook author's manifest problem, shown with the runbook
+        message: `A section drawn from the ${section.from} record has the id ${section.from}.`
+      });
+    else if (section.from === void 0 && isCardSectionRecord(section.id))
+      context.addIssue({
+        code: "custom",
+        path: ["from"],
+        // i18n-exempt: a runbook author's manifest problem, shown with the runbook
+        message: `The id ${section.id} belongs to the host's ${section.id} record: declare "from": "${section.id}" to redraw it, or choose another id.`
+      });
+  });
+  const cardSectionAskSchema = union([sectionId, array(sectionId).min(1).max(8)]);
+  const declaredSectionSchema = strictObject({ id: sectionId, data: sectionData });
+  const pullRequestLines = array(string().trim().min(1).max(1e3)).min(1).max(20);
+  const DECLARED_FIELDS = ["id", "data"];
+  const FREE_FIELDS = ["title", "place", "body", "text"];
+  strictObject({
+    id: sectionId.optional(),
+    data: record(string(), unknown()).optional(),
+    title: sectionTitle.optional(),
+    place: _enum(CARD_SECTION_PLACES).optional(),
+    order: order.optional(),
+    body: string().min(1).max(4096).optional(),
+    text: pullRequestLines.optional()
+  }).superRefine((section, context) => {
+    const given = (fields) => fields.filter((field) => section[field] !== void 0);
+    const declared = given(DECLARED_FIELDS);
+    const free = given([...FREE_FIELDS, "order"]);
+    if (declared.length && free.length)
+      context.addIssue({
+        code: "custom",
+        // i18n-exempt: served to the crewmate as a tool answer
+        message: `A section is {id, data} or your own {title, place, order?, body, text}, never both; this one gives ${[...declared, ...free].join(", ")}.`
+      });
+    else if (declared.length && declared.length !== DECLARED_FIELDS.length)
+      context.addIssue({
+        code: "custom",
+        // i18n-exempt: served to the crewmate as a tool answer
+        message: "A declared section gives both id and data."
+      });
+    else if (!declared.length && given(FREE_FIELDS).length !== FREE_FIELDS.length)
+      context.addIssue({
+        code: "custom",
+        // i18n-exempt: served to the crewmate as a tool answer
+        message: "Your own section gives title, place, body and text."
+      });
+    else if (section.data !== void 0 && JSON.stringify(section.data).length > SECTION_DATA_MAX)
+      context.addIssue({
+        code: "custom",
+        path: ["data"],
+        // i18n-exempt: served to the crewmate as a tool answer
+        message: "A section's data is at most 20,000 characters of JSON."
+      });
+  });
+  const cardMarkup = string().max(6e4);
+  const stagedFreeSectionSchema = strictObject({
+    title: sectionTitle,
+    place: _enum(CARD_SECTION_PLACES),
+    order: order.optional(),
+    card: cardMarkup.min(1),
+    text: pullRequestLines
+  });
+  union([declaredSectionSchema, stagedFreeSectionSchema]);
+  const languageWords = record(string().max(16), string().max(200)).refine((words) => typeof words.en === "string", { message: "English words are required." });
+  strictObject({
+    /** The declared section's id; absent for the crewmate's own. */
+    id: sectionId.optional(),
+    title: sectionTitle,
+    place: _enum(CARD_SECTION_PLACES),
+    order: order.optional(),
+    data: json().optional(),
+    card: cardMarkup,
+    markdown: cardMarkup,
+    foot: strictObject({
+      label: languageWords,
+      value: languageWords,
+      rest: string().max(2e3).optional()
+    }).optional()
+  });
+  const fileNamePatternSchema = string().min(1).max(200).refine(
+    (pattern) => !pattern.includes("\\") && pattern.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
+    // i18n-exempt: a runbook author's reason, which the listing check prints
+    "Name files by patterns such as *.css or res/**/*.xml, with no leading or doubled slash."
+  );
+  const HEARTBEAT_WAKE = "heartbeat";
+  const PULL_REQUEST_COMMENTS_WAKE = "pull-request-comments";
+  const RUNBOOK_WAKES = [PULL_REQUEST_COMMENTS_WAKE, HEARTBEAT_WAKE];
+  const offerId = string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  const messageKey = string().regex(/^[A-Za-z][A-Za-z0-9]*$/);
+  const readerOfferChoiceSchema = strictObject({
+    id: offerId,
+    label: messageKey,
+    help: messageKey,
+    effect: string(),
+    /** The captain's From now on may keep this choice as an automation's standing answer. */
+    stands: literal(true).optional(),
+    /** The choice a row comes picked with; exactly one per offer. */
+    picked: literal(true).optional()
+  });
+  const readerOfferDeclarationSchema = strictObject({
+    id: offerId,
+    /** How the row names how its task starts, such as Reproduce first. */
+    label: messageKey,
+    /** The row's choices' legend, such as When to start it. */
+    legend: messageKey,
+    /** The From now on tick's words, filling `{rule}`; absent, no choice can stand. */
+    always: messageKey.optional(),
+    kind: string(),
+    internalStep: literal(true).optional(),
+    /** A JSON Schema file the task's typed result answers. */
+    result: string().optional(),
+    /** The filed task's brief, a template of the runbook's that fills `goal` and `why`. */
+    brief: string(),
+    choices: array(readerOfferChoiceSchema).min(2).max(5)
+  });
+  const BATCHED_PULL_REQUESTS_OFFER = "batched-pull-requests";
+  const CLEANUP_LOOK_OFFER = "cleanup-look";
+  const FSEVENTSD_WATCH_OFFER = "fseventsd-watch";
+  const RUNBOOK_OFFERS = [
+    BATCHED_PULL_REQUESTS_OFFER,
+    CLEANUP_LOOK_OFFER,
+    FSEVENTSD_WATCH_OFFER
+  ];
+  const runbookMatchSchema = strictObject({
+    kind: array(string()).optional(),
+    place: array(_enum(["project", "personal"])).optional(),
+    delivery: array(string()).optional(),
+    care: array(string()).optional(),
+    backend: array(string()).optional(),
+    project: array(string()).optional(),
+    /** Whether the task is a side-effect task (`shape.side_effect`, docs/task-graph.md). */
+    sideEffect: array(boolean()).optional(),
+    /** Whether the task is an unsafe data reader (`shape.unsafe_data_reader`, docs/agents-reach.md). */
+    reader: array(boolean()).optional(),
+    /**
+     * Patterns of file names: the section reaches only a review, and only while
+     * the change it reads touches a match (docs/runbooks.md, "Reach by file names").
+     */
+    changes: array(fileNamePatternSchema).max(100).optional()
+  });
+  const runbookSectionSchema = strictObject({
+    file: string(),
+    when: runbookMatchSchema.optional(),
+    /**
+     * The card sections every story of a crewmate served this section gives
+     * (docs/runbooks.md, "Card sections"): once a conversation was served it,
+     * the host refuses a story without one, so the ask is kept as a fact and
+     * never parsed from the section's words.
+     */
+    asks: array(cardSectionAskSchema).max(8).optional()
+  });
+  const runbookIdSchema = string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  function projectRunbookIdSchema() {
+    return string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*@[A-Za-z0-9_-]{1,64}$/);
+  }
+  strictObject({
+    id: runbookIdSchema,
+    name: string().min(1),
+    description: string(),
+    author: string().min(1).optional(),
+    version: string().min(1).optional(),
+    panels: array(string()).optional(),
+    firstmate: string().optional(),
+    /**
+     * The moment the first mate reads its first-mate guide, as the one line
+     * the guide index serves in its place (docs/runbooks.md, "Serving and
+     * switches"); absent, the description stands in.
+     */
+    firstmateWhen: string().min(1).optional(),
+    crew: union([runbookSectionSchema, array(runbookSectionSchema)]).optional(),
+    skills: string().optional(),
+    parts: string().optional(),
+    projects: array(string()).optional(),
+    /**
+     * Patterns of file names: the crew sections and skills reach only a task
+     * whose project tracks a match, or is new (`projectHoldsFile`,
+     * docs/runbooks.md, "Reach by file names").
+     */
+    files: array(fileNamePatternSchema).max(100).optional(),
+    replaces: string().optional(),
+    /** Kept when reading or copying older manifests, never interpreted by the host. */
+    naming: object({
+      pattern: string(),
+      message: string(),
+      compose: string().optional(),
+      footer: string().optional()
+    }).optional(),
+    /** Off until its switch is turned on, for a runbook that ships as an experiment. */
+    startsOff: literal(true).optional(),
+    /**
+     * The host's wakes this runbook asks for while it is on, such as new
+     * comments on a pull request (`RUNBOOK_WAKES`, docs/runbooks.md "Built-ins").
+     */
+    wakes: array(_enum(RUNBOOK_WAKES)).optional(),
+    /** The choices this runbook offers while it is on (`RUNBOOK_OFFERS`). */
+    offers: array(_enum(RUNBOOK_OFFERS)).optional(),
+    /** The merge card sections this runbook declares in its own files (docs/runbooks.md, "Card sections"). */
+    cardSections: array(cardSectionDeclarationSchema).max(8).optional(),
+    /**
+     * The kinds of task an unsafe data reader may propose from an open issue,
+     * with the choices its row gives the captain (docs/runbooks.md, "Reader offers").
+     */
+    readerOffers: array(readerOfferDeclarationSchema).max(8).optional()
+  });
+  const PROJECT_RUNBOOK_CHANGED_FILES = 50;
+  const PROJECT_RUNBOOK_CHANGE_TEXT = 16 * 1024;
+  function projectRunbookViewSchema() {
+    return strictObject({
+      /** The project it serves, by its id and name. */
+      id: string(),
+      name: string(),
+      repository: strictObject({ id: string(), name: string() }),
+      /** Its folder's name under `.infinitary/runbooks/`. */
+      folder: string(),
+      /** The commit it serves, once added, or the one its folder was last read at. */
+      commit: string().optional(),
+      /** Its add card is up, waiting for the captain's Add it. */
+      asking: literal(true).optional(),
+      /**
+       * An administrator's `disableRepositorySkills` keeps it from serving
+       * (docs/managed-policy.md): its row says why, with no switch.
+       */
+      policyOff: literal(true).optional(),
+      /** The built-in runbook it turns off for this project's tasks while it is on. */
+      replaces: string().optional(),
+      /** The panel folders its manifest lists, each shown while it is on (docs/project-files.md, "Panels"). */
+      panels: array(string()).optional(),
+      /**
+       * A change to its folder the captain did not merge, or one that asks a
+       * panel for more, waiting while the version added keeps serving.
+       */
+      waiting: projectFolderWaitingSchema().optional()
+    });
+  }
+  function projectFolderWaitingSchema() {
+    return strictObject({
+      commit: string(),
+      removed: literal(true).optional(),
+      more: literal(true).optional(),
+      files: array(
+        strictObject({
+          path: string(),
+          change: _enum(["add", "edit", "remove"]),
+          before: string().max(PROJECT_RUNBOOK_CHANGE_TEXT).optional(),
+          after: string().max(PROJECT_RUNBOOK_CHANGE_TEXT).optional()
+        })
+      ).max(PROJECT_RUNBOOK_CHANGED_FILES)
+    });
+  }
+  strictObject({
+    id: string(),
+    name: string(),
+    description: string(),
+    enabled: boolean(),
+    path: string().optional(),
+    source: _enum(["builtin", "installed", "personal"]).optional(),
+    error: string().optional(),
+    /**
+     * The organization's policy keeps the person's own runbooks from being
+     * served (`disablePersonalResources`, docs/managed-policy.md): a personal
+     * one shows why, quietly, with no switch.
+     */
+    policyOff: literal(true).optional(),
+    /**
+     * The organization's policy no longer allows the place this added runbook
+     * came from (`allowedInstallSources`, docs/managed-policy.md): it is not
+     * served, and its row says so with Remove in place of its switch.
+     */
+    policyBlocked: literal(true).optional(),
+    /**
+     * The organization's policy locks this runbook on or off (`runbooks`,
+     * docs/managed-policy.md): it shows its state and who set it, with no switch.
+     */
+    policyLocked: literal(true).optional(),
+    /**
+     * The name of the runbook the policy keeps on in this built-in's place
+     * (`runbooks`, docs/managed-policy.md): the built-in is kept off, and its
+     * row says which runbook replaces it, with no switch.
+     */
+    policyReplacedBy: string().optional(),
+    /**
+     * The panels it shows on the rail while it is on (docs/runbooks.md,
+     * "Panels"), each by its panel id and title; absent when it lists none.
+     */
+    panels: array(strictObject({ id: string(), title: string() })).optional(),
+    /**
+     * A runbook from a repository's own `.infinitary/runbooks/` folder
+     * (docs/project-files.md, "Runbooks"), which carries no `source`, so a
+     * side from before lists it with yours: the project it serves, the
+     * repository and commit it comes from, and what waits on the captain.
+     */
+    project: projectRunbookViewSchema().optional()
+  });
+  record(string(), boolean());
+  strictObject({
+    name: string().regex(/^[a-zA-Z0-9_-]+$/),
+    files: record(string(), string())
+  });
+  strictObject({
+    id: union([runbookIdSchema, projectRunbookIdSchema()]),
+    /**
+     * `project` is sent only to a computer that lists `project-runbooks`; an
+     * older one gets no turn on a task served one (docs/project-files.md, "Runbooks").
+     */
+    source: _enum(["builtin", "installed", "personal", "project"])
+  });
+  const staySchema = number().int().positive();
+  const placedTaskIdSchema = string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+  string().min(1).max(128);
+  const commitSchema = string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/);
+  object({
+    task: placedTaskIdSchema,
+    headSha: commitSchema,
+    /** The last base assigned to this copy; refuse to replace any other commits. */
+    previousHead: commitSchema.optional()
+  });
+  string().min(1).max(4096);
+  object({ ok: literal(true) });
   function isWorkingBranchName(name) {
     if (name.length < 1 || name.length > 250) return false;
     if (name.startsWith("-") || name.startsWith("/") || name.endsWith("/") || name.endsWith("."))
@@ -18571,7 +24507,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const PROJECT_FOLDER = ".infinitary";
   const PROJECT_SETTINGS_PATH = `${PROJECT_FOLDER}/settings.json`;
   const clock = string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-  const WEEKDAYS = [
+  const WEEKDAYS$1 = [
     "sunday",
     "monday",
     "tuesday",
@@ -18589,7 +24525,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }),
     strictObject({
       kind: literal("weekly"),
-      days: array(_enum(WEEKDAYS)).min(1).max(7),
+      days: array(_enum(WEEKDAYS$1)).min(1).max(7),
       times: array(clock).min(1),
       timeZone: string().min(1).max(64).optional()
     }),
@@ -18624,7 +24560,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     workingBranch: string().optional()
   });
   strictObject({
-    commit: string().regex(/^[0-9a-f]{40}$/),
+    commit: commitSchema,
     at: number(),
     settings: projectFileSettingsSchema
   });
@@ -18765,6 +24701,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
      */
     stopped: string().optional(),
     /**
+     * Why `stopped` is set: `connection` for a removed or replaced connection
+     * or a rule saved before rules kept one, which a save with `reconnect`
+     * picks again; `use-on` for a connection whose Use on keeps the rule's
+     * project out, which no save of the rule changes. Absent from a home older
+     * than the `integration-use-on` change, whose only stop is `connection`.
+     */
+    stoppedBy: _enum(["connection", "use-on"]).optional(),
+    /**
      * A turned-on event rule whose every look failed for an hour
      * (docs/automation.md, "When every look fails"): when the first failed look
      * was, and what the newest answered, in the integration's own words. It
@@ -18772,11 +24716,25 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
      */
     failing: strictObject({ since: number(), reason: string() }).optional(),
     /**
-     * The runbook wake that brought the rule (docs/automation.md, "The
-     * heartbeat"): it comes and goes with that runbook's switch, and nobody
-     * edits or deletes it; Pause and Resume still work.
+     * Set on the Heartbeat runbook's rule alone, for a side older than the
+     * `automation-rule-runbook` change, which reads `runbook` in its place.
      */
     brought: literal("heartbeat").optional(),
+    /**
+     * The runbook the rule comes with (docs/automation.md, "Rules a runbook
+     * brings"), by the id it serves under and its name: it goes when that
+     * runbook stops serving. `brought`: the runbook's folder brings it, so
+     * nobody edits or deletes it; Pause and Resume still work. Otherwise the
+     * first mate tied a rule it made to the runbook. `builtin`: the runbook is
+     * the built-in itself, not a copy, so a side shows its name in the app's
+     * words as Settings, Runbooks does; `name` stays its manifest's English.
+     */
+    runbook: strictObject({
+      id: string(),
+      name: string(),
+      brought: boolean(),
+      builtin: literal(true).optional()
+    }).optional(),
     /**
      * The project file that declares the rule (docs/project-files.md): its
      * repository by id and name, the rule's two files, and the default-branch
@@ -18825,7 +24783,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       files: array(automationFileFaultsSchema).optional()
     })
   ]);
-  const AUTOMATION_UNREADABLE = "Your automations cannot be read right now.";
   const automationDeliverySchema = _enum([
     "waiting",
     "retrying",
@@ -18894,11 +24851,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   });
   strictObject({ rule: string().min(1) });
   strictObject({ dates: array(number()) });
+  strictObject({
+    projectId: string().min(1).optional()
+  });
+  strictObject({
+    lines: array(string()),
+    total: number().int().nonnegative()
+  });
   const SCHEDULE_DETAILS = [
-    { id: "time", label: "Scheduled time", token: "{{scheduled time}}" },
-    { id: "zone", label: "Time zone", token: "{{time zone}}" },
-    { id: "missed", label: "Missed runs", token: "{{missed runs}}" },
-    { id: "events", label: "Events", token: "{{events}}" }
+    {
+      id: "time",
+      get label() {
+        return settingsAutomationInsertScheduledTime();
+      },
+      token: "{{scheduled time}}"
+    },
+    {
+      id: "zone",
+      get label() {
+        return settingsAutomationInsertTimeZone();
+      },
+      token: "{{time zone}}"
+    },
+    {
+      id: "missed",
+      get label() {
+        return settingsAutomationInsertMissedRuns();
+      },
+      token: "{{missed runs}}"
+    },
+    {
+      id: "events",
+      get label() {
+        return settingsAutomationInsertEvents();
+      },
+      token: "{{events}}"
+    }
   ];
   function scheduledTimeWords(at, timeZone) {
     return new Date(at).toLocaleString(SERVED_LOCALE, {
@@ -18928,25 +24916,19 @@ ${events}` : prompt;
       placed
     );
   }
-  function isHigh(code) {
-    return code >= 55296 && code <= 56319;
-  }
-  function isLow(code) {
-    return code >= 56320 && code <= 57343;
-  }
-  function cutText(text, max) {
-    if (text.length <= max) return text;
-    const end = Math.max(0, max);
-    if (end > 0 && isHigh(text.charCodeAt(end - 1)) && isLow(text.charCodeAt(end))) {
-      return text.slice(0, end - 1);
-    }
-    return text.slice(0, end);
-  }
   const AUTOMATION_STATE_WORDS = {
-    draft: "Draft",
-    enabled: "Running",
-    paused: "Paused",
-    completed: "Done"
+    get draft() {
+      return automationStateDraft();
+    },
+    get enabled() {
+      return automationStateEnabled();
+    },
+    get paused() {
+      return automationStatePaused();
+    },
+    get completed() {
+      return automationStateCompleted();
+    }
   };
   const AUTOMATION_STATE_TONES = {
     draft: "ring",
@@ -18972,15 +24954,14 @@ ${events}` : prompt;
       automationLooksFailingAnswer({ reason: failing.reason })
     ];
   }
-  const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const WEEKDAYS_PLURAL = [
-    "Sundays",
-    "Mondays",
-    "Tuesdays",
-    "Wednesdays",
-    "Thursdays",
-    "Fridays",
-    "Saturdays"
+  const WEEKDAYS = [
+    { short: settingsAutomationSun, every: automationDaysSundays },
+    { short: settingsAutomationMon, every: automationDaysMondays },
+    { short: settingsAutomationTue, every: automationDaysTuesdays },
+    { short: settingsAutomationWed, every: automationDaysWednesdays },
+    { short: settingsAutomationThu, every: automationDaysThursdays },
+    { short: settingsAutomationFri, every: automationDaysFridays },
+    { short: settingsAutomationSat, every: automationDaysSaturdays }
   ];
   function hereZone$1() {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -18997,11 +24978,11 @@ ${events}` : prompt;
   }
   function automationDaysWords(days) {
     const set = [...new Set(days)].sort((a, b) => a - b);
-    if (set.length === 7) return "Every day";
-    if (set.join() === "1,2,3,4,5") return "Weekdays";
-    if (set.join() === "0,6") return "Weekends";
-    if (set.length === 1) return WEEKDAYS_PLURAL[set[0] ?? 0] ?? "";
-    return set.map((day) => WEEKDAYS_SHORT[day] ?? "").join(", ");
+    if (set.length === 7) return automationDaysEveryDay();
+    if (set.join() === "1,2,3,4,5") return automationDaysWeekdays();
+    if (set.join() === "0,6") return automationDaysWeekends();
+    if (set.length === 1) return WEEKDAYS[set[0] ?? 0]?.every() ?? "";
+    return formatList(set.map((day) => WEEKDAYS[day]?.short() ?? ""));
   }
   function automationZoneWords(zone) {
     const parts = zone.split("/");
@@ -19026,19 +25007,22 @@ ${events}` : prompt;
   function automationEventWords(label, integration) {
     return `When ${label.charAt(0).toLowerCase()}${label.slice(1)} in ${integration}`;
   }
-  const AUTOMATION_EVENT_UNKNOWN = "When something happens in an integration not connected now";
   function automationWhenWords(spec, when) {
     switch (spec.kind) {
       case "event":
-        return when ?? AUTOMATION_EVENT_UNKNOWN;
+        return when ?? automationWhenEventUnknown();
       case "every":
-        return spec.minutes % 60 === 0 ? spec.minutes === 60 ? "Every hour" : `Every ${spec.minutes / 60} hours` : `Every ${spec.minutes} minutes`;
+        if (spec.minutes === 60) return automationWhenEveryHour();
+        return spec.minutes % 60 === 0 ? automationWhenEveryHours({ count: spec.minutes / 60 }) : automationWhenEveryMinutes({ count: spec.minutes });
       case "daily":
-        return `Every day at ${automationClocksWords(spec)}`;
+        return automationWhenDaily({ times: automationClocksWords(spec) });
       case "weekly":
-        return `${automationDaysWords(spec.days)} at ${automationClocksWords(spec)}`;
+        return automationWhenWeekly({
+          days: automationDaysWords(spec.days),
+          times: automationClocksWords(spec)
+        });
       case "once":
-        return `Once, ${automationDateWords(spec.at)}`;
+        return automationWhenOnce({ date: automationDateWords(spec.at) });
     }
   }
   function automationRuleTitle(rule) {
@@ -19050,15 +25034,12 @@ ${events}` : prompt;
     }
     return automationStateWords(rule);
   }
-  const AUTOMATION_UNREADABLE_SUMMARY = "cannot be read";
   function automationSummary(rules, unreadable = false) {
     const active = rules.filter((rule) => rule.state === "enabled").length;
     const paused = rules.filter((rule) => rule.state === "paused").length;
-    return [
-      `${active} active`,
-      ...paused > 0 ? [`${paused} paused`] : [],
-      ...unreadable ? [AUTOMATION_UNREADABLE_SUMMARY] : []
-    ];
+    const activeWords = settingsPhoneAutomationActive({ count: active });
+    const counts = paused > 0 ? settingsPhoneAutomationPaused({ active: activeWords, count: paused }) : activeWords;
+    return unreadable ? settingsPhoneAutomationUnreadable({ summary: counts }) : counts;
   }
   const COST_LIMIT_DEFAULT_USD = 50;
   const costLimitSchema = union([
@@ -19088,6 +25069,11 @@ ${events}` : prompt;
     spent: number().nonnegative(),
     partial: boolean()
   });
+  const panelSignInNameSchema = object({
+    signIn: string().min(1),
+    name: string().min(1)
+  });
+  object({ panel: literal(true) });
   const crewSpeedSchema = _enum(["standard", "fast", "ultrafast"]);
   object({
     requested: crewSpeedSchema,
@@ -19097,11 +25083,77 @@ ${events}` : prompt;
     reason: string().optional()
   });
   const HERE = {
-    this: "this computer",
-    This: "This computer"
+    this: "this computer"
   };
+  const HERE_IN = {
+    en: [HERE.this],
+    de: ["diesem Computer", "dieser Computer", "diesen Computer", ["dieses Computers", "von {name}"]],
+    es: ["esta computadora", "este ordenador", "este equipo"],
+    fr: ["cet ordinateur"],
+    ja: ["このコンピューター", "このコンピュータ"],
+    ko: ["이 컴퓨터"],
+    "pt-BR": [
+      "este computador",
+      "esse computador",
+      ["neste computador", "em {name}"],
+      ["nesse computador", "em {name}"],
+      ["deste computador", "de {name}"],
+      ["desse computador", "de {name}"]
+    ],
+    ru: [
+      "этот компьютер",
+      "этом компьютере",
+      "этого компьютера",
+      "этому компьютеру",
+      "этим компьютером"
+    ],
+    vi: ["máy tính này"],
+    "zh-Hans": ["这台电脑", "此电脑"],
+    "zh-Hant": ["這台電腦", "此電腦"],
+    ar: ["هذا الحاسوب", "هذا الكمبيوتر"],
+    pl: [
+      ["ten komputer", "komputer {name}"],
+      ["tego komputera", "komputera {name}"],
+      ["temu komputerowi", "komputerowi {name}"],
+      ["tym komputerze", "komputerze {name}"],
+      ["tym komputerem", "komputerem {name}"]
+    ],
+    cs: [
+      ["tento počítač", "počítač {name}"],
+      ["tohoto počítače", "počítače {name}"],
+      ["tomuto počítači", "počítači {name}"],
+      ["tomto počítači", "počítači {name}"],
+      ["tímto počítačem", "počítačem {name}"]
+    ]
+  };
+  const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+  const HERE_FORMS = new Map(
+    Object.values(HERE_IN).flat().flatMap((form) => {
+      const [said, around] = typeof form === "string" ? [form, "{name}"] : form;
+      return [
+        [said, around],
+        [capitalized(said), capitalized(around)]
+      ];
+    }).sort(([a], [b]) => b.length - a.length)
+  );
+  const HERE_PATTERN = new RegExp(
+    [...HERE_FORMS.keys()].map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"),
+    "g"
+  );
+  function hereAt(text, name) {
+    const moves = [];
+    const named = text.replace(HERE_PATTERN, (phrase, offset) => {
+      const around = (HERE_FORMS.get(phrase) ?? "{name}").replace(/\{name\}/i, () => name);
+      moves.push({ end: offset + phrase.length, by: around.length - phrase.length });
+      return around;
+    });
+    return {
+      text: named,
+      at: (offset) => moves.reduce((at, move) => move.end <= offset ? at + move.by : at, offset)
+    };
+  }
   function hereAs(text, name) {
-    return name === null ? text : text.replaceAll(HERE.This, name).replaceAll(HERE.this, name);
+    return name === null ? text : hereAt(text, name).text;
   }
   const COMPUTER = {
     one: "computer"
@@ -19117,6 +25169,7 @@ ${events}` : prompt;
     sentencesAt(here = HERE.this) {
       return [
         accountsAntigravityWarningRuns({ here }),
+        accountsAntigravityWarningClaude(),
         accountsAntigravityWarningSignIn(),
         accountsAntigravityWarningAllowed(),
         accountsAntigravityWarningCrewOnly(),
@@ -19202,7 +25255,15 @@ ${events}` : prompt;
     unavailable: unavailableSchema.optional(),
     connected: boolean(),
     activeAuthType: _enum(["oauth", "api_key"]).optional(),
-    billedPerToken: boolean()
+    billedPerToken: boolean(),
+    /**
+     * The provider keeps one account on this computer, on the sign-in its own
+     * program keeps (Antigravity while `antigravityMultiAccount` is off): once
+     * a row is there the chip adds no other, and rows offer no Make active and
+     * no sign-in with another account. A computer built before it
+     * (`provider-one-account.md`) sends none.
+     */
+    oneAccount: literal(true).optional()
   });
   const authPromptSchema = object({
     promptId: string(),
@@ -19253,8 +25314,21 @@ ${events}` : prompt;
       accountMode: "spread",
       // The app's own tool on the Codex backend's search (`createWebSearchTool`,
       // src/core/pi/codexSearch.ts; INF-10079's plan, part 2).
-      crewSearch: { tool: "web_search" }
+      crewSearch: { tool: "web_search" },
       // i18n-exempt: a tool's own name
+      speedOffer: {
+        speeds: ["fast", "ultrafast"],
+        tiers: { standard: "default", fast: "priority", ultrafast: "ultrafast" },
+        availability: "list",
+        defaultNamesSpeed: false,
+        refusal: "stream-code",
+        keepsCostEstimate: false,
+        // i18n-exempt: served to the first mate; the window reads settingsSpeedCostCodex.
+        costLine: "Codex Fast uses 2× purchased credits, and 2× plan allowance on GPT-6.3 Astra and GPT-6.2 or 2.5× on older models; Ultrafast uses 6× allowance on GPT-6.2 or 8× on older models, and 6× credits, or 3× on GPT-6.2 through February 28, 2027.",
+        // i18n-exempt: served to the first mate
+        costBrief: "Fast 2× credits, 2× allowance or 2.5× on models before GPT-6.2; Ultrafast 6× allowance on GPT-6.2, 8× on older, 6× credits or 3× on GPT-6.2 through Feb 28, 2027",
+        costMessage: "codex"
+      }
     },
     {
       id: "xai",
@@ -19263,7 +25337,24 @@ ${events}` : prompt;
       backend: "pi",
       roles: ["firstmate", "crewmate"],
       accountMode: "spread",
-      crewSearch: null
+      crewSearch: null,
+      // xAI priority processing on the same model (INF-13274's plan; measured
+      // on a Grok subscription in INF-13278): every listed model served it,
+      // the model list names no tiers, and each reply names the tier served.
+      speedOffer: {
+        speeds: ["fast"],
+        tiers: { standard: "default", fast: "priority" },
+        availability: "replies",
+        defaultNamesSpeed: true,
+        refusal: "http-body",
+        keepsCostEstimate: true,
+        // i18n-exempt: served to the first mate; the window reads settingsSpeedCostGrok.
+        costLine: "Grok Fast costs 2× the token rate; on a Grok subscription it can draw about 6× the weekly credits of Standard on Grok 4.5 to 4.7, and 2× on other models.",
+        costBrief: "2× token rate, about 6× subscription credits on Grok 4.5-4.7",
+        // i18n-exempt: served to the first mate
+        costMessage: "grok",
+        since: "grok-crew-speed"
+      }
     },
     {
       id: CLAUDE_PROVIDER_ID,
@@ -19366,14 +25457,35 @@ ${events}` : prompt;
   }
   const reasoningSchema = object({
     level: _enum(["off", "minimal", "low", "medium", "high", "xhigh", "max", "default"]),
-    lower: _enum(["quick", "capped"]).optional()
+    lower: _enum(["quick", "capped"]).optional(),
+    /**
+     * The session runs OpenAI's Persistent level: opened at Max, its crew
+     * requests sent as Persistent (docs/model-lists.md, "Persistent"). Only
+     * with `level` max, so a reader that knows no Persistent names Max.
+     */
+    persistent: literal(true).optional()
   });
+  object({
+    sent: _enum(["persistent", "max"]),
+    /** The time budget's end (epoch ms). */
+    until: number().int().nonnegative().optional(),
+    /** Why the request went at Max. */
+    reason: string().max(500).optional()
+  });
+  object({ until: number().int().nonnegative() }).nullable();
   const slotSchema = _enum(["premium", "high", "medium", "low"]);
   const slotMembershipSchema = union([slotSchema, array(slotSchema)]).transform((value) => Array.isArray(value) ? value : [value]);
   const reasoningChoiceSchema = _enum(["low", "medium", "high", "xhigh", "max"]);
+  _enum([...reasoningChoiceSchema.options, "persistent"]);
   const reasoningCapabilitiesSchema = object({
     levels: array(reasoningChoiceSchema),
-    fixed: _enum(["off", "default"]).optional()
+    fixed: _enum(["off", "default"]).optional(),
+    /**
+     * The account's own model list names OpenAI's Persistent level for this
+     * model (`supported_reasoning_levels`), read within the last day on some
+     * account; absent offers none.
+     */
+    persistent: literal(true).optional()
   });
   const reasoningOverridesSchema = record(
     string(),
@@ -19390,6 +25502,12 @@ ${events}` : prompt;
     /** Per offering, shared by every account; absent means Standard. */
     speed: record(string(), crewSpeedSchema).optional(),
     /**
+     * offering → the levels whose reasoning choice is Persistent. Each such
+     * level's `reasoning` choice is Max, so a version that knows no Persistent
+     * reads Max and drops this mark when it next saves.
+     */
+    persistent: record(string(), array(slotSchema)).optional(),
+    /**
      * offering → when it arrived as announced news (epoch ms), for the board's
      * "new" mark. Saved, so a later catalog read or a restart keeps the mark
      * until the person changes the model's levels or it has had a week.
@@ -19397,13 +25515,16 @@ ${events}` : prompt;
     arrived: record(string(), number()).optional()
   });
   record(string(), array(string()));
+  const CODEX_CLIENT_VERSION_PATTERN = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
   const servedStartersSchema = object({
     schema: literal(1),
-    starters: record(string(), record(string(), array(slotSchema)))
+    starters: record(string(), record(string(), array(slotSchema))),
+    codexClientVersion: string().regex(CODEX_CLIENT_VERSION_PATTERN).optional().catch(void 0)
   });
   object({
     starters: servedStartersSchema.shape.starters.nullable(),
-    checkedAt: number()
+    checkedAt: number(),
+    codexClientVersion: string().regex(CODEX_CLIENT_VERSION_PATTERN).optional()
   });
   const slotModelViewSchema = object({
     /** Pi provider id serving this model (never the quota id). */
@@ -19417,10 +25538,18 @@ ${events}` : prompt;
     speed: crewSpeedSchema.optional(),
     /** Union of fresh account capabilities, not a promise about a routed account. */
     speeds: array(crewSpeedSchema).optional(),
+    /**
+     * The speed this model's newest reply to a faster crew request served, on
+     * any account, within the last 24 hours, for a provider whose replies are
+     * its speed availability (Grok). Absent: no such reply is fresh.
+     */
+    servedSpeed: crewSpeedSchema.optional(),
     reasoning: partialRecord(
       slotSchema,
       object({
         chosen: reasoningChoiceSchema.optional(),
+        /** The choice is Persistent; `chosen` is then Max, which a view that knows no Persistent shows. */
+        persistent: literal(true).optional(),
         effective: reasoningSchema.optional()
       })
     ).optional(),
@@ -19430,13 +25559,7 @@ ${events}` : prompt;
      */
     isNew: boolean().optional(),
     /** The computer the model runs on, when it is not this Mac's. */
-    place: string().min(1).max(64).optional(),
-    /**
-     * The crew's approval mode on the first mate's computer, when it leaves
-     * this model out of the crew's routing: outside Full access only Claude
-     * runs crewmates (docs/managed-policy.md, "Approval modes").
-     */
-    crewActions: _enum(["auto", "ask"]).optional()
+    place: string().min(1).max(64).optional()
   });
   object({
     /** The listed rows (docs/model-lists.md): what the board shows. */
@@ -19613,7 +25736,15 @@ ${events}` : prompt;
      * turn's usage, a computer's placed turns included; a computer's own
      * snapshot leaves it out. Absent from an older home.
      */
-    spend: array(accountSpendSchema).optional()
+    spend: array(accountSpendSchema).optional(),
+    /**
+     * The name each Claude sign-in email the home knows goes by in the
+     * published views' lines, laid on by the home with `panelAccountLabel`
+     * (`panelSignInNames`, src/core/quota/panelAccountLabels.ts). It holds
+     * those emails, so it never reaches a panel. Absent from an older home and
+     * from a computer's own snapshot.
+     */
+    panelSignInNames: array(panelSignInNameSchema).optional()
   });
   const catalogModelViewSchema = object({
     /** Quota provider id. */
@@ -19791,6 +25922,38 @@ ${events}` : prompt;
      */
     unseen: literal(true).optional()
   });
+  const CUSTOM_RESERVED_REQUEST_KEYS = [
+    "model",
+    "stream",
+    "stream_options",
+    "messages",
+    "input",
+    "instructions",
+    "prompt",
+    "tools",
+    "tool_choice",
+    "max_tokens",
+    "max_completion_tokens",
+    "max_output_tokens",
+    "store",
+    "previous_response_id",
+    "conversation",
+    "background",
+    "service_tier",
+    "metadata",
+    "prompt_cache_key",
+    "prompt_cache_retention"
+  ];
+  const customRequestParamsSchema = record(string().min(1).max(64), json()).refine(
+    (params) => !Object.keys(params).some(
+      (key) => CUSTOM_RESERVED_REQUEST_KEYS.includes(key)
+    )
+  );
+  const customRequestFieldsSchema = object({
+    maxTokensField: _enum(["max_tokens", "max_completion_tokens"]).optional(),
+    samplingParams: customRequestParamsSchema.optional(),
+    samplingParamsByThinkingLevel: partialRecord(_enum(CUSTOM_THINKING_LEVELS), customRequestParamsSchema).optional()
+  });
   const customModelInputSchema = object({
     id: string().min(1).max(256),
     context: number().int().nonnegative(),
@@ -19807,12 +25970,19 @@ ${events}` : prompt;
     name: string().trim().min(1).max(128).optional(),
     cost: customModelCostSchema.optional(),
     /**
+     * Who serves the model, as the usage report names its provider
+     * (`reportedProviderName`); like the name, never part of its check.
+     */
+    providerName: string().trim().min(1).max(64).optional(),
+    /**
      * What a connection file says the model reads. Absent (a typed line), the
      * check tries a picture; without `image`, it sends none and the model stays text-only.
      */
     input: array(_enum(["text", "image"])).max(2).optional(),
     /** A connection file's own reasoning for a model with no profile. */
     statedReasoning: customStatedReasoningSchema.optional(),
+    /** A connection file's `compat.maxTokensField` and sampling parameters, as Pi sends them. */
+    requestFields: customRequestFieldsSchema.optional(),
     /** Wins over the connection's, one value at a time. */
     compaction: customCompactionSchema.optional()
   });
@@ -19997,6 +26167,12 @@ ${events}` : prompt;
          * request was refused with a 4xx, and answered without reasoning or cache.
          */
         settingsRefused: literal(true).optional(),
+        /**
+         * The server refused the cache marks a Chat line with no catalog profile
+         * sends: a check request was refused with a 4xx, and the same request
+         * without them was answered.
+         */
+        cacheRefused: literal(true).optional(),
         /** The check ran out of time at this reasoning level, after the ones before it passed. */
         timedOutAt: customCheckTimeoutSchema.optional()
       })
@@ -20040,8 +26216,7 @@ ${events}` : prompt;
     repoId: string()
   });
   function decisionCardsOf(value) {
-    const parsed = decisionCardsSchema.safeParse(value);
-    return parsed.success ? parsed.data : "ask";
+    return DECISION_CARDS.find((known) => known === value) ?? "ask";
   }
   const DECISION_CARDS_WORDS = {
     get title() {
@@ -20070,12 +26245,26 @@ ${events}` : prompt;
     head: string(),
     /** The kept approval that put this version in line, not a later approval at the same head. */
     approval: string().optional(),
-    /** The change's checked title: its commit's subject in a batch. */
+    /** The change's presentation title. */
     title: string(),
-    /** The commit's body: the story's What changed and any breaking footer. */
+    /** Absent for a change whose commit carries its presentation title. */
+    squashSubject: string().optional(),
+    /** The commit body, distinct from the pull request description. */
     body: string(),
     /** When it was approved (epoch ms): the line's order. */
     at: number(),
+    /**
+     * When this version last joined the line (epoch ms), which can be long after `at`: a version
+     * repaired under a kept approval joins only once its checks pass. Absent on entries saved
+     * before it was kept, whose time is unknown.
+     */
+    admitted: number().optional(),
+    /**
+     * This version came back after the task's crewmate was told to rebuild an earlier one, so it
+     * goes behind the changes already waiting (docs/forge.md, "A change rebuilt while it waits").
+     * An older app ignores it and orders it by `at`.
+     */
+    rebuilt: literal(true).optional(),
     /** Its own pull request, where it has one; closed with a link once the batch merges. */
     number: number().int().positive().optional(),
     /**
@@ -20122,13 +26311,19 @@ ${events}` : prompt;
      */
     heldBase: string().optional(),
     /**
-     * The open batch's version this change was rebuilt on while that batch
-     * ran (docs/forge.md, "A change rebuilt on an open batch"), and the
-     * changes, by task and approved version, that version carries. It goes
-     * right behind those changes, carried as its own difference from `head`,
-     * never whole; once any of them is neither ahead of it at that version nor
+     * The batch or practice version this change was built on (docs/forge.md,
+     * "A change rebuilt on an open batch"): the one a pass offered it, or the
+     * nearest its branch holds of those the record names, an older or ended
+     * batch's included, as a combine read it (`readFrom`,
+     * `src/core/batches/versionsUnder.ts`); and the changes, by task and
+     * approved version, that version carries in commit order. It goes behind
+     * the other changes among them, carried as its own difference from `head`,
+     * never whole; once any of those is neither ahead of it at that version nor
      * merged at it, that difference still goes while it combines, and the
-     * change is left out for its crewmate to rebuild only when it clashes.
+     * change is left out for its crewmate to rebuild when it clashes. This
+     * change's own earlier version may be among them: it never waits for that
+     * one, whose files in `head` go with it (`ownWork`,
+     * `src/core/batches/ownEarlier.ts`).
      */
     onBatch: object({
       head: string(),
@@ -20161,6 +26356,13 @@ ${events}` : prompt;
     checks: array(string()),
     /** The host's own words for a merge it refused. */
     detail: string().optional(),
+    /**
+     * The host never said how the merge sent at `head` ended, and its pull request is still
+     * open there (`BATCH_WORDS.unconfirmed`): neither merged nor refused, so the Batches panel
+     * and Settings say the merge was not confirmed. Absent on every other hold, and on one
+     * kept before it was recorded, which reads as refused.
+     */
+    unconfirmed: literal(true).optional(),
     /**
      * The checks of the held version that were cancelled, skipped or still
      * unfinished when last read: none of them ran to an end on its changes.
@@ -20313,7 +26515,36 @@ ${events}` : prompt;
      * "Words to a change's crewmate"): nothing is sent while one stands, and one still standing
      * `WORDS_WAIT_MS` later leaves the batch. A combine starts without it.
      */
-    waits: array(object({ taskId: string(), since: number() })).optional()
+    waits: array(object({ taskId: string(), since: number() })).optional(),
+    /**
+     * Its checks passed at `head` with nothing holding it, since `since` (docs/forge.md, "A batch
+     * whose checks passed"): the panel says merging, not checking. `tries` counts the merges the
+     * host failed with a passing error since then, each tried again at the next pass, and `said`
+     * is the host's words for the last. A reading that is pending or failed again, or a fresh
+     * hold, ends it; a mark at another version is stale (`mergingAt`).
+     */
+    merging: object({
+      head: string(),
+      since: number(),
+      tries: number().int().positive().optional(),
+      said: string().optional()
+    }).optional(),
+    /**
+     * Each version its branch carried while it stayed open - its own and its early runs'
+     * (`repairSet.fixes[].trial`) - that the record no longer names with the changes it was first
+     * saved with, and those changes: one the branch has left, and `head` itself once a change left
+     * `members` (`keptBatchVersions`, `src/core/batches/branchVersions.ts`). A change approved on
+     * one that did not carry it is read from it when its repair is declared after the batch is
+     * combined again (docs/delivery-rigor.md, "Repairs"). A new batch, on a branch of its own,
+     * starts without it, and the record keeps these versions as ended ones (`endedVersions`); an
+     * older app drops it on its next save.
+     */
+    earlier: array(
+      object({
+        head: string(),
+        members: array(object({ taskId: string(), head: string() }))
+      })
+    ).optional()
   });
   const batchReceiptSchema = object({
     taskId: string(),
@@ -20333,6 +26564,11 @@ ${events}` : prompt;
   const batchSendBackSchema = object({
     taskId: string(),
     head: string(),
+    /**
+     * The change's title as its batch held it, so a batch that closes once its changes were sent
+     * back still names them among the batches that ended. Absent from an older home.
+     */
+    title: string().optional(),
     reason: string(),
     at: number(),
     number: number().int().positive().optional(),
@@ -20416,12 +26652,20 @@ ${events}` : prompt;
     /**
      * Told while the change waited in line, on a practice version of the next
      * batch (docs/forge.md, "A change rebuilt while it waits"): `on` is the
-     * practice version just ahead of it, published at the ref `branch`, which
-     * is no branch of the project (`BatchRecord.practiced`), and `members`
-     * the changes it carries, the open batch's first. With no members, it was
-     * told to bring the change up to date with the default branch at `on`.
+     * practice version carrying every waiting change that fits, published at
+     * the ref `branch`, which is no branch of the project
+     * (`BatchRecord.practiced`), and `members` the changes it carries, the
+     * open batch's first. With no members, it was told to bring the change up
+     * to date with the default branch at `on`.
      */
     practice: literal(true).optional(),
+    /**
+     * The tasks among a practice tell's `members` whose own edits clash with the change's: the
+     * instruction ends only when one of these leaves or changes, since the rebuilt version goes as
+     * its own difference whatever becomes of the rest. Absent when no
+     * such clash was read, or on a tell saved before it was kept: every member holds it then. An older app ignores it and may tell the change once more.
+     */
+    settles: array(string()).optional(),
     /** Only a historical base for a repair already in flight; no outstanding instruction. */
     retired: literal(true).optional(),
     /** Only this kept approval, not a later click at the same version, declined its old rebuild. */
@@ -20446,6 +26690,59 @@ ${events}` : prompt;
      */
     merged: literal(true).optional()
   });
+  const batchCheckedSchema = object({
+    /** When the check finished (epoch ms). */
+    at: number(),
+    /** The open batch's or early run's version it was made on; null on the branch work goes into. */
+    onto: string().nullable(),
+    /** `onto` was held then. */
+    held: boolean(),
+    /** `onto` was a stale held batch's early run. */
+    trial: literal(true).optional(),
+    /** The branch work goes into, kept only while an entry clashes with it. */
+    branch: string().optional(),
+    entries: array(
+      object({
+        taskId: string(),
+        head: string(),
+        /**
+         * A `PracticeLineState`. Open here, since a record that fails to parse reads as no batch
+         * at all: a state a newer build saved is only an entry this one does not show.
+         */
+        state: string(),
+        ahead: string().optional()
+      })
+    )
+  });
+  const batchPushingSchema = object({
+    branch: string(),
+    origin: string().nullable(),
+    head: string(),
+    base: string(),
+    /** The version the branch had where the project lives, or null for a new branch. */
+    expected: string().nullable(),
+    /** When it was combined (epoch ms), which the project's batch gap counts from. */
+    at: number(),
+    /** The open batch combined again, rather than a new batch from the line. */
+    again: literal(true).optional(),
+    members: array(batchMemberSchema),
+    /** Each change the combine left out, with why, as `Combined.leftOut` (src/core/batches/combine.ts). */
+    leftOut: array(
+      object({
+        change: batchChangeSchema,
+        reason: string(),
+        ahead: string().optional(),
+        clash: literal(true).optional(),
+        stackFrom: string().optional(),
+        stackMain: object({ branch: string(), head: string() }).optional(),
+        stackLanded: literal(true).optional(),
+        alone: literal(true).optional(),
+        behind: literal(true).optional(),
+        stacked: literal(true).optional()
+      })
+    ),
+    waiting: array(batchChangeSchema).optional()
+  });
   const batchRecordShape = object({
     line: array(batchChangeSchema),
     open: openBatchSchema.optional(),
@@ -20459,6 +26756,21 @@ ${events}` : prompt;
      * batch while a declared fix is outstanding.
      */
     repairSet: batchRepairSetSchema.optional(),
+    /**
+     * What each version the record still names outside the open batch carried, in
+     * commit order: one that held, in `repairSet.held` or verified for a fix
+     * (`heldBase`, `fixes[].base`), and one of an ended batch that a change left
+     * unmerged (`endedVersions[].tasks`), whether it held or not. A change built
+     * on it takes its own earlier version's files from there and none of a change
+     * that left (docs/forge.md, "A held batch"). `Batches.save` alone writes it;
+     * an older app drops it on its next save.
+     */
+    heldCarried: array(
+      object({
+        head: string(),
+        members: array(object({ taskId: string(), head: string() }))
+      })
+    ).optional(),
     /** Legacy read-only field mapped into `repairSet` on read. */
     fixes: array(string()).optional(),
     /** Every send-back of an open task's change, oldest first (`BatchSendBack`). */
@@ -20483,6 +26795,17 @@ ${events}` : prompt;
     paused: object({ at: number() }).optional(),
     /** The batches that ended within `FINISHED_BATCH_KEPT_MS`, oldest first. */
     finished: array(finishedBatchSchema).optional(),
+    /**
+     * Each version the branch of a batch that has ended carried, its own and its early runs'
+     * (`openBatchVersions`, `src/core/batches/branchVersions.ts`), the first ended first: `at` is
+     * when that batch merged, closed or moved to another branch, and each stays for
+     * `ENDED_VERSIONS_KEPT_MS` after it. `tasks` are those whose change it carried at a version
+     * that had not merged by then: it is never such a change's base, since that change's own files
+     * are already in it. A change approved on one is read from it when its repair is declared
+     * after that end (docs/delivery-rigor.md, "Repairs"). An older app drops the list on its next
+     * save.
+     */
+    endedVersions: array(object({ head: string(), at: number(), tasks: array(string()) })).optional(),
     /**
      * The last open batch version each task's crewmate was told to rebuild
      * its change on (docs/forge.md, "A change rebuilt on an open batch"), at
@@ -20510,7 +26833,10 @@ ${events}` : prompt;
      * practice version for a crewmate to rebuild on, until it deletes each
      * once no told rebuild names it.
      */
-    practiced: array(string()).optional()
+    practiced: array(string()).optional(),
+    /** The last finished check of the line, replaced by the next. An older app ignores it. */
+    checked: batchCheckedSchema.optional(),
+    pushing: batchPushingSchema.optional()
   });
   const batchRecordSchema = batchRecordShape;
   discriminatedUnion("action", [
@@ -20532,6 +26858,25 @@ ${events}` : prompt;
     object({ control: literal("resume") }),
     object({ control: literal("stop"), head: string().min(1) })
   ]);
+  const batchAskSchema = object({
+    control: _enum(["start-now", "pause", "resume"]),
+    /** When it was asked (epoch ms): a pause counts from it. */
+    at: number(),
+    /** The first mate asked, so it hears of a start that fails. */
+    wake: literal(true).optional()
+  });
+  const batchAsksSchema = object({
+    /** In the order they were asked. */
+    waiting: array(batchAskSchema),
+    /** The last Start now that started no batch, until a batch opens or a control is asked again. */
+    failed: object({
+      at: number(),
+      /** Why, in English, or as the host or git said it. */
+      reason: string(),
+      /** The app's own words for why, which a view says in the captain's language. */
+      said: saidSchema.optional()
+    }).optional()
+  });
   object({
     fix: boolean().optional(),
     sendBack: array(object({ task: string(), reason: string() })).optional(),
@@ -20552,6 +26897,13 @@ ${events}` : prompt;
     failed: number().int().nonnegative(),
     /** Checks that are queued or running. */
     running: number().int().nonnegative(),
+    /**
+     * Of `running`, the checks its CI has not started, waiting in its own
+     * queue (`@shared/checkSnapshot`'s `queued`), and since when the first of
+     * them waited. Absent with none, and from an older home.
+     */
+    queued: number().int().nonnegative().optional(),
+    queuedSince: number().optional(),
     /** The failed checks' names, as the host reads them. */
     failedNames: array(string())
   });
@@ -20578,8 +26930,22 @@ ${events}` : prompt;
          * as `head` and `stopped` below: a home from before batch controls sends none.
          */
         paused: number().nullable().optional(),
+        /** Since when a Start now waits for its batch to open; absent with none, and from an older home. */
+        starting: number().optional(),
+        /** The last Start now, when it started no batch, and why. */
+        startFailed: object({ at: number(), reason: string() }).optional(),
         /** Waiting-line practice ran against a verified snapshot of the currently held batch. */
         practiceOnHeld: boolean().optional(),
+        /**
+         * Waiting-line practice ran against the early run's commit of the stale held batch ahead,
+         * which tells no rebuild until that commit is the batch's version.
+         */
+        practiceOnTrial: boolean().optional(),
+        /**
+         * When the check `line` reads from finished (epoch ms), while that is a saved result: no
+         * check of this app run has finished on the batch as it is now.
+         */
+        practiceAt: number().optional(),
         line: array(
           batchTaskSchema.extend({
             at: number(),
@@ -20595,7 +26961,18 @@ ${events}` : prompt;
              * Key of the unmerged change it is built on, or that its rebuilt version carries, that
              * practice skipped it for, with no `practice` result of its own.
              */
-            practiceWaitsKey: string().optional()
+            practiceWaitsKey: string().optional(),
+            /** It clashes on the early run's commit (`practiceOnTrial`), with no `practice` result of its own. */
+            practiceClashes: boolean().optional(),
+            /**
+             * Practice has no reading for it because the open batch ahead is stale with no early run
+             * to count on: it waits for that batch's repair, or for it to combine again.
+             */
+            practiceWaitsBatch: boolean().optional(),
+            /** The branch work goes into, which this outside pull request clashes with. */
+            practiceClashesWith: string().optional(),
+            /** Its pushed branch is no longer at the approved version. */
+            practiceMoved: boolean().optional()
           })
         ),
         open: object({
@@ -20609,7 +26986,9 @@ ${events}` : prompt;
             reason: _enum(["checks", "merge-way", "rules"]),
             at: number(),
             checks: array(string()),
-            detail: string().nullable()
+            detail: string().nullable(),
+            /** The host did not confirm its merge (`BatchHold.unconfirmed`); absent otherwise, and from an older home. */
+            unconfirmed: literal(true).optional()
           }).nullable(),
           /** In the host's own merge queue at its version. */
           queued: boolean(),
@@ -20622,6 +27001,16 @@ ${events}` : prompt;
            * captain's newer words (`OpenBatch.waits`); absent with none, and from an older home.
            */
           waits: array(batchTaskSchema.extend({ since: number() })).optional(),
+          /**
+           * Its checks passed at its version with nothing holding it (`mergingAt`): since when,
+           * how many merges the host failed since, and the host's words for the last. Absent
+           * while its checks run or it is held, and from an older home.
+           */
+          merging: object({
+            since: number(),
+            tries: number().int().nonnegative(),
+            said: string().nullable()
+          }).optional(),
           /** Its checks as last read at its version; null before the first reading. */
           checks: batchChecksReadingSchema.nullable(),
           /**
@@ -20832,7 +27221,8 @@ ${events}` : prompt;
     "own-window",
     "installation",
     "unpublished",
-    "policy"
+    "policy",
+    "home-first"
   ]);
   const appFollowReportSchema = strictObject({
     version: string().min(1).max(64),
@@ -20848,6 +27238,32 @@ ${events}` : prompt;
     pressed: literal(true).optional()
   });
   strictObject({ deviceId: string().min(1).max(64) });
+  const AWAKE_SAYS = ["keep", "sleep", "usual"];
+  const awakeSaySchema = _enum(AWAKE_SAYS);
+  const awakePowerSchema = _enum(["plugged", "battery"]);
+  const AWAKE_DIRECTION_MAX = 500;
+  const awakeRuleSchema = strictObject({
+    plugged: awakeSaySchema,
+    battery: awakeSaySchema,
+    /** The standing direction that decided, whole or cut to its first words. */
+    direction: string().min(1).max(AWAKE_DIRECTION_MAX).optional()
+  });
+  const awakeLineSchema = strictObject({
+    keeps: boolean(),
+    power: awakePowerSchema,
+    can: boolean(),
+    direction: string().min(1).max(AWAKE_DIRECTION_MAX).optional()
+  });
+  strictObject({
+    power: awakePowerSchema,
+    can: boolean()
+  });
+  const AWAKE_ORDER = "inf:computer:awake";
+  ({
+    [AWAKE_ORDER]: {
+      request: tuple([awakeRuleSchema])
+    }
+  });
   object({
     /** The commit the build was made from: a release's source index's, or a source run's. */
     commit: string().regex(/^[a-f0-9]{40,64}$/).optional(),
@@ -20857,6 +27273,13 @@ ${events}` : prompt;
   function shortCommit(commit) {
     return commit.slice(0, 7);
   }
+  const REMOTE_KINDS = [
+    "phones",
+    "computer-windows",
+    "work-computers",
+    "this-computer-users"
+  ];
+  _enum(REMOTE_KINDS);
   const deviceAbilitySchema = _enum(["control", "work"]);
   const abilityFixedSchema = _enum([
     "phone",
@@ -20865,7 +27288,8 @@ ${events}` : prompt;
     "same-computer",
     "joined-before",
     "runs-first-mate",
-    "runner-work"
+    "runner-work",
+    "policy"
   ]);
   const abilitySwitchSchema = strictObject({
     on: boolean(),
@@ -20919,6 +27343,12 @@ ${events}` : prompt;
     magicDnsEnabled: boolean().optional(),
     httpsEnabled: boolean().optional(),
     certDomains: array(string().max(255)).max(8).optional(),
+    /**
+     * Why it is not running: the helper's own failure while `state` is `error`, or,
+     * while `state` is `needs-login` with no `authUrl`, Tailscale's last
+     * sign-in error, such as its sign-in service refusing the connection.
+     * Carried in this field a computer on an older version already reads.
+     */
     error: string().max(500).optional()
   });
   strictObject({
@@ -20947,6 +27377,35 @@ ${events}` : prompt;
     }
   });
   const updateChannelSchema = _enum(["stable", "alpha"]);
+  const CARRIED = {
+    installation: updateNotFromImage,
+    unknownInstallation: updateUnknownInstallation,
+    unwritable: updateUnwritable,
+    macTooOld: updateMacTooOld,
+    notInApplications: updateMacNotInApplications,
+    staged: updateNotRestarted,
+    checkFailed: updateCheckFailed,
+    /** A failed channel change, the one problem the Update channel row shows. */
+    channelFailed: updateChannelFailed,
+    unconfirmed: updateUnconfirmed,
+    later: updateLater
+  };
+  const carried = (name) => inLanguage(SOURCE_LANGUAGE, CARRIED[name]);
+  ({
+    installation: carried("installation"),
+    unknownInstallation: carried("unknownInstallation"),
+    unwritable: carried("unwritable"),
+    macTooOld: carried("macTooOld"),
+    notInApplications: carried("notInApplications"),
+    staged: carried("staged"),
+    checkFailed: carried("checkFailed"),
+    channelFailed: carried("channelFailed"),
+    unconfirmed: carried("unconfirmed")
+  });
+  carried("later");
+  new Map(
+    Object.values(CARRIED).map((word) => [inLanguage(SOURCE_LANGUAGE, word), word])
+  );
   const updateWorkSchema = object({
     state: _enum(["saving", "resuming"]),
     /**
@@ -20962,7 +27421,17 @@ ${events}` : prompt;
     until: number().optional()
   });
   const updateLetGoSchema = object({ tasks: array(string()) });
-  strictObject({ now: literal(true).optional() });
+  strictObject({
+    now: literal(true).optional(),
+    /**
+     * The person ticked "From now on, install updates with no password" beside
+     * Install on this computer's own Version row (`linux-password-free-updates.md`):
+     * the system asks the password once to allow Infinitary's own updater,
+     * then this install and every later one runs it with none. Only this
+     * computer's own window sends it; a view's install never does.
+     */
+    allowPasswordFree: literal(true).optional()
+  });
   object({
     currentVersion: string(),
     /** The subscription the status was read for. */
@@ -20987,11 +27456,21 @@ ${events}` : prompt;
       /** A Mac update downloads, verifies and restarts only after consent. */
       restarts: boolean().optional()
     }).optional(),
+    /**
+     * A deb or rpm whose package ships Infinitary's own updater
+     * (docs/linux-packages.md, "Updates with no password";
+     * `linux-password-free-updates.md`): `on` when this account may run it
+     * with no password now, and `line`, the one command that allows it at
+     * the computer, with no screen too. Absent for every other copy.
+     */
+    passwordFree: object({ on: boolean(), line: string() }).optional(),
     /** The local app owns a persistent choice, independently of the installed version. */
     channelChoice: boolean().optional(),
     phase: _enum(["idle", "checking", "downloading", "installing", "ready", "error"]).optional(),
     percent: number().min(0).max(100).optional(),
+    /** What went wrong; the sentences code compares travel in English (`updateWorded` words them). */
     problem: string().optional(),
+    /** What a check that offered nothing newer found, in English; a window words it with `nothingNewerWords`. */
     notice: string().optional(),
     /**
      * When the release source last answered a check, in milliseconds since the
@@ -21001,7 +27480,7 @@ ${events}` : prompt;
     checkedAt: number().optional(),
     /** The crew's work around this update, while there is any to save or resume. */
     work: updateWorkSchema.optional(),
-    /** The last update's save passed its limit and let it go, until the next install. */
+    /** Sent only by an older core (`updateLetGoSchema`). */
     letGo: updateLetGoSchema.optional(),
     /**
      * A copy run from source by `pnpm dev`'s starter (docs/alpha.md, "Updates
@@ -21051,6 +27530,18 @@ ${events}` : prompt;
     startAtLogin: boolean(),
     showInDock: boolean()
   });
+  const minuteOfDaySchema = number().int().min(0).max(1439);
+  const workHoursWindowSchema = strictObject({
+    /** The weekdays it starts on, 0 for Sunday through 6 for Saturday, each once. */
+    days: array(number().int().min(0).max(6)).min(1).max(7).refine((days) => new Set(days).size === days.length, "Each weekday once."),
+    from: minuteOfDaySchema,
+    to: minuteOfDaySchema
+  });
+  const workHoursSchema = strictObject({
+    /** An IANA time zone, the person's own when the hours were set; the core checks it is one. */
+    zone: string().min(1).max(64),
+    windows: array(workHoursWindowSchema).min(1).max(14)
+  });
   const workSetupReasonSchema = _enum([
     "other-home",
     "other-entry",
@@ -21059,6 +27550,8 @@ ${events}` : prompt;
     "background-off",
     "no-background",
     "newer-work",
+    "not-started",
+    "not-running",
     "local-network",
     "not-reached"
   ]);
@@ -21123,6 +27616,26 @@ ${events}` : prompt;
     outcome: _enum(["reached", "other-key", "no-answer", "not-an-address", "no-route"]),
     at: dialAddressSchema.optional()
   });
+  const START_STEPS = [
+    "launch",
+    "saved-data-check",
+    "pi-accounts",
+    "account-warm",
+    "shell-path",
+    "database-open",
+    "settings-runbooks",
+    "projects",
+    "forges",
+    "stores-quota",
+    "devices",
+    "personal-workspace",
+    "task-channel",
+    "crew-plugins",
+    "local-orchestrator",
+    "firstmate-wiring",
+    "door",
+    "connected"
+  ];
   const commandEndingSchema = _enum([
     "quit",
     "signal",
@@ -21135,11 +27648,19 @@ ${events}` : prompt;
   const commandNoticeSchema = strictObject({
     /**
      * `waiting` while its start entry is expected to start it again, or, on
-     * `not-answering`, while Start it here waits for that run to stop;
+     * `not-answering`, during startup or while Start it here waits for that run to stop;
      * `stopped` once Start it here is offered.
      */
     state: _enum(["waiting", "stopped"]),
     ending: commandEndingSchema,
+    start: strictObject({
+      step: _enum(START_STEPS),
+      elapsed: number().int().nonnegative(),
+      onStep: number().int().nonnegative(),
+      phase: _enum(["moving", "connecting", "stalled", "long", "unreachable"]),
+      restarts: number().int().nonnegative(),
+      repeat: literal(true).optional()
+    }).optional(),
     /**
      * Set when this window started the program itself (docs/run.md, "The
      * window starts it"): the person never ran a command, so the line speaks
@@ -21263,11 +27784,24 @@ ${events}` : prompt;
        */
       homeUpdates: literal(true).optional(),
       /**
+       * The first mate there also checks for updates and changes its update
+       * channel when this Mac asks (`inf:home-update:check` and `:channel`,
+       * the `home-update-check` contract change), so its update row offers
+       * Check for updates and the Update channel row sets that computer's channel.
+       */
+      homeUpdateChecks: literal(true).optional(),
+      /**
        * The first mate's computer resets itself when this Mac's Reset
        * Infinitary row asks (`inf:home-reset:start`, the `home-reset` contract
        * change), so Settings → General offers that row (docs/reset.md).
        */
       homeResets: literal(true).optional(),
+      /** Login, panel recovery and runbook files on the first mate's computer. */
+      homeSettings: literal(true).optional(),
+      /** The first mate there starts sharing a panel or runbook (`inf:settings:share`, docs/listing-share.md). */
+      sharesListings: literal(true).optional(),
+      /** The home checks the steps this computer can run over its own SSH. */
+      adminSteps: literal(true).optional(),
       /**
        * The first mate takes a whole set of pictures in one message (the
        * `message-picture-sets` contract change), so a message from this Mac may
@@ -21288,6 +27822,8 @@ ${events}` : prompt;
        * "Changing settings").
        */
       panelSettings: literal(true).optional(),
+      /** The first mate targets this window for a panel's dictation changes (`window-dictation`). */
+      windowDictation: literal(true).optional(),
       /**
        * The first mate takes >25 MB file references in one message (the
        * `message-file-references` contract change), so a computer that runs work
@@ -21307,6 +27843,12 @@ ${events}` : prompt;
        * Integrations offers its fields (docs/integrations.md, "An app of your own").
        */
       mcpOwnApps: literal(true).optional(),
+      /**
+       * The first mate's computer knows X's row (the `x-integration` contract
+       * change), so Settings → Integrations offers X's setup and a kept app
+       * (docs/integrations.md, "X").
+       */
+      xIntegration: literal(true).optional(),
       homeUsageTaskSort: literal(true).optional(),
       /**
        * What this Mac's cards ask of the first mate there, read from its latest
@@ -21315,7 +27857,8 @@ ${events}` : prompt;
        * (`card-annotations`), a note's place (`card-note-places`), a button
        * that carries the field (`choice-attachments`), the Crewmate tab's
        * files (`crewmate-tab-files`), the exact update seen
-       * (`card-current-update-seen`) and shared card drafts (`card-drafts`).
+       * (`card-current-update-seen`), shared card drafts (`card-drafts`) and
+       * the model menu on a card's review buttons (`review-model-menu`).
        */
       cardAnnotations: literal(true).optional(),
       notePlaces: literal(true).optional(),
@@ -21323,6 +27866,7 @@ ${events}` : prompt;
       crewmateFiles: literal(true).optional(),
       seenUpdates: literal(true).optional(),
       cardDrafts: literal(true).optional(),
+      reviewModelMenu: literal(true).optional(),
       heardAt: number().int().nonnegative().nullable(),
       caughtUp: number().int().nonnegative(),
       /**
@@ -21351,6 +27895,12 @@ ${events}` : prompt;
        */
       browserNeedsUpdateThere: literal(true).optional(),
       /**
+       * The first mate there is too old to answer Settings, Community's lists
+       * (the `community-lists` contract change), so they say to update
+       * Infinitary there (docs/personal-panels.md, "In Community").
+       */
+      communityNeedsUpdateThere: literal(true).optional(),
+      /**
        * The first mate there cannot take a sign-in's return from this computer
        * (the `sign-in-return` contract change), so a sign-in whose page comes
        * back to that computer waits for an update there (docs/view.md, "A
@@ -21369,6 +27919,8 @@ ${events}` : prompt;
        * waits for an update there (docs/view.md, "A first mate on an older version").
        */
       devicesNeedUpdateThere: literal(true).optional(),
+      /** The home lists `move-from-a-view`: this window can offer the move, copy and keep-one controls. */
+      moveFromView: literal(true).optional(),
       /**
        * This computer dials the first mate at addresses it keeps, rather than
        * only through that computer's own SSH, so while it is out of reach
@@ -21563,6 +28115,12 @@ ${events}` : prompt;
      */
     abilities: deviceAbilitiesSchema.optional(),
     /**
+     * The hours it takes work the app places on its own (docs/devices.md,
+     * "Work hours"); absent is any time. A view that does not list
+     * `computer-work-hours` is sent the row without it.
+     */
+    workHours: workHoursSchema.optional(),
+    /**
      * The macOS user a computer that runs work runs as, as it said when it
      * joined; absent for a view.
      */
@@ -21574,6 +28132,19 @@ ${events}` : prompt;
      * a device that joined before the home recorded it.
      */
     onThisMac: boolean().optional(),
+    /**
+     * Retired: an older home's mark on its own computer's work service, which
+     * a home that lists `work-joins-home` takes over at its start instead
+     * (docs/devices.md, "Work a move left beside the first mate") and never sends.
+     */
+    homeWork: literal(true).optional(),
+    /**
+     * This computer's own work service, whose work could not join the first
+     * mate at its start and was put back: it runs as before, and the first
+     * mate tries again after its next update. A view that does not list
+     * `work-joins-home` is sent the list without it.
+     */
+    joinFailed: literal(true).optional(),
     /**
      * The address its person added it at over Remote Login, such as
      * `sam@mini.local` (docs/devices.md, "Adding a computer by its address"): the
@@ -21630,11 +28201,7 @@ ${events}` : prompt;
      * go; `resuming` after it, until each turn it stopped has started again.
      */
     updateWork: updateWorkSchema.optional(),
-    /**
-     * Its last update's save passed its limit and the update was let go
-     * (docs/devices.md, "Saving work before an update"), naming the tasks still
-     * running there then: its row offers Update now, until it is updated again.
-     */
+    /** Sent only by an older home (`updateLetGoSchema`); nothing reads it. */
     updateLetGo: updateLetGoSchema.optional(),
     /**
      * The home follows its update now (docs/devices.md, "Updating"): from its
@@ -21763,7 +28330,19 @@ ${events}` : prompt;
      * finished setting up"). Absent otherwise, and for a Mac whose window has
      * not said.
      */
-    workSetup: deviceWorkSetupSchema.optional()
+    workSetup: deviceWorkSetupSchema.optional(),
+    /**
+     * Whether it stays awake while it works, from the last time the home told
+     * it (`computer-awake.md`); absent before then, and on a computer without
+     * the change.
+     */
+    awake: awakeLineSchema.optional(),
+    /**
+     * Whether its System resource scheduler is on, the switch its row shows
+     * (`load-scheduler.md`); only on a computer that runs work, and absent from a
+     * home without the change.
+     */
+    scheduler: boolean().optional()
   });
   strictObject({
     moving: number().int().nonnegative(),
@@ -21851,7 +28430,269 @@ ${events}` : prompt;
   }
   strictObject({
     name: string().min(1).max(256),
-    chosen: deviceNameSchema.optional()
+    chosen: deviceNameSchema.optional(),
+    /** Whether this computer stays awake while its crew works (`computer-awake.md`). */
+    awake: awakeLineSchema.optional(),
+    /** Whether the first mate's computer's System resource scheduler is on (`load-scheduler.md`). */
+    scheduler: boolean().optional(),
+    /** The hours this computer takes work the app places on its own (`computer-work-hours.md`); absent is any time. */
+    workHours: workHoursSchema.optional()
+  });
+  const directionChangeTextSchema = string().min(1).max(4e3);
+  const loadDemandSchema = object({
+    cpu: number().finite().positive(),
+    memoryBytes: number().int().positive().max(Number.MAX_SAFE_INTEGER)
+  });
+  const loadPrioritySchema = number().int().min(0).max(3);
+  const wholeSchema = number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+  const loadOverAskSchema = object({
+    /** Its programs held that level's memory for a whole minute or longer. */
+    memory: object({
+      times: number().int().positive(),
+      heldBytes: wholeSchema,
+      /** The reading counts graphics and compressed memory, as a Mac's does. */
+      footprint: literal(true).optional(),
+      overMs: wholeSchema
+    }).optional(),
+    /** Its programs averaged that level's processors over the last `overMs`, five minutes or a little more. */
+    processors: object({
+      times: number().int().positive(),
+      used: number().finite().nonnegative(),
+      overMs: wholeSchema
+    }).optional()
+  });
+  const shareSchema$1 = number().min(0).max(1);
+  const loadFillsGraphicsSchema = object({
+    /** The share of the chip in use, whoever used it. */
+    busyFraction: shareSchema$1,
+    /** The part of that use its own programs made up. */
+    runPart: shareSchema$1,
+    overMs: wholeSchema
+  });
+  const loadRunSchema = object({
+    id: string().uuid(),
+    taskId: string().min(1),
+    demand: loadDemandSchema,
+    state: _enum(["waiting", "running"]),
+    ahead: number().int().nonnegative(),
+    /** Its task's priority when it is not normal (2); absent from an older computer. */
+    priority: loadPrioritySchema.optional(),
+    reason: _enum(["line", "capacity", "pressure", "unavailable"]).optional(),
+    /** First in line and waiting for room: what the line had to give when it last compared. */
+    free: object({
+      cpu: number().finite().nonnegative(),
+      memoryBytes: number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+    }).optional(),
+    /**
+     * A waiting run its line holds because the disk holding its task's work reads
+     * under the disk floor: that disk's free bytes. It starts once the disk reads
+     * above the floor. Absent otherwise, and from an older computer (`load-disk-hold.md`).
+     */
+    diskFreeBytes: number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    /**
+     * Milliseconds since the run joined the line, read on the computer that owns
+     * the line from its own saved join time, so no two computers' clocks are compared.
+     */
+    ageMs: number().int().nonnegative().optional(),
+    /** Time since admission, absent when a running hold has no recorded admission time. */
+    runningMs: number().int().nonnegative().optional(),
+    /**
+     * A running run's quiet stretch: milliseconds over which its processes used
+     * almost no processor (`QUIET_CPU`), read on the computer that owns the line;
+     * absent until its processes have been seen working, when their processor time
+     * could not be read, and from an older computer.
+     */
+    quietMs: number().int().nonnegative().optional(),
+    /**
+     * A running run whose program has ended while processes it left live on in its
+     * group, keeping it in the line: how many the newest process table listed. Its
+     * reservation is then only what they use, and its task's cancel stops them.
+     * Absent while its program runs, and from an older computer (`load-processes-left.md`).
+     */
+    processesLeft: number().int().positive().optional(),
+    /** Absent while the run is inside its ask, and from an older computer (`heavy-run-over-ask.md`). */
+    overAsk: loadOverAskSchema.optional(),
+    /**
+     * Absent while it does not, on a computer that cannot read its graphics chip
+     * or whether someone is there, and from an older computer (`graphics-use.md`).
+     */
+    fillsGraphics: loadFillsGraphicsSchema.optional()
+  });
+  const crewBytesSchema = number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+  const crewMemoryEventSchema = object({
+    /** Unique to this event on the computer that saw it, across its restarts. */
+    id: string().min(1).max(64),
+    taskId: string().min(1),
+    kind: _enum(["held", "stopped"]),
+    /**
+     * A held event where Windows refused a program's allocation past the
+     * ceiling instead of slowing it. Absent elsewhere and from an older computer.
+     */
+    refused: literal(true).optional(),
+    /** The command or program the app started for the task, capped; absent when none could be named. */
+    program: string().max(200).optional(),
+    /** The stopped program's last measured memory, or the held task's programs' memory together. */
+    memoryBytes: crewBytesSchema,
+    ceilingBytes: crewBytesSchema,
+    /** Milliseconds since that computer saw it, on its own clock. */
+    agoMs: crewBytesSchema
+  });
+  const captureStopSchema = object({
+    /** Unique to this stop on the computer that made it, across its restarts. */
+    id: string().min(1).max(64),
+    /** Absent when that computer could not tell whose program it was. */
+    taskId: string().min(1).optional(),
+    /** A name in `CAPTURE_DEVICES`; any word is read, since a newer computer may know another device. */
+    device: string().min(1).max(40),
+    /** The program's file name, without its folder. */
+    program: string().max(200),
+    /** Milliseconds since that computer stopped it, on its own clock. */
+    agoMs: crewBytesSchema
+  });
+  const privacyWaitSchema = object({
+    /** Unique to this wait, and what a stop of its program names (`STOP_WAITING_ORDER`). */
+    id: string().min(1).max(64),
+    /** Absent when that computer could not tell whose program it is, and for the app's own read. */
+    taskId: string().min(1).optional(),
+    /** A name in `MACOS_QUESTIONS`, or `any`; any word is read, since a newer computer may know another question. */
+    question: string().min(1).max(40),
+    /** The program's file name, without its folder. */
+    program: string().max(200),
+    /** A name in `PRIVACY_WAIT_STATES`; any other word is read as an end this build cannot name. */
+    state: string().min(1).max(40),
+    /** macOS still shows the program's own question, also after the program ended. */
+    standing: literal(true).optional(),
+    /** Milliseconds since the program began to wait, on that computer's own clock. */
+    agoMs: crewBytesSchema
+  });
+  const STOP_WAITING_ORDER = "inf:computer:stop-waiting";
+  ({
+    [STOP_WAITING_ORDER]: {
+      request: tuple([string().min(1).max(64), string().uuid()])
+    }
+  });
+  const LOAD_STOP_CAUSES = ["disk-full", "not-writable", "unreadable", "other"];
+  const loadSnapshotSchema = object({
+    runs: array(loadRunSchema),
+    /**
+     * Where the computer holds task programs under the crew's memory ceiling:
+     * the ceiling and what its kernel did there in the last ten minutes. Absent
+     * elsewhere and from an older computer.
+     */
+    crew: object({ ceilingBytes: crewBytesSchema, events: array(crewMemoryEventSchema).max(200) }).optional(),
+    /** The programs this Mac's app stopped for opening a device in the last ten minutes; absent when none, and from an older computer. */
+    captureStops: array(captureStopSchema).max(50).optional(),
+    /** The programs macOS holds on this Mac, and those it held in the last ten minutes; absent when none, and from an older computer. */
+    privacyWaits: array(privacyWaitSchema).max(50).optional(),
+    /**
+     * The computer's System resource scheduler is off, so its line admits every
+     * run at its claim (`load-scheduler.md`). Absent while it is on, and from an
+     * older computer, whose line is always on.
+     */
+    scheduler: literal("off").optional(),
+    /**
+     * The line refuses every claim because its saved holds could not be kept,
+     * and since when on that computer's wall clock (`load-line-stopped.md`). Absent
+     * while it keeps them, and from an older computer, whose stopped line answers nothing.
+     */
+    stopped: object({ cause: _enum(LOAD_STOP_CAUSES), since: number().int().nonnegative() }).optional()
+  });
+  const computerLoadReadingSchema = loadSnapshotSchema.extend({
+    status: _enum(["fresh", "unknown"])
+  });
+  const LOAD_ENDINGS = ["released", "cancelled", "left", "lapsed", "refused"];
+  const peakFootprintSchema = literal(true).optional();
+  const loadEndedRunSchema = object({
+    id: string().uuid(),
+    taskId: string().min(1),
+    how: _enum(LOAD_ENDINGS),
+    demand: loadDemandSchema,
+    /** The most memory its programs held together in any reading while it ran; absent when none measured it. */
+    peakBytes: wholeSchema.optional(),
+    peakFootprint: peakFootprintSchema,
+    /** How many readings measured it running; 0 when none did. */
+    readings: number().int().nonnegative(),
+    /**
+     * The app on that computer restarted while it ran, so its peak and readings
+     * count only the readings since the restart (`load-ended-restart.md`).
+     * Absent for a run read from its start, and from an older computer.
+     */
+    countedSinceRestart: literal(true).optional(),
+    /** Milliseconds since it left the line. */
+    endedAgoMs: wholeSchema,
+    /** From joining the line to its admission or, when its wrapper was never told to start it, to its end; absent when its join time was never saved. */
+    waitedMs: wholeSchema.optional(),
+    /** From its admission to its end; absent when its wrapper was never told to start it or its admission time was never saved. */
+    ranMs: wholeSchema.optional(),
+    /**
+     * It left waiting because its task moves, and keeps its place until the move
+     * ends (`load-moved-places.md`): how much of its passing window it had used
+     * when it left, absent when it was never first in line. Absent for every
+     * other run, and from an older computer.
+     */
+    place: object({ windowUsedMs: wholeSchema.optional() }).optional()
+  });
+  const loadPlaceSchema = object({
+    /** The run that left, by the id its first line gave it. */
+    id: string().uuid(),
+    taskId: string().min(1),
+    demand: loadDemandSchema,
+    /** From its first join to now: a claim taking the place keeps this wait. */
+    waitedMs: wholeSchema,
+    /** How much of its passing window it had used, absent when it was never first in line. */
+    windowUsedMs: wholeSchema.optional(),
+    /**
+     * The task's stay on the computer the place goes to (`stay-numbers.md`),
+     * sent only to a computer that lists the change: a line holding a later
+     * stay of the task drops the place as an ended stay's.
+     */
+    stay: staySchema.optional()
+  });
+  const LOAD_ORDER = "inf:computer:load";
+  ({
+    [LOAD_ORDER]: {
+      request: tuple([
+        object({
+          overrides: array(string().min(1)),
+          moving: array(string().min(1)).optional(),
+          priorities: record(string().min(1), loadPrioritySchema).optional(),
+          /**
+           * The ended runs the home kept from that computer's earlier answers
+           * (`load-ended-runs.md`), which it then stops answering.
+           */
+          endedKept: array(string().uuid()).optional(),
+          /**
+           * The places of runs that left a line for their task's move, whose move
+           * ended with the task on this computer (`load-moved-places.md`); sent,
+           * empty or not, only to a computer that lists the change.
+           */
+          places: array(loadPlaceSchema).optional(),
+          /**
+           * Whether that computer's System resource scheduler is on
+           * (`load-scheduler.md`); absent keeps its line on, as an older home sends.
+           */
+          scheduler: boolean().optional()
+        })
+      ]),
+      response: loadSnapshotSchema.extend({
+        /**
+         * Runs that left this computer's line and that no order has named kept
+         * yet; an older home reads past them, and an older computer sends none.
+         */
+        ended: array(loadEndedRunSchema).optional(),
+        /**
+         * The ids of the order's `places` this line holds or already gave to a
+         * claim, so the home stops sending them; absent to an order without `places`.
+         */
+        placed: array(string().uuid()).optional(),
+        /**
+         * The line holds a run or a place an app restart ended, which the home's
+         * update rule reads in a computer's first answer (`load-scheduler.md`);
+         * absent otherwise, and from an older computer, whose runs alone then decide.
+         */
+        holds: literal(true).optional()
+      })
+    }
   });
   const bytes$1 = number().int().nonnegative();
   const growth = number().int().positive();
@@ -21896,9 +28737,15 @@ ${events}` : prompt;
     volumes: array(number().int().positive()),
     pauses: array(uuid()).max(32).optional()
   });
+  const diskNameSchema = string().min(1).max(255).regex(/^(?![A-Za-z]:|\.{1,2}$)[^\\/\0]+$/);
   const volume = object({
     id: number().int().positive(),
     location: location.optional(),
+    /** Only for a current startup or working-copy volume, never retained warning evidence. */
+    panelDisk: discriminatedUnion("kind", [
+      object({ kind: literal("startup") }),
+      object({ kind: literal("named"), name: diskNameSchema })
+    ]).optional(),
     volumeIdentity: string().regex(/^[a-f0-9]{64}$/).optional(),
     freeBytes: bytes$1,
     totalBytes: bytes$1.positive(),
@@ -21970,49 +28817,6 @@ ${events}` : prompt;
       tasks: number().int().nonnegative()
     })
   );
-  const loadDemandSchema = object({
-    cpu: number().finite().positive(),
-    memoryBytes: number().int().positive().max(Number.MAX_SAFE_INTEGER)
-  });
-  const loadPrioritySchema = number().int().min(0).max(3);
-  const loadRunSchema = object({
-    id: string().uuid(),
-    taskId: string().min(1),
-    demand: loadDemandSchema,
-    state: _enum(["waiting", "running"]),
-    ahead: number().int().nonnegative(),
-    /** Its task's priority when it is not normal (2); absent from an older computer. */
-    priority: loadPrioritySchema.optional(),
-    reason: _enum(["line", "capacity", "pressure", "unavailable"]).optional(),
-    /** First in line and waiting for room: what the line had to give when it last compared. */
-    free: object({
-      cpu: number().finite().nonnegative(),
-      memoryBytes: number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-    }).optional(),
-    /**
-     * Milliseconds since the run joined the line, read on the computer that owns
-     * the line from its own saved join time, so no two computers' clocks are compared.
-     */
-    ageMs: number().int().nonnegative().optional(),
-    /** Time since admission, absent when a running hold has no recorded admission time. */
-    runningMs: number().int().nonnegative().optional()
-  });
-  const loadSnapshotSchema = object({ runs: array(loadRunSchema) });
-  const computerLoadReadingSchema = loadSnapshotSchema.extend({
-    status: _enum(["fresh", "unknown"])
-  });
-  const LOAD_ORDER = "inf:computer:load";
-  ({
-    [LOAD_ORDER]: {
-      request: tuple([
-        object({
-          overrides: array(string().min(1)),
-          moving: array(string().min(1)).optional(),
-          priorities: record(string().min(1), loadPrioritySchema).optional()
-        })
-      ])
-    }
-  });
   const stopLabelSchema = string().trim().min(1).max(120);
   const stopCommandSchema = string().trim().min(1).max(4e3);
   const taskStopSchema = object({
@@ -22067,7 +28871,11 @@ ${events}` : prompt;
      * (`leftBehindSchema`), so the computer's list says when it is cleared.
      */
     keptInFile: literal(true).optional(),
-    /** The keeps a merged or answered close left running, which the home records (`KeptJobs`). */
+    /**
+     * The keeps a close left running, which the home records (`KeptJobs`):
+     * a merged or answered close's, or a still-open task's, as after a move
+     * off that computer.
+     */
     kept: array(taskKeepSchema.omit({ cwd: true, at: true })).optional(),
     /** How each keep's remove went at a discard, cancel or failure close, after the stops. */
     removed: array(stopOutcomeSchema).optional(),
@@ -22081,7 +28889,8 @@ ${events}` : prompt;
       startedAt: number().int().nonnegative().optional(),
       /**
        * What the close does with the task's keeps (`kept-jobs.md`): a merged or
-       * answered close keeps them running, any other runs their removes.
+       * answered close, or one of a task still open, as after a move off that
+       * computer, keeps them running; any other runs their removes.
        * Absent, as from a home without the change, they are removed.
        */
       keeps: _enum(["keep", "remove"]).optional()
@@ -22219,7 +29028,20 @@ ${events}` : prompt;
     inactiveBytes: bytes.optional(),
     speculativeBytes: bytes.optional(),
     /** Absent when macOS did not report a pressure level with this sample. */
-    memoryPressure: macMemoryPressureSchema.optional()
+    memoryPressure: macMemoryPressureSchema.optional(),
+    /**
+     * The one WSL 2 machine on a Windows reading. Absent when the table lists
+     * none or more than one, and its Linux figures are absent until this sample
+     * read them. An older home drops the field.
+     */
+    wslMachine: object({
+      /** Working set of the one `vmmemWSL` program, read in this sample. */
+      residentBytes: bytes,
+      /** Linux MemTotal. Present only together with `availableBytes`, and only from this sample. */
+      totalBytes: bytes.positive().optional(),
+      /** Linux MemAvailable. Present only together with `totalBytes`, and only from this sample. */
+      availableBytes: bytes.optional()
+    }).optional()
   });
   const pidSchema = number().int().min(2).max(2 ** 31 - 1);
   const fseventsdAutomaticSchema = object({
@@ -22246,18 +29068,39 @@ ${events}` : prompt;
   ]);
   const FSEVENTSD_AUTO_OFF_ORDER = "inf:computer:fseventsd-auto-off";
   _enum(["off", "cancelled", "failed"]);
+  const heldBytesSchema = bytes.optional();
+  const shareSchema = number().min(0).max(1);
   const processShareSchema = object({
     processCount: number().int().nonnegative(),
     residentBytes: bytes,
+    heldBytes: heldBytesSchema,
     /** Processor equivalents from cumulative process-time deltas; omitted for new/unreadable processes. */
-    cpuCores: number().nonnegative().optional()
+    cpuCores: number().nonnegative().optional(),
+    /**
+     * The share of the graphics chip its programs used. Only a Mac with an Apple
+     * chip reads it: absent elsewhere, for new or unreadable processes, and from
+     * an older computer (`graphics-use.md`).
+     */
+    graphicsFraction: shareSchema.optional()
+  });
+  const machineShareSchema = object({
+    /** Its runtime, such as `ios-simulator`, `android-avd` or `lima`; `machine` when no runtime's folder names it. */
+    kind: string().min(1).max(64),
+    /** Its name in its runtime's folder, such as a simulator's device identifier or an emulator's AVD name. */
+    name: string().min(1).max(256).optional(),
+    taskIds: array(string().min(1)).min(1).max(64),
+    processCount: number().int().nonnegative(),
+    residentBytes: bytes,
+    heldBytes: heldBytesSchema
   });
   const processResourcesSchema = discriminatedUnion("status", [
     object({
       status: literal("sampled"),
       processCount: number().int().nonnegative(),
       tasks: array(processShareSchema.extend({ taskId: string().min(1) })),
-      other: processShareSchema
+      other: processShareSchema,
+      /** Absent from a computer that predates `memory-warning-machines`, or with no tied machine. */
+      machines: array(machineShareSchema).max(256).optional()
     }),
     object({ status: literal("unknown") })
   ]);
@@ -22276,11 +29119,24 @@ ${events}` : prompt;
       idleFraction: number().min(0).max(1)
     }),
     memory: resourceMemorySchema,
+    /**
+     * The share of the graphics chip in use, by its driver. Only a Mac with an
+     * Apple chip reads it: absent elsewhere, when the chip does not answer, and
+     * from an older computer, never 0 (`graphics-use.md`).
+     */
+    graphics: object({ busyFraction: shareSchema }).optional(),
     /** Absent on older computers. Task process identifiers do not cross the connection. */
     processes: processResourcesSchema.optional(),
     disk: diskResourcesSchema.optional(),
     /** macOS system daemon only; absent elsewhere or when its reading is unavailable. */
-    fseventsd: fseventsdReadingSchema.optional()
+    fseventsd: fseventsdReadingSchema.optional(),
+    /**
+     * Whether someone is using this computer now: its screen lit and unlocked,
+     * no screen saver, and touched within the last five minutes. Only a Mac or
+     * a Windows PC says it; absent on Linux, an isolated run and an older
+     * computer, where nobody can tell (`computer-directions-hours.md`).
+     */
+    someoneUsing: boolean().optional()
   });
   discriminatedUnion("status", [
     sampledResourceObservationSchema,
@@ -22300,7 +29156,15 @@ ${events}` : prompt;
        * Absent when the reading has no figure. At most `totalBytes`
        * (`validMemoryUsedBytes`).
        */
-      memoryUsedBytes: bytes.optional()
+      memoryUsedBytes: bytes.optional(),
+      disks: array(
+        object({
+          startup: literal(true).optional(),
+          name: diskNameSchema,
+          freeBytes: bytes,
+          totalBytes: bytes.positive()
+        })
+      ).optional()
     }),
     object({
       status: literal("unknown"),
@@ -22501,9 +29365,18 @@ ${events}` : prompt;
      * each model id, when the hold began and when it resets (epoch ms). A
      * computer that runs work tells its home this with its sign-ins, so a
      * task there on that model waits as one on the home's own accounts does.
-     * Absent when none stands.
+     * Absent when none stands. `limit` names the model group whose own spent
+     * limit holds the model, as the provider names it, when that and not
+     * usage credits is what is spent (`model-hold-limits.md`).
      */
-    modelHolds: array(object({ model: string(), since: number(), resetsAt: number() })).optional()
+    modelHolds: array(
+      object({
+        model: string(),
+        since: number(),
+        resetsAt: number(),
+        limit: string().optional()
+      })
+    ).optional()
   });
   function asksOwnFolderSignIn(account) {
     return asksOwnFolderSignInOn({
@@ -22522,6 +29395,8 @@ ${events}` : prompt;
     return cutOff;
   }
   const machineLoginOutcomeSchema = _enum(["signed-out", "kept", "not-signed-out"]);
+  const setupClient = _enum(["claude", "codex"]);
+  array(setupClient).max(2);
   const customFileWarningSchema = _enum([
     /** `apiKey`: the key is typed on each computer instead. */
     "key",
@@ -22603,6 +29478,14 @@ ${events}` : prompt;
   const forgeSignInViewSchema = object({
     /** The host name the sign-in is for, lower case ("github.com"). */
     host: string().min(1).max(253),
+    /**
+     * The sign-in's own key (`@shared/forgeAccounts`): the host's name for
+     * its first account, `<host>+<id>` for each further one. Absent from a
+     * home that keeps one sign-in per host.
+     */
+    key: string().min(1).max(300).optional(),
+    /** The host's permanent number for the account, which a renamed login keeps; absent where it named none. */
+    user: string().min(1).max(100).optional(),
     /** The person's word for the host ("GitHub", a GitHub Enterprise host's address). */
     name: string().min(1).max(64),
     /** Who the host says the person is; null until it has answered once. */
@@ -22610,6 +29493,11 @@ ${events}` : prompt;
     state: forgeSignInStateSchema,
     commitIdentity: connectionIdentityViewSchema.optional(),
     identityRevision: string().length(64).optional(),
+    /**
+     * The account's private commit address, which new commits carry when
+     * neither Commits as nor Git's settings name anyone (`forge-account-address`).
+     */
+    accountAddress: commitIdentitySchema.optional(),
     /** How many of the person's projects live on this host. */
     projects: number().int().nonnegative(),
     /** When the sign-in was made. */
@@ -22660,7 +29548,9 @@ ${events}` : prompt;
     cloneUrl: string(),
     url: string().nullable(),
     updatedAt: string().nullable(),
-    private: boolean()
+    private: boolean(),
+    /** Whether the sign-in that read it can push there, where the host says; Add project picks an account by it. */
+    canPush: boolean().optional()
   });
   object({
     projects: array(forgeProjectSchema),
@@ -22709,6 +29599,9 @@ ${events}` : prompt;
     }).strict()
   ]);
   const FORGE_HOST_NAME = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
+  function isForgeHostName(host) {
+    return FORGE_HOST_NAME.test(host);
+  }
   const forgeChangeRowSchema = object({
     host: string().min(1).max(253),
     /** `owner/name`; a GitLab project's whole path, `group/subgroup/name`. */
@@ -22729,6 +29622,41 @@ ${events}` : prompt;
     reachable: boolean(),
     changes: array(forgeChangeRowSchema)
   }).strict();
+  const FURTHER_KEY = /^([^+@]+)\+([a-z0-9]{8,32})$/;
+  function isForgeSignInKey(key) {
+    if (isForgeHostName(key)) return true;
+    const further = FURTHER_KEY.exec(key);
+    return further !== null && isForgeHostName(further[1]);
+  }
+  const MODEL_CHECK_OUTCOMES = [
+    "checked",
+    "busy",
+    "signed-out",
+    "timed-out",
+    "missing",
+    "failed",
+    "none"
+  ];
+  const MODEL_CHECK_CLIENTS = ["codex", "claude-code"];
+  const modelCheckListSchema = object({
+    client: _enum(MODEL_CHECK_CLIENTS).optional(),
+    clientVersion: string().max(40).optional(),
+    newModels: array(
+      object({
+        id: string().max(200),
+        name: string().max(200).optional(),
+        slots: array(slotSchema).max(4)
+      })
+    ).max(200).optional(),
+    catalogAt: number().optional(),
+    cannotRun: array(object({ id: string().max(200), name: string().max(200).optional() })).max(200).optional(),
+    failsWithChatGpt: array(object({ id: string().max(200), name: string().max(200).optional() })).max(200).optional()
+  });
+  object({
+    outcome: _enum(MODEL_CHECK_OUTCOMES),
+    /** Only on a `checked` answer. */
+    list: modelCheckListSchema.optional()
+  });
   const savedResetResultSchema = object({
     outcome: _enum(["used", "nothing-to-reset", "none-left"]),
     left: number().int().nonnegative().optional()
@@ -22741,10 +29669,18 @@ ${events}` : prompt;
   const SIGN_IN_ANSWER_MAX_CHARS = 16384;
   const okSchema = object({ ok: literal(true) });
   const forgeHostSchema = string().min(1).max(253).regex(FORGE_HOST_NAME);
+  const forgeSignInTargetSchema = string().min(1).max(300).refine(isForgeSignInKey, "not a code-host sign-in");
   const computerForgesSchema = object({
     signIns: array(
       object({
         host: forgeHostSchema,
+        /**
+         * The sign-in's key there (`@shared/forgeAccounts`, `forge-accounts`):
+         * its host for the first account, absent from a computer before it.
+         */
+        key: string().min(1).max(300).optional(),
+        /** The host's permanent number for the account, which a project records. */
+        user: string().max(100).optional(),
         /** The person's word for the host ("GitHub"). */
         name: string().min(1).max(64),
         /** Who the host says it is signed in as; null until it has answered once. */
@@ -22752,6 +29688,8 @@ ${events}` : prompt;
         state: forgeSignInStateSchema,
         commitIdentity: connectionIdentityViewSchema.optional(),
         identityRevision: string().length(64).optional(),
+        /** The account's private commit address there (`forge-account-address`). */
+        accountAddress: commitIdentitySchema.optional(),
         /** When the sign-in was made there. */
         since: number().int().nonnegative(),
         /** Made through that computer's own GitHub CLI, which it asks for each sign-in. */
@@ -22792,6 +29730,19 @@ ${events}` : prompt;
   const computerServedModelSchema = object({
     speeds: array(crewSpeedSchema).optional(),
     speedsUntil: number().int().nonnegative().optional(),
+    /**
+     * The speed a reply to a faster crew request last served on this account
+     * and model, and when, for a provider whose replies are its speed
+     * availability (Grok, `grok-crew-speed.md`). An older computer sends none.
+     */
+    servedSpeed: crewSpeedSchema.optional(),
+    servedSpeedAt: number().int().nonnegative().optional(),
+    /**
+     * Until when the account's own list, as that computer read it, names
+     * OpenAI's Persistent reasoning level for the model (docs/model-lists.md,
+     * "Persistent"). An older computer sends none, so none is offered there.
+     */
+    persistentUntil: number().int().nonnegative().optional(),
     reasoningCapabilities: reasoningCapabilitiesSchema.optional(),
     provider: string().min(1).max(256),
     id: string().min(1).max(256),
@@ -22824,6 +29775,11 @@ ${events}` : prompt;
     accountId: string().min(1).max(256),
     at: number().int().nonnegative()
   });
+  const antigravityMovedSchema = object({
+    label: string().min(1).max(256),
+    removed: array(string().min(1).max(256)).max(64),
+    at: number().int().nonnegative()
+  });
   const computerSignInsSchema = object({
     /** Every provider it offers, with why one cannot sign in there (Claude Code not installed). */
     providers: array(providerViewSchema),
@@ -22852,7 +29808,14 @@ ${events}` : prompt;
      * for the first mate's allowance line. Absent from a computer older than
      * `reported-limit-refusals`, and when none was refused.
      */
-    limitRefused: array(limitRefusalSchema).max(LIMIT_REFUSALS_MAX).optional()
+    limitRefused: array(limitRefusalSchema).max(LIMIT_REFUSALS_MAX).optional(),
+    /**
+     * That this run's start moved the computer's saved Antigravity setup onto
+     * one account on agy's own sign-in, for the home's one card about it.
+     * Absent when nothing moved, and from a computer or to a home older than
+     * `antigravity-moved-on-sign-ins`.
+     */
+    antigravityMoved: antigravityMovedSchema.optional()
   });
   const signInStepSchema = discriminatedUnion("kind", [
     /** It waits for the captain: a choice, a code to paste back, or a key. */
@@ -22882,6 +29845,12 @@ ${events}` : prompt;
     })
   ]);
   ({
+    "inf:sign-ins:missing-clients": {
+      request: tuple([])
+    },
+    "inf:sign-ins:install-client": {
+      request: tuple([setupClient])
+    },
     "inf:sign-ins:list": {
       request: tuple([])
     },
@@ -22934,7 +29903,7 @@ ${events}` : prompt;
      * `inf:sign-ins:cancel` stops it.
      */
     "inf:sign-ins:forge": {
-      request: tuple([object({ signInId: signInIdSchema, host: forgeHostSchema })])
+      request: tuple([object({ signInId: signInIdSchema, host: forgeSignInTargetSchema })])
     },
     /**
      * Signs that computer in to a GitHub host through its own GitHub CLI's
@@ -22966,11 +29935,15 @@ ${events}` : prompt;
       request: tuple([forgeBrowserSignInSchema.extend({ signInId: signInIdSchema })])
     },
     "inf:sign-ins:commit-identity": {
-      request: tuple([forgeHostSchema, commitIdentitySchema.nullable(), string().length(64)])
+      request: tuple([
+        forgeSignInTargetSchema,
+        commitIdentitySchema.nullable(),
+        string().length(64)
+      ])
     },
     /** Signs that computer out where a project lives: its sign-in there is deleted. */
     "inf:sign-ins:forge-out": {
-      request: tuple([object({ host: forgeHostSchema })])
+      request: tuple([object({ host: forgeSignInTargetSchema })])
     },
     /**
      * A custom API connection typed at the home and kept on this computer,
@@ -23056,12 +30029,37 @@ ${events}` : prompt;
       ])
     },
     /**
+     * Records that the provider refused one of that computer's own accounts
+     * (`AccountVault.noteCutOff` with `refused`), saved only there, from the
+     * contract change `computer-account-refusal`: the first mate read a
+     * crewmate's report as its provider's refusal. Its rows reach the home as
+     * that computer's sign-ins, whole, so the home routes no crew work there.
+     */
+    "inf:sign-ins:hold-refused": {
+      request: tuple([object({ accountId: string().min(1).max(256) })])
+    },
+    /** Ends a refusal on one of that computer's own accounts on the captain's word (`AccountVault.tryAgain`). */
+    "inf:sign-ins:try-again": {
+      request: tuple([object({ accountId: string().min(1).max(256) })])
+    },
+    /**
      * Check now in the allowance reader's sheet for one of that computer's
      * own accounts: runs the command once there and answers what it read,
      * saving nothing (the contract change `allowance-reader`).
      */
     "inf:sign-ins:allowance-reader-check": {
       request: tuple([object({ command: allowanceReaderCommandSchema })])
+    },
+    /**
+     * Check for new models on one of that computer's own accounts
+     * (docs/model-lists.md, "Checking one account now"): it reads that
+     * account's model list there now, with no model turn, and answers how the
+     * read ended and what it found, from the contract change
+     * `model-check-on-computers`. That computer keeps no Models board, so the
+     * home adds the models its board marks new.
+     */
+    "inf:sign-ins:model-check": {
+      request: tuple([object({ accountId: string().min(1).max(256) })])
     },
     /** Extends a limited account’s list on its own computer (`project-setup-account-choices`). */
     "inf:sign-ins:allow-new-project": {
@@ -23232,6 +30230,12 @@ ${events}` : prompt;
      */
     autoSavedResets: boolean().optional(),
     /**
+     * It checks its own accounts for new models on the home's order (the
+     * contract change `model-check-on-computers`). Absent means it does not,
+     * so the item stays dim.
+     */
+    modelCheck: boolean().optional(),
+    /**
      * It takes Use on for its own accounts (the contract change
      * `account-use-on`). Absent means it does not, so the item stays dim.
      */
@@ -23318,6 +30322,7 @@ ${events}` : prompt;
     "out-of-reach",
     "older-firstmate",
     "work-disabled",
+    "outside-hours",
     "bound-elsewhere",
     "platform-unknown",
     "system-incompatible",
@@ -23362,7 +30367,13 @@ ${events}` : prompt;
      * git's typed refusal (`forgeAuthRequired`), with `projectAccess`
      * unavailable. A home that predates it drops it and reads unavailable alone.
      */
-    projectSignIn: string().min(1).max(255).optional()
+    projectSignIn: string().min(1).max(255).optional(),
+    /**
+     * The read ended before the project's host answered, with `projectAccess`
+     * unknown for want of time alone, never for a failure of its own. A home
+     * that predates it drops it and reads unknown alone.
+     */
+    projectUnanswered: literal(true).optional()
   });
   placementFactsSchema.extend({
     /** Actual identities served by this computer's own accounts, never the home's catalog. */
@@ -23373,6 +30384,11 @@ ${events}` : prompt;
     memoryBytes: number().int().nonnegative()
   });
   const modelSchema = object({ provider: string().max(256), id: string().max(256) });
+  strictObject({
+    computerId: string().nullable(),
+    says: _enum(["use", "avoid", "not-now"]),
+    direction: directionChangeTextSchema
+  });
   const placementSnapshotSchema = object({
     version: literal(1),
     at: number(),
@@ -23392,7 +30408,17 @@ ${events}` : prompt;
      * person's standing directions (`src/core/placed/computerChoice.ts`), with
      * the model that answered. Absent when the ordinary rules chose.
      */
-    picked: object({ source: string().max(256).optional() }).optional(),
+    picked: object({
+      source: string().max(256).optional(),
+      /** The standing direction that decided, on one line (`directionQuote`). */
+      direction: directionChangeTextSchema.optional()
+    }).optional(),
+    /**
+     * The chosen Mac was short on memory and took this start as its one task
+     * at a time (docs/routing.md, "One task at a time on a Mac short on
+     * memory"); absent when it had room.
+     */
+    oneTask: literal(true).optional(),
     demand: demandSchema,
     model: modelSchema,
     acceptedFallback: boolean(),
@@ -23407,7 +30433,13 @@ ${events}` : prompt;
         computerId: string().nullable(),
         name: string().max(256),
         physicalComputerId: string().regex(/^[a-f0-9]{64}$/).nullable(),
+        /**
+         * Never `outside-hours`, which an older app's strict reason list
+         * cannot read: that refusal is `outsideHours` beside it.
+         */
         rejections: array(placementRejectionSchema).max(32),
+        /** It was outside the hours it takes work the app places (docs/devices.md, "Work hours"); absent otherwise. */
+        outsideHours: literal(true).optional(),
         /** The core's one reach reading when it was compared; absent for this Mac and on a historical row. Out of reach reads connecting while it was connecting. */
         reach: computerReachSchema.optional(),
         /** It was being updated when it was compared (`DeviceView.updating`); absent otherwise. */
@@ -23441,7 +30473,9 @@ ${events}` : prompt;
     words: string(),
     /**
      * The words as a fact, worded where they are shown; `words` is its English
-     * (docs/i18n.md, "Saved facts"). Only the premium-model, Use on and source-home waits carry one yet.
+     * (docs/i18n.md, "Saved facts"). Every wait carries one but the wait that
+     * names each compared computer's own reasons, and a wait saved before its
+     * fact was.
      */
     said: saidPartSchema.optional(),
     /** When this kind of placement wait began; unchanged by fresh resource readings. */
@@ -23459,14 +30493,53 @@ ${events}` : prompt;
     keep: array(string().min(1).max(4096)).max(256).optional(),
     away: object({ head: string().min(1), at: number().optional() }).optional(),
     problem: string().optional(),
+    problemSaid: saidSchema.optional(),
     unconfirmed: literal(true).optional(),
     listed: literal(true).optional(),
-    card: string().min(1).optional()
+    card: string().min(1).optional(),
+    joined: literal(true).optional(),
+    hours: object({
+      direction: directionChangeTextSchema.optional(),
+      workHours: literal(true).optional()
+    }).optional(),
+    waited: number().int().nonnegative().optional()
+  });
+  object({
+    watched: literal(true).optional(),
+    /** The captain's Start now placed it, or a move for the hours was cancelled: its computer's own hours never keep it off until it closes or the app moves it. */
+    startNow: literal(true).optional(),
+    moved: number().optional(),
+    paused: object({
+      on: string().min(1).nullable(),
+      direction: directionChangeTextSchema.optional(),
+      workHours: literal(true).optional(),
+      at: number()
+    }).optional()
+  });
+  object({
+    on: string().min(1).nullable(),
+    from: string().min(1),
+    at: number()
+  });
+  object({
+    asked: number().optional(),
+    demand: loadDemandSchema.optional(),
+    landed: number().optional(),
+    stays: string().min(1).nullable().optional()
   });
   object({
     from: string().min(1),
     to: string().min(1),
     at: number()
+  });
+  object({
+    id: string().uuid(),
+    demand: loadDemandSchema,
+    joined: number().optional(),
+    windowUsedMs: number().int().nonnegative().optional(),
+    /** When the home heard it left, on the home's clock: a move's end names the runs that left since it was asked. */
+    left: number(),
+    due: string().min(1).optional()
   });
   object({ sha: string().min(1), at: number() });
   object({
@@ -23485,13 +30558,22 @@ ${events}` : prompt;
   const repoSetupKindSchema = _enum(["clone", "init", "adopt"]);
   const projectKeyChoiceSchema = string().trim().min(1).max(16);
   const projectJoinSchema = string().trim().min(1).max(16);
+  const folderComputerSchema = string().trim().min(1).max(64);
   discriminatedUnion("kind", [
     strictObject({
       kind: literal("clone"),
       origin: string().trim().min(1),
       name: string().optional(),
       key: projectKeyChoiceSchema.optional(),
-      project: projectJoinSchema.optional()
+      project: projectJoinSchema.optional(),
+      /**
+       * The host's number for the account it uses there, picked in Add
+       * project when the host holds several (`forge-accounts`); absent, the
+       * app picks the one that can open it.
+       */
+      forgeAccount: string().min(1).max(100).optional(),
+      /** The account the person chose under Account, used only when several could serve the project. */
+      accountChoice: string().min(1).max(100).optional()
     }),
     strictObject({
       kind: literal("init"),
@@ -23504,7 +30586,16 @@ ${events}` : prompt;
       path: string().trim().min(1),
       name: string().optional(),
       key: projectKeyChoiceSchema.optional(),
-      project: projectJoinSchema.optional()
+      project: projectJoinSchema.optional(),
+      /** The account the person chose under Account, used only when several could serve the project. */
+      accountChoice: string().min(1).max(100).optional(),
+      /**
+       * The device id of the computer that runs work the folder is on: the
+       * home copies it into the projects folder and the folder there stays as
+       * it is (docs/fleet.md, "A folder on another computer"). Absent, the
+       * folder is on the home and is added where it is.
+       */
+      computer: folderComputerSchema.optional()
     })
   ]);
   const repoKindSchema = _enum(["project", "personal"]);
@@ -23547,6 +30638,12 @@ ${events}` : prompt;
      * a repository's own settings file never does (`PROJECT_FILE_GRANTS`).
      */
     decisionCards: decisionCardsSchema.optional(),
+    /**
+     * Settings → Projects' Show a note when work merges on its own
+     * (docs/card-authoring.md, "Merge notes turned off"): false shows no
+     * note for a merge here that no click of the person's made.
+     */
+    mergeNotes: boolean().optional(),
     rigor: rigorSchema.nullable().optional(),
     costLimit: costLimitSchema.nullable().optional(),
     scope: string().nullable().optional(),
@@ -23584,10 +30681,19 @@ ${events}` : prompt;
      * is brought up to date with, and is offered onto. Null clears it, and
      * an empty setting keeps the host's default branch.
      */
-    workingBranch: workingBranchSchema.nullable().optional()
+    workingBranch: workingBranchSchema.nullable().optional(),
+    /**
+     * The project page's Account, shown once its host holds two accounts
+     * (docs/forge.md, "Several accounts on one host"): the host's permanent
+     * number for the account the project uses there. Null takes it back to
+     * the host's only account, or its first. Sent with an address on another
+     * host, it is the person's Account choice instead: the Add project rule
+     * picks the account, and this decides only when that rule leaves several.
+     */
+    forgeAccount: string().min(1).max(100).nullable().optional()
   }).strict().refine((patch) => Object.values(patch).some((value) => value !== void 0), {
     // i18n-exempt: a tool answer served to the first mate
-    message: "pass delivery, autonomy, decisionCards, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, workingBranch, or several"
+    message: "pass delivery, autonomy, decisionCards, mergeNotes, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, workingBranch, forgeAccount, or several"
   });
   const noChecksRecordSchema = object({
     at: number(),
@@ -23621,6 +30727,12 @@ ${events}` : prompt;
     origin: string().nullable(),
     /** Where the project lives, read from `origin`; null = kept on this Mac. */
     host: repoHostSchema,
+    /**
+     * The host's permanent number for the code-host account the project
+     * uses for everything there (docs/forge.md, "Several accounts on one
+     * host"); absent while its host held one account, which it uses.
+     */
+    forgeAccount: string().min(1).max(100).optional(),
     contribution: contributionRouteSchema.optional(),
     /** A successful host inspection, including a direct route with no fork requirement. */
     contributionChecked: boolean().optional(),
@@ -23634,6 +30746,12 @@ ${events}` : prompt;
      * window sends it a patch it would refuse.
      */
     decisionCards: decisionCardsSchema.optional(),
+    /**
+     * Whether work that merges here with no click of the person's leaves a
+     * note. A home with the setting always sends it; its absence means an
+     * older home, which always leaves one and gets no row.
+     */
+    mergeNotes: boolean().optional(),
     /**
      * The repository's standing delivery rigor (delivery rigor phase 3), set
      * by talking or Settings → Projects; null = the host derives it per task
@@ -23654,6 +30772,11 @@ ${events}` : prompt;
      * while there is either (docs/forge.md, "Batches of your own").
      */
     batch: batchRecordSchema.optional(),
+    /**
+     * Batch controls saved until a turn at the project's batches carries them out, and the last
+     * start that failed (docs/forge.md, "Batch controls").
+     */
+    batchAsks: batchAsksSchema.optional(),
     /**
      * The record that the project runs no pull request checks, while it has
      * one; absent, its changes' checks hold their merge (docs/forge.md, "A
@@ -23712,7 +30835,9 @@ ${events}` : prompt;
      * is instead of cloning a second copy (docs/fleet.md, "Adding a removed
      * project back").
      */
-    leftFolder: string().optional()
+    leftFolder: string().optional(),
+    /** The computer and folder a folder on another computer was copied from; the copy is `repo.path`. */
+    copiedFrom: object({ computer: string(), folder: string() }).optional()
   });
   discriminatedUnion("kind", [
     object({ kind: literal("card"), cardId: string().min(1) }),
@@ -23758,6 +30883,10 @@ ${events}` : prompt;
       name: settingsRunbookCasualProjectsName,
       description: settingsRunbookCasualProjectsDescription
     },
+    "clean-ui": {
+      name: settingsRunbookCleanUiName,
+      description: settingsRunbookCleanUiDescription
+    },
     "computer-cleanup": {
       name: settingsRunbookComputerCleanupName,
       description: settingsRunbookComputerCleanupDescription
@@ -23799,9 +30928,17 @@ ${events}` : prompt;
       name: settingsRunbookPullCommentsName,
       description: settingsRunbookPullCommentsDescription
     },
+    "self-improvement": {
+      name: settingsRunbookSelfImprovementName,
+      description: settingsRunbookSelfImprovementDescription
+    },
     sequences: {
       name: settingsRunbookSequencesName,
       description: settingsRunbookSequencesDescription
+    },
+    share: {
+      name: settingsRunbookShareName,
+      description: settingsRunbookShareDescription
     },
     testing: {
       name: settingsRunbookTestingName,
@@ -23818,7 +30955,8 @@ ${events}` : prompt;
     const usable = books.filter((book) => !book.error);
     const on = usable.filter((book) => book.enabled).length;
     const off = usable.length - on;
-    return off > 0 ? `${on} on · ${off} off` : `${on} on`;
+    const onWords = settingsPhoneRunbooksOn({ count: on });
+    return off > 0 ? settingsPhoneRunbooksOff({ on: onWords, count: off }) : onWords;
   }
   const REFERENCED_FILE_MAX_BYTES = 1024 * 1024 * 1024;
   const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -23967,6 +31105,8 @@ ${events}` : prompt;
   }
   const THROUGH_THE_COMMAND = "command";
   const throughSchema = literal(THROUGH_THE_COMMAND);
+  const THROUGH_THE_VOICE = "voice";
+  _enum([THROUGH_THE_COMMAND, THROUGH_THE_VOICE]);
   const lastTurnEligibilitySchema = _enum(["completed", "queued"]);
   const lastTurnReplySchema = object({
     text: string(),
@@ -24006,6 +31146,10 @@ ${events}` : prompt;
     reply: lastTurnReplySchema.nullable(),
     /** The message came from the captain's own command, `infinitary-axi`, not the window. */
     through: throughSchema.optional(),
+    /** Spoken on a call with the first mate (docs/live-voice.md), not typed. */
+    spoken: literal(true).optional(),
+    /** The call's turn it was spoken in (docs/live-voice.md, "Turns"); absent from an older core. */
+    callTurn: string().optional(),
     /** The message's id, which a take back names; absent from an older core. */
     askId: string().optional(),
     /**
@@ -24095,6 +31239,11 @@ ${events}` : prompt;
       }).optional()
     }),
     strictObject({ firstmate: literal("updated"), background: backgroundStateSchema }),
+    /**
+     * The person here allows the update the home asked about before it installs
+     * anything (`work update --from-home --ask`); nothing changed yet.
+     */
+    strictObject({ firstmate: literal("allowed") }),
     /** Its background's run stopped and started again, with nothing changed (`work restart`). */
     strictObject({ firstmate: literal("restarted") }),
     strictObject({
@@ -24142,9 +31291,8 @@ ${events}` : prompt;
      */
     connection: literal(true).optional(),
     /**
-     * A password asked again past the update's save: its answer sends this
-     * back (`continues`), and cuts again with no wait only past a save Update
-     * now cut, never for an Update now the row offers since.
+     * Sent only by an older home, asking a password again past an update's
+     * save; this view's answer leaves it out.
      */
     continues: string().min(1).max(64).optional()
   });
@@ -24200,12 +31348,10 @@ ${events}` : prompt;
      */
     connection: literal(true).optional(),
     /**
-     * Update now (docs/devices.md, "Saving work before an update"): its crew's
-     * running turns are cut from here, as for a computer that does not save its
-     * own work, instead of waiting for them.
+     * Sent only by an older view, as its Update now; read as a plain update.
      */
     now: literal(true).optional(),
-    /** The answer to the password question asked again that named it (`continues` on that question). */
+    /** Sent only by an older view, answering an older home's `continues`; read as a plain answer. */
     continues: string().min(1).max(64).optional()
   });
   const remoteLoginDoingSchema = _enum(["add", "update", "remove", "address"]);
@@ -24252,6 +31398,12 @@ ${events}` : prompt;
      * Older views ignore it and read no continuing work.
      */
     crashHeld: literal(true).optional(),
+    /**
+     * A plan's critique runs while its card waits off the stack for it
+     * (docs/delivery-rigor.md, "Critiquing a plan"), with the model it runs
+     * on once known. Beside the job posture, so older views read background work.
+     */
+    critique: object({ model: string().min(1).optional() }).optional(),
     /** Pending batch status on the offered version; older views keep their checks look. */
     batch: _enum(["waiting", "in-batch", "paused"]).optional(),
     /**
@@ -24336,6 +31488,19 @@ ${events}` : prompt;
      */
     cacheLifetime: _enum(CACHE_LIFETIMES).optional(),
     /**
+     * The reasoning level the request ran at, as a card's model chip reads it
+     * (`replyEffort`): the level the provider adapter sent, `off` where it
+     * switched thinking off or the model has none, `default` where the model
+     * keeps its own. Absent where the session cannot tell; Pi and Claude sessions set it.
+     */
+    effort: reasoningSchema.shape.level.optional(),
+    /**
+     * The provider the usage report names for a custom connection's model
+     * (`reportedProviderName`): the name the person stated, else its protocol's.
+     * Absent for every other provider, which the report names by its own id.
+     */
+    providerName: string().max(64).optional(),
+    /**
      * Each model that served the turn, with its own share, when the session
      * names them (Claude does: a turn can call several). The counts above are
      * their sum.
@@ -24358,7 +31523,9 @@ ${events}` : prompt;
     class: _enum(CUT_OFF_CLASSES),
     resetsAt: number().optional(),
     /** The model a refusal for usage credits held, where the plan's allowance did not (`docs/quota.md`, "A hold on one model"). */
-    model: string().min(1).optional()
+    model: string().min(1).optional(),
+    /** The model group whose own spent limit holds `model`, as the provider names it (`model-hold-limits.md`). */
+    limit: string().min(1).optional()
   });
   const taskStatusSchema = _enum(["completed", "cancelled", "failed"]);
   const feedRunSchema = object({ id: string(), withdrawn: boolean().optional() });
@@ -24382,18 +31549,19 @@ ${events}` : prompt;
      */
     refused: object({ category: string().optional() }).optional(),
     /**
+     * The server's own reason for a request it refused, as a custom
+     * connection's guarded transport kept it: one cleaned line, cut, never a
+     * secret (docs/custom-api.md, "P1: guarded transport"). It rides beside
+     * `error`, never in it. Absent from every other backend, and on an older side.
+     */
+    serverReason: string().optional(),
+    /**
      * A Claude Code policy left the client in neither permission bypass nor
      * auto mode, so a crewmate's commands and edits would each wait for a yes
      * nobody can give: the turn stopped before its work (docs/claude-client.md, "A
      * policy that turns bypass off"). Absent on an older side.
      */
     bypassWithheld: literal(true).optional(),
-    /**
-     * With `bypassWithheld`: it was the crew's own Crew actions, Ask first, not
-     * a Claude Code policy, that left the client in ask-first mode
-     * (docs/managed-policy.md, "Approval modes"). Absent on an older side.
-     */
-    askFirst: literal(true).optional(),
     /**
      * The computer that ran the turn stopped or crashed before it ended, as
      * the home's own quit cuts one: no provider failed it, so its messages go
@@ -24502,6 +31670,11 @@ ${events}` : prompt;
       actor: _enum(["captain", "firstmate"]).optional(),
       /** The panel the captain changed it in, by its title (docs/ui-plugins.md, "Changing settings"). */
       panel: string().optional(),
+      /**
+       * That title as a saved fact, for one of the app's own panels, so the line names
+       * the panel in its reader's language (docs/i18n.md, "Saved facts"); `panel` is its English.
+       */
+      panelSaid: saidPartSchema.optional(),
       repoId: string(),
       name: string(),
       delivery: repoDeliverySchema,
@@ -24537,6 +31710,15 @@ ${events}` : prompt;
       repoId: string()
     }),
     /**
+     * Your asks moved with no board push saying so (docs/task-board.md, "Your
+     * asks"): a release fact came in, or the home caught up after a burst of
+     * board moves. A board showing Your asks reads it again; no feed line.
+     */
+    object({
+      type: literal("task_asks"),
+      seq: number()
+    }),
+    /**
      * Which runbooks are on may have changed: a switch, a copy, an added or
      * removed runbook, or a built-in turned back on for an offer in use
      * (docs/runbooks.md, "Panels"). A window reads the runbooks again for the
@@ -24555,6 +31737,11 @@ ${events}` : prompt;
       actor: _enum(["captain", "firstmate"]).optional(),
       /** The panel the captain changed it in, by its title (docs/ui-plugins.md, "Changing settings"). */
       panel: string().optional(),
+      /**
+       * That title as a saved fact, for one of the app's own panels, so the line names
+       * the panel in its reader's language (docs/i18n.md, "Saved facts"); `panel` is its English.
+       */
+      panelSaid: saidPartSchema.optional(),
       repoId: string(),
       name: string(),
       runsOn: string().nullable(),
@@ -24607,6 +31794,8 @@ ${events}` : prompt;
       deviceId: string().optional(),
       text: string(),
       tone: _enum(["info", "warn"]),
+      /** The line as a saved fact, worded in each reader's language (docs/i18n.md, "Saved facts"); `text` is its English. */
+      said: saidSchema.optional(),
       /** How far the copy of Firstmate has gone there, while it is set up or found again. */
       copy: remoteLoginCopySchema.optional(),
       /**
@@ -24676,6 +31865,32 @@ ${events}` : prompt;
       ability: deviceAbilitySchema,
       on: boolean(),
       changedOn: string().optional()
+    }),
+    /**
+     * The captain turned a computer's System resource scheduler on or off
+     * (docs/heavy-runs.md, "When the scheduler is off"). `deviceId` is absent
+     * for the first mate's own computer; `changedOn` names the computer whose
+     * window turned it, when that is not the first mate's own.
+     */
+    object({
+      type: literal("device_scheduler"),
+      deviceId: string().optional(),
+      name: string(),
+      on: boolean(),
+      changedOn: string().optional()
+    }),
+    /**
+     * A server the system had paused was woken by its guard, or ended by it
+     * and started again (docs/run.md, "When the system pauses it"), after
+     * `silentMs` without a sign of life. `deviceId` and `name` are absent for
+     * the first mate's own computer.
+     */
+    object({
+      type: literal("server_silent"),
+      outcome: _enum(["woken", "restarted"]),
+      silentMs: number().int().nonnegative(),
+      deviceId: string().optional(),
+      name: string().optional()
     }),
     /**
      * A paired computer out of reach when Infinitary was reset came back and
@@ -24768,6 +31983,11 @@ ${events}` : prompt;
       /** The panel the captain changed it in, by its title (docs/ui-plugins.md, "Changing settings"). */
       panel: string().optional(),
       /**
+       * That title as a saved fact, for one of the app's own panels, so the line names
+       * the panel in its reader's language (docs/i18n.md, "Saved facts"); `panel` is its English.
+       */
+      panelSaid: saidPartSchema.optional(),
+      /**
        * The whole line as a fact, its lead included (`doneSaid` on the
        * action), worded where it is shown (docs/i18n.md, "Saved facts");
        * `text` stays the action's English words without the lead.
@@ -24826,6 +32046,10 @@ ${events}` : prompt;
       text: string(),
       /** Sent from the captain's own command, `infinitary-axi`, not the window. */
       through: throughSchema.optional(),
+      /** Spoken on a call with the first mate (docs/live-voice.md), not typed. */
+      spoken: literal(true).optional(),
+      /** The call's turn it was spoken in (docs/live-voice.md, "Turns"). Absent from an older core. */
+      callTurn: string().optional(),
       /** The message's id, which a take back names (src/shared/lastTurn.ts). Absent from an older core. */
       askId: string().optional(),
       /** When the core accepted the message, in ms since the epoch. Absent from an older core. */
@@ -25192,8 +32416,8 @@ ${events}` : prompt;
     return parts;
   }
   function orderedAccounts(accounts, providers) {
-    const order = new Map(providers.map((provider, index) => [provider.id, index]));
-    const place = (account) => order.get(account.providerId) ?? Number.MAX_SAFE_INTEGER;
+    const order2 = new Map(providers.map((provider, index) => [provider.id, index]));
+    const place = (account) => order2.get(account.providerId) ?? Number.MAX_SAFE_INTEGER;
     return [...accounts].sort((a, b) => place(a) - place(b) || a.createdAt - b.createdAt);
   }
   const PACE_TONES = {
@@ -25610,7 +32834,9 @@ ${events}` : prompt;
       account.allowanceReader && kind === "ok" && row?.measuredAt !== void 0 ? measuredAgeText(row.measuredAt, now).replaceAll(" ", " ") : void 0
     ].filter(Boolean).join(" · ") : [
       plan ?? kindCopy(account.kind),
-      identity,
+      // The row's name already says an identity it equals, such as a Claude
+      // account named by its email; a renamed account still shows it here.
+      identity === account.label ? void 0 : identity,
       // A row signed out names no login; its state says what to do instead.
       account.claudeLogin && account.connected ? CLAUDE_LOGIN_WORDS[account.claudeLogin]() : void 0,
       account.antigravityLogin && account.connected ? ANTIGRAVITY_LOGIN_WORDS[account.antigravityLogin]() : void 0,
@@ -25711,6 +32937,15 @@ ${events}` : prompt;
     }
     return view;
   }
+  function groupRowView(account, row, now, there) {
+    const terminalThere = there && (account.claudeLogin === "terminal" || account.antigravityLogin === "terminal");
+    const { claudeLogin: _terminal, antigravityLogin: _agyTerminal, ...withoutLogin } = account;
+    return ownFolderSignIn(rowView(terminalThere ? withoutLogin : account, row, now), account);
+  }
+  function computerTabWhy(rows, away) {
+    if (away !== null) return away;
+    return rows.some((row) => row.signIn) ? accountsSummary(rows) : null;
+  }
   function accountsSummary(rows) {
     const waiting = rows.filter((row) => row.signIn).length;
     const accounts = settingsAccountsCount({ count: rows.length });
@@ -25734,6 +32969,31 @@ ${events}` : prompt;
     if (!device.asOf) return away;
     const time2 = formatTime(device.asOf, { hour: "2-digit", minute: "2-digit" });
     return `${away} · ${settingsDevicesSignInsAsOf({ time: time2 })}`;
+  }
+  const ANSWER_CHANGED = "answer_changed";
+  const WATCH_WAIT_RUNS_AN_HOUR = 4;
+  function automationCostWords(spec, listened) {
+    if (spec.kind === "once") return settingsAutomationCostOnce();
+    if (spec.kind === "event") {
+      if (spec.event !== ANSWER_CHANGED || !listened) return null;
+      const every = Math.max(1, listened.every);
+      const looks = Math.max(1, Math.floor(60 / every));
+      const perHour = (spec.filter?.burst ?? "wait-15") === "every" ? looks : Math.min(WATCH_WAIT_RUNS_AN_HOUR, looks);
+      return settingsAutomationCostWatch({ count: every, perHour: formatNumber(perHour) });
+    }
+    if (spec.kind === "weekly") {
+      return settingsAutomationCostWeek({
+        count: spec.days.length * automationTimes(spec).length
+      });
+    }
+    if (spec.kind === "daily") {
+      return settingsAutomationCostDay({ count: automationTimes(spec).length });
+    }
+    if (spec.minutes <= 24 * 60) {
+      return settingsAutomationCostDay({ count: Math.round(24 * 60 / spec.minutes) });
+    }
+    const perWeek = Math.round(7 * 24 * 60 / spec.minutes);
+    return perWeek >= 1 ? settingsAutomationCostWeek({ count: perWeek }) : null;
   }
   function hereZone() {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -25857,8 +33117,26 @@ ${events}` : prompt;
     /** A stopped event rule's When, at the top of its sheet. */
     get stoppedWhen() {
       return settingsAutomationStoppedWhen();
+    },
+    /** A rule its connection's Use on keeps out: its When, and the note saying why, which no save of the rule changes. */
+    get useOnWhen() {
+      return settingsAutomationUseOnWhen();
     }
   };
+  function automationRunbookNote(runbook) {
+    const name = automationRunbookName(runbook);
+    return runbook.brought ? settingsAutomationBroughtNote({ runbook: name }) : settingsAutomationTiedNote({ runbook: name });
+  }
+  function automationRunbookName(runbook) {
+    return runbookName({
+      id: runbook.id,
+      name: runbook.name,
+      source: runbook.builtin ? "builtin" : "personal"
+    });
+  }
+  function automationStoppedWhen(rule) {
+    return rule.stoppedBy === "use-on" ? AUTOMATION_SHEET_WORDS.useOnWhen : AUTOMATION_SHEET_WORDS.stoppedWhen;
+  }
   function previewPrompt(spec, prompt, dates, now) {
     const first = spec.kind === "event" ? now : dates[0];
     if (first === void 0) return prompt.trim();
@@ -25875,6 +33153,7 @@ ${events}` : prompt;
   }
   function reviewFacts(review, projects, where, { zoneNote: withZoneNote = false } = {}) {
     const { spec, listened } = review;
+    const cost = automationCostWords(spec, listened);
     const zone = automationZoneOf(spec);
     const next = review.dates.map((at) => automationDateWords(at, zone));
     const zoneFact = () => {
@@ -25890,17 +33169,21 @@ ${events}` : prompt;
     return [
       { term: settingsAutomationWhen(), value: automationWhenWords(spec, listened?.when) },
       ...spec.kind === "daily" || spec.kind === "weekly" ? [zoneFact()] : [],
-      ...spec.kind === "event" ? (listened?.filters ?? []).map((field) => ({
-        term: field.label,
-        value: spec.filter?.[field.name] || field.defaultValue || settingsAutomationNotSpecified()
-      })) : [],
+      ...spec.kind === "event" ? (listened?.filters ?? []).map((field) => {
+        const value = spec.filter?.[field.name] || field.defaultValue;
+        return {
+          term: field.label,
+          value: field.choices?.find((choice) => choice.value === value)?.label ?? value ?? settingsAutomationNotSpecified()
+        };
+      }) : [],
       ...spec.kind === "event" && spec.waitsFor ? [{ term: automationWaitsFor(), value: `${spec.waitsFor}. ${automationWaitsForNote()}` }] : [],
       { term: settingsAutomationProject(), value: ruleProjectWords(review.projectId, projects) },
-      spec.kind === "event" ? { term: settingsAutomationRuns(), value: eventRunsWords(listened?.every) } : {
+      spec.kind === "event" ? { term: settingsAutomationRuns(), value: cost ?? eventRunsWords(listened?.every) } : {
         term: spec.kind === "once" ? settingsAutomationRuns() : settingsAutomationNextRuns(),
         value: next.length === 0 ? settingsAutomationPassed() : next.join(" · "),
         ...next.length > 1 ? { lines: next } : {}
       },
+      ...spec.kind !== "event" && cost ? [{ term: settingsAutomationCost(), value: cost }] : [],
       { term: settingsAutomationFirstMateGets(), value: review.prompt, prompt: true },
       {
         term: settingsAutomationWhatItSends(),
@@ -26064,16 +33347,17 @@ ${events}` : prompt;
       return settingsProjectsReviewGate();
     },
     /**
-     * What the Merges need a review row says under its name: on, that the
-     * crew's pull requests open as drafts the merge click sends for review,
-     * and where the app found the rule when it found it; off, that they open
-     * ready for review.
+     * What Merges need a review does: on, that the crew's pull requests open
+     * as drafts the merge click sends for review; off, that they open ready
+     * for review.
      */
-    reviewGate: (record2) => {
-      if (record2?.state !== "on") return settingsProjectsReviewGateOff();
+    reviewGate: (record2) => record2?.state === "on" ? settingsProjectsReviewGateOn() : settingsProjectsReviewGateOff(),
+    /** Since when, and where the app found the rule, when it found it itself. */
+    reviewGateFound: (record2) => {
+      if (record2?.state !== "on") return void 0;
       const date2 = formatDate(record2.at, { month: "short", day: "numeric" });
-      const found = record2.from === "rules" ? settingsProjectsReviewGateRules({ date: date2 }) : record2.from === "pull" && record2.task ? settingsProjectsReviewGatePull({ date: date2, task: record2.task }) : void 0;
-      return found ? `${settingsProjectsReviewGateOn()} ${found}` : settingsProjectsReviewGateOn();
+      if (record2.from === "rules") return settingsProjectsReviewGateRules({ date: date2 });
+      return record2.from === "pull" && record2.task ? settingsProjectsReviewGatePull({ date: date2, task: record2.task }) : void 0;
     },
     /** The Disclose AI assistance row's name and its switch's (docs/forge.md, "Disclosing AI assistance"). */
     get disclosureTitle() {
@@ -26356,6 +33640,8 @@ ${events}` : prompt;
     pauseAllAsk: (count) => settingsPhonePauseAllAsk({ count }),
     /** Why a rule stopped, then where its integration is picked again. */
     stoppedThere: (reason, home) => settingsPhoneStoppedThere({ reason, home }),
+    /** Why a rule its connection's Use on keeps out reads nothing, then where Use on changes. */
+    limitedThere: (home) => settingsPhoneUseOnThere({ home }),
     get byFirstMate() {
       return settingsPhoneByFirstMate();
     },
@@ -26376,8 +33662,7 @@ ${events}` : prompt;
     }
   };
   function accountRow(account, quota, providerName, place, firstmate, now, spend, seat) {
-    const row = quota?.providers.find((entry) => entry.accountId === account.id);
-    const view = rowView(account, row, now);
+    const view = rowView(account, quotaRowOf(quota, account.id), now);
     const dimmed = saysNotActive(seat, view);
     if (dimmed) view.verdict = { text: settingsSubscriptionsNotActive(), tone: "neutral" };
     const provider = providerName(account.providerId);
@@ -26437,6 +33722,9 @@ ${events}` : prompt;
       } : {}
     };
   }
+  function quotaRowOf(quota, accountId) {
+    return quota?.providers.find((entry) => entry.accountId === accountId);
+  }
   function intelligencePage(input) {
     const { accounts, snapshot, providers, devices, home, now } = input;
     const nameIn = (list) => (id) => list.find((provider) => provider.id === id)?.name ?? providers.find((provider) => provider.id === id)?.name ?? catalogEntry(id)?.name ?? (isCustomApiProvider(id) ? settingsGeneralCustomApi() : id);
@@ -26454,10 +33742,22 @@ ${events}` : prompt;
         homeSeats.get(account.id)
       )
     );
+    const marked = (label, why) => why === null ? {} : { marked: settingsSubscriptionsComputerMarked({ computer: label, why }) };
     const groups = [
       {
         id: "home",
-        ...devices.length > 0 ? { label: home } : {},
+        ...devices.length > 0 ? {
+          label: home,
+          ...marked(
+            home,
+            computerTabWhy(
+              homeListed.map(
+                (account) => groupRowView(account, quotaRowOf(snapshot, account.id), now, false)
+              ),
+              null
+            )
+          )
+        } : {},
         ...homeRows.length === 0 ? { empty: PHONE_SETTINGS_WORDS.noAccounts } : {},
         rows: homeRows
       },
@@ -26481,11 +33781,18 @@ ${events}` : prompt;
             seats.get(account.id)
           )
         );
+        const why = computerTabWhy(
+          listed.map(
+            (account) => groupRowView(account, quotaRowOf(device.signIns?.quota, account.id), now, true)
+          ),
+          note
+        );
         return {
           id: device.deviceId,
           label: place.label,
           line: DEVICE_SIGN_INS_WORDS.own(place.where),
           ...note ? { note } : {},
+          ...marked(place.label, why),
           ...rows.length === 0 ? {
             empty: device.unanswered ? DEVICE_SIGN_INS_WORDS.unanswered(place.who, home) : DEVICE_SIGN_INS_WORDS.none
           } : {},
@@ -26497,6 +33804,7 @@ ${events}` : prompt;
     return {
       summary: accountsSummary(every.map((row) => ({ signIn: row.signIn !== void 0 }))),
       ...snapshot && snapshot.providers.length > 0 ? { asOf: PHONE_SETTINGS_WORDS.asOf(clockOf(snapshot.fetchedAt)) } : {},
+      ...groups.length > 1 ? { computers: settingsSubscriptionsComputers() } : {},
       groups,
       marks: [
         ...every.some((row) => row.marks.includes(CREW_PREFERRED_MARK)) ? [{ mark: CREW_PREFERRED_MARK, words: SUBSCRIPTIONS_WORDS.crewPreferredMarkTitle }] : [],
@@ -26511,7 +33819,7 @@ ${events}` : prompt;
     };
   }
   function ruleWhen(rule) {
-    return rule.stopped ? AUTOMATION_SHEET_WORDS.stoppedWhen : automationWhenWords(rule.spec, rule.when);
+    return rule.stopped ? automationStoppedWhen(rule) : automationWhenWords(rule.spec, rule.when);
   }
   function runsNext(rule) {
     return rule.state === "enabled" && rule.nextFire !== null;
@@ -26530,9 +33838,9 @@ ${events}` : prompt;
     const unreadable = list.state === "unavailable";
     const running = list.rules.filter((rule) => rule.state === "enabled").length;
     return {
-      summary: automationSummary(list.rules, unreadable).join(" · "),
+      summary: automationSummary(list.rules, unreadable),
       lead: settingsPhoneAutomationLead(),
-      ...unreadable ? { unreadable: AUTOMATION_UNREADABLE } : {},
+      ...unreadable ? { unreadable: settingsAutomationUnreadable() } : {},
       rules: list.rules.map((rule) => {
         const action = ruleAction(rule);
         return {
@@ -26615,8 +33923,11 @@ ${events}` : prompt;
       state: automationStateWords(rule),
       notes: [
         ...rule.failing ? automationLooksFailingWords(rule.failing) : [],
-        ...rule.stopped ? [PHONE_SETTINGS_WORDS.stoppedThere(rule.stopped, home)] : [],
+        ...rule.stopped ? [
+          rule.stoppedBy === "use-on" ? PHONE_SETTINGS_WORDS.limitedThere(home) : PHONE_SETTINGS_WORDS.stoppedThere(rule.stopped, home)
+        ] : [],
         ...rule.state === "draft" && !rule.stopped ? [AUTOMATION_SHEET_WORDS.draftNote] : [],
+        ...rule.runbook ? [automationRunbookNote(rule.runbook)] : [],
         // A rule from a repository's files names its file below instead.
         ...rule.captainRequested || rule.source ? [] : [PHONE_SETTINGS_WORDS.byFirstMate],
         ...fileNotes(rule)
@@ -26815,7 +34126,7 @@ ${events}` : prompt;
     const projects = ordered.map((repo) => {
       const group = groupOf.get(repo.id);
       const personal = repo.kind === "personal";
-      const computers = devices?.length || repo.kind === "project" && repo.origin ? devices ?? [] : null;
+      const computers = devices?.length || repo.kind === "project" ? devices ?? [] : null;
       const words = projectRowWords(repo, folder, computers ? runsOnWhere(repo, computers) : null);
       const cost = personal ? void 0 : costOf(repo.costLimit);
       const projectId = projectOf.get(repo.id);
@@ -26846,6 +34157,13 @@ ${events}` : prompt;
           description: PROJECT_POLICY_WORDS.asks(personal, repo.autonomy),
           fixed: personal,
           asksFirst: !repo.autonomy
+        },
+        ...personal || repo.mergeNotes === void 0 ? {} : {
+          mergeNotes: {
+            title: settingsProjectsMergeNotes(),
+            info: settingsProjectsMergeNotesDescription(),
+            on: repo.mergeNotes
+          }
         },
         ...personal || repo.decisionCards === void 0 ? {} : {
           decisionCards: {
@@ -26890,6 +34208,42 @@ ${events}` : prompt;
       foot: PHONE_SETTINGS_WORDS.projectsThere(home)
     };
   }
+  function projectRunbookLines(project) {
+    const notes = [];
+    if (project.asking) notes.push(settingsRunbooksProjectAsking());
+    if (project.replaces) notes.push(settingsRunbooksProjectReplaces({ name: project.replaces }));
+    if (project.panels?.length)
+      notes.push(settingsRunbooksProjectPanels({ panels: formatList(project.panels) }));
+    const waiting = project.waiting;
+    if (waiting) {
+      const commit = waiting.commit.slice(0, 7);
+      notes.push(
+        waiting.removed ? settingsRunbooksProjectRemoved({ commit }) : waiting.more ? settingsRunbooksProjectAsksMore({ commit }) : settingsRunbooksProjectWaiting({ commit })
+      );
+      for (const file of waiting.files) {
+        notes.push(
+          file.change === "add" ? settingsRunbooksProjectFileAdded({ path: file.path }) : file.change === "remove" ? settingsRunbooksProjectFileRemoved({ path: file.path }) : settingsRunbooksProjectFileChanged({ path: file.path })
+        );
+        if (file.before !== void 0) notes.push(`${projectFilesBefore()}
+${file.before}`);
+        if (file.after !== void 0) notes.push(`${projectFilesAfter()}
+${file.after}`);
+      }
+    }
+    return {
+      from: project.commit ? settingsRunbooksProjectFrom({
+        repository: project.repository.name,
+        commit: project.commit.slice(0, 7)
+      }) : project.repository.name,
+      ...notes.length ? { notes } : {},
+      ...waiting ? {
+        apply: {
+          commit: waiting.commit,
+          label: waiting.more ? panelAllow() : projectFilesApply()
+        }
+      } : {}
+    };
+  }
   function runbooksPage(input) {
     const { books, home } = input;
     const row = (book) => ({
@@ -26900,15 +34254,34 @@ ${events}` : prompt;
       ...book.error ? { error: book.error } : {},
       // The phone's row has one line beside a runbook it cannot switch: the policy's words ride it.
       ...book.policyOff && !book.error ? { error: settingsRunbooksPersonalPolicy() } : {},
+      ...book.policyBlocked && !book.error ? { error: settingsRunbooksBlockedPolicy() } : {},
+      // The policy is the first mate's computer's, and a phone is never that computer, so it names it.
       ...book.policyLocked && !book.error ? {
-        error: settingsPolicyRefused({
-          setting: settingsPolicyRunbook({ name: runbookName(book) })
-        })
+        error: hereAs(
+          settingsPolicyRefused({
+            setting: settingsPolicyRunbook({ name: runbookName(book) })
+          }),
+          home
+        )
       } : {},
-      ...book.policyReplacedBy && !book.error ? { error: settingsRunbooksReplacedByPolicy({ name: book.policyReplacedBy }) } : {}
+      ...book.policyReplacedBy && !book.error ? { error: settingsRunbooksReplacedByPolicy({ name: book.policyReplacedBy }) } : {},
+      ...book.project ? {
+        ...projectRunbookLines(book.project),
+        ...book.project.policyOff && !book.error ? { error: settingsRunbooksProjectPolicy() } : {}
+      } : {}
     });
     const builtin = books.filter((book) => book.source === "builtin");
-    const yours = books.filter((book) => book.source !== "builtin");
+    const yours = books.filter((book) => book.source !== "builtin" && !book.project);
+    const projects = /* @__PURE__ */ new Map();
+    for (const book of books) {
+      if (!book.project) continue;
+      const group = projects.get(book.project.id) ?? {
+        label: settingsRunbooksFromProjectNamed({ project: book.project.name }),
+        books: []
+      };
+      group.books.push(book);
+      projects.set(book.project.id, group);
+    }
     return {
       summary: runbooksSummary(books),
       lead: PHONE_SETTINGS_WORDS.runbooksLead,
@@ -26919,7 +34292,12 @@ ${events}` : prompt;
           label: settingsRunbooksYours(),
           ...yours.length === 0 ? { empty: settingsRunbooksYoursEmpty() } : {},
           books: yours.map(row)
-        }
+        },
+        ...[...projects.entries()].map(([id, group]) => ({
+          id: `project-${id}`,
+          label: group.label,
+          books: group.books.map(row)
+        }))
       ],
       foot: settingsRunbooksFolderRemote({ computer: home })
     };

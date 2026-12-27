@@ -3,6 +3,7 @@ import {
   type AutomaticChoiceFacts,
   automaticChoice,
   automaticChoiceNote,
+  cardConsents,
   recommendedPicks,
 } from "./automaticChoice";
 import type { WakeChoice } from "./captainWakes";
@@ -10,6 +11,7 @@ import type { CardInteractionEvidence } from "./cardEvidence";
 import { forCrewmate } from "./cardSubmissionValue";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER } from "./crewRuntime";
+import { stillAskingOf } from "./keepsOpen";
 import { reviewedTaskOf } from "./reviewCard";
 
 export class CardDecisionActions {
@@ -57,12 +59,7 @@ export class CardDecisionActions {
         repoKind: record.repoId ? this.core.options.repos.get(record.repoId)?.kind : undefined,
         unsafeDataReader: record.shape?.unsafe_data_reader === true,
       },
-      allowance: Boolean(record.delivery?.allowanceOffers?.some((offer) => offer.card === card.id)),
-      validationDecision: Boolean(
-        record.delivery?.liveValidation?.permissions.some(
-          (permission) => permission.state === "requested" && permission.decision?.card === card.id,
-        ),
-      ),
+      ...cardConsents(record.delivery, card.id),
     };
   }
 
@@ -110,8 +107,10 @@ export class CardDecisionActions {
       label: action.label,
       ...(answers ? { answers } : {}),
     };
-    if (!closedAnswer && card.reviewTaskId) this.reviewChoice(card, card.taskId, "host", choice);
-    else if (!closedAnswer)
+    const stillAsks = stillAskingOf(closedAnswer);
+    const closed = closedAnswer === true;
+    if (!closed && card.reviewTaskId) this.reviewChoice(card, card.taskId, "host", choice);
+    else if (!closed)
       void this.core.steer
         .steerInternal(
           card.taskId,
@@ -122,6 +121,7 @@ export class CardDecisionActions {
               card: { title: card.title, id: card.id },
               choice: forCrewmate(choice),
               automatic,
+              ...(stillAsks ? { stillAsks } : {}),
             },
           },
           { ...SUPERVISOR_STEER, cardId: card.id },

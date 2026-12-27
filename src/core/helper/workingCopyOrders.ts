@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { saidLine, saidPart } from "@shared/i18n/said";
 import { cutText } from "@shared/textCut";
 import type { WorkOrderChannel, WorkOrderRequest, WorkOrderResponse } from "@shared/work";
 import type { ModelSession } from "../session/session";
@@ -55,9 +56,36 @@ export async function workingCopyOrder<H extends CopyingConversation>(
       return copies.sourceRef(source, file);
     }
     case "inf:working-copy:revision": {
-      const [{ task, headSha, builtOn, batchBases, freshReading, workingBranch }] =
-        request as WorkOrderRequest<"inf:working-copy:revision">;
-      return copies.revision(task, headSha, builtOn, batchBases, freshReading, workingBranch);
+      const [
+        {
+          task,
+          headSha,
+          builtOn,
+          batchBases,
+          freshReading,
+          workingBranch,
+          since,
+          fileStats,
+          countFrom,
+          landed,
+          ownEarlier,
+        },
+      ] = request as WorkOrderRequest<"inf:working-copy:revision">;
+      return copies.revision(
+        task,
+        headSha,
+        builtOn,
+        batchBases,
+        freshReading,
+        workingBranch,
+        since,
+        fileStats,
+        countFrom?.map((head) => ({
+          head,
+          landed: landed?.find(({ version }) => version === head)?.merge,
+        })),
+        ownEarlier,
+      );
     }
     case "inf:working-copy:status": {
       const [{ task, pushed }] = request as WorkOrderRequest<"inf:working-copy:status">;
@@ -82,6 +110,21 @@ export async function workingCopyOrder<H extends CopyingConversation>(
     case "inf:working-copy:artifact": {
       const [piece] = request as WorkOrderRequest<"inf:working-copy:artifact">;
       return copies.artifact(piece);
+    }
+    case "inf:working-copy:move-check": {
+      const [check] = request as WorkOrderRequest<"inf:working-copy:move-check">;
+      // As `move-in` refuses it, read from what the conversation saved, holding nothing.
+      // A conversation an earlier stay closed is that stay's to clear: the
+      // landing's stay begins over it, as `move-in` begins it.
+      const saved = host.tasks.state(check.task);
+      const ended = check.stay !== undefined && saved.stay !== undefined && saved.stay < check.stay;
+      if (!check.leftGoes && saved.closed && !ended)
+        return {
+          outcome: "refused",
+          kind: "closed",
+          ...saidLine(saidPart("crewmateMoveRefusedClosed")),
+        } satisfies WorkOrderResponse<"inf:working-copy:move-check">;
+      return copies.rehearseMoveIn(check);
     }
     default:
       break;
@@ -117,6 +160,7 @@ export async function workingCopyOrder<H extends CopyingConversation>(
             prepare.base,
             prepare.branch,
             prepare.workingBranch,
+            prepare.local,
           );
         } catch (caught) {
           // The host wants this computer's own sign-in: a typed answer, so
@@ -155,6 +199,12 @@ export async function workingCopyOrder<H extends CopyingConversation>(
           (request as WorkOrderRequest<"inf:working-copy:keep">)[0].always === true,
         );
         break;
+      case "inf:working-copy:adopt-branch": {
+        const [adopt] = request as WorkOrderRequest<"inf:working-copy:adopt-branch">;
+        await copies.adoptBranch(held.task, adopt.from, adopt.to, adopt.restore === true);
+        answer = { ok: true };
+        break;
+      }
       case "inf:working-copy:retire": {
         const [retire] = request as WorkOrderRequest<"inf:working-copy:retire">;
         if (retire.discard) {

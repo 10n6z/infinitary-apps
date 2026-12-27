@@ -101,6 +101,8 @@ public struct PhoneIntelligencePage: Decodable, Sendable, Equatable {
         public let line: String?
         public let note: String?
         public let empty: String?
+        /// While its computer's pick carries the warn mark: the pick's spoken name, its label and why.
+        public let marked: String?
         public let rows: [Row]
     }
     public struct Mark: Decodable, Sendable, Equatable {
@@ -109,6 +111,8 @@ public struct PhoneIntelligencePage: Decodable, Sendable, Equatable {
     }
     public let summary: String
     public let asOf: String?
+    /// With more than one computer, the pick's name: the page shows one computer's group at a time.
+    public let computers: String?
     public let groups: [Group]
     public let marks: [Mark]
     public let foot: String
@@ -207,6 +211,9 @@ public struct PhoneChoice: Decodable, Sendable, Equatable, Identifiable {
     public let value: String
     public let label: String
     public var id: String { value }
+
+    /// A choice the app words itself, such as one saved on this device only.
+    public init(value: String, label: String) { self.value = value; self.label = label }
 }
 
 /// Settings → Usage as the script answers it.
@@ -298,6 +305,13 @@ public struct PhoneProjectsPage: Decodable, Sendable, Equatable {
         public let value: String
         public let choices: [PhoneChoice]
     }
+    /// Whether work that merges on its own leaves a note, and what on and off do behind the row's info mark; absent for
+    /// the personal workspace and from an older computer.
+    public struct MergeNotes: Decodable, Sendable, Equatable {
+        public let title: String
+        public let info: String
+        public let on: Bool
+    }
     /// Who answers its crewmates' decision cards; absent for the personal workspace and from an older computer.
     public struct DecisionCards: Decodable, Sendable, Equatable {
         public let title: String
@@ -334,6 +348,7 @@ public struct PhoneProjectsPage: Decodable, Sendable, Equatable {
         public let personal: Bool
         public let delivery: Delivery
         public let asks: Asks
+        public let mergeNotes: MergeNotes?
         public let decisionCards: DecisionCards?
         public let rigor: Rigor
         public let cost: Cost?
@@ -353,6 +368,16 @@ public struct PhoneRunbooksPage: Decodable, Sendable, Equatable {
         public let description: String
         public let enabled: Bool
         public let error: String?
+        /// A project's runbook: the repository and commit it comes from.
+        public let from: String?
+        /// A project's runbook: what waits on the person, each its own line.
+        public let notes: [String]?
+        /// A project's runbook: the change waiting for Apply, at the commit shown.
+        public let apply: Apply?
+    }
+    public struct Apply: Decodable, Sendable, Equatable {
+        public let commit: String
+        public let label: String
     }
     public struct Group: Decodable, Sendable, Equatable, Identifiable {
         public let id: String

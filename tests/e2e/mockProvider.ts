@@ -9,6 +9,8 @@ import { zstdDecompressSync } from "node:zlib";
 import type { ServedSegment } from "@shared/servedFrame";
 import { TASK_TITLE_MAX } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
+import { SEAT_COMMAND_TOOL_NAME } from "../../src/core/axi/seatCommands";
+import { seatCommandWords } from "../../src/core/axi/seatRegistry";
 import { CORRECTION_QUESTION } from "../../src/core/decisions/correctionQuestion";
 import { ATTRIBUTING_TOOLS } from "../../src/core/orchestrator/askAttribution";
 import {
@@ -50,10 +52,15 @@ import {
   findCrewTaskId,
   holdsSegment,
   latestServedTurn,
+  providerMessages,
+  requestToolNames,
   type ServedTurn,
   scriptedResponseInput,
 } from "./providerRequest";
 import { starterFor } from "./starters";
+
+/** The token use the stand-in provider reports for every request it answers. */
+export const MOCK_USAGE = { prompt_tokens: 42, completion_tokens: 17, total_tokens: 59 };
 
 /**
  * A minimal OpenAI-completions-compatible server so e2e runs exercise the
@@ -185,7 +192,8 @@ export const CLAUDE_CREWMATE_MARKER = "with a Claude crewmate";
  * the model still working - until the spec calls `releaseHeldFirstmate`,
  * which answers it with another look at the crew. A steer the captain sent
  * meanwhile rides into the running turn at that step; a request carrying
- * FM_SEAT_STEER_WORD answers with the FM_SEAT_STEERED_TITLE card.
+ * FM_SEAT_STEER_WORD answers with the FM_SEAT_STEERED_TITLE card, naming
+ * every captain message the turn holds.
  */
 export const FM_SEAT_HOLD_MARKER = "keep looking at the crew";
 export const FM_SEAT_STEER_WORD = "and check the anchor chain";
@@ -216,7 +224,8 @@ export function spentPlanRefusal(resetsAt: number) {
  * A Claude seat cut off (`cutClaudeSeat`): the typed refusal every
  * Firstmate request the Claude client makes meets, per class - the
  * vendor's 401, a 429 on a spent plan with its reset, or its 403
- * organisation refusal.
+ * organisation refusal. A lost sign-in's 401 also meets every other
+ * request the Claude client signs, the reply check included.
  */
 type ClaudeSeatCut =
   | { class: "signed_out" }
@@ -351,6 +360,24 @@ function servedToolName(body: string, name: string): string {
   if (body.includes(`"name":"${prefixed}"`)) return prefixed;
   if (name === "bash" && body.includes(`"name":"${CLAUDE_SHELL}"`)) return CLAUDE_SHELL;
   return name;
+}
+
+/**
+ * A scripted first mate call as the request serves it: while the request
+ * offers the command tool (docs/axi-commands.md, "The first mate's
+ * commands"), the app tool the script names goes out as that tool's command.
+ */
+function asServedToSeat(
+  body: string,
+  call: ScriptedCall,
+): Pick<ScriptedCall, "args"> & { name: string } {
+  const served = requestToolNames(body);
+  const offers = (name: string) =>
+    served.includes(name) || served.includes(`${CLAUDE_SEAT_TOOL_PREFIX}${name}`);
+  const words = seatCommandWords(call.name);
+  if (!words || offers(call.name) || !offers(SEAT_COMMAND_TOOL_NAME)) return call;
+  const input = JSON.stringify(call.args).replaceAll("'", "'\\''");
+  return { name: SEAT_COMMAND_TOOL_NAME, args: { command: `${words} --input '${input}'` } };
 }
 
 /** Work whose title carries this is sorted as a chore by the mock classifier. */
@@ -563,7 +590,11 @@ export function settleNeedle(haystack: string, marker: string): string {
 }
 
 export async function startMockProvider(
-  options: { scenarios?: readonly Scenario[] } = {},
+  options: {
+    scenarios?: readonly Scenario[];
+    /** What the service counts a request's input as, for a conversation too long to send; undefined counts as usual. */
+    inputTokens?: (body: string) => number | undefined;
+  } = {},
 ): Promise<MockProviderServer> {
   const scenarios = (options.scenarios ?? []).map((start) => start());
   const replyCheckScenarios = (options.scenarios ?? []).flatMap((start, index) => {
@@ -642,6 +673,7 @@ export async function startMockProvider(
         // so the persona line identifies who is asking (the Firstmate or a
         // crewmate).
         const isFirstmate = rawBody.includes(FIRSTMATE_PERSONA);
+        const claudeClient = req.headers["user-agent"]?.startsWith("claude-cli/") === true;
         const scriptedInput = scriptedResponseInput(rawBody, !isFirstmate);
         const body = scriptedInput.body;
         const wantsStream = body.includes('"stream":true') || body.includes('"stream": true');
@@ -654,7 +686,12 @@ export async function startMockProvider(
           body.lastIndexOf('"role": "user"'),
         );
         const latestUserTail = lastUserIndex >= 0 ? body.slice(lastUserIndex) : body;
-        const usage = { prompt_tokens: 42, completion_tokens: 17, total_tokens: 59 };
+        const counted = options.inputTokens?.(rawBody) ?? MOCK_USAGE.prompt_tokens;
+        const usage = {
+          ...MOCK_USAGE,
+          prompt_tokens: counted,
+          total_tokens: counted + MOCK_USAGE.completion_tokens,
+        };
         const hasToolResults =
           latestUserTail.includes('"tool_call_id"') ||
           latestUserTail.includes('"tool_use_id"') ||
@@ -672,9 +709,10 @@ export async function startMockProvider(
           // the prompt asks beside any wake (INF-11307); a spec's scripted
           // calls go as written.
           const calls = isFirstmate
-            ? asWritten || !captainAsk
-              ? scripted
-              : scripted.map((call) => namingAsk(call, captainAsk))
+            ? (asWritten || !captainAsk
+                ? scripted
+                : scripted.map((call) => namingAsk(call, captainAsk))
+              ).map((call) => asServedToSeat(rawBody, call))
             : scripted.map(withDeclaredRisk);
           if (responsesDialect) {
             beginResponsesStream(res, requestNumber);
@@ -948,6 +986,21 @@ export async function startMockProvider(
           port: (server.address() as AddressInfo).port,
         };
 
+        // A lost sign-in (`cutClaudeSeat`) refuses every request its login
+        // signs, the way the vendor answers a dead login. The boxed Claude
+        // client signs each request with the one dummy token, so the reply
+        // check the app asks on the seat's own account meets the 401 too:
+        // served after the seat's own 401, it reads as the provider accepting
+        // the login again and ends the pause (docs/quota.md, "Clearing, only
+        // when a fact changes").
+        if (seatCut?.class === "signed_out" && anthropicMessages && (isFirstmate || claudeClient)) {
+          writeAnthropicError(res, 401, {
+            type: "authentication_error",
+            message: "invalid x-api-key",
+          });
+          return;
+        }
+
         // The reply check: the app asks it about every captain message,
         // beside the conversation, and it quotes the captain's words. Only a
         // scenario that answers it is asked; otherwise the stand-in answers
@@ -1004,15 +1057,13 @@ export async function startMockProvider(
           return;
         }
 
-        // The Firstmate's Claude seat cut off (`cutClaudeSeat`): the class's
-        // typed refusal, the way the vendor answers it.
+        // The Firstmate's Claude seat cut off by a spent plan or a refusal
+        // (`cutClaudeSeat`): the class's typed refusal, the way the vendor
+        // answers it. These stay the seat's alone, unlike a lost sign-in: a
+        // served turn ends neither, and a spent plan cut `once` is the seat's
+        // next request.
         if (isFirstmate && anthropicMessages && seatCut) {
-          if (seatCut.class === "signed_out") {
-            writeAnthropicError(res, 401, {
-              type: "authentication_error",
-              message: "invalid x-api-key",
-            });
-          } else if (seatCut.class === "no_headroom") {
+          if (seatCut.class === "no_headroom") {
             const { status, error, headers } = spentPlanRefusal(seatCut.resetsAt);
             if (seatCut.once) seatCut = null;
             writeAnthropicError(res, status, error, headers);
@@ -1025,15 +1076,28 @@ export async function startMockProvider(
           return;
         }
 
-        // The Firstmate holding its turn open for a steer (FM_SEAT_HOLD_MARKER).
-        if (isFirstmate && wantsStream && body.includes(FM_SEAT_HOLD_MARKER)) {
+        // Tool-result legs keep the last user input. An older held turn in the transcript must not take a new ask.
+        const heldInput =
+          isFirstmate && wantsStream && body.includes(FM_SEAT_HOLD_MARKER)
+            ? (latestServedTurn(body)
+                ?.segments.filter((part) => part.kind === "user")
+                .map((part) => part.body)
+                .join("\n") ??
+              providerMessages(body).findLast((part) => part.role === "user")?.text)
+            : undefined;
+        if (heldInput?.includes(FM_SEAT_HOLD_MARKER) || heldInput?.includes(FM_SEAT_STEER_WORD)) {
           if (latestUserTail.includes(FM_SEAT_STEER_WORD)) {
+            // The card answers both messages the turn holds, the look and the
+            // steer, so it names each: naming only the newest leaves the look
+            // to the answer check's retry and its missed-message notice.
+            const held = inTurnOpenAsks(body);
             streamToolCalls([
               {
                 name: "emit_card",
                 args: {
                   title: FM_SEAT_STEERED_TITLE,
                   body: "<p>The anchor chain is sound, and the crew is idle.</p>",
+                  ...(held.length > 0 ? { ask_id: held } : {}),
                 },
               },
             ]);
@@ -1313,6 +1377,14 @@ export async function startMockProvider(
                   goal: mockSpawnGoal(title),
                   user_words: `${SPAWN_PROMPT_MARKER} ${title}`,
                   ...(bound ? { repo_id: bound[1] } : {}),
+                  // No scripted direction lets a change merge on its own as it
+                  // starts, so a spawn that does not ask who merges leaves its
+                  // merging to the project and its merge offer, which a project
+                  // that asks first with a heard direction requires
+                  // (START_DIRECTION_UNSET, src/core/prompts/startDirection.ts).
+                  ...(title.includes(AUTONOMY_ASK_MARKER)
+                    ? {}
+                    : { leave_merging_to_project: true }),
                   // A task that only answers, in its project (FI3-1571 piece 4).
                   ...(title.includes(WRITE_ASK_ANSWER_MARKER) ||
                   title.includes(UNSAFE_DATA_READER_MARKER) ||
@@ -1522,29 +1594,46 @@ export async function startMockProvider(
 }
 
 /**
- * The captain's message the served turn carries: the newest open_asks row
- * in the in-turn state, after playing every served context in order. A
+ * The captain's message the served turn carries: the newest of
+ * `inTurnOpenAsks`. None when no row is in turn.
+ */
+export function newestOpenAsk(served: string): string | undefined {
+  return inTurnOpenAsks(served).at(-1);
+}
+
+/**
+ * The captain's messages the served turn holds, oldest first: the open_asks
+ * rows in the in-turn state, after playing every served context in order. A
  * complete context lists every open message; a context of changes lists
  * only the rows that changed, replacing earlier rows by ask_id, and the ids
- * it removed. Each row is a table line (`<ask_id>,"<sent>",<state>`) or,
+ * it removed. A complete context after a fold lists them as open_ask_lines,
+ * newest first and without their times, which a later changed or removed row replaces. Each row is a table line (`<ask_id>,"<sent>",<state>`) or,
  * when a row carries a nested field such as `running`, a list item
  * (`- ask_id: ...` then `sent:` and `state:`). The encoder quotes an id that
  * reads as a number (all digits, or digits around one e), wherever it
- * stands. None when no row is in turn.
+ * stands.
  */
-export function newestOpenAsk(served: string): string | undefined {
+export function inTurnOpenAsks(served: string): string[] {
   const rows = new Map<string, { sent: string; inTurn: boolean }>();
   for (const chunk of served.split("context (not the user)").slice(1)) {
     const text = chunk.replaceAll("\\n", "\n").replaceAll('\\"', '"');
     // A complete context lists every open message, or none by leaving the section out.
     if (/^delivery: "?complete/m.test(text) || /^removed_sections.*\bopen_asks\b/m.test(text))
       rows.clear();
-    const at = text.search(/^open_asks[[:]/m);
-    if (at < 0) continue;
-    const rest = text.slice(at).split("\n").slice(1);
+    const section = (name: string) => {
+      const at = text.search(new RegExp(`^${name}[[:]`, "m"));
+      if (at < 0) return [];
+      const lines = text.slice(at).split("\n").slice(1);
+      const end = lines.findIndex((line) => !/^\s/.test(line));
+      return end < 0 ? lines : lines.slice(0, end);
+    };
+    // Every line sorts before a row that has its time, and each before the line above it.
+    section("open_ask_lines").forEach((line, n) => {
+      const id = line.match(/^\s*"?([0-9a-f]{8})"?,/)?.[1];
+      if (id) rows.set(id, { sent: `0${9999 - n}`, inTurn: line.includes(IN_TURN) });
+    });
     let item: { sent: string; inTurn: boolean } | undefined;
-    for (const line of rest) {
-      if (!/^\s/.test(line)) break;
+    for (const line of section("open_asks")) {
       const removed = line.match(/^\s*removed\[\d+\]: (.*)$/);
       if (removed)
         for (const id of removed[1]?.split(",") ?? []) rows.delete(id.trim().replaceAll('"', ""));
@@ -1562,10 +1651,10 @@ export function newestOpenAsk(served: string): string | undefined {
       }
     }
   }
-  let newest: { id: string; sent: string } | undefined;
-  for (const [id, row] of rows)
-    if (row.inTurn && (!newest || row.sent > newest.sent)) newest = { id, sent: row.sent };
-  return newest?.id;
+  return [...rows]
+    .filter(([, row]) => row.inTurn)
+    .sort(([, a], [, b]) => (a.sent < b.sent ? -1 : a.sent > b.sent ? 1 : 0))
+    .map(([id]) => id);
 }
 
 /** Whether the newest captain segment served is words they typed, not a card's choice. */

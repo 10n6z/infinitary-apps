@@ -3,6 +3,8 @@
 // the body, above the goal"). These moved from the record's frame to the
 // window with the Info tab; each case is the frame test it was ported from.
 import { describe, expect, it } from "vitest";
+import { inLanguage } from "./i18n/current";
+import * as m from "./i18n/messages.generated";
 import {
   partsDoTheWork,
   partsStatusOf,
@@ -246,6 +248,37 @@ describe("the record's attention sentence", () => {
       expect(say(task({ ...runs, ...parts }))?.title).toBe("Its 2 parts do the work");
   });
 
+  // INF-13436's review, the captain's answer "Count the work under finished parts in the sentence
+  // too": the sentence names the work the status word reads, a build under an answered plan included.
+  it("counts the open work under a parent's finished parts beside its open parts", () => {
+    const parent = { status: "open", activity: null, startPolicy: "on-request" } as const;
+    const plan = task({ key: "DEMO-43", status: "done", activity: null, closedReason: "answered" });
+    const backlog = task({ key: "DEMO-44", ...parent });
+    const build = task({ key: "DEMO-47" });
+    const review = task({ key: "DEMO-48", activity: "idle", waitingCardId: "card" });
+    const queued = task({ key: "DEMO-49", status: "open", activity: null });
+    const of = (parts: TaskDetail[], partsUnderFinished: TaskDetail[]) =>
+      say(
+        task({
+          ...parent,
+          children: { total: parts.length, closed: 1 },
+          parts,
+          partsUnderFinished,
+        }),
+      );
+    expect(of([plan, backlog], [build, review, queued])).toMatchObject({
+      title: "Waiting for 1 of its 2 parts",
+      guidance:
+        "1 in your backlog. Under its finished parts: 1 waiting on you, 1 working and 1 queued. This task closes by itself once its parts close.",
+    });
+    expect(of([plan], [build])).toMatchObject({
+      title: "Waiting for the work under its finished parts",
+      guidance: "Under its finished parts: 1 working.",
+    });
+    // An older home sends no work under finished parts: the open part alone speaks, as before.
+    expect(of([plan, backlog], [])?.title).toBe("Its last part waits for your Start");
+  });
+
   // INF-6805's plan, piece 2: "The order is Waiting on you, Interrupted, Working, Starting, Idle,
   // Queued, Backlog", for a parent that never runs.
   it("gives a parent that never runs its open parts' most pressing status", () => {
@@ -399,8 +432,103 @@ describe("the record's attention sentence", () => {
     expect(waiting?.title).toContain("start time was due");
   });
 
+  // INF-13309's finding 3: the bar's Could not start notice says a failed start's reason, and that it
+  // starts again by itself, so the attention sentence says neither its wait line nor Waiting for Start.
+  it("leaves a failed start's wait line and Waiting for Start to the bar's notice", () => {
+    const queueWait = {
+      line: "Could not start. No crewmate could start · since Sep 16, 7:00 AM",
+      since: now - 60_000,
+    };
+    const waits: NonNullable<TaskDetail["waits"]> = [
+      { id: "backlog", kind: "backlog", label: "Waiting for Start", since: now - 60_000 },
+    ];
+    expect(
+      say(
+        task({
+          status: "open",
+          startPolicy: "on-request",
+          startNotice: { reason: "No crewmate could start", retries: true },
+          queueWait,
+          waits,
+        }),
+      ),
+    ).toBeNull();
+    expect(say(task({ status: "open", startPolicy: "on-request", queueWait }))?.title).toBe(
+      queueWait.line,
+    );
+    expect(say(task({ status: "open", startPolicy: "on-request", waits }))?.title).toContain(
+      "Waiting for Start",
+    );
+  });
+
+  // INF-18136: the sentence read Task failed and Waiting for Start in English in every window.
+  it("words its titles, guidance and wait times in the window's language", () => {
+    const read = () => [
+      say(task({ status: "dropped", closedReason: "failed" })),
+      say(task({ blockedBy: ["DEMO-38"] })),
+      say(task({ status: "open", flags: { ...task().flags, blocked: true } })),
+      say(task({ activity: "idle", flags: { ...task().flags, needsYou: true } })),
+      say(task({ status: "open", children: { total: 3, closed: 1 } })),
+      say(
+        task({
+          status: "open",
+          startPolicy: "on-request",
+          waits: [{ id: "backlog", kind: "backlog", label: m.taskWaitBacklog() }],
+        }),
+      ),
+      say(
+        task({
+          status: "open",
+          waits: [
+            {
+              id: "start",
+              kind: "start",
+              label: m.taskWaitScheduledStart(),
+              next: { kind: "start", at: now - 60_000 },
+            },
+          ],
+        }),
+      ),
+    ];
+    const titles = (language: string) =>
+      inLanguage(language, read).map((said) => [said?.title, said?.guidance]);
+    const de = titles("de");
+    expect(de.slice(0, 6)).toEqual([
+      ["Aufgabe fehlgeschlagen", "Frag deinen ersten Offizier, wie es weitergehen soll."],
+      ["Wartet auf DEMO-38", "Diese Aufgabe wird von anderer Arbeit blockiert."],
+      [
+        "Eine Aufgabe, auf die sie wartet, wurde aufgegeben",
+        "Frag deinen ersten Offizier vor dem Start nach ihren Abhängigkeiten.",
+      ],
+      ["Die Arbeit ist pausiert", "Es wurde noch kein Grund gemeldet."],
+      ["Ihre 3 Teile erledigen die Arbeit", "1 geschlossen, 2 noch offen."],
+      ["Wartet auf Starten", ""],
+    ]);
+    expect(de[6]?.[0]).toMatch(/^Geplanter Start · Startzeit war fällig /);
+    expect(de[6]?.[1]).toBe(
+      "Die festgehaltene Startzeit verspricht nicht, dass die Arbeit wieder aufgenommen wurde.",
+    );
+    const ja = titles("ja");
+    expect(ja[0]?.[0]).toBe("タスクが失敗しました");
+    expect(ja[5]).toEqual(["開始待ち", ""]);
+    expect(ja[6]?.[0]).toMatch(/^開始予定 · 開始は .+ の予定でした$/);
+    expect(titles("ar")[5]).toEqual(["بانتظار «بدء»", ""]);
+    expect(titles("en").slice(0, 6)).toEqual([
+      ["Task failed", "Ask your first mate how to continue."],
+      ["Waiting on DEMO-38", "This task is blocked by other work."],
+      [
+        "A task it waits on was dropped",
+        "Ask your first mate about its dependencies before starting.",
+      ],
+      ["Work is paused", "No reason has been reported yet."],
+      ["Its 3 parts do the work", "1 closed, 2 still open."],
+      ["Waiting for Start", ""],
+    ]);
+  });
+
   // INF-5578 finding 4: the tile named where a line of waits stops while the
   // record named only the task waited on; the record says the same as the tile.
+
   it("names where a lone task wait's line stops, keeping when the wait was recorded", () => {
     const waits: NonNullable<TaskDetail["waits"]> = [
       {

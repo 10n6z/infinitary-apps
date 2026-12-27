@@ -74,6 +74,7 @@ declare module "@infinitary/contracts" {
     | "tasks.board"
     | "tasks.detail"
     | "tasks.search"
+    | "tasks.asks"
     | "feed.recent"
     | "forge.changes"
     | "automation.list"
@@ -90,7 +91,7 @@ declare module "@infinitary/contracts" {
 
   /**
    * Physical-system observations, not task limits or available scheduling capacity.
-   * A panel sees installed memory, the one memory-used figure and Mac pressure.
+   * A panel sees installed memory, the one memory-used figure, Mac pressure, known disks and graphics use.
    * It does not see the raw counts, so it cannot compute its own RAM used.
    * Unknown never means zero usage. A missing figure is unknown, never zero.
    * Ages come from the home's receiver, not a computer's wall clock.
@@ -102,6 +103,8 @@ declare module "@infinitary/contracts" {
         ageMs: number;
         /** Bytes of installed memory counted as used. Absent means unknown, never zero. */
         memoryUsedBytes?: number;
+        /** The localized startup disk name and working-copy disk names with their byte counts. A missing list or disk means unknown, never zero. */
+        disks?: { name: string; freeBytes: number; totalBytes: number }[];
         observation: {
           status: "sampled";
           epoch: string;
@@ -113,6 +116,11 @@ declare module "@infinitary/contracts" {
             /** Absent when this reading did not carry a Mac pressure level. */
             memoryPressure?: "normal" | "warning" | "critical";
           };
+          /**
+           * The share of the graphics chip in use, 0 to 1, which a Mac with an
+           * Apple chip reads. Absent means unknown, never zero.
+           */
+          graphics?: { busyFraction: number };
         };
       }
     | {
@@ -239,6 +247,15 @@ declare module "@infinitary/contracts" {
     firstmate?: "assigned" | "handed";
     kind: "work" | "question" | "decision" | "operation";
     title: string;
+    /**
+     * Its name in at most three words, as its title's author wrote it. Absent when none was written,
+     * and on an older home: the title's first three words stand in for it.
+     */
+    shortTitle?: string;
+    /**
+     * The goal text: null on a board, search or key row, whole on \`tasks.detail\`;
+     * an older home sends it on every row.
+     */
     goal: string | null;
     /** 0 urgent .. 3 low. */
     priority: number;
@@ -267,7 +284,7 @@ declare module "@infinitary/contracts" {
      */
     waitChain?: { on: string; end?: string; until?: number; update?: true };
     /** The home’s dated start-wait line, also read by the first mate. */
-    queueWait?: { line: string; since?: number };
+    queueWait?: { line: string; since?: number; starts?: number };
     /**
      * Started work that went back to the backlog: when it went. It waits for Start with its work
      * kept. Absent otherwise, and on an older home.
@@ -282,8 +299,16 @@ declare module "@infinitary/contracts" {
      * state. Absent while it is not pinned, and on an older home.
      */
     pinnedAt?: number;
-    /** Its parts: how many, how many are closed, and the closed ones' ids in the order they closed, oldest first (absent on an older home). */
-    children: { total: number; closed: number; closedIds?: string[] };
+    /**
+     * Its parts: how many, how many are closed, and the closed ones' ids in the order they closed, oldest first (absent on an older home).
+     * \`tree\` counts every task under it at any depth the same way, on a board row one of whose parts has parts of its own.
+     */
+    children: {
+      total: number;
+      closed: number;
+      closedIds?: string[];
+      tree?: { total: number; closed: number; closedIds: string[] };
+    };
     /** Reachable shown ready decision, null on hidden/working/closed tasks. */
     waitingCardId: string | null;
     /** A saved marked answer waits for the captain’s Done, even after it is read. */
@@ -317,9 +342,9 @@ declare module "@infinitary/contracts" {
     /**
      * Where it runs when another computer runs it: that computer's name as the feed says it, where as
      * the row says it after the project (\`on <name>\`, or \`as <user>\` for another user of this
-     * computer), and, on open or underway work, the core's single reach reading; \`catchingUpSince\`
-     * (epoch ms) while that computer is connected and still catching up with the task. Absent for a
-     * task this computer runs.
+     * computer), both in the window's language, and, on open or underway work, the core's single
+     * reach reading; \`catchingUpSince\` (epoch ms) while that computer is connected and still catching
+     * up with the task. Absent for a task this computer runs.
      */
     place?: {
       name: string;
@@ -536,6 +561,13 @@ declare module "@infinitary/contracts" {
     failed: number;
     /** Queued or running. */
     running: number;
+    /**
+     * Of \`running\`, the checks their CI has not started, waiting in its own
+     * queue, and since when the first waited (epoch ms). Absent with none,
+     * and from an older home.
+     */
+    queued?: number;
+    queuedSince?: number;
     failedNames: string[];
   };
 
@@ -556,8 +588,16 @@ declare module "@infinitary/contracts" {
     nextBatchAt: number | null;
     /** When the captain paused new batches, or null while they form; absent from a home before batch controls. */
     paused?: number | null;
+    /** Since when a Start now waits for its batch to open; absent with none, or from an older home. */
+    starting?: number;
+    /** The last Start now, when it started no batch, and why in the captain's language. */
+    startFailed?: { at: number; reason: string };
     /** Waiting-line practice ran against a verified snapshot of the currently held batch. */
     practiceOnHeld?: boolean;
+    /** Waiting-line practice ran against the early run's commit of the stale held batch ahead. */
+    practiceOnTrial?: boolean;
+    /** When the check the line reads from finished, while no newer check has replaced that saved result. */
+    practiceAt?: number;
     /** The approved changes waiting, in approval order. */
     line: (PanelBatchTask & {
       at: number;
@@ -567,6 +607,14 @@ declare module "@infinitary/contracts" {
       practiceAheadKey?: string | null;
       /** Key of the unmerged change practice skipped it for, with no \`practice\` result of its own. */
       practiceWaitsKey?: string;
+      /** It clashes on the early run's commit, with no \`practice\` result of its own. */
+      practiceClashes?: boolean;
+      /** No reading: the open batch ahead is stale with no early run to count on. */
+      practiceWaitsBatch?: boolean;
+      /** The branch work goes into, which this outside pull request clashes with. */
+      practiceClashesWith?: string;
+      /** Its pushed branch is no longer at the approved version. */
+      practiceMoved?: boolean;
     })[];
     open: {
       number: number | null;
@@ -580,6 +628,11 @@ declare module "@infinitary/contracts" {
         at: number;
         checks: string[];
         detail: string | null;
+        /**
+         * The host never said how its merge ended, and its pull request is still open there:
+         * not confirmed, never refused. Absent otherwise, and from an older home.
+         */
+        unconfirmed?: true;
       } | null;
       /** In the host's own merge queue. */
       queued: boolean;
@@ -592,6 +645,12 @@ declare module "@infinitary/contracts" {
        * since the batch first waited for it; absent with none, and from an older home.
        */
       waits?: (PanelBatchTask & { since: number })[];
+      /**
+       * Its checks passed at its version with nothing holding it: since when, how many merges the
+       * host failed since, and the host's words for the last. Absent while its checks run or it is
+       * held, and from an older home.
+       */
+      merging?: { since: number; tries: number; said: string | null };
       checks: PanelBatchChecks | null;
       /**
        * The task repairing its hold: the one recorded as its repair, or a held batch of one's own
@@ -656,6 +715,44 @@ declare module "@infinitary/contracts" {
    * is read for empty words.
    */
   export type PanelTaskSearch = PanelTaskRow[];
+
+  /**
+   * Where a merged or landed task stands in a release. \`build\`: the project's history holds the
+   * commit the first mate's computer runs, so \`holds\` says whether that build holds the merge,
+   * \`version\` is its version and \`lacking\` names each connected computer whose build lacks it.
+   * \`tag\`: the earliest tag holding the merge, or null while none does.
+   */
+  export type PanelReleaseFact =
+    | { kind: "build"; holds: boolean; version: string; lacking: string[] }
+    | { kind: "tag"; tag: string | null };
+
+  /** One of your messages that started work: when you sent it, its words and its own work's tasks. */
+  export type PanelTaskAsk = {
+    id: string;
+    at: number;
+    /** Its words, cut at 280 characters. */
+    words: string;
+    /** Present when \`words\` was cut. */
+    cut?: true;
+    /** Its own work's task ids: the board's rows, or \`PanelTaskAsks.tasks\`' for kept work the board no longer lists. */
+    taskIds: string[];
+  };
+
+  /**
+   * \`tasks.asks\` (\`reads.subscribe("tasks.asks", listener)\`): each followed message of yours whose
+   * own work holds a task the board lists, newest first, at most 200, with each merged task's
+   * release fact. A message stays until seven days after its work is closed and in effect.
+   */
+  export type PanelTaskAsks = {
+    /** Moves each time the answer says something new; a lower one is stale. */
+    seq: number;
+    at: number;
+    asks: PanelTaskAsk[];
+    /** Rows of kept merged work the board no longer lists. */
+    tasks: PanelTaskRow[];
+    /** Each merged or landed task's release fact, by id; none while its tags are unread. */
+    releases: Record<string, PanelReleaseFact>;
+  };
 
   // --- knowledge, in every build ----------------------------------------------
 
@@ -1003,7 +1100,10 @@ declare module "@infinitary/contracts" {
     font: { fonts: { app?: string; reading?: string; code?: string } };
     "window-wash": { strength: number };
     "window-size": { size: number };
+    /** Whether the crew labels show at all, whatever they show. */
     "crew-model-names": { visible: boolean };
+    /** What each crewmate's label in the crew animation shows: its model, its task's key, its task's short title, or nothing. */
+    "crew-labels": { label: "model" | "key" | "short" | "off" };
     /** Whether the ambient music is on, paused by the captain, its style and its volume in percent. */
     "ambient-music": { on: boolean; paused: boolean; style: string; volume: number };
     notifications: { enabled: boolean };
@@ -1033,31 +1133,33 @@ declare module "@infinitary/contracts" {
           ? PanelTaskDetail
           : N extends "tasks.search"
             ? PanelTaskSearch
-            : N extends "forge.changes"
-              ? PanelForgeChanges
-              : N extends "automation.list"
-                ? PanelAutomationRules
-                : N extends "automation.kept"
-                  ? PanelKeptJobs
-                  : N extends "batches.list"
-                    ? PanelBatches
-                    : N extends "knowledge.collections"
-                      ? PanelKnowledgeCollections
-                      : N extends "knowledge.graph"
-                        ? PanelKnowledgeGraph
-                        : N extends "knowledge.concepts"
-                          ? PanelKnowledgeConcepts
-                          : N extends "knowledge.findings"
-                            ? PanelKnowledgeFindings
-                            : N extends "knowledge.entry"
-                              ? PanelKnowledgeEntryRead
-                              : N extends "knowledge.directions"
-                                ? PanelKnowledgeDirections
-                                : N extends "knowledge.direction"
-                                  ? PanelKnowledgeDirectionRead
-                                  : N extends "settings.current"
-                                    ? PanelSettings
-                                    : PanelFeedLine[];
+            : N extends "tasks.asks"
+              ? PanelTaskAsks
+              : N extends "forge.changes"
+                ? PanelForgeChanges
+                : N extends "automation.list"
+                  ? PanelAutomationRules
+                  : N extends "automation.kept"
+                    ? PanelKeptJobs
+                    : N extends "batches.list"
+                      ? PanelBatches
+                      : N extends "knowledge.collections"
+                        ? PanelKnowledgeCollections
+                        : N extends "knowledge.graph"
+                          ? PanelKnowledgeGraph
+                          : N extends "knowledge.concepts"
+                            ? PanelKnowledgeConcepts
+                            : N extends "knowledge.findings"
+                              ? PanelKnowledgeFindings
+                              : N extends "knowledge.entry"
+                                ? PanelKnowledgeEntryRead
+                                : N extends "knowledge.directions"
+                                  ? PanelKnowledgeDirections
+                                  : N extends "knowledge.direction"
+                                    ? PanelKnowledgeDirectionRead
+                                    : N extends "settings.current"
+                                      ? PanelSettings
+                                      : PanelFeedLine[];
 
   // --- the app's own record, through SQL -------------------------------------
 
@@ -1078,7 +1180,14 @@ declare module "@infinitary/contracts" {
     | "v_routing_v1"
     | "v_placements_v1"
     | "v_projects_v1"
-    | "v_repos_v1";
+    | "v_repos_v1"
+    | "v_task_time_v1"
+    | "v_task_links_v1"
+    | "v_task_tags_v1"
+    | "v_cards_v1"
+    | "v_card_answers_v1"
+    | "v_card_threads_v1"
+    | "v_captain_messages_v1";
 
   /** A value bound to a \`?\` in the query, in order. */
   export type SqlParam = string | number | null;
@@ -1496,9 +1605,11 @@ declare module "@infinitary/contracts" {
     | "automation-pause-all"
     | "automation-state"
     | "card-size"
+    | "card-view"
     | "copy-stop"
     | "cost-limit"
     | "crew-grouping"
+    | "crew-labels"
     | "crew-model-names"
     | "crew-reasoning"
     | "crew-slots"
@@ -1508,6 +1619,7 @@ declare module "@infinitary/contracts" {
     | "decision-model"
     | "decision-use-off"
     | "device-fix-work"
+    | "device-hours"
     | "device-keep"
     | "device-rename"
     | "device-try-again"
@@ -1521,6 +1633,7 @@ declare module "@infinitary/contracts" {
     | "integration-settings"
     | "kept-job-check"
     | "language"
+    | "live-voice-style"
     | "model-pins"
     | "models-check"
     | "notifications"
@@ -1577,7 +1690,15 @@ declare module "@infinitary/contracts" {
    */
   export type PanelSummaryPart =
     | { text: string; strong?: boolean; onRest?: boolean }
+    | PanelSummaryAge
     | PanelSummaryLine;
+
+  /**
+   * How long ago something happened, from its time in milliseconds since 1970
+   * (\`Date.now()\`): the app draws it as the feed draws a line's age (now, 3m,
+   * 2h, 1d) and keeps it current while the panel's page is let go.
+   */
+  export type PanelSummaryAge = { since: number };
 
   /**
    * The newest thing a collapsed panel holds, as one line that takes its
@@ -1600,16 +1721,32 @@ declare module "@infinitary/contracts" {
   /**
    * The panel on its rail, from its own code: its page keeps running while
    * it is collapsed, so it can say what it holds, and - with \`presence\`
-   * \`{ "code": true }\` - whether it shows at all.
+   * \`{ "code": true }\` - whether it shows at all. A page out of sight for a
+   * minute while nobody touches the window may be let go and born again when
+   * it shows or what it reads changes; \`kept\` hands the new page its place.
    */
   export type PanelRail = {
-    /** It is collapsed now: its page runs on, out of sight. */
+    /** It is collapsed now: its page runs on, out of sight, until it is let go. */
     collapsed: boolean;
+    /**
+     * What this panel last kept (\`keep\`) as this page was born, or null: its
+     * place, such as an open group, a search or the focused row.
+     */
+    kept: StoreValue;
+    /**
+     * Keeps the panel's place for the next page of it, at most 4,096 bytes of JSON, held by the app's
+     * window until it closes: a page born again after it was let go starts from it, so a person finds
+     * the panel as they left it. A later keep replaces it; it is never this page's state. Where the
+     * place cannot be kept, such as on the phone, the keep is logged and settles.
+     */
+    keep: (value: StoreValue) => Promise<void>;
     /**
      * What it holds, drawn by the app in its header while it is collapsed: at most four parts of at
      * most 32 characters, such as \`[{ text: "2 waiting", strong: true }, { text: "1 working" }]\`. One
      * of them may be a line instead (\`PanelSummaryLine\`), such as \`[{ line: "merged", lead: "FI3-12",
-     * tone: "ok" }, { text: "now" }]\`: it takes the title's place while it shows. Null clears it.
+     * tone: "ok" }, { text: "now" }]\`: it takes the title's place while it shows. A part may be an
+     * age instead (\`PanelSummaryAge\`, such as \`{ since: line.at }\`), which the app keeps current. Null
+     * clears it.
      */
     summarize: (parts: PanelSummaryPart[] | null) => void;
     /**
@@ -1706,8 +1843,8 @@ declare module "@infinitary/contracts" {
    * Keeping a file for the panel's pages to show (docs/personal-panels.md,
    * "Files a panel shows"). \`keep\` copies the file at an absolute path on
    * this computer into the panel's own kept files and answers what to show
-   * it by. It rejects with words saying why for a link, a folder, the app's
-   * own sign-ins or keys, an empty file, a file over 1 GB, a PDF over 256 MB
+   * it by. It rejects with words saying why for a link, a folder, a file in
+   * a place closed to the files command, an empty file, a file over 1 GB, a PDF over 256 MB
    * or a kind the viewer does not show, judged by the file's own bytes,
    * never its name. A panel keeps at most 2 GB: a keep past that lets its
    * oldest files go first. Keeping the same bytes again names them anew and

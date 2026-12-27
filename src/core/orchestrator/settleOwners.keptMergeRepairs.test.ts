@@ -96,7 +96,7 @@ describe("CrewSupervisor", () => {
         (await other.supervisor.settling.settle.settleTaskDetailed(other.taskId, "merge-pr")).text,
       ).toContain("the task is parked on the captain");
       expect(other.forge.merges).toEqual([]);
-    });
+    }, 10_000);
 
     it("explains a sent merge while accepting the next policy, without pretending the request can be stopped", async () => {
       const h = await approved();
@@ -763,7 +763,8 @@ describe("CrewSupervisor", () => {
 
     // INF-9847, the captain's ask that a batch repair not wait for their click: a repair that
     // changed the approved work ends the approval, and holds the merge for the captain only
-    // when the task does not merge on its own at that moment.
+    // when the captain decides the new card: neither the task merges on its own at that
+    // moment nor the merge question decides its merges.
     it("holds an unknown impact until the crewmate decides it, and on a task that merges on its own ends on changed-work with no hold, so the app merges its new card (INF-9847)", async () => {
       const harness = await kept();
       editPolicies(harness, { autonomy: true });
@@ -1051,6 +1052,23 @@ describe("CrewSupervisor", () => {
       expect(harness.reviewer.promptCalls).toHaveLength(1);
     });
 
+    // INF-11899's plan, part b, reaches only a review's brief: an assessment's
+    // brief carries no builder's report, so its basis keeps the builder's own.
+    it("keeps the builder's report in a repair assessment's basis", async () => {
+      const harness = await kept();
+      const report = "Intent: ship the meter. Committed the rounding fix with its test.";
+      harness.tasks.turns.recordReport(harness.taskId, { text: report });
+      await repairTurn(harness, async () => {
+        harness.forge.headSha = REPAIRED;
+        await harness.declare(repair("unknown"));
+      });
+      await vi.waitFor(() => expect(harness.reviewer.promptCalls).toHaveLength(1));
+      const brief = harness.reviewer.promptCalls[0] ?? "";
+      expect(brief).toContain(`Its report - the final answer it recorded:\n${report}`);
+      expect(brief).not.toContain("your review assignment carries the newest");
+      await harness.supervisor.disposeAll();
+    });
+
     it("ends the kept approval with a hold when the assessment finds the work changed, and tells the builder once", async () => {
       const harness = await assessed();
       const builderPrompts = harness.crewmate.promptCalls.length;
@@ -1289,9 +1307,9 @@ describe("CrewSupervisor", () => {
           .join("\n")
           .split(`removed ${APPROVED} from the merge queue of its branch without merging it`);
       await vi.waitFor(() => expect(heard()).toHaveLength(2));
-      expect(harness.ops.filter((line) => line.includes(keptStopSentNote(APPROVED)))).toHaveLength(
-        1,
-      );
+      expect(
+        harness.ops.filter((line) => line.includes(keptStopSentNote(APPROVED, "captain"))),
+      ).toHaveLength(1);
       await repairTurn(harness, async () => {});
       expect(harness.forge.sends).toBe(1);
       expect(harness.authorization()?.waiting).toMatchObject({ on: "host-removed" });

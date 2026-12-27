@@ -61,15 +61,18 @@ import type { AccountCutOff, AccountRecord, HoldSeen, QuotaWait } from "./accoun
 import { AccountVaultCustom } from "./accountVaultCustom";
 import type { AccountVaultOptions } from "./accountVaultOptions";
 import { COPILOT_PROVIDER_ID, copilotMeterAuth } from "./copilotMeter";
+import { OPENAI_VOICE_MISSES, type OpenAiVoiceMiss } from "./customApiAccounts";
+import { type CustomApiSecrets, startCustomApiKeys } from "./customApiKeys";
 import { claudeLoginContext, MachineLogins } from "./machineLogins";
 import { ModelHoldBook } from "./modelHolds";
 import { modelLookup } from "./modelRuntime";
 import {
   activateAddedOneActive,
-  clearOneActivePinOnPause,
   migrateOneActivePins,
+  pinOneActiveOnPause,
   readOneActiveMigrated,
 } from "./oneActiveRegistry";
+import type { OpenAiVoice } from "./openAiVoiceSocket";
 import { authPathIn, enforceAuthFileMode, PiAccountBackend } from "./piAccountBackend";
 import type { AuthInteractionBridge, ResolvedProviderAuth } from "./piAuth";
 import { piReasoningCapabilities } from "./reasoning";
@@ -321,6 +324,7 @@ export class AccountVault {
         : githubEnterpriseHost(options.enterpriseHost);
     if (options.enterpriseHost !== undefined && !enterpriseHost)
       throw new Error(CODE_STEP_WORDS.badEnterprise);
+    this.machineLogins.refuseSecond(providerId, this.list(providerId).length);
     // Set before any await, so a second click cannot start another login
     // while this one still holds the client. The button's own busy flag
     // lives in the mounted tab and does not survive leaving it.
@@ -423,8 +427,38 @@ export class AccountVault {
       .filter((account) => isCustomApiProvider(account.providerId))
       .map((account) => this.pi.custom.view(account.id, account.label, account.enabled));
   }
+  /** Each saved custom connection's credential settings as `customViews` gives them, building no view. */
+  customCredentialFacts() {
+    return this.list()
+      .filter((account) => isCustomApiProvider(account.providerId))
+      .map((account) => this.pi.custom.credentialFacts(account.id, account.enabled));
+  }
   customChecked(accountId: string, modelId?: string) {
     return this.pi.custom.checked(accountId, modelId);
+  }
+  /** The connections whose key reaches OpenAI's live voices (docs/live-voice.md, "OpenAI"). */
+  openAiVoiceAccounts(): string[] {
+    return this.list()
+      .filter(
+        (account) =>
+          isCustomApiProvider(account.providerId) && this.pi.custom.openAiVoices(account.id),
+      )
+      .map((account) => account.id);
+  }
+  /**
+   * Why the nearest connection to OpenAI's own host reaches no live voice,
+   * when one is saved and none reaches one: off, without a key, with a key
+   * from a command, or at another address on that host.
+   */
+  openAiVoiceMiss(): OpenAiVoiceMiss | undefined {
+    const misses = this.list()
+      .filter((account) => isCustomApiProvider(account.providerId))
+      .flatMap((account) => this.pi.custom.openAiVoiceMiss(account.id) ?? []);
+    return OPENAI_VOICE_MISSES.find((miss) => misses.includes(miss));
+  }
+  /** One live voice connection, opened by the owner of its key. */
+  openAiVoiceSocket(accountId: string, voice: OpenAiVoice) {
+    return this.pi.custom.openAiVoiceSocket(accountId, voice);
   }
   customUnchecked(accountId: string) {
     return this.pi.custom.unchecked(accountId);
@@ -449,6 +483,20 @@ export class AccountVault {
     this.pi.custom.close(accountId);
   }
 
+  /**
+   * Keeps the keys given from Secrets there and takes further ones
+   * (`customApiKeys.ts`); `save` is Settings' own save of a checked draft.
+   */
+  keepCustomKeysIn(keys: CustomApiSecrets, save: (draftId: string) => Promise<unknown>): void {
+    startCustomApiKeys({
+      keys,
+      save,
+      custom: this.pi.custom,
+      accounts: () => this.list().filter((account) => isCustomApiProvider(account.providerId)),
+      unread: () => this.registryUnread,
+    });
+  }
+
   customSave(draftId: string, paused: boolean): Promise<AccountRecord> {
     return this.customConnections.customSave(draftId, paused);
   }
@@ -467,6 +515,7 @@ export class AccountVault {
     const account = this.requireAccount(accountId);
     if (isCustomApiProvider(account.providerId))
       throw new Error("Review or replace this connection's key in Intelligence.");
+    if (another) this.machineLogins.refuseAnother(account.providerId);
     const backend = this.requireBackend(account.providerId);
     const type = account.kind === "api_key" ? "api_key" : "oauth";
     // A second press while this login is open would start a second login.
@@ -627,7 +676,11 @@ export class AccountVault {
       return;
     }
     if (cutOff.class === "no_headroom" && cutOff.model && cutOff.resetsAt !== undefined) {
-      this.modelHolds.hold(accountId, cutOff.model, { ...seen, resetsAt: cutOff.resetsAt });
+      this.modelHolds.hold(accountId, cutOff.model, {
+        ...seen,
+        resetsAt: cutOff.resetsAt,
+        ...(cutOff.limit !== undefined ? { limit: cutOff.limit } : {}),
+      });
       return;
     }
     // A cut-off with a looser way back never replaces a stricter one that
@@ -742,6 +795,11 @@ export class AccountVault {
    */
   heldSpent(accountId: string): boolean {
     return this.cutOff(accountId)?.class === "no_headroom";
+  }
+
+  /** The models of the account a spent allowance holds now (`AccountPool.heldModels`). */
+  heldModels(accountId: string): string[] {
+    return this.modelHolds.standing(accountId).map((hold) => hold.model);
   }
 
   cutOff(accountId: string): AccountCutOff | undefined {
@@ -1157,6 +1215,19 @@ export class AccountVault {
   }
 
   /**
+   * When the catalog a Pi account's runtime serves of its provider was
+   * published (`PiAccountBackend.catalogDate`); undefined for any other
+   * account, or when no date is known.
+   */
+  piCatalogDate(accountId: string): Promise<number | undefined> {
+    const account = this.get(accountId);
+    if (!account || backendForProvider(account.providerId) !== "pi") {
+      return Promise.resolve(undefined);
+    }
+    return this.pi.catalogDate(this.refFor(account));
+  }
+
+  /**
    * The settled runtimes of enabled Pi accounts. The live pi.dev catalog
    * overlay lands per account (Pi only fetches it for a provider it holds a
    * credential for), so the provider-wide catalog is assembled from these
@@ -1200,7 +1271,7 @@ export class AccountVault {
     const account = this.requireRegistryAccount(accountId);
     if (isCustomApiProvider(account.providerId)) this.pi.custom.setEnabled(accountId, enabled);
     account.enabled = enabled;
-    clearOneActivePinOnPause(this.registry, account.providerId, accountId, enabled);
+    pinOneActiveOnPause(this.registry, account.providerId, accountId, enabled);
     if (enabled && isCustomApiProvider(account.providerId))
       void this.runtimeFor(accountId).catch(() => undefined);
     this.saveRegistry();

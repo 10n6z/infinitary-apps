@@ -50,6 +50,24 @@ When a rail runs out of room, the panels nearest its middle fold first.
 If even their headers do not fit, a row such as **2 more** lists the rest.
 Pick one there to bring it back to the rail.
 
+## Show a panel only in some projects
+
+The project filter at the top of the window focuses it on one project.
+You can choose the projects each panel belongs to, so the filter keeps the other panels out of the way.
+
+1. Open **Settings**, then **Panels**.
+2. Open the **⋯** menu at the end of a panel's row and pick **Projects**, or press P on the row.
+3. Choose **Selected projects** and tick the panel's projects.
+   Search by a project's name or key, or use **Select all shown**.
+4. Click **Save**.
+
+The row then says how many projects the panel shows in; rest on it to see which.
+While the window is focused on another project, the panel leaves its rail and its row reads **Off in** that project.
+Pick one of its projects or **All projects** to bring the panel back to the same place.
+Every panel starts on **All projects**, which shows it under every filter.
+You can also ask your first mate, such as "show Tasks only in my website project".
+A new panel you ask for about some of your projects starts in just those, and its note says how to change that.
+
 ## Remove a panel
 
 You can remove a panel you asked for, or one you added.
@@ -57,7 +75,7 @@ You can remove a panel you asked for, or one you added.
 - **On the rails.**
   Drag the panel's header onto the **Drop here to remove** box that appears above the message box, and let go.
 - **In Settings.**
-  Open **Settings**, then **Panels**, and click the trash button at the end of the panel's row.
+  Open **Settings**, then **Panels**, and pick **Remove** in the **⋯** menu at the end of the panel's row.
 - **With the keyboard.**
   Press ⌫ on the arrow in the panel's header, or on its row in **Settings**, **Panels**.
 
@@ -81,6 +99,9 @@ You can ask for a panel of your own.
 Tell your first mate what it should show, such as "Make me a panel that shows the weather in Tokyo".
 A crewmate builds it from the app's own parts, so it looks like the rest of Infinitary.
 
+Someone may have made it already: look through the panels people share in Settings → **Community**, or ask your first mate to look for you.
+The card for one of those names its author's GitHub account and what the panel reads, and nothing is added until you press **Add it**.
+
 After your crew has finished three tasks, an empty **Create your own panel** box appears at the top of the left rail.
 Click it to start the ask in the message box.
 Click its **Hide** to put it away for good.
@@ -103,11 +124,31 @@ Page and zoom a PDF with the arrow keys and + or -, play a video with Space, and
 **Save** copies the file into your Downloads folder.
 The panel keeps its own copy of each file, up to 2 GB, and lets the oldest go first.
 Its copies go when you remove the panel.
+If the panel has read your Google or X content, each copy also goes 30 days after the panel last kept it, or as soon as you delete that content in Settings → **Integrations**.
 On your iPhone or iPad, the file opens in your phone's own viewer instead, as [a card's files](/iphone-and-ipad/#open-a-cards-files) do.
+
+## What a panel can read
+
+A panel reads only what its card named when you added it, such as your tasks or the tokens each task used.
+A panel can also read your cards and what you chose on them, your answers on cards, the threads under your cards and your messages to the first mate.
+Its card names each of these before you choose **Add it**, and a newer version that wants one asks again.
+A panel never reads a card's full text or your settings.
+
+## Panels from your projects
+
+A repository can bring panels of its own, in its `.infinitary/panels` folder (see [Project files](/project-files/#panels)).
+Such a panel arrives off.
+Open **Settings**, then **Panels**, and find it under **From your projects**, by its project.
+Turn its switch on and choose **Add it** on the card that names what it reads and does.
+It then shows only in its own project, with the project's name in its header.
+
+When a newer version asks to read or do more, the version you added keeps showing and a small dot appears beside its name.
+Press the dot, then **Allow**, to see the new card; **Add it** shows the newer version.
+Removing the repository from Infinitary takes its panels away with their saved data.
 
 ## Turn your panels off
 
-**Settings**, **General**, **Your panels** turns off every panel your first mate built for you at once.
+**Settings**, **General**, **Your panels** turns off every panel your first mate built for you at once, panels from your projects included.
 While it is off, the list under **Your panels** lets you remove one of your own or added panels without running it.
 Confirm **Remove** to take away that panel and its saved data.
 If another panel shares that data, it stays with the remaining panel.
@@ -121,8 +162,8 @@ Turn them back on when you are ready.
 If one of your panels stops working, the panel says so, and the rest of the window carries on.
 
 When one of your panels needs a look, a small dot appears beside its name.
-The dot shows when the panel's work in the background stopped or is paused, when it waits for your OK to reach a service, or when its background reads keep failing.
+The dot shows when the panel's work in the background stopped or is paused, when it waits for your OK to reach a service, when its background reads keep failing, or when a newer version from your project asks for more.
 Rest on the dot, or reach it with Tab, to see one line about it.
-Press the dot, or press Enter, to open its details, then use the button there: **Retry**, **Update panel**, **Ask again** or **Ask the first mate**.
+Press the dot, or press Enter, to open its details, then use the button there: **Retry**, **Update panel**, **Allow**, **Ask again** or **Ask the first mate**.
 Press Esc to close the details.
 The Infinitary app on your iPhone or iPad shows the same dot; tap it to read the details.

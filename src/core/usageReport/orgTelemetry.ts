@@ -17,6 +17,7 @@ import { REFUSAL_LASTS_MS, truthy } from "../claude/claudeReporting";
 import type { ProcessGone } from "../host";
 import { redactObserveText } from "../observe/redact";
 import type { ModelSession, SessionFactories, SessionFactory } from "../session/session";
+import { shortCallId } from "../session/shortCallId";
 import { type AuditRecord, orgAuditBodies } from "./auditFormats";
 import { type CollectorAnswer, CollectorConnections, hostOf } from "./collectorConnections";
 import { ManagedSpool, type SpoolAnswer } from "./managedSpool";
@@ -225,6 +226,7 @@ export class OrgTelemetry {
         ? { description: cutText(body.description, AUDIT_FILE_MAX) }
         : {}),
       ...("folder" in body ? { folder: cutText(body.folder, AUDIT_FILE_MAX) } : {}),
+      ...("callId" in body ? { callId: shortCallId(body.callId) } : {}),
       id: randomUUID(),
       at: this.now(),
       task: this.taskOf(owner),

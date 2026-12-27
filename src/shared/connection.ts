@@ -11,6 +11,7 @@ import {
   foundToolsSchema,
   KEY_TEXT_PATTERN,
 } from "./devices";
+import { localYesRefusalSchema } from "./localYes";
 
 export type { FoundTools } from "./devices";
 
@@ -441,6 +442,8 @@ const resultFrameSchemas = [
     id: requestIdSchema,
     ok: z.literal(false),
     error: z.string(),
+    /** The order waits for, or was refused by, the person at the computer that answered (`local-yes`). */
+    refusal: localYesRefusalSchema.optional(),
   }),
 ] as const;
 
@@ -611,6 +614,12 @@ export const homeFrameSchema = z.union([
      */
     takesWork: z.boolean().optional(),
     /**
+     * For a computer that runs work: the home's own app version, which an
+     * update that waits for a yes there names beside its own (`local-yes`).
+     * Absent for a view, and on a home from before.
+     */
+    appVersion: z.string().min(1).max(64).optional(),
+    /**
      * For a computer that runs work: whether it runs on the home's own Mac,
      * as the home found where it joined from (`onThisMac` on its list), which
      * decides the priority its work runs at (docs/helper.md, "In the
@@ -640,6 +649,12 @@ export const homeFrameSchema = z.union([
     seq: z.number().int().positive(),
     channel: z.string(),
     payload: z.unknown(),
+    /**
+     * On an `inf:event` push whose event changes what Activity holds
+     * (`changesFeed`, `src/shared/feed.ts`), from a home with
+     * `feed-push-stamp`; absent on every other push.
+     */
+    changesFeed: z.literal(true).optional(),
   }),
   /**
    * A push for this connection alone, such as a picture of a task's page it

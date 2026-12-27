@@ -649,6 +649,14 @@ export function authDecisionCard(
 }
 
 /**
+ * The action of the sign-in card a task waiting behind `forge-sign-in:<host>`
+ * raised, as against the one the host's refusal raised under the same id:
+ * the typed mark `ForgeSignInWaits` reads to take only that card down once
+ * no task waits (docs/forge.md, "Dispatch-time sign-in refusal").
+ */
+export const FORGE_SIGN_IN_WAITING_ACTION = "sign-in-waiting";
+
+/**
  * The one host card for a sign-in where projects live (git integration PR
  * 1.2): "Sign in to GitHub again" for one the host refused, whose one action
  * lands on Settings -> Integrations with the sign-in already started (its
@@ -670,6 +678,8 @@ export function forgeSignInCard(
     reauth?: boolean;
     cli?: boolean;
     there?: { deviceId: string; project: string; place: PlaceWords };
+    /** The title names this computer, as a card for one of several accounts does. */
+    here?: boolean;
   } = {},
 ): HostCard {
   const there = options.there;
@@ -705,7 +715,7 @@ export function forgeSignInCard(
         : ` ${waitingChanges} pull requests are waiting on it.`;
   return hostCard({
     id,
-    title: forgeSignInTitle(name, reauth),
+    title: forgeSignInTitle(name, reauth, options.here ? `on ${HERE.this}` : undefined),
     meta: name,
     body: reauth
       ? `<p>${cli ? forgeCliRefusedText(name) : forgeRefusedText(name)}${waiting}</p><p>${LOCAL_PROJECTS_UNAFFECTED}</p>`
@@ -713,7 +723,7 @@ export function forgeSignInCard(
 
     actions: [
       {
-        id: "sign-in",
+        id: reauth ? "sign-in" : FORGE_SIGN_IN_WAITING_ACTION,
         label: cli ? INTEGRATIONS_WORDS.open : reauth ? "Sign in again" : `Sign in to ${name}`,
         variant: "primary",
         effect: { kind: "open", target: "projects", signIn: host },
@@ -757,6 +767,65 @@ export function firstmateFailureCard(body: string): HostCard {
         label: "Retry",
         variant: "primary",
         default: true,
+        effect: { kind: "host", op: "retry-firstmate" },
+      },
+    ],
+  });
+}
+
+/**
+ * The failure card once the first mate's lane is stuck at its provider
+ * (docs/inbox.md, "Stuck at its provider"): under the failure card's id,
+ * since it is the same failure with nothing left to wait for. It offers the
+ * move to `other`, another model of the same account, or Settings when none
+ * is left, beside one more try. A move is a model change, so it always asks.
+ */
+export function firstmateRefusedCard(input: {
+  /** The refused model, by the name a person reads. */
+  model: string;
+  /** Its provider, by the name a person reads. */
+  provider: string;
+  /** The provider's own words, as the failure card shows them. */
+  error: string;
+  other?: { provider: string; id: string; name: string };
+}): HostCard {
+  const { model, provider, error, other } = input;
+  const move = other ? said("cardPicturesUnreadMove", { model: other.name }) : undefined;
+  const settings = said("cardPicturesUnreadSettings");
+  const retry = said("cardBodyRetry");
+  const way = other
+    ? said("cardFirstmateRefusedMove", { model: other.name })
+    : said("cardFirstmateRefusedNoOther");
+  return hostCard({
+    id: FIRSTMATE_FAILURE_CARD_ID,
+    title: FIRSTMATE_FAILURE_TITLE,
+    meta: FIRSTMATE_CARD_META,
+    body: [
+      `<p>${saidMark(said("cardFirstmateRefusedStopped", { provider, model }))}</p>`,
+      `<p>${saidMark(way)}</p>`,
+      `<p class="inf-muted">${escapeHtml(error)}</p>`,
+      cardWordsMark([move ?? settings, retry]),
+    ].join(""),
+    actions: [
+      other && move
+        ? {
+            id: "move-flagship",
+            label: englishOf(move),
+            variant: "primary",
+            default: true,
+            effect: { kind: "host", op: "move-flagship", arg: `${other.provider}/${other.id}` },
+          }
+        : {
+            id: "open-settings",
+            label: englishOf(settings),
+            variant: "primary",
+            default: true,
+            effect: { kind: "open", target: "subscriptions" },
+          },
+      {
+        id: "retry-firstmate",
+        label: englishOf(retry),
+        variant: "secondary",
         effect: { kind: "host", op: "retry-firstmate" },
       },
     ],
@@ -822,12 +891,15 @@ export function firstmatePicturesCard(input: {
   });
 }
 
+const SIGN_IN_AGAIN_NOT_NOW = said("cardSignInAgainNotNow");
+
 /**
  * The card a moved first mate raises for one sign-in the old home had
  * (docs/devices.md, "What stays"): the move copied none, so it asks for each
  * here, landing on Subscriptions with that provider's new account's sign-in
  * started under its Add account chips, or on Projects with that host's
- * sign-in started.
+ * sign-in started. Not now is the captain's no: it only closes the card,
+ * which is never raised again, since the card is asked once.
  */
 export function signInAgainCard(
   id: string,
@@ -839,16 +911,26 @@ export function signInAgainCard(
     id,
     title: `Sign in to ${signIn.name} on ${HERE.this}`,
     meta: signIn.name,
-    body: `<p>Your first mate moved here from ${escapeHtml(from)}, which keeps its own sign-ins. Sign in to ${name} here so your first mate and crew can use it.</p>`,
+    body: [
+      `<p>Your first mate moved to ${HERE.this} from ${escapeHtml(from)}, which keeps its own sign-ins. Sign in to ${name} on ${HERE.this} so your first mate and crew can use it.</p>`,
+      cardWordsMark([SIGN_IN_AGAIN_NOT_NOW]),
+    ].join(""),
     actions: [
       {
         id: "sign-in",
         label: `Sign in to ${signIn.name}`,
         variant: "primary",
+        default: true,
         effect:
           signIn.kind === "forge"
             ? { kind: "open", target: "projects", signIn: signIn.id }
             : { kind: "open", target: "subscriptions", addAccount: signIn.id },
+      },
+      {
+        id: "not-now",
+        label: englishOf(SIGN_IN_AGAIN_NOT_NOW),
+        variant: "secondary",
+        declines: true,
       },
     ],
   });
@@ -1005,6 +1087,53 @@ export function antigravityOwnFolderCard(input: {
         variant: "primary",
         default: true,
         effect: restoreAccountEffect(input.accountId),
+      },
+    ],
+  });
+}
+
+/** The card naming that Antigravity moved onto agy's own sign-in (`antigravityAgySignInCard`), one per computer. */
+export function antigravityAgySignInCardId(computer: string | null): string {
+  return computer === null
+    ? "card-antigravity-agy-sign-in"
+    : `card-antigravity-agy-sign-in-${computer}`;
+}
+
+/**
+ * The one card a computer whose saved Antigravity setup moved onto one
+ * account on agy's own sign-in gets (docs/antigravity-client.md, "One
+ * account on agy's own sign-in"): which account it kept, that the sign-ins
+ * Infinitary saved are deleted, that the others are removed when there were
+ * any, and where to sign agy in again.
+ */
+export function antigravityAgySignInCard(input: {
+  label: string;
+  removedAny: boolean;
+  /** The computer that runs work it moved on, by id and in words ("on Mac mini"); absent for the home. */
+  there?: { computer: string; where: string };
+}): HostCard {
+  const account = input.label;
+  const there = input.there;
+  return hostCard({
+    id: antigravityAgySignInCardId(there?.computer ?? null),
+    title: m.cardAntigravityAgySignInTitle(),
+    meta: FIRSTMATE_CARD_META,
+    body: [
+      `<p>${escapeHtml(there ? m.cardAntigravityAgySignInBodyThere({ account, where: there.where }) : m.cardAntigravityAgySignInBody({ account }))}</p>`,
+      ...(input.removedAny
+        ? [
+            `<p>${escapeHtml(there ? m.cardAntigravityAgySignInRemovedThere() : m.cardAntigravityAgySignInRemoved())}</p>`,
+          ]
+        : []),
+      `<p>${escapeHtml(m.cardAntigravityAgySignInCheck())}</p>`,
+    ].join(""),
+    actions: [
+      {
+        id: "open-settings",
+        label: m.cardAntigravityAgySignInOpen(),
+        variant: "primary",
+        default: true,
+        effect: { kind: "open", target: "settings" },
       },
     ],
   });

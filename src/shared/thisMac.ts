@@ -153,11 +153,24 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      */
     homeUpdates: z.literal(true).optional(),
     /**
+     * The first mate there also checks for updates and changes its update
+     * channel when this Mac asks (`inf:home-update:check` and `:channel`,
+     * the `home-update-check` contract change), so its update row offers
+     * Check for updates and the Update channel row sets that computer's channel.
+     */
+    homeUpdateChecks: z.literal(true).optional(),
+    /**
      * The first mate's computer resets itself when this Mac's Reset
      * Infinitary row asks (`inf:home-reset:start`, the `home-reset` contract
      * change), so Settings → General offers that row (docs/reset.md).
      */
     homeResets: z.literal(true).optional(),
+    /** Login, panel recovery and runbook files on the first mate's computer. */
+    homeSettings: z.literal(true).optional(),
+    /** The first mate there starts sharing a panel or runbook (`inf:settings:share`, docs/listing-share.md). */
+    sharesListings: z.literal(true).optional(),
+    /** The home checks the steps this computer can run over its own SSH. */
+    adminSteps: z.literal(true).optional(),
     /**
      * The first mate takes a whole set of pictures in one message (the
      * `message-picture-sets` contract change), so a message from this Mac may
@@ -178,6 +191,8 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * "Changing settings").
      */
     panelSettings: z.literal(true).optional(),
+    /** The first mate targets this window for a panel's dictation changes (`window-dictation`). */
+    windowDictation: z.literal(true).optional(),
     /**
      * The first mate takes >25 MB file references in one message (the
      * `message-file-references` contract change), so a computer that runs work
@@ -197,6 +212,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * Integrations offers its fields (docs/integrations.md, "An app of your own").
      */
     mcpOwnApps: z.literal(true).optional(),
+    /**
+     * The first mate's computer knows X's row (the `x-integration` contract
+     * change), so Settings → Integrations offers X's setup and a kept app
+     * (docs/integrations.md, "X").
+     */
+    xIntegration: z.literal(true).optional(),
     homeUsageTaskSort: z.literal(true).optional(),
     /**
      * What this Mac's cards ask of the first mate there, read from its latest
@@ -205,7 +226,8 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * (`card-annotations`), a note's place (`card-note-places`), a button
      * that carries the field (`choice-attachments`), the Crewmate tab's
      * files (`crewmate-tab-files`), the exact update seen
-     * (`card-current-update-seen`) and shared card drafts (`card-drafts`).
+     * (`card-current-update-seen`), shared card drafts (`card-drafts`) and
+     * the model menu on a card's review buttons (`review-model-menu`).
      */
     cardAnnotations: z.literal(true).optional(),
     notePlaces: z.literal(true).optional(),
@@ -213,6 +235,7 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     crewmateFiles: z.literal(true).optional(),
     seenUpdates: z.literal(true).optional(),
     cardDrafts: z.literal(true).optional(),
+    reviewModelMenu: z.literal(true).optional(),
     heardAt: z.number().int().nonnegative().nullable(),
     caughtUp: z.number().int().nonnegative(),
     /**
@@ -241,6 +264,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      */
     browserNeedsUpdateThere: z.literal(true).optional(),
     /**
+     * The first mate there is too old to answer Settings, Community's lists
+     * (the `community-lists` contract change), so they say to update
+     * Infinitary there (docs/personal-panels.md, "In Community").
+     */
+    communityNeedsUpdateThere: z.literal(true).optional(),
+    /**
      * The first mate there cannot take a sign-in's return from this computer
      * (the `sign-in-return` contract change), so a sign-in whose page comes
      * back to that computer waits for an update there (docs/view.md, "A
@@ -259,6 +288,8 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * waits for an update there (docs/view.md, "A first mate on an older version").
      */
     devicesNeedUpdateThere: z.literal(true).optional(),
+    /** The home lists `move-from-a-view`: this window can offer the move, copy and keep-one controls. */
+    moveFromView: z.literal(true).optional(),
     /**
      * This computer dials the first mate at addresses it keeps, rather than
      * only through that computer's own SSH, so while it is out of reach
@@ -309,6 +340,10 @@ export const thisMacSchema = z.discriminatedUnion("role", [
   }),
 ]);
 export type ThisMac = z.infer<typeof thisMacSchema>;
+
+export function screenSharingHost(window: ThisMac | null, mac: boolean): string | null {
+  return mac && window?.role === "view" ? window.address : null;
+}
 
 /**
  * How joining another Mac with a pasted link went (docs/view.md). A refusal

@@ -26,7 +26,9 @@ import { TEMP_DIR_NAME } from "./taskTemp";
  * hand them over), what the app derives (`NEVER_KEPT_PARTS`), and anything
  * Google's clock owns - the hand-over files the outside-data ledger names
  * and the long tool answers in `temp/answers/` - which go at the moment the
- * files would have gone today, so no pass has to reach this folder.
+ * files would have gone today. The Claude client's background command output
+ * moves here, and the outside-data pass replaces the words due in it
+ * (`keptOutputs`).
  *
  * This class decides when and what is kept on the first mate's computer;
  * the folder itself has one owner on every computer, `KeptFilesStore`, and
@@ -235,7 +237,8 @@ export class KeptWorkingFiles {
   /**
    * Deletes every kept file for good, on the person's Remove or a purge: the
    * same pass with the Remove's time, which every computer that runs work
-   * also hears at its next pass.
+   * also hears at its next pass. Throws a folder's refusal once every other
+   * task's files are gone.
    */
   async removeAll(): Promise<void> {
     await this.running;
@@ -245,10 +248,13 @@ export class KeptWorkingFiles {
   }
 
   private async expire(keptBy: number | undefined): Promise<void> {
-    const { removed } = await this.store.pass([
-      keptFilesRequest(this.options.length(), this.options.now(), keptBy),
-    ]);
+    const refusals: unknown[] = [];
+    const { removed } = await this.store.pass(
+      [keptFilesRequest(this.options.length(), this.options.now(), keptBy)],
+      (caught) => refusals.push(caught),
+    );
     noteKeptRemoved(this.options.tasks, removed);
+    if (refusals.length > 0) throw refusals[0];
   }
 
   /** The `keep` for a task closed at `closedAt`, as a computer that runs work is sent it. */
