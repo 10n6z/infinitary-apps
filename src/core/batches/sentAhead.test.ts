@@ -69,6 +69,12 @@ ${answer}
 const refuses = (refs: string) =>
   `case "$moved" in *${refs}*) echo "this ref is not accepted" >&2; exit 1;; esac`;
 
+/** Holds the first push, and none after it, until the host has a file `go`, for 10 s at most. */
+const HELD = `if mkdir held 2>/dev/null; then
+  tries=0
+  while [ ! -f go ] && [ $tries -lt 200 ]; do sleep 0.05; tries=$((tries + 1)); done
+fi`;
+
 type Push = { refs: string[]; objects: string[] };
 
 /** The app's own pushes, oldest first: a crewmate's push of its task's branch is no part of a start. */
@@ -182,6 +188,11 @@ async function home() {
     withdraw: async (taskId: string) => {
       await batches.withdraw(REPO, taskId);
       await settled();
+    },
+    /** A change leaves and a pass follows, whatever is still being sent. */
+    leaves: async (taskId: string) => {
+      await batches.withdraw(REPO, taskId);
+      await batches.pass(REPO);
     },
     /** Start now, and the pushes it made. */
     start: async () => {
@@ -309,6 +320,26 @@ describe("what waits for a batch, sent ahead of its start", () => {
     await app.approve(page(at, "legend", 2_000));
     expect(aheadRefs(at.bare)).not.toEqual(first);
     expect((await app.start()).map(({ objects }) => objects)).toEqual([[]]);
+  });
+
+  it("leaves nothing either where the last change left while it was still being sent", async () => {
+    const { at, ...app } = await home();
+    const title = page(at, "title", 1_000);
+    answers(at, HELD);
+    const approved = app.approve(title);
+    await vi.waitFor(() => expect(pushes(at)).toHaveLength(1), { timeout: 10_000 });
+    await app.leaves("task-title");
+    expect(app.record().line).toEqual([]);
+    expect(aheadRefs(at.bare)).toEqual([]);
+
+    write(at.bare, "go", "");
+    await approved;
+    await app.settled();
+    expect([aheadRefs(at.bare), aheadRefs(at.home), app.record().practiced]).toEqual([
+      [],
+      [],
+      undefined,
+    ]);
   });
 
   it("starts a batch on a host that refuses the ref, and stops sending to it", async () => {

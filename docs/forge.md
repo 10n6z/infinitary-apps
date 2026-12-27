@@ -2737,7 +2737,7 @@ as when the app closed or the connection dropped meanwhile,
 may be there already,
 so it is never sent again by itself:
 the pull request opens without that change's story and Activity names it,
-until its crewmate sends the picture again on the captain's word (`recovery.retryUploads`).
+until the story is confirmed again without that picture or with it taken anew.
 
 The ref names a kept commit: the tip's version,
 with every commit that version replaced named behind it,
@@ -2771,6 +2771,7 @@ after the default branch moved,
 after the open batch ahead was combined again and after a restart,
 no picture sent once the project's address moved,
 the ref deleted once nothing waits,
+also where the last change left while it was still being sent,
 and a start on a host that refuses the ref) and `src/core/orchestrator/changePresentations.batch.test.ts` (pictures sent once,
 and a crewmate's story that waits for them).
 
