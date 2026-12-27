@@ -938,13 +938,6 @@ describe("the pull request's direct-reader round", () => {
       expect(reachParts(files.toReversed(), timings)).toEqual(reachParts(files, timings));
     });
 
-    it("keeps a selection too light for two parts of REACH_PART_FLOOR whole", () => {
-      const { run } = selectLinuxReach(["src/shared/ambient.ts"]);
-      expect(run.length).toBeGreaterThan(0);
-      expect(seconds(run)).toBeLessThan(2 * REACH_PART_FLOOR);
-      expect(reachParts(run, timings)).toEqual([run]);
-    });
-
     // INF-8949's velocity review, the captain's pick "Split a branch check's
     // reached tests across the four part machines it already starts, with a
     // floor per part, instead of up to 900 seconds in part 1 alone": parts 2
@@ -964,6 +957,13 @@ describe("the pull request's direct-reader round", () => {
         }
         return picked;
       };
+
+      it("keeps a selection too light for two parts of REACH_PART_FLOOR whole", () => {
+        const selection = upTo(REACH_PART_FLOOR, REACH_PART_FLOOR / 2);
+        expect(seconds(selection)).toBeGreaterThanOrEqual(REACH_PART_FLOOR);
+        expect(seconds(selection)).toBeLessThan(2 * REACH_PART_FLOOR);
+        expect(reachParts(selection, timings)).toEqual([selection]);
+      });
 
       it("spreads 800 measured seconds over the four parts the floor fills, each file in exactly one", () => {
         const selection = upTo(800, 60);
