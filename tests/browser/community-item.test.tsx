@@ -1,11 +1,11 @@
 import type { AddedPanelView } from "@shared/addedItems";
 import * as m from "@shared/i18n/messages.generated";
 import type { ListedLook, Listing } from "@shared/listings";
-import { beforeEach, expect, test } from "vitest";
+import { beforeAll, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { useShellStore } from "../../src/renderer/src/app/store";
 import { settingsPlaceState } from "../../src/renderer/src/plugins/point/settingsPlace";
-import { fakeBridge } from "./bridge";
+import { type FakeBridge, fakeBridge } from "./bridge";
 import { button, gone, shown } from "./devicesTab";
 import { freshHome } from "./freshHome";
 import { aboutIn, foundIn, type SharedList } from "./sharedList";
@@ -62,7 +62,10 @@ const LISTED: SharedList = {
     item("panel", "older-clock", { author: "sam-r", versions: [day("1.2.0", "2026-12-21")] }),
     item("panel", "blocked-clock", { author: "lee-k" }),
     item("panel", "taken-clock", { author: "lee-k", withdrawn: { reason: "author" } }),
-    ...Array.from({ length: 24 }, (_, at) => item("runbook", `reading-notes-${at + 1}`)),
+    // First listed before the coach, so the coach is among the newest Find opens on.
+    ...Array.from({ length: 24 }, (_, at) =>
+      item("runbook", `reading-notes-${at + 1}`, { versions: [day("1.0.0", "2026-08-01")] }),
+    ),
   ],
   behind: ["older-clock"],
   blocked: ["blocked-clock"],
@@ -123,16 +126,23 @@ const scroller = () => {
   return box;
 };
 
-let bridge = fakeBridge(freshHome());
+/** One window for the whole file, as `openWindow` draws it; each test opens Community anew. */
+let bridge: FakeBridge;
 let opened: string[] = [];
-beforeEach(async () => {
+beforeAll(async () => {
   bridge = fakeBridge(freshHome());
-  opened = [];
   bridge.answer("inf:app:open-external", (url) => {
     opened.push(url);
     return { ok: true };
   });
   bridge.answer("inf:settings:listings:find", (ask) => foundIn(LISTED, ask));
+  await openSize();
+  await openWindow(bridge);
+});
+beforeEach(async () => {
+  opened = [];
+  useShellStore.getState().setView("home");
+  await gone("[data-community]");
 });
 const looked = () => bridge.requests("inf:settings:listings:look").map(([id]) => id);
 const look = (answers: Record<string, ListedLook>) =>
@@ -141,10 +151,9 @@ const look = (answers: Record<string, ListedLook>) =>
     (id): ListedLook => answers[id] ?? { state: "refused", why: "unfetched" },
   );
 async function openCommunity() {
-  await openSize();
-  await openWindow(bridge);
   await userEvent.click(page.getByRole("button", { name: "Settings", exact: true }));
   await userEvent.click(page.getByRole("tab", { name: "Community", exact: true }));
+  (await shown('[data-community-tab="find"]')).click();
 }
 
 test("a runbook's page says what its files hold, as text, and goes back to the row it was opened from", async () => {
@@ -298,6 +307,7 @@ test("a page says why nothing is shown: blocked, unreadable, or taken back", asy
   await openCommunity();
 
   // One its organization blocks is never fetched.
+  const before = looked().length;
   (await door("blocked-clock")).click();
   const blocked = await itemPage("blocked-clock");
   expect(blocked.querySelector('[data-shared-details="refused"]')?.textContent).toBe(
@@ -306,7 +316,7 @@ test("a page says why nothing is shown: blocked, unreadable, or taken back", asy
   expect(blocked.querySelector('[aria-label="Add blocked clock"]')).toBeNull();
   await userEvent.keyboard("{Escape}");
   await gone("[data-community-item]");
-  expect(looked()).toEqual([]);
+  expect(looked()).toHaveLength(before);
 
   // Files that did not come can be asked for again; the button goes, so Back takes its focus.
   (await door("tokyo-clock")).click();
