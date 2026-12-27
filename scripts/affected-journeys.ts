@@ -139,6 +139,7 @@ const HOST_CARD_PATHS = [
   "src/core/orchestrator/cardWriteAsks.ts",
   "src/core/orchestrator/crewmateCards.ts",
   "src/core/orchestrator/crewmateCardChecks.ts",
+  "src/core/orchestrator/crewmateCardMerges.ts",
   "src/renderer/src/design/cards/",
 ];
 export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly string[]; request?: true }[] = [
