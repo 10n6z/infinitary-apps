@@ -96378,6 +96378,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Problem: ${problem}`;
   }
+  function feedProblemClientStartShortage() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يكن في الحاسوب متسع لتشغيل برنامج فرد الطاقم - حاول مرة أخرى بعد قليل`;
+      case "cs":
+        return `počítač neměl místo ke spuštění programu člena posádky – zkuste to za chvíli znovu`;
+      case "de":
+        return `auf dem Computer war kein Platz, um das Programm des Crewmitglieds zu starten – versuche es gleich erneut`;
+      case "es":
+        return `la computadora no tenía espacio para iniciar el programa del tripulante: inténtalo de nuevo en un momento`;
+      case "fr":
+        return `l’ordinateur n’avait pas la place de lancer le programme de l’équipier – réessayez dans un instant`;
+      case "ja":
+        return `コンピューターに乗組員のプログラムを起動する余裕がありませんでした - 少し待ってからもう一度お試しください`;
+      case "ko":
+        return `컴퓨터에 선원의 프로그램을 시작할 여유가 없었어요. 잠시 후 다시 시도하세요`;
+      case "pl":
+        return `komputer nie miał miejsca, by uruchomić program członka załogi – spróbuj ponownie za chwilę`;
+      case "pt-BR":
+        return `o computador não tinha espaço para iniciar o programa do tripulante - tente de novo em instantes`;
+      case "ru":
+        return `на компьютере не было места, чтобы запустить программу члена экипажа — попробуйте снова чуть позже`;
+      case "vi":
+        return `máy tính không còn chỗ để khởi động chương trình của thủy thủ - hãy thử lại sau ít phút`;
+      case "zh-Hans":
+        return `电脑暂时没有余量启动船员的程序——请稍后重试`;
+      case "zh-Hant":
+        return `電腦暫時沒有餘裕啟動船員的程式，請稍後再試`;
+      case "en-XA":
+        return `[ţĥé çöɱþûţéŕ ĥáð ñö ŕööɱ ţö šţáŕţ ţĥé çŕéŵɱáţé'š þŕöĝŕáɱ - ţŕý áĝáîñ šĥöŕţļý ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮the computer had no room to start the crewmate's program - try again shortly‬`;
+    }
+    return `the computer had no room to start the crewmate's program - try again shortly`;
+  }
   function feedProblemFirstMateTold() {
     switch (currentLanguage()) {
       case "ar":
@@ -359286,6 +359321,7 @@ var PhoneCardCatalog = (function(exports) {
     feedNoted,
     feedPersonalized,
     feedProblem,
+    feedProblemClientStartShortage,
     feedProblemFirstMateTold,
     feedProblemNamedFirstMateTold,
     feedProblemRetriedOnItsOwn,
@@ -368569,6 +368605,7 @@ var PhoneCardCatalog = (function(exports) {
     "feedNoted": ["text"],
     "feedPersonalized": ["text"],
     "feedProblem": ["problem"],
+    "feedProblemClientStartShortage": [],
     "feedProblemFirstMateTold": [],
     "feedProblemNamedFirstMateTold": ["problem"],
     "feedProblemRetriedOnItsOwn": ["problem"],
@@ -377857,6 +377894,7 @@ var PhoneCardCatalog = (function(exports) {
     feedNoted,
     feedPersonalized,
     feedProblem,
+    feedProblemClientStartShortage,
     feedProblemFirstMateTold,
     feedProblemNamedFirstMateTold,
     feedProblemRetriedOnItsOwn,
