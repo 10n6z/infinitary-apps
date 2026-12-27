@@ -94,9 +94,10 @@ describe("the command that updates a Nix copy", () => {
   });
 
   it("takes a priority neither copy holds where the profile holds two", async () => {
-    // Nix's own conflict message suggests `--priority 4`, which leaves the older copy at 5.
-    const older = STORE_PATH.replace("alpha.275", "alpha.244");
-    const text = `{"elements":{"infinitary-alpha":{"active":true,"priority":5,"storePaths":["${older}"]},"infinitary-alpha-1":{"active":true,"priority":4,"storePaths":["${STORE_PATH}"]}},"version":3}`;
+    // Nix's own conflict message suggests `--priority 4`, which puts the newer
+    // copy there while the one still running stays at 5.
+    const newer = STORE_PATH.replace("alpha.275", "alpha.280");
+    const text = `{"elements":{"infinitary-alpha":{"active":true,"priority":5,"storePaths":["${STORE_PATH}"]},"infinitary-alpha-1":{"active":true,"priority":4,"storePaths":["${newer}"]}},"version":3}`;
     const { HOME } = home({ name: "manifest.json", text });
     expect(await shown(HOME)).toContain(" --priority 3 ");
   });
