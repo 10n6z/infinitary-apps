@@ -186,13 +186,16 @@ describe("the docs site's languages check", () => {
     return new RegExp(`getinfinitary\\.com/${segment}/downloads/[^)\\s"]*`, "g");
   }
 
-  // Checks one translated page alone: the other pages and languages stay as the site has them.
+  // Checks one page of one language against its English page: the site's other pages stay out of the check.
   function problemsOfPage(changed: SiteLanguages, tag: string, name: string): string[] {
-    const language = changed.languages.get(tag);
-    const segment = language?.segment;
-    return languageProblems({ ...changed, languages: new Map([[tag, language!]]) }).filter(
-      (problem) => problem.includes(`${segment}/${name}`),
-    );
+    const language = changed.languages.get(tag)!;
+    const pages = new Map([[name, language.pages.get(name) ?? ""]]);
+    const english = new Map([[name, changed.english.get(name) ?? ""]]);
+    return languageProblems({
+      ...changed,
+      english,
+      languages: new Map([[tag, { ...language, pages }]]),
+    });
   }
 
   it("passes each language's downloads links to its own downloads page", () => {
