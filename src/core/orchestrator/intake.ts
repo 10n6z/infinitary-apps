@@ -544,9 +544,9 @@ export class TaskIntake {
     this.announcePlanSkip(shape);
     // The spawn is the row's go (docs/task-graph.md, "A queued task's go"),
     // so its start is claimed before the attempt an escalation replaces first
-    // waits while it retires: the ready sweep that close runs waits on this
-    // start instead of asking the first mate for the go again, and the start
-    // reads the record once the attempt is retired.
+    // waits while it retires: the ready sweep that close runs passes over
+    // the claimed row instead of asking the first mate for the go again, and
+    // the start reads the record once the attempt is retired.
     const superseded = escalation ? this.applyEscalation(escalation, taskId) : undefined;
     const started = this.host.startBehind(taskId, {
       requested: { by: "firstmate", spawned: true },
