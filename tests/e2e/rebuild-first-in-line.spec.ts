@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { toldRebuild } from "../../src/core/batches/line";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
@@ -26,6 +27,7 @@ import {
 
 const REPO = "repo-meterlab";
 const APPROVED = "a".repeat(40);
+const AHEAD = { taskId: "t-ahead", branch: "inf/ahead", head: "b".repeat(40) };
 /** Each task's own priority, in the order their runs ask for a place. */
 const TASKS = {
   holder: { title: "Build the meter app", priority: 2 },
@@ -43,8 +45,9 @@ const NAMES = Object.keys(TASKS) as Name[];
  *
  * - Promised result: with one owed rebuild and urgent, high and normal runs waiting, the runs
  *   start urgent, rebuild, high, normal, though the rebuild's task is normal and asked after both.
- * - Data: a project whose saved batch record told one approved change's crewmate to rebuild it;
- *   the real channel, native wrapper and programs. The free space stand-in
+ * - Data: a project whose held open batch left one approved change out for a clash with a change it
+ *   carries, and whose saved record told that change's crewmate to rebuild it on the batch's
+ *   version (`toldRebuild`), the tell alone ranking it; the real channel, native wrapper and programs. The free space stand-in
  *   (`INFINITARY_DISK_FREE_GIB`, docs/e2e-contracts.md) reads 6 GiB, where the line runs one
  *   program at a time, so each start is the line's own next pick.
  * - Completion signal: each program's ready file and the line's own run facts.
@@ -103,18 +106,46 @@ test("an approved change's rebuild starts after an urgent run and before high an
       waiting: { on: "conflict", head: APPROVED, at: Date.now() },
     },
   });
-  new RepoRegistry(db, userDataDir).recordBatch(REPO, {
-    line: [],
-    receipts: [],
-    leftOut: [
-      {
-        taskId: "t-rebuild",
-        head: APPROVED,
-        reason: "it no longer combines with the default branch as it is now",
-        at: Date.now() - 60_000,
-      },
-    ],
+  seedTask(tasks, {
+    id: AHEAD.taskId,
+    title: "Draw the axis grid",
+    repoId: REPO,
+    repoDir,
+    branch: AHEAD.branch,
+    status: "idle",
+    worktreeDir: scratchDir("infinitary-rebuild-ahead-"),
   });
+  const at = Date.now() - 60_000;
+  const version = "c".repeat(40);
+  const told = toldRebuild(
+    {
+      line: [],
+      receipts: [],
+      open: {
+        branch: "infinitary-batch/1",
+        base: "0".repeat(40),
+        head: version,
+        since: at,
+        number: 31,
+        url: "https://github.com/o/meterlab/pull/31",
+        members: [{ ...AHEAD, title: "Draw the axis grid", body: "", at, commit: version }],
+        hold: { reason: "checks", head: version, checks: ["unit-tests"], at },
+        holds: 1,
+      },
+      leftOut: [
+        {
+          taskId: "t-rebuild",
+          head: APPROVED,
+          reason: "it clashes with an approved change ahead of it",
+          at,
+          ahead: AHEAD.taskId,
+        },
+      ],
+    },
+    { taskId: "t-rebuild", head: APPROVED },
+    at,
+  );
+  new RepoRegistry(db, userDataDir).recordBatch(REPO, told.record);
   db.close();
 
   const launched = await launchApp({
