@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { batchBase } from "../scripts/affected-phone.ts";
+import { batchBase, recordedDeletedPractice } from "../scripts/affected-phone.ts";
 import { startGitHttpHost } from "./helpers/gitHttpHost";
 import { pathWithOwnPython } from "./helpers/ownPython";
 import { ciJobs, loadCi, loadYamlFile, root } from "./helpers/releaseWorkflows";
@@ -728,6 +728,44 @@ describe("the change's base (ci.yml)", () => {
   });
 
   /** The code checks' name on GitHub, read from ci.yml. */
+  const phoneRequest = (
+    loadYamlFile(".github/workflows/phone.yml") as {
+      jobs: {
+        request: { steps: { id?: string; name?: string; run?: string; env?: Record<string, string> }[] };
+      };
+    }
+  ).jobs.request.steps;
+
+  /**
+   * Runs phone.yml's request checkout of `branch` at `head`, asking for the
+   * stacked base `base`, against the scratch origin, into the clone
+   * `checkedGit` reads.
+   */
+  function phoneCheckout(
+    { dir, env }: ReturnType<typeof scratch>,
+    head: string,
+    branch: string,
+    base = "",
+  ) {
+    const checked = join(dir, "checked");
+    rmSync(checked, { recursive: true, force: true });
+    mkdirSync(checked);
+    const run = phoneRequest.find((candidate) => candidate.name === PHONE_CHECKOUT)?.run ?? "false";
+    execFileSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", run], {
+      cwd: checked,
+      env: {
+        ...env,
+        TOKEN: "token-of-this-run",
+        BASE_REF: base,
+        GITHUB_SERVER_URL: dir,
+        GITHUB_REPOSITORY: "origin.git",
+        GITHUB_SHA: head,
+        GITHUB_REF_NAME: branch,
+      },
+      stdio: "pipe",
+    });
+  }
+
   const codeChecksName = (event: "push" | "workflow_dispatch") =>
     ciJobs(event, false).find((job) => job.id === "code-checks")?.name ?? "";
 
@@ -874,6 +912,60 @@ describe("the change's base (ci.yml)", () => {
       expect(result.log).toMatch(
         /::warning title=Branch runs unread::.*built on no practice version whose ref is gone/,
       );
+    });
+
+    /**
+     * INF-19357: the phone check picked its base from live refs and earlier
+     * batch versions alone, so on version 460593c118 it compared 1,376 files,
+     * 98 of them phone files, where the branch check compares 34. The chooser
+     * runs the branch check's reader with the environment phone.yml gives its
+     * step.
+     */
+    it("is where a phone request on a change started on the rebuild is measured from", async () => {
+      const repo = await deletedPractice();
+      const { git, commit, checkedGit, practice, batch, push } = repo;
+      const branch = "inf/started-on-the-rebuild";
+      git("checkout", "-q", "-b", branch);
+      const head = commit("own.txt");
+      git("push", "-q", "origin", branch);
+      const api = await standIn({ runs: [], pushes: [push] });
+      phoneCheckout(repo, head, branch);
+      const read = (args: string[]) => checkedGit(...args);
+      const given = phoneRequest.find((candidate) => candidate.id === "request-select")?.env ?? {};
+      /** The chooser's reader with the environment phone.yml gives its step on a request of `on`. */
+      const chooserReader = (on: string) => {
+        const values: Record<string, string> = {
+          "github.token": "token-of-this-run",
+          "github.ref_name": on,
+          "github.event.repository.default_branch": "main",
+        };
+        const stepEnv = Object.fromEntries(
+          Object.entries(given).flatMap(([name, value]) => {
+            const expression = /^\$\{\{ (.*) \}\}$/.exec(value)?.[1];
+            return expression && expression in values ? [[name, values[expression]]] : [];
+          }),
+        );
+        return recordedDeletedPractice(root, {
+          PATH: repo.env.PATH,
+          GITHUB_REPOSITORY: repository,
+          GITHUB_API_URL: api.url,
+          ...stepEnv,
+        });
+      };
+      expect(batchBase("origin/main", head, read)).toEqual({ base: batch, batch });
+      expect(batchBase("origin/main", head, read, undefined, [], chooserReader(branch))).toEqual({
+        base: practice,
+        batch: practice,
+      });
+      // The rebuild's own later version: only another branch's push names the version.
+      git("checkout", "-q", rebuilt);
+      const later = commit("rebuilt-later.txt");
+      git("push", "-q", "origin", rebuilt);
+      phoneCheckout(repo, later, rebuilt);
+      expect(batchBase("origin/main", later, read, undefined, [], chooserReader(rebuilt))).toEqual({
+        base: batch,
+        batch,
+      });
     });
 
     // Every job of every push runs the step, on one hourly allowance of requests.
@@ -1302,30 +1394,7 @@ describe("the change's base (ci.yml)", () => {
     const head = commit("own.txt");
     git("push", "-q", "--force", "--all", "origin");
     git("push", "-q", "--force", "--tags", "origin");
-    const phoneCheckout =
-      (
-        loadYamlFile(".github/workflows/phone.yml") as {
-          jobs: { request: { steps: { name?: string; run?: string }[] } };
-        }
-      ).jobs.request.steps.find((candidate) => candidate.name === PHONE_CHECKOUT)?.run ?? "false";
-    const checked = join(repo.dir, "checked");
-    const requestCheckout = (base: string) => {
-      rmSync(checked, { recursive: true, force: true });
-      mkdirSync(checked);
-      execFileSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", phoneCheckout], {
-        cwd: checked,
-        env: {
-          ...repo.env,
-          TOKEN: "token-of-this-run",
-          BASE_REF: base,
-          GITHUB_SERVER_URL: repo.dir,
-          GITHUB_REPOSITORY: "origin.git",
-          GITHUB_SHA: head,
-          GITHUB_REF_NAME: "inf/on-practice",
-        },
-        stdio: "pipe",
-      });
-    };
+    const requestCheckout = (base: string) => phoneCheckout(repo, head, "inf/on-practice", base);
     requestCheckout("");
     expect(checkedGit("for-each-ref", "--format=%(refname) %(objectname)").split("\n")).toEqual([
       `refs/heads/inf/on-practice ${head}`,
