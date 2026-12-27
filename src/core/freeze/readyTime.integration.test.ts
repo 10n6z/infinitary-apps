@@ -109,7 +109,8 @@ describe.runIf(process.platform === "linux")("a main thread kept from its proces
  * load as published takes about 3 ms, and only an end inside one of koffi's own
  * calls shows the fault, a small part of that. `recording(ms)` starts a
  * recorder and gives it back `ms` after the thread began to load koffi, or
- * after the start with `early`; `loading` is a file there while it does.
+ * after the start with `early`; the thread leaves a file `loading` as it begins
+ * and one `loaded` as those calls end.
  */
 function endingRecorders(work: string, longerMs = 100) {
   const dir = scratchDir("infinitary-freeze-koffi-");
@@ -117,7 +118,9 @@ function endingRecorders(work: string, longerMs = 100) {
     "src/core/freeze/freezeRecorder.ts",
     `const { existsSync, rmSync, writeFileSync } = await import("node:fs");
 const { Worker } = await import("node:worker_threads");
-const [slowKoffi, loading] = ${JSON.stringify([join(dir, "koffi.cjs"), join(dir, "loading")])};
+const [slowKoffi, loading, loaded] = ${JSON.stringify(
+      ["koffi.cjs", "loading", "loaded"].map((name) => join(dir, name)),
+    )};
 let watchdog;
 const post = Worker.prototype.postMessage;
 Worker.prototype.postMessage = function (message, ...rest) {
@@ -132,7 +135,7 @@ fs.writeFileSync(\${JSON.stringify(loading)}, "");
 const until = performance.now() + ${longerMs};
 while (performance.now() < until)
   lib.func("int proc_pidinfo(int pid, int flavor, uint64_t arg, void *buffer, int size)");
-fs.rmSync(\${JSON.stringify(loading)});
+fs.writeFileSync(\${JSON.stringify(loaded)}, "");
 module.exports = koffi;\`,
     );
     message.record.koffiPath = slowKoffi;
@@ -188,8 +191,8 @@ describe.runIf(process.platform === "darwin")("ending the ready thread at any mo
     const ran = endingRecorders(
       `const recorder = await recording(0);
 await recorder.stop();
-if (!existsSync(loading)) throw new Error("the stop waited the whole load out");
-while (existsSync(loading)) await rest(1);
+if (existsSync(loaded)) throw new Error("the stop waited the whole load out");
+while (!existsSync(loaded)) await rest(1);
 await rest(300);`,
       2_300,
     );
