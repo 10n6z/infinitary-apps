@@ -709,6 +709,8 @@ describe("a held batch's early run with its declared fix", () => {
     ).toBeUndefined();
 
     expect(await home.confirm(FIX)).toEqual({});
+    // The confirmation answers while the send-back's pass still reads, so before its run starts.
+    await home.pass();
     const run = repairTrialOf(home.record());
     expect(run).toMatchObject({ task: FIX.taskId, version: FIX.head });
     const pushes = home.heard.pushes.length;

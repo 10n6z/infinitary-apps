@@ -661,9 +661,9 @@ export class Batches {
   }
 
   private startRun(repoId: string, start: () => Promise<void>): void {
-    void this.turns.job(repoId, start).catch((caught: unknown) =>
-      console.warn(`[batches] ${repoId}: ${gitFailure(caught)}`),
-    );
+    void this.turns
+      .job(repoId, start)
+      .catch((caught: unknown) => console.warn(`[batches] ${repoId}: ${gitFailure(caught)}`));
   }
 
   /** What the held batch does with `taskId`'s declared fix as it stands (`declaredRun`). */
