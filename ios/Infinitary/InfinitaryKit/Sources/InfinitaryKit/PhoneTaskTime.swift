@@ -2,8 +2,9 @@ import Foundation
 
 /// A task record's Timeline tab (docs/ios.md, "Talk and tasks"; the Mac's `TaskTimelineView` and `taskTimeWords`,
 /// src/renderer/src/cards/): where the task's time went, as the detail read's `splitTime` sends it, or `time` from a
-/// computer on an older app. The computer works the lanes out; the phone only draws them. The read stays raw JSON on `PhoneTask`, so a newer computer's shape the
-/// phone cannot read leaves out the tab, never the record, and a lane the phone does not know is left out of the tab.
+/// computer on an older app. The computer works the lanes out; the phone only draws them. The read stays raw JSON on
+/// `PhoneTask`, so a newer computer's shape the phone cannot read leaves out the tab, never the record, and a lane the
+/// phone does not know is left out of the tab.
 /// `PhoneRecordRulesTests` replays the Mac's own words for the same lengths and lanes.
 public struct PhoneTaskTime: Equatable, Sendable {
     /// The lanes in the order the Mac draws them (`TASK_TIME_LANES`, src/shared/taskTime.ts).

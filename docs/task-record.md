@@ -376,14 +376,14 @@ The lanes may overlap, as a task on request behind unfinished work waits on both
   whichever is first;
   a failed start that puts the task back on request begins another stretch.
   The `created` event keeps the policy the task was filed with (`startPolicy`), and an older task's later lines show what it was.
-  A parent whose parts do its work has no Start to wait for, nor does a review, a side effect or a step.
+  A parent whose parts do its work has no Start to wait for, nor does a step or a question: only work a crewmate does has one.
 - **Waiting in line** is what is left, a start held for a date or a spending allowance included.
 - A step only the captain can do never waits for a Start or in line; its record's wait box names no Start either (`taskWaitsOf`).
 
-Where no record says when a wait began or ended, the clock claims none and the stretch stays Waiting in line:
+Where no record says when a wait began or ended, the clock claims none:
 
-- a task filed before the policy was kept, with no later line that shows it, claims no Waiting for Start;
-- a step whose card's showing was never kept claims neither of its lanes;
+- a task filed before the policy was kept and since set to start when ready, with no line that shows it was on request, stays Waiting in line;
+- a step whose card's showing was never kept claims neither of its lanes, so its time reads Nothing recorded;
 - the record keeps no time for a tag's finding, so a started task's tag wait ends at the go after the merge, or at its start;
 - a blocker reopened after it was done reads as holding until its newest done close, and an approval taken back later reads as if it had never cleared the wait.
 
