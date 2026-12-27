@@ -342,6 +342,12 @@ const CAPTURE_PAGE = `<!doctype html>
     "element stream": async (stream) => (await playing(stream)).captureStream().getTracks(),
     "element stream made first": async (stream) => (await playedLater(stream)).getTracks(),
     "element stream copied": async (stream) => (await playing(stream)).captureStream().getTracks().map((track) => track.clone()),
+    "element moved to a frame": async (stream) => {
+      const player = await playing(stream);
+      document.getElementById("same").contentDocument.body.append(player);
+      await player.play();
+      return player.captureStream().getTracks();
+    },
     "borrowed from a frame": (stream) => {
       const frame = document.body.appendChild(document.createElement("iframe"));
       const { MediaStream: S, MediaStreamTrack: T } = frame.contentWindow;

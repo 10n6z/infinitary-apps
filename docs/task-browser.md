@@ -335,7 +335,12 @@ The guard of the document that opened a device keeps its tracks,
 since the browser ends them when that document goes:
 `getUserMedia` borrowed from a frame runs the guard of the page it is called on,
 and a copy made with another document's `clone` comes out ended.
-On the built-in engine the permission handler opens a device once for each call the guard asked about and was let run (`AskGrants.takeCapture`), so no stream starts that no guard keeps.
+On the built-in engine the permission handler opens a device once for each call the guard asked about and was let run (`AskGrants.takeCapture`), so a call no guard asked about opens none.
+In a window the page opens, that engine runs the page's script before the host reaches the window, so a frame the script makes there has the browser's own functions, which no guard sees.
+Once a page of the browser has opened a window,
+Return control therefore loads again each page of a site that was let use a camera or microphone since the last return (`unfollowedCaptures`,
+`src/main/host/taskBrowser.ts`).
+An ask that comes while control is going back is answered no.
 Chrome also ends the tracks itself when the permission is set to denied.
 
 A passkey in Chrome can use the computer's own passkeys, which only a person at that computer can use, in Chrome's own window there.

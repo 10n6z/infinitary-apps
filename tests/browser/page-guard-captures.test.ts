@@ -31,6 +31,7 @@ const COPIES: GuardCaptureCase["copy"][] = [
   "element stream",
   "element stream made first",
   "element stream copied",
+  "element moved to a frame",
   "borrowed from a frame",
   "borrowed from a window",
 ];
@@ -80,7 +81,7 @@ const broken = (
 
 test("no camera or microphone track, nor any copy of one, is live after the captain gives control back", async () => {
   const readings = await commands.pageGuardCaptures(copied);
-  expect(readings).toHaveLength(135);
+  expect(readings).toHaveLength(150);
   expect(broken(readings, (each) => nothingLive(each) && workedUntilThen(each))).toEqual([]);
   // A copy the page makes with its own document's functions works too.
   const own = readings.filter(

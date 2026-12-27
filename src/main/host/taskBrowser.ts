@@ -757,6 +757,7 @@ async function drivePage(
     const popup = events.onPopup(url);
     if (!popup) return { action: "deny" };
     popups.push(popup);
+    grants.openedWindow = true;
     return {
       action: "allow",
       overrideBrowserWindowOptions: {
@@ -856,6 +857,7 @@ async function drivePage(
   });
 
   const commands = protocolCommands(shared, state);
+  const endUnfollowed = unfollowedCaptures(contents, grants);
   return {
     cookies: cookieJar(contents.session),
     storage: pageStorage(send, true, (origin) =>
@@ -895,6 +897,11 @@ async function drivePage(
       await nextLoad(contents, SETTLE_MS);
     },
     ...commands,
+    revokeAsks: async () => {
+      const unfollowed = endUnfollowed();
+      await commands.revokeAsks();
+      await unfollowed?.();
+    },
     click: async (point) => {
       await drawn.wait();
       await commands.click(point);
@@ -948,6 +955,66 @@ async function drivePage(
       if (!win.isDestroyed()) win.destroy();
       end?.();
     },
+  };
+}
+
+/**
+ * What Return control ends beyond the guard's own tracks. This engine runs
+ * the opener's script in a window it opens before the host reaches that
+ * window, so a frame the script makes there has the browser's own functions,
+ * whose copies of a track no guard sees and which outlive the window. So once
+ * a page of the browser has opened a window, each page of a site that was let
+ * use a camera or microphone since the last return is loaded again, which
+ * ends every track of its documents. Read as the return begins, it answers
+ * that load, or nothing.
+ */
+function unfollowedCaptures(
+  contents: WebContents,
+  grants: AskGrants,
+): () => (() => Promise<void>) | undefined {
+  let calls = grants.captured.calls;
+  return () => {
+    const captured = calls !== grants.captured.calls;
+    calls = grants.captured.calls;
+    if (!captured || !grants.openedWindow || contents.isDestroyed()) return undefined;
+    const { origins } = grants.captured;
+    if (!contents.mainFrame.framesInSubtree.some((frame) => origins.has(frame.origin)))
+      return undefined;
+    return async () => {
+      if (contents.isDestroyed()) return;
+      let gone = false;
+      const left = (): void => {
+        gone = true;
+      };
+      const failed = (_event: unknown, code: number, _why: string, _url: string, main: boolean) => {
+        // A load replaced by another (-3) leaves the page where it was.
+        if (main && code !== -3) gone = true;
+      };
+      // The page's own "Leave site?" may not keep its document.
+      const leave = (event: Electron.Event): void => event.preventDefault();
+      contents.on("did-navigate", left);
+      contents.on("did-fail-load", failed);
+      contents.on("will-prevent-unload", leave);
+      try {
+        const done = nextLoad(contents, SETTLE_MS);
+        if (documentRequests.get(contents)?.formAnswer) {
+          // Its address alone, so the form is not sent again; one with a
+          // fragment would stay on its document.
+          void contents.loadURL(contents.getURL().split("#", 1)[0] ?? "").catch(() => undefined);
+        } else contents.reload();
+        await done;
+        // A site that answers slowly keeps the old document until it does.
+        if (!gone && !contents.isDestroyed()) {
+          await contents.loadURL("about:blank").catch(() => contents.forcefullyCrashRenderer());
+        }
+      } finally {
+        if (!contents.isDestroyed()) {
+          contents.off("did-navigate", left);
+          contents.off("did-fail-load", failed);
+          contents.off("will-prevent-unload", leave);
+        }
+      }
+    };
   };
 }
 

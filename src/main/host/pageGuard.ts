@@ -125,7 +125,7 @@ export function pickerGuard(binding: string, answerName: string, hostKey: string
   const readyState = getter(mediaTrack, "readyState");
   const devicesOf = getter(globalThis.Navigator && Navigator.prototype, "mediaDevices");
   const documentOf = getter(Node.prototype, "ownerDocument");
-  const ownNavigator = navigator, ownDocument = document;
+  const ownNavigator = navigator;
   const dispatch = EventTarget.prototype.dispatchEvent;
   const Happened = Event;
   const sourceOf = Function.prototype.toString;
@@ -146,7 +146,8 @@ export function pickerGuard(binding: string, answerName: string, hostKey: string
   };
   // Only a device's track names the group its device is in: a canvas's, a
   // file's, a call's far end's and an audio graph's do not.
-  const ofDevice = (track) => apply(settingsOf, track, []).groupId !== undefined;
+  const hasOwn = Object.hasOwn;
+  const ofDevice = (track) => hasOwn(apply(settingsOf, track, []), "groupId");
   const keeps = (track) => {
     for (let i = 0; i < trackCount; i++) if (tracks[i] === track) return true;
     for (let i = 0; i < elementStreamCount; i++) {
@@ -163,13 +164,14 @@ export function pickerGuard(binding: string, answerName: string, hostKey: string
       apply(stop, track, []);
       ending[count++] = track;
     };
-    for (let i = 0; i < trackCount; i++) { end(tracks[i]); delete tracks[i]; }
-    for (let i = 0; i < elementStreamCount; i++) {
+    const keptTracks = trackCount, keptStreams = elementStreamCount;
+    trackCount = elementStreamCount = 0;
+    for (let i = 0; i < keptTracks; i++) { end(tracks[i]); delete tracks[i]; }
+    for (let i = 0; i < keptStreams; i++) {
       const own = apply(tracksOf, elementStreams[i], []);
       for (let j = 0; j < own.length; j++) if (ofDevice(own[j])) end(own[j]);
       delete elementStreams[i];
     }
-    trackCount = elementStreamCount = 0;
     // Told once all are ended, as the browser tells a page its device went,
     // which a track's own stop never does.
     for (let i = 0; i < count; i++) apply(dispatch, ending[i], [new Happened("ended")]);
@@ -274,7 +276,13 @@ export function pickerGuard(binding: string, answerName: string, hostKey: string
       });
     guard(realm.HTMLMediaElement && realm.HTMLMediaElement.prototype, "captureStream", (own) =>
       function captureStream() {
-        if (here && apply(documentOf, this, []) !== ownDocument) throw refused();
+        // The element's own document gives the stream its tracks, so its guard keeps them.
+        const from = apply(documentOf, this, []);
+        if (here && from !== document) {
+          const theirs = from.defaultView && from.defaultView.HTMLMediaElement.prototype.captureStream;
+          if (typeof theirs !== "function" || theirs === captureStream) throw refused();
+          return apply(theirs, this, arguments);
+        }
         const stream = apply(own, this, arguments);
         elementStreams[elementStreamCount++] = stream;
         return stream;

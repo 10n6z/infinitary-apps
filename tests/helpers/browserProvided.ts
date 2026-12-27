@@ -196,6 +196,7 @@ export type GuardCaptureCase = {
     | "element stream"
     | "element stream made first"
     | "element stream copied"
+    | "element moved to a frame"
     | "borrowed from a frame"
     | "borrowed from a window";
   tamper: "none" | "stream then" | "object then" | "promise then" | "promise constructor";

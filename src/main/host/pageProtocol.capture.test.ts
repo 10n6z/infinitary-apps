@@ -36,11 +36,11 @@ async function heldPage() {
   } as unknown as ProtocolPage;
   const state = protocolState(page, { width: 800, height: 600 });
   await holdReady(page, state, undefined);
-  const told = (payload: string): void => {
+  const told = (payload: string, executionContextId = 7): void => {
     protocolMessage(page, state, "Runtime.bindingCalled", {
       name: state.pickerBinding,
       payload,
-      executionContextId: 7,
+      executionContextId,
     });
   };
   const releases = (): number =>
@@ -85,4 +85,25 @@ it("releases a document that got a device even where the captain's hold never re
   expect(releases()).toBe(1);
   await commands.revokeAsks();
   expect(releases()).toBe(1);
+});
+
+it("keeps two frames' asks of the same number apart, each with its own devices", async () => {
+  const { grants, told, sent } = await heldPage();
+  const bothAsk = async (): Promise<void> => {
+    sent.length = 0;
+    told(`ask 1 camera-microphone ${SITE}`, 7);
+    told(`ask 1 camera ${SITE}`, 8);
+    await expect
+      .poll(() => sent.filter(({ method }) => method === "Runtime.evaluate").length)
+      .toBe(2);
+  };
+  await bothAsk();
+  expect(grants.takeCapture(SITE, ["camera"])).toBe(true);
+  expect(grants.takeCapture(SITE, BOTH)).toBe(true);
+  told("done 1", 7);
+  told("done 1", 8);
+  await bothAsk();
+  told("done 1", 7);
+  await expect.poll(() => grants.takeCapture(SITE, BOTH)).toBe(false);
+  expect(grants.takeCapture(SITE, ["camera"])).toBe(true);
 });

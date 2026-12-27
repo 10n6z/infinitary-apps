@@ -107,6 +107,25 @@ describe("a permission the captain is asked", () => {
     expect(page.effects).toContain("revoke asks");
     expect(browsers.fact("t1")).not.toHaveProperty("ask");
   });
+
+  it("answers an ask made while the page's camera is ending no, and never shows it", async () => {
+    const { browsers, page, handle } = await held();
+    let again: Promise<boolean> | undefined;
+    const revoke = page.revokeAsks;
+    // A page that hears its camera end may ask for it again at once.
+    page.revokeAsks = async () => {
+      again = asks(page, "camera").answer;
+      await flush();
+      expect(browsers.fact("t1")).not.toHaveProperty("ask");
+      await revoke();
+    };
+    expect(await browsers.returnControl("t1", handle)).toEqual({ ok: true });
+    expect(await again).toBe(false);
+    expect(await browsers.takeControl("t1", handle)).toEqual({ ok: true });
+    void asks(page, "camera");
+    await flush();
+    expect(browsers.fact("t1")).toHaveProperty("ask");
+  });
 });
 
 describe("a passkey the captain's site asks for", () => {

@@ -39,7 +39,9 @@ import {
  * request is offered (INF-5199's plan), and Return control takes the
  * permission back and ends the camera and microphone the page and a frame on
  * it were let use, with every copy they made ("the crewmate never drives a
- * page with the camera on"). The devices are Chromium's made-up ones, given
+ * page with the camera on"). A page that copied its call through a window it
+ * opened, whose own functions it had before the host reached that window, is
+ * loaded again. The devices are Chromium's made-up ones, given
  * by the app's own permission handlers. The data is one page this Mac serves on a loopback port; the
  * completion signal is the page's own answers and the view's rows; it needs
  * no Mac (the built-in engine runs on Linux too) and shares nothing but the
@@ -68,6 +70,7 @@ const PAGE = `<!doctype html><html><head><title>Video call</title>
 <p><button id="passkey">Sign in with a passkey</button> <span id="passkeyAnswer">No passkey asked</span></p>
 <p><button id="call">Start the call</button> <span id="called">No call</span></p>
 <p><button id="frameCall">Start the call in the frame</button></p>
+<p><button id="windowCopy">Copy the call through a window</button></p>
 <iframe id="room" src="/room" style="width:300px;height:80px"></iframe>
 <script>
 const say = (id, words) => { document.getElementById(id).textContent = words; };
@@ -85,6 +88,13 @@ ${CALLING}
 document.getElementById('call').addEventListener('click', startCall);
 document.getElementById('frameCall').addEventListener('click', () => {
   document.getElementById('room').contentWindow.startCall();
+});
+document.getElementById('windowCopy').addEventListener('click', () => {
+  const opened = window.open('');
+  const { MediaStreamTrack: Theirs } =
+    opened.document.body.appendChild(opened.document.createElement('iframe')).contentWindow;
+  held.push(...held.map((track) => Theirs.prototype.clone.call(track)));
+  opened.close();
 });
 </script></body></html>`;
 
@@ -217,6 +227,23 @@ test("a site's asks reach the captain as Allow once or Not now, and a passkey en
       await onPage(app, url, "startCall()");
       await expect.poll(() => pageSays(app, url, "called")).toBe("Call: NotAllowedError");
       await expect(ask).toHaveCount(0);
+    });
+
+    await test.step("Return control loads a page again that copied its call through a window", async () => {
+      const control = shown.locator("[data-browser-chrome]");
+      await control.getByRole("button", { name: TAKE_CONTROL_LABEL }).click();
+      await expect(shown).toHaveAttribute("data-browser-state", "captain");
+      await clickOnPage(app, page, task.id, url, "call");
+      await ask.getByRole("button", { name: ALLOW_ONCE_LABEL }).click();
+      await expect.poll(() => pageSays(app, url, "called")).toBe("In a call");
+      await clickOnPage(app, page, task.id, url, "windowCopy");
+      const live = "held.filter((track) => track.readyState === 'live').length";
+      // The call's four, and a copy of each track held before, the ended ones ended.
+      await expect.poll(() => onPage(app, url, live)).toBe(8);
+      await control.getByRole("button", { name: RETURN_CONTROL_LABEL }).click();
+      await expect(shown).not.toHaveAttribute("data-browser-state", "captain");
+      expect(await onPage(app, url, live)).toBe(0);
+      expect(await pageSays(app, url, "called")).toBe("No call");
     });
   } finally {
     await stopTaskBrowsers(page);

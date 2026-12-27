@@ -129,6 +129,10 @@ export class AskGrants {
   private revokes = 0;
   /** What each camera or microphone call the page's guard let run, and that has not ended, may still open. */
   private readonly calls = new Set<{ origin: string; permissions: readonly AskPermission[] }>();
+  /** Every site a camera or microphone call was let run for, and how many calls that was. */
+  readonly captured = { origins: new Set<string>(), calls: 0 };
+  /** A page of the browser opened a window (`endUnfollowed`, ./taskBrowser.ts). */
+  openedWindow = false;
 
   constructor(
     private readonly apply: (
@@ -159,6 +163,8 @@ export class AskGrants {
   letCapture(kind: HostAskKind, origin: string): () => void {
     const call = { origin, permissions: ASK_PERMISSIONS[kind] };
     this.calls.add(call);
+    this.captured.origins.add(origin);
+    this.captured.calls += 1;
     return () => this.calls.delete(call);
   }
 
@@ -168,13 +174,14 @@ export class AskGrants {
    * at Return control (`pickerGuard`).
    */
   takeCapture(origin: string, permissions: readonly AskPermission[]): boolean {
-    for (const call of this.calls) {
-      if (call.origin !== origin) continue;
-      if (!permissions.every((permission) => call.permissions.includes(permission))) continue;
-      this.calls.delete(call);
-      return true;
-    }
-    return false;
+    const fits = [...this.calls].filter(
+      (call) =>
+        call.origin === origin &&
+        permissions.every((permission) => call.permissions.includes(permission)),
+    );
+    // Two frames of a site may ask at once: the call that asked for just these goes first.
+    const call = fits.find((each) => each.permissions.length === permissions.length) ?? fits[0];
+    return call !== undefined && this.calls.delete(call);
   }
 
   /** The captain holds the browser: `allowWrites` grants a site the clipboard until the revoke. */
@@ -517,7 +524,8 @@ export function protocolMessage(
     } else if (payload.startsWith("ask ")) {
       pageAsked(page, state, payload, Number(params.executionContextId), sessionId);
     } else if (payload.startsWith("done ")) {
-      endAsk(state, `${sessionId ?? ""} ${payload.slice("done ".length)}`);
+      const n = payload.slice("done ".length);
+      endAsk(state, `${sessionId ?? ""} ${Number(params.executionContextId)} ${n}`);
     }
     return true;
   }
@@ -631,7 +639,8 @@ function pageAsked(
   const [, n = "", kind = "", origin = ""] = payload.split(" ");
   const number = Number(n);
   if (!Number.isSafeInteger(number)) return;
-  const key = `${sessionId ?? ""} ${number}`;
+  // Each document counts its own asks from one.
+  const key = `${sessionId ?? ""} ${context} ${number}`;
   let end = (): void => undefined;
   const ended = new Promise<void>((resolve) => {
     end = resolve;
