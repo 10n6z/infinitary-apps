@@ -55,7 +55,12 @@ The screen's bars and the other readers above do not look for them.
 A card is written for people, so there `namedValues` counts less as a value than a transcript does:
 
 - a stand-in such as `$TOKEN`, `${TOKEN}` or `<token>` is none;
-- several words after a colon are none when they open with one of a sentence's common words, as in `password: the one you chose`, or follow `session:`, `session id:`, `auth:` or `authentication:`;
+- several words after a colon are none when they open with one of a sentence's common words,
+  as in `password: the one you chose`,
+  or when they follow `session:`,
+  `session id:`,
+  `auth:` or `authentication:` and no word reads as made up,
+  by mixing letters with digits or holding a capital inside it;
 - "token" or "header" after "bearer" is none.
 
 What is left may still be ordinary text,
@@ -64,7 +69,9 @@ so the Share panel tells the author what each may be,
 shows its words and lets them show it on the page (`FoundDetail.named`).
 A part of it in a known key format stays hidden even then.
 A whole path, email, address or computer's name after a sensitive name keeps its own kind.
-In a card's script or style a value is hidden only inside a string or a comment, so the script still runs.
+A name that leads no value does not end the reading: a later name on its line is read too.
+In a card's style a value is hidden only inside a string or a comment, so its rules still draw.
+A card's script is never searched, since its words stay out of the copy (`docs/card-links.md`, "The copy").
 
 A name and a value in separate elements, such as a table's two cells or a label in bold, are not found, and neither is the same value written again without its name.
 

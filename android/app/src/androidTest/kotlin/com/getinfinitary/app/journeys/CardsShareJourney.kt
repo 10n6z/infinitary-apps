@@ -54,6 +54,10 @@ class CardsShareJourney : CardBodyJourney() {
         openShare()
         val detail = inSheet("share-sheet", By.res("share-detail-text").text(path), "the file path among the private details")
         assertEquals(path, detail.text)
+        val named = fixture.getString("named")
+        inSheet("share-sheet", By.res("share-detail-text").text(named), "the words found by the name before them")
+        inSheet("share-sheet", By.textStartsWith("Possible password or key"), "what those words may be")
+        inSheet("share-sheet", By.desc("Show $named on the page"), "the switch that shows those words")
         appearances("share-sheet", By.res("share-sheet"), "the Share sheet")
         hideWord("group")
 

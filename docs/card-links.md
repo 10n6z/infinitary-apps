@@ -201,6 +201,11 @@ After Create link the panel offers Copy link, End link, Show what I decide, and 
 `cardCopy` (`src/core/cardLinks/cardCopy.ts`) walks the body's markup as the card frame draws it (`cardBodyMarkup` of the worded body) and changes only what must not leave:
 
 - Comments are dropped; every text, attribute and the title has private details and hidden words replaced.
+- The words of a card's own scripts are left out,
+  since none runs in the preview or on the page:
+  each script element and `on…` attribute stays,
+  empty,
+  so the page still shows its warning ("Where a card's own scripts run").
 - A picture the card keeps, or one its markup already carries as a `data:` address - an image's address or a style's `url()` - is listed under Pictures and carried inside the copy as a `data:` address without its hidden metadata (`withoutMetadata`, `src/core/cardLinks/pictureMetadata.ts`), or removed when left out; its bytes are never searched for private details or hidden words.
   Its parts are copied, never decoded: EXIF, XMP, text chunks, comments and anything after the picture's own end, such as a phone's second image or motion-photo video, go; colour profiles stay, and of the EXIF only the orientation, written fresh, so a phone photo stands as it does in the app.
   A picture in a format the app cannot clean is removed.

@@ -21,6 +21,7 @@ extension PhoneJourney {
         let fixture = try await home("share-card")
         let title = try XCTUnwrap(fixture["title"] as? String)
         let path = try XCTUnwrap(fixture["path"] as? String)
+        let named = try XCTUnwrap(fixture["named"] as? String)
         let note = try XCTUnwrap(fixture["note"] as? String)
         showCard(title)
         waitForShownBodyRevealed()
@@ -35,6 +36,10 @@ extension PhoneJourney {
         let detail = app.staticTexts.matching(identifier: "share-detail").firstMatch
         XCTAssertTrue(detail.waitForPresence(timeout: 30), "The Share sheet lists no private detail\n\(app.debugDescription)")
         XCTAssertEqual(detail.label, path)
+        XCTAssertTrue(app.staticTexts["Possible password or key · 1 time"].exists, app.debugDescription)
+        XCTAssertTrue(app.staticTexts.matching(identifier: "share-detail").matching(NSPredicate(format: "label == %@", named)).firstMatch.exists,
+                      app.debugDescription)
+        XCTAssertTrue(app.switches["Show \(named) on the page"].exists, app.debugDescription)
         XCTAssertTrue(app.descendants(matching: .any)["share-preview"].firstMatch.waitForPresence(timeout: 10), app.debugDescription)
         try await appearances("share-sheet", showing: detail)
 

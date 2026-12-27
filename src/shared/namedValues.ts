@@ -138,9 +138,9 @@ function namedForms() {
     "gi",
   );
 
-  /** A name after which a colon mostly opens a sentence, as in "Your session: three files changed". */
+  /** A whole name after which a colon mostly opens a sentence, as in "Your session: three files changed". */
   const sentenceName = new RegExp(
-    `(?:${SENSITIVE_NAMES.filter((name) => OPEN_FLAG_NAMES.has(name.normalized))
+    `^["']?(?:${SENSITIVE_NAMES.filter((name) => OPEN_FLAG_NAMES.has(name.normalized))
       .map((name) => name.words.join("[\\s_.-]*"))
       .join("|")})["']?\\s*:\\s*$`,
     "i",
@@ -196,15 +196,31 @@ function spacedValue(match: RegExpMatchArray): ValueRange | undefined {
   return { start, end };
 }
 
-const spacedValues = (text: string, form: RegExp): ValueRange[] =>
-  Array.from(text.matchAll(form), spacedValue).filter((range) => range !== undefined);
+/**
+ * Every value `form` finds in `text`. The reading goes on right after each value, and inside a match that holds none: a
+ * name that leads a sentence or a stand-in takes the rest of its line with it, where another name may stand.
+ */
+function valuesOf(
+  text: string,
+  form: RegExp,
+  valueIn: (match: RegExpMatchArray) => ValueRange | undefined,
+): ValueRange[] {
+  const reader = new RegExp(form);
+  const found: ValueRange[] = [];
+  for (let match = reader.exec(text); match; match = reader.exec(text)) {
+    const range = valueIn(match);
+    if (range) found.push(range);
+    reader.lastIndex = range?.end ?? match.index + 1;
+  }
+  return found;
+}
 
 /** `text` with `mark` for each value that follows its flag as a word of its own, and for an address's password. */
 export function hideSpacedValues(text: string, mark: string): string {
   return NAMED_FORMS.spaced.reduce((read, form) => {
     let out = "";
     let at = 0;
-    for (const { start, end } of spacedValues(read, form)) {
+    for (const { start, end } of valuesOf(read, form, spacedValue)) {
       out += read.slice(at, start) + mark;
       at = end;
     }
@@ -218,6 +234,9 @@ const STAND_IN = /^(?:<[^<>]*>|\$[A-Z_][A-Z0-9_]*|\$\{[^{}]*\}|\$\(.*|[.…|=]+)
 const BEARER_WORDS =
   /^(?:tokens?|headers?|auth|authentication|authorization|scheme|sign-in)[.,;:]?$/i;
 
+/** A word that reads as made up: it mixes letters with digits, or holds a capital inside it. */
+const MADE_UP = /[A-Za-z]\S*\d|\d\S*[A-Za-z]|[a-z][A-Z]/;
+
 /** The value a name and its `:` or `=` lead, without the quotes around it. */
 function joinedValue(match: RegExpMatchArray): ValueRange | undefined {
   const { lead = "", value = "" } = match.groups ?? {};
@@ -227,55 +246,43 @@ function joinedValue(match: RegExpMatchArray): ValueRange | undefined {
   if (!quoted && /\s/.test(words)) {
     const first = /^\S+/.exec(words)?.[0] ?? "";
     if (STAND_IN.test(first) || WORDS_AFTER_A_FLAG.has(first.toLowerCase())) return undefined;
-    if (NAMED_FORMS.sentenceName.test(lead)) return undefined;
+    if (NAMED_FORMS.sentenceName.test(lead) && !MADE_UP.test(words)) return undefined;
   }
   const start =
     (match.index ?? 0) + lead.length + (quoted ? value.indexOf(quoted[1] ?? "") + 1 : 0);
   return { start, end: start + words.length };
 }
 
-/** The parts of a script or a style whose words can change without changing how the rest reads: strings and comments. */
-const WRITTEN_IN_CODE =
-  /(?<open>["'])(?:\\.|(?!\k<open>)[^\\\r\n])*\k<open>|`(?:\\.|[^`\\])*`|(?<!:)\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g;
+const bearerValue = (match: RegExpMatchArray) =>
+  BEARER_WORDS.test(match.groups?.value ?? "") ? undefined : joinedValue(match);
 
-/**
- * `ranges` as far as a script or a style still runs with them hidden: each cut to the string or comment it starts in,
- * before any markup or `${…}` there, and left out when it starts in neither.
- */
-function insideCode(text: string, ranges: readonly ValueRange[]): ValueRange[] {
-  const parts = Array.from(text.matchAll(WRITTEN_IN_CODE), (match) => {
-    const [open, close] = match[0].startsWith("//")
-      ? [2, 0]
-      : match[0].startsWith("/*")
-        ? [2, 2]
-        : [1, 1];
-    return { start: match.index + open, end: match.index + match[0].length - close };
-  });
-  return ranges.flatMap(({ start, end }) => {
-    const part = parts.find((each) => each.start <= start && start < each.end);
-    if (!part) return [];
-    const words = text.slice(start, Math.min(end, part.end));
-    const length = words.search(/<|\$\{|$/);
-    return length > 0 ? [{ start, end: start + length }] : [];
-  });
-}
+/** The parts of a style whose words can change without changing how the rest reads: strings and comments. */
+const WRITTEN_IN_STYLE = /(["'])(?:\\.|(?!\1)[^\\\r\n])*\1|\/\*[\s\S]*?\*\//g;
 
 /**
  * Every value that follows a sensitive name in `text`, for a reader that hides the value and keeps its name. They may
- * overlap. `code` says the text is a script or a style.
+ * overlap. `style` says the text is a style, where a value counts as far as the string or comment it starts in.
  *
  * A card is written for people, so less counts as a value than in a transcript: no stand-in (`$TOKEN`), no sentence
  * after a name such as "session:", and none that opens with one of a sentence's common words.
  */
-export function namedValues(text: string, code = false): ValueRange[] {
-  const found = [
-    ...[NAMED_FORMS.header, NAMED_FORMS.assignment].flatMap((form) =>
-      Array.from(text.matchAll(form), joinedValue),
-    ),
-    ...Array.from(text.matchAll(NAMED_FORMS.bearer), (match) =>
-      BEARER_WORDS.test(match.groups?.value ?? "") ? undefined : joinedValue(match),
-    ),
-    ...NAMED_FORMS.spaced.flatMap((form) => spacedValues(text, form)),
-  ].filter((range) => range !== undefined);
-  return code ? insideCode(text, found) : found;
+export function namedValues(text: string, style = false): ValueRange[] {
+  const parts = Array.from(style ? text.matchAll(WRITTEN_IN_STYLE) : [], (match) => ({
+    start: match.index,
+    end: match.index + match[0].length - (match[1] ? 1 : 2),
+  }));
+  const kept =
+    (valueIn: (match: RegExpMatchArray) => ValueRange | undefined) =>
+    (match: RegExpMatchArray): ValueRange | undefined => {
+      const range = valueIn(match);
+      if (!range || !style) return range;
+      const part = parts.find(({ start, end }) => start < range.start && range.start < end);
+      return part && { start: range.start, end: Math.min(range.end, part.end) };
+    };
+  return [
+    ...valuesOf(text, NAMED_FORMS.header, kept(joinedValue)),
+    ...valuesOf(text, NAMED_FORMS.assignment, kept(joinedValue)),
+    ...valuesOf(text, NAMED_FORMS.bearer, kept(bearerValue)),
+    ...NAMED_FORMS.spaced.flatMap((form) => valuesOf(text, form, kept(spacedValue))),
+  ];
 }

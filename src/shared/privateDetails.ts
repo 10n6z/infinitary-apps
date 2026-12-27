@@ -444,10 +444,10 @@ export class PrivateDetailFinder {
    * Every private detail in `text`, in the order they appear; finds that overlap are one, hidden whole. An email and a
    * key that overlap are always a key: the Share panel lets its author show an email again, never a key. Any other kind
    * a key overlaps keeps its kind, its `keys` naming the parts that stay hidden: a folder such as `xai-demo` only looks
-   * like a key, so its author can still show the rest of the path. `code` says the text is a script or a style, where a
-   * named value is hidden only inside a string or a comment.
+   * like a key, so its author can still show the rest of the path. `style` says the text is a style, where a named
+   * value is hidden only inside a string or a comment.
    */
-  find(text: string, code = false): FoundDetail[] {
+  find(text: string, style = false): FoundDetail[] {
     const keysAndEmails = joinOverlaps([
       ...findAll<"key" | "email">(text, "key", Object.values(KEY_FORMATS)),
       ...findRuns<"key" | "email">(text, "email", EMAIL_RUNS),
@@ -457,7 +457,7 @@ export class PrivateDetailFinder {
     });
     return joinOverlaps<FoundKind>([
       ...keysAndEmails,
-      ...namedValues(text, code).map((range) => ({ kind: "named" as const, ...range })),
+      ...namedValues(text, style).map((range) => ({ kind: "named" as const, ...range })),
       ...findPaths(text),
       ...findAll<PrivateDetailKind>(text, "address", WHOLE_ADDRESSES),
       ...findRuns<PrivateDetailKind>(text, "address", V6_SHORT_RUNS),
