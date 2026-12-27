@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { runCli } from "@core/helper/cli";
 import { APP_FRAME_SCHEME } from "@shared/csp";
 import { afterEach, expect, it, vi } from "vitest";
+import { scratchDir } from "../../tests/helpers/scratchDirs";
 
 const registered = vi.hoisted(() => vi.fn());
 
@@ -69,6 +73,7 @@ import { frameScheme } from "./frames/frameScheme";
 import { startOwnDisplay } from "./ownDisplay";
 import { STOP_SIGNALS } from "./stopSignals";
 import { prepareWorkMode, runWorkMode } from "./work";
+import { workContext } from "./workContext";
 
 /**
  * A crewmate on another computer attaches a valid H.264 demo (INF-124).
@@ -208,3 +213,31 @@ it.each([
     }
   },
 );
+
+/**
+ * Task Scheduler keeps nothing a run writes, so a work run on a Windows PC
+ * that ended with an error left no reason behind.
+ */
+it("a run that ends with an error leaves it in the work log and exits with code 1", async () => {
+  const dataDir = scratchDir("infinitary-work-log-");
+  vi.mocked(workContext).mockReturnValueOnce({
+    place: { dataDir },
+    launcher: {},
+    serviceManager: {},
+    backgroundEnv: {},
+  } as unknown as ReturnType<typeof workContext>);
+  Object.defineProperty(process, "resourcesPath", {
+    value: dataDir,
+    configurable: true,
+    writable: true,
+  });
+  vi.mocked(runCli).mockRejectedValueOnce(new Error("the crew job did not open"));
+  const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  try {
+    runWorkMode(["status"], "/main");
+    await expect.poll(() => electronApp.exit.mock.calls).toEqual([[1]]);
+    expect(readFileSync(join(dataDir, "work.log"), "utf8")).toContain("the crew job did not open");
+  } finally {
+    stderr.mockRestore();
+  }
+});

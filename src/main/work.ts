@@ -361,6 +361,8 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
     },
   })
     .catch((error: unknown) => {
+      // Task Scheduler keeps nothing a run writes to stderr, so the log holds why it ended too.
+      console.warn(errorText(error));
       process.stderr.write(`${errorText(error)}\n`);
       return 1;
     })
