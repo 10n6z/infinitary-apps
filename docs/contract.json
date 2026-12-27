@@ -44161,7 +44161,8 @@
                   "type": "string",
                   "enum": [
                     "crewmate",
-                    "firstmate"
+                    "firstmate",
+                    "host"
                   ]
                 },
                 "reason": {
@@ -44252,6 +44253,10 @@
                   "required": [
                     "m"
                   ]
+                },
+                "answers": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -46298,7 +46303,8 @@
                     "type": "string",
                     "enum": [
                       "crewmate",
-                      "firstmate"
+                      "firstmate",
+                      "host"
                     ]
                   },
                   "reason": {
@@ -46389,6 +46395,10 @@
                     "required": [
                       "m"
                     ]
+                  },
+                  "answers": {
+                    "type": "boolean",
+                    "const": true
                   }
                 },
                 "required": [
@@ -53566,7 +53576,8 @@
                       "type": "string",
                       "enum": [
                         "crewmate",
-                        "firstmate"
+                        "firstmate",
+                        "host"
                       ]
                     },
                     "reason": {
@@ -53657,6 +53668,10 @@
                       "required": [
                         "m"
                       ]
+                    },
+                    "answers": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -210026,7 +210041,8 @@
                   "type": "string",
                   "enum": [
                     "crewmate",
-                    "firstmate"
+                    "firstmate",
+                    "host"
                   ]
                 },
                 "reason": {
@@ -210117,6 +210133,10 @@
                   "required": [
                     "m"
                   ]
+                },
+                "answers": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
