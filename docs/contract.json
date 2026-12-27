@@ -6708,6 +6708,9 @@
                           },
                           "ahead": {
                             "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -10220,6 +10223,9 @@
                               "type": "string"
                             },
                             "ahead": {
+                              "type": "string"
+                            },
+                            "reason": {
                               "type": "string"
                             }
                           },
@@ -14114,6 +14120,9 @@
                         },
                         "ahead": {
                           "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -17495,6 +17504,9 @@
                         },
                         "ahead": {
                           "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -18782,6 +18794,15 @@
                         "type": "boolean"
                       },
                       "practiceClashesWith": {
+                        "type": "string"
+                      },
+                      "practiceClashesKey": {
+                        "type": "string"
+                      },
+                      "practiceTrying": {
+                        "type": "boolean"
+                      },
+                      "practiceRefused": {
                         "type": "string"
                       },
                       "practiceMoved": {
@@ -33856,6 +33877,9 @@
                           "type": "string"
                         },
                         "ahead": {
+                          "type": "string"
+                        },
+                        "reason": {
                           "type": "string"
                         }
                       },

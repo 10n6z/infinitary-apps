@@ -471,6 +471,7 @@
 "batchesControlStopUnconfirmed" = "Das Zusammenführen von %1$@ wurde schon gesendet, also kann es nicht mehr gestoppt werden.";
 "batchesControlStopUnread" = "Die App hat das Schließen von %1$@ angefordert, konnte es aber dort, wo das Projekt liegt, nicht zurücklesen, also ist unklar, ob es geschlossen wurde. Neue Bündel sind pausiert, und die App liest es beim nächsten Durchgang erneut.";
 "batchesPanelAfter" = "nach #%1$@";
+"batchesPanelChangeClashesKey" = "Kollidiert mit %1$@";
 "batchesPanelChangeClashesTrial" = "Kollidiert auf dem frühen Lauf von #%1$@";
 "batchesPanelChangeClashesWith" = "Kollidiert mit %1$@";
 "batchesPanelChangeFits" = "Passt";
@@ -478,6 +479,8 @@
 "batchesPanelChangeMoved" = "Seit der Freigabe geändert";
 "batchesPanelChangeRebuilding" = "Wird neu gebaut";
 "batchesPanelChangeRebuildingAhead" = "Wird neu gebaut, Konflikt mit %1$@";
+"batchesPanelChangeRefused" = "Kann nicht dazukommen: %1$@";
+"batchesPanelChangeTrying" = "Wird gerade ausprobiert";
 "batchesPanelChangeUnchecked" = "Noch nicht geprüft";
 "batchesPanelChangeWaitsBatchCombine" = "Wartet, bis #%1$@ neu zusammengeführt ist";
 "batchesPanelChangeWaitsBatchRepair" = "Wartet auf die Reparatur von #%1$@";

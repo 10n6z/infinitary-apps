@@ -519,6 +519,7 @@
     <plurals name="batchesPanelBatchTitle">
         <item quantity="other">Lô #%2$s · %1$s thay đổi</item>
     </plurals>
+    <string name="batchesPanelChangeClashesKey">Xung đột với %1$s</string>
     <string name="batchesPanelChangeClashesTrial">Xung đột trên lượt chạy sớm của #%1$s</string>
     <string name="batchesPanelChangeClashesWith">Xung đột với %1$s</string>
     <string name="batchesPanelChangeFits">Khớp</string>
@@ -526,6 +527,8 @@
     <string name="batchesPanelChangeMoved">Đã thay đổi sau khi phê duyệt</string>
     <string name="batchesPanelChangeRebuilding">Đang xây dựng lại</string>
     <string name="batchesPanelChangeRebuildingAhead">Đang xây dựng lại, xung đột với %1$s</string>
+    <string name="batchesPanelChangeRefused">Không thể vào lô: %1$s</string>
+    <string name="batchesPanelChangeTrying">Đang được thử</string>
     <string name="batchesPanelChangeUnchecked">Chưa kiểm tra</string>
     <string name="batchesPanelChangeWaitsBatchCombine">Chờ #%1$s được kết hợp lại</string>
     <string name="batchesPanelChangeWaitsBatchRepair">Chờ lượt sửa chữa của #%1$s</string>
@@ -634,6 +637,9 @@
     <plurals name="batchesPanelPracticeClashes">
         <item quantity="other">%1$s xung đột</item>
     </plurals>
+    <plurals name="batchesPanelPracticeClashesKey">
+        <item quantity="other">%1$s xung đột với %2$s</item>
+    </plurals>
     <plurals name="batchesPanelPracticeClashesWith">
         <item quantity="other">%2$s xung đột với %1$s</item>
     </plurals>
@@ -649,7 +655,13 @@
     <plurals name="batchesPanelPracticeRebuilding">
         <item quantity="other">%1$s đang xây dựng lại</item>
     </plurals>
+    <plurals name="batchesPanelPracticeRefused">
+        <item quantity="other">%1$s không thể vào lô</item>
+    </plurals>
     <string name="batchesPanelPracticeTrialNote">Đã kiểm tra trên lượt chạy sớm của lô đang tạm giữ #%1$s. Thay đổi xung đột ở đó chỉ được yêu cầu xây dựng lại khi lượt chạy đó trở thành phiên bản của lô.</string>
+    <plurals name="batchesPanelPracticeTrying">
+        <item quantity="other">%1$s đang được thử</item>
+    </plurals>
     <plurals name="batchesPanelPracticeUnchecked">
         <item quantity="other">%1$s chưa kiểm tra</item>
     </plurals>

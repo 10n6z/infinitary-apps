@@ -491,6 +491,7 @@ public enum PhoneMessages {
     public static func `batchesControlStopUnread`(`label`: String) -> String { PhoneWords.format("batchesControlStopUnread", [`label`]) }
     public static func `batchesPanelAfter`(`number`: String) -> String { PhoneWords.format("batchesPanelAfter", [`number`]) }
     public static func `batchesPanelBatchTitle`(`count`: Int, `number`: String) -> String { PhoneWords.format("batchesPanelBatchTitle", [`count`, `number`]) }
+    public static func `batchesPanelChangeClashesKey`(`key`: String) -> String { PhoneWords.format("batchesPanelChangeClashesKey", [`key`]) }
     public static func `batchesPanelChangeClashesTrial`(`number`: String) -> String { PhoneWords.format("batchesPanelChangeClashesTrial", [`number`]) }
     public static func `batchesPanelChangeClashesWith`(`branch`: String) -> String { PhoneWords.format("batchesPanelChangeClashesWith", [`branch`]) }
     public static func `batchesPanelChangeFits`() -> String { PhoneWords.format("batchesPanelChangeFits", []) }
@@ -498,6 +499,8 @@ public enum PhoneMessages {
     public static func `batchesPanelChangeMoved`() -> String { PhoneWords.format("batchesPanelChangeMoved", []) }
     public static func `batchesPanelChangeRebuilding`() -> String { PhoneWords.format("batchesPanelChangeRebuilding", []) }
     public static func `batchesPanelChangeRebuildingAhead`(`key`: String) -> String { PhoneWords.format("batchesPanelChangeRebuildingAhead", [`key`]) }
+    public static func `batchesPanelChangeRefused`(`reason`: String) -> String { PhoneWords.format("batchesPanelChangeRefused", [`reason`]) }
+    public static func `batchesPanelChangeTrying`() -> String { PhoneWords.format("batchesPanelChangeTrying", []) }
     public static func `batchesPanelChangeUnchecked`() -> String { PhoneWords.format("batchesPanelChangeUnchecked", []) }
     public static func `batchesPanelChangeWaitsBatchCombine`(`number`: String) -> String { PhoneWords.format("batchesPanelChangeWaitsBatchCombine", [`number`]) }
     public static func `batchesPanelChangeWaitsBatchRepair`(`number`: String) -> String { PhoneWords.format("batchesPanelChangeWaitsBatchRepair", [`number`]) }
@@ -598,6 +601,7 @@ public enum PhoneMessages {
     public static func `batchesPanelPausedLine`(`time`: String) -> String { PhoneWords.format("batchesPanelPausedLine", [`time`]) }
     public static func `batchesPanelPracticeCheckedAgo`(`duration`: String) -> String { PhoneWords.format("batchesPanelPracticeCheckedAgo", [`duration`]) }
     public static func `batchesPanelPracticeClashes`(`count`: Int) -> String { PhoneWords.format("batchesPanelPracticeClashes", [`count`]) }
+    public static func `batchesPanelPracticeClashesKey`(`count`: Int, `key`: String) -> String { PhoneWords.format("batchesPanelPracticeClashesKey", [`count`, `key`]) }
     public static func `batchesPanelPracticeClashesWith`(`branch`: String, `count`: Int) -> String { PhoneWords.format("batchesPanelPracticeClashesWith", [`branch`, `count`]) }
     public static func `batchesPanelPracticeFits`(`count`: Int) -> String { PhoneWords.format("batchesPanelPracticeFits", [`count`]) }
     public static func `batchesPanelPracticeHeldNote`(`number`: String) -> String { PhoneWords.format("batchesPanelPracticeHeldNote", [`number`]) }
@@ -605,7 +609,9 @@ public enum PhoneMessages {
     public static func `batchesPanelPracticeOnHeld`() -> String { PhoneWords.format("batchesPanelPracticeOnHeld", []) }
     public static func `batchesPanelPracticeOnTrial`() -> String { PhoneWords.format("batchesPanelPracticeOnTrial", []) }
     public static func `batchesPanelPracticeRebuilding`(`count`: Int) -> String { PhoneWords.format("batchesPanelPracticeRebuilding", [`count`]) }
+    public static func `batchesPanelPracticeRefused`(`count`: Int) -> String { PhoneWords.format("batchesPanelPracticeRefused", [`count`]) }
     public static func `batchesPanelPracticeTrialNote`(`number`: String) -> String { PhoneWords.format("batchesPanelPracticeTrialNote", [`number`]) }
+    public static func `batchesPanelPracticeTrying`(`count`: Int) -> String { PhoneWords.format("batchesPanelPracticeTrying", [`count`]) }
     public static func `batchesPanelPracticeUnchecked`(`count`: Int) -> String { PhoneWords.format("batchesPanelPracticeUnchecked", [`count`]) }
     public static func `batchesPanelPracticeWaitingRepair`(`count`: Int) -> String { PhoneWords.format("batchesPanelPracticeWaitingRepair", [`count`]) }
     public static func `batchesPanelPracticeWaitsBatchCombine`(`count`: Int, `number`: String) -> String { PhoneWords.format("batchesPanelPracticeWaitsBatchCombine", [`count`, `number`]) }
@@ -11168,6 +11174,7 @@ extension PhoneWords {
         "batchesControlStopUnread": ["label"],
         "batchesPanelAfter": ["number"],
         "batchesPanelBatchTitle": ["count", "number"],
+        "batchesPanelChangeClashesKey": ["key"],
         "batchesPanelChangeClashesTrial": ["number"],
         "batchesPanelChangeClashesWith": ["branch"],
         "batchesPanelChangeFits": [],
@@ -11175,6 +11182,8 @@ extension PhoneWords {
         "batchesPanelChangeMoved": [],
         "batchesPanelChangeRebuilding": [],
         "batchesPanelChangeRebuildingAhead": ["key"],
+        "batchesPanelChangeRefused": ["reason"],
+        "batchesPanelChangeTrying": [],
         "batchesPanelChangeUnchecked": [],
         "batchesPanelChangeWaitsBatchCombine": ["number"],
         "batchesPanelChangeWaitsBatchRepair": ["number"],
@@ -11275,6 +11284,7 @@ extension PhoneWords {
         "batchesPanelPausedLine": ["time"],
         "batchesPanelPracticeCheckedAgo": ["duration"],
         "batchesPanelPracticeClashes": ["count"],
+        "batchesPanelPracticeClashesKey": ["count", "key"],
         "batchesPanelPracticeClashesWith": ["branch", "count"],
         "batchesPanelPracticeFits": ["count"],
         "batchesPanelPracticeHeldNote": ["number"],
@@ -11282,7 +11292,9 @@ extension PhoneWords {
         "batchesPanelPracticeOnHeld": [],
         "batchesPanelPracticeOnTrial": [],
         "batchesPanelPracticeRebuilding": ["count"],
+        "batchesPanelPracticeRefused": ["count"],
         "batchesPanelPracticeTrialNote": ["number"],
+        "batchesPanelPracticeTrying": ["count"],
         "batchesPanelPracticeUnchecked": ["count"],
         "batchesPanelPracticeWaitingRepair": ["count"],
         "batchesPanelPracticeWaitsBatchCombine": ["count", "number"],
@@ -21376,10 +21388,13 @@ extension PhoneWords {
         "batchesPanelMinutes": "count",
         "batchesPanelNewBatchTitle": "count",
         "batchesPanelPracticeClashes": "count",
+        "batchesPanelPracticeClashesKey": "count",
         "batchesPanelPracticeClashesWith": "count",
         "batchesPanelPracticeFits": "count",
         "batchesPanelPracticeMoved": "count",
         "batchesPanelPracticeRebuilding": "count",
+        "batchesPanelPracticeRefused": "count",
+        "batchesPanelPracticeTrying": "count",
         "batchesPanelPracticeUnchecked": "count",
         "batchesPanelPracticeWaitingRepair": "count",
         "batchesPanelPracticeWaitsBatchCombine": "count",
