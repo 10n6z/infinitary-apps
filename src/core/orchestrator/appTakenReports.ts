@@ -21,7 +21,7 @@ export function takeAppReport(
     result: unknown;
     review: TaskRuntime["turnReview"];
     filed: TurnActs["filed"];
-    /** The turn read a quiet look and nothing else, and asked the first mate for nothing. */
+    /** The turn read a quiet look and no row that moves its task, and asked the first mate for nothing. */
     answersLook: boolean;
   },
 ): boolean {
