@@ -377,7 +377,7 @@ export class CrewBrief {
         taskId,
         record.repoId,
         source.task.id,
-        source.ref,
+        source.sha ?? source.ref,
       );
       sources.push({ ...named, carried });
     }
@@ -407,7 +407,7 @@ export class CrewBrief {
       this.options.tasks,
       (taskId) => this.host.workspaceRetired(taskId),
       repoDir,
-      source.task.key || source.task.id,
+      source,
       record,
     );
   }
@@ -572,7 +572,7 @@ export class CrewBrief {
           taskId,
           record?.repoId ?? null,
           branchFrom.task.id,
-          branchFrom.ref,
+          branchFrom.sha ?? branchFrom.ref,
         );
         sections.push([renderBranchFromCarriedLine({ ...source, carried })]);
       }
@@ -844,7 +844,16 @@ export class CrewBrief {
         );
       const { branch, keptRef, startingRef: home, ...rest } = facts;
       facts = rest;
-      const startingRef = home ?? branch ?? keptRef;
+      let startingRef = home ?? branch ?? keptRef;
+      const asking = this.options.tasks.get(taskId);
+      if (branch && startingRef === branch && source && asking) {
+        const now = await this.sourceNow({ task: source, ref: branch }, asking);
+        if (!("refused" in now)) startingRef = now.sha ?? now.ref;
+        // Put away with nothing saved: there is nothing to carry. A copy still
+        // recorded keeps the branch, so work that went missing stops the start.
+        else if (this.options.tasks.get(source.id)?.workspaceState !== "present")
+          startingRef = undefined;
+      }
       if (startingRef) {
         facts.startingRef = await machines.sourceRef(
           machine,

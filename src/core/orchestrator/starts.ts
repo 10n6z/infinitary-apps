@@ -308,11 +308,13 @@ export class CrewStarts {
     // A source closed with its work still on another computer waits for it, never fails.
     stopForSourceHome(this.core, record);
     const at = await repo();
+    const named = branchFromSource(this.core.options.tasks, ref, record.repoId, record.id);
+    if ("refused" in named) throw new Error(named.refused);
     const source = await sourceCommitHere(
       this.core.options.tasks,
       (taskId) => this.core.settling.closing.workspaceRetired(taskId),
       at,
-      ref,
+      named,
       record,
     );
     if ("refused" in source) throw new Error(source.refused);

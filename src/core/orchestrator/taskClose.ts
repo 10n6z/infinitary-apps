@@ -825,16 +825,22 @@ export class TaskClosing {
     return this.underWay(taskId, this.retireClosedWorkspace(taskId, options));
   }
 
-  /** Keeps a retire findable by its task until it has settled. */
+  /**
+   * Keeps a retire findable by its task until it has settled. One that fails
+   * is found as `kept`, since a start waiting on it goes on either way; only
+   * the close that began it hears the error.
+   */
   private underWay(
     taskId: string,
     retiring: Promise<"removed" | "kept" | "none">,
   ): Promise<"removed" | "kept" | "none"> {
-    const retirement = retiring.finally(() => {
-      if (this.retirements.get(taskId) === retirement) this.retirements.delete(taskId);
-    });
-    this.retirements.set(taskId, retirement);
-    return retirement;
+    const settled = retiring
+      .catch(() => "kept" as const)
+      .finally(() => {
+        if (this.retirements.get(taskId) === settled) this.retirements.delete(taskId);
+      });
+    this.retirements.set(taskId, settled);
+    return retiring;
   }
 
   /**
@@ -843,7 +849,7 @@ export class TaskClosing {
    * `finishWorkspaceRetirement`.
    */
   async workspaceRetired(taskId: string): Promise<void> {
-    await this.retirements.get(taskId)?.catch(() => undefined);
+    await this.retirements.get(taskId);
   }
 
   /** A replacement waits for the close's save before reading its predecessor's work. */
