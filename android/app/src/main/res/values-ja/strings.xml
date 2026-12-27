@@ -6028,6 +6028,7 @@
     <string name="recordNoteCrewDependenciesFailed">プロジェクトの依存関係をインストールできませんでした - %1$s。乗組員が自分でインストールできます</string>
     <string name="recordNoteCrewDependenciesFetched">依存関係をインストールしました。共有の pnpm ストアにないパッケージがあったため、取得しました（%1$s）</string>
     <string name="recordNoteCrewDependenciesInstalled">プロジェクトの依存関係をインストールしました（%1$s）</string>
+    <string name="recordNoteCrewDependenciesLeadOut">プロジェクトの依存関係はインストールしませんでした。node_modules がこの作業コピーの外にあるフォルダへのリンクになっていて、インストールするとそのフォルダが変更されるためです</string>
     <string name="recordNoteCrewEarlierConversationUnopenable">以前の会話をもう一度開けなかったため、新しい会話を始めます</string>
     <string name="recordNoteCrewGuidanceDropped">一等航海士が、乗組員に届く前のメッセージを破棄しました：%1$s</string>
     <string name="recordNoteCrewGuidanceNeverDelivered">メッセージは届きませんでした（%2$s）：%1$s</string>

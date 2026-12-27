@@ -4587,6 +4587,7 @@
   {"said":{"m":"recordNoteCrewDependenciesFailed","a":{"error":"‹error›"}},"words":"could not install the project's dependencies - ‹error›; the crewmate can do it itself"},
   {"said":{"m":"recordNoteCrewDependenciesFetched","a":{"seconds":"‹seconds›"}},"words":"dependencies installed; the shared pnpm store was missing packages, so they were fetched (‹seconds›)"},
   {"said":{"m":"recordNoteCrewDependenciesInstalled","a":{"seconds":"‹seconds›"}},"words":"the project's dependencies are installed (‹seconds›)"},
+  {"said":{"m":"recordNoteCrewDependenciesLeadOut"},"words":"did not install the project's dependencies: node_modules links to a folder outside this working copy, which the install would change"},
   {"said":{"m":"recordNoteCrewEarlierConversationUnopenable"},"words":"its earlier conversation could not be reopened, so it starts a fresh one"},
   {"said":{"m":"recordNoteCrewGuidanceDropped","a":{"messages":"‹messages›"}},"words":"The first mate dropped guidance waiting for its crewmate: ‹messages›"},
   {"said":{"m":"recordNoteCrewGuidanceNeverDelivered","a":{"guidance":"‹guidance›","why":"‹why›"}},"words":"guidance never delivered - ‹why›: ‹guidance›"},

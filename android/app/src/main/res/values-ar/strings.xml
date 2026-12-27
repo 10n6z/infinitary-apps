@@ -7073,6 +7073,7 @@
     <string name="recordNoteCrewDependenciesFailed">تعذّر تثبيت تبعيات المشروع - %1$s؛ يستطيع فرد الطاقم القيام بذلك بنفسه</string>
     <string name="recordNoteCrewDependenciesFetched">ثُبّتت التبعيات؛ كانت حزم ناقصة في مخزن pnpm المشترك، لذا جُلبت (%1$s)</string>
     <string name="recordNoteCrewDependenciesInstalled">تبعيات المشروع مثبّتة (%1$s)</string>
+    <string name="recordNoteCrewDependenciesLeadOut">لم تُثبَّت تبعيات المشروع: يشير node_modules إلى مجلد خارج نسخة العمل هذه، وكان التثبيت سيغيّره</string>
     <string name="recordNoteCrewEarlierConversationUnopenable">تعذّرت إعادة فتح محادثتها السابقة، لذا تبدأ محادثة جديدة</string>
     <string name="recordNoteCrewGuidanceDropped">أسقط نائب القبطان إرشادات كانت تنتظر فرد طاقمها: %1$s</string>
     <string name="recordNoteCrewGuidanceNeverDelivered">إرشادات لم تُسلَّم قط - %2$s: %1$s</string>

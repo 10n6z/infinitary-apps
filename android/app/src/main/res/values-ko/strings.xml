@@ -6028,6 +6028,7 @@
     <string name="recordNoteCrewDependenciesFailed">프로젝트의 의존성을 설치하지 못했어요 - %1$s. 선원이 직접 설치할 수 있어요</string>
     <string name="recordNoteCrewDependenciesFetched">의존성을 설치했어요. 공유 pnpm 스토어에 없는 패키지가 있어 내려받았어요 (%1$s)</string>
     <string name="recordNoteCrewDependenciesInstalled">프로젝트의 의존성을 설치했어요 (%1$s)</string>
+    <string name="recordNoteCrewDependenciesLeadOut">프로젝트의 의존성을 설치하지 않았어요: node_modules가 이 작업 사본 밖의 폴더로 연결되어 있어, 설치하면 그 폴더가 바뀌어요</string>
     <string name="recordNoteCrewEarlierConversationUnopenable">이전 대화를 다시 열 수 없어서 새 대화를 시작해요</string>
     <string name="recordNoteCrewGuidanceDropped">일등항해사가 선원에게 전달되기를 기다리던 안내를 버렸어요: %1$s</string>
     <string name="recordNoteCrewGuidanceNeverDelivered">안내가 전달되지 못함 - %2$s: %1$s</string>

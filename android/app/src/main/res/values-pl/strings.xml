@@ -6655,6 +6655,7 @@
     <string name="recordNoteCrewDependenciesFailed">nie udało się zainstalować zależności projektu – %1$s; członek załogi może zrobić to sam</string>
     <string name="recordNoteCrewDependenciesFetched">zainstalowano zależności; we wspólnym magazynie pnpm brakowało części z nich, więc je pobrano (%1$s)</string>
     <string name="recordNoteCrewDependenciesInstalled">zależności projektu są zainstalowane (%1$s)</string>
+    <string name="recordNoteCrewDependenciesLeadOut">nie zainstalowano zależności projektu: node_modules prowadzi do folderu poza tą kopią roboczą, a instalacja by go zmieniła</string>
     <string name="recordNoteCrewEarlierConversationUnopenable">nie udało się ponownie otworzyć wcześniejszej rozmowy, więc zaczyna się nowa</string>
     <string name="recordNoteCrewGuidanceDropped">Pierwszy oficer usunął wskazówki czekające na członka załogi: %1$s</string>
     <string name="recordNoteCrewGuidanceNeverDelivered">wskazówki nie dotarły – %2$s: %1$s</string>
