@@ -157,16 +157,42 @@ function inLanguage(path, language) {
 /** The changes no stable release holds, by page, as the build wrote them (docs/docs-site.md, "The line on a change no stable holds"). */
 const NOT_IN_STABLE = JSON.parse(readFileSync(new URL("../src/not-in-stable.json", import.meta.url), "utf8"));
 
-/** The line a page draws on changes no stable holds, against the one its language's words give; null for no line. */
+/** What a page draws under its title on changes no stable holds, read in the page; null for nothing. */
+function stableLine() {
+  const block = document.querySelector("h1 + .not-in-stable");
+  if (!block) return null;
+  const texts = (selector) => [...block.querySelectorAll(selector)].map((node) => node.textContent.trim());
+  const link = block.querySelector("a");
+  return {
+    line: texts("p"),
+    rows: texts("li"),
+    titles: texts("bdi[lang]"),
+    link: link && { text: link.textContent, href: link.getAttribute("href") },
+  };
+}
+
+/**
+ * A page's line against the one its language's words give. At --origin only the
+ * changes and the link are compared: an alpha published after the page changes
+ * which release this computer's build names, and their order, not the live page.
+ */
 function stableLineProblem(path, drawn) {
   const language = languageOf(path);
   const changes = NOT_IN_STABLE[path.slice(language.prefix.length).replace(/\/$/, "") || "index"];
-  const want = changes && {
-    text: notInStableLine(wordsOf(language.tag), changes).map((part) => part.text).join(""),
-    href: `${language.prefix}${CHANNELS_PAGE}`,
-  };
-  if (JSON.stringify(drawn) === JSON.stringify(want ?? null)) return undefined;
-  return `${path} draws ${JSON.stringify(drawn)} under its title on changes no stable release holds, not ${JSON.stringify(want ?? null)}`;
+  const words = changes && notInStableLine(wordsOf(language.tag), changes);
+  const text = (parts) => parts.map((part) => part.text).join("");
+  const want = words
+    ? {
+        line: [text(words.line)],
+        rows: words.rows.map(text),
+        titles: changes.map(({ title }) => title),
+        link: { text: wordsOf(language.tag)["notInStable.link"], href: `${language.prefix}${CHANNELS_PAGE}` },
+      }
+    : null;
+  const compared = (shown) =>
+    JSON.stringify(shown && values.origin ? { titles: shown.titles.toSorted(), link: shown.link } : shown);
+  if (compared(drawn) === compared(want)) return undefined;
+  return `${path} draws ${compared(drawn)} under its title on changes no stable release holds, not ${compared(want)}`;
 }
 
 function languageMarks() {
@@ -390,11 +416,7 @@ try {
     }
     const title = (await tab.locator("main h1").first().textContent())?.trim();
     if (!title) fail(`${path} drew no title`);
-    const stableLine = await tab.evaluate(() => {
-      const line = document.querySelector("h1 + .not-in-stable");
-      return line && { text: line.textContent.trim(), href: line.querySelector("a")?.getAttribute("href") ?? null };
-    });
-    const stableProblem = stableLineProblem(path, stableLine);
+    const stableProblem = stableLineProblem(path, await tab.evaluate(stableLine));
     if (stableProblem) fail(stableProblem);
     if (await tab.evaluate(() => document.cookie)) fail(`${path} set a cookie`);
     // The page's words as the browser draws them, a line break inside a paragraph as a space.

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pagesFolder, SOURCE_LANGUAGE, shippedLanguages, wordsOf } from "../docs-site/languages.ts";
-import { notInStableLine, type PendingChange } from "../docs-site/not-in-stable.ts";
+import { type LinePart, notInStableLine, type PendingChange } from "../docs-site/not-in-stable.ts";
 import {
   type KeyboardModules,
   keyboardPage,
@@ -268,10 +268,11 @@ describe("the line on a change no stable holds", () => {
     date: "2026-11-24",
     entryIds,
   });
-  const line = (tag: string, changes: PendingChange[]) =>
-    notInStableLine(wordsOf(tag), changes)
-      .map((part) => part.text)
-      .join("");
+  const text = (parts: LinePart[]) => parts.map((part) => part.text).join("");
+  const line = (tag: string, changes: PendingChange[]) => {
+    const shown = notInStableLine(wordsOf(tag), changes);
+    return [shown.line, ...shown.rows].map(text);
+  };
 
   // The move's note as published: first in 0.8.16-alpha.130, then in stable 0.8.16.
   const move = entry("from-firstmate-runbook");
@@ -289,39 +290,48 @@ describe("the line on a change no stable holds", () => {
       const changes = pages["from-firstmate"];
       return changes ? line(SOURCE_LANGUAGE, changes) : null;
     };
-    expect(shown([before], alphas.slice(2))).toBe(
+    expect(shown([before], alphas.slice(2))).toEqual([
       `Not in a stable release yet: ${move.title} (in no release when this page was published). See Stable or alpha.`,
-    );
-    expect(shown([before], alphas)).toBe(
+    ]);
+    expect(shown([before], alphas)).toEqual([
       `Not in a stable release yet: ${move.title} (in alpha from 0.8.16-alpha.130). See Stable or alpha.`,
-    );
+    ]);
     expect(shown([release("0.8.16", move.id), before], alphas)).toBeNull();
+  });
+
+  // The review of this part: a page with several changes is read row by row, never as one long sentence.
+  it("gives each of several changes a row of its own under one opening line", () => {
+    const merged = entry("checked-section").title;
+    expect(
+      line(SOURCE_LANGUAGE, [
+        { title: merged, alpha: null },
+        { title: move.title, alpha: "0.8.16-alpha.130" },
+      ]),
+    ).toEqual([
+      "Not in a stable release yet (see Stable or alpha):",
+      `${merged} (in no release when this page was published)`,
+      `${move.title} (in alpha from 0.8.16-alpha.130)`,
+    ]);
   });
 
   it("names the change, its alpha and that language's own heading in every language the site ships", () => {
     const held = { title: move.title, alpha: "0.8.16-alpha.130" };
     const merged = { title: entry("checked-section").title, alpha: null };
     for (const tag of shippedLanguages()) {
-      const parts = notInStableLine(wordsOf(tag), [merged, held]);
-      const kinds = (kind: string) => parts.filter((part) => part.kind === kind);
-      expect(
-        kinds("title").map((part) => part.text),
-        tag,
-      ).toEqual([merged.title, held.title]);
-      expect(
-        kinds("version").map((part) => part.text),
-        tag,
-      ).toEqual([held.alpha]);
       const page = readFileSync(join(pagesFolder(tag), "update-and-remove.md"), "utf8");
       const heading =
         tag === SOURCE_LANGUAGE
           ? /^## (Stable or alpha)$/m.exec(page)?.[1]
           : /^## (.+) \{#stable-or-alpha\}$/m.exec(page)?.[1];
       expect(heading, tag).toBeTruthy();
-      expect(
-        kinds("link").map((part) => part.text),
-        tag,
-      ).toEqual([heading]);
+      for (const changes of [[held], [merged], [merged, held]]) {
+        const { line, rows } = notInStableLine(wordsOf(tag), changes);
+        const kinds = (kind: string) =>
+          [line, ...rows].flat().flatMap((part) => (part.kind === kind ? [part.text] : []));
+        expect(kinds("title"), tag).toEqual(changes.map(({ title }) => title));
+        expect(kinds("version"), tag).toEqual(changes.includes(held) ? [held.alpha] : []);
+        expect(kinds("link"), tag).toEqual([heading]);
+      }
     }
   });
 

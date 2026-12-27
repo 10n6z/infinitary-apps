@@ -16,6 +16,9 @@ export const CHANNELS_PAGE = "update-and-remove/#stable-or-alpha";
 
 export type LinePart = { kind: "text" | "title" | "version" | "link"; text: string };
 
+/** The line, and under it a row for each change when there are several. */
+export type StableLine = { line: LinePart[]; rows: LinePart[][] };
+
 type Slot = LinePart | LinePart[];
 
 /** A sentence with each {slot} filled; a sentence that leaves a slot out would hide a fact, so it is refused. */
@@ -35,22 +38,29 @@ function filled(template: string, slots: Record<string, Slot>): LinePart[] {
 export function notInStableLine(
   words: Partial<Record<SiteWord, string>>,
   changes: PendingChange[],
-): LinePart[] {
+): StableLine {
   const word = (key: SiteWord) => {
     const value = words[key];
     if (!value) throw new Error(`The site's words lack "${key}"`);
     return value;
   };
-  const named = changes.flatMap(({ title, alpha }, index) => {
+  const link: LinePart = { kind: "link", text: word("notInStable.link") };
+  const named = changes.map(({ title, alpha }) => {
     const change: LinePart = { kind: "title", text: title };
-    const item =
-      alpha === null
-        ? filled(word("notInStable.unreleased"), { change })
-        : filled(word("notInStable.alpha"), { change, version: { kind: "version", text: alpha } });
-    return index === 0 ? item : [{ kind: "text" as const, text: word("notInStable.separator") }, ...item];
+    return alpha === null
+      ? filled(word("notInStable.unreleased"), { change })
+      : filled(word("notInStable.alpha"), { change, version: { kind: "version", text: alpha } });
   });
-  return filled(word("notInStable.line"), {
-    changes: named,
-    link: { kind: "link", text: word("notInStable.link") },
-  });
+  const [only, ...more] = named;
+  return only && more.length === 0
+    ? { line: filled(word("notInStable.line"), { change: only, link }), rows: [] }
+    : { line: filled(word("notInStable.several"), { link }), rows: named };
+}
+
+/**
+ * A built page without its line. A later alpha rewords the line in a new build
+ * of the same commit, so a live page is compared with a build without it.
+ */
+export function withoutStableLine(html: string): string {
+  return html.replace(/<div class="not-in-stable[^>]*>[\s\S]*?<\/div>/, "");
 }

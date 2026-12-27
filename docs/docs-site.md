@@ -48,6 +48,7 @@ Two pages are written from the app's own data, so neither tells a person somethi
 
 The site publishes from `main`, so a page can describe a change that only an alpha has, or that no release has yet.
 Such a page says so in a line under its title, naming each change by its release note's title and the first alpha that holds it, and leading to Update and remove, "Stable or alpha".
+Several changes take a row each under that line.
 Nobody writes that line or a version into a page by hand.
 
 - **Which pages.**
@@ -331,7 +332,22 @@ pnpm --dir docs-site build
 node docs-site/scripts/check-live.mjs --origin https://docs.getinfinitary.com
 ```
 
-It fails unless the home page and an inner page, in English and in each shipped language, answer 200 over https as the site's own pages, each catalog language not shipped yet moves its home and inner addresses to the same English page on the same site, an unknown address answers 404 with the site's own not-found page, plain http moves to https, every answer carries the security headers, no-transform and no cookie, each of those three pages arrives exactly as `dist/` holds it when asked for as a browser asks, and the browser check (`check-site.mjs --origin`) passes at that address, so no page asks another host for anything.
+It fails unless the home page and an inner page,
+in English and in each shipped language,
+answer 200 over https as the site's own pages,
+each catalog language not shipped yet moves its home and inner addresses to the same English page on the same site,
+an unknown address answers 404 with the site's own not-found page,
+plain http moves to https,
+every answer carries the security headers,
+no-transform and no cookie,
+each of those three pages arrives exactly as `dist/` holds it,
+its line on a change no stable holds aside,
+when asked for as a browser asks,
+and the browser check (`check-site.mjs --origin`) passes at that address,
+so no page asks another host for anything.
+An alpha published after the page gives a new build of the same commit other release words in that line,
+so at `--origin` the browser check compares each line's changes and link,
+not the releases it names.
 The browser check also reads each page's share metadata, loads the localized JPEGs, and follows the sitemap directive in the served `robots.txt`.
 A publish that adds the address, the first one or one after the site was withdrawn, gets its DNS record a few seconds after the upload ends, and a resolver asked before then keeps its "no such name" for the zone's negative time, 30 minutes for `getinfinitary.com`.
 So before the live check's first lookup, the run waits up to ten minutes until none of the zone's own name servers still says the address is missing (`docs-site/scripts/wait-for-address.mjs`), asking each of their addresses directly and never the machine's own resolver; an address that already answers passes at once.

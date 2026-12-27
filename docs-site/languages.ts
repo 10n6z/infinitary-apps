@@ -84,9 +84,9 @@ export const SHARE_IMAGE_ALT = "share.imageAlt";
 /** The words of the line on a change no stable holds, which each shipped language's words file has (not-in-stable.ts). */
 export const NOT_IN_STABLE_WORDS = [
   "notInStable.line",
+  "notInStable.several",
   "notInStable.alpha",
   "notInStable.unreleased",
-  "notInStable.separator",
   "notInStable.link",
 ] as const;
 
