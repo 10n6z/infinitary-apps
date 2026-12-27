@@ -665,7 +665,7 @@ describe("a repair's answer to its project's held batch", () => {
       };
       insertTask(at.tasks, { id: fix.taskId, repoId: REPO, branch: fix.branch });
       await at.batches.declareFix(REPO, fix.taskId);
-      await at.batches.revise(REPO, fix, fix.branch);
+      await at.batches.revise(REPO, fix);
       await at.pass();
       at.forge.report([{ name: "unit-tests", state: "pending" }]);
       at.approvals.set(fix.taskId, fix.head);
