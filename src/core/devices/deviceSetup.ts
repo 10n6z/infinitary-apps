@@ -305,10 +305,12 @@ export class DeviceSetup {
       body: deviceSetupBody(facts),
       actions,
     });
-    // Its setup card owns the next step, so a second card cannot offer a stale sign-in.
-    this.options.cards.withdraw(
-      forgeSignInCardId(GITHUB_HOST, deviceId),
-      "the setup card asks for it",
-    );
+    // Its setup card owns the next step, so a second card cannot offer a stale
+    // sign-in; once it is signed in, that card is for a further account and stays.
+    if (!done.some((row) => row.id === "github" && row.done))
+      this.options.cards.withdraw(
+        forgeSignInCardId(GITHUB_HOST, deviceId),
+        "the setup card asks for it",
+      );
   }
 }

@@ -10,7 +10,12 @@
  */
 
 import { HERE } from "@shared/deviceNames";
-import { deviceForgeGateRef, deviceForgeWaitLine, updateWaitLine } from "@shared/deviceSetup";
+import {
+  deviceForgeGateRef,
+  deviceForgeWaitLine,
+  deviceSetupCardId,
+  updateWaitLine,
+} from "@shared/deviceSetup";
 import {
   noNewWorkDayLine,
   noNewWorkStartRefusal,
@@ -711,6 +716,46 @@ describe("where a task runs", () => {
     repos.setRunsOn(meter.id, null);
     await tick();
     expect(shown()).toBe(false);
+  });
+
+  // #2834: signed in to one GitHub account, a computer still waits for the one a
+  // project uses, and its setup card, up for its other steps, no longer asks for GitHub.
+  it("asks a computer for a project's own account beside a setup card that asks for GitHub no more", async () => {
+    const { machines } = oneComputer();
+    const { supervisor, repos, db, cards } = setup(fakeCrewmate(), { machines });
+    const meter = seedProject(db, {
+      id: "meter",
+      name: "meter",
+      path: "/code/meter",
+      origin: "https://github.com/acme/meter.git",
+      delivery: "queue-pr",
+    });
+    const card = forgeSignInCardId("github.com", MINI);
+    const setupCard = (asks: string[]) =>
+      supervisor.cards.hostCards.raiseHostCard({
+        id: deviceSetupCardId(MINI),
+        title: "Finish setting up Mac mini",
+        meta: "on Mac mini",
+        body: "<p>Mac mini is almost ready.</p>",
+        actions: asks.map((id) => ({
+          id,
+          label: id,
+          effect: { kind: "open", target: "projects" },
+        })),
+      });
+    const needed = async () => {
+      supervisor.placement.projectForgeSignInNeeded(MINI, "github.com", meter);
+      await tick();
+      return cards().find((shown) => shown.id === card);
+    };
+    expect(repos.stampAccount("github.com", "583231")).toBe(1);
+    repos.setRunsOn(meter.id, MINI);
+    setupCard(["sign-in-github"]);
+    expect(await needed()).toBeUndefined();
+    setupCard(["choose-project"]);
+    expect((await needed())?.actions[0]?.effect).toMatchObject({
+      forgeSignInOn: { deviceId: MINI, host: "github.com", account: "583231" },
+    });
   });
 
   it.each(DEVICE_OPENINGS)(

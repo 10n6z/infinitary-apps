@@ -6,6 +6,7 @@ import { COMPUTER, HERE, PLACE_SAID } from "@shared/deviceNames";
 import {
   computerForgeHost,
   computerForgeName,
+  DEVICE_SETUP_ACTIONS,
   deviceForgeGateReason,
   deviceForgeGateRef,
   deviceForgeWaitLine,
@@ -1194,11 +1195,17 @@ export class TaskPlacement {
         text: deviceForgeWaitLine(subject.name, place.who, name),
       });
     }
-    // The setup card asks for github.com's sign-in alone, so only that
-    // host's card waits behind it; every other host asks for its own.
-    if (host === GITHUB_COM && this.host.cards.has(deviceSetupCardId(deviceId))) return;
+    // The setup card asks for a first github.com sign-in alone, so only that
+    // waits behind it: every other host, and a further account, asks for its own.
+    const setup = this.host.cards.get(deviceSetupCardId(deviceId));
+    if (
+      host === GITHUB_COM &&
+      setup &&
+      (!user || setup.actions.some((action) => action.id === DEVICE_SETUP_ACTIONS.github))
+    )
+      return;
     this.host.cards.hostCards.addForgeSignInCard(forgeSignInCardId(host, deviceId), host, name, 0, {
-      there: { deviceId, project: subject.project, place },
+      there: { deviceId, project: subject.project, place, ...(user ? { account: user } : {}) },
     });
     this.host.cards.scheduleBroadcast();
   }

@@ -59,6 +59,7 @@ See [Your other computers](/your-other-computers/).
 Signing out of GitHub stops private clones and pull requests until you sign in again.
 
 To add another account on the same host, press **GitHub** again, or the host's button, and sign in on its page as the other account.
+On another computer that runs work for you, press **GitHub** in that computer's own group once it is signed in, and sign in as the other account.
 Each account is a row of its own, named by its login, with its own **Commits as** and its own rules and approvals.
 Each project uses one of them; see [Projects](/projects/#several-accounts-on-one-host).
 Removing an account that projects use lists them first: move them to another account, or leave their tasks waiting until that account signs in again.

@@ -1059,7 +1059,7 @@ The Data section closes the tab, under the inbox: Delete Google content, and Del
 Delete Google content shows whether or not Google is connected, since what the agents read can outlive a connection removed by an earlier version.
 Settings -> Projects holds no sign-in.
 A card's `open` effect that names `projects` with a forge host in `signIn` lands on this tab (`openedSection`), so older cards and the host's "Sign in to GitHub again" card still arrive where the sign-in lives, and so does one with `forgeSignInOn`, which starts that computer's own sign-in under its row; one naming GitHub by its kind, `signIn: "github"`, starts github.com's code sign-in as `github.com` does (`integrationSignIn`), and the card tool refuses a `sign_in` that names no sign-in; one with `signIn: "google"` lands here and opens the setup or notice for the first Google row, as that row's Sign in again does, or for a first account when none is connected, and the notice's accept opens Google's page.
-Each sign-in landing scrolls its row in the right computer's group into view, or that group's foot for a host with no row yet, and marks it as a landed Subscriptions row is marked until focus or a press leaves it (`forgeLanding.ts`).
+Each sign-in landing scrolls its row in the right computer's group into view, or that group's foot for a host with no row yet or an account to add, and marks it as a landed Subscriptions row is marked until focus or a press leaves it (`forgeLanding.ts`).
 Like Projects, the tab shows on a paired view too, read and changed on the first mate's computer (`docs/view.md`, "Settings on a view").
 
 ## How the first mate reaches them

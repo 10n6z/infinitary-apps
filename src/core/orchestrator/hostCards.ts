@@ -683,7 +683,13 @@ export function forgeSignInCard(
   options: {
     reauth?: boolean;
     cli?: boolean;
-    there?: { deviceId: string; project: string; place: PlaceWords };
+    there?: {
+      deviceId: string;
+      project: string;
+      place: PlaceWords;
+      /** The host's number for the account the project uses, when it records one. */
+      account?: string;
+    };
     /** The title names this computer, as a card for one of several accounts does. */
     here?: boolean;
   } = {},
@@ -704,7 +710,11 @@ export function forgeSignInCard(
           effect: {
             kind: "open",
             target: "projects",
-            forgeSignInOn: { deviceId: there.deviceId, host },
+            forgeSignInOn: {
+              deviceId: there.deviceId,
+              host,
+              ...(there.account ? { account: there.account } : {}),
+            },
           },
         },
       ],
