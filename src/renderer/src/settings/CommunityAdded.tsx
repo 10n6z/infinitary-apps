@@ -4,7 +4,7 @@ import { runbookName } from "@shared/runbookWords";
 import { type AddedRow, AddedRows } from "./AddedRows";
 import { addedPage } from "./AddressLink";
 import { LINE } from "./CommunityLists";
-import { SECTION_GAP, SectionLabel, SettingError } from "./settingRows";
+import { SECTION_GAP, SectionLabel, SettingError, SettingRow } from "./settingRows";
 import type { Community } from "./useCommunity";
 
 /**
@@ -83,7 +83,7 @@ function AddedKind({
       {rows?.length === 0 && <p style={{ ...LINE, margin: 0 }}>{empty}</p>}
       <AddedRows
         rows={rows ?? []}
-        rowId={(id) => `community-added-${id}`}
+        row={(id, drawn) => <SettingRow id={`community-added-${id}`} {...drawn} />}
         question={question}
         saving={saved.saving}
         save={saved.change}

@@ -1,10 +1,10 @@
 import type { AddedItem } from "@shared/addedItems";
 import * as m from "@shared/i18n/messages.generated";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../design/core/Button";
 import { AddedLines, AddedPress, RemoveAsk, updateAdded } from "./AddedItemRow";
 import { PolicyLockedValue } from "./policyLock";
-import { ROW_GAP, SettingRow } from "./settingRows";
+import { ROW_GAP, type SettingRow } from "./settingRows";
 
 export type AddedRow = {
   title: string;
@@ -20,7 +20,7 @@ export type AddedRow = {
  */
 export function AddedRows({
   rows,
-  rowId,
+  row,
   question,
   saving,
   save,
@@ -28,8 +28,8 @@ export function AddedRows({
   pageOf,
 }: {
   rows: readonly AddedRow[];
-  /** The row's `data-setting`, from its item's id. */
-  rowId: (id: string) => string;
+  /** Draws the item's `SettingRow` under the id its page gives it, which tests/settings-place-coverage.test.ts reads there. */
+  row: (id: string, drawn: Omit<ComponentProps<typeof SettingRow>, "id">) => ReactNode;
   question: (name: string) => string;
   saving: boolean;
   /** Runs one change, reading the rows again after it, and keeps its error. */
@@ -58,51 +58,50 @@ export function AddedRows({
   return (
     <div ref={box} style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}>
       {rows.map(({ title, added, policyBlocked, error }) => (
-        <SettingRow
-          key={added.id}
-          id={rowId(added.id)}
-          title={title}
-          description=""
-          detail={<AddedLines added={added} page={pageOf?.(added)} />}
-          error={error ?? null}
-          control={
-            asking === added.id ? (
-              <RemoveAsk
-                name={title}
-                question={question(title)}
-                saving={saving}
-                remove={() => void save(() => remove(added.id)).finally(() => setAsking(null))}
-                keep={() => {
-                  focusRemove.current = added.id;
-                  setAsking(null);
-                }}
-              />
-            ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: ROW_GAP }}>
-                {policyBlocked ? (
-                  <PolicyLockedValue>{m.settingsPolicyBlocked()}</PolicyLockedValue>
-                ) : null}
-                <AddedPress
+        <Fragment key={added.id}>
+          {row(added.id, {
+            title,
+            description: "",
+            detail: <AddedLines added={added} page={pageOf?.(added)} />,
+            error: error ?? null,
+            control:
+              asking === added.id ? (
+                <RemoveAsk
                   name={title}
-                  added={added}
-                  disabled={busy}
-                  update={() => void save(() => updateAdded(added.id))}
-                  turnOn={() => void save(() => window.infinitary.settings.turnAddedOn(added.id))}
+                  question={question(title)}
+                  saving={saving}
+                  remove={() => void save(() => remove(added.id)).finally(() => setAsking(null))}
+                  keep={() => {
+                    focusRemove.current = added.id;
+                    setAsking(null);
+                  }}
                 />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  data-added-remove={added.id}
-                  aria-label={m.settingsRunbooksRemoveNamed({ name: title })}
-                  disabled={busy}
-                  onClick={() => setAsking(added.id)}
-                >
-                  {m.settingsRunbooksRemoveConfirm()}
-                </Button>
-              </div>
-            )
-          }
-        />
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", gap: ROW_GAP }}>
+                  {policyBlocked ? (
+                    <PolicyLockedValue>{m.settingsPolicyBlocked()}</PolicyLockedValue>
+                  ) : null}
+                  <AddedPress
+                    name={title}
+                    added={added}
+                    disabled={busy}
+                    update={() => void save(() => updateAdded(added.id))}
+                    turnOn={() => void save(() => window.infinitary.settings.turnAddedOn(added.id))}
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-added-remove={added.id}
+                    aria-label={m.settingsRunbooksRemoveNamed({ name: title })}
+                    disabled={busy}
+                    onClick={() => setAsking(added.id)}
+                  >
+                    {m.settingsRunbooksRemoveConfirm()}
+                  </Button>
+                </div>
+              ),
+          })}
+        </Fragment>
       ))}
     </div>
   );

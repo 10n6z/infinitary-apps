@@ -18,7 +18,7 @@ import { useFocusThroughSave } from "./useFocusThroughSave";
  * card asks before anything is public or taken back.
  */
 
-const rowId = ({ kind, id }: MineItem) => `community-mine-${kind}-${id}`;
+const itemKey = ({ kind, id }: MineItem) => `${kind}-${id}`;
 
 function standsLine({ open, stands, version = "" }: MineItem): string {
   if (open === "share") return m.communityMineSharing();
@@ -53,7 +53,7 @@ export function CommunityMine({ community }: { community: Community }) {
   useEffect(() => {
     if (pressed.current === null || document.activeElement !== document.body) return;
     const line = box.current?.querySelector<HTMLElement>(
-      `[data-setting="${CSS.escape(pressed.current)}"] [data-mine-open]`,
+      `[data-setting="${CSS.escape(`community-mine-${pressed.current}`)}"] [data-mine-open]`,
     );
     if (!line) return;
     pressed.current = null;
@@ -67,7 +67,7 @@ export function CommunityMine({ community }: { community: Community }) {
     );
 
   const press = async (item: MineItem, ask: ShareAskKind) => {
-    pressed.current = rowId(item);
+    pressed.current = itemKey(item);
     await sharing.share(item, ask);
     await readMine();
   };
@@ -105,8 +105,8 @@ export function CommunityMine({ community }: { community: Community }) {
     const asks = item.open === undefined && item.stands !== "harmful";
     return (
       <SettingRow
-        key={rowId(item)}
-        id={rowId(item)}
+        key={itemKey(item)}
+        id={`community-mine-${itemKey(item)}`}
         title={item.name}
         description={
           <span

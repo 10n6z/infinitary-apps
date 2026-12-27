@@ -1,6 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
 import { AddedRows } from "./AddedRows";
-import { SECTION_GAP, SectionLabel, SettingError } from "./settingRows";
+import { SECTION_GAP, SectionLabel, SettingError, SettingRow } from "./settingRows";
 import { useAddedPanels } from "./useAddedPanels";
 
 /**
@@ -22,7 +22,7 @@ export function AddedPanelGroup() {
       <SectionLabel>{m.settingsAddedPanels()}</SectionLabel>
       <AddedRows
         rows={panels}
-        rowId={(id) => `added-panel-${id}`}
+        row={(id, drawn) => <SettingRow id={`added-panel-${id}`} {...drawn} />}
         question={(name) => m.settingsAddedPanelRemoveAsk({ name })}
         saving={saved.saving}
         save={saved.change}
