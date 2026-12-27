@@ -1070,6 +1070,8 @@ export class CardThreads {
         "review_task_id belongs to the card's own task and author; leave it out of a contribution.",
       );
     }
+    const owned = taskOwnedRefusal(raw);
+    if (owned) return this.refusedOn(card, contributor, owned);
     if (facts.expectedRevision === undefined) {
       const text = raw.reply?.trim();
       if (!text) {
@@ -1495,8 +1497,7 @@ export class CardThreads {
    * when it can (docs/card-threads.md, "Shared cards"): a closed card keeps
    * its offered words and choices; the app's own cards, a required action's
    * words and a saved change story have their own owners; a choice that
-   * carries an effect is validated only on its own task's path; and the
-   * facts that belong to the card's own task and author stay theirs.
+   * carries an effect is validated only on its own task's path.
    */
   private contributionRefusal(
     card: Card,
@@ -1526,21 +1527,6 @@ export class CardThreads {
     }
     if (task?.delivery?.presentation && card.author === "crewmate") {
       return "this task's saved change story owns its completion words, bound to its checked version; its own crewmate revises the story. Write on its thread instead, as a reply alone without expected_revision.";
-    }
-    const owned = [
-      raw.requiredActions !== undefined && "required_actions",
-      raw.planParts !== undefined && "parts",
-      raw.riskDeclaration && "risk",
-      raw.presentationRevision !== undefined && "presentation",
-      raw.sinceSeen !== undefined && "since_seen",
-      raw.validationDecision && "validation_request",
-      raw.allows && "allows",
-      raw.standing && "standing",
-      (raw.browserButton !== undefined || raw.browserPage !== undefined || raw.browserHandoff) &&
-        "browser controls",
-    ].filter(Boolean);
-    if (owned.length > 0) {
-      return `${owned.join(", ")} belong to the card's own task and author; leave them out of a contribution.`;
     }
     // A revision keeps the card's own mark, so naming one the card already
     // has loses nothing; a reply naming the captain's message answers it.
@@ -1677,6 +1663,29 @@ function authorOnlyRefusal(card: Card, raw: EmittedCardInput): string | undefine
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/**
+ * Why a write on someone else's card that names a field its own task and
+ * author declare is refused (docs/card-threads.md, "Shared cards"), on a
+ * revision and a line alike: a line cannot carry them, and a revision keeps
+ * the card's own, so naming one is refused rather than dropped with no word.
+ */
+function taskOwnedRefusal(raw: EmittedCardInput): string | undefined {
+  const owned = [
+    raw.requiredActions !== undefined && "required_actions",
+    raw.planParts !== undefined && "parts",
+    raw.riskDeclaration && "risk",
+    raw.presentationRevision !== undefined && "presentation",
+    raw.sinceSeen !== undefined && "since_seen",
+    raw.validationDecision && "validation_request",
+    raw.allows && "allows",
+    raw.standing && "standing",
+    (raw.browserButton !== undefined || raw.browserPage !== undefined || raw.browserHandoff) &&
+      "browser controls",
+  ].filter(Boolean);
+  if (owned.length === 0) return undefined;
+  return `${owned.join(", ")} belong to the card's own task and author; leave them out of a contribution.`;
 }
 
 /**

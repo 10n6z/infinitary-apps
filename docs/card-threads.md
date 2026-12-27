@@ -916,6 +916,7 @@ and each state of the four fields (1,500 cases).
 
 A write that lands as a line names what the line left out (INF-18081).
 `review_task_id` labels the findings a card's own body relays, so a contribution naming it is refused, a line or a revision.
+So is one naming `required_actions`, `parts`, `risk`, `presentation`, `since_seen`, `validation_request`, `allows`, `standing` or browser controls, which the card's own task and author declare (`taskOwnedRefusal`, `cardThreads.ts`); `cardService.threads.test.ts` checks each on an open and a closed card, with the card's body and a new one.
 A first mate's `task_id` naming a task other than the card's own is refused, as on a line without a body; naming the card's own task is already so.
 The typed result's `leftOut` names the title,
 body or choices the write sent that differ from the card's,
