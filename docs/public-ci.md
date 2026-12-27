@@ -429,7 +429,9 @@ and `registry-upkeep.yml` started by hand does at once.
   and makes `index.json` again from the listing files (`scripts/registry/gone.mjs`).
   It asks GitHub about 50 repositories a request and clones only one whose commit is not in its default branch's history.
   A question GitHub or git did not answer marks nothing, and neighbors GitHub cannot answer for do not end the night while it answers anything else.
-  It sends at most 400 requests, which leaves the repository's other workflows most of the hour even at GitHub's standard allowance of 1,000 REST requests and 1,000 GraphQL points, and starts nothing new after 20 minutes;
+  It sends at most 400 requests,
+  which leaves the repository's other workflows most of the hour even at GitHub's standard allowance of 1,000 REST requests and 1,000 GraphQL points,
+  and starts nothing new after 20 minutes;
   5,000 listings take about 200.
   It commits what it found after each 1,000 listings,
   and when it cannot look at the whole list it keeps the day it last looked at each in `checked.json`, so the next night starts with those unchecked longest.
