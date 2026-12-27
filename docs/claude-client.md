@@ -494,7 +494,22 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   `createClaudeSessionFactory` (`src/core/claude/session.ts`) is Claude's `SessionFactory` on the one session contract (`src/core/session/`), and for the question it serves the one-shot shape: the question's session (`questionSessionSpec`), the adapted decision model's session for a Claude-served model (`docs/decision-models.md`).
   A machine with only Claude signed in classifies work on it.
   Since the contract's step 3 it also serves the rolling shape, the seat's (above), and since step 5 the crewmate's coding session on that same rolling shape (above); a one-shot spec that asks for the coding built-ins is refused.
-  It stands on the same core and makes ONE query, its options one pinned function read off the spec (`claudeSessionOptions`): the account's own login folder, or the token command, address and gateway headers set up for Claude Code ("Access a company set up"), and nothing ambient (`claudeEnvFor`), `settingSources: []`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`, the question's instruction as the only system prompt the app supplies (the client adds its identity line and a date reminder), `tools: []` and `strictMcpConfig`, the allow rule `mcp__infinitary`, `maxTurns: 1`, `effort: "low"` from its thinking level, `persistSession: false` (no transcript), partial messages, the bound model.
+  It stands on the same core and makes ONE query,
+  its options one pinned function read off the spec (`claudeSessionOptions`):
+  the account's own login folder,
+  or the token command,
+  address and gateway headers set up for Claude Code ("Access a company set up"),
+  and nothing ambient (`claudeEnvFor`),
+  `settingSources: []`,
+  `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`,
+  the question's instruction as the only system prompt the app supplies (the client adds its identity line and a date reminder),
+  `tools: []` and `strictMcpConfig`,
+  the allow rule `mcp__infinitary`,
+  `maxTurns: 1`,
+  `effort: "low"` from its thinking level,
+  `persistSession: false` (no transcript),
+  partial messages,
+  the bound model.
   The question preset leaves Claude's output allowance to its client, and a one-shot clears an ambient `CLAUDE_CODE_MAX_OUTPUT_TOKENS` before applying any explicit request bound.
   Claude counts hidden thinking inside output, so Pi's 64-token answer cap can stop Sonnet 5.5 before any text exists even with `thinking: { type: "disabled" }` requested (INF-1451).
   There is no universal off switch: [Anthropic's thinking reference](https://platform.claude.com/docs/en/build-with-claude/thinking#configuring-thinking) says Sonnet 5.5 uses `between_tools` to skip thinking without tools, while Opus 5.5 and Fable 5.2 cannot disable thinking; the installed client's supported modes do not include `between_tools`.
@@ -660,7 +675,10 @@ The person's own tier is their user settings file; a project's settings stay unr
 Infinitary never runs the command and never sees what it prints: the client does both.
 
 The organization's tier needs nothing from the app, because the client reads it in every session whatever `settingSources` says.
-Of the person's own settings the token command, the address and a gateway's custom headers (below) reach a session (`accessSettings` on the session deps), read again each time a client starts, and `settingSources` stays empty.
+Of the person's own settings the token command,
+the address and a gateway's custom headers (below) reach a session (`accessSettings` on the session deps),
+read again each time a client starts,
+and `settingSources` stays empty.
 Three other parts of that file are read:
 the proxy and certificate authority ([below](#a-proxy-and-certificate-authority));
 a company's usage reporting setup,
@@ -720,7 +738,8 @@ Each computer reads its own person's file, so a proxy set on the home does not r
   every other spelling is removed.
   An organization's managed settings still win, since the client lays them over its environment.
 - **Loopback stays direct.**
-  When the settings file sets a proxy or `NO_PROXY`, `127.0.0.1`, `localhost` and `::1` join the no-proxy list, so the client's usage reports reach the app's own receiver on this computer.
+  When the settings file sets a proxy or `NO_PROXY`, `127.0.0.1`, `localhost` and `::1` join the no-proxy list, so a crewmate's commands that honor it reach servers on this computer directly.
+  The client's usage reports reached the app's own receiver with or without this (measured on 2.1.234).
 - **No proxy address is logged or shown.**
   The client quotes an address it cannot parse whole on its error stream,
   so `withoutProxyAddresses` replaces it with `[proxy address]` before that text reaches a log,
