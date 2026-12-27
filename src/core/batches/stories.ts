@@ -30,6 +30,8 @@ import { BATCH_WORDS } from "./words";
 export type StoriesOwner = {
   options: Pick<BatchesOptions, "note" | "story">;
   label: (repo: RepoView, open: OpenBatch) => string;
+  /** Whether a change still waits in line at this version, approved. */
+  waits: (repo: RepoView, change: Pick<BatchChange, "taskId" | "head">) => boolean;
 };
 
 /** A host on which the app can read, write and delete its own comments, to keep a batch's stories there. */
@@ -76,8 +78,52 @@ export class BatchStories {
   readonly described = new Map<string, string>();
   /** The changes of each project whose missing story this run already said, by task and version. */
   private readonly storyless = new Map<string, Set<string>>();
+  /** Each waiting change whose story's files this run sent, by task and version. */
+  private readonly sent = new Set<string>();
+  /** What each project still sends ahead, one story after another. */
+  private readonly sending = new Map<string, { changes: BatchMember[]; done: Promise<void> }>();
 
   constructor(private readonly host: StoriesOwner) {}
+
+  /**
+   * Send the pictures of `changes`' stories while they wait (docs/forge.md, "Sent ahead of a
+   * start"): each goes where the project lives once, so the pull request that carries them opens
+   * with none left to send. One that cannot be sent now goes when that pull request opens, or
+   * with the next change that fits.
+   */
+  sendAhead(repo: RepoView, changes: readonly BatchMember[], forge: Forge): void {
+    const under = this.sending.get(repo.id);
+    if (under) {
+      under.changes = [...changes];
+      return;
+    }
+    const sending = { changes: [...changes], done: Promise.resolve() };
+    this.sending.set(repo.id, sending);
+    sending.done = (async () => {
+      for (let next = sending.changes.shift(); next; next = sending.changes.shift()) {
+        const version = `${next.taskId} ${next.head}`;
+        if (this.sent.has(version) || !this.host.waits(repo, next)) continue;
+        try {
+          await this.host.options.story(next, forge);
+          this.sent.add(version);
+        } catch (caught) {
+          const why = caught instanceof Error ? caught.message : caught;
+          console.warn("[batches] sending a waiting change's pictures ahead:", why);
+        }
+      }
+      this.sending.delete(repo.id);
+    })();
+  }
+
+  /** A waiting change's story was confirmed again and may hold other pictures. */
+  revised({ taskId, head }: Pick<BatchChange, "taskId" | "head">): void {
+    this.sent.delete(`${taskId} ${head}`);
+  }
+
+  /** The end of what is being sent ahead for a project, or now with nothing. */
+  settled(repoId: string): Promise<void> {
+    return this.sending.get(repoId)?.done ?? Promise.resolve();
+  }
 
   async openRequest(
     open: OpenBatch,

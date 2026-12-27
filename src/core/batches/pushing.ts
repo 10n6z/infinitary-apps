@@ -4,6 +4,7 @@ import type { Forge } from "../forge";
 import { fetchFailureKind } from "../workspace/fetchFailure";
 import type { BatchesOptions } from "./batches";
 import { type Combined, pushBatch } from "./combine";
+import type { SentAhead } from "./sentAhead";
 import { stackReady } from "./stackPractice";
 
 /**
@@ -72,6 +73,8 @@ export function pushingOf(
 /** What a kept push reaches of `Batches`, the record's owner. */
 export type PushOwner = {
   options: BatchesOptions;
+  /** What the host holds of the waiting changes already. */
+  ahead: Pick<SentAhead, "heldFor" | "beside" | "arrived">;
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
   withCurrentApprovals: (repo: RepoView, record: BatchRecord) => BatchRecord;
@@ -92,7 +95,8 @@ export type PushOwner = {
  * never came can still have landed, so a failed one is read back first: at this version, it
  * counts as sent. Cut at its time limit and not there, it goes again up to `tries` times, and
  * past them it stays kept for the next pass. Refused by the host, it is forgotten, and the
- * next pass combines again over what the host holds.
+ * next pass combines again over what the host holds. Only the first try takes what was sent
+ * ahead along, so a host that no longer holds it, or refuses its ref, costs that try alone.
  */
 export async function sendPush(
   owner: PushOwner,
@@ -101,6 +105,8 @@ export async function sendPush(
   pushing: BatchPushing,
   tries: number,
 ): Promise<void> {
+  const held = owner.ahead.heldFor(repo);
+  let beside = held && (await owner.ahead.beside(repo, held, pushing.head).catch(() => undefined));
   for (let left = tries; ; left--)
     try {
       await (owner.options.push ?? pushBatch)({
@@ -109,9 +115,12 @@ export async function sendPush(
         ...(repo.origin ? { remote: repo.origin } : {}),
         head: pushing.head,
         expected: pushing.expected,
+        ...(beside ? { beside } : {}),
       });
+      if (beside) await owner.ahead.arrived(repo, beside).catch(() => {});
       return;
     } catch (caught) {
+      beside = undefined;
       if ((await owner.pushedHead(forge, pushing.branch)) === pushing.head) return;
       if (fetchFailureKind(caught) !== "timeout") {
         owner.save(repo.id, withoutPushing(owner.record(repo.id)));

@@ -121,6 +121,8 @@ export class ChangePresentations {
   private readonly proof: StoryValidation;
   private readonly attachments: StoryAttachments;
   private readonly active = new Map<string, ReadonlySet<string>>();
+  /** Each task's story being sent for a batch. */
+  private readonly forBatch = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly options: {
@@ -1095,7 +1097,9 @@ export class ChangePresentations {
   /**
    * A change's story as its batch's pull request shows it: its selected
    * files sent by their receipts, then the same words its own pull request
-   * would carry, between the task's own markers.
+   * would carry, between the task's own markers. The app asks it at times
+   * no crewmate sees, so any other story operation of the task waits for it
+   * (`serial`).
    */
   async batchRegion(
     taskId: string,
@@ -1104,7 +1108,7 @@ export class ChangePresentations {
     forge: Forge,
     number?: number,
   ): Promise<{ story: ChangePresentation; region: string }> {
-    return this.serial(taskId, async () => {
+    const sending = this.serial(taskId, async () => {
       const story = await this.atWidenedAudience(
         this.publishedStory(taskId, branch, head, undefined, number),
         forge,
@@ -1115,6 +1119,16 @@ export class ChangePresentations {
       const urls = await this.attachments.upload(story, branch, forge, story.destination);
       return { story, region: presentationMarkdown(story, urls, "pending", this.records(taskId)) };
     });
+    const ended = sending.then(
+      () => {},
+      () => {},
+    );
+    this.forBatch.set(taskId, ended);
+    try {
+      return await sending;
+    } finally {
+      if (this.forBatch.get(taskId) === ended) this.forBatch.delete(taskId);
+    }
   }
 
   /** prepare_change's words when a saved revision's record falls back (`recordFallbackWords`). */
@@ -1730,6 +1744,8 @@ export class ChangePresentations {
     run: () => Promise<T>,
     staged: PresentationAsset[] = [],
   ): Promise<T> {
+    const forBatch = this.forBatch.get(taskId);
+    if (forBatch) await forBatch;
     if (this.active.has(taskId))
       throw new Error("A story operation is already in progress for this task.");
     this.active.set(taskId, new Set(staged.map((asset) => asset.file)));
