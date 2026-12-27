@@ -227,6 +227,8 @@ it.each([
  * left it going without its home.
  */
 function runOn(dataDir: string, args: string[]) {
+  // One start on every host: Linux's own reads a keyring, which these do not check.
+  platform.current = "darwin";
   vi.mocked(workContext).mockReturnValueOnce({
     place: { dataDir },
     launcher: {},
