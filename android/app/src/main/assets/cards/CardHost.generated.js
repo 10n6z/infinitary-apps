@@ -25631,7 +25631,7 @@ ${startersHtml()}`;
      * once no told rebuild names it.
      */
     practiced: array(string()).optional(),
-    /** The last finished check of the line, replaced by the next. An older app ignores it. */
+    /** What the last check of the line read, written after each change's try. An older app ignores it. */
     checked: batchCheckedSchema.optional(),
     pushing: batchPushingSchema.optional()
   });
