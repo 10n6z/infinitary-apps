@@ -80,7 +80,8 @@ export class WatchGate {
     if (state.round !== undefined && now >= state.round) {
       const limits = this.calls?.roundLimits(signIn) ?? [];
       if (now < roundAfter(state.round, limits, now) - ROUND_EARLY_MS) return false;
-      if (limits.some(spentAt)) return false;
+      // The count drops a window that is over by its own clock; `now` is the look's.
+      if (limits.some((limit) => spentAt(limit) && now < limit.resetAt)) return false;
     }
     state.round = now;
     this.calls?.roundStarted(signIn);
