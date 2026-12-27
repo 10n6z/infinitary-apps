@@ -25,7 +25,7 @@ export const powershellPath = join(
  */
 const UTF8_OUTPUT = "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; ";
 
-function run(command: string, env: Record<string, string>): string {
+function run(command: string, env: Record<string, string>, limitMs?: number): string {
   return execFileSync(
     powershellPath,
     ["-NoProfile", "-NonInteractive", "-Command", UTF8_OUTPUT + command],
@@ -33,14 +33,18 @@ function run(command: string, env: Record<string, string>): string {
       env: { ...process.env, ...env },
       encoding: "utf8",
       windowsHide: true,
+      timeout: limitMs,
     },
   ).trim();
 }
 
-/** Runs a Windows PowerShell script that answers one value, and parses its JSON. */
-export function ps<T>(script: string, env: Record<string, string> = {}): T {
+/**
+ * Runs a Windows PowerShell script that answers one value, and parses its
+ * JSON. Past `limitMs` the script is ended and this throws.
+ */
+export function ps<T>(script: string, env: Record<string, string> = {}, limitMs?: number): T {
   // A subexpression, since a script ending in a statement (an if) cannot be piped.
-  const out = run(`$(${script}) | ConvertTo-Json -Depth 4 -Compress`, env);
+  const out = run(`$(${script}) | ConvertTo-Json -Depth 4 -Compress`, env, limitMs);
   return (out ? JSON.parse(out) : null) as T;
 }
 
@@ -168,12 +172,16 @@ export function stillRunning(pids: readonly number[]): number[] {
   );
 }
 
+/** A dump takes seconds, but a program held in the system can hold the one reading it too. */
+const STACKS_LIMIT_MS = 60_000;
+
 /**
  * Where a program that stopped answering is held, which nothing it logs can
  * say once its main thread is stuck: what each of its threads waits on, and
  * their stacks in a small dump at `file`, which a debugger names with
  * Electron's own symbols (docs/windows.md, "A program that stopped
- * answering"). `error` when Windows would not write the dump.
+ * answering"). `error` when Windows would not write the dump; throws when it
+ * takes longer than `STACKS_LIMIT_MS`.
  */
 export function keepStacks(
   pid: number,
@@ -194,6 +202,7 @@ export function keepStacks(
       error = $failed
     }`,
     { STACKS_PID: String(pid), STACKS_FILE: file },
+    STACKS_LIMIT_MS,
   );
 }
 

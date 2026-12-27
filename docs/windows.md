@@ -289,13 +289,17 @@ An outside contributor's pull request that reaches Windows-relevant files builds
 
 ### A program that stopped answering
 
-A failed journey keeps,
+A failed `installed-windows` journey keeps the work folder's `work.log`,
+its run note and,
+once the guard has written one,
+its `guard.log` in `on-failure.json`.
+Last,
 for each work run still going,
-what each of its threads waits on and a small dump of their stacks,
-`on-failure-work-run-<pid>.dmp` (`keepStacks`,
-`tests/windows/windowsMachine.ts`),
-beside the work folder's `work.log`,
-`guard.log` and run note.
+it keeps what each thread waits on in `on-failure-stacks.json`
+and a small dump of their stacks in `on-failure-work-run-<pid>.dmp`
+(`keepStacks`, `tests/windows/windowsMachine.ts`).
+A dump that takes longer than a minute is given up,
+and `on-failure-stacks.json` says so.
 Open the dump with `cdb -z <dump>`,
 with Microsoft's symbol server and Electron's (`https://symbols.electronjs.org`) on the symbol path;
 `~*k` prints every thread's stack,
