@@ -324,14 +324,14 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   // (docs/freeze-recorder.md, "Work outside the pass"): its synchronous start
   // here, and a queued request's handler as `handler:` in `catalogDispatch`.
   const step = services.step ?? unstepped;
-  const dispatch = onceOnDisk(
-    ((channel, rawArgs, actor, viewer) =>
-      step(`message:${channel}`, () => answer(channel, rawArgs, actor, viewer), {
-        tally: true,
-      })) as CoreDispatch,
-    services.onDisk,
-  );
-  services.firstmate.bindAppDispatch(dispatch);
+  const stepped = ((channel, rawArgs, actor, viewer) =>
+    step(`message:${channel}`, () => answer(channel, rawArgs, actor, viewer), {
+      tally: true,
+    })) as CoreDispatch;
+  const dispatch = onceOnDisk(stepped, services.onDisk);
+  // What a card press or a tool asks for in turn answers no person: the press or the tool
+  // waits for the disk itself, and a wait here would have a change that is made read as failed.
+  services.firstmate.bindAppDispatch(stepped);
   const stopAppPanels = watchAppPanels({
     subscribe: (sink) => events.subscribe(sink),
     keptJobs: (listener) => services.keptRunning.onChange(listener),
@@ -343,9 +343,9 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   if (host.presence.commandLogin)
     recordStartAtLogin(services.paths.userData, host.presence.commandLogin.get());
   else if (!ownWindow) recordStartAtLogin(services.paths.userData, host.presence.getStartAtLogin());
-  services.projectSetups.bindDispatch(dispatch);
-  services.projectChanges.bindDispatch(dispatch);
-  services.settingPress.bindDispatch(dispatch, () => standbys !== undefined && !remoteOff());
+  services.projectSetups.bindDispatch(stepped);
+  services.projectChanges.bindDispatch(stepped);
+  services.settingPress.bindDispatch(stepped, () => standbys !== undefined && !remoteOff());
   // Each project's address is read against git in the background, so a
   // folder or a git that does not answer never keeps the door shut: a run
   // opens its door only once this returns (INF-4622).

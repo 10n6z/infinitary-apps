@@ -477,6 +477,8 @@ export const pushContract = {
   // Words are kept - the overlay went with words no window lent for, or a window typed in as they came
   // gave them back: a window with an empty box takes them (`inf:composer:take-kept`).
   "inf:composer:kept": { payload: z.object({}), surface: "host" },
+  // A change this app asked is made, but the first mate's disk did not confirm its save (docs/composer.md, "Recall and a failed send").
+  "inf:save:unconfirmed": { payload: z.object({}), surface: "host" },
   // The window filled the screen or stopped filling it.
   "inf:window:state": { payload: windowStateSchema, surface: "host" },
   // Someone came back to this computer or left it (src/main/presence.ts).

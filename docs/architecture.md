@@ -1375,7 +1375,10 @@ which can keep them in memory for many seconds,
 so a crash of the app loses none of them and a power cut all of them.
 Whatever answers a change as saved therefore waits, off the main thread, until the logs of the record and of Knowledge are synced:
 
-- the window's and the phones' changes (`src/core/dispatcher/onceOnDisk.ts`), where a disk that refuses says the change is made but not confirmed;
+- the window's and the phones' changes (`src/core/dispatcher/onceOnDisk.ts`),
+  where a disk that refuses leaves the change made and answered,
+  and the window or the phone says that a power cut could undo it (`docs/composer.md`,
+  "Recall and a failed send");
 - each tool of the first mate and of a crewmate on this computer (`src/core/session/onceOnDisk.ts`), and each task command (`AxiChannel`);
 - a callback from a computer that runs work, before its answer is kept, and the home's place in that computer's events, before it says they are kept (`docs/helper/place-the-home-lost.md`).
 

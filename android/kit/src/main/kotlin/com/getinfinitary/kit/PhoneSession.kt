@@ -1076,8 +1076,11 @@ class PhoneSession(
         calls.remove(id)?.let { (_, continuation) ->
             waitingSince.remove(id)
             val value = frame["value"]
-            if (frame["ok"].flag && value != null) continuation.resume(value)
-            else continuation.resumeWithException(PhoneError.Refused(
+            if (frame["ok"].flag && value != null) {
+                // `save-unconfirmed`: the change is made, but the computer's disk did not confirm its save.
+                if (frame["unconfirmed"].flag) say(PhoneMessages.`recordNotOnDisk`())
+                continuation.resume(value)
+            } else continuation.resumeWithException(PhoneError.Refused(
                 frame["error"]["message"].text ?: frame["error"].text ?: PhoneMessages.`phoneSessionRequestRefused`(`computer` = _mac.value.name),
             ))
             return

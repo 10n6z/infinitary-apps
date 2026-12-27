@@ -325,6 +325,8 @@ export type FirstmateApi = SignInsApi & {
     /** The window's own copy command, the one its copy key runs, in the frame holding focus. */
     copy: () => Promise<{ ok: true }>;
     onWindowState: (listener: (state: WindowState) => void) => () => void;
+    /** A change this app asked is made, but the first mate's disk did not confirm its save. */
+    onSaveUnconfirmed: (listener: () => void) => () => void;
     /** Whether someone is at this computer (docs/ambient-music.md), and each change to it. */
     presence: () => Promise<Presence>;
     onPresence: (listener: (presence: Presence) => void) => () => void;

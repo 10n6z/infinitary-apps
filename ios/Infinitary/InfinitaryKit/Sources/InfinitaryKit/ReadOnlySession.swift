@@ -1452,6 +1452,8 @@ import Observation
             if let (_, continuation) = calls.removeValue(forKey: id) {
                 waitingSince.removeValue(forKey: id)
                 if frame["ok"] as? Bool == true, frame["value"] != nil {
+                    // `save-unconfirmed`: the change is made, but the computer's disk did not confirm its save.
+                    if frame["unconfirmed"] as? Bool == true { changeNotice = PhoneChangeNotice(words: PhoneMessages.recordNotOnDisk()) }
                     if let answer = decoded.answer { continuation.resume(returning: answer) }
                     else { continuation.resume(throwing: PhoneError.invalidReply) }
                 } else {

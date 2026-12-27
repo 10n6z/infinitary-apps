@@ -416,6 +416,10 @@
             "held": {
               "type": "boolean",
               "const": true
+            },
+            "unconfirmed": {
+              "type": "boolean",
+              "const": true
             }
           },
           "required": [
@@ -769,6 +773,10 @@
             },
             "value": {},
             "held": {
+              "type": "boolean",
+              "const": true
+            },
+            "unconfirmed": {
               "type": "boolean",
               "const": true
             }

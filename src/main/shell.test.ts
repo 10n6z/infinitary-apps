@@ -7,6 +7,8 @@ import { CONTRACT_CHANGES } from "@core/connection/contractChanges";
 import { claimLink } from "@core/devices/dial";
 import { FirstMates, OWN } from "@core/devices/firstMates";
 import { JoinedHome } from "@core/devices/joinedHome";
+import type { CoreDispatch } from "@core/dispatcher";
+import { SaveUnconfirmed } from "@core/dispatcher/onceOnDisk";
 import { lockFolder } from "@core/helper/lock";
 import type { HomeHandOver } from "@core/homeMove/outgoing";
 import { CardNotifier } from "@core/notifications";
@@ -24,6 +26,7 @@ import type { PersonalExtensionView } from "@shared/personal/manifest";
 import { DEFAULT_SHELL_PREFERENCES, type ShellPreferences } from "@shared/preferences";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { claimedPort } from "../../tests/helpers/claimedPort";
+import { home } from "../../tests/helpers/connectionHome";
 import {
   answerInOwnWords,
   CAPTAIN,
@@ -60,6 +63,24 @@ const settingsAsks = (asked: readonly string[]) =>
   );
 
 describe("the app as a view of another Mac", () => {
+  // INF-19703's review: a change made while the disk refuses reached the window as a refusal,
+  // so a sent message went back in the box.
+  it("answers a change the other Mac's disk did not confirm as made, and tells its window", async () => {
+    const pro = await home({
+      dispatch: (async (channel) => {
+        if (channel === "inf:converse")
+          throw new SaveUnconfirmed({ text: "" }, new Error("EIO: i/o error, fsync"));
+        throw new Error(`Rejected ${channel}: malformed request`);
+      }) as CoreDispatch,
+    });
+    const air = shell();
+    await air.shell.start();
+    await expect(air.shell.join(pro.link())).resolves.toEqual({ ok: true });
+    await air.until(() => air.view().contact === "in-reach");
+    expect(await air.shell.dispatch("inf:converse", ["Keep Friday free."])).toEqual({ text: "" });
+    expect(air.pushes.filter((push) => push.channel === "inf:save:unconfirmed")).toHaveLength(1);
+  });
+
   it("joins with a pasted link: stops its own Firstmate and asks the other Mac instead", async () => {
     const pro = await otherMac();
     const air = shell();
