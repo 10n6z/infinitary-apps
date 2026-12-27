@@ -569,8 +569,7 @@ The minute lives in memory, so a restart starts it again.
 
 Only a Mac with an Apple chip reads its graphics chip.
 `src/core/placed/macGraphics.ts` asks the system's driver entries through Koffi in one lasting process of its own,
-so a fault there costs a reading and never the app
-([helper/graphics-use.md](helper/graphics-use.md)).
+so a fault there costs a reading and never the app ([helper/graphics-use.md](helper/graphics-use.md)).
 No reading starts a program:
 the chip's own `Device Utilization %` on `AGXAccelerator`,
 and each connection's `accumulatedGPUTime` with the process number of the program that opened it.
