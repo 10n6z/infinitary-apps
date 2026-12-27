@@ -1,6 +1,11 @@
 import { ownInterval, REST_STEP_MS, type Repeat } from "../restClock";
 import type { AppDatabase } from "./db";
-import { type FoldedLog, type LogFolding, sqliteThread } from "./sqliteThread";
+import {
+  FOLDS_REACH_THE_DRIVE,
+  type FoldedLog,
+  type LogFolding,
+  sqliteThread,
+} from "./sqliteThread";
 
 /** How long a log is, in frames, before it is folded back: SQLite's own threshold. */
 export const LOG_FOLD_FRAMES = 1_000;
@@ -38,20 +43,13 @@ export function limitLogFile(db: AppDatabase): void {
 }
 
 /**
- * Has SQLite's own folds on this writer reach the drive itself on a Mac,
- * where its plain sync leaves them in caches a power cut empties. A folded
- * log starts over and is written over, so pages the file then loses are
- * nowhere: a staged power cut left a record 110 pages short, which no longer
- * opened.
- *
- * It covers the folds this connection makes, at `LOG_LIMIT_FRAMES` and when it
- * closes, and the header of a log that starts over: one full sync inside that
- * log's first commit, 6 ms on a Mac at rest and 10 on a busy one. The thread's
- * folds set the same on their own connection (`foldLog`).
+ * Has this writer's own folds reach the drive (`FOLDS_REACH_THE_DRIVE`): those it
+ * makes at `LOG_LIMIT_FRAMES` and when it closes. It covers the header of a log
+ * that starts over too: one full sync inside that log's first commit, 6 ms on a
+ * Mac at rest and 10 on a busy one.
  */
 export function syncFoldsFully(db: AppDatabase): void {
-  // i18n-exempt: a database setting, never shown to a person
-  db.pragma("checkpoint_fullfsync = ON");
+  db.pragma(FOLDS_REACH_THE_DRIVE);
 }
 
 export type LogFoldOptions = {

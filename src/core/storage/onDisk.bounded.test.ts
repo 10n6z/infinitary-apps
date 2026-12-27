@@ -1,4 +1,5 @@
-import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, expect, it, vi } from "vitest";
@@ -23,6 +24,13 @@ import { OnDisk } from "./onDisk";
 type Sync = { bytes: Buffer; end: () => void; fail: () => void };
 const disk = vi.hoisted(() => ({ held: false, syncs: [] as unknown[], most: 0 }));
 const syncs = () => disk.syncs as Sync[];
+
+// Where the database thread loads SQLite from, as a packaged app names its unpacked copy.
+const thread = vi.hoisted(() => ({ sqlite: undefined as string | undefined }));
+vi.mock("../plainFs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../plainFs")>()),
+  unpackedAsarPath: () => thread.sqlite,
+}));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:fs/promises")>();
@@ -196,12 +204,38 @@ it("puts a save on the disk through the real file system, and gives every answer
 
 // A fold's pages stay in neither file when its sync did not reach the drive and the log then
 // started over: a staged power cut left such a record, and it no longer opened.
-it("has both writers' own folds reach the drive, not only its cache", () => {
+it("has the writers' and the thread's own folds reach the drive, not only its cache", async () => {
   const dir = scratchDir("infinitary-on-disk-");
   const record = openDatabase(dir);
   const knowledge = KnowledgeStore.open(join(dir, "knowledge"));
   const setting = (db: typeof record) => db.pragma("checkpoint_fullfsync", { simple: true });
   expect([setting(record), setting(knowledge.connection())]).toEqual([1, 1]);
   knowledge.close();
+
+  // SQLite itself, writing down what the connection holds as it folds.
+  const folds = join(dir, "folds");
+  thread.sqlite = join(dir, "sqlite.cjs");
+  writeFileSync(
+    thread.sqlite,
+    `const Database = require(${JSON.stringify(createRequire(import.meta.url).resolve("better-sqlite3"))});
+module.exports = function (...given) {
+  const db = new Database(...given);
+  const pragma = db.pragma.bind(db);
+  db.pragma = (asked, ...rest) => {
+    if (asked === "wal_checkpoint(PASSIVE)")
+      require("node:fs").appendFileSync(${JSON.stringify(folds)}, String(pragma("checkpoint_fullfsync", { simple: true })));
+    return pragma(asked, ...rest);
+  };
+  return db;
+};
+`,
+  );
+  // Opening the record folded its whole log, so there is a save for the thread to fold.
+  record.exec("CREATE TABLE kept_answers (answer INTEGER)");
+  // The tests' own setup has loaded the thread's module already, before the stand-in above.
+  vi.resetModules();
+  const { sqliteThread } = await import("./sqliteThread");
+  await sqliteThread().foldLog(record.name, 0);
+  expect(existsSync(folds) && readFileSync(folds, "utf8")).toBe("1");
   record.close();
 });
