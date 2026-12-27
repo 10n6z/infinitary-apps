@@ -285,10 +285,29 @@ describe("the crew's memory watch", () => {
 // in-memory files. Each reading below is a real kernel's (Linux 6.12, systemd 257), five seconds
 // apart, from a crew held to 256 MiB, this watch running on it but where a name says nothing was
 // lifted: one task's run, and beside it a program mapping 16 MiB of code (60 MiB if wide) and holding
-// 40 MiB of its own.
+// 40 MiB of its own. `columns` names a row's numbers, bytes but for the times and counts; a dash is
+// a number that reading did not have.
 describe("a crew the kernel only slows", () => {
   const RUN = "infinitary-crew-heavyrun.slice";
-  type Reading = (typeof slowing)["own memory"][number];
+  type Held = Record<"anon" | "shmem" | "swap" | "current", number> &
+    Partial<Record<"file" | "slab" | "refaults" | "max", number>>;
+  type Reading = Held &
+    Record<"seconds" | "high" | "max" | "fullStallUs", number> & { run: Held; other: Held };
+  const recorded = (name: Exclude<keyof typeof slowing, "columns">) =>
+    slowing[name].map((row) => {
+      const cells = row.split(" ");
+      const part = (prefix: string) =>
+        Object.fromEntries(
+          slowing.columns
+            .split(" ")
+            .flatMap((column, at) =>
+              column.startsWith(prefix) && cells[at] !== "-"
+                ? [[column.slice(prefix.length), Number(cells[at])]]
+                : [],
+            ),
+        );
+      return { ...part(""), run: part("run."), other: part("other.") } as Reading;
+    });
   async function replay(
     readings: readonly Reading[],
     options: {
@@ -384,7 +403,7 @@ describe("a crew the kernel only slows", () => {
   ])(
     "limits the task that holds the most $fills after 30 seconds stalled, and undoes it once there is room",
     async ({ fills, to }) => {
-      expect(await replay(slowing[fills])).toEqual([
+      expect(await replay(recorded(fills))).toEqual([
         { seconds: 37.5, limits: RUN, to },
         // The kernel has stopped the run; the other task's program runs on.
         { seconds: 42.5, restore: [RUN] },
@@ -395,7 +414,7 @@ describe("a crew the kernel only slows", () => {
   );
 
   it("leaves a run alone whose peak the kernel can page out while it lasts", async () => {
-    expect(await replay(slowing["a short peak"])).toEqual([]);
+    expect(await replay(recorded("a short peak"))).toEqual([]);
   });
 
   // A run holding 222 MiB left a neighbour rereading code even after the lift. Its own stall
@@ -404,19 +423,19 @@ describe("a crew the kernel only slows", () => {
   it.each([true, false])(
     "gives the neighbour room even with low stalls (pressure accounting: %s)",
     async (pressureOn) => {
-      expect(await replay(slowing["holding memory beside a wide program"], { pressureOn })).toEqual(
-        [
-          { seconds: 37.5, limits: RUN, to: 244_794_163 },
-          { seconds: 67.5, limits: RUN, to: 220_037_939 },
-        ],
-      );
+      expect(
+        await replay(recorded("holding memory beside a wide program"), { pressureOn }),
+      ).toEqual([
+        { seconds: 37.5, limits: RUN, to: 244_794_163 },
+        { seconds: 67.5, limits: RUN, to: 220_037_939 },
+      ]);
     },
   );
 
   // Replay an unrelieved freeze at a lifted ceiling to check the task's share there.
   // At 42.5 seconds 2,920,448 bytes are left under the ceiling: 10,501,325 short of the others' part.
   it("takes more from the task that holds the most where a lifted crew is still stalled", async () => {
-    expect(await replay(slowing["in-memory files, nothing lifted"], { lifted: true })).toEqual([
+    expect(await replay(recorded("in-memory files, nothing lifted"), { lifted: true })).toEqual([
       { seconds: 42.5, limits: RUN, to: 223_141_888 - 10_501_325 },
     ]);
   });
@@ -424,15 +443,16 @@ describe("a crew the kernel only slows", () => {
   // The same continued pressure with a cap already applied must take another share from it,
   // even if the task has paged out and the crew appears to have room to raise that cap.
   it("tightens an existing cap by the neighbours' share on a second relief", async () => {
-    const cap = slowing["in-memory files"].find((reading) => reading.run.max !== null)?.run.max;
+    const cap = recorded("in-memory files").find((reading) => reading.run.max !== undefined)?.run
+      .max;
     if (!cap) throw new Error("Expected a recorded task limit");
     expect(
-      await replay(slowing["in-memory files, nothing lifted"], { lifted: true, activeCap: cap }),
+      await replay(recorded("in-memory files, nothing lifted"), { lifted: true, activeCap: cap }),
     ).toEqual([{ seconds: 42.5, limits: RUN, to: cap - 13_421_773 }]);
   });
 
   it("resumes a failed slowing when the requested task cap first appears a look later", async () => {
-    const readings = slowing["holding memory beside a wide program"].filter(
+    const readings = recorded("holding memory beside a wide program").filter(
       (r) => r.seconds <= 42.5,
     );
     expect(await replay(readings, { scenario: "late task cap" })).toEqual([
@@ -443,7 +463,7 @@ describe("a crew the kernel only slows", () => {
 
   it("skips the floor-capped holder and limits the next largest task in a crowded crew", async () => {
     expect(
-      await replay(slowing["in-memory files, nothing lifted"], {
+      await replay(recorded("in-memory files, nothing lifted"), {
         lifted: true,
         activeCap: 1_048_576,
         scenario: "crowded",
@@ -456,7 +476,7 @@ describe("a crew the kernel only slows", () => {
   it("does not count events at a child limit as pressure at the crew limit", async () => {
     expect(
       await replay(
-        slowing["own memory"].filter((r) => r.seconds <= 37.5),
+        recorded("own memory").filter((r) => r.seconds <= 37.5),
         { local: false },
       ),
     ).toEqual([]);
@@ -466,14 +486,14 @@ describe("a crew the kernel only slows", () => {
     // Without pressure accounting or a refault reading the recorded occupancy is not proof.
     expect(
       await replay(
-        slowing["own memory"].filter((r) => r.seconds <= 37.5),
+        recorded("own memory").filter((r) => r.seconds <= 37.5),
         { pressureOn: false },
       ),
     ).toEqual([]);
   });
 
   it("takes off a limit an app that quit during the relief left on a task", async () => {
-    const after = slowing["in-memory files"].filter((reading) => reading.seconds === 47.5);
+    const after = recorded("in-memory files").filter((reading) => reading.seconds === 47.5);
     expect(await replay(after)).toEqual([{ seconds: 47.5, restore: [RUN] }]);
   });
 });
