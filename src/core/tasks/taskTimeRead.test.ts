@@ -834,9 +834,9 @@ describe("a wait before a start, told apart by why", () => {
         title: `Log the ${id} tide`,
         ...goal("Log the tide."),
         status: "queued",
+        shape: { kind: "unclear", ...(id === "handed" ? { doer: "firstmate" as const } : {}) },
       });
     h.setClock(10);
-    h.tasks.updateFields("handed", { doer: "firstmate" }, "captain");
     expect(h.tasks.starts.handToFirstmate("handed", "captain")).toBe(true);
     h.tasks.updateFields("edited", { startPolicy: "on-request" }, "captain");
     // As the app wrote these lines before it kept the policy and its move.
