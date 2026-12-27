@@ -1,5 +1,6 @@
 import { PULL_REQUEST_COMMENTS_WAKE } from "@shared/pullComments";
 import { describe, expect, it, vi } from "vitest";
+import { stub } from "../../../tests/helpers/githubForgeStub";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { batchDescription } from "../batches/description";
@@ -11,7 +12,6 @@ import {
   presentationCommentLimit,
   presentationRegionMarkers,
 } from "../forge";
-import { readPullComments } from "../forge/providers/github/comments";
 import { openInMemoryDatabase } from "../storage/db";
 import { InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
@@ -317,7 +317,9 @@ describe("comments on a pull request", () => {
     }
     // Two stories that each fit GitHub's description limit and pass it together,
     // written by the batch's own composer: the second follows in a comment.
-    const story = "Invites expire after a week, and the admin sees which ones lapsed.\n".repeat(600);
+    const story = "Invites expire after a week, and the admin sees which ones lapsed.\n".repeat(
+      600,
+    );
     const [summary] = batchDescription(
       [
         { title: "Expire old invites", region: story },
@@ -340,14 +342,14 @@ describe("comments on a pull request", () => {
       row(5001, "captain", summary ?? ""),
       row(5002, "captain", `${start}\n## Why\nInvites never expired.\n${end}`),
     ];
-    h.reads.mockImplementation(async () =>
-      readPullComments(
-        async (path) => (path.includes("/issues/") ? rows : []),
-        "/repos/octo/invites",
-        40,
-        "captain",
-      ),
-    );
+    // The app's own GitHub reader over GitHub's REST answers.
+    const github = await stub({
+      "GET /user": () => ({ json: { login: "captain" } }),
+      "GET /repos/octo/meter/issues/40/comments": () => ({ json: rows }),
+      "GET /repos/octo/meter/pulls/40/comments": () => ({ json: [] }),
+      "GET /repos/octo/meter/pulls/40/reviews": () => ({ json: [] }),
+    });
+    h.reads.mockImplementation((number) => github.forge.pullComments(number));
     h.state.pull = { ...h.state.pull, number: 40 };
     const member = (taskId: string, commit: string) => ({
       taskId,

@@ -61,7 +61,11 @@ const READERS: [string, Reader][] = [
           path.includes("/comments")
             ? {
                 values: [
-                  { id: 1, user: { account_id: "a1", nickname: "visitor" }, content: { raw: body } },
+                  {
+                    id: 1,
+                    user: { account_id: "a1", nickname: "visitor" },
+                    content: { raw: body },
+                  },
                 ],
               }
             : { permission: "read" },
