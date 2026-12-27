@@ -388,10 +388,11 @@ export function oomdPressureLimit(shown: string): number | undefined {
 
 /**
  * Has systemd-oomd watch the crew slice itself wherever it watches the session
- * around it. Where it watches nothing there the slice stays unwatched, so the
- * app never brings a stop to a computer that had none. A call of its own,
- * whose refusal leaves the ceiling and the groups on; before systemd 250 a
- * person's systemd takes the setting and never tells systemd-oomd.
+ * around it. Where it watches nothing there the slice stays unwatched, so
+ * systemd-oomd stops nothing it did not stop before; a slowing that fails there
+ * is `liftCrew`'s to end. A call of its own, whose refusal leaves the ceiling
+ * and the groups on; before systemd 250 a person's systemd takes the setting
+ * and never tells systemd-oomd.
  *
  * The units are asked rather than `oomctl`: a systemd-oomd that started before
  * its bus policy loaded, as on a fresh install, never answers it, and each call

@@ -37,6 +37,10 @@ every task's program code dropped and read again.
   Only a ceiling refresh changes the crew’s hard and swap limits after startup.
 - **What it covers.**
   Every program in the crew slice, whether or not it asked the heavy-run line, a program that fills in-memory files included.
+- **Beside systemd-oomd.**
+  Where systemd-oomd watches the crew slice ([Linux's memory guard and the app](memory-guard.md)) it can act first:
+  Ubuntu's waits 20 seconds above its limit, and this watch 30.
+  Where it does not, this watch is the only thing that ends a slowing that failed.
 - **What it cannot do.**
   Two limits hold a lifted crew: the one task's own, inside which the kernel stops only that task's programs, and the ceiling every task shares.
   Where the other tasks grow past what is left under the ceiling, the kernel chooses across all of them.

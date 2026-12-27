@@ -993,7 +993,7 @@ infinitary.slice                          CPUWeight=20
   When the crew slice counts new `high` or `max` events while a task's programs stalled on memory for half a second or more,
   the crewmate hears that the system is slowing its programs,
   once per stretch of holding.
-  Each writes one Activity line on the task (`CrewMemoryNotices`, `src/core/placed/crewMemoryNotices.ts`); the crewmate decides what to do, and the app stops, pauses and slows nothing itself.
+  Each writes one Activity line on the task (`crewMemoryNotices.ts`), and the crewmate decides what to do.
 - **systemd-oomd.**
   Where it watches the person's session (Ubuntu's default),
   it watches the crew slice too,

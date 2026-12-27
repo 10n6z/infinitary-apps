@@ -32,7 +32,9 @@ which stays down until someone opens it again (#759).
   its pressure under 20% but for two short peaks, at 21% and 30%,
   and from 6500 MiB up its pressure passed 50% and the session's own limit stopped it too.
 - **Where it changes nothing.**
-  Where nothing around the session is watched the crew slice stays unwatched, so the app never brings a stop to a computer that had none.
+  Where nothing around the session is watched the crew slice stays unwatched, so systemd-oomd stops nothing there that it did not stop before.
+  The app still ends a slowing that failed on such a computer, by limiting the one task that holds the most,
+  and the kernel may then stop a program of that task ([When slowing the crew fails](when-slowing-fails.md)).
   Before systemd 250 (Ubuntu 22.04 has 249) a person's own systemd never tells systemd-oomd about its groups, so there systemd-oomd still picks from the whole session.
   Memory pressure that the app or another program causes is still judged by the session's own limit, and can still stop the app.
 - **The next start says why the app was stopped.**
