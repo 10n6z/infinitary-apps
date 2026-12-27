@@ -112,7 +112,7 @@ import { ViewNotices } from "./viewNotices";
 import { type TakeOverOutcome, ViewTakeOver, viewTakeOverWords } from "./viewTakeOver";
 import { OWN_LOOK, settingsNowWithLook } from "./windowLook";
 
-const COMMUNITY_LISTS = contractChange("community-lists");
+const COMMUNITY_FIND = contractChange("community-find");
 const COMMUNITY_TABS = contractChange("community-tabs");
 const MOVE_FROM_A_VIEW = contractChange("move-from-a-view");
 /** Settings -> Secrets from a view (`secrets-from-a-view.md`). */
@@ -808,7 +808,7 @@ export class ViewBackend {
       ...(state.homeChanges !== null && !listsChange(state.homeChanges, SECRETS_FROM_A_VIEW)
         ? { secretsNeedUpdateThere: true as const }
         : {}),
-      ...(state.homeChanges !== null && !listsChange(state.homeChanges, COMMUNITY_LISTS)
+      ...(state.homeChanges !== null && !listsChange(state.homeChanges, COMMUNITY_FIND)
         ? { communityNeedsUpdateThere: true as const }
         : {}),
       ...(state.homeChanges !== null && !listsChange(state.homeChanges, COMMUNITY_TABS)
