@@ -65,6 +65,8 @@ class CardsShareJourney : CardBodyJourney() {
 
         // Link lasts lists the lengths past the first week's 7 days, held off and saying when they open.
         for (days in listOf(14, 30)) {
+            // A row cut by the sheet's foot can show without its words, so the sheet scrolls until the words show.
+            inSheet("share-sheet", By.textStartsWith("$days days"), "the words of $days days in Link lasts")
             val later = inSheet("share-sheet", By.res("share-day-$days"), "$days days in Link lasts")
             assertFalse("Link lasts lets $days days be picked in the first week", later.isEnabled)
             val words = later.text ?: later.findObject(By.textStartsWith("$days days"))?.text
