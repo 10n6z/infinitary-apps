@@ -124,7 +124,11 @@ export function seedEarlierWork(
   for (const { id } of Object.values(EARLIER_WORK))
     tasks.close(id, { status: "done", reason: "finished", actor: "host" });
 
-  seedTask(tasks, { ...LIVE_WORK, repoId, status: "running" });
+  // A launch puts this row back in the backlog, since it has no working copy.
+  // On request, it waits there: started, it fails with no signed-in model and
+  // raises a sign-in card at no set moment, whose page can cost a journey the
+  // words it types next (docs/e2e-contracts.md).
+  seedTask(tasks, { ...LIVE_WORK, repoId, status: "running", startPolicy: "on-request" });
   tasks.turns.recordReport(LIVE_WORK.id, {
     text: "Read one parquet file back.",
     summary: "Read one file back",
