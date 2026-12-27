@@ -105,7 +105,7 @@ internal fun TimelineContent(time: PhoneTaskTime) {
                         Track(time, lane, Modifier.fillMaxWidth())
                     }
                 } else {
-                    Row(row, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+                    Row(row.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                         name(Modifier.width(LABEL))
                         Track(time, lane, Modifier.weight(1f))
                         total(Modifier.width(TOTAL))

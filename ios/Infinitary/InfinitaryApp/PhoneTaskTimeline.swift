@@ -65,7 +65,7 @@ struct PhoneTaskTimelineView: View {
                         name(lane).frame(width: Self.label, alignment: .leading)
                         track(lane)
                         total(lane).frame(width: Self.total, alignment: .trailing)
-                    }
+                    }.padding(.vertical, 4)
                 }
             }.padding(.horizontal, 4).frame(minHeight: 44)
                 .background(current ? PhoneTheme.raised : .clear, in: RoundedRectangle(cornerRadius: 6))
