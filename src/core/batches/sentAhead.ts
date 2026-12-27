@@ -4,21 +4,26 @@ import type { RepoView } from "@shared/repos";
 import { resolveCommitName } from "../workspace/commitName";
 import { fetchFailureKind } from "../workspace/fetchFailure";
 import { git, gitFailure } from "../workspace/git";
-import { contains, PRACTICE_REF_PREFIX, pushAhead } from "./combine";
+import { contains, pushAhead } from "./combine";
 
 /**
  * The waiting batch's commits, sent to where the project lives while its changes wait
  * (docs/forge.md, "Sent ahead of a start"), so a start pushes a branch name and little else. One
- * ref a project, no branch or tag (`PRACTICE_REF_PREFIX`), names a kept commit: the files and the
- * version sent, and behind it every commit that version replaced. git sends again whatever is
- * reachable only from a commit it is not told of, so once the waiting commits are written again,
- * those named behind the new ones are what keeps the same files from going up twice.
+ * ref a project, no branch or tag, names a kept commit: the files and the version sent, and
+ * behind it every commit that version replaced. git sends again whatever is reachable only from a
+ * commit it is not told of, so once the waiting commits are written again, those named behind the
+ * new ones are what keeps the same files from going up twice.
  *
  * This clone keeps a ref of the same name at what the host took. It is written only after the
  * host took it and dropped before the host's ref is deleted, so whatever it names is there.
  */
 
-const AHEAD_REF_PREFIX = `${PRACTICE_REF_PREFIX}ahead-`;
+/**
+ * Outside `refs/heads/` and `refs/tags/`, as a practice version is (`PRACTICE_REF_PREFIX`), so it
+ * starts no check run; and beside the practice versions rather than among them, since a project's
+ * own checks may fetch each of those and would take all of this along.
+ */
+const AHEAD_REF_PREFIX = "refs/infinitary/waiting/";
 
 /** Nobody waits for a send ahead, and the first one carries everything that waits. */
 const AHEAD_TIMEOUT_MS = 5 * 60_000;
@@ -61,11 +66,10 @@ export async function forgetAhead(repoDir: string, ref: string): Promise<void> {
   if (ref.startsWith(AHEAD_REF_PREFIX)) await git(repoDir, ["update-ref", "-d", ref]);
 }
 
+type Sending = { next?: { repo: RepoView; head: string } | undefined; done: Promise<void> };
+
 export class SentAhead {
-  private readonly sends = new Map<
-    string,
-    { next?: { repo: RepoView; head: string }; done: Promise<void> }
-  >();
+  private readonly sends = new Map<string, Sending>();
   /** How often in a row the host at each address refused such a ref since the app started. */
   private readonly refusals = new Map<string, number>();
 
@@ -78,14 +82,11 @@ export class SentAhead {
       under.next = { repo, head };
       return;
     }
-    const sending = { next: { repo, head }, done: Promise.resolve() } as {
-      next?: { repo: RepoView; head: string };
-      done: Promise<void>;
-    };
+    const sending: Sending = { next: { repo, head }, done: Promise.resolve() };
     this.sends.set(repo.id, sending);
     sending.done = (async () => {
       for (let { next } = sending; next; { next } = sending) {
-        delete sending.next;
+        sending.next = undefined;
         await this.sendOne(next.repo, next.head).catch((caught: unknown) =>
           console.warn("[batches] sending the waiting batch ahead:", gitFailure(caught)),
         );

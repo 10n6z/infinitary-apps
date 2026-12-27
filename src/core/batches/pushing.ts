@@ -95,8 +95,8 @@ export type PushOwner = {
  * never came can still have landed, so a failed one is read back first: at this version, it
  * counts as sent. Cut at its time limit and not there, it goes again up to `tries` times, and
  * past them it stays kept for the next pass. Refused by the host, it is forgotten, and the
- * next pass combines again over what the host holds. Only the first try takes what was sent
- * ahead along, so a host that no longer holds it, or refuses its ref, costs that try alone.
+ * next pass combines again over what the host holds. Only the first try takes the commit kept
+ * beside the branch along (`SentAhead.beside`): cut or refused, the branch goes again alone.
  */
 export async function sendPush(
   owner: PushOwner,
@@ -120,9 +120,15 @@ export async function sendPush(
       if (beside) await owner.ahead.arrived(repo, beside).catch(() => {});
       return;
     } catch (caught) {
-      beside = undefined;
       if ((await owner.pushedHead(forge, pushing.branch)) === pushing.head) return;
+      const accompanied = beside !== undefined;
+      beside = undefined;
       if (fetchFailureKind(caught) !== "timeout") {
+        // A host may refuse a whole push over the ref beside the branch, so the branch goes alone.
+        if (accompanied) {
+          left += 1;
+          continue;
+        }
         owner.save(repo.id, withoutPushing(owner.record(repo.id)));
         throw caught;
       }

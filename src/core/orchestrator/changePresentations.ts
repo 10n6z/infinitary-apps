@@ -121,7 +121,7 @@ export class ChangePresentations {
   private readonly proof: StoryValidation;
   private readonly attachments: StoryAttachments;
   private readonly active = new Map<string, ReadonlySet<string>>();
-  /** Each task's story being sent for a batch. */
+  /** The end of each task's sends for a batch, the one asked last. */
   private readonly forBatch = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -1099,7 +1099,7 @@ export class ChangePresentations {
    * files sent by their receipts, then the same words its own pull request
    * would carry, between the task's own markers. The app asks it at times
    * no crewmate sees, so any other story operation of the task waits for it
-   * (`serial`).
+   * (`serial`) and is not refused over it.
    */
   async batchRegion(
     taskId: string,
@@ -1108,7 +1108,8 @@ export class ChangePresentations {
     forge: Forge,
     number?: number,
   ): Promise<{ story: ChangePresentation; region: string }> {
-    const sending = this.serial(taskId, async () => {
+    const under = this.forBatch.get(taskId);
+    const read = async () => {
       const story = await this.atWidenedAudience(
         this.publishedStory(taskId, branch, head, undefined, number),
         forge,
@@ -1118,7 +1119,8 @@ export class ChangePresentations {
       await this.validatePrepared(story, forge, true);
       const urls = await this.attachments.upload(story, branch, forge, story.destination);
       return { story, region: presentationMarkdown(story, urls, "pending", this.records(taskId)) };
-    });
+    };
+    const sending = under ? under.then(() => this.alone(taskId, read)) : this.alone(taskId, read);
     const ended = sending.then(
       () => {},
       () => {},
@@ -1744,8 +1746,15 @@ export class ChangePresentations {
     run: () => Promise<T>,
     staged: PresentationAsset[] = [],
   ): Promise<T> {
-    const forBatch = this.forBatch.get(taskId);
-    if (forBatch) await forBatch;
+    for (let under = this.forBatch.get(taskId); under; under = this.forBatch.get(taskId))
+      await under;
+    return this.alone(taskId, run, staged);
+  }
+  private async alone<T>(
+    taskId: string,
+    run: () => Promise<T>,
+    staged: PresentationAsset[] = [],
+  ): Promise<T> {
     if (this.active.has(taskId))
       throw new Error("A story operation is already in progress for this task.");
     this.active.set(taskId, new Set(staged.map((asset) => asset.file)));
