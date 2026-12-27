@@ -53,12 +53,19 @@ import {
 import { isCardOverlayPage } from "../overlay/overlayPage";
 import { openReaderSheet } from "../settings/AllowanceReaderSheet";
 import { arrivalOf } from "../settings/accountArrival";
+import { landingOf } from "../settings/settingsLanding";
 import { askWrapped } from "../settings/wrappedAsk";
+import { askThread } from "./askThread";
 import { readCardsAgain } from "./cardsReadAgain";
 import { picturesRefusal, takePictures, takesAnyFiles, takesPictureSets } from "./composer";
 import { pressesSoFar } from "./presses";
 import { messageProjectFilter } from "./projectFocus";
 import { pickProjectFolder } from "./projectFolder";
+import {
+  homeTakesReviewModels,
+  type StoredReviewModelPick,
+  savedReviewModelPicks,
+} from "./reviewModelPicks";
 import { savedCardAnswers } from "./savedCardAnswers";
 import { withoutKey } from "./stack";
 import { noteCardPress } from "./stageCleared";
@@ -77,6 +84,10 @@ export type CardSlice = {
    * INF-2710).
    */
   cardAnswers: Record<string, FrameAnswers>;
+  /** The model picked on each card's review button menu, kept as its answers are (./reviewModelPicks.ts). */
+  reviewModelPicks: Record<string, StoredReviewModelPick>;
+  /** Sets a card's review model pick, or clears it back to Auto. */
+  setReviewModelPick: (cardId: string, pick: StoredReviewModelPick | null) => void;
   /**
    * Cards as threads (phase 1): each card's messages, oldest first, read
    * once when the card comes up and kept live by the core's own push.
@@ -156,8 +167,17 @@ export type CardSlice = {
   showReplyNotice: (cardId: string, notice: ComposerNotice) => void;
   dismissReplyNotice: (cardId: string) => void;
   removeReplyImage: (cardId: string, id: string) => void;
-  /** Send the captain's reply under a card; the core routes it to the author. */
-  sendReply: (cardId: string, collect?: () => Promise<FrameAnswers | undefined>) => Promise<void>;
+  /**
+   * Send the captain's reply under a card; the core routes it to the author.
+   * `answersAlone` lets the body's changed answers go with no words, as the
+   * send key from a question sends them (docs/card-threads.md, "Current
+   * settings on replies").
+   */
+  sendReply: (
+    cardId: string,
+    collect?: () => Promise<FrameAnswers | undefined>,
+    answersAlone?: boolean,
+  ) => Promise<void>;
   /** Collapse the thread beside a card into its foot; the messages stay on the record. */
   closeThread: (cardId: string) => void;
   openThread: (cardId: string) => void;
@@ -365,6 +385,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
     pendingCardActions: {},
     cardActionErrors: {},
     cardAnswers: savedCardAnswers(),
+    reviewModelPicks: savedReviewModelPicks(),
     threads: {},
     threadsLoaded: {},
     replyDrafts: {},
@@ -493,6 +514,12 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
             sentAnswers = answers;
             sent = { answers: sentAnswers, ...carried };
           }
+          // A review button's model pick rides its own press only
+          // (docs/delivery-rigor.md, "Choosing the model that reviews").
+          const picked = get().reviewModelPicks[cardId];
+          if (picked?.actionId === actionId && homeTakesReviewModels(thisMac)) {
+            sent = { answers: sentAnswers ?? [], ...carried, reviewModel: picked.pick };
+          }
         }
         if (folderButton) {
           const pick = await pickProjectFolder();
@@ -534,7 +561,9 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
           set((s) => ({ replyDrafts: withoutKey(s.replyDrafts, cardId) }));
         }
         // Acceptance closes only the chosen offer, never a newer offer the
-        // core already reissued under the same card id.
+        // core already reissued under the same card id. Critique leaves too:
+        // the core sends its plan away until the critique is in
+        // (docs/delivery-rigor.md, "Critiquing a plan").
         if (
           !opensBrowser &&
           get().pendingCardActions[cardId] === request &&
@@ -606,6 +635,8 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
                   },
                 }
               : {}),
+            // A row the shared list names is landed on: in view, ringed and marked.
+            ...landingOf(effect.section ?? openedSection(effect), effect.item),
           });
         }
       } catch (caught) {
@@ -624,6 +655,12 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
     },
     setCardAnswers: (cardId, answers) =>
       set((s) => ({ cardAnswers: { ...s.cardAnswers, [cardId]: answers } })),
+    setReviewModelPick: (cardId, pick) =>
+      set((s) => ({
+        reviewModelPicks: pick
+          ? { ...s.reviewModelPicks, [cardId]: pick }
+          : withoutKey(s.reviewModelPicks, cardId),
+      })),
     closeCard: (cardId, mounted) => {
       const thisMac = get().thisMac;
       if (isView(thisMac) && changesOff(thisMac)) {
@@ -695,13 +732,10 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       // Claim the slot before the round trip so a re-render mid-flight does
       // not fire a second read for the same card.
       set((s) => ({ threads: { ...s.threads, [cardId]: [] } }));
-      void window.infinitary.cards
-        .thread(cardId)
-        .then((thread) => get().applyThread(thread.cardId, thread.messages))
-        .catch(() => {
-          // An unreadable thread still releases the current card body.
-          set((s) => ({ threadsLoaded: { ...s.threadsLoaded, [cardId]: true } }));
-        });
+      void askThread(get, cardId, () => window.infinitary.cards.thread(cardId)).catch(() => {
+        // An unreadable thread still releases the current card body.
+        set((s) => ({ threadsLoaded: { ...s.threadsLoaded, [cardId]: true } }));
+      });
     },
     applyThread: (cardId, messages) =>
       // The thread paints at once; where its card sits is the core's, which
@@ -795,7 +829,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
               : withoutKey(s.replyImages, cardId),
         };
       }),
-    sendReply: async (cardId, collect) => {
+    sendReply: async (cardId, collect, answersAlone = false) => {
       const notes = get().replyNotes[cardId] ?? [];
       const draft = get().replyDrafts[cardId] ?? "";
       const text = composeTurnText(draft, []);
@@ -806,15 +840,13 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         text,
         ...(name ? { name } : {}),
       }));
-      if (
-        (!text &&
-          images.length === 0 &&
-          files.length === 0 &&
-          attachedFiles.length === 0 &&
-          notes.length === 0) ||
-        get().sendingReplies[cardId]
-      )
-        return;
+      const empty =
+        !text &&
+        images.length === 0 &&
+        files.length === 0 &&
+        attachedFiles.length === 0 &&
+        notes.length === 0;
+      if ((empty && !answersAlone) || get().sendingReplies[cardId]) return;
       if (isPreparing(cardId)) {
         set((s) => ({ replyNotices: { ...s.replyNotices, [cardId]: "files-preparing" as const } }));
         return;
@@ -867,6 +899,8 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         if (answers && cardAnswersBytes(answers) > CARD_ANSWERS_MAX_BYTES) {
           throw new Error(CARD_ANSWERS_TOO_LONG);
         }
+        // Answers alone leave only once the captain picked one, a Recommended pick included.
+        if (empty && (!answers?.length || !reading?.picked)) return;
         const drawn = await marked;
         drawnFit([...images, ...drawn]);
         // The window's project filter rides a reply too: the first mate hears
@@ -898,13 +932,11 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
                 ],
               }
             : text;
-        const thread = await window.infinitary.cards.reply(cardId, payload, submission);
+        await askThread(get, cardId, () =>
+          window.infinitary.cards.reply(cardId, payload, submission),
+        );
         // The reply left with its marked pictures: this window keeps none of them.
         forgetMarked(cardId, []);
-        // Paint it before anything else is awaited: the card stays on the
-        // stage now, so a later line the core pushes (its author's answer)
-        // must not be overwritten by this older reading.
-        get().applyThread(thread.cardId, thread.messages);
         // A Firstmate-thread reply is also a first accepted captain turn.
         void get().loadFirstRun();
       } catch (caught) {

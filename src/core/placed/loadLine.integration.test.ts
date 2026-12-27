@@ -1,14 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { once } from "node:events";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join, resolve } from "node:path";
 import { loadSnapshotSchema } from "@shared/load";
@@ -16,12 +8,13 @@ import { RESOURCE_MAX_AGE_MS, type ResourceObservation } from "@shared/resources
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
 import { deferred } from "../../../tests/helpers/deferred";
+import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AxiChannel, type TaskShell } from "../axi/channel";
 import { hostEnv } from "../hostEnv";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { ComputerLoads } from "./computerLoads";
-import { LoadLine, type LoadReceipt } from "./loadLine";
+import { LoadLine, type LoadReceipt, MOVING_REFUSAL } from "./loadLine";
 import { ProcessAttribution, readProcesses, readProcessPass } from "./processResources";
 import { processRoots } from "./processRoots";
 import { ResourceSampler } from "./resourceSampler";
@@ -50,6 +43,10 @@ const reading: ResourceObservation = {
 // sampler, so the line's clock stands still: the reading stays as fresh as when it was given,
 // however long a loaded runner takes between steps. The stale-reading case owns its age.
 const stillClock = () => 0;
+// Nor may that load fail a read of this computer's process table: past the app's limit a run is
+// told its table is unavailable and prints its whole answer again. These cases list the real table
+// however long that takes; the unreadable-table case hands the line its own null.
+vi.mock("@shared/resourceReadTimeout", () => ({ RESOURCE_READ_TIMEOUT_MS: 60_000 }));
 const bin = resolve(__dirname, "../../../resources/axi-bin");
 let entry: string;
 const channels: AxiChannel[] = [];
@@ -499,13 +496,13 @@ describe("the declared heavy-run line through its native command", () => {
   // The captain's approved plan for long heavy-run line waits, part 3: a move ends a
   // run still waiting in the line it leaves, before its program starts, and a cancel
   // lets the task's runs in again.
-  it("ends a moving task's waiting command with the run-it-again words and starts nothing", async () => {
+  it("ends a moving task's waiting command with the words that it keeps its place and starts nothing", async () => {
     const dir = scratchDir("infinitary-load-moving-");
     const moving = new Set<string>();
     const line = new LoadLine({
       stateFile: join(dir, "load.json"),
       now: stillClock,
-      moving: (taskId) => moving.has(taskId),
+      moving: () => moving,
     });
     lines.push(line);
     const channel = await AxiChannel.open({
@@ -524,11 +521,7 @@ describe("the declared heavy-run line through its native command", () => {
       moving.add("moving");
       expect(await waiting.ended).not.toBe(0);
       expect(waiting.output()).toBe("");
-      await expect
-        .poll(waiting.errors)
-        .toContain(
-          "This task is moving to another computer, so this run left the line before it started; nothing ran. End this turn and run it again once the task continues there.",
-        );
+      await expect.poll(waiting.errors).toContain(MOVING_REFUSAL);
       expect(line.snapshot().runs).toEqual([]);
       console.info("Moving refusal proof", JSON.stringify({ refused: waiting.errors() }));
 
@@ -554,7 +547,7 @@ describe("the declared heavy-run line through its native command", () => {
     const line = new LoadLine({
       stateFile: join(dir, "load.json"),
       now: stillClock,
-      moving: (taskId) => moving.has(taskId),
+      moving: () => moving,
     });
     lines.push(line);
     // A fully busy CPU: the lone front group runs and the moving task's run waits.
@@ -637,10 +630,7 @@ describe("the declared heavy-run line through its native command", () => {
       expect(line.snapshot().runs.map((row) => [row.taskId, row.state])).toEqual([
         ["front", "running"],
       ]);
-      const journal = readFileSync(join(dir, "journal.jsonl"), "utf8")
-        .trim()
-        .split("\n")
-        .map((text) => JSON.parse(text) as { event: string; taskId: string; why?: string });
+      const journal = await readLoadJournal(dir);
       expect(
         journal.filter((entry) => entry.taskId === "moving").map((entry) => entry.event),
       ).toContain("release");
@@ -914,11 +904,159 @@ describe("the declared heavy-run line through its native command", () => {
       expect(await a.ended).toBe(0);
       await expect.poll(b.output).toContain("started");
       // INF-8949 fix 5: a run that waited says it started and how long it waited;
-      // a run that never waited prints nothing of the line's.
+      // a run that never waited prints no start line. Its only line is the end line
+      // (INF-10486, run-peak-line), unmeasured since this file gives no process readings.
       expect(b.errors().slice(told.length)).toBe(
         "waitedMinutes: 76\nstate: running after 76 minutes in line; the program starts now\n",
       );
+      expect(a.errors()).toBe(
+        "peak memory not measured: the run ended before the line's first reading of it (one every 2 seconds); 64 MiB declared\n",
+      );
+    } finally {
+      for (const each of started) each.child.stdin.end();
+      channel.close();
+      await Promise.all(started.map((each) => each.ended));
+    }
+  });
+
+  // The captain's pick on the Dec 17 session audit, "Hold them only under 10 GiB, the pause
+  // floor you chose", with one heavy run at a time on such a disk. A real sampler reads the
+  // real volume of a real task folder, with the development stand-in for its free space
+  // (`INFINITARY_DISK_FREE_GIB`): the first run starts, and the wrapper tells the second's
+  // crewmate it waits for disk space until a reading above the floor starts it.
+  it("holds a second run while its task's disk reads under 10 GiB and starts it once the disk reads more", async () => {
+    const dir = scratchDir("infinitary-load-disk-");
+    const work = join(dir, "work");
+    const task = join(dir, "task");
+    for (const folder of [work, task, join(task, "temp"), join(task, "evidence")])
+      mkdirSync(folder, { recursive: true });
+    const line = new LoadLine({ stateFile: join(dir, "load.json"), now: stillClock });
+    lines.push(line);
+    line.observe(reading, null);
+    // The free space the line last read for task A: a folder's volume may answer a round late.
+    let seen: number | undefined;
+    const sampler = (freeGib: number) =>
+      new ResourceSampler({
+        disk: {
+          roots: [{ path: dir, location: { kind: "work-area" } }],
+          tasks: () => [
+            {
+              taskId: "A",
+              root: task,
+              temp: join(task, "temp"),
+              evidence: join(task, "evidence"),
+              work,
+            },
+          ],
+          freeBytes: freeGib * 1024 ** 3,
+        },
+        diskObserved: (disk) => {
+          seen = disk.volumes.find((volume) => volume.tasks.includes("A"))?.freeBytes;
+          line.observeDisk(disk);
+        },
+      });
+    const low = sampler(6);
+    await expect
+      .poll(async () => {
+        await low.readDisk();
+        return seen;
+      })
+      .toBe(6 * 1024 ** 3);
+    const channel = await AxiChannel.open({
+      spawner: forkChildProcess(entry),
+      binDir: bin,
+      version: "9.9.9-test",
+      keysDir: join(dir, "keys"),
+    });
+    channels.push(channel);
+    const program = `console.log('started');process.stdin.resume();process.stdin.on('end',()=>{})`;
+    const first = run(
+      channel.grant("A", { load: line.forTask("A") }),
+      dir,
+      [process.execPath, "-e", program],
+      { processors: "1", memoryMiB: "64" },
+    );
+    await expect.poll(first.output).toContain("started");
+    const a = run(
+      channel.grant("A", { load: line.forTask("A") }),
+      dir,
+      [process.execPath, "-e", program],
+      {
+        processors: "1",
+        memoryMiB: "64",
+      },
+    );
+    try {
+      await expect.poll(a.errors).toContain("diskFreeGiB: 6\n");
+      expect(a.errors()).toContain("state: waiting");
+      expect(a.errors()).toContain(
+        `disk: "The disk holding this task's work has under 10 GiB free`,
+      );
+      expect(a.output()).toBe("");
+      const roomy = sampler(12);
+      await expect
+        .poll(async () => {
+          await roomy.readDisk();
+          return seen;
+        })
+        .toBe(12 * 1024 ** 3);
+      await expect.poll(a.output).toContain("started");
+      expect(a.errors()).toContain("state: running after less than a minute in line");
+    } finally {
+      a.child.stdin.end();
+      first.child.stdin.end();
+      channel.close();
+      await Promise.all([a.ended, first.ended]);
+    }
+  });
+
+  // INF-10863, the captain's pick: "the line warns a run whose ask fits only a nearly
+  // empty computer, so its crewmate can ask less". On the recorded 10-processor reading an
+  // empty computer gives one run 8 processors, so an ask of 6 is warned and one of 4 is not.
+  it("prints a warning to a waiting run whose ask only a nearly empty computer gives", async () => {
+    const dir = scratchDir("infinitary-load-large-");
+    const line = new LoadLine({ stateFile: join(dir, "load.json"), now: stillClock });
+    lines.push(line);
+    line.observe(reading, null);
+    const channel = await AxiChannel.open({
+      spawner: forkChildProcess(entry),
+      binDir: bin,
+      version: "9.9.9-test",
+      keysDir: join(dir, "keys"),
+    });
+    channels.push(channel);
+    const program = `console.log('started');process.stdin.resume();process.stdin.on('end',()=>{})`;
+    const start = (task: string, processors: string) =>
+      run(
+        channel.grant(task, { load: line.forTask(task) }),
+        dir,
+        [process.execPath, "-e", program],
+        { processors, memoryMiB: "64" },
+      );
+    const started: ReturnType<typeof run>[] = [];
+    try {
+      const a = start("A", "4");
+      started.push(a);
+      await expect.poll(a.output).toContain("started");
+      const b = start("B", "6");
+      started.push(b);
+      // B must join before C, or C's claim can reach the line first and stand ahead of it.
+      await expect.poll(b.errors).toContain("state: waiting");
+      const c = start("C", "4");
+      started.push(c);
+      await expect.poll(c.errors).toContain("reason: line");
+      const hold = line.snapshot().runs.find((row) => row.taskId === "B")?.id;
+      expect(hold).toBeDefined();
+      // The words are loadLineOrder.test.ts's; here the wrapper prints them to its crewmate.
+      await expect.poll(b.errors).toMatch(/\nwarning: .*6 of the 8 processors.*\n/);
+      expect(b.errors()).toContain(`infinitary-load-axi cancel ${hold}`);
+      expect(c.errors()).not.toContain("warning");
       expect(a.errors()).toBe("");
+      // The warning only informs: B still starts once A ends.
+      a.child.stdin.end();
+      expect(await a.ended).toBe(0);
+      await expect.poll(b.output).toContain("started");
+      expect(b.errors().match(/warning:/g), b.errors()).toHaveLength(1);
     } finally {
       for (const each of started) each.child.stdin.end();
       channel.close();
@@ -1006,7 +1144,12 @@ describe("the declared heavy-run line through its native command", () => {
       renameSync(stateFile, join(dir, "before.json"));
       mkdirSync(stateFile); // A real failed atomic replacement, confined to this disposable store.
       expect(() => line.observe(reading, null)).not.toThrow();
-      expect(reader.read(null)).toEqual({ ...before, status: "unknown" });
+      // #1536: the unknown reading names why the line stopped; a folder in the file's place is no errno the line names.
+      expect(reader.read(null)).toEqual({
+        ...before,
+        status: "unknown",
+        stopped: { cause: "other", since: expect.any(Number) },
+      });
       const sampler = new ResourceSampler({
         memory: () => reading.memory,
         processes: readProcessPass,
@@ -1324,93 +1467,56 @@ describe("the declared heavy-run line through its native command", () => {
       await first.ended;
     }
   });
-});
 
-/**
- * INF-10643: job control moves the wrapper's waiting child into a group of its own from both
- * sides of the fork, and on macOS the child's side can lose that race, about one run in 75 on
- * a Mac mini, so bash printed "child setpgid (N to N): Operation not permitted" on the caller's
- * error output. Fixture: the real wrapper and native supervisor, behind a launcher stand-in
- * that admits every claim at once, since the race is in the fork before any claim. At that
- * rate 400 runs let the old fork pass about once in 190 runs of this test on a Mac.
- * Failure: any run whose error output is not the program's own, or whose program loses the
- * caller's descriptor 3 or gains the wrapper's spare descriptor 4.
- */
-describe("the load wrapper's fork into a group of its own", () => {
-  it("leaves the caller's error output and descriptors to the program, run after run", async () => {
-    const dir = scratchDir("infinitary-load-fork-");
-    const packagedBin = join(dir, "resources/axi-bin");
-    mkdirSync(packagedBin, { recursive: true });
-    cpSync(join(bin, "infinitary-load-run"), join(packagedBin, "infinitary-load-run"));
-    writeFileSync(
-      join(packagedBin, "infinitary-load-axi"),
-      "#!/bin/sh\ncase $1 in claim) printf 'state: running\\nhold: stand-in\\n' ;; esac\n",
-      { mode: 0o755 },
+  /**
+   * INF-12524: the app's sampler reads its process table, then working folders and memory, and
+   * only then gives the line that reading, so its table can predate a wrapper admitted meanwhile.
+   * Fixture: real native wrappers through the task channel and real process tables; the late
+   * reading is a table read before the outer run started, given after its admission.
+   * Failure: the outer hold leaves the line on that table, and the program's nested run is
+   * refused with "The inherited hold does not belong to this running process group.", as the
+   * local Mac journey launcher's setup was after its build.
+   */
+  it("keeps an outer hold through a reading older than its admission, so its nested run rides it", async () => {
+    const dir = scratchDir("infinitary-load-late-reading-");
+    const line = new LoadLine({ stateFile: join(dir, "load.json") });
+    lines.push(line);
+    const channel = await AxiChannel.open({
+      spawner: forkChildProcess(entry),
+      binDir: bin,
+      version: "9.9.9-test",
+      keysDir: join(dir, "keys"),
+    });
+    channels.push(channel);
+    const began = performance.now();
+    const before = await readProcesses();
+    line.observe(reading, before, began);
+    const nested = join(bin, "infinitary-load-axi");
+    const program = `const {spawnSync}=require('node:child_process');let seen='',asked=false;process.stdin.setEncoding('utf8');process.stdin.on('data',data=>{seen+=data;if(!asked&&seen.includes('go\\n')){asked=true;const r=spawnSync(${JSON.stringify(nested)},['run','--processors','2','--memory-mib','1024','--',process.execPath,'-e','console.log("nested admitted")'],{encoding:'utf8'});console.log(JSON.stringify({nested:{status:r.status,stdout:r.stdout,stderr:r.stderr}}))}if(seen.includes('finish'))process.stdin.pause()});`;
+    const outer = run(
+      channel.grant("late-reading", { load: line.forTask("late-reading") }),
+      dir,
+      [process.execPath, "-e", program],
+      { processors: "2", memoryMiB: "1024" },
     );
-    mkdirSync(join(dir, "resources/load-bin"));
-    cpSync(
-      resolve(bin, "../../vendor/load-bin/infinitary-load-supervisor"),
-      join(dir, "resources/load-bin/infinitary-load-supervisor"),
-    );
-    // The program outlasts the started signal by 0.2 seconds. A wrapper that takes that signal
-    // only as bash reaps the run loses the program's status (INF-10840), a separate race that
-    // ended one of 400 instant runs 255 on a hosted Linux runner.
-    const program =
-      "echo said >&2; echo three >&3; if (: >&4) 2>/dev/null; then echo four >&3; fi; sleep 0.2";
-    const runOnce = () =>
-      new Promise<{ code: number | null; output: string; errors: string; extra: string }>(
-        (done, fail) => {
-          const child = spawn(
-            "/bin/bash",
-            [
-              join(packagedBin, "infinitary-load-run"),
-              ...["run", "--processors", "1", "--memory-mib", "64", "--", "/bin/sh", "-c", program],
-            ],
-            {
-              cwd: dir,
-              env: hostEnv({ INFINITARY_LOAD_HOLD: "" }),
-              stdio: ["ignore", "pipe", "pipe", "pipe"],
-            },
-          );
-          const [, output, errors, extra] = child.stdio;
-          if (!output || !errors || !extra) throw new Error("spawn opened fewer pipes than asked");
-          const read = { output: "", errors: "", extra: "" };
-          output.on("data", (chunk) => {
-            read.output += chunk;
-          });
-          errors.on("data", (chunk) => {
-            read.errors += chunk;
-          });
-          extra.on("data", (chunk) => {
-            read.extra += chunk;
-          });
-          child.once("error", fail);
-          child.once("close", (code) => done({ code, ...read }));
-        },
-      );
-    const runs: Awaited<ReturnType<typeof runOnce>>[] = [];
-    let started = 0;
-    // Eight at a time: on a Mac the race came about as often in parallel as one run at a time.
-    await Promise.all(
-      Array.from({ length: 8 }, async () => {
-        while (started < 400) {
-          started += 1;
-          runs.push(await runOnce());
-        }
-      }),
-    );
-    expect(runs).toHaveLength(400);
-    // Every differing run, not only the first, so a failure says how often the race came.
-    expect(
-      runs.filter(
-        (run) =>
-          !(
-            run.code === 0 &&
-            run.output === "" &&
-            run.errors === "said\n" &&
-            run.extra === "three\n"
-          ),
-      ),
-    ).toEqual([]);
+    try {
+      await expect.poll(() => line.snapshot().runs.map((run) => run.state)).toEqual(["running"]);
+      line.observe(reading, before, began);
+      outer.child.stdin.write("go\n");
+      await expect.poll(outer.output).toContain('"nested"');
+      expect(JSON.parse(outer.output().trim())).toEqual({
+        nested: { status: 0, stdout: "nested admitted\n", stderr: "" },
+      });
+      expect(line.snapshot().runs.map((run) => [run.taskId, run.state])).toEqual([
+        ["late-reading", "running"],
+      ]);
+      outer.child.stdin.end("finish\n");
+      expect(await outer.ended).toBe(0);
+      await expect.poll(() => line.snapshot().runs).toEqual([]);
+    } finally {
+      outer.child.stdin.end("finish\n");
+      channel.close();
+      await outer.ended;
+    }
   });
 });

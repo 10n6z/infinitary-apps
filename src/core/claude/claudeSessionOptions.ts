@@ -1,8 +1,10 @@
 import {
+  type CanUseTool,
   type HookCallback,
   type Options,
   SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
 } from "@anthropic-ai/claude-agent-sdk";
+import type { AutoReviewRules } from "@shared/approvalMode";
 import { hostPlatform } from "../platform";
 import { compactionNow, SESSION_COMPACTION } from "../session/compaction";
 import type { SessionCompaction, SessionSpec } from "../session/session";
@@ -13,10 +15,14 @@ import { claudeEnvFor } from "./claudeCli";
 import { type ClaudeClientExit, claudeClientSpawn } from "./claudeClientProcess";
 import {
   CLAUDE_REMOVED_CLIENT_TOOLS,
+  CLAUDE_WEB_SEARCH_TOOL,
   claudeKeptClientSkills,
   claudeSkillHooksGate,
+  claudeWebSearchGate,
+  claudeWebSearchResults,
 } from "./claudeClientTools";
 import { CLAUDE_FENCED_TOOLS, claudeFenceHook } from "./claudeFence";
+import { type ClaudeRequestedMode, claudeAutoAskRefusal } from "./claudePermissionMode";
 import {
   type ClaudeProjectResources,
   claudeProjectInstructionsText,
@@ -142,6 +148,20 @@ function claudeSessionEnv(base?: NodeJS.ProcessEnv, configDir?: string): NodeJS.
   return env;
 }
 
+/**
+ * The client's switches that write a session's prompt cache for five
+ * minutes instead of one hour, handed only to a one-shot question that asks
+ * for it (`SessionSpec.promptCache`). The installed 2.1.346 honors either;
+ * older clients, such as the SDK's bundled one, know only
+ * `FORCE_PROMPT_CACHING_5M`, so both go. A client that knows neither writes
+ * its own lifetime, as before (docs/claude-client.md, "The prompt cache's
+ * lifetime").
+ */
+export const CLAUDE_FIVE_MINUTE_CACHE_ENV = {
+  CLAUDE_CODE_PROMPT_CACHE_TTL: "5m",
+  FORCE_PROMPT_CACHING_5M: "1",
+} as const;
+
 /** The client's own words a rolling session turns on: the idle signal the settle rule reads. */
 export const CLAUDE_ROLLING_ENV = { CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1" } as const;
 
@@ -191,6 +211,18 @@ type ClaudeSessionOptionsInput = {
    */
   access?: ClaudeAccessSettings;
   /**
+   * The permission mode the client's policy allows this session to ask for
+   * (`claudeRequestedMode`); bypass when left out.
+   */
+  mode?: ClaudeRequestedMode;
+  /**
+   * The administrator's review rules for the client's own auto-mode
+   * reviewer (docs/managed-policy.md, "Approval modes"), passed as the flag
+   * settings' `autoMode`, the shape the client reads them in; only a
+   * session asking for auto mode carries them.
+   */
+  autoReview?: AutoReviewRules;
+  /**
    * A rolling session's client attachment: the model it asks for (never
    * one the client swapped in), the captain's text served right now, and
    * whether it resumes the recorded session or starts one under the
@@ -206,19 +238,55 @@ type ClaudeSessionOptionsInput = {
     toolGate?: HookCallback;
     /** A resume's shell folder put back before its first command (`shellFolderRestore`). */
     shellFolder?: HookCallback;
+    /**
+     * A crewmate's action gate (`claudeActionGate`, docs/action-gate.md):
+     * its hook before every call, and its answer to the client's prompts.
+     */
+    actionGate?: { hook: HookCallback; canUseTool: CanUseTool; after?: HookCallback };
   };
 };
 
 /**
  * The allow rule for every tool on the app's own server. Bypass already lets
- * them run; a Claude Code policy that turns bypass off
- * (`permissions.disableBypassPermissionsMode`) drops the session to ask-first
- * mode, where only an allow rule lets a call run without a yes nobody can
- * give (docs/claude-client.md, "A policy that turns bypass off"). A policy
- * that accepts only its own rules (`allowManagedPermissionRulesOnly`) still
- * ignores it.
+ * them run; under a Claude Code policy that turns bypass off
+ * (`permissions.disableBypassPermissionsMode`) a session of the app's own
+ * tools asks for ask-first mode, where only an allow rule lets a call run
+ * without a yes nobody can give (docs/claude-client.md, "A policy that turns
+ * bypass off"). A policy that accepts only its own rules
+ * (`allowManagedPermissionRulesOnly`) ignores it, so such a session asks for
+ * auto mode instead (`claudeRequestedMode`).
  */
 export const CLAUDE_TOOL_SERVER_RULE = `mcp__${CLAUDE_SEAT_TOOL_SERVER}`;
+
+/**
+ * The review rules as the client's `autoMode` setting: each list the policy
+ * set, and none it left empty, so the client's own defaults stay for those.
+ */
+export function autoModeSettings(rules: AutoReviewRules): { autoMode: Partial<AutoReviewRules> } {
+  return {
+    autoMode: Object.fromEntries(Object.entries(rules).filter(([, list]) => list.length > 0)),
+  };
+}
+
+/**
+ * The mode a session asks for, and what goes with it: bypass needs the
+ * SDK's own acknowledgement and takes no prompt answerer: the SDK approves
+ * a call a managed `ask` rule holds whenever bypass has one, so with none
+ * the client refuses that call itself. A crewmate's prompts in auto and
+ * ask-first mode are answered by its action gate (`gate`). A session of the
+ * app's own tools in auto mode answers every prompt with a refusal that
+ * says why (`claudeAutoAskRefusal`); in ask-first mode it passes nothing
+ * more, and the client refuses a call no allow rule covers on its own.
+ */
+function permissionOptions(
+  mode: ClaudeRequestedMode,
+  gate: CanUseTool | undefined,
+): Pick<Options, "permissionMode" | "allowDangerouslySkipPermissions" | "canUseTool"> {
+  if (mode === "bypassPermissions")
+    return { permissionMode: mode, allowDangerouslySkipPermissions: true };
+  const answer = gate ?? (mode === "auto" ? claudeAutoAskRefusal() : undefined);
+  return { permissionMode: mode, ...(answer ? { canUseTool: answer } : {}) };
+}
 
 /**
  * The app's in-process server for the spec's tools, served always-load, with
@@ -237,28 +305,63 @@ function toolServer(
  * serving the app's tools, the full name back for a call
  * of one by its own name (`claudeToolNameHint`), and, while hooks are on
  * beside a staged skill, the gate that refuses a skill declaring hooks
- * (`claudeSkillHooksGate`). The client asks the app's own hooks even with
- * `disableAllHooks`: that switch turns off the hooks settings, plugins and
- * skills declare.
+ * (`claudeSkillHooksGate`), and the session's own summary instructions
+ * before each fold (`claudeSummaryInstructions`). The client asks the app's
+ * own hooks even with `disableAllHooks`: that switch turns off the hooks
+ * settings, plugins and skills declare.
  */
+/**
+ * How long the client waits for the gate's callbacks, in seconds: a timer's
+ * longest delay. A callback the client gives up on lets its call run, so the
+ * gate's own wait - a person's hooks for up to 10 minutes each, a reviewer,
+ * or the captain's yes - ends it, never the client's own 600-second default.
+ */
+const GATE_HOOK_TIMEOUT_SECONDS = 2_147_483;
+
 function sessionHooks(
   tools: readonly BoundTool[],
   toolGate?: HookCallback,
   fence?: HookCallback,
   shellFolder?: HookCallback,
   skillHooks?: HookCallback,
+  searchGate?: HookCallback,
+  actionGate?: HookCallback,
+  afterGate?: HookCallback,
+  summaryInstructions?: string,
 ): Pick<Options, "hooks"> {
   const gates = [
     ...(fence ? [fence] : []),
     ...(skillHooks ? [skillHooks] : []),
+    ...(searchGate ? [searchGate] : []),
     ...(toolGate ? [toolGate] : []),
+    ...(actionGate ? [actionGate] : []),
     ...(shellFolder ? [shellFolder] : []),
   ];
   const hooks: NonNullable<Options["hooks"]> = {
-    ...(gates.length > 0 ? { PreToolUse: [{ hooks: gates }] } : {}),
+    ...(gates.length > 0
+      ? { PreToolUse: [{ hooks: gates, timeout: GATE_HOOK_TIMEOUT_SECONDS }] }
+      : {}),
     ...(tools.length > 0 ? { PostToolBatch: [{ hooks: [claudeToolNameHint(tools)] }] } : {}),
+    ...(afterGate
+      ? { PostToolUse: [{ hooks: [afterGate], timeout: GATE_HOOK_TIMEOUT_SECONDS }] }
+      : {}),
+    ...(summaryInstructions
+      ? { PreCompact: [{ hooks: [claudeSummaryInstructions(summaryInstructions)] }] }
+      : {}),
   };
   return Object.keys(hooks).length > 0 ? { hooks } : {};
+}
+
+/**
+ * A fold's own instructions. The client adds a PreCompact hook's
+ * `systemMessage` to the end of its summary prompt, under "Additional
+ * Instructions", on the automatic fold as on `/compact`. Instructions that
+ * only the system prompt carries reach the fold too, but a model folding a
+ * conversation near 300,000 tokens long follows the prompt's own nine
+ * sections instead (docs/claude-client.md, "The first mate's summary").
+ */
+export function claudeSummaryInstructions(instructions: string): HookCallback {
+  return async () => ({ systemMessage: instructions });
 }
 
 /**
@@ -299,8 +402,8 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
     return {
       cwd: spec.cwd,
       // The app spawns the client, so the session knows when it has exited;
-      // a coding session's client is its task's process root on macOS and
-      // Linux.
+      // on macOS and Linux, what it starts for a coding session is that
+      // task's process root.
       spawnClaudeCodeProcess: claudeClientSpawn({
         stderr: input.stderr,
         ...(coding && hostPlatform() !== "win32" ? { owner: spec.owner } : {}),
@@ -316,6 +419,9 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
         ...CLAUDE_ROLLING_ENV,
         ...(coding ? CLAUDE_CODING_ENV : CLAUDE_SEAT_ENV),
         ...outputCap,
+        // The client keeps its scratch in `<CLAUDE_CODE_TMPDIR>/claude-<uid>`,
+        // else in /tmp, and never removes it; it ignores TMPDIR.
+        ...(spec.scratch !== undefined ? { CLAUDE_CODE_TMPDIR: spec.scratch } : {}),
       },
       // The person's own Claude configuration is not the app's: a session
       // imports no settings source on any machine. Of the person's own
@@ -362,7 +468,12 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
       ...(fenced ? { tools: [...CLAUDE_FENCED_TOOLS] } : coding ? {} : { tools: [] }),
       ...(coding && !fenced
         ? {
-            disallowedTools: [...CLAUDE_REMOVED_CLIENT_TOOLS],
+            // Off with Claude's row of the Web search list, or where the
+            // app's routed `web_search` serves the session (docs/web-search.md).
+            disallowedTools: [
+              ...CLAUDE_REMOVED_CLIENT_TOOLS,
+              ...(spec.providerSearch === false ? [CLAUDE_WEB_SEARCH_TOOL] : []),
+            ],
             // Every staged project, personal, plugin and runbook skill plus the
             // two bundled client skills crewmates use, so every other bundled
             // skill and any new one stays off (`claudeClientTools.ts`); omitted
@@ -405,13 +516,14 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
         ...claudeCompactionSettings(compactionNow(spec.compaction) ?? SESSION_COMPACTION),
         ...(coding ? CLAUDE_CODING_SETTINGS : {}),
         ...(hooksOff ? { disableAllHooks: true } : {}),
+        ...(input.mode === "auto" && input.autoReview ? autoModeSettings(input.autoReview) : {}),
       },
       // The app's tools are its own and typed, and a coding session works
       // alone in its own worktree - the isolation Pi's has (docs/architecture.md
       // section 4: social and a worktree, not a filesystem jail) - so there
-      // is nothing to ask about.
-      permissionMode: "bypassPermissions",
-      allowDangerouslySkipPermissions: true,
+      // is nothing to ask about, unless the client's policy forbids bypass
+      // (docs/harness-policies.md).
+      ...permissionOptions(input.mode ?? "bypassPermissions", attachment.actionGate?.canUseTool),
       includePartialMessages: true,
       // Set the coding level on the query itself: the per-turn update skips
       // it when the recorded effort already matches the requested level.
@@ -431,6 +543,12 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
         fenced ? claudeFenceHook(spec.cwd) : undefined,
         attachment.shellFolder,
         staged && !hooksOff ? claudeSkillHooksGate(skillPlugins) : undefined,
+        coding && !fenced && typeof spec.providerSearch === "function"
+          ? claudeWebSearchGate(spec.providerSearch)
+          : undefined,
+        attachment.actionGate?.hook,
+        attachment.actionGate?.after,
+        spec.summaryInstructions,
       ),
       ...("resume" in attachment.session
         ? { resume: attachment.session.resume }
@@ -458,6 +576,7 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
       // never an answer-only cap inherited from the shell (INF-1451).
       CLAUDE_CODE_MAX_OUTPUT_TOKENS: undefined,
       ...outputCap,
+      ...(spec.promptCache === "5m" ? CLAUDE_FIVE_MINUTE_CACHE_ENV : {}),
     },
     settings: { ...input.access, ...CLAUDE_COMPACTION_SETTINGS },
     // The person's own Claude configuration is not the app's, but for the
@@ -473,11 +592,23 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
       ? {
           mcpServers: toolServer(spec.tools),
           allowedTools: [CLAUDE_TOOL_SERVER_RULE],
-          permissionMode: "bypassPermissions" as const,
-          allowDangerouslySkipPermissions: true,
+          ...permissionOptions(input.mode ?? "bypassPermissions", undefined),
         }
       : {}),
     ...sessionHooks(spec.tools),
+    // A search for the app: the client's WebSearch is its one tool, and each
+    // search's pages are read off the tool's output (docs/web-search.md).
+    ...(spec.clientSearch
+      ? {
+          tools: [CLAUDE_WEB_SEARCH_TOOL],
+          allowedTools: [CLAUDE_WEB_SEARCH_TOOL],
+          permissionMode: "bypassPermissions" as const,
+          allowDangerouslySkipPermissions: true,
+          hooks: {
+            PostToolUse: [{ hooks: [claudeWebSearchResults(spec.clientSearch.onResult)] }],
+          },
+        }
+      : {}),
     strictMcpConfig: true,
     ...(request?.maxModelTurns !== undefined ? { maxTurns: request.maxModelTurns } : {}),
     ...(level !== "off" ? { effort: level } : {}),

@@ -36,13 +36,13 @@ Pas encore d’ordinateur ? Touchez Découvrir un exemple pour essayer l’app a
 
 ## What's New
 
-- Ouvrez les fichiers qu’un équipier vous remet sur une carte, y compris sur les cartes auxquelles vous avez déjà répondu.
-- Envoyez toute une série de photos d’un coup, et donnez des photos à un équipier depuis l’onglet « Équipier » d’une tâche.
-- Les images que vous envoyez s’affichent en petit sous vos mots. Touchez-en une pour l’agrandir.
-- Pincez l’écran pour voir une plus grande partie de votre équipage.
-- Une carte de plan montre sous forme de graphique quand chaque partie démarre, après le texte du plan.
-- « Filtre » et le widget de l’écran d’accueil comptent les tâches sur lesquelles votre équipage travaille en ce moment, séparément de celles au repos.
-- Le défilement et le déplacement restent fluides pendant que votre équipage travaille, et la liste des tâches garde ses lignes quand les tâches changent.
+- L’app et son widget d’écran d’accueil s’ouvrent de nouveau sur les iPhone et iPad sous iOS 18 à 25.
+- Une tâche a désormais un onglet « Chronologie » qui montre où est passé son temps : travail, vérifications, revue, attente de votre part et plus.
+- Une carte de plan prête à approuver a désormais un bouton « Critiquer » : un relecteur indépendant lit le plan, qui est revu avant votre décision.
+- Quand votre ordinateur est hors de portée, « Votre ordinateur », dans les Réglages, permet d’essayer une autre adresse pour le joindre.
+- Quand vous vous concentrez sur un projet, l’onglet « Panneaux » laisse de côté les panneaux réservés à d’autres projets.
+- Votre équipage peut désormais créer des images, comme des icônes et des illustrations, avec votre forfait Codex payant ou votre abonnement Grok.
+- Un balayage sur vos cartes tourne désormais la carte même quand le téléphone est occupé.
 
 Certaines de ces nouveautés demandent la dernière version d’Infinitary sur votre ordinateur.
 

@@ -1,9 +1,12 @@
 import type { AgentEmote } from "@shared/emotes";
 import { PROGRESS_TOOL_NAMES } from "@shared/events";
+import { turnRefusalWords } from "@shared/plainProblem";
+import { SEAT_COMMAND_TOOL_NAME } from "../axi/seatCommands";
 import type { SessionEvent } from "../session/session";
-import type { AskCapture, TurnOrigin } from "./askCapture";
+import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
+import type { AskCapture } from "./askCapture";
 import type { DecisionCapture, ServedInput } from "./decisionCapture";
-import { EmoteMarkReader, withoutEmoteMarks } from "./emoteMarks";
+import { EmoteMarkReader, withoutEmoteMarks, wordsSoFar } from "./emoteMarks";
 import type { FirstmateAgentOptions } from "./firstmateAgentOptions";
 import type { FirstmateContext } from "./firstmateContext";
 import { servedTurn } from "./firstmateLane";
@@ -11,6 +14,7 @@ import type { FirstmateQuiet } from "./firstmateQuiet";
 import { type FirstmateSeat, formatFlagshipError } from "./firstmateSeat";
 import { type FirstmateTurn, turnFailureReason } from "./firstmateTurn";
 import { firstmateTimeLimitCut } from "./seat";
+import type { HeldRead } from "./turnSources";
 import type { TurnTimeLimit } from "./turnWakes";
 import { wakeTakenBy } from "./wakes";
 
@@ -28,8 +32,10 @@ export type FirstmateSessionEventsHost = {
   quiet: FirstmateQuiet;
   running(): boolean;
   contextRecoveryAttempted(): boolean;
-  servedOrigins(): ReadonlyMap<number, TurnOrigin>;
+  servedSources(): ReadonlyMap<number, HeldRead>;
   appSteer(input: ServedInput, first?: boolean): void;
+  /** The session read this text; the running turn holds it, or none runs. */
+  steerRead(textSha256: string): void;
   /** Play an emote the first mate's words marked (`./emoteMarks`), as an action of the turn. */
   emote(emote: AgentEmote): void;
 };
@@ -51,8 +57,34 @@ export class FirstmateSessionEvents {
   wokenBy: string | undefined;
   /** The running model request's words, for the emote marks in them. */
   private readonly marks = new EmoteMarkReader();
+  /**
+   * Where the running request's words start counting for the reply line:
+   * past whatever it wrote before the turn read the captain's newest message.
+   */
+  private writingFrom = 0;
+  /** The words so far last sent to the windows, so an unchanged read is not sent again. */
+  private written = "";
+  private requestStartedAt: number | undefined;
 
   constructor(private readonly host: FirstmateSessionEventsHost) {}
+
+  /**
+   * The turn about to be served opens with why the last one stopped, when
+   * the seat's own time limit cut it: the row is queued here, not at the
+   * cut, so it rides that turn instead of draining as a turn of its own.
+   */
+  announceLimitCut(): void {
+    const limit = this.limitCut;
+    if (!limit) return;
+    this.limitCut = undefined;
+    // Always a new row: a second cut soon after the first is a fact of its own.
+    this.host.options.inbox.enqueue(
+      FIRSTMATE_RECIPIENT,
+      { facts: { kind: "turn-resumed", stopped: "time-limit", limit } },
+      undefined,
+      "agent",
+    );
+  }
 
   onSessionEvent(event: SessionEvent): void {
     if (event.type === "context_compacted") {
@@ -60,7 +92,9 @@ export class FirstmateSessionEvents {
       return;
     }
     if (event.type === "input_read") {
-      this.host.context.delivery.read(event.textSha256);
+      if (this.host.context.delivery.read(event.textSha256))
+        this.host.seat.summaryPoint.wholeContextRead();
+      this.host.steerRead(event.textSha256);
       const index = this.host.turn.pendingReads.findIndex(
         (input) => input.sha === event.textSha256,
       );
@@ -69,24 +103,37 @@ export class FirstmateSessionEvents {
       if (!input) return;
       this.host.options.inbox.responsesDelivered(input.inboxIds);
       for (const id of input.inboxIds) {
-        const origin = this.host.servedOrigins().get(id);
-        if (origin) this.host.turn.originsRead.push(origin);
+        const source = this.host.servedSources().get(id);
+        if (source) this.host.turn.sourcesRead.push(source);
       }
       for (const id of input.asks) this.host.turn.read.add(id);
-      if (input.steered && this.host.turn.appWake === "other") this.host.turn.appWake = "captain";
       this.host.asks.select([...this.host.turn.read].at(-1));
-      if (input.asks.includes(this.host.options.tasks.capture.latestAskId() ?? ""))
+      if (input.asks.includes(this.host.options.tasks.capture.latestAskId() ?? "")) {
         this.host.turn.replyFacts = {};
+        this.writingFrom = this.marks.words.length;
+      }
       return;
     }
-    if (event.type === "request_started") this.marks.restart();
-    if (event.type === "assistant_delta")
+    if (event.type === "late_cut") {
+      this.host.seat.lateCutSettled(event);
+      return;
+    }
+    if (event.type === "request_started") {
+      this.requestStartedAt = this.host.options.now?.() ?? Date.now();
+      this.marks.restart();
+      this.writingFrom = 0;
+      this.written = "";
+    }
+    if (event.type === "assistant_delta") {
       for (const emote of this.marks.streamed(event.text)) this.host.emote(emote);
+      this.showWriting();
+    }
     // A session's owner-only events other than a turn's close say nothing
     // the agent reads yet, and are never broadcast.
     if (
       event.type === "background_work_changed" ||
       event.type === "request_started" ||
+      // The boundaries of the client's own turns are the agent's (`FirstmateOwnTurns`).
       event.type === "continuation_started" ||
       event.type === "continuation_ended" ||
       event.type === "model_served" ||
@@ -95,11 +142,19 @@ export class FirstmateSessionEvents {
       return;
     }
     this.host.quiet.activity();
+    // The tools a command line runs are heard on their own (`FirstmateSeat.toolHeard`).
+    if (
+      (event.type === "tool_start" || event.type === "tool_end") &&
+      event.toolName === SEAT_COMMAND_TOOL_NAME
+    )
+      return;
     this.host.decisions.noteSessionEvent(event);
     if (event.type === "turn_closed") {
       for (const emote of this.marks.closed(event.text ?? "")) this.host.emote(emote);
       // A backend that sends no request_started still starts each answer over.
       this.marks.restart();
+      this.writingFrom = 0;
+      this.written = "";
       // The words without their emote marks, which only the character plays.
       const text =
         event.text === undefined ? undefined : withoutEmoteMarks(event.text) || undefined;
@@ -148,6 +203,12 @@ export class FirstmateSessionEvents {
       this.host.options.broadcastEvent(labeled);
       this.host.turn.error = labeled.error;
       this.host.turn.failureKind ??= turnFailureReason(event.error, true);
+      // A policy that withholds bypass holds every model of the client alike,
+      // so its card's own words are the way out, never another model.
+      const words = event.bypassWithheld ? undefined : turnRefusalWords(event.error, event);
+      this.host.turn.refusal = words
+        ? this.host.seat.refusals.met(words, event.refused !== undefined)
+        : undefined;
       this.host.seat.noteRunaway(event.error);
       if (event.cutOff) this.host.turn.cutOff = event.cutOff;
       if (event.cutOff && this.host.seat.pausesOnCutOff()) {
@@ -165,7 +226,8 @@ export class FirstmateSessionEvents {
       // `observed` is a request no accounting reader had a record for, kept for Observe.
       const usage = event.usage ?? event.observed;
       if (usage) {
-        const model = this.host.seat.session?.modelRef();
+        const session = this.host.seat.session;
+        const model = session?.modelRef();
         const wokenBy = wakeTakenBy(usage.request, this.wokenBy);
         if (wokenBy !== undefined) this.wokenBy = undefined;
         this.host.options.recordUsage?.({
@@ -174,20 +236,42 @@ export class FirstmateSessionEvents {
           usage,
           ...(wokenBy !== undefined ? { wokenBy } : {}),
           ...(event.usage ? {} : { observed: true as const }),
+          ...(session ? { sessionId: session.sessionId } : {}),
+          ...(this.requestStartedAt !== undefined
+            ? { requestStartedAt: this.requestStartedAt }
+            : {}),
         });
       }
     }
   }
 
   /**
+   * The words the running request has written so far go to the windows as
+   * they arrive, beside the captain's newest message, once the turn read it
+   * (docs/composer.md "The last turn"): the reply line draws them until the
+   * turn's own line replaces them. Nothing waits on a read or a timer here,
+   * so the first words reach the screen as soon as the model sends them.
+   */
+  private showWriting(): void {
+    if (!this.host.running()) return;
+    const askId = this.host.options.tasks.capture.latestAskId();
+    if (!askId || !this.host.turn.read.has(askId)) return;
+    const text = wordsSoFar(this.marks.words.slice(this.writingFrom));
+    if (!text || text === this.written) return;
+    this.written = text;
+    this.host.options.broadcastEvent({ type: "firstmate_writing", askId, text });
+  }
+
+  /**
    * The backend folded the conversation into a summary (INF-1712): what the
    * model read of the saved facts may be gone, so the next input is
-   * complete and tells it to re-read the open messages and cards. Inside a
+   * complete, its quiet rows as lines (INF-16820). Inside a
    * running turn that input is steered in at once, so the turn does not go
    * on from the summary alone; an unread steer leaves it for the next input.
    */
   private afterFold(turn: "goes-on" | "unknown" | undefined): void {
     this.host.context.noteFold();
+    this.host.seat.summaryPoint.folded();
     const session = this.host.seat.session;
     if (!this.host.running() || !session) return;
     // A fold after the turn's last request, with its input read, is the

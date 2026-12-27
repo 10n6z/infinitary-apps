@@ -13,9 +13,10 @@ import { secretsChannels } from "@shared/channels/secrets";
 import { COMMAND_PATH, LOCAL_DOOR_KEY_HEADER } from "@shared/connection";
 import { CORE_INVOKE_CHANNELS, invokeContract, PROGRAM_ONLY_CHANNELS } from "@shared/ipc";
 import { decode } from "@toon-format/toon";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
 import { fakeHost, quotaFixture, waitFor } from "../../../tests/helpers/bootedCore";
+import { requestDeadlinesOnLoadClock, unitLoadClock } from "../../../tests/helpers/budgets";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { withCrewShell } from "../claude/claudeCrewShell";
@@ -84,6 +85,7 @@ const stuck = [
   "axi-claude",
   "axi-mark",
   "axi-version",
+  "axi-place",
 ] as const;
 
 beforeAll(async () => {
@@ -99,7 +101,14 @@ beforeAll(async () => {
   for (const id of stuck) {
     const worktreeDir = join(userDataDir, "worktrees", id);
     mkdirSync(worktreeDir, { recursive: true });
-    seedTask(tasks, { id, title: `Tidy ${id}`, status: "completed", worktreeDir });
+    seedTask(tasks, {
+      id,
+      title: `Tidy ${id}`,
+      // Only its goal names the lighthouse, for task search (`board-rows-slim`).
+      ...(id === "axi-read" ? { goal: "Sweep the lighthouse log before the storm." } : {}),
+      status: "completed",
+      worktreeDir,
+    });
     tasks.turns.recordRecovery(id, {
       rung: 2,
       count: 2,
@@ -148,11 +157,16 @@ beforeAll(async () => {
   );
 }, 90_000);
 
+// The door reads who asked from the system's process list within the app's
+// read limit; on a loaded computer that limit runs on this test's load clock,
+// so a starved run is not refused as a caller the app could not read.
+beforeEach(() => requestDeadlinesOnLoadClock(unitLoadClock()));
+
 afterAll(async () => {
   app?.kill();
   closeDoor?.();
   await connection?.close();
-  core?.dispose();
+  await core?.dispose();
   await catalogRefreshesSettled();
   delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
 });
@@ -306,12 +320,12 @@ describe("infinitary-axi", () => {
     const bin = join(BIN_DIR, INFINITARY_COMMAND).replace(homedir(), "~");
     expect(home.stdout).toContain(`bin: ${bin}`);
     const homeRows = decode(home.stdout) as {
-      cards: { id: string; kind: string }[];
+      cards: { id: string; place: string }[];
       tasks: string;
       help: string[];
     };
     expect(homeRows.cards).toContainEqual(
-      expect.objectContaining({ id: cardId, kind: "decision" }),
+      expect.objectContaining({ id: cardId, place: "on_stack" }),
     );
     expect(homeRows.tasks).toMatch(/^\d+ waiting on you · \d+ working · /);
     expect(homeRows.help).toContain(`${INFINITARY_COMMAND} card show <id>`);
@@ -335,6 +349,10 @@ describe("infinitary-axi", () => {
 
     const task = answer((await run(["task", "show", key])).stdout);
     expect(task).toMatchObject({ key, title: "Tidy axi-read" });
+    // A board row carries no goal; task search still finds a live task by its goal's words.
+    const found = await run(["task", "search", "lighthouse"]);
+    expect(found.exitCode).toBe(0);
+    expect(answer(found.stdout).tasks).toEqual([{ key, title: "Tidy axi-read", status: "active" }]);
 
     const detail = answer((await run(["api", "show", "inf:tasks:detail"])).stdout);
     expect(detail).toMatchObject({ channel: "inf:tasks:detail", effect: "read", required: 1 });
@@ -348,13 +366,102 @@ describe("infinitary-axi", () => {
     expect(answer(read.stdout)).toMatchObject({ value: { key, title: "Tidy axi-read" } });
     const malformed = await run(["api", "inf:tasks:detail"]);
     expect(malformed.exitCode).toBe(2);
-    expect(malformed.stdout).toContain("inf:tasks:detail takes 1 argument, 0 given");
+    expect(malformed.stdout).toContain("inf:tasks:detail takes 1 to 2 arguments, 0 given");
     // Nothing that stays the window's, such as Secrets, is listed.
     const listed = answer((await run(["api", "list"])).stdout) as {
       channels: { channel: string }[];
     };
     expect(listed.channels.length).toBeGreaterThan(0);
     expect(listed.channels.filter((row) => row.channel.includes("secret"))).toEqual([]);
+  });
+
+  // INF-15559: the command listed a put-aside card like any other, so a
+  // reader could not tell what the captain sees from what is put aside.
+  it("says where each card is, and lists only one place with --place", async () => {
+    const cardId = "card-stall-axi-place";
+    const { cards } = core.services.supervisor;
+    const placeOf = async (place: string) =>
+      (answer((await run(["card", "list", "--place", place, "--limit", "200"])).stdout).cards as {
+        id: string;
+        place: string;
+      }[]) ?? [];
+    expect(await placeOf("on_stack")).toContainEqual(
+      expect.objectContaining({ id: cardId, place: "on_stack" }),
+    );
+    cards.setMinimized(cardId, true);
+    try {
+      expect((await placeOf("aside")).map((row) => row.id)).toEqual([cardId]);
+      expect((await placeOf("on_stack")).map((row) => row.id)).not.toContain(cardId);
+      const shown = answer((await run(["card", "show", cardId])).stdout);
+      expect(shown.place).toBe(
+        "aside: put aside by the captain, so it is off their stack until they bring it back or its author answers on it",
+      );
+    } finally {
+      cards.setMinimized(cardId, false);
+    }
+    // The captain's answer on the review: the plain summary shows each card's place instead of its kind.
+    const overview = async () =>
+      (decode((await run([])).stdout) as { cards: { id: string; place: string }[] }).cards;
+    const shownFirst = (await overview())[0];
+    if (!shownFirst) throw new Error("the plain summary lists no card");
+    expect(shownFirst.place).toBe("on_stack");
+    cards.setMinimized(shownFirst.id, true);
+    try {
+      expect(await overview()).toContainEqual({
+        id: shownFirst.id,
+        title: expect.any(String),
+        from: expect.any(String),
+        place: "aside",
+      });
+    } finally {
+      cards.setMinimized(shownFirst.id, false);
+    }
+    const unknown = await run(["card", "list", "--place", "nowhere"]);
+    expect(unknown.exitCode).toBe(2);
+    expect(unknown.stdout).toContain("No place nowhere");
+  });
+
+  // INF-15559's plan, part 2: the captain asked to "move the cards either
+  // from put aside to in front of the user or the other way".
+  it("puts a card aside and brings it forward through the window's own requests", async () => {
+    const cardId = "card-stall-axi-place";
+    const { cards } = core.services.supervisor;
+    // A move from the command is the captain's own, as the window's minus is:
+    // it writes no Activity line, which the first mate's card-aside does.
+    const lines: unknown[] = [];
+    const detach = core.events.subscribe((channel, payload) => {
+      if (channel === "inf:event" && (payload as { type?: string }).type === "personalized")
+        lines.push(payload);
+    });
+    const aside = answer((await run(["card", "aside", cardId])).stdout);
+    expect(aside).toMatchObject({ card: cardId, moved: cardId });
+    expect(aside.place).toMatch(/^aside: /);
+    expect(cards.place(cardId)).toEqual({ place: "aside" });
+    expect(answer((await run(["card", "aside", cardId])).stdout)).toMatchObject({
+      aside: "already",
+    });
+
+    const forward = answer((await run(["card", "forward", cardId])).stdout);
+    expect(forward).toMatchObject({ card: cardId, moved: cardId });
+    expect(forward.place).toMatch(/^on_stack: /);
+    expect(cards.place(cardId)).toEqual({ place: "on_stack" });
+
+    const shown = cards.snapshot().filter((one) => cards.place(one.id)?.place === "on_stack");
+    const two = shown.slice(0, 2).map((one) => one.id);
+    expect(two).toHaveLength(2);
+    for (const id of two) await run(["card", "aside", id]);
+    const back = answer((await run(["card", "forward", "--all"])).stdout);
+    expect(back.brought).toEqual(two.map((id) => ({ id, place: "on_stack" })));
+    for (const id of two) expect(cards.place(id)).toEqual({ place: "on_stack" });
+    expect((await run(["card", "forward", "--all"])).stdout).toContain("0 cards put aside");
+
+    const unknown = await run(["card", "forward", "card-never-there"]);
+    expect(unknown.exitCode).toBe(1);
+    expect(unknown.stdout).toContain("No open card card-never-there");
+    const misplaced = await run(["card", "list", "--all"]);
+    expect(misplaced.exitCode).toBe(2);
+    detach();
+    expect(lines).toEqual([]);
   });
 
   it("changes as you, and records each change as yours from the command", async () => {
@@ -573,6 +680,28 @@ describe("infinitary-axi", () => {
     // Nothing only a window asks is listed, such as this computer's own window saying it is open.
     const names = new Set(listed.channels.map((row) => row.channel));
     expect([...VIEWER_CHANNELS].filter((channel) => names.has(channel))).toEqual([]);
+  });
+
+  it("refuses a request whose caller it cannot read in time, sending nothing on", async () => {
+    const onLoadClock = AbortSignal.timeout;
+    AbortSignal.timeout = () => AbortSignal.abort(new DOMException("timed out", "TimeoutError"));
+    sent.length = 0;
+    let asked: { stdout: string; exitCode: number };
+    try {
+      asked = await run(["card", "show", "card-stall-axi-read"]);
+    } finally {
+      AbortSignal.timeout = onLoadClock;
+    }
+    expect(asked.exitCode).toBe(1);
+    expect(asked.stdout).toContain(
+      "error: Infinitary could not tell which program asked, so nothing was sent.",
+    );
+    expect(sent).toEqual([]);
+
+    // With the time to read it, the same request is answered.
+    const answered = await run(["card", "show", "card-stall-axi-read"]);
+    expect(answered.exitCode).toBe(0);
+    expect(sent.length).toBeGreaterThan(0);
   });
 
   it("refuses a crewmate's shell at the door, even with the task's key cleared", async () => {

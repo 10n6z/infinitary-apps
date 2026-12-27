@@ -1,4 +1,4 @@
-import { CARD_LEAVE } from "@shared/cardLeave";
+import { CARD_LEAVE, wordedNoteDone } from "@shared/cardLeave";
 import { type Card, cardPresentation, firstmateOwnCard } from "@shared/cards";
 import { formatDate, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -6,14 +6,15 @@ import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "re
 import { useCardTask } from "../../cards/cardTask";
 import { HEAD_PROJECTS_SHOWN } from "../../cards/TaskKey";
 import { taskKeyIndex } from "../../cards/taskLinks";
-import { cardKindChip } from "../../design/cards/ResponseCard";
+import { CARD_MAX_HEIGHT, cardKindChip } from "../../design/cards/ResponseCard";
 import { Badge, type BadgeTone } from "../../design/core/Badge";
 import { IconButton } from "../../design/core/IconButton";
 import { useRestLabel } from "../../design/core/restLabel";
 import { StatusDot } from "../../design/core/StatusDot";
+import { TaskPriorityMark } from "../../design/core/TaskPriorityMark";
 import { TaskKeyText } from "../../design/panel/TaskKey";
 import type { CommandKeys } from "../keyHints";
-import { isHeldEntry, pagedIndex, type StackEntry } from "../stack";
+import { isHeldEntry, pagedIndex, panelCardTitle, type StackEntry } from "../stack";
 import "./cardList.css";
 
 /**
@@ -33,6 +34,12 @@ export type CardListProps = {
   width: number;
   /** The list itself is in front, no entry open over it: it takes the keyboard and the pointer. */
   resting: boolean;
+  /**
+   * The list stands in a column of its own beside the card (docs/renderer.md,
+   * "Side-by-side views"): always in reach, it takes the keyboard only when
+   * the column is asked to, and the column, not the list, is the window's part.
+   */
+  column?: boolean;
   minimizeAllKeys?: CommandKeys;
   onLight: (index: number) => void;
   onOpen: (index: number) => void;
@@ -46,9 +53,12 @@ const HEAD_HEIGHT = 48;
 const ROW_HEIGHT = 44;
 /** Two 28 px buttons and their gap: the time and the quick actions share it, so nothing moves. */
 const QUICK_WIDTH = 28 * 2 + 4;
+/** Open, the cards put aside scroll past this many rows, so the waiting rows above keep room. */
+const ASIDE_ROWS_SHOWN = 4;
 
 /** The note's own acknowledgement, when it is the only thing the card asks. */
-const doneOf = (card: Card) => (card.actions.length === 0 ? card.noteDone : undefined);
+const doneOf = (card: Card) =>
+  card.actions.length === 0 && card.noteDone ? wordedNoteDone(card.noteDone) : undefined;
 
 /** When a card arrived: the time today, the date before. */
 function arrived(at: number, now = Date.now()): string {
@@ -60,17 +70,19 @@ function arrived(at: number, now = Date.now()): string {
 }
 
 /** A held view's row: its own heading as the title, and the task it shows, if any. */
-function heldHeading(entry: StackEntry): { key: string; title: string; task: string } {
+function heldHeading(entry: StackEntry): Omit<RowFacts, "chip" | "projects"> {
   const task = (id: string | undefined) => (id ? taskKeyIndex.byId(id) : undefined);
   const of = (heading: string, id: string | undefined) => ({
     key: task(id)?.key ?? "",
     title: heading,
-    task: task(id)?.title ?? "",
+    about: task(id),
   });
   if (entry.recordTaskId) return of(m.uiCardTaskRecord(), entry.recordTaskId);
   if (entry.browserTaskId) return of(m.cardBrowserWord(), entry.browserTaskId);
   if (entry.crewmateTaskId) return of(m.taskTabCrewmate(), entry.crewmateTaskId);
-  if (entry.panelCard) return of(entry.panelCard.title, undefined);
+  if (entry.restartLock)
+    return of(m.secretsRestartTitle({ computer: entry.restartLock.computer }), undefined);
+  if (entry.panelCard) return of(panelCardTitle(entry.panelCard), undefined);
   return of(entry.title || m.cardPastMeta(), undefined);
 }
 
@@ -110,6 +122,7 @@ function WorkingDot({ id }: { id: string }) {
       data-list-row-dot="working"
       {...rest}
       style={{
+        ...DOT_CELL,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
@@ -130,6 +143,7 @@ export function CardList({
   workingIds = [],
   width,
   resting,
+  column = false,
   minimizeAllKeys,
   onLight,
   onOpen,
@@ -148,7 +162,7 @@ export function CardList({
   // outside the stage holds it (the message box, a panel).
   const wasResting = useRef(false);
   useLayoutEffect(() => {
-    const came = resting && !wasResting.current;
+    const came = resting && !column && !wasResting.current;
     wasResting.current = resting;
     if (!came) return;
     const focused = document.activeElement;
@@ -158,7 +172,7 @@ export function CardList({
       focused.closest("[data-card-layer]") !== null ||
       focused.closest("[inert]") !== null;
     if (free) listRef.current?.focus({ preventScroll: true });
-  }, [resting]);
+  }, [resting, column]);
 
   useLayoutEffect(() => {
     const row = listRef.current?.querySelector<HTMLElement>(`[data-list-index="${litIndex}"]`);
@@ -196,20 +210,25 @@ export function CardList({
     <div
       data-card-list=""
       data-card-list-resting={resting ? "" : undefined}
-      inert={!resting}
-      aria-hidden={resting ? undefined : true}
+      inert={!resting && !column}
+      aria-hidden={resting || column ? undefined : true}
       // The stage's depth wrapper moves the list (`CardLayer`); this only
       // keeps the keyboard and readers off it while an entry is open.
-      style={
-        {
-          width,
-          maxWidth: "100%",
-          "--card-list-key": listKeyWidth([...entries, ...aside]),
-        } as React.CSSProperties
-      }
+      style={{ width, maxWidth: "100%" }}
     >
       <div
+        data-card-list-surface=""
         style={{
+          display: "grid",
+          gridTemplateColumns: LIST_COLUMNS,
+          // The head, the waiting rows, and the fold: only the rows give way.
+          gridTemplateRows: "auto minmax(0, 1fr) auto",
+          columnGap: "var(--space-3)",
+          boxSizing: "border-box",
+          // The whole surface, its fold included, keeps within the room the
+          // stage gives a card, so on a short window it never reaches over
+          // the pager under it.
+          maxHeight: `min(60vh, 528px, ${CARD_MAX_HEIGHT})`,
           background: "var(--acrylic-bg)",
           border: "1px solid var(--acrylic-border)",
           borderRadius: "var(--radius-l)",
@@ -217,7 +236,9 @@ export function CardList({
           overflow: "hidden",
         }}
       >
-        <CardListHead minimizeAllKeys={minimizeAllKeys} onPutAllAside={onPutAllAside} />
+        <div style={SPAN_ALL}>
+          <CardListHead minimizeAllKeys={minimizeAllKeys} onPutAllAside={onPutAllAside} />
+        </div>
         <div
           ref={listRef}
           role="listbox"
@@ -226,10 +247,12 @@ export function CardList({
           aria-activedescendant={entries.length > 0 ? optionId(litIndex) : undefined}
           onKeyDown={onKeyDown}
           // The resting list is the window's card part: F6 lands on it, at its lit row.
-          data-window-region={resting ? "card" : undefined}
+          data-window-region={resting && !column ? "card" : undefined}
+          data-column-start={column ? "" : undefined}
           data-card-list-rows=""
           style={{
-            maxHeight: `calc(min(60vh, 528px) - ${HEAD_HEIGHT}px)`,
+            ...ROWS_OF_COLUMNS,
+            minHeight: 0,
             overflowY: "auto",
             outline: "none",
             padding: "var(--space-1) 0",
@@ -251,13 +274,17 @@ export function CardList({
           ))}
         </div>
         {aside.length > 0 && (
-          <div data-card-list-aside="" style={{ borderTop: "1px solid var(--line-1)" }}>
+          <div
+            data-card-list-aside=""
+            style={{ ...ROWS_OF_COLUMNS, borderTop: "1px solid var(--line-1)" }}
+          >
             <button
               type="button"
               aria-expanded={asideOpen}
               onClick={() => setAsideOpen((open) => !open)}
               style={{
                 all: "unset",
+                ...SPAN_ALL,
                 boxSizing: "border-box",
                 display: "flex",
                 alignItems: "center",
@@ -287,15 +314,25 @@ export function CardList({
               </svg>
               {m.uiCardListAside({ count: aside.length })}
             </button>
-            {asideOpen &&
-              aside.map((card) => (
-                <AsideRow
-                  key={card.id}
-                  card={card}
-                  working={workingIds.includes(card.id)}
-                  onPress={() => onBringBack(card)}
-                />
-              ))}
+            {asideOpen && (
+              <div
+                data-card-list-aside-rows=""
+                style={{
+                  ...ROWS_OF_COLUMNS,
+                  maxHeight: ASIDE_ROWS_SHOWN * ROW_HEIGHT,
+                  overflowY: "auto",
+                }}
+              >
+                {aside.map((card) => (
+                  <AsideRow
+                    key={card.id}
+                    card={card}
+                    working={workingIds.includes(card.id)}
+                    onPress={() => onBringBack(card)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -309,12 +346,13 @@ type RowFacts = {
   /** A first mate card's projects' keys, read before its key (#311). */
   projects?: readonly string[];
   title: string;
-  task: string;
+  /** The task it shows, for its priority mark; none for a card about no task. */
+  about?: { priority: number; status: string } | undefined;
 };
 
 /**
  * What a card's row says: its kind, its task's key or the first mate after
- * the projects it is about, its title and its task's.
+ * the projects it is about, and its own title.
  */
 function useCardRow(card: Card): RowFacts {
   const task = useCardTask(card);
@@ -326,7 +364,7 @@ function useCardRow(card: Card): RowFacts {
       ? { projects: card.projects.map((project) => project.key) }
       : {}),
     title: card.title,
-    task: task?.title ?? "",
+    about: firstmate ? undefined : (task ?? undefined),
   };
 }
 
@@ -355,7 +393,19 @@ function RowKey({ facts }: { facts: Pick<RowFacts, "key" | "projects"> }) {
   );
 }
 
-/** The key column's width when every key is a task's: `INF-9854` and First mate fit it. */
+/**
+ * The slot at the head of a row's key cell holding the priority mark of the
+ * task it is about (design skill TaskPriorityMark). Every row draws the slot
+ * and `cardList.css` gives it room only while some row holds a mark, so keys
+ * and titles stay in line down the list.
+ */
+function RowPriority({ facts }: { facts: Pick<RowFacts, "about"> }) {
+  return (
+    <span data-list-row-mark="">{facts.about && <TaskPriorityMark task={facts.about} />}</span>
+  );
+}
+
+/** The key column's least width: `INF-9854` and First mate fit it, so a usual list's titles stay put. */
 const KEY_WIDTH = 72;
 
 /** The words a first mate card's row puts before First mate, as its head does (#311). */
@@ -367,38 +417,48 @@ function projectsLead(projects: readonly string[]): string {
   );
 }
 
-/**
- * The key column's width for these cards: wide enough for the longest first
- * mate row's projects and First mate, so First mate is never cut off, and
- * shared by every row, so their titles still line up. The width lands in the
- * row's grid, so `ch` is measured in the row's UI font, wider than the key's
- * small mono: that extra room is what keeps a wide CJK word for First mate whole.
- */
-export function listKeyWidth(cards: readonly { projects?: Card["projects"] }[]): string {
-  const longest = Math.max(
-    0,
-    ...cards.flatMap((card) =>
-      card.projects
-        ? [
-            `${projectsLead(card.projects.map((project) => project.key))} · ${m.crewmateFirstmate()}`
-              .length,
-          ]
-        : [],
-    ),
-  );
-  return longest === 0 ? `${KEY_WIDTH}px` : `max(${KEY_WIDTH}px, ${longest}ch)`;
-}
-
 /** The kind chip's column fits the widest chip, so every row's key and title line up. */
 const CHIP_WIDTH = 104;
 
-const rowGrid: React.CSSProperties = {
+/**
+ * The surface's columns, which every row takes as a subgrid: the key column
+ * is as wide as the widest key of the rows drawn, measured in whatever font
+ * and script draws it, so a first mate row's projects and First mate stay
+ * whole and every title starts in line. A folded card put aside draws no row,
+ * so it widens nothing. With the 12 px gap after it, the first track is a
+ * row's 16 px start; the last, after its gap, is its 12 px end. A subgrid
+ * row takes no padding of its own: Chromium adds it to the fixed edge
+ * tracks' items, which then overlap their neighbours.
+ */
+const LIST_COLUMNS = [
+  "calc(var(--space-4) - var(--space-3))",
+  "6px",
+  `${CHIP_WIDTH}px`,
+  `minmax(calc(${KEY_WIDTH}px + var(--card-list-mark, 0px)), max-content)`,
+  "minmax(0, 1fr)",
+  `${QUICK_WIDTH}px`,
+  "0px",
+].join(" ");
+
+const SPAN_ALL: React.CSSProperties = { gridColumn: "1 / -1" };
+
+/** A box of rows that takes the surface's columns and passes them on to its rows. */
+const ROWS_OF_COLUMNS: React.CSSProperties = {
+  ...SPAN_ALL,
   display: "grid",
-  gridTemplateColumns: `6px ${CHIP_WIDTH}px var(--card-list-key, ${KEY_WIDTH}px) minmax(0, 1fr) ${QUICK_WIDTH}px`,
+  gridTemplateColumns: "subgrid",
+  alignContent: "start",
+};
+
+/** A row's dot sits after the start track. */
+const DOT_CELL: React.CSSProperties = { gridColumnStart: 2 };
+
+const rowGrid: React.CSSProperties = {
+  ...ROWS_OF_COLUMNS,
+  // A row's one track fills its height, so its cells center in the row, not at its top.
+  alignContent: "stretch",
   alignItems: "center",
-  columnGap: "var(--space-3)",
   height: ROW_HEIGHT,
-  padding: "0 var(--space-3) 0 var(--space-4)",
   cursor: "pointer",
   transition: "background-color var(--dur-fast) var(--ease-out)",
 };
@@ -531,6 +591,7 @@ function ListRow({
           aria-hidden="true"
           data-list-row-dot={mark === "unread" ? "unread" : undefined}
           style={{
+            ...DOT_CELL,
             width: 6,
             height: 6,
             borderRadius: "50%",
@@ -554,6 +615,7 @@ function ListRow({
           color: "var(--fg-3)",
         }}
       >
+        <RowPriority facts={facts} />
         <RowKey facts={facts} />
       </span>
       <span style={{ ...ellipsis, fontSize: "var(--text-sm)" }}>
@@ -566,12 +628,6 @@ function ListRow({
         >
           {facts.title}
         </span>
-        {facts.task && (
-          <span style={{ color: "var(--fg-3)" }}>
-            {"  "}
-            {facts.task}
-          </span>
-        )}
       </span>
       <span
         style={{
@@ -665,7 +721,7 @@ function AsideRow({
         opacity: 0.72,
       }}
     >
-      {working ? <WorkingDot id={workingId} /> : <span />}
+      {working ? <WorkingDot id={workingId} /> : <span style={DOT_CELL} />}
       <span style={{ display: "inline-flex" }}>
         <Badge tone={row.chip.tone} dot>
           {row.chip.label}
@@ -680,11 +736,11 @@ function AsideRow({
           color: "var(--fg-3)",
         }}
       >
+        <RowPriority facts={row} />
         <RowKey facts={row} />
       </span>
       <span style={{ ...ellipsis, fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
         {row.title}
-        {row.task && <span style={{ color: "var(--fg-3)" }}>{`  ${row.task}`}</span>}
       </span>
       <span
         style={{

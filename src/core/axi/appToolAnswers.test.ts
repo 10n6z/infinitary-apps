@@ -12,6 +12,7 @@ import {
   TASKS_QUERY_TOOL,
 } from "../pi/taskTools";
 import { bindTool } from "../session/tools";
+import { servedSqlRows } from "../sql/agentSqlAnswers";
 import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
@@ -81,7 +82,7 @@ function makeTaskRow(overrides: Partial<TaskQueryRow> = {}): TaskQueryRow {
 }
 
 describe("appToolAnswers AXI output shaping", () => {
-  it("shapes tasks key overview from renderTaskOverview: omits closed offer body and long fields, keeps resolution facts and plan_parts", () => {
+  it("shapes tasks key overview from renderTaskOverview: keeps the closing offer's words, resolution and plan_parts whole, and names the offer's markup and long fields with their sizes", () => {
     const bigOfferBody = `<p>${"Detailed plan explanation. ".repeat(300)}</p>`;
     const bigBrief = "Goal and constraints. ".repeat(150);
     const bigReports = [
@@ -140,7 +141,7 @@ describe("appToolAnswers AXI output shaping", () => {
     });
     const rawText = renderTaskOverview({ rows: [row], total: 1 });
 
-    const { output, decoded } = renderAndDecode(
+    const { decoded } = renderAndDecode(
       "infinitary-task-axi",
       "tasks",
       "tasks",
@@ -148,7 +149,6 @@ describe("appToolAnswers AXI output shaping", () => {
       rawText,
     );
 
-    expect(output.length).toBeLessThan(rawText.length * 0.5);
     expect(decoded.key).toBe("INF-9584");
     expect(decoded.status).toBe("done");
     expect(decoded.policies).toEqual({
@@ -157,20 +157,13 @@ describe("appToolAnswers AXI output shaping", () => {
       rigor: "reviewed",
       revision: 1,
     });
-    // plan_parts stays whole even past 400 characters.
     expect(decoded.plan_parts).toEqual(longPlanParts);
-    // Closing decision facts stay visible while the closed offer body is omitted with size.
-    const resolution = decoded.resolution as Record<string, unknown>;
-    expect(resolution.action).toBe("approve");
-    expect(resolution.resolvedAt).toBe(1796515800000);
-    expect(resolution.answers).toEqual([
-      { name: "commands", values: ["replace"], changed: false },
-      { name: "stay", values: ["none"], changed: false },
-    ]);
+    // What the captain chose from stays in the first read, as the typed read keeps it.
+    expect(decoded.resolution).toEqual(row.resolution);
+    expect(decoded.card_words).toBe(bigCardWords);
 
     expect(decoded.brief).toBeUndefined();
     expect(decoded.reports).toBeUndefined();
-    expect(decoded.card_words).toBeUndefined();
     expect(decoded.card).toBeUndefined();
 
     const omitted = decoded.omitted as Array<{
@@ -186,17 +179,12 @@ describe("appToolAnswers AXI output shaping", () => {
       as: "json",
       chars: JSON.stringify(bigReports).length,
     });
-    expect(byField.get("card_words")).toMatchObject({
-      as: "text",
-      chars: bigCardWords.length,
-      role: "the closing offer's body as words",
-    });
     expect(byField.get("card")).toMatchObject({
       as: "text",
       chars: bigOfferBody.length,
       role: "the closing offer's body as markup",
     });
-    expect(byField.has("plan_parts")).toBe(false);
+    expect([...byField.keys()].sort()).toEqual(["brief", "card", "reports"]);
 
     const help = decoded.help as string[];
     expect(help.some((line) => line.includes("--key INF-9584 --field"))).toBe(true);
@@ -282,6 +270,34 @@ describe("appToolAnswers AXI output shaping", () => {
     );
     expect(empty.decoded.matching).toBe(0);
     expect(empty.decoded.tasks).toBe("0 matching tasks");
+  });
+
+  // INF-16593's plan, part task-markers: a list by marker is the answer intake's switch reads,
+  // and its usual page is one row, which keeps the list's shape like any longer page.
+  it("shapes a one-row marker list as a list, keeping each row's matching markers", () => {
+    const row = makeTaskRow({
+      key: "INF-7",
+      status: "open",
+      title: "Count every press once",
+      matching_markers: [{ marker: "item:2080" }, { marker: "item:2065", from: "INF-5" }],
+    });
+    const { decoded } = renderAndDecode(
+      "infinitary-task-axi",
+      "tasks",
+      "tasks",
+      { marker_prefix: "item:" },
+      renderTasksList({ rows: [row], total: 1 }),
+    );
+    expect(decoded.shown).toBe(1);
+    expect(decoded.total).toBe(1);
+    expect(decoded.tasks).toEqual([
+      {
+        key: "INF-7",
+        status: "open",
+        title: "Count every press once",
+        matching_markers: [{ marker: "item:2080" }, { marker: "item:2065", from: "INF-5" }],
+      },
+    ]);
   });
 
   it("shapes tasks --field pages from renderTasksFieldPage and --projects from renderProjectsResult", () => {
@@ -437,6 +453,34 @@ describe("appToolAnswers AXI output shaping", () => {
     ).toBe(true);
   });
 
+  // INF-18500's approved plan, part logs-once: the saved log's answer says where it is and how
+  // big, and a page's answer offers saving before the next page.
+  it("shapes a read_workflow log saved whole, and names --save before the next page", () => {
+    const run = { id: 47563, name: "batch", headSha: "b53b4e9d", attempt: 1, status: "completed" };
+    const job = {
+      id: 145809,
+      name: "Desktop journeys",
+      status: "completed",
+      conclusion: "failure",
+    };
+    const path = "/tasks/6f9a45eb/evidence/workflow-47563-job-145809-0a1b2c3d4e5f.txt";
+    const shaped = (answer: object) =>
+      renderAndDecode(
+        "infinitary-forge-axi",
+        "workflow",
+        "read_workflow",
+        { runId: 47563, jobId: 145809 },
+        JSON.stringify({ run, job, ...answer }),
+      ).decoded;
+    const saved = shaped({ path, bytes: 512_044, sha256: "0a1b2c3d4e5f", totalLines: 4_120 });
+    expect(saved).toMatchObject({ path, bytes: 512_044, totalLines: 4_120 });
+    expect(saved).not.toHaveProperty("lines");
+    const help = shaped({ offset: 1, nextOffset: 201, totalLines: 4_120, lines: ["Set up job"] })
+      .help as string[];
+    expect(help[0]).toContain("--run-id 47563 --job-id 145809 --save");
+    expect(help[1]).toContain("--offset 201");
+  });
+
   it("shapes check_change with real ForgeCheckState values, keeps batch detail and link, and handles 0 checks", () => {
     const rawCheck = [
       "Diagnosis recorded with evidence.",
@@ -551,6 +595,49 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(emptyDecoded.checks).toBe("0 checks");
   });
 
+  // The approved plan for a CI that takes few runs at once: check_change facts carry a check
+  // waiting in its CI's queue and since when, as the checks line says "for 40m".
+  it("keeps a check waiting in its CI's queue and since when in check_change", () => {
+    const raw = [
+      "the pushed branch inf/fix-foo head 6c88a6c0",
+      `facts: ${JSON.stringify({
+        change: { id: "3e63919a", base: "main" },
+        headSha: "6c88a6c0",
+        currentHead: "6c88a6c0",
+        moved: false,
+        complete: true,
+        problem: null,
+        repairChecksNotInReading: [],
+        checks: [
+          {
+            name: "test",
+            state: "pending",
+            status: "pending",
+            queued: true,
+            queuedAt: 1798503560000,
+            run: 51206868333,
+            event: "push",
+          },
+          {
+            name: "lint",
+            state: "success",
+            status: "completed",
+            startedAt: 1798503568000,
+            finishedAt: 1798503571000,
+            run: 51206868333,
+            event: "push",
+          },
+        ],
+        main: null,
+      })}`,
+    ].join("\n");
+    const { decoded } = renderAndDecode("infinitary-change-axi", "check", "check_change", {}, raw);
+    expect(decoded.checks).toEqual([
+      { name: "test", state: "pending", run: 51206868333, queued: true, queuedAt: 1798503560000 },
+      { name: "lint", state: "success", run: 51206868333 },
+    ]);
+  });
+
   it("preserves gatewayAnswer.render() note and retryAfterSeconds on github_read and github_write, and never invents a watch verdict", () => {
     // 404 with gateway note + retryAfterSeconds.
     const raw404 = renderGatewayAnswer(
@@ -651,8 +738,9 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(writeDecoded.retryAfterSeconds).toBe(30);
     expect(writeDecoded.note).toBe("Dispatched.");
     expect(writeDecoded.watch).toBe(noWakeText);
-    // Must not contradict the no-wake notice by telling the crewmate to wait for a wake.
-    expect((writeDecoded.help as string[]).join(" ")).not.toContain("wait for the run wake");
+    // Must not contradict the no-wake notice by telling the crewmate to wait for a wake:
+    // a write that answered carries no help line at all.
+    expect(writeDecoded.help).toBeUndefined();
   });
 
   it("shapes download_artifact, knowledge from renderSearch, and note_progress from savedPlanText preserving its instruction", () => {
@@ -695,7 +783,7 @@ describe("appToolAnswers AXI output shaping", () => {
       "Noted on your task's timeline.",
     ).decoded;
     expect(plainProgress.noted).toBe(true);
-    expect(Array.isArray(plainProgress.help)).toBe(true);
+    expect(plainProgress.help).toBeUndefined();
 
     // Built from real savedPlanText; keeps the trailing instruction in help.
     const now = 1_796_500_000_000;
@@ -723,6 +811,31 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(planDecoded.help).toContain(
       "If an item has moved, send the whole list with your next note.",
     );
+  });
+
+  // Intent: INF-16650's plan, part 1 (`agent-sql`): an agent's query answer shows at most 8,000
+  // characters; the command prints the answer as its tool served it, so its reply adds nothing.
+  it("prints a sql answer as its tool served it, a cut one within 8,000 characters", () => {
+    for (const count of [0, 1, 2_000]) {
+      const rows = Array.from({ length: count }, (_, i) => ({
+        project_key: i % 2 === 0 ? "INF" : "MTR",
+        title: `Fix the merge card's checks line for batch ${i}`,
+        closed_at: 1_797_000_000_000 + i * 60_000,
+      }));
+      const served = servedSqlRows(
+        { columns: ["project_key", "title", "closed_at"], rows, truncated: false, elapsedMs: 14 },
+        "crewmate",
+      );
+      const { output } = renderAndDecode(
+        "infinitary-task-axi",
+        "sql",
+        "sql",
+        { query: "SELECT project_key, title, closed_at FROM v_tasks_v1" },
+        served,
+      );
+      expect(output.trimEnd(), `${count} rows`).toBe(served.trimEnd());
+      expect(output.trimEnd().length, `${count} rows`).toBeLessThanOrEqual(8_000);
+    }
   });
 
   it("shapes a real TaskService TASKS_QUERY_TOOL overview through appToolAxi and retrieves omitted card_words via --field", async () => {

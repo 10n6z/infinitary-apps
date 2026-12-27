@@ -1,4 +1,4 @@
-import type { BatchHoldState } from "@shared/batches";
+import type { BatchHold, BatchHoldState } from "@shared/batches";
 import { shortCommit } from "@shared/buildIdentity";
 import { formatDate, formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -78,23 +78,20 @@ export const PROJECT_POLICY_WORDS = {
     return m.settingsProjectsReviewGate();
   },
   /**
-   * What the Merges need a review row says under its name: on, that the
-   * crew's pull requests open as drafts the merge click sends for review,
-   * and where the app found the rule when it found it; off, that they open
-   * ready for review.
+   * What Merges need a review does: on, that the crew's pull requests open
+   * as drafts the merge click sends for review; off, that they open ready
+   * for review.
    */
-  reviewGate: (record: ReviewGateRecord | undefined) => {
-    if (record?.state !== "on") return m.settingsProjectsReviewGateOff();
+  reviewGate: (record: ReviewGateRecord | undefined) =>
+    record?.state === "on" ? m.settingsProjectsReviewGateOn() : m.settingsProjectsReviewGateOff(),
+  /** Since when, and where the app found the rule, when it found it itself. */
+  reviewGateFound: (record: ReviewGateRecord | undefined) => {
+    if (record?.state !== "on") return undefined;
     const date = formatDate(record.at, { month: "short", day: "numeric" });
-    const found =
-      record.from === "rules"
-        ? m.settingsProjectsReviewGateRules({ date })
-        : record.from === "pull" && record.task
-          ? m.settingsProjectsReviewGatePull({ date, task: record.task })
-          : undefined;
-    return found
-      ? `${m.settingsProjectsReviewGateOn()} ${found}`
-      : m.settingsProjectsReviewGateOn();
+    if (record.from === "rules") return m.settingsProjectsReviewGateRules({ date });
+    return record.from === "pull" && record.task
+      ? m.settingsProjectsReviewGatePull({ date, task: record.task })
+      : undefined;
   },
   /** The Disclose AI assistance row's name and its switch's (docs/forge.md, "Disclosing AI assistance"). */
   get disclosureTitle() {
@@ -121,6 +118,12 @@ export const BATCH_OWN_WORDS = {
 };
 
 /**
+ * Where the early run with a held batch's declared fix stands: its checks running, still
+ * running after one failed, failed or passed.
+ */
+export type BatchFixRunPhase = "running" | "running-failed" | "failed" | "passed";
+
+/**
  * A held batch of this person's own approved changes in Settings
  * (docs/forge.md, "A held batch"): why it holds, its pull request, and the
  * by-hand answers - Try again, or Send back the chosen changes, each with
@@ -139,6 +142,21 @@ export const BATCH_HOLD_WORDS = {
   noWay: (since: string) => m.settingsProjectsBatchHeldNoWay({ since }),
   refused: (since: string, detail: string) => m.settingsProjectsBatchHeldRefused({ since, detail }),
   rules: (since: string) => m.settingsProjectsBatchHeldRules({ since }),
+  /**
+   * Why it holds, and since when. An unconfirmed hold carries `detail` too, so it is read
+   * first: the host never refused that merge.
+   */
+  summary: (hold: BatchHold, since: string, changes: number): string => {
+    if (hold.reason === "checks")
+      return hold.checks.length === 0 && hold.detail
+        ? BATCH_HOLD_WORDS.notCarried(since, changes)
+        : BATCH_HOLD_WORDS.checks(since, hold.checks, changes);
+    if (hold.reason === "rules") return BATCH_HOLD_WORDS.rules(since);
+    if (hold.unconfirmed) return m.settingsProjectsBatchHeldUnconfirmed({ since });
+    return hold.detail
+      ? BATCH_HOLD_WORDS.refused(since, hold.detail)
+      : BATCH_HOLD_WORDS.noWay(since);
+  },
   open: (label: string) => m.settingsProjectsBatchOpen({ label }),
   get tryAgain() {
     return m.settingsProjectsBatchTryAgain();
@@ -172,8 +190,12 @@ export const BATCH_HOLD_WORDS = {
     return m.settingsProjectsBatchRetried();
   },
   sentBack: (changes: number) => m.settingsProjectsBatchSentBack({ count: changes }),
-  /** The box's title: held, and who has its next step (`batchHoldState`). */
-  heldTitle: (state: BatchHoldState) => {
+  /**
+   * The box's title: held, and who has its next step (`batchHoldState`). A merge the host never
+   * confirmed is the captain's step as a setting is, but no setting blocked it.
+   */
+  heldTitle: (state: BatchHoldState, unconfirmed = false) => {
+    if (unconfirmed) return m.settingsProjectsBatchHeldTitleUnconfirmed();
     switch (state) {
       case "repairing":
       case "fixing":
@@ -202,7 +224,11 @@ export const BATCH_HOLD_WORDS = {
    * key; null where the summary already says it (a setting, a rule) or while
    * the board has not named the repair yet.
    */
-  who: (state: BatchHoldState, key: string | null): string | null => {
+  who: (
+    state: BatchHoldState,
+    key: string | null,
+    run: BatchFixRunPhase | null = null,
+  ): string | null => {
     if (state === "none") return m.settingsProjectsBatchHeldWhoNone();
     if (state === "passed")
       return key
@@ -215,7 +241,18 @@ export const BATCH_HOLD_WORDS = {
       case "own":
         return m.settingsProjectsBatchHeldWhoOwn({ key });
       case "fixing":
-        return m.settingsProjectsBatchHeldWhoFixing({ key });
+        switch (run) {
+          case "running":
+            return m.settingsProjectsBatchHeldWhoFixRunning({ key });
+          case "running-failed":
+            return m.settingsProjectsBatchHeldWhoFixRunningFailed({ key });
+          case "failed":
+            return m.settingsProjectsBatchHeldWhoFixFailed({ key });
+          case "passed":
+            return m.settingsProjectsBatchHeldWhoFixPassed({ key });
+          default:
+            return m.settingsProjectsBatchHeldWhoFixing({ key });
+        }
       case "sent-back":
         return m.settingsProjectsBatchHeldWhoSentBack({ key });
       case "approve":
@@ -228,8 +265,16 @@ export const BATCH_HOLD_WORDS = {
         return null;
     }
   },
-  /** The declared fix its checks run with before approval (`repairSet.fixes[].trial`), by key or title. */
-  checkingFix: (key: string) => m.settingsProjectsBatchCheckingFix({ key }),
+  /**
+   * The early run with a declared fix before its approval (`repairSet.fixes[].trial`), by its
+   * fix's key or title, as the run stands.
+   */
+  checkingFix: (key: string, run: BatchFixRunPhase) =>
+    run === "failed" || run === "running-failed"
+      ? m.settingsProjectsBatchCheckingFixFailed({ key })
+      : run === "passed"
+        ? m.settingsProjectsBatchCheckingFixPassed({ key })
+        : m.settingsProjectsBatchCheckingFix({ key }),
   /** A held batch's declared fix could not be carried (INF-5323), naming the fix and combine's words. */
   fixRefused: (key: string, reason: string) => m.settingsProjectsBatchFixRefused({ key, reason }),
   /** A held batch's member could not be carried (INF-5323), naming the member and reason. */

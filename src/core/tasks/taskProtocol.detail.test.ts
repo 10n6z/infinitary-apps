@@ -1,3 +1,6 @@
+import { join } from "node:path";
+import { inLanguage } from "@shared/i18n/current";
+import { said, saidLine } from "@shared/i18n/said";
 import {
   DROPPED_BEFORE_START_ACTIVITY,
   dropReviewKeys,
@@ -6,8 +9,12 @@ import {
 import { BOARD_RECENT_MS, taskBoardSchema, taskDetailSchema } from "@shared/tasks";
 import { describe, expect, it } from "vitest";
 import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
+import { initAttachmentsDir } from "../attachments";
+import { prepareComposerTurn } from "../composerTurn";
+import { carriesTerminalStep } from "../connection/terminalStepCompatibility";
 import { DecisionStore } from "../storage/decisionStore";
 import { seedTask } from "./seedTask";
 import { exportTaskRecords, parseTaskExport } from "./taskExport";
@@ -185,6 +192,8 @@ describe("the task protocol (task-system P3)", () => {
       asked: "medium",
       served: "medium",
       basis: plan.key,
+      // The kind of work the row was routed as, which Why this model names (INF-11730).
+      work: "implement",
     });
     expect(taskDetailSchema.safeParse(detail).success).toBe(true);
     expect(protocol.detail("unrouted")).not.toHaveProperty("modelReason");
@@ -327,6 +336,22 @@ describe("the task protocol (task-system P3)", () => {
     // `PanelTaskSearch` says an answer of 50 may have been cut; the task board asks for narrower words then.
     expect(found).toHaveLength(50);
     expect(found[0]?.id).toBe("old-54");
+  });
+
+  // The captain's pick of names shown whole (candidate 10 of the practice
+  // audit): an earlier match's row shows its short name, so Find reaches it.
+  it("finds closed work by the short name its row shows", async () => {
+    const { tasks, protocol } = taskProtocolFixture();
+    tasks.create({
+      id: "search",
+      kind: "question",
+      title: "Remember the last words across restarts",
+      shortTitle: "Keep last search",
+      prompt: "p",
+      repoId: null,
+    });
+    tasks.close("search", { status: "done", reason: "answered", actor: "host" });
+    expect((await protocol.search("LAST SEARCH")).map((task) => task.id)).toEqual(["search"]);
   });
 
   it("finds a title with a curly apostrophe or quote from the plain one typed (FI3-930)", async () => {
@@ -489,6 +514,9 @@ describe("the task protocol (task-system P3)", () => {
     const alone = taskDetailSchema.parse(f.protocol.detail("alone"));
     expect(alone.parts).toBeUndefined();
     expect(alone.waits?.map((wait) => wait.kind)).toContain("backlog");
+    // INF-17245: a part's page names its parent without the parent's whole record.
+    expect(taskDetailSchema.parse(f.protocol.detail("last")).parentKey).toBe(parent.key);
+    expect(alone.parentKey).toBeUndefined();
     f.protocol.dispose();
     f.db.close();
   });
@@ -569,6 +597,137 @@ describe("the task protocol (task-system P3)", () => {
     });
   });
 
+  // INF-15578's plan, part slim-board: on a copy of a real record goal text was 7.9 MB and
+  // delivery 8.4 MB of a 22.0 MB board, and its 4 terminal marks rode in delivery.
+  it("leaves the goal and all but the delivery summary off a board row, and the record carries both whole", async () => {
+    const { tasks, protocol } = taskProtocolFixture();
+    tasks.create({
+      id: "a",
+      title: "Color the chart",
+      goal: "Color the chart's bars by the team that owns each check.",
+      prompt: "p",
+      repoId: "r1",
+    });
+    const head = "b".repeat(40);
+    const captainAction = {
+      requirements: [],
+      generation: 1,
+      state: "deferred",
+      cardId: "card-rebuild",
+      presentedGeneration: 1,
+      activatedAt: 1,
+      opened: { runId: "run-1", computer: "dev-1" },
+    };
+    seedDelivery(tasks, "a", {
+      mode: "direct-pr",
+      prUrl: "https://github.com/example/chart/pull/88",
+      prNumber: 88,
+      changeLabel: "#88",
+      prBase: "main",
+      headSha: head,
+      ci: "red",
+      checks: {
+        headSha: head,
+        items: [{ name: "linux-checks", state: "failure" }],
+        absenceDeclared: false,
+      },
+      reviewVerdict: "findings",
+      reviewSha: head,
+      reviewRounds: 2,
+      captainAction: captainAction as never,
+    });
+
+    // The raw board, as the push frame carries it: a schema parse would strip the bulk under test.
+    const board = protocol.board();
+    const row = board.tasks.find((task) => task.id === "a");
+    // The captain's pick on the review: a null goal keeps the published row shape.
+    expect(row?.goal).toBeNull();
+    expect(row?.delivery).toEqual({
+      mode: "direct-pr",
+      prUrl: "https://github.com/example/chart/pull/88",
+      prNumber: 88,
+      changeLabel: "#88",
+      headSha: head,
+      ci: "red",
+      checks: {
+        headSha: head,
+        items: [{ name: "linux-checks", state: "failure" }],
+        absenceDeclared: false,
+      },
+      reviewVerdict: "findings",
+      reviewSha: head,
+    });
+    // The row's own step summary stays; its terminal run rides only the record's read.
+    expect(row?.requiredAction).toMatchObject({ cardId: "card-rebuild", state: "deferred" });
+    expect(carriesTerminalStep(JSON.stringify(board))).toBe(false);
+
+    const detail = taskDetailSchema.parse(protocol.detail("a"));
+    expect(detail.goal).toBe("Color the chart's bars by the team that owns each check.");
+    expect(detail.delivery).toMatchObject({
+      reviewRounds: 2,
+      captainAction: { opened: { runId: "run-1", computer: "dev-1" } },
+    });
+    expect(detail.parts ?? []).toEqual([]);
+    // A reader that matched goals on the board asks the home to (`{ board: true }`).
+    expect((await protocol.search("team that owns", { board: true })).map((t) => t.id)).toEqual([
+      "a",
+    ]);
+    expect(await protocol.search("team that owns")).toEqual([]);
+  });
+
+  // INF-15578's plan, part slim-board: views draw a row's checks only while its work is live.
+  it("leaves the check readings off a done task's board row, and its record keeps them", () => {
+    const { tasks, protocol } = taskProtocolFixture();
+    tasks.create({ id: "d", title: "Shade the legend", prompt: "p", repoId: "r1" });
+    const head = "c".repeat(40);
+    seedDelivery(tasks, "d", {
+      mode: "direct-pr",
+      prNumber: 91,
+      changeLabel: "#91",
+      headSha: head,
+      ci: "green",
+      checks: {
+        headSha: head,
+        items: [{ name: "linux-checks", state: "success" }],
+        absenceDeclared: false,
+      },
+      runChecks: { runId: 9, name: "linux-checks", state: "passed", at: 5 },
+    });
+    tasks.close("d", { status: "done", reason: "merged", actor: "host" });
+    const row = protocol.board().tasks.find((task) => task.id === "d");
+    expect(row?.status).toBe("done");
+    expect(row?.delivery).toEqual({
+      mode: "direct-pr",
+      prNumber: 91,
+      changeLabel: "#91",
+      headSha: head,
+      ci: "green",
+    });
+    expect(protocol.detail("d").delivery).toMatchObject({
+      checks: { items: [{ name: "linux-checks", state: "success" }] },
+      runChecks: { runId: 9, state: "passed" },
+    });
+  });
+
+  // INF-15624's review, finding board-search-duplicates: a dropped task closed
+  // this week is on the board and in the closed search, and is listed once.
+  it("lists a board row the closed search also finds once when searching the board by goal", async () => {
+    const { tasks, protocol } = taskProtocolFixture();
+    tasks.create({
+      id: "dropped",
+      title: "Retire the old chart",
+      goal: "Retire the chart whose bars ignore the owning team.",
+      prompt: "p",
+      repoId: "r1",
+    });
+    tasks.close("dropped", { status: "dropped", reason: "superseded", actor: "host" });
+    expect(protocol.board().tasks.map((task) => task.id)).toContain("dropped");
+    expect((await protocol.search("owning team")).map((task) => task.id)).toEqual(["dropped"]);
+    expect((await protocol.search("owning team", { board: true })).map((task) => task.id)).toEqual([
+      "dropped",
+    ]);
+  });
+
   it("keeps a captain drop of unstarted work as a dropped record, not done", () => {
     const { tasks, protocol } = taskProtocolFixture();
     tasks.create({
@@ -626,6 +785,7 @@ describe("the task protocol (task-system P3)", () => {
             kind: "pull-request",
             basis: "checked",
             text: "Its own pull request #55 is still open",
+            said: { m: "recordDeliveredOwnPullOpen", a: { change: "#55" } },
           },
           {
             kind: "work",
@@ -641,6 +801,7 @@ describe("the task protocol (task-system P3)", () => {
             kind: "pull-request",
             basis: "unread",
             text: "Its own pull request #54 could not be read",
+            said: { m: 54 },
           },
         ],
       },
@@ -652,7 +813,12 @@ describe("the task protocol (task-system P3)", () => {
       note: "finished on the captain's word",
       onWord: true,
       facts: [
-        { basis: "checked", text: "Its own pull request #55 is still open" },
+        {
+          basis: "checked",
+          text: "Its own pull request #55 is still open",
+          said: { m: "recordDeliveredOwnPullOpen", a: { change: "#55" } },
+        },
+        // Saved before its sentence kept a fact: its English alone.
         {
           basis: "checked",
           text: "1 commit not on the main branch and uncommitted edits, saved",
@@ -661,6 +827,7 @@ describe("the task protocol (task-system P3)", () => {
           basis: "stated",
           text: "Result named by the first mate: The meter reads on time.",
         },
+        // A fact this version cannot read leaves the English saved beside it.
         { basis: "unread", text: "Its own pull request #54 could not be read" },
       ],
     });
@@ -682,6 +849,23 @@ describe("the task protocol (task-system P3)", () => {
     expect(protocol.detail("b").closing).toEqual({
       at: expect.any(Number),
       note: "The shoal is sounded.",
+    });
+
+    // INF-17311: a close the app worded carries its note's fact, so a window
+    // words the closed line in its own language.
+    tasks.create({ id: "c", title: "Read the tide", prompt: "p", repoId: "r1" });
+    const answered = saidLine(said("recordClosedCrewAnswerReported"));
+    tasks.close("c", {
+      status: "done",
+      reason: "answered",
+      actor: "host",
+      text: answered.text,
+      data: { said: answered.said },
+    });
+    expect(taskDetailSchema.parse(protocol.detail("c")).closing).toEqual({
+      at: expect.any(Number),
+      note: "its crewmate reported the answer",
+      noteSaid: { m: "recordClosedNoteAnswerReported" },
     });
   });
 
@@ -782,6 +966,28 @@ describe("the task protocol (task-system P3)", () => {
     tasks.turns.recordTurnFailure("a", "401 Unauthorized");
     expect(protocol.detail("a").problem).toBe(
       "The provider did not accept your sign-in - sign in again.",
+    );
+    // INF-14931: a failure the honest retry did not take says who heard it, as
+    // its Activity line does; one it took says the app tries again.
+    tick();
+    tasks.turns.recordTurnFailure("a", "Connection error.");
+    expect(protocol.detail("a").problem).toBe(
+      "Could not reach the provider - your first mate is told.",
+    );
+    // INF-18136: a problem the catalog words reads in the language the core speaks.
+    tick();
+    tasks.turns.recordTurnFailure("a", "zzz");
+    expect(protocol.detail("a").problem).toBe("Something went wrong - your first mate is told.");
+    expect(inLanguage("de", () => protocol.detail("a").problem)).toBe(
+      "Etwas ist schiefgelaufen – dein erster Offizier ist informiert.",
+    );
+    tick();
+    tasks.turns.recordTurnFailure("a", "Connection error.", undefined, {
+      failures: 3,
+      since: Date.UTC(2026, 11, 8, 18, 0),
+    });
+    expect(protocol.detail("a").problem).toBe(
+      "Could not reach the provider - the app tries again on its own.",
     );
 
     tasks.create({ id: "b", title: "B", prompt: "p", repoId: "r1" });
@@ -885,7 +1091,7 @@ describe("the task protocol (task-system P3)", () => {
       ["Captain: build it", null],
       ["Started", "NIA-1"],
       ["First mate · remembered: squash merges", null],
-      ["Reported: Built.", "NIA-1"],
+      ["Built.", "NIA-1"],
     ]);
     expect(feed.map((line) => line.kind)).toEqual(["you", "info", "info", "info"]);
     // A task line names the timeline event it was authored from; a task-less
@@ -894,7 +1100,7 @@ describe("the task protocol (task-system P3)", () => {
     // The limit cuts the oldest, whichever table they came from.
     expect(recentFeed(tasks, activity, 2).map((line) => line.text)).toEqual([
       "First mate · remembered: squash merges",
-      "Reported: Built.",
+      "Built.",
     ]);
   });
 
@@ -996,5 +1202,32 @@ describe("the task protocol (task-system P3)", () => {
       text: "1/29 parts done · 1 stopped · Research release questions",
     });
     expect(tasks.get("part-0")?.status).toBe("done");
+  });
+
+  // INF-18950's review: the app copies a message into new work without its own line to the first
+  // mate about the files, so the task page showed the message a second time under the words.
+  it("shows a message with a file once when the task's words are that message", () => {
+    initAttachmentsDir(join(scratchDir("infinitary-detail-asks-"), "attachments"));
+    const { tasks, protocol } = taskProtocolFixture();
+    const said = (id: string, text: string) => {
+      const { captainText: _, ...turn } = prepareComposerTurn({
+        text,
+        attachedFiles: [{ name: "report.pdf", data: Buffer.from("%PDF-1.7").toString("base64") }],
+      });
+      return tasks.capture.openAsk({ id, ...turn, images: [] });
+    };
+    const fix = said("fix", "Fix the export, see the report");
+    const later = said("later", "Here is a newer report");
+    const userWords = "Fix the export, see the report\n\n[attached file: report.pdf, 8 B]";
+    expect(fix.text).toContain(`${userWords}\n[First mate:`);
+    tasks.create({
+      id: "t",
+      title: "Fix the export",
+      prompt: "p",
+      repoId: "r1",
+      intent: { goal: "The export works", userWords, constraints: [] },
+    });
+    for (const ask of [fix, later]) tasks.capture.attachAsk(ask.id, "t", "tool:create_task", true);
+    expect(protocol.detail("t").asks.map((ask) => ask.id)).toEqual(["later"]);
   });
 });

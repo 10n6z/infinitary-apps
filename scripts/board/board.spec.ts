@@ -10,11 +10,17 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import type { Card } from "../../src/shared/cards";
 import { settingFrom } from "../../src/shared/envSettings";
 import { RUN_MARKER, RunMarkerSchema } from "../../src/main/runCommand";
+import { providerMessages } from "../../tests/e2e/providerRequest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { launchClaudeSeat } from "../../tests/e2e/claudeSeat";
 import { waitForFirstmateIdle } from "../../tests/e2e/crew";
 import { type LaunchedApp, launchApp } from "../../tests/e2e/launch";
-import { type MockProviderServer, startMockProvider } from "../../tests/e2e/mockProvider";
+import { FIRSTMATE_PERSONA } from "../../src/core/pi/piResources";
+import {
+  isReplyCheck,
+  type MockProviderServer,
+  startMockProvider,
+} from "../../tests/e2e/mockProvider";
 import { pushCards, SHOWN_ENTRY } from "../../tests/e2e/stack";
 import { promptInput, TASK_PROMPT_SELECTOR } from "../../tests/e2e/prompt";
 import {
@@ -22,14 +28,8 @@ import {
   serviceManagerStandIn,
 } from "../../tests/e2e/serviceManagerStandIn";
 import { focusOn, pressKey } from "../../tests/e2e/windowKeys";
-import {
-  type ProcessRow,
-  processTable,
-  readingBetween,
-  snapshot,
-  totalOf,
-  treeOf,
-} from "./processes";
+import { type ProcessRow, processTable } from "../../tests/helpers/processTable";
+import { readingBetween, snapshot, totalOf, treeOf } from "./processes";
 import { seedRepoProject } from "./project";
 import {
   READ_FILES,
@@ -38,6 +38,7 @@ import {
   READ_QUESTION,
   readQuestion,
 } from "./readQuestion";
+import { FIRST_WORD_ASK, firstWord } from "./firstWord";
 import { HELLO, hello } from "./hello";
 import { type RequestReading, requestReading, requestsTotal } from "./requests";
 import { threads } from "./threads";
@@ -310,10 +311,8 @@ for (let s = 0; s < ${COVER_LIMIT_S}; s++) $.NSRunLoop.currentRunLoop.runUntilDa
  * starts the built app (`tests/e2e/launch.ts`, `shippedChromiumEntry`, is
  * the same kind of entry). It gives the app its own version too, as
  * Electron does for an app it starts from the app's folder: started from this
- * entry, the window would read Electron's version instead, keep its compiled
- * code apart from the background run's, which reads the app's, and each would
- * remove the other's (src/main/compileCache.ts), so every launch after a run
- * started would compile all its code again.
+ * entry, the window would read Electron's version instead of the one the
+ * background run reads.
  */
 function boardEntry(): string {
   const appDir = process.cwd();
@@ -517,10 +516,9 @@ async function requestsFor(
 }
 
 /**
- * The read question is answered once its crewmate has ended its turn; the
- * requests it caused are those until then. The first mate hears the
- * crewmate's report later, at a time of the app's own choosing, so a wake
- * after the answer is not counted.
+ * The read question is answered once the first mate has ended the turn that
+ * read the files and showed its answer; the requests it caused are those
+ * until then, so a later wake of the first mate is not counted.
  */
 async function readAnswered(
   provider: MockProviderServer,
@@ -532,21 +530,33 @@ async function readAnswered(
     await wait(1_000);
   }
   const asked = provider.allRequestBodies().map((body) => requestReading(body).kind);
-  throw new Error(`The read question's crewmate never finished. Requests: ${asked.join(", ")}.`);
+  throw new Error(`The read question's answer never finished. Requests: ${asked.join(", ")}.`);
 }
+
+/** The first mate's commands on, as an alpha build serves them (docs/axi-commands.md, "The switch"). */
+const COMMANDS_ON = { INFINITARY_APP_TOOL_COMMANDS: "all" };
 
 /**
  * The requests a hello and the read question cost, with the first mate on
  * the seat named: Claude through its own client, or the stand-in's own
- * provider through Pi.
+ * provider through Pi, its commands on, since only then does it read a
+ * project itself.
  */
 async function messages(seat: "claude" | "pi") {
   const question = readQuestion();
   const provider = await startMockProvider({ scenarios: [hello(), question.scenario] });
   const open = (userDataDir?: string) =>
     seat === "claude"
-      ? launchClaudeSeat({ mockProvider: provider, ...(userDataDir ? { userDataDir } : {}) })
-      : launchApp({ reuseMockProvider: provider, ...(userDataDir ? { userDataDir } : {}) });
+      ? launchClaudeSeat({
+          mockProvider: provider,
+          env: COMMANDS_ON,
+          ...(userDataDir ? { userDataDir } : {}),
+        })
+      : launchApp({
+          reuseMockProvider: provider,
+          env: COMMANDS_ON,
+          ...(userDataDir ? { userDataDir } : {}),
+        });
   try {
     // The first launch makes the profile, and the seat; the project is
     // added while the app is closed, as its one writer requires.
@@ -558,7 +568,7 @@ async function messages(seat: "claude" | "pi") {
     seedReadProject(userDataDir);
     const launched =
       seat === "claude"
-        ? await launchClaudeSeat({ mockProvider: provider, userDataDir, homeDir })
+        ? await launchClaudeSeat({ mockProvider: provider, userDataDir, homeDir, env: COMMANDS_ON })
         : await open(userDataDir);
     try {
       const hello = await requestsFor(launched.page, provider, HELLO);
@@ -570,6 +580,131 @@ async function messages(seat: "claude" | "pi") {
       await launched.close();
     }
   } finally {
+    await provider.close();
+  }
+}
+
+/** Typed messages the first-word part reads; the printed numbers are their medians. */
+const FIRST_WORDS = 5;
+
+type FirstWordReading = {
+  enterToRequestMs: number | null;
+  requestToWordMs: number | null;
+  firstWordMs: number | null;
+};
+
+/**
+ * Marks, on the wall clock, when Enter goes down in the message box
+ * and when the first mate's first words are drawn on the reply line
+ * (`data-state="writing"` with words), at the frame after the change.
+ */
+async function markFirstWord(page: Page): Promise<void> {
+  await page.evaluate(
+    ({ selector }) => {
+      const mark = window as unknown as { boardEnter?: number; boardWord?: number };
+      delete mark.boardEnter;
+      delete mark.boardWord;
+      // The wall clock the stand-in stamps each request with, which the page's own clock drifts from.
+      const now = () => Date.now();
+      document.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key === "Enter" && (event.target as Element | null)?.matches?.(selector))
+            mark.boardEnter ??= now();
+        },
+        { capture: true, once: true },
+      );
+      const watch = new MutationObserver(() => {
+        if (mark.boardWord || mark.boardEnter === undefined) return;
+        const words = document.querySelector(
+          '[data-last-turn] [data-last-turn-bubble="firstmate"][data-state="writing"] [data-last-turn-words]',
+        );
+        if (!words?.textContent?.trim()) return;
+        watch.disconnect();
+        requestAnimationFrame(() => {
+          mark.boardWord ??= now();
+        });
+      });
+      watch.observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["data-state"],
+      });
+    },
+    { selector: TASK_PROMPT_SELECTOR },
+  );
+}
+
+/**
+ * From a typed message's Enter to the first mate's request at the stand-in,
+ * and from that request to its first words on the reply line, with the
+ * first mate on the stand-in's provider through Pi. The stand-in sends the
+ * first words at once and holds the rest back (`./firstWord`).
+ */
+async function firstWords() {
+  const provider = await startMockProvider({ scenarios: [firstWord()] });
+  /** When each numbered ask's first request arrived, on the wall clock. */
+  const arrived = new Map<number, number>();
+  const stop = provider.recordRequests((body) => {
+    const at = Date.now();
+    // The first mate's own request, never the reply check beside it.
+    if (isReplyCheck(body) || !body.includes(FIRSTMATE_PERSONA)) return;
+    const said =
+      providerMessages(body)
+        .filter((message) => message.role === "user")
+        .at(-1)?.text ?? "";
+    const n = /\((\d+)\)/.exec(said.slice(said.indexOf(FIRST_WORD_ASK)))?.[1];
+    if (said.includes(FIRST_WORD_ASK) && n && !arrived.has(Number(n))) arrived.set(Number(n), at);
+  });
+  try {
+    const launched = await launchApp({ reuseMockProvider: provider });
+    try {
+      const { page } = launched;
+      await waitForFirstmateIdle(page, 60_000);
+      const readings: FirstWordReading[] = [];
+      for (let n = 1; n <= FIRST_WORDS; n += 1) {
+        await quiet(page, provider);
+        const input = promptInput(page);
+        await focusOn(input);
+        await input.fill(`${FIRST_WORD_ASK} (${n})`);
+        await markFirstWord(page);
+        await pressKey(input, "Enter");
+        const read = () =>
+          page.evaluate(() => {
+            const mark = window as unknown as { boardEnter?: number; boardWord?: number };
+            return { enter: mark.boardEnter ?? null, word: mark.boardWord ?? null };
+          });
+        await expect.poll(async () => (await read()).word, { timeout: 30_000 }).not.toBeNull();
+        const marks = await read();
+        const request = arrived.get(n) ?? null;
+        const between = (from: number | null, to: number | null) =>
+          from === null || to === null ? null : Math.round(to - from);
+        readings.push({
+          enterToRequestMs: between(marks.enter, request),
+          requestToWordMs: between(request, marks.word),
+          firstWordMs: between(marks.enter, marks.word),
+        });
+      }
+      const middle = (pick: (r: FirstWordReading) => number | null) => {
+        const values = readings.flatMap((r) => {
+          const value = pick(r);
+          return value === null ? [] : [value];
+        });
+        return values.length === readings.length ? median(values) : null;
+      };
+      return {
+        enterToRequestMs: middle((r) => r.enterToRequestMs),
+        requestToWordMs: middle((r) => r.requestToWordMs),
+        firstWordMs: middle((r) => r.firstWordMs),
+        messages: readings,
+      };
+    } finally {
+      await launched.close();
+    }
+  } finally {
+    stop();
     await provider.close();
   }
 }
@@ -587,10 +722,10 @@ function machine() {
 
 /**
  * The parts to read, all of them unless INFINITARY_BOARD_PARTS names some,
- * comma-separated: launch (with the readings at rest), claude, pi, threads.
+ * comma-separated: launch (with the readings at rest), words, claude, pi, threads.
  */
 const PARTS = new Set(
-  (process.env.INFINITARY_BOARD_PARTS || "launch,claude,pi,threads").split(",").map((part) => part.trim()),
+  (process.env.INFINITARY_BOARD_PARTS || "launch,words,claude,pi,threads").split(",").map((part) => part.trim()),
 );
 
 test("the scoreboard", async () => {
@@ -606,6 +741,7 @@ test("the scoreboard", async () => {
     return result;
   };
   if (PARTS.has("launch")) Object.assign(board, await read("launch", launchAndRest));
+  if (PARTS.has("words")) board.firstWord = await read("words", firstWords);
   const requests: Record<string, unknown> = {};
   for (const seat of ["claude", "pi"] as const)
     if (PARTS.has(seat)) requests[seat] = await read(seat, () => messages(seat));

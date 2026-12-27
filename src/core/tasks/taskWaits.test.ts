@@ -1,3 +1,4 @@
+import { inLanguage } from "@shared/i18n/current";
 import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { openInMemoryDatabase } from "../storage/db";
@@ -168,6 +169,37 @@ describe("approved desktop task wait projection", () => {
   });
 });
 
+// The captain's ask to rename the premium level to on demand: the gate keeps its saved ref,
+// bucket:premium, and the record's wait names the level on demand.
+it("names a level gate's wait by the level's word, never its saved value", () => {
+  const db = openInMemoryDatabase();
+  try {
+    const tasks = new TaskService({ db, strict: true });
+    seedTask(tasks, {
+      id: "map",
+      title: "Redraw the harbour map",
+      status: "queued",
+      shape: { kind: "implement", premium_ask: true },
+      gate: { kind: "quota-reset", ref: "bucket:premium" },
+    });
+    const label = () =>
+      taskWaitsOf({ record: mustTask(tasks, "map"), holding: [], since: {}, decision: false }).find(
+        (wait) => wait.kind === "allowance",
+      )?.label;
+    expect(label()).toBe("on demand model allowance");
+    tasks.placement.setGate("map", {
+      kind: "quota-reset",
+      ref: "bucket:premium",
+      cause: "pictures",
+    });
+    expect(label()).toBe("on demand model that reads pictures");
+    tasks.placement.setGate("map", { kind: "quota-reset", ref: "bucket:high", cause: "empty" });
+    expect(label()).toBe("hard model");
+  } finally {
+    db.close();
+  }
+});
+
 // INF-2186 is the approved shared-read seam: adding waits must not introduce per-row reads.
 it("publishes fresh dependency waits from the cached graph and retains untouched row identities", () => {
   const db = openInMemoryDatabase();
@@ -279,3 +311,44 @@ function mustTask(tasks: TaskService, id: string) {
   if (!record) throw new Error(`Missing task ${id}`);
   return record;
 }
+
+// #357: a stop the crew declared keeps started work in the backlog, and the board's
+// tile, which shows the backlog wait's label, names who stopped it and why.
+it("names a crew stop on the backlog wait the board's tile shows", () => {
+  const db = openInMemoryDatabase();
+  const tasks = new TaskService({ db, strict: true, now: () => 1_000_000 });
+  const protocol = new TaskProtocol({
+    tasks,
+    repos: { get: () => undefined },
+    cards: { listOpen: () => [], snapshot: () => [] },
+    broadcastEvent: () => {},
+    emit: () => {},
+    waitFacts: () => ({ job: false, timerOwned: false }),
+    workPosture: () => ({ state: "idle", reason: "turn" }),
+  });
+  try {
+    seedTask(tasks, { id: "work", title: "Pin the release workflow's runner", status: "idle" });
+    seedTask(tasks, { id: "plain", title: "Read release notes", status: "idle" });
+    const why = "CONTRIBUTING.md says a release workflow change waits for a maintainer";
+    tasks.starts.setQueued("work", "unqueue-task", {
+      actor: "crewmate",
+      reason: why,
+      stop: { by: "crewmate", why, until: "a maintainer replies" },
+    });
+    tasks.starts.setQueued("plain", "unqueue-task", { actor: "captain" });
+    const backlog = (id: string) =>
+      protocol
+        .board()
+        .tasks.find((row) => row.id === id)
+        ?.waits?.find((wait) => wait.kind === "backlog")?.label;
+    expect(backlog("work")).toBe(
+      "Stopped by its crewmate · CONTRIBUTING.md says a release workflow change waits for a maintainer",
+    );
+    expect(backlog("plain")).toBe("Waiting for Start");
+    // INF-18136: the label reads in the language the core speaks.
+    expect(inLanguage("de", () => backlog("plain"))).toBe("Wartet auf Starten");
+  } finally {
+    protocol.dispose();
+    db.close();
+  }
+});

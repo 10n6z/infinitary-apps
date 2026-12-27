@@ -1,5 +1,6 @@
 import type { CoreInvokeChannel, InvokeRequest, InvokeResponse } from "@shared/ipc";
 import { isOneActiveProvider } from "@shared/providers";
+import { clientSetup } from "../accounts/clientSetup";
 import { activateOneActiveAndMoveTasks } from "../accounts/oneActiveSwitch";
 import type { CoreServices } from "../coreServices";
 import { accountKeyOn } from "../placed/placedAccounts";
@@ -7,6 +8,8 @@ import { accountKeyOn } from "../placed/placedAccounts";
 type AccountHandlers = {
   [C in Extract<
     CoreInvokeChannel,
+    | "inf:auth:missing-clients"
+    | "inf:auth:install-client"
     | "inf:accounts:remove"
     | "inf:accounts:rename"
     | "inf:accounts:set-enabled"
@@ -18,6 +21,8 @@ type AccountHandlers = {
     | "inf:accounts:budget"
     | "inf:accounts:allowance-reader-offers"
     | "inf:accounts:allowance-reader-offer"
+    | "inf:spent-starts"
+    | "inf:spent-starts:answer"
   >]: (...args: InvokeRequest<C>) => Promise<InvokeResponse<C>> | InvokeResponse<C>;
 };
 
@@ -35,6 +40,7 @@ export const CHANGES_THERE: Partial<Record<string, number>> = {
   "inf:accounts:set-enabled": 2,
   "inf:accounts:pin": 2,
   "inf:accounts:remove": 1,
+  "inf:models:check": 1,
   "inf:forges:commit-identity": 3,
   "inf:forges:sign-out": 1,
 };
@@ -47,9 +53,15 @@ export const CHANGES_THERE: Partial<Record<string, number>> = {
  */
 export function accountHandlers(services: CoreServices): AccountHandlers {
   const at = (deviceId: string | undefined) => services.computerPort.at(deviceId ?? null).signIns;
+  const setupClients = clientSetup(services);
   return {
+    "inf:auth:missing-clients": setupClients.missing,
+    "inf:auth:install-client": setupClients.install,
     "inf:accounts:remove": async (accountId, deviceId) => {
+      const change = await services.moveBeforeDisconnect(accountKeyOn(deviceId ?? null, accountId));
       await at(deviceId).set({ kind: "remove", accountId });
+      if (change)
+        services.firstmate.notifyOp({ facts: { kind: "claude-disconnected", ...change } }, "agent");
       return { ok: true as const };
     },
     "inf:accounts:rename": async (accountId, label, deviceId) => {
@@ -78,6 +90,11 @@ export function accountHandlers(services: CoreServices): AccountHandlers {
       return { ok: true as const };
     },
     "inf:accounts:allowance-reader-offers": () => services.settings.allowanceReaderOffers(),
+    "inf:spent-starts": () => services.supervisor.starts.spent.cardsUp(),
+    "inf:spent-starts:answer": (deviceId, level, choice) => {
+      services.supervisor.starts.spent.answerFromWords(deviceId, level, choice);
+      return { ok: true as const };
+    },
     "inf:accounts:allowance-reader-offer": (accountId, state) => {
       services.settings.setAllowanceReaderOffer(accountId, state, Date.now());
       return { ok: true as const };

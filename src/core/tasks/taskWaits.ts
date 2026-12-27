@@ -1,8 +1,12 @@
 import * as m from "@shared/i18n/messages.generated";
-import { providerLabel } from "@shared/modelSlots";
+import { levelName } from "@shared/levelWords";
+import { providerLabel, type Slot, slotSchema } from "@shared/modelSlots";
+import type { CrewStop } from "@shared/tasks";
 import type { TaskWait } from "@shared/taskWaits";
 import type { AccountHold, WorkPosture } from "@shared/workPosture";
 import type { TaskRecord } from "../storage/taskRecords";
+import { checksFollowed } from "./checksFollowed";
+import { askingDecision, liveGates } from "./taskHolds";
 
 /** The posture owner supplies these from the same snapshot, including simultaneous jobs and holds. */
 export type TaskWaitFacts = {
@@ -33,6 +37,17 @@ export function waitedTaskWords(
 }
 
 /**
+ * The level a level gate waits for, read from its ref (`bucket:high`), so
+ * its wait names the level in the captain's words, never the saved value.
+ * A bucket ref no level reads, which intake refuses, names none.
+ */
+export function gateLevel(ref: string | undefined): Slot | undefined {
+  if (!ref?.startsWith("bucket:")) return undefined;
+  const level = slotSchema.safeParse(ref.slice("bucket:".length));
+  return level.success ? level.data : undefined;
+}
+
+/**
  * Where a crew filing stands (docs/task-graph.md, "The quiet ledger"):
  * `unread` while the first mate has left no verdict on it, `yours` once it
  * has, which leaves the filing to the captain's Start. Derived at every
@@ -49,7 +64,7 @@ export function crewFilingWaitWords(state: CrewFilingState): string {
 /** Pure projection of owner-held facts. No reads, command parsing or scheduling. */
 export function taskWaitsOf(input: {
   record: TaskRecord;
-  holding: readonly TaskRecord[];
+  holding: readonly Pick<TaskRecord, "id" | "key" | "status" | "activity">[];
   since: Readonly<Record<string, number>>;
   posture?: WorkPosture;
   facts?: TaskWaitFacts;
@@ -60,8 +75,10 @@ export function taskWaitsOf(input: {
   handed?: boolean;
   /** Its crew filing state (`crewFilingStateOf`), which names its wait for Start. */
   filing?: CrewFilingState;
+  /** The stop its crew declared, which keeps it in the backlog (#357). */
+  stop?: CrewStop;
 }): TaskWait[] {
-  const { record, holding, since, posture, facts, decision, parts, handed, filing } = input;
+  const { record, holding, since, posture, facts, decision, parts, handed, filing, stop } = input;
   if (record.status !== "open" && record.status !== "active") return [];
   const waits: TaskWait[] = holding.map((task) => ({
     id: `dependency:${task.id}`,
@@ -72,14 +89,16 @@ export function taskWaitsOf(input: {
   }));
   const delivery = record.delivery;
   if (record.status === "active") {
-    const watch = delivery?.ciWatch;
+    const watch = checksFollowed(delivery);
     if (watch && watch.head === delivery?.headSha)
       waits.push({
         id: `checks:${watch.head}`,
         kind: "checks",
         label: "Checks",
         since: watch.since,
-        next: { kind: "next-read", at: watch.nextAt },
+        ...(watch.nextAt !== undefined
+          ? { next: { kind: "next-read" as const, at: watch.nextAt } }
+          : {}),
       });
     for (const run of delivery?.runWatches ?? [])
       waits.push({
@@ -90,13 +109,13 @@ export function taskWaitsOf(input: {
         next: { kind: "next-read", at: run.nextAt },
       });
   }
-  const gate = record.gate;
+  const { continuation: gate, allowance } = liveGates(record);
   const back = delivery?.checkBack;
   const job = facts?.job ?? posture?.reason === "job";
   const ownsBack = Boolean(
     back &&
       record.backlogSince == null &&
-      gate?.kind === "at-time" &&
+      gate !== null &&
       gate.until === back.until &&
       (facts?.timerOwned ?? job),
   );
@@ -104,7 +123,7 @@ export function taskWaitsOf(input: {
     waits.push({
       id: "job",
       kind: "job",
-      label: ownsBack && back ? back.waitingFor : "Background work",
+      label: ownsBack && back ? back.waitingFor : m.taskWaitBackgroundWork(),
       ...(ownsBack && back
         ? { since: back.at, next: { kind: "check-back" as const, at: back.until } }
         : facts?.jobSince !== undefined
@@ -121,20 +140,22 @@ export function taskWaitsOf(input: {
         ? { next: { kind: "reset" as const, at: hold.resetsAt } }
         : {}),
     });
-  else if (gate?.kind === "quota-reset")
+  else if (allowance) {
+    const level = gateLevel(allowance.ref);
     waits.push({
       id: "allowance",
       kind: "allowance",
-      label: gate.ref?.startsWith("bucket:")
-        ? `${gate.ref.slice(7)} model${gate.cause === "pictures" ? " that reads pictures" : gate.cause === "empty" ? "" : " allowance"}`
-        : `${gate.ref ? providerLabel(gate.ref) : "Plan"} allowance`,
+      label: level
+        ? `${levelName(level)} model${allowance.cause === "pictures" ? " that reads pictures" : allowance.cause === "empty" ? "" : " allowance"}`
+        : `${allowance.ref ? providerLabel(allowance.ref) : "Plan"} allowance`,
       ...(record.shape?.start_wait_since?.gate !== undefined
         ? { since: record.shape.start_wait_since.gate }
         : {}),
     });
+  }
   if (
     record.backlogSince == null &&
-    gate?.kind === "at-time" &&
+    gate !== null &&
     !(back && back.until === gate.until) &&
     gate.until !== undefined
   )
@@ -144,8 +165,8 @@ export function taskWaitsOf(input: {
       // A started task's hold names what it waits for (INF-5145).
       label:
         record.status === "open"
-          ? "Scheduled start"
-          : gate.reason?.trim() || "Scheduled continuation",
+          ? m.taskWaitScheduledStart()
+          : gate.reason?.trim() || m.taskWaitScheduledContinuation(),
       ...(record.shape?.start_wait_since?.gate !== undefined
         ? { since: record.shape.start_wait_since.gate }
         : {}),
@@ -153,13 +174,13 @@ export function taskWaitsOf(input: {
     });
   if (
     decision ||
-    (record.status === "open" && gate?.kind === "captain") ||
+    (record.status === "open" && askingDecision(record) !== null) ||
     (posture?.state === "idle" && posture.reason === "captain")
   )
     waits.push({
       id: "decision",
       kind: "decision",
-      label: "Waiting for your decision",
+      label: m.taskWaitDecision(),
       ...(delivery?.captainWait ? { since: delivery.captainWait.at } : {}),
     });
   // A parent's parts do its work and it has no Start, so it never waits for
@@ -172,7 +193,14 @@ export function taskWaitsOf(input: {
     waits.push({
       id: "backlog",
       kind: "backlog",
-      label: filing ? crewFilingWaitWords(filing) : "Waiting for Start",
+      // The board's tile shows this label, so a stop names who stopped it and why.
+      label: stop
+        ? stop.by === "review"
+          ? m.taskStatusStoppedByReview({ review: stop.review ?? "", why: stop.why })
+          : m.taskStatusStoppedByCrewmate({ why: stop.why })
+        : filing
+          ? crewFilingWaitWords(filing)
+          : m.taskWaitBacklog(),
       ...(record.backlogSince != null
         ? { since: record.backlogSince }
         : record.shape?.start_wait_since?.policy !== undefined

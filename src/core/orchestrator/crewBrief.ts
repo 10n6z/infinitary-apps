@@ -5,7 +5,9 @@ import { alreadyAllowedWords } from "@shared/captainAllowances";
 import type { TurnImage } from "@shared/cards";
 import { hasChangeRequests } from "@shared/forge";
 import { inheritedOverrideWords } from "@shared/holds";
+import { NO_POLICY } from "@shared/managedPolicy";
 import { ridingAndMore } from "@shared/pictureSets";
+import { isHostAssessment } from "@shared/planCritique";
 import { deliveryForRecord, opensPullRequest } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
 import type { RunbookFacts } from "@shared/runbooks";
@@ -14,6 +16,7 @@ import { goesIntoOwnBranch } from "@shared/workingBranch";
 import { attachmentPath, loadImages } from "../attachments";
 import {
   type AppToolWordsMode,
+  appTool,
   renderKeptAppToolMentions,
   withAppToolWords,
 } from "../axi/appToolWords";
@@ -22,6 +25,8 @@ import { renderBriefKnowledge, renderReferenceImport, savedKnowledge } from "../
 import type { KnowledgeService } from "../knowledge/knowledgeService";
 import type { MessageFile } from "../overflow";
 import { crewmateSourceCardsDir } from "../paths";
+import { startDirectionCrewWords } from "../prompts/startDirection";
+import { type CrewServing, crewServing } from "../runbooks/runbooks";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { currentReceipt } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -29,7 +34,8 @@ import { alreadyAllowed, inheritedOverride } from "../tasks/alreadyAllowed";
 import { sha256OfFile } from "../tasks/handoverFiles";
 import { TaskGraph } from "../tasks/taskGraph";
 import type { TaskService } from "../tasks/taskService";
-import { checkedOutRefFor } from "../workspace/workspaceService";
+import { isAncestor, resolveCommit } from "../workspace/changeReading";
+import { checkedOutRefFor, keptRefFor } from "../workspace/workspaceService";
 import { decisionCardsBriefLine } from "./automaticChoice";
 import type { CardService } from "./cardService";
 import { otherCheckedOutBranch } from "./checkedOutHead";
@@ -39,6 +45,7 @@ import { FLEET_STARTED_CHANGE_WORDS } from "./crewStartedWords";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { handedFilesLines, referencedFilesLines } from "./handedPictures";
 import {
+  type AnsweredCardFacts,
   type BasisBriefFacts,
   type BriefPart,
   type BriefPictures,
@@ -51,6 +58,7 @@ import {
   renderBranchFromLine,
   renderBuiltOnLine,
   renderFiledAtLine,
+  renderMergeFromLine,
   renderOperationShapeSection,
   renderPicturesSection,
   renderProgramPartSection,
@@ -58,7 +66,7 @@ import {
   renderResultShapeSection,
   renderReviewedPlanSection,
   renderRigorSection,
-  UNSAFE_DATA_READER_WORDS,
+  unsafeDataReaderWords,
   withApprovalWords,
   withoutOriginReadLine,
 } from "./intentBrief";
@@ -76,9 +84,17 @@ import {
   basisFacts,
   branchFromSource,
   deliverableOf,
+  type MergeSource,
+  mergeFromSources,
   sourceFacts,
   taskContributesUpstream,
 } from "./workShape";
+
+/** Where `task` stands in a `merge_from` list, which names each part by key. */
+function listedAt(merging: readonly string[], task: TaskRecord): number {
+  const at = merging.findIndex((ref) => ref === task.key || ref === task.id);
+  return at < 0 ? merging.length : at;
+}
 
 // Where `mintBrief` leaves who the answer is for, worded only as the brief
 // enters the inbox (`withAudience`).
@@ -169,6 +185,9 @@ export type CrewBriefHost = {
  * its instructions are selected by.
  */
 export class CrewBrief {
+  /** Each repository's tracked file names as last read, for the runbooks that name `files`. */
+  private readonly projectFiles = new Map<string, readonly string[]>();
+
   constructor(
     private readonly options: CrewSupervisorOptions,
     private readonly host: CrewBriefHost,
@@ -278,6 +297,7 @@ export class CrewBrief {
     // Whether this start's working copy begins at its branch_from source,
     // the base the start chose: an approved base or a review's version wins.
     fromSource = false,
+    restart?: { id: string; ref: string },
   ): Promise<BriefPart[]> {
     return withAppToolWords(this.host.wordsOf?.(taskId) ?? "tools", () =>
       this.mintInWords(
@@ -286,8 +306,142 @@ export class CrewBrief {
         repoId,
         pictures,
         fromSource,
+        restart,
       ),
     );
+  }
+
+  /**
+   * The brief line of a task that combines others (`merge_from`), a
+   * program's part or the first mate's own: each listed task closed done
+   * with saved work, in order, at its saved commit here, or on a computer
+   * that runs work at the ref the home carried it to there, one ref per
+   * task (`PlacedCopies.sourceRef`); the rest named as left out. The start
+   * already waited for each listed task's work to come home.
+   */
+  private async mergeFromLine(
+    taskId: string,
+    record: TaskRecord,
+    merging: readonly string[],
+  ): Promise<string> {
+    const read = mergeFromSources(this.options.tasks, merging, record.repoId, record.id);
+    if ("refused" in read) throw new Error(read.refused);
+    if ("coming" in read)
+      throw new Error(
+        `${read.coming.task.key || read.coming.task.id}'s work is not home yet, so this task cannot combine it.`,
+      );
+    const machine = this.host.machineOf(taskId);
+    // Here the home names each part's saved commit; there it carries each to that computer.
+    const here = machine === LOCAL_MACHINE_ID;
+    const machines = this.options.machines;
+    const sources = [];
+    const leftOut = [...read.leftOut];
+    const repoDir = here
+      ? record.repoId
+        ? this.options.repos.get(record.repoId)?.path
+        : await this.options.workspace.ensureDefaultRepo()
+      : undefined;
+    for (const source of read.sources) {
+      const named = {
+        key: source.task.key || source.task.id,
+        title: source.task.title,
+        ref: source.ref,
+      };
+      if (here) {
+        const sha = repoDir ? await this.mergeSourceCommit(repoDir, source, record) : null;
+        if (!sha)
+          throw new Error(`${named.key}'s work names no commit here, so it cannot be combined.`);
+        // A part closed here whose copy is still being retired names its
+        // branch; one with no commit past where this task starts saves
+        // nothing when it retires, so it is left out as it will be then.
+        if (record.worktreeDir && (await isAncestor(record.worktreeDir, sha, "HEAD"))) {
+          leftOut.push({ task: source.task, why: "nothing-saved" });
+          continue;
+        }
+        // The commit, not the branch: a retire here deletes the branch once its work is saved.
+        sources.push({ ...named, ref: sha });
+        continue;
+      }
+      if (!machines?.sourceRef)
+        throw new Error("Update Infinitary on the work computer to carry starting work.");
+      const carried = await machines.sourceRef(
+        machine,
+        taskId,
+        record.repoId,
+        source.task.id,
+        source.ref,
+      );
+      sources.push({ ...named, carried });
+    }
+    return renderMergeFromLine(
+      sources,
+      leftOut
+        .sort((a, b) => listedAt(merging, a.task) - listedAt(merging, b.task))
+        .map((part) => ({
+          key: part.task.key || part.task.id,
+          title: part.task.title,
+          why: part.why,
+        })),
+      record.shape?.program_part ? "part" : "task",
+    );
+  }
+
+  /**
+   * The commit a listed part's work is at here. Its branch may go between
+   * the read and this one, as its retire saves the work on its kept ref
+   * first and then deletes the branch, so the part is read once more.
+   */
+  private async mergeSourceCommit(
+    repoDir: string,
+    source: MergeSource,
+    record: TaskRecord,
+  ): Promise<string | null> {
+    const sha = await resolveCommit(repoDir, source.ref);
+    if (sha) return sha;
+    const again = branchFromSource(
+      this.options.tasks,
+      source.task.key || source.task.id,
+      record.repoId,
+      record.id,
+    );
+    return "refused" in again ? null : resolveCommit(repoDir, again.ref);
+  }
+
+  /**
+   * A stronger-model retry's brief names the earlier attempt's kept ref, which
+   * the home holds once that attempt's save answered. On a computer that runs
+   * work the ref crosses first and the brief names it there, as a part's
+   * starting work does. A save that never reached the home leaves the brief as
+   * written: there is nothing here to carry.
+   */
+  private async carryPreviousWork(
+    taskId: string,
+    record: TaskRecord | undefined,
+    brief: string,
+  ): Promise<string> {
+    const from = record?.shape?.escalation?.from;
+    if (!record || !from) return brief;
+    const machine = this.host.machineOf(taskId);
+    if (machine === LOCAL_MACHINE_ID) return brief;
+    const previous = this.options.tasks.resolve(from);
+    if (!previous) return brief;
+    const kept = keptRefFor(previous.id);
+    if (!brief.includes(kept)) return brief;
+    const repoDir = record.repoId
+      ? this.options.repos.get(record.repoId)?.path
+      : await this.options.workspace.ensureDefaultRepo();
+    if (!repoDir || !(await resolveCommit(repoDir, kept))) return brief;
+    const machines = this.options.machines;
+    if (!machines?.sourceRef)
+      throw new Error("Update Infinitary on the work computer to carry starting work.");
+    const carried = await machines.sourceRef(
+      machine,
+      taskId,
+      record.repoId ?? null,
+      previous.id,
+      kept,
+    );
+    return brief.replaceAll(kept, carried);
   }
 
   private async mintInWords(
@@ -296,6 +450,7 @@ export class CrewBrief {
     repoId: string | null,
     pictures: string,
     fromSource: boolean,
+    restart?: { id: string; ref: string },
   ): Promise<BriefPart[]> {
     const sections: BriefPart[][] = [];
     // The captain's pictures sit right under the captain's words.
@@ -310,6 +465,9 @@ export class CrewBrief {
     if (policies)
       sections.push([
         `Current task policies: ${JSON.stringify(policies)}. Read current policies before pushing or merging; later policy notices supersede this brief, not the scope.`,
+        ...(policies.autonomy.value && policies.autonomy.direction
+          ? [startDirectionCrewWords(policies.autonomy.direction)]
+          : []),
       ]);
     // Only a setting other than Ask me is news: Ask me is how every card has waited.
     const cards = record ? this.options.tasks.decisionCardsOf(record) : undefined;
@@ -321,7 +479,11 @@ export class CrewBrief {
     // builder's list in its own brief.
     const allowed =
       record && record.shape?.kind !== "review"
-        ? alreadyAllowedWords(alreadyAllowed(this.options.tasks, record), "crewmate")
+        ? alreadyAllowedWords(
+            alreadyAllowed(this.options.tasks, record),
+            "crewmate",
+            appTool("github_write"),
+          )
         : "";
     if (allowed) sections.push([allowed]);
     // An override on a task this one is part of shows as a labeled fact,
@@ -333,14 +495,14 @@ export class CrewBrief {
     if (inherited) sections.push([inheritedOverrideWords(inherited.override, inherited.from)]);
     const deliverable = deliverableOf(record);
     // A brief another task's turn filed for this one is read in this one's words.
-    let base = renderKeptAppToolMentions(brief);
+    let base = await this.carryPreviousWork(taskId, record, renderKeptAppToolMentions(brief));
     // Whatever the brief was rendered from: a crewmate's follow-up has no
     // intent, and its tools follow the deliverable all the same (FI3-598).
     if (deliverable === "answer") {
       sections.push([ANSWER_AUDIENCE]);
     }
     if (record?.shape?.unsafe_data_reader) {
-      sections.push([UNSAFE_DATA_READER_WORDS]);
+      sections.push([unsafeDataReaderWords()]);
     }
     if (deliverable === "operation") sections.push([OPERATION_AUDIENCE]);
     // The waits' closes are read now, at the start they cleared for.
@@ -408,6 +570,16 @@ export class CrewBrief {
         sections.push([renderBranchFromCarriedLine({ ...source, carried })]);
       }
     }
+    const merging = record?.shape?.merge_from;
+    // A review's version or an approved base wins over what a part combines, as at the start.
+    if (
+      !restart &&
+      record &&
+      merging?.length &&
+      record.shape?.kind !== "review" &&
+      !record.shape?.built_on
+    )
+      sections.push([await this.mergeFromLine(taskId, record, merging)]);
     const builtOn = record?.shape?.built_on;
     if (builtOn) {
       const base = this.options.tasks.resolve(builtOn.task);
@@ -457,6 +629,7 @@ export class CrewBrief {
             withWords === base ? facts : { ...facts, carried: undefined },
             "basis",
             builder,
+            !builder && !isHostAssessment(record?.shape),
           ),
         );
         base = withWords;
@@ -505,12 +678,22 @@ export class CrewBrief {
     // carries that work independently of basisHolds and of the deliverable.
     for (const predecessor of this.options.tasks.graph.replacedPredecessors(taskId)) {
       if (predecessor.id === taskId) continue;
-      sections.push(
-        basisSectionParts(
-          await this.withCardFile(taskId, sourceFacts(this.options, this.host.cards, predecessor)),
-          "replacement",
-        ),
+      const facts = await this.withCardFile(
+        taskId,
+        sourceFacts(this.options, this.host.cards, predecessor),
       );
+      if (restart?.id === predecessor.id) {
+        const source = { key: facts.key, title: facts.title, ref: restart.ref };
+        sections.push([
+          facts.startingRef
+            ? renderBranchFromCarriedLine({ ...source, carried: facts.startingRef })
+            : renderBranchFromLine(source),
+        ]);
+        // The starting line owns recovery. The ordinary provenance line would ask for it a second time.
+        delete facts.keptRef;
+        delete facts.startingRef;
+      }
+      sections.push(basisSectionParts(facts, "replacement"));
     }
     // A rule's notes: a file for a crewmate its run led to, words fenced as
     // data for an unsafe data reader, which can read no hand-over file.
@@ -662,6 +845,46 @@ export class CrewBrief {
           startingRef,
         );
       }
+    }
+    const media = `${facts.taskId ?? facts.key}-media`;
+    const name = facts.key.replace(/[^A-Za-z0-9_-]/g, "-");
+    const saved = await this.savedCard(taskId, facts, name, media);
+    if (!saved.others) return saved;
+    const others: NonNullable<BasisBriefFacts["others"]> = [];
+    // The first card's files keep the task's plain name; each other card's add its place.
+    for (const [index, other] of saved.others.entries())
+      others.push(
+        await this.savedCard(taskId, other, `${name}-${index + 2}`, `${media}-${index + 2}`),
+      );
+    return { ...saved, others };
+  }
+
+  /** One card's body saved as `name`, its pictures and recordings carried to the task's computer first. */
+  private async savedCard<Facts extends AnsweredCardFacts>(
+    taskId: string,
+    facts: Facts,
+    name: string,
+    media: string,
+  ): Promise<Facts> {
+    const write = (body: string | undefined): string | undefined => {
+      if (!body) return undefined;
+      const dir = crewmateSourceCardsDir(this.options.paths, taskId);
+      const file = join(dir, `${name}.html`);
+      try {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(file, body, "utf8");
+        return file;
+      } catch {
+        return undefined;
+      }
+    };
+    const machine = this.host.machineOf(taskId);
+    if (machine === LOCAL_MACHINE_ID) {
+      const cardFile = write(facts.card);
+      return cardFile ? { ...facts, card: undefined, cardFile } : facts;
+    }
+    const sourceFile = this.options.machines?.sourceFile?.bind(this.options.machines);
+    if (sourceFile) {
       const replacements = new Map<string, string>();
       for (const [index, file] of [
         ...(facts.pictures ?? []),
@@ -670,12 +893,7 @@ export class CrewBrief {
         const extension = file.split(".").at(-1) ?? "bin";
         replacements.set(
           file,
-          await machines.sourceFile(
-            machine,
-            taskId,
-            `${facts.taskId ?? facts.key}-media-${index}.${extension}`,
-            file,
-          ),
+          await sourceFile(machine, taskId, `${media}-${index}.${extension}`, file),
         );
       }
       let body = facts.card;
@@ -687,26 +905,11 @@ export class CrewBrief {
         recordings: facts.recordings?.map((file) => replacements.get(file) ?? file),
       };
     }
-    const { card, ...rest } = facts;
-    if (!card) return facts;
-    const dir = crewmateSourceCardsDir(this.options.paths, taskId);
-    const file = join(dir, `${facts.key.replace(/[^A-Za-z0-9_-]/g, "-")}.html`);
-    try {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(file, card, "utf8");
-    } catch {
-      return facts;
-    }
-    if (machine === LOCAL_MACHINE_ID) return { ...rest, cardFile: file };
-    if (!machines?.sourceFile)
-      throw new Error("The source card cannot be copied to that computer.");
-    const remoteFile = await machines.sourceFile(
-      machine,
-      taskId,
-      `${facts.key.replace(/[^A-Za-z0-9_-]/g, "-")}.html`,
-      file,
-    );
-    return { ...rest, cardFile: remoteFile };
+    const file = write(facts.card);
+    if (!file) return facts;
+    if (!sourceFile) throw new Error("The source card cannot be copied to that computer.");
+    const remoteFile = await sourceFile(machine, taskId, `${name}.html`, file);
+    return { ...facts, card: undefined, cardFile: remoteFile };
   }
 
   private codeElsewhere(source: TaskRecord): CodeElsewhere {
@@ -794,12 +997,14 @@ export class CrewBrief {
 
   /**
    * The closed facts the runbook selectors read for a task (docs/runbooks.md,
-   * "Typed crew reach"): its kind, place, delivery, care, backend, project
-   * and whether it is a side-effect task or an unsafe data reader.
+   * "Typed crew reach"): its kind, place, delivery, care, backend, project,
+   * that project's file names once read (`readProjectFiles`), and whether it
+   * is a side-effect task or an unsafe data reader.
    */
   runbookFacts(taskId: string, procedure: CrewmateProcedureFacts, backend: string): RunbookFacts {
     const record = this.options.tasks.get(taskId);
     const repo = record?.repoId ? this.options.repos.get(record.repoId) : undefined;
+    const projectFiles = record?.repoId ? this.projectFiles.get(record.repoId) : undefined;
     return {
       kind: record?.shape?.kind ?? "unclear",
       place: repo?.kind === "personal" ? "personal" : "project",
@@ -807,9 +1012,63 @@ export class CrewBrief {
       care: procedure.rigor,
       backend,
       ...(record?.repoId ? { project: record.repoId } : {}),
+      ...(projectFiles ? { projectFiles } : {}),
       sideEffect: record?.shape?.side_effect === true,
       reader: record?.shape?.unsafe_data_reader === true,
     };
+  }
+
+  /**
+   * Reads the task's project's file names while a runbook that is on asks
+   * for them (docs/runbooks.md, "Reach by file names"), for `runbookFacts` to
+   * hold. Names that cannot be read never stop the crewmate: those runbooks
+   * then do not reach it.
+   */
+  async readProjectFiles(taskId: string): Promise<void> {
+    const repoId = this.options.tasks.get(taskId)?.repoId;
+    const repo = repoId ? this.options.repos.get(repoId) : undefined;
+    if (!repo || !this.options.runbooks?.asksProjectFiles(repo.id, this.runbookServing(taskId)))
+      return;
+    try {
+      this.projectFiles.set(repo.id, await this.options.workspace.projectFileNames(repo.path));
+    } catch (error) {
+      this.projectFiles.delete(repo.id);
+      console.warn(`Could not read the file names of project ${repo.name}`, error);
+    }
+  }
+
+  /**
+   * The runbook sections a review of the builder's change is served for the
+   * files it touches. They are read by the builder's project with the facts
+   * every review has, so the brief made before the review's row exists and
+   * each later round read the same; its backend is not known then either.
+   */
+  async reviewSections(builderId: string, changes: readonly string[]): Promise<string[]> {
+    if (!this.options.runbooks) return [];
+    await this.readProjectFiles(builderId);
+    return this.options.runbooks.reviewSections(
+      {
+        ...this.runbookFacts(builderId, crewmateProcedureFor(null), ""),
+        kind: "review",
+        sideEffect: false,
+        reader: false,
+        changes,
+      },
+      this.runbookServing(builderId),
+    );
+  }
+
+  /**
+   * How runbooks serve this task, as its crewmate's open read them from the
+   * task's policy (`disablePersonalResources`, `runbooks` and its
+   * computer's `allowedInstallSources`, docs/managed-policy.md), so a policy notice adds nothing its dispatch
+   * kept out.
+   */
+  private runbookServing(taskId: string): CrewServing {
+    return crewServing(
+      this.options.policyOf?.(taskId) ?? NO_POLICY,
+      this.options.computerPolicyOf?.(taskId),
+    );
   }
 
   /**
@@ -826,13 +1085,16 @@ export class CrewBrief {
   ): string[] {
     if (!this.options.runbooks) return [];
     const backend = this.host.backendOf(taskId) ?? "";
+    const serving = this.runbookServing(taskId);
     const now = this.options.runbooks.crewSections(
       this.runbookFacts(taskId, crewmateProcedureFor(policies), backend),
+      serving,
     );
     const earlier = new Set(
       before
         ? this.options.runbooks.crewSections(
             this.runbookFacts(taskId, crewmateProcedureFor(before), backend),
+            serving,
           )
         : now,
     );
@@ -853,9 +1115,12 @@ export class CrewBrief {
   ): void {
     if (!this.options.runbooks || !before) return;
     const backend = this.host.backendOf(taskId) ?? "";
+    const serving = this.runbookServing(taskId);
     const wakesFor = (chosen: EffectiveTaskPolicies) =>
-      this.options.runbooks?.crew(this.runbookFacts(taskId, crewmateProcedureFor(chosen), backend))
-        .wakes ?? [];
+      this.options.runbooks?.crew(
+        this.runbookFacts(taskId, crewmateProcedureFor(chosen), backend),
+        serving,
+      ).wakes ?? [];
     const earlier = new Set(wakesFor(before));
     const added = wakesFor(policies).filter((wake) => !earlier.has(wake));
     const told = this.options.tasks.get(taskId)?.delivery?.servedWakes ?? [];

@@ -3,6 +3,7 @@ import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import type { Forge } from "../forge";
 import type { BatchesOptions } from "./batches";
+import { recordedVersions } from "./branchVersions";
 import {
   batchVersionIn,
   clashesWithBatch,
@@ -17,6 +18,7 @@ import {
   builtOnBatch,
   declarationsOf,
   mainTold,
+  mergedWith,
   practiceStands,
   rebuildStands,
   rebuildTold,
@@ -42,6 +44,8 @@ export type RebuildOwner = {
     | "merged"
     | "mergedBase"
     | "now"
+    | "parentVersions"
+    | "practice"
     | "rebuild"
     | "rebuildApproval"
     | "settle"
@@ -49,7 +53,7 @@ export type RebuildOwner = {
     | "taskNote"
     | "unmergedBase"
   > &
-    Partial<Pick<BatchesOptions, "approved" | "live" | "forgeFor">>;
+    Partial<Pick<BatchesOptions, "approved" | "live" | "forgeFor" | "repairedTo">>;
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
   stillAt: (repo: RepoView) => boolean;
@@ -88,8 +92,20 @@ export function tellStackMain(
 }
 
 /** A change stacked on another pull request's branch, rather than built on another task's version. */
-export function stacked(change: Pick<BatchChange, "after" | "base">): boolean {
+function stacked(change: Pick<BatchChange, "after" | "base">): boolean {
   return change.base !== undefined && change.after === undefined;
+}
+
+/**
+ * A stacked change no rebuild was told for. One told was practiced or left out for a clash
+ * with its stacked branch's work already held, so its rebuilt version is read as built on the
+ * version it was told, as an ordinary change's is.
+ */
+export function untoldStack(
+  record: BatchRecord,
+  change: Pick<BatchChange, "taskId" | "after" | "base">,
+): boolean {
+  return stacked(change) && !record.rebuilds?.some((told) => told.taskId === change.taskId);
 }
 
 export class BatchRebuilds {
@@ -128,8 +144,9 @@ export class BatchRebuilds {
     let workBranch: Promise<string | undefined> | undefined;
     for (const change of record.line) {
       // A part built on another's version is marked too: the combine counts a batch version
-      // that carried that part as built on it (INF-6854). A stacked pull request is not.
-      if (change.onBatch || stacked(change)) continue;
+      // that carried that part as built on it (INF-6854). A stacked pull request is marked only
+      // once told to rebuild.
+      if (change.onBatch || untoldStack(record, change)) continue;
       if (declarationsOf(record, change).length) continue;
       const versions = rebuildVersions(record, change.taskId);
       if (versions.length === 0) continue;
@@ -184,14 +201,16 @@ export class BatchRebuilds {
       // A version rebuilt on a batch whose changes no longer stand in the open batch at their
       // versions, nor merged at them, is carried as its own difference from that version, as
       // the combine carries it; only one whose difference clashes with the open batch as it is
-      // now is told once to rebuild on it (INF-10199).
+      // now is told once to rebuild on it (INF-10199). One that practice tries behind the
+      // changes still waiting ahead of it is left to practice (`practiceJudges`).
       const isFix = declarationsOf(record, change).length > 0;
       if (change.onBatch && !isFix) {
         const key = `carried:${change.taskId}:${change.head}:${open.head}`;
         if (
-          this.batchStands(record, change.onBatch) ||
+          this.batchStands(record, change) ||
           rebuildTold(record, change) ||
-          tried.has(key)
+          tried.has(key) ||
+          this.practiceJudges(record, change)
         )
           continue;
         const clashes = await (this.host.options.clashes ?? clashesWithBatch)({
@@ -201,6 +220,12 @@ export class BatchRebuilds {
           head: change.head,
           batch: open.head,
           onBatch: change.onBatch.head,
+          own: {
+            taskId: change.taskId,
+            members: change.onBatch.members,
+            stands: (head) => practiceStands(record, [{ taskId: change.taskId, head }], []),
+          },
+          ...(record.regenerated !== undefined ? { regenerates: true } : {}),
         });
         tried.add(key);
         if (clashes && this.host.stillAt(repo))
@@ -228,6 +253,15 @@ export class BatchRebuilds {
         head: change.head,
         batch: open.head,
         ...(merged ? { merged } : {}),
+        unmarked: {
+          taskId: change.taskId,
+          ...(change.after ? { after: change.after } : {}),
+          versions: recordedVersions(record),
+          stands: (carried) => practiceStands(record, [carried], []),
+          practiceJudges: ({ head, members }) =>
+            this.practiceJudges(record, { ...change, onBatch: { head, members } }),
+        },
+        ...(record.regenerated !== undefined ? { regenerates: true } : {}),
       });
       // One that cannot be read at this version, as a moved branch, is tried again only once
       // the batch's version or the change's version moves.
@@ -304,8 +338,6 @@ export class BatchRebuilds {
     if (!eligible) return;
     const { open, told, candidate, approval } = eligible;
     const options = this.host.options;
-    const mergedWith = (current: BatchRecord, taskId: string) =>
-      current.receipts.find((entry) => entry.taskId === taskId)?.head ?? options.merged?.(taskId);
     const facts = (current: BatchRecord) => {
       const parent =
         candidate?.after && current.open?.members.find((entry) => entry.taskId === candidate.after);
@@ -314,7 +346,10 @@ export class BatchRebuilds {
         merged: candidate?.after ? options.merged?.(candidate.after) : undefined,
         mergedBase: candidate ? options.mergedBase?.(candidate) : undefined,
         unmergedBase: candidate ? options.unmergedBase?.(candidate) : undefined,
-        carriers: candidate?.onBatch?.members.map(({ taskId }) => mergedWith(current, taskId)),
+        parentVersions: candidate ? options.parentVersions?.(candidate) : undefined,
+        carriers: candidate?.onBatch?.members.map(({ taskId }) =>
+          mergedWith(current, taskId, options.merged),
+        ),
       };
     };
     const before = facts(record);
@@ -389,7 +424,10 @@ export class BatchRebuilds {
             merged: () => before.merged,
             mergedBase: () => before.mergedBase,
             unmergedBase: () => before.unmergedBase,
-            mergedWith: (taskId) => mergedWith(record, taskId),
+            parentVersions: () => before.parentVersions ?? [],
+            mergedWith: (taskId) => mergedWith(record, taskId, options.merged),
+            versions: recordedVersions(record),
+            ...(record.regenerated !== undefined ? { regenerates: true } : {}),
           }).catch(() => undefined)
         : undefined;
     const heads = await readBatchBranches({
@@ -509,18 +547,22 @@ export class BatchRebuilds {
 
   /**
    * Each change still at the version a merged batch told it to rebuild
-   * (`rebuildStands`), in line or left out, has its crewmate told once to
-   * bring it up to date with the branch work goes into, as a practice tells a
-   * clash with it, approved or not (`merged` on the wake; INF-6854). The told
-   * rebuild then no longer stands, so that version goes in line as any other
-   * and the combine judges it; a version rebuilt on the merged batch is still
-   * read as built on it (`BatchRebuild.earlier`). Its merge reads its place
-   * again. Nothing is told while that branch cannot be read.
+   * (`rebuildStands`), in line or left out, whose version no merge approval
+   * covers any more, has its crewmate told once to bring it up to date with
+   * the branch work goes into, as a practice tells a clash with it (`merged`
+   * on the wake; INF-6854): the instruction it was told went out under an
+   * approval that has since ended, or never went out. The told rebuild then no
+   * longer stands, so that version goes in line as any other and the combine
+   * judges it; a version rebuilt on the merged batch is still read as built on
+   * it (`BatchRebuild.earlier`). Its merge reads its place again. A version
+   * the captain's approval still covers keeps its instruction until its
+   * rebuilt version comes back, which goes as its own difference from the
+   * merged version. Nothing is told while that branch cannot be read.
    */
   async wakeStanding(repo: RepoView, forge: Forge): Promise<BatchRecord> {
     const record = this.host.record(repo.id);
-    const standing = [...record.line, ...record.leftOut].filter((change) =>
-      rebuildStands(record, change),
+    const standing = [...record.line, ...record.leftOut].filter(
+      (change) => rebuildStands(record, change) && !this.kept(repo, change),
     );
     if (standing.length === 0 || !this.host.options.rebuild) return record;
     const defaultBranch = await resolvedWorkBranch(repo.workingBranch, () =>
@@ -534,7 +576,7 @@ export class BatchRebuilds {
     for (const change of standing) {
       const current = this.host.record(repo.id);
       const overdue = current.rebuilds?.find((told) => told.taskId === change.taskId);
-      if (!overdue || !rebuildStands(current, change)) continue;
+      if (!overdue || !rebuildStands(current, change) || this.kept(repo, change)) continue;
       const reason = LEFT_OUT_WORDS.rebuildOverdue(overdue.on);
       const told = toldPractice(
         current,
@@ -559,15 +601,54 @@ export class BatchRebuilds {
   }
 
   /**
-   * Whether every change a rebuilt version was built on still stands where
+   * Whether the captain's merge approval still covers `change` at its version, or at the
+   * version an accepted repair carried it to from there: the line holds the old version until
+   * the repaired one is enqueued, and a wake in that window would call the change unapproved
+   * and ask its crewmate for a merge card the captain already gave (INF-17680).
+   */
+  private kept(repo: RepoView, change: Pick<BatchChange, "taskId" | "head">): boolean {
+    const approved = (head: string) =>
+      this.host.options.approved?.(change.taskId, head, repo) === true;
+    if (approved(change.head)) return true;
+    const repaired = this.host.options.repairedTo?.(change.taskId, change.head);
+    return repaired !== undefined && repaired !== change.head && approved(repaired);
+  }
+
+  /**
+   * Whether every other change a rebuilt version was built on still stands where
    * the combine carries it: in the open batch at that version, merged at it,
    * or, for a practice version, waiting in line at it ahead of the next batch.
    */
-  private batchStands(record: BatchRecord, onBatch: NonNullable<BatchChange["onBatch"]>): boolean {
+  private batchStands(record: BatchRecord, change: BatchChange): boolean {
     return practiceStands(
       record,
-      onBatch.members,
+      (change.onBatch?.members ?? []).filter((carried) => carried.taskId !== change.taskId),
       record.line.map(({ taskId, head }) => ({ taskId, head })),
+    );
+  }
+
+  /**
+   * Whether this pass's practice judges a rebuilt version whose batch
+   * version carried changes that still wait in line (docs/forge.md, "A
+   * change rebuilt while it waits"). Tried against the open batch alone, its
+   * own difference clashes with lines only those changes add, and a rebuild
+   * on the open batch's version leaves them out, so the next practice tells
+   * it back onto them, again and again with no change to its work
+   * (INF-10344). Practice tries it behind them and names a version that
+   * carries them. The conditions are the ones under which practice tells a
+   * clashing change at all: it never tells a part on a part that has not
+   * merged, or a version whose rebuild stands. A stacked change is marked
+   * only once told, and practice tells it only once its stacked branch
+   * merged (`stackLanded`); one whose branch has not merged keeps its own
+   * place until a batch forms, as an unmarked stacked change does here.
+   */
+  private practiceJudges(record: BatchRecord, change: BatchChange): boolean {
+    if (!this.host.options.practice || rebuildStands(record, change)) return false;
+    if (change.after && !this.mergedBase(record, change.after)) return false;
+    return (change.onBatch?.members ?? []).some(
+      (carried) =>
+        carried.taskId !== change.taskId &&
+        record.line.some((entry) => entry.taskId === carried.taskId),
     );
   }
 

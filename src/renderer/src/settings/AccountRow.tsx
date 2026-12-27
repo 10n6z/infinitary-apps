@@ -1,5 +1,6 @@
 import { ACCOUNT_LABEL_MAX, type AccountView, standingCutOff } from "@shared/accounts";
 import type { AccountBudget } from "@shared/budget";
+import { isCustomApiProvider } from "@shared/customApi";
 import { hereAs } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import { CLAUDE_PROVIDER_ID, isOneActiveProvider } from "@shared/providers";
@@ -9,6 +10,7 @@ import { useEffect, useState } from "react";
 import { SpendLine } from "../accounts/AccountSpend";
 import { rowSaysMonth } from "../accounts/accountSpendWords";
 import { menuItemForUseOn, type UseOnOffer, UseOnPanel, UseOnTag } from "../accounts/UseOnPanel";
+import { PrivateText } from "../app/PrivateText";
 import type { RowMenuItem } from "../design";
 import { Button, Input, QuotaMicroMeter, RowMenu, StatusDot } from "../design";
 import { useOverflowTitle } from "../design/core/overflowTitle";
@@ -20,7 +22,7 @@ import {
   readerItem,
   useReaderSheet,
 } from "./AllowanceReaderSheet";
-import { ownFolderSignIn, rowView } from "./accountRows";
+import { groupRowView } from "./accountRows";
 import { BudgetLine, BudgetSheet, budgetItem, useBudgetSheet } from "./BudgetSheet";
 import type { ModelCheckLine } from "./modelChecks";
 import { OneActiveStop } from "./OneActiveStop";
@@ -264,6 +266,7 @@ export function AccountRow({
   onShowModels,
   onResetSlots,
   onCheckModels,
+  checkModelsOff,
   modelCheck,
   useOn,
   onAnswerUseOn,
@@ -274,6 +277,7 @@ export function AccountRow({
   place,
   seat,
   onArmSwitch,
+  oneAccount = false,
 }: {
   account: AccountView;
   providerName: string;
@@ -303,6 +307,11 @@ export function AccountRow({
    */
   onSignInAnother?: () => void;
   /**
+   * Its provider keeps one account on its program's own sign-in
+   * (`ProviderView.oneAccount`): the row offers no Make active.
+   */
+  oneAccount?: boolean;
+  /**
    * Reads this account's allowance again, asking macOS when it must. Absent
    * for an account on a computer that runs work, which never asks there:
    * the row says why and offers no Retry.
@@ -316,9 +325,11 @@ export function AccountRow({
    * row offers none.
    */
   onCheckModels?: () => void;
+  /** Why Check for new models is dim: its computer cannot take the check yet. */
+  checkModelsOff?: string;
   /** How this account's last Check for new models stands, told under the row. */
   modelCheck?: ModelCheckLine;
-  /** Its Use on item and checklist (docs/subscriptions-tab.md, "Use on"); absent where the row offers none. */
+  /** Its Use on item and projects picker (docs/subscriptions-tab.md, "Use on"); absent where the row offers none. */
   useOn?: UseOnOffer;
   onAnswerUseOn?: () => void;
   /**
@@ -369,15 +380,7 @@ export function AccountRow({
   const budgetOpen = useBudgetSheet((state) => state.open === account.id);
   // On a computer that runs work, its terminal is not the person's: a row
   // there names that computer's sign-in instead (below).
-  const terminalThere =
-    place !== undefined &&
-    (account.claudeLogin === "terminal" || account.antigravityLogin === "terminal");
-  const { claudeLogin: _terminal, antigravityLogin: _agyTerminal, ...withoutLogin } = account;
-  // The once-more sign-in into a folder of its own still shows its button there.
-  const view = ownFolderSignIn(
-    rowView(terminalThere ? withoutLogin : account, quotaRow, Date.now()),
-    account,
-  );
+  const view = groupRowView(account, quotaRow, Date.now(), place !== undefined);
   // Its words say "this computer" of the computer the account is on.
   if (view.stateText)
     view.stateText = place === undefined ? here(view.stateText) : hereAs(view.stateText, place);
@@ -417,7 +420,7 @@ export function AccountRow({
   );
   const items: RowMenuItem[] = accountMenu(
     [
-      own.prefer,
+      oneAccount ? null : own.prefer,
       useOn ? menuItemForUseOn(account.useOn, () => setUseOnOpen(true), useOn.off) : null,
       onKeepGoing ? keepGoingItem(account, quotaRow, onKeepGoing, off.keepGoing) : null,
       onUseSavedResets ? autoResetsItem(account, onUseSavedResets, off.autoResets) : null,
@@ -444,7 +447,8 @@ export function AccountRow({
         ? {
             id: "check-models",
             label: m.settingsSubscriptionsMenuCheckModels(),
-            detail: m.settingsSubscriptionsMenuCheckModelsDetail(),
+            detail: checkModelsOff ?? m.settingsSubscriptionsMenuCheckModelsDetail(),
+            ...(checkModelsOff ? { disabled: true } : {}),
             onSelect: onCheckModels,
           }
         : null,
@@ -478,6 +482,7 @@ export function AccountRow({
       <div
         className="fm-subs-row"
         data-account-row={account.id}
+        data-custom-api-row={isCustomApiProvider(account.providerId) ? "" : undefined}
         data-row-kind={view.kind}
         data-hold={standingCutOff(account, Date.now())?.class}
         data-paused={account.enabled ? undefined : "true"}
@@ -545,7 +550,7 @@ export function AccountRow({
                 <span className="fm-subs-label">
                   <span className="fm-subs-name" data-account-name="">
                     <span className="fm-subs-prov-inline">{providerName} · </span>
-                    {account.label}
+                    <PrivateText text={account.label} />
                   </span>
                   {/* A one-at-a-time provider's account in use shows by its lit stop, in a group. */}
                   {account.pinned && !isOneActiveProvider(account.providerId) && (
@@ -675,9 +680,18 @@ export function AccountRow({
           data-outcome={modelCheck.state === "running" ? "running" : modelCheck.outcome}
           role="status"
         >
-          {modelCheck.state === "running"
-            ? m.settingsSubscriptionsModelCheckRunning()
-            : modelCheck.text}
+          {modelCheck.state === "running" ? (
+            m.settingsSubscriptionsModelCheckRunning()
+          ) : (
+            <>
+              {here(modelCheck.text)}
+              {modelCheck.details?.map((detail) => (
+                <div key={detail} className="fm-subs-model-check-detail">
+                  {detail}
+                </div>
+              ))}
+            </>
+          )}
         </div>
       )}
       {(useOnOpen || onAnswerUseOn) && useOn && (

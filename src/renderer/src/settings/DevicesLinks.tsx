@@ -1,9 +1,11 @@
-import { HERE } from "@shared/deviceNames";
+import { type AbilityChoice, type DeviceAbility, grantOf } from "@shared/deviceAbilities";
 import {
   type DeviceAddresses,
   type DeviceInvite,
   firewallWords,
   type HomeFirewall,
+  LINK_SAY,
+  parsePairingLink,
   phoneRouteWords,
 } from "@shared/devices";
 import { formatDate, formatNumber } from "@shared/i18n/format";
@@ -12,7 +14,7 @@ import { phoneAppStores } from "@shared/sitePages";
 import { TAILSCALE_CONSOLE_DNS_URL, type TailscaleStatus } from "@shared/tailscale";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Button, focusWithRing, Switch } from "../design";
-import { useHereAs } from "../devices/useFirstMatePlace";
+import { useFirstMateName, useHereAs, useSaidAs } from "../devices/useFirstMatePlace";
 import type { DevicesTabViewProps, LinkPanel, PhoneStep } from "./devicesState";
 import {
   type DevicePanelMake,
@@ -90,13 +92,12 @@ export function WaysSection({
   homePlace,
 }: DevicesTabViewProps) {
   const here = useHereAs();
+  const firstMateName = useFirstMateName();
   if (!addresses) return null;
   const local = addresses.addresses.filter((entry) => entry.network === "local");
   const priv = addresses.addresses.filter((entry) => entry.network === "private");
   const tailscaleRunning = tailscale?.enabled === true && tailscale.state === "running";
   const none = local.length === 0 && priv.length === 0 && !tailscaleRunning;
-  const herePlace = here(HERE.this);
-  const fromView = herePlace !== HERE.this;
   const tailscaleRow = tailscale ? (
     <TailscaleWayRow
       tailscale={tailscale}
@@ -104,13 +105,21 @@ export function WaysSection({
       onToggle={onToggleTailscale}
       onLogout={onLogoutTailscale}
       onOpenExternal={onOpenExternal}
-      standing={tailnets ? tailnetStanding(tailnets.home, homePlace ?? herePlace) : undefined}
-      {...(fromView
+      standing={
+        tailnets
+          ? tailnetStanding(tailnets.home, homePlace ?? firstMateName ?? m.placeThisComputer())
+          : undefined
+      }
+      {...(firstMateName
         ? {
-            title: m.settingsDevicesTailscaleOnPlace({ place: herePlace }),
-            switchLabel: m.settingsDevicesTailscaleSwitchOnPlace({ place: herePlace }),
-            offSummary: m.settingsDevicesTailscaleOffPlace({ place: herePlace }),
-            needsLoginSummary: m.settingsDevicesTailscaleNeedsLoginPlace({ place: herePlace }),
+            title: m.settingsDevicesTailscaleOnPlace({ place: firstMateName }),
+            switchLabel: m.settingsDevicesTailscaleSwitchOnPlace({ place: firstMateName }),
+            offSummary: m.settingsDevicesTailscaleOffPlace({ place: firstMateName }),
+            needsLoginSummary: m.settingsDevicesTailscaleNeedsLoginPlace({ place: firstMateName }),
+            waitingSummary: m.settingsDevicesTailscaleSignInWaitingPlace({ place: firstMateName }),
+            unreachableSummary: m.settingsDevicesTailscaleSignInUnreachablePlace({
+              place: firstMateName,
+            }),
           }
         : {})}
     />
@@ -160,10 +169,9 @@ export function WaysSection({
             description={here(WAYS_WORDS.noNetwork)}
             control={
               <span className="fm-devices-address">
-                {/* Named only from a view; here it is one worded phrase, never English glued in. */}
-                {here(HERE.this) === HERE.this
-                  ? m.settingsDevicesAddressOnlyHere()
-                  : m.settingsDevicesAddressOnly({ place: here(HERE.this) })}
+                {firstMateName
+                  ? m.settingsDevicesAddressOnly({ place: firstMateName })
+                  : m.settingsDevicesAddressOnlyHere()}
               </span>
             }
           />
@@ -219,6 +227,8 @@ export function TailscaleWayRow({
   switchLabel,
   offSummary,
   needsLoginSummary,
+  waitingSummary,
+  unreachableSummary,
   unavailableSummary,
   standing,
 }: {
@@ -230,7 +240,12 @@ export function TailscaleWayRow({
   title?: string;
   switchLabel?: string;
   offSummary?: string;
+  /** Sign-in waits on Tailscale's page, whose link it holds. */
   needsLoginSummary?: string;
+  /** Sign-in waits for Tailscale's page, with no link and no error yet. */
+  waitingSummary?: string;
+  /** Sign-in waits with no link because Tailscale's sign-in service was not reached. */
+  unreachableSummary?: string;
   unavailableSummary?: string;
   /**
    * Where it stands on Tailscale beyond its own switch (docs/devices.md, "Who
@@ -240,6 +255,16 @@ export function TailscaleWayRow({
   standing?: { text: string; warn: boolean } | undefined;
 }) {
   const running = tailscale.enabled && tailscale.state === "running";
+  // With no sign-in link, Tailscale's last sign-in error says why none came
+  // (docs/devices.md, "Built-in Tailscale"); a link is the way on either way.
+  const signIn =
+    tailscale.enabled && tailscale.state === "needs-login"
+      ? tailscale.authUrl
+        ? "link"
+        : tailscale.error
+          ? "unreachable"
+          : "waiting"
+      : null;
   const detailParts: string[] = [];
   if (running) {
     if (tailscale.dnsName) detailParts.push(tailscale.dnsName);
@@ -275,8 +300,12 @@ export function TailscaleWayRow({
     : (offSummary ?? m.settingsDevicesTailscaleOff());
   if (tailscale.enabled) {
     if (tailscale.state === "starting") summary = m.settingsDevicesTailscaleStarting();
-    else if (tailscale.state === "needs-login")
+    else if (signIn === "link")
       summary = needsLoginSummary ?? m.settingsDevicesTailscaleNeedsLogin();
+    else if (signIn === "unreachable")
+      summary = unreachableSummary ?? m.settingsDevicesTailscaleSignInUnreachable();
+    else if (signIn === "waiting")
+      summary = waitingSummary ?? m.settingsDevicesTailscaleSignInWaiting();
     else if (tailscale.state === "running") summary = metaParts.join(" · ");
     else if (tailscale.state === "error") {
       summary = tailscale.available ? m.settingsDevicesTailscaleError() : unavailableText;
@@ -289,6 +318,7 @@ export function TailscaleWayRow({
       data-device-way="tailscale"
       data-on={running ? "yes" : "no"}
       data-tailscale-state={tailscale.state}
+      data-tailscale-sign-in-state={signIn ?? undefined}
     >
       <span
         className="fm-devices-dot"
@@ -319,7 +349,7 @@ export function TailscaleWayRow({
             {standing.text}
           </span>
         )}
-        {tailscale.state === "needs-login" && tailscale.authUrl && onOpenExternal && (
+        {signIn === "link" && onOpenExternal && (
           <span className="fm-devices-tailscale-actions" data-tailscale-sign-in="">
             <Button
               size="sm"
@@ -329,6 +359,20 @@ export function TailscaleWayRow({
               }}
             >
               {m.settingsDevicesTailscaleSignIn()}
+            </Button>
+          </span>
+        )}
+        {signIn === "unreachable" && (
+          <details className="fm-devices-tailscale-said" data-tailscale-login-error="">
+            <summary>{m.settingsDevicesTailscaleSaid()}</summary>
+            <span className="fm-devices-tailscale-said-words">{tailscale.error}</span>
+          </details>
+        )}
+        {signIn === "unreachable" && onToggle && (
+          <span className="fm-devices-tailscale-actions" data-tailscale-try-again="">
+            {/* Turning it on again restarts the helper, which tries Tailscale's sign-in service at once. */}
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onToggle(true)}>
+              {m.settingsDevicesTryAgain()}
             </Button>
           </span>
         )}
@@ -448,9 +492,9 @@ export function usePanelReveal({
     setAsked({ from: shown, ring: document.activeElement?.matches(":focus-visible") === true });
   return {
     tab,
-    onMake: (what: DevicePanelMake) => {
+    onMake: (what: DevicePanelMake, abilities?: AbilityChoice) => {
       ask();
-      onMake(what);
+      onMake(what, abilities);
     },
     onPhoneStep: (step: PhoneStep) => {
       ask();
@@ -470,13 +514,16 @@ export function LinkPanelView({
   onPhoneStep,
 }: DevicesTabViewProps) {
   const here = useHereAs();
+  const saidHere = useSaidAs();
   if (!panel) return null;
   if (panel.state === "joined")
     return (
       <div className="fm-devices-panel" data-panel-state="joined" role="status">
         <span className="fm-devices-dot" data-tone="ok" />
         <div style={{ flex: 1 }}>
-          <div style={{ color: "var(--fg-1)" }}>{here(panel.line)}</div>
+          <div style={{ color: "var(--fg-1)" }}>
+            {panel.said ? saidHere(panel.said) : here(panel.line)}
+          </div>
           {panel.work && (
             <div style={{ fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
               {m.settingsDevicesJoinedGiveProject()}
@@ -509,7 +556,7 @@ export function LinkPanelView({
           variant="secondary"
           size="sm"
           disabled={busy === "link"}
-          onClick={() => onMake(panel.make)}
+          onClick={() => onMake(panel.make, panel.can ? grantOf(panel.can) : undefined)}
         >
           {m.settingsDevicesMakeNewOne()}
         </Button>
@@ -767,6 +814,28 @@ function PhoneSteps({
   );
 }
 
+/** The one part a link made with a switch off grants (docs/devices.md, "Choosing what it can do"). */
+export function canOf(link: string): DeviceAbility | undefined {
+  try {
+    return parsePairingLink(link).can;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A link's or a computer's command's words when + A computer's form turned a
+ * switch off: what the computer will do, in place of the link's line that it
+ * controls and takes work.
+ */
+function onlyPanelSay(make: DevicePanelMake, link: string): string[] | null {
+  const can = canOf(link);
+  if (!can || (make !== "link" && make !== "command")) return null;
+  const only =
+    can === "work" ? m.settingsDevicesPanelWorkOnly() : m.settingsDevicesPanelControlOnly();
+  return make === "link" ? [only, LINK_SAY.computer[1]] : [only, ...PANEL_WORDS.command.say];
+}
+
 /** An open link's or command's words, code, Copy, clock and Stop it. */
 function LinkBody({ invite, make, now, firewall, startCopied, onStop }: OpenLinkProps) {
   const here = useHereAs();
@@ -774,9 +843,12 @@ function LinkBody({ invite, make, now, firewall, startCopied, onStop }: OpenLink
   const text = invite.command?.text ?? invite.link;
   const [copied, copyText] = useCopied(startCopied);
   const copy = () => copyText(text);
+  const say = onlyPanelSay(make, invite.link) ?? words.say;
   return (
     <>
-      <div className="fm-devices-panel-say">{here(words.say.join(" "))}</div>
+      <div className="fm-devices-panel-say" data-device-panel-can={canOf(invite.link)}>
+        {here(say.join(" "))}
+      </div>
       {make === "phone" && (
         <>
           <div className="fm-devices-panel-say">{here(phoneRouteWords(invite.link))}</div>

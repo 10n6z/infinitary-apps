@@ -36,13 +36,13 @@ Chưa có máy tính? Chạm Xem thử bản mẫu để dùng thử ứng dụn
 
 ## What's New
 
-- Mở các tệp mà một thủy thủ đưa cho bạn trên thẻ, kể cả trên những thẻ bạn đã trả lời.
-- Gửi cả một loạt ảnh cùng lúc, và đưa ảnh cho một thủy thủ từ tab Thủy thủ của tác vụ.
-- Ảnh bạn gửi hiển thị nhỏ bên dưới lời của bạn. Chạm vào một ảnh để xem lớn hơn.
-- Chụm hai ngón để xem được nhiều hơn thủy thủ đoàn của bạn.
-- Thẻ kế hoạch cho thấy khi nào mỗi phần bắt đầu dưới dạng biểu đồ, sau phần lời của kế hoạch.
-- Lọc và tiện ích trên Màn hình chính đếm riêng các tác vụ thủy thủ đoàn đang làm lúc này với các tác vụ đang nghỉ.
-- Cuộn và kéo vẫn mượt khi thủy thủ đoàn làm việc, và danh sách tác vụ giữ nguyên các hàng khi tác vụ thay đổi.
+- Ứng dụng và tiện ích trên Màn hình chính lại mở được trên iPhone và iPad chạy iOS 18 đến 25.
+- Tác vụ giờ có tab Dòng thời gian cho thấy thời gian đã đi đâu: đang làm, kiểm tra, rà soát, chờ bạn và hơn thế.
+- Thẻ kế hoạch đã sẵn sàng để duyệt giờ có nút Phản biện: một người rà soát độc lập đọc kế hoạch và kế hoạch được chỉnh lại trước khi bạn quyết định.
+- Khi không kết nối được với máy tính, mục Máy tính của bạn trong Cài đặt cho phép thử một địa chỉ khác.
+- Khi bạn tập trung vào một dự án, tab Bảng bỏ qua những bảng bạn đã dành cho dự án khác.
+- Thủy thủ đoàn giờ có thể tạo hình ảnh, như biểu tượng và hình minh họa, bằng gói Codex trả phí hoặc gói thuê bao Grok của bạn.
+- Vuốt trên các thẻ giờ chuyển được thẻ ngay cả khi điện thoại đang bận.
 
 Một số thay đổi cần phiên bản Infinitary mới nhất trên máy tính của bạn.
 

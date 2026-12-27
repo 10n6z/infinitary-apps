@@ -1,7 +1,15 @@
 import { type BatchChange, EMPTY_BATCH_RECORD } from "@shared/batches";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BatchHostForge } from "../../../tests/helpers/batchHost";
-import { AT, change, host, PARSER, run } from "../../../tests/helpers/combineHost";
+import {
+  AT,
+  change,
+  type Host,
+  host,
+  PARSER,
+  run,
+  write,
+} from "../../../tests/helpers/combineHost";
 import { STORY } from "../../../tests/helpers/ownBatchChangeHome";
 import { insertTask, setup } from "../../../tests/helpers/prCiHarness";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
@@ -9,13 +17,14 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { createForgeResolver } from "../forge";
 import { batchPlaceAttempt } from "../orchestrator/batchPlaceAttempt";
 import { createChangeDelivery } from "../orchestrator/changeDelivery";
-import { candidateHead } from "../orchestrator/mergeAuthorization";
+import { candidateHead, REPAIR_WHILE_BATCH_RUNS } from "../orchestrator/mergeAuthorization";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { seedProject } from "../workspace/seedProject";
 import { Batches } from "./batches";
+import { recordedVersions } from "./branchVersions";
 import * as git from "./combine";
 import { clashesEnded, combined, standing, toldRebuild } from "./line";
 import { BatchRebuilds } from "./rebuild";
@@ -38,8 +47,13 @@ function required<T>(value: T | undefined): T {
 
 // Intent: approved INF-9122 part 1 requires exact-delta reconciliation across membership moves,
 // with historical bases preserved and no admission from revoked or stale reads.
-async function excluded(replays = new Map<string, StackReplay>()) {
+async function excluded(
+  replays = new Map<string, StackReplay>(),
+  /** What the default branch holds before any change starts from it. */
+  prepare?: (at: Host) => void,
+) {
   const at = host();
+  prepare?.(at);
   const branch = "infinitary-batch/meter";
   const approved = (candidate: BatchChange) => ({ ...candidate, approval: candidate.taskId });
   const parent = approved(change(at, PARSER));
@@ -77,6 +91,7 @@ async function excluded(replays = new Map<string, StackReplay>()) {
     required(repos.recordBatch(id, next)?.batch);
   const merged = new Map<string, string>();
   const parentBases = new Map<string, git.MergedBase>();
+  const parentVersions = new Map<string, string[]>();
   const changedOn = (taskId: string) => merged.get(taskId);
   const combine = (changes: BatchChange[]) =>
     git.combine({
@@ -107,6 +122,7 @@ async function excluded(replays = new Map<string, StackReplay>()) {
     live: () => true,
     forgeFor: createForgeResolver({}),
     mergedBase: (item) => parentBases.get(item.taskId),
+    parentVersions: (item) => parentVersions.get(item.taskId) ?? [],
     stackReplay: (_repo, child) => replays.get(child.head),
     merged: changedOn,
     taskNote: () => {},
@@ -126,7 +142,6 @@ async function excluded(replays = new Map<string, StackReplay>()) {
     approved: (task, head) => approvals.get(task) === head,
     live: () => true,
     repos,
-    naming: () => null,
     story: async () => undefined,
     sentBack: () => {},
     addressMoved: () => {},
@@ -151,6 +166,7 @@ async function excluded(replays = new Map<string, StackReplay>()) {
     db,
     repos,
     parentBases,
+    parentVersions,
     stopped,
     exactUnavailable,
     merged,
@@ -223,6 +239,124 @@ async function excludedStack() {
 }
 
 describe("reconciling an already-directed exclusion", () => {
+  // Intent: a bug being fixed: work a change took out of its batch came back with another change
+  // whose branch still held that batch version (docs/forge.md, "A change rebuilt on an open batch").
+  it("keeps out a change whose branch still holds work that left the batch, when the batch moves", async () => {
+    const home = await excluded();
+    const { work } = home.at;
+    const added = (taskId: string, approvedAt: number) =>
+      change(home.at, {
+        taskId,
+        title: `feat: add a ${taskId}`,
+        approvedAt,
+        files: { [`src/${taskId}.ts`]: `export const ${taskId} = true;\n` },
+      });
+    // The default branch moves, so the batch without its report change is no part of the first one.
+    run(work, "push", "origin", `${added("dial", 1_000).head}:refs/heads/main`);
+    run(work, "fetch", "--quiet", "origin");
+    const moved = await home.move([home.parent]);
+    run(work, "fetch", "--quiet", "origin");
+    run(work, "checkout", "--quiet", "-B", "fm/due", home.first.head);
+    run(work, "merge", "--quiet", "-m", "wip: bring it up to date", moved.head);
+    write(work, "src/due.ts", "export const due = 30;\n");
+    run(work, "add", "-A");
+    run(work, "commit", "-m", "wip: due");
+    run(work, "push", "origin", "HEAD:refs/heads/fm/due");
+    const due: BatchChange = {
+      taskId: "report-due",
+      title: "feat(report): say when an invoice is due",
+      body: "",
+      branch: "fm/due",
+      head: run(work, "rev-parse", "HEAD"),
+      at: 6_000,
+      approval: "report-due",
+    };
+    home.approvals.set(due.taskId, due.head);
+    const left = await git.combine({
+      repoDir: home.at.home,
+      defaultBranch: "main",
+      changes: [home.parent, due],
+      at: AT,
+      versions: recordedVersions(home.record()),
+    });
+    expect(left.leftOut).toMatchObject([
+      { change: { taskId: due.taskId }, reason: git.LEFT_OUT_WORDS.departedWork(home.first.head) },
+    ]);
+    const formed = { branch: home.branch, at: AT, origin: home.at.bare };
+    home.save(home.repo.id, combined(home.record(), left, formed));
+    home.save(home.repo.id, toldRebuild(home.record(), due, AT).record);
+    const gauge = added("gauge", 7_000);
+    home.approvals.set(gauge.taskId, gauge.head);
+    const { head } = await home.move([home.parent, gauge]);
+
+    await home.reload().reconcileExcluded(home.repo);
+
+    expect(home.stopped).not.toContain(due.taskId);
+    expect(home.wakes).toContainEqual({ taskId: due.taskId, on: head });
+    expect(home.record().leftOut.map((entry) => entry.taskId)).toContain(due.taskId);
+  });
+
+  // Intent: a bug being fixed: work a change's newer approved version dropped came back with
+  // another change built on its earlier one (docs/forge.md, "A change rebuilt on an open batch").
+  it("keeps out a change that brings back what the change it was built on dropped, when the batch moves", async () => {
+    const home = await excluded();
+    const { work } = home.at;
+    const earlier = change(home.at, {
+      ...PARSER,
+      files: { ...PARSER.files, "src/zones.ts": "export const zones = ['UTC'];\n" },
+    });
+    // The change under it is at its approved version again, which has no such file.
+    run(work, "push", "--force", "origin", `${home.parent.head}:refs/heads/${home.parent.branch}`);
+    run(work, "checkout", "--quiet", "-B", "fm/due", earlier.head);
+    run(work, "merge", "--quiet", "-m", "wip: bring it onto the batch", home.first.head);
+    write(work, "src/due.ts", "export const due = 30;\n");
+    run(work, "add", "-A");
+    run(work, "commit", "-m", "wip: due");
+    run(work, "push", "origin", "HEAD:refs/heads/fm/due");
+    const { first, parent, report } = home;
+    const due: BatchChange = {
+      taskId: "report-due",
+      title: "feat(report): say when an invoice is due",
+      body: "",
+      branch: "fm/due",
+      head: run(work, "rev-parse", "HEAD"),
+      at: 6_000,
+      approval: "report-due",
+      after: parent.taskId,
+      base: parent.branch,
+      onBatch: {
+        head: first.head,
+        members: first.members.map(({ taskId, head }) => ({ taskId, head })),
+      },
+    };
+    home.approvals.set(due.taskId, due.head);
+    home.parentVersions.set(due.taskId, [earlier.head, parent.head]);
+    const left = await git.combine({
+      repoDir: home.at.home,
+      defaultBranch: "main",
+      changes: [parent, report, due],
+      at: AT,
+      parentVersions: () => [earlier.head, parent.head],
+    });
+    const dropped = { version: earlier.head, files: ["src/zones.ts"] };
+    expect(left.leftOut).toMatchObject([
+      {
+        change: { taskId: due.taskId },
+        reason: git.LEFT_OUT_WORDS.parentDropped(dropped, parent.head),
+      },
+    ]);
+    const formed = { branch: home.branch, at: AT, origin: home.at.bare };
+    home.save(home.repo.id, combined(home.record(), left, formed));
+    home.save(home.repo.id, toldRebuild(home.record(), due, AT).record);
+    const { head } = await home.move([parent]);
+
+    await home.reload().reconcileExcluded(home.repo);
+
+    expect(home.stopped).not.toContain(due.taskId);
+    expect(home.wakes).toContainEqual({ taskId: due.taskId, on: head });
+    expect(home.record().leftOut.map((entry) => entry.taskId)).toContain(due.taskId);
+  });
+
   it("reopens the ordinary line in approval order when the clash disappears after a reload", async () => {
     const home = await excluded();
     await home.move([home.report]);
@@ -241,7 +375,16 @@ describe("reconciling an already-directed exclusion", () => {
     delivery.readHead.mockResolvedValue(head);
     const body = "Reject invalid date values in reports.";
     const title = "fix(report): reject invalid date values";
-    const story = { ...STORY, taskId, base: home.first.base, head, title, whatChanged: [body] };
+    const squashSubject = "REPORT-24 Reject invalid dates";
+    const story = {
+      ...STORY,
+      taskId,
+      base: home.first.base,
+      head,
+      title,
+      whatChanged: ["Reports reject dates the parser cannot read."],
+      squash: { subject: squashSubject, body },
+    };
     delivery.tasks.delivery.updateChangePresentation(taskId, () => ({
       revisions: [story],
       receipts: [],
@@ -272,6 +415,7 @@ describe("reconciling an already-directed exclusion", () => {
     await home.scheduler.pass(home.repo.id);
     expect(home.record().line.find((entry) => entry.taskId === taskId)).toMatchObject({
       title,
+      squashSubject,
       body,
       at: approvedAt,
     });
@@ -535,6 +679,49 @@ describe("reconciling an already-directed exclusion", () => {
     expect(home.record().open?.members.map(({ taskId }) => taskId)).toEqual([home.report.taskId]);
   });
 
+  // Intent: INF-10669's approved plan, from the captain's pick "a clash only in files a project
+  // marks generated no longer leaves a change out": the excluded candidate's try against the
+  // moved batch reads a clash as the combine does, so in a project whose batches regenerate, a
+  // rebuilt change whose own difference clashes only in a marked file goes back in line and its
+  // crewmate is not told to rebuild.
+  it("carries an invalidated carrier whose own difference clashes only in a generated file back in line once the batches regenerate", async () => {
+    const home = await excluded(new Map(), (at) => {
+      write(at.work, ".gitattributes", "src/parser.ts linguist-generated\n");
+      run(at.work, "add", "-A");
+      run(at.work, "commit", "-m", "chore: mark the parser generated");
+      run(at.work, "push", "origin", "HEAD:refs/heads/main");
+    });
+    run(home.at.work, "fetch", "origin", home.branch);
+    const child = {
+      ...change(home.at, {
+        taskId: "report-rebuilt",
+        title: "fix(report): include the invoice number",
+        approvedAt: 6_000,
+        from: home.first.head,
+        files: {
+          "src/report.ts": "export const rows = ['date', 'total', 'due', 'invoice'];\n",
+          "src/parser.ts":
+            "export const parse = (text: string) => new Date(text.concat('Z').trim());\n",
+        },
+      }),
+      approval: "report-rebuilt",
+      onBatch: {
+        head: home.first.head,
+        members: home.first.members.map(({ taskId, head }) => ({ taskId, head })),
+      },
+    };
+    home.approvals.set(child.taskId, child.head);
+    const prior = await home.move([home.parent, child]);
+    expect(prior.leftOut[0]?.reason).toBe(git.LEFT_OUT_WORDS.batchChanged(home.first.head));
+    home.save(home.repo.id, toldRebuild(home.record(), child, AT).record);
+    await home.move([home.report]);
+    home.save(home.repo.id, { ...home.record(), regenerated: AT });
+    await home.reload().reconcileExcluded(home.repo);
+    expect(home.wakes.filter(({ taskId }) => taskId === child.taskId)).toEqual([]);
+    expect(home.settled).toContainEqual([child.taskId]);
+    expect(home.record().leftOut.some(({ taskId }) => taskId === child.taskId)).toBe(false);
+  });
+
   it.each(["line", "batch"] as const)(
     "does not let a late repair on a retired target replace the approval in the %s",
     async (place) => {
@@ -618,8 +805,13 @@ describe("reconciling an already-directed exclusion", () => {
       }
       // A fresh click at the same head does not inherit the old click's retired-target restriction.
       seedDelivery(tasks, taskId, { mergeAuthorization: { ...kept, id: "fresh-click" } });
-      await service.checkTool.checkForCrew(taskId, { conflictRepair });
-      expect(candidateHead(saved())).toBe(late.head);
+      const fresh = await service.checkTool.checkForCrew(taskId, { conflictRepair });
+      // The batch whose checks run still carries the approved version, so there the repair waits
+      // for that batch (docs/forge.md, "A repair while its batch runs").
+      if (place === "batch") {
+        expect(fresh).toContain(REPAIR_WHILE_BATCH_RUNS(head, late.head));
+        expect(candidateHead(saved())).toBe(head);
+      } else expect(candidateHead(saved())).toBe(late.head);
     },
   );
 

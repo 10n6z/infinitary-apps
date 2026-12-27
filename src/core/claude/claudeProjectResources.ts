@@ -1,6 +1,6 @@
 import { copyFile, mkdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { folderLinkType } from "../platform";
+import { folderLinkType, hostPlatform } from "../platform";
 import { stageRunbookSkills } from "../runbooks/runbooks";
 import {
   PERSONAL_RESOURCE_RULES,
@@ -13,6 +13,7 @@ import {
   type ProjectInstructions,
   projectInstructions,
   projectSkillFolders,
+  type SkillPlace,
 } from "../session/projectResources";
 import type { SessionSpec } from "../session/session";
 import { stagePluginTrees } from "../session/stagedPlugins";
@@ -88,10 +89,10 @@ export function claudeProjectInstructionsText(instructions: ProjectInstructions)
  * working copy has now. Undefined when it has none.
  */
 export async function stageClaudeProjectSkills(
-  cwd: string,
+  place: SkillPlace,
   dir: string,
 ): Promise<string | undefined> {
-  return stageClaudeSkills(projectSkillFolders(cwd), dir, CLAUDE_PROJECT_PLUGIN);
+  return stageClaudeSkills(projectSkillFolders(place), dir, CLAUDE_PROJECT_PLUGIN);
 }
 
 /** Stage explicit skill folders only; never copy configuration or load hooks. */
@@ -182,6 +183,25 @@ export async function stageClaudePlugins(
 export const CLAUDE_PROJECT_SKILLS_DIR = "project-skills";
 
 /**
+ * The folder a coding session reads the person's own instructions, skills
+ * and plugins from: the home's set kept on a computer that runs work
+ * (`personalRoot`), otherwise the folder the client takes as `~` under the
+ * session's environment. The client asks Node's `os.homedir()`, which on
+ * Windows reads USERPROFILE whatever HOME says, so on a Windows PC where HOME
+ * names another folder (as Git for Windows, MSYS2 and Cygwin users often set
+ * it) the person's Claude folder is still under the profile. Undefined leaves
+ * the reader on this process's own home folder.
+ */
+export function claudePersonalHome(
+  spec: Pick<SessionSpec, "personalRoot">,
+  env: NodeJS.ProcessEnv,
+): string | undefined {
+  if (spec.personalRoot !== undefined) return spec.personalRoot;
+  const named = hostPlatform() === "win32" ? env.USERPROFILE : env.HOME;
+  return named?.trim() || undefined;
+}
+
+/**
  * A coding session's working copy as one attach hands it to the client: its
  * instruction file, read now, and its skills, staged in the session's own
  * folder `staged` beside its record (INF-2054); with the personal opt-in, the
@@ -190,7 +210,15 @@ export const CLAUDE_PROJECT_SKILLS_DIR = "project-skills";
  * costs those skills, never the attach.
  */
 export async function claudeProjectResources(
-  spec: Pick<SessionSpec, "cwd" | "personalResources" | "personalRoot" | "runbookSkills">,
+  spec: Pick<
+    SessionSpec,
+    | "cwd"
+    | "personalResources"
+    | "personalRoot"
+    | "runbookSkills"
+    | "noClaudePluginSkills"
+    | "noRepositorySkills"
+  >,
   home: string | undefined,
   staged: string,
   note: (line: string) => void,
@@ -199,7 +227,7 @@ export async function claudeProjectResources(
   try {
     const instructions = projectInstructions(spec.cwd);
     const skillsPlugin = await stageClaudeProjectSkills(
-      spec.cwd,
+      spec,
       join(staged, CLAUDE_PROJECT_SKILLS_DIR),
     );
     project = {
@@ -211,9 +239,9 @@ export async function claudeProjectResources(
     const instructions = projectInstructions(spec.cwd);
     project = instructions ? { instructions } : {};
   }
-  const names = new Set(projectSkillFolders(spec.cwd).map((skill) => skill.name));
+  const names = new Set(projectSkillFolders(spec).map((skill) => skill.name));
   const personal = spec.personalResources
-    ? personalResources(home, names, await personalPluginSource(spec.personalRoot))
+    ? personalResources(home, names, await personalPluginSource(spec))
     : undefined;
   if (personal) {
     project.personalInstructions = personal.instructions

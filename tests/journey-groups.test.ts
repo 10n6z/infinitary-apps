@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { DESKTOP_GROUPS, JOURNEY_GROUPS, PARALLEL_GROUPS } from "../scripts/check-lanes.mjs";
 import { timingsFromJourneyReports } from "../scripts/journey-group-timings.ts";
 import {
   fileArgument,
@@ -12,6 +13,7 @@ import {
   readJourneyTimings,
 } from "../scripts/journey-groups.ts";
 import { hostEnv } from "../src/core/hostEnv.ts";
+import { MIGRATED_DATABASE_FILE } from "./helpers/migratedDatabaseFile";
 import { root } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -19,6 +21,8 @@ import { scratchDir } from "./helpers/scratchDirs";
 // and even out the three Mac jobs". The fixture is the committed record of
 // measured times the groups are balanced by and trimmed results from a passing full check.
 const timings = readJourneyTimings();
+const linuxGroups = (lane: JourneyLane) =>
+  JOURNEY_GROUPS.find((group) => group.lane === lane)?.groups ?? 0;
 const fixture = (name: string) =>
   JSON.parse(readFileSync(join(root, "tests/fixtures/journey-groups", name), "utf8"));
 
@@ -28,23 +32,25 @@ const splits: {
   count: number;
   jobs?: string[];
 }[] = [
-  // INF-9124: the Linux sweep balances both lanes six ways.
-  { platform: "linux", lane: "parallel", count: 6 },
-  { platform: "linux", lane: "desktop", count: 6 },
+  // The Linux sweep's groups (INF-9124), widened on GitHub's free hosted
+  // machines (INF-10880): the counts JOURNEY_GROUPS gives source-journeys.yml.
+  { platform: "linux", lane: "parallel", count: linuxGroups("parallel") },
+  { platform: "linux", lane: "desktop", count: linuxGroups("desktop") },
   // verify.yml: the parallel lanes between the parallel and mac jobs.
   { platform: "mac", lane: "parallel", count: 2, jobs: ["parallel", "mac"] },
   // verify.yml: the desktop lane in two jobs, each alone on its own Mac.
   { platform: "mac", lane: "desktop", count: 2 },
   // verify.yml on GitHub's Macs (INF-6330's plan; the captain's pick on
-  // INF-9932): the parallel lanes between six parallel jobs and the mac job,
-  // and the desktop lane in six jobs, the last on the project's Mac.
+  // INF-9932; widened in INF-10880): the parallel lanes between the parallel
+  // groups and the mac job, and the desktop lane in its groups, the last on
+  // the project's Mac.
   {
     platform: "mac-hosted",
     lane: "parallel",
-    count: 7,
-    jobs: ["parallel", "parallel", "parallel", "parallel", "parallel", "parallel", "mac"],
+    count: PARALLEL_GROUPS.length + 1,
+    jobs: [...PARALLEL_GROUPS.map(() => "parallel"), "mac"],
   },
-  { platform: "mac-hosted", lane: "desktop", count: 6 },
+  { platform: "mac-hosted", lane: "desktop", count: DESKTOP_GROUPS.length },
 ];
 // The groups a split balances: on GitHub's Mac the desktop lane's last group
 // is the project Mac's journeys, whatever their time.
@@ -102,11 +108,15 @@ describe("journeyGroup", () => {
   });
 
   // The captain's pick on INF-9932 moved the batch's desktop lane to GitHub's
-  // Macs, which had never run it, so the record holds no GitHub time for its
-  // files: its five groups there balance by the project Mac's times rather
-  // than weigh every file the same.
+  // Macs, which had never run it, so the record held no GitHub time for its
+  // files: its groups there balance by the project Mac's times rather than
+  // weigh every file the same.
   it("balances a lane GitHub's Mac has no times for by the project Mac's times", () => {
-    const split = { platform: "mac-hosted", lane: "desktop", count: 6 } as const;
+    const split = {
+      platform: "mac-hosted",
+      lane: "desktop",
+      count: DESKTOP_GROUPS.length,
+    } as const;
     const projectMac = journeyGroup({ ...split, index: split.count }, timings);
     const files = laneFiles("desktop").filter((file) => !projectMac.includes(file));
     const recorded = files.filter((file) => timings.mac[file] !== undefined);
@@ -151,8 +161,12 @@ describe("journeyGroup", () => {
       "tests/e2e/quiet-messages.spec.ts",
     ];
     for (const file of kept) expect(laneFiles("desktop")).toContain(file);
-    const split = { platform: "mac-hosted", lane: "desktop", count: 6 } as const;
-    expect(journeyGroup({ ...split, index: 6 }, timings)).toEqual(kept);
+    const split = {
+      platform: "mac-hosted",
+      lane: "desktop",
+      count: DESKTOP_GROUPS.length,
+    } as const;
+    expect(journeyGroup({ ...split, index: split.count }, timings)).toEqual(kept);
     for (let index = 1; index < split.count; index += 1)
       for (const file of kept)
         expect(journeyGroup({ ...split, index }, timings), `group ${index}`).not.toContain(file);
@@ -167,7 +181,10 @@ describe("journeyGroup", () => {
 describe("fileArgument", () => {
   // devices.spec.ts ends installed-devices.spec.ts's name: a group holding the
   // one must not run the other.
+  // INF-18205: the listing failed when this file ran before another had built the run's database image,
+  // since journeys load tests/helpers/database.ts outside Vitest. So the image it names is always missing.
   it("selects exactly its own file in Playwright's own listing", () => {
+    const image = join(scratchDir("infinitary-journey-listing-"), "image.db");
     const listed = JSON.parse(
       execFileSync(
         process.execPath,
@@ -178,11 +195,16 @@ describe("fileArgument", () => {
           "--reporter=json",
           fileArgument("tests/e2e/devices.spec.ts"),
         ],
-        { cwd: root, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
+        {
+          cwd: root,
+          env: hostEnv({ [MIGRATED_DATABASE_FILE]: image }),
+          encoding: "utf8",
+          maxBuffer: 10 * 1024 * 1024,
+        },
       ),
     ) as { suites: { file: string }[] };
     expect([...new Set(listed.suites.map((suite) => suite.file))]).toEqual(["devices.spec.ts"]);
-  }, 60_000);
+  }, 95_000);
 });
 
 describe("the journey groups command", () => {
@@ -244,7 +266,10 @@ describe("timingsFromJourneyReports", () => {
     "tests/renderer/collapsedRailPanel.spec.ts": 2.4,
     "tests/renderer/detailsReveal.spec.ts": 1.2,
   };
-  const macJobs = { mac: 408, parallel: 87 };
+  // The native job's 408 seconds outside its journeys less its unit files'
+  // step, 18:19:57 to 18:22:56: those files left it for a job of their own
+  // (INF-10880), so the replay and package job's own work is the rest.
+  const macJobs = { mac: 408 - 179, parallel: 87 };
 
   it("reads each platform's file times and each Mac job's own work from the run", () => {
     const linux = fixture("linux-report.json");
@@ -267,6 +292,26 @@ describe("timingsFromJourneyReports", () => {
     expect(written.macJobs).toEqual(macJobs);
   });
 
+  // INF-18909: the recorded managed collector journey ran on three hosted
+  // Mac jobs (batch runs 51823338282, 51855447752, 51879981287).
+  it("takes the median of repeated measurements on hosted Macs", () => {
+    const reports = [249_107, 248_092, 246_950].map((duration) => ({
+      config: { metadata: { actualWorkers: 1 } },
+      suites: [
+        {
+          specs: [
+            {
+              file: "managed-reporting.spec.ts",
+              tests: [{ results: [{ duration, status: "passed" }] }],
+            },
+          ],
+        },
+      ],
+    }));
+    const written = timingsFromJourneyReports(reports, [], timings, true);
+    expect(written.macHosted).toEqual({ "tests/e2e/managed-reporting.spec.ts": 248.1 });
+  });
+
   it("keeps the record's times for what a run did not measure", () => {
     const kept = readJourneyTimings();
     expect(timingsFromJourneyReports([], [], kept)).toEqual(kept);
@@ -275,7 +320,8 @@ describe("timingsFromJourneyReports", () => {
   });
 
   // INF-6330's plan: a run on GitHub's Macs writes their own times, whose
-  // parallel journeys ran in four groups, and keeps the project's Macs' times.
+  // parallel journeys ran in four groups, and keeps the project's Macs' times;
+  // the mac job is read by its name since the unit files left it too.
   it("writes a GitHub Mac run's times as GitHub's, each parallel group a parallel job", () => {
     const kept = readJourneyTimings();
     const mac = fixture("mac-report.json");
@@ -284,7 +330,9 @@ describe("timingsFromJourneyReports", () => {
     };
     const grouped = jobs.map((job) => ({
       ...job,
-      name: job.name.replace("Parallel journeys (Mac)", "Parallel journeys (Mac; group 3/4)"),
+      name: job.name
+        .replace("Parallel journeys (Mac)", "Parallel journeys (Mac; group 3/4)")
+        .replace("Native tests, replay and package (Mac)", "Replay and package (Mac)"),
     }));
     const written = timingsFromJourneyReports([mac], [grouped], kept, true);
     expect(written.mac).toBe(kept.mac);

@@ -157,11 +157,22 @@ export const panelChannels = {
     request: z.tuple([personalIdSchema]),
     response: z.boolean(),
   },
+  // The status mark's Allow on a panel from a project's own folder whose
+  // newer version asks for more (docs/project-files.md, "Panels"): puts up
+  // its add card, which only the captain's click answers. False when
+  // nothing of this panel asks.
+  "inf:plugins:allow": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([personalIdSchema]),
+    response: z.boolean(),
+  },
   // Recovery reads metadata separately so an off inventory never mounts a panel.
   "inf:plugins:off-panels": {
     effect: "read",
     surface: "core",
-    reach: "home",
+    reach: "views",
     request: z.tuple([]),
     response: z.array(offPanelSchema),
   },
@@ -183,6 +194,17 @@ export const panelChannels = {
   // looks into each failing read not asked about before. False when nothing
   // was told: nothing is failing, or every failing read was asked already.
   "inf:plugins:ask-firstmate": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([personalIdSchema]),
+    response: z.boolean(),
+  },
+  // The captain's first press in a panel's page, as the window that drew it
+  // counts the captain's gestures in a frame (docs/live-prototype-security.md,
+  // "Sound"): kept, so its pages may start sound from their next load on.
+  // False for a panel not served now or one pressed in before.
+  "inf:plugins:pressed": {
     effect: "change",
     surface: "core",
     reach: "views",
@@ -242,12 +264,14 @@ export const panelChannels = {
   // A panel's change to one app setting on the captain's own press in it
   // (docs/ui-plugins.md, "Changing settings"): the core reads the panel's
   // grant again, builds the request as the first mate's action line does,
-  // and runs it as the captain, naming the panel on Activity. Only this
-  // computer's own window asks it: a window elsewhere keeps its own look.
+  // and runs it as the captain, naming the panel on Activity. Any window or
+  // phone may ask it (`panel-settings-from-a-view.md`): a shared setting runs
+  // as the captain, a window's own goes to the window of the computer that
+  // asked, and one that stays with the first mate's computer is refused.
   "inf:plugins:settings:change": {
     effect: "change",
     surface: "core",
-    reach: "home",
+    reach: "views",
     request: z.tuple([personalIdSchema, actionNameSchema, z.record(z.string(), z.unknown())]),
     response: z.discriminatedUnion("ok", [
       okSchema,

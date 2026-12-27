@@ -1,4 +1,5 @@
 import { type Card, onStage } from "@shared/cards";
+import type { RestartLock } from "@shared/channels/secrets";
 import { type CardIntent, cardEvidence, foldCards } from "@shared/intents";
 import type { PanelCardEmit, StoreValue } from "@shared/personal/contracts";
 import {
@@ -39,6 +40,7 @@ import {
   type NewPass,
   NO_NEW_PASS,
   newCardIndex,
+  newCardOrigin,
   newPassAfter,
   newPassDrawn,
   type OpenRecord,
@@ -51,11 +53,13 @@ import {
   returnedConversation,
   type StackEntry,
   shownEntry,
+  sideBySide,
   stackEntry,
   stackOf,
   withoutKey,
   withoutShown,
 } from "./stack";
+import { columnChange, conversationOnScreen } from "./stage/viewColumns";
 import { noteCardPress } from "./stageCleared";
 import type { ShellGet, ShellSet, ShellState } from "./store";
 import { typingInShownCard } from "./typingInCard";
@@ -81,6 +85,9 @@ export type StackSlice = {
   cards: Card[];
   /** Open shell-held records, newest opened first (one per task). */
   records: OpenRecord[];
+  /** Hide applies to this window and this start, not to other windows or later restarts. */
+  restartLockId: string | null;
+  showRestartLock: (lock: RestartLock | undefined) => void;
   cardIndex: number;
   /** A task or record pointed at a card: focus the new visit once its body is ready. */
   cardFocusRequest: number;
@@ -111,6 +118,18 @@ export type StackSlice = {
    */
   cardDrags: Record<string, number>;
   /**
+   * The entry shown when a panel was last asked into sight (`askPanelRoom`),
+   * until the card layer gives the docks back for it or lets it go: it is
+   * heard only over that entry, so a later card gives nothing up for it.
+   */
+  panelAskOver: string | null;
+  /**
+   * A panel's command or header button asked its panel into sight
+   * (docs/keyboard.md, "A panel's commands"): the shown entry gives up what
+   * folds the docks, where that brings them back (`panelsBack`).
+   */
+  askPanelRoom: () => void;
+  /**
    * In the list view, whether an entry is open in front of the list
    * (docs/renderer.md, "The list view"): window memory, read only there.
    */
@@ -124,6 +143,26 @@ export type StackSlice = {
   conversation: ConversationEntry | null;
   /** The stage's last stamped change of view (`ViewMove`). */
   viewMove: ViewMove;
+  /**
+   * How many views stand side by side now (`ColumnBand`): written by the
+   * card layer alone, from the stage's width and the Appearance switch.
+   */
+  viewBand: 1 | 2 | 3;
+  /**
+   * How far the card's column stands right of the stage's centre side by
+   * side, in px (0 in one view), written by the card layer alone: the main
+   * message and its strip stand under the card's column, as the pager does.
+   */
+  cardColumnShift: number;
+  /** The column last asked to take the keyboard (`focusColumn`), for the card layer to focus. */
+  columnFocus: { view: CenterView; seq: number };
+  /**
+   * Side by side, puts the keyboard in one view's column (docs/keyboard.md,
+   * "Side-by-side views"), first opening the conversation where it is not on
+   * screen, or closing it where the list it stands in place of is asked for.
+   * Returns whether a column took it; one view returns false.
+   */
+  focusColumn: (view: CenterView) => boolean;
   /**
    * Shows one of the stage's views as its segment of the switch does
    * (docs/renderer.md, "The center views"), sliding by their row order.
@@ -411,6 +450,7 @@ function closeHeld(s: ShellState, match: (held: OpenRecord) => boolean): Partial
       ? returnedConversation(s.conversation)
       : undefined;
   const after = {
+    viewBand: s.viewBand,
     cardView: s.cardView,
     listOpen: returned && shown.length >= LIST_LEAST ? (returned.listOpen ?? listOpen) : listOpen,
     conversation: returned?.conversation ?? s.conversation,
@@ -450,22 +490,34 @@ export async function openNotifiedCard(get: ShellGet): Promise<void> {
   get().focusCard(cardId);
 }
 
+type AsideState = Pick<ShellState, "cards"> &
+  Partial<Pick<ShellState, "letThroughCardIds" | "letThroughFocus" | "goingAsideCardIds">>;
+
 /**
  * The cards put aside that Put every card aside or bring them back would
  * bring back (INF-4002): on the stage but for being put aside, let through
  * by the project focus, and not being put aside by this window right now.
  */
-export function cardsPutAside(
-  s: Pick<ShellState, "cards"> &
-    Partial<Pick<ShellState, "letThroughCardIds" | "letThroughFocus" | "goingAsideCardIds">>,
-): Card[] {
+export function cardsPutAside(s: AsideState): Card[] {
+  return asideCards(s, false);
+}
+
+/**
+ * The cards put aside that the project focus holds back, which the key
+ * leaves put aside: its refusal names how many (#1690).
+ */
+export function cardsHeldAside(s: AsideState): Card[] {
+  return asideCards(s, true);
+}
+
+function asideCards(s: AsideState, held: boolean): Card[] {
   const holds = holdOf({
     letThroughCardIds: s.letThroughCardIds ?? [],
     letThroughFocus: s.letThroughFocus ?? null,
   });
   const going = s.goingAsideCardIds ?? [];
   return s.cards.filter(
-    (card) => card.minimized && onStage(card) && !going.includes(card.id) && !holds(card),
+    (card) => card.minimized && onStage(card) && !going.includes(card.id) && holds(card) === held,
   );
 }
 
@@ -489,6 +541,35 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
   return {
     cards: [],
     records: [],
+    restartLockId: null,
+    showRestartLock: (lock) =>
+      set((s) => {
+        if (!lock)
+          return s.restartLockId === null
+            ? s
+            : {
+                ...closeHeld(s, (held) => "restartLock" in held),
+                restartLockId: null,
+              };
+        if (s.restartLockId !== lock.id)
+          return {
+            ...toFront(s, { restartLock: lock }, (held) => "restartLock" in held),
+            restartLockId: lock.id,
+          };
+        // A status refresh neither brings a hidden card back nor takes the reader's place.
+        const current = s.records.find((held) => "restartLock" in held)?.restartLock;
+        if (
+          !current ||
+          (current.computer === lock.computer &&
+            current.takesPassword === lock.takesPassword &&
+            current.seal === lock.seal &&
+            JSON.stringify(current.setup) === JSON.stringify(lock.setup))
+        )
+          return s;
+        return {
+          records: s.records.map((held) => ("restartLock" in held ? { restartLock: lock } : held)),
+        };
+      }),
     cardIndex: 0,
     cardFocusRequest: 0,
     cardFocusTarget: null,
@@ -500,9 +581,42 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     letThroughFocus: null,
     cardsSeeded: false,
     cardDrags: {},
+    panelAskOver: null,
+    askPanelRoom: () => set((s) => ({ panelAskOver: shownEntry(s)?.id ?? null })),
     listOpen: false,
     conversation: null,
     viewMove: { seq: 0, to: "stack", motion: "slide" },
+    viewBand: 1,
+    cardColumnShift: 0,
+    columnFocus: { view: "stack", seq: 0 },
+    focusColumn: (view) => {
+      const s = get();
+      const facts = {
+        band: s.viewBand,
+        count: stackOf(s).length,
+        conversation: s.conversation != null,
+      };
+      const change = columnChange(facts, view);
+      if (change === null) return false;
+      if (change === "open") {
+        forgetConversationVisit();
+        set({ conversation: {} });
+      } else if (change === "close") get().closeConversation();
+      if (view === "stack") {
+        // The card takes the keyboard once it is drawn, as a card pointed at does.
+        const entry = stackEntry(get());
+        if (!entry) return false;
+        set((now) => ({
+          cardFocusRequest: now.cardFocusRequest + 1,
+          cardFocusTarget: entry.id,
+          cardFocusPresses: pressesSoFar(),
+          columnFocus: { view, seq: now.columnFocus.seq + 1 },
+        }));
+        return true;
+      }
+      set((now) => ({ columnFocus: { view, seq: now.columnFocus.seq + 1 } }));
+      return true;
+    },
     showList: () => {
       // Showing the list leaves the conversation, and a card a tile opened
       // no longer goes back to it.
@@ -511,6 +625,8 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     },
     showView: (view) => {
       const s = get();
+      // Side by side a segment puts the keyboard in its view's column.
+      if (sideBySide(s) && get().focusColumn(view)) return;
       const from = centerView(s);
       if (view === from) return;
       if (view === "conversation") {
@@ -626,6 +742,8 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     openConversation: (entry = {}) => {
       forgetConversationVisit();
       set((s) => ({ conversation: entry, viewMove: moveTo(s, "conversation", "slide") }));
+      // Side by side its column takes the keyboard, at the round asked.
+      if (sideBySide(get())) get().focusColumn("conversation");
     },
     closeConversation: () => {
       if (!get().conversation) return;
@@ -636,8 +754,11 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       set((s) => (s.conversation ? { conversation: { ...s.conversation, view } } : s)),
     openCardFromConversation: (cardId) => {
       const s = get();
-      const from = s.conversation;
-      if (!from || !conversationShown(s)) return;
+      // Side by side the conversation stands in its own column, opened or
+      // not, and a tile shows its card in the card's column.
+      const beside = sideBySide(s) && conversationOnScreen(s);
+      const from = s.conversation ?? (beside ? {} : null);
+      if (!from || !(conversationShown(s) || beside)) return;
       // The list's own state stays with the conversation, given back on return.
       const opening = (opened: string): ConversationEntry => ({
         ...(from.view ? { view: from.view } : {}),
@@ -849,6 +970,9 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
           cardAnswers: Object.fromEntries(
             Object.entries(s.cardAnswers).filter(([id]) => present.has(id)),
           ),
+          reviewModelPicks: Object.fromEntries(
+            Object.entries(s.reviewModelPicks).filter(([id]) => present.has(id)),
+          ),
           cardDrags: Object.fromEntries(
             Object.entries(s.cardDrags).filter(
               ([id]) => present.has(id) || s.records.some((r) => id === heldEntryId(r)),
@@ -944,11 +1068,12 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       set((s) => {
         const shown = stackOf(s);
         const visible = shown.findIndex((entry) => entry.id === visibleId);
-        const at = visible >= 0 ? visible : Math.min(Math.max(0, s.cardIndex), shown.length - 1);
+        const selected = Math.min(Math.max(0, s.cardIndex), shown.length - 1);
+        const leaving = conversationShown(s);
+        const at = newCardOrigin(leaving, visible >= 0 ? visible : selected);
         const cardIndex = newCardIndex(shown, at, s.unreadCardIds, s.newPass);
         const entry = shown[cardIndex];
         if (!entry) return {};
-        const leaving = conversationShown(s);
         if (leaving) forgetConversationVisit();
         return {
           cardIndex,

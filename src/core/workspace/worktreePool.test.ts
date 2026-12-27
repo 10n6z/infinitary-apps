@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -8,10 +9,13 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { gitStops } from "../../../tests/helpers/gitStops";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type AppPaths, appPathsFor } from "../paths";
+import { removeAll } from "../removeWhole";
 import { git } from "./git";
 import {
   keptRefFor,
@@ -19,7 +23,7 @@ import {
   WorkspaceService,
   type WorkspaceServiceOptions,
 } from "./workspaceService";
-import { isPristineSlot } from "./worktreePool";
+import { isPristineSlot, WorktreePool } from "./worktreePool";
 
 // Integration budget (docs/test-cohorts.md): real git, the slowest test
 // 2.177 s at its fastest of three eight-worker Mac runs (pass 4).
@@ -182,17 +186,42 @@ describe("warm worktree pool: a closed task's tree is reused, never dirty", () =
     expect(await git(repo, ["worktree", "list"])).not.toContain(slot as string);
   });
 
+  // INF-18986, and #1368 from outside: git cannot clean a build's read-only folder out of the
+  // tree, so the tree is retired, and it stayed in the trash for good.
+  it("deletes a returned tree whole that a read-only folder kept out of the pool", async () => {
+    const repo = await project();
+    const { paths, workspace } = service();
+    onTestFinished(() => void removeAll(paths.userData));
+    const task = await workspace.createTaskWorktree("abab3333", repo);
+    const cache = join(task.cwd, "out", "rivet@v1.2.0");
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, "rivet.go"), "package rivet\n");
+    chmodSync(cache, 0o555);
+
+    await closeTask(workspace, task);
+    await workspace.deletionsSettled();
+
+    expect(existsSync(task.cwd)).toBe(false);
+    expect(readdirSync(paths.worktreeTrashDir)).toEqual([]);
+    const copies = await git(repo, ["worktree", "list", "--porcelain"]);
+    expect(copies.match(/^worktree /gm)).toHaveLength(1);
+  });
+
   it("keeps the newest trees within the budget and retires the rest", async () => {
     const repo = await project();
-    const { workspace } = service({ pool: { idlePerRepo: 1 } });
+    const { paths, workspace } = service({ pool: { idlePerRepo: 1 } });
     const a = await workspace.createTaskWorktree("eeee1111", repo);
     const b = await workspace.createTaskWorktree("eeee2222", repo);
     await closeTask(workspace, a);
     await closeTask(workspace, b);
     expect(workspace.pooledTrees()).toHaveLength(1);
     await workspace.deletionsSettled();
-    // git forgot the retired one: only the main checkout and the kept tree.
-    const trees = (await git(repo, ["worktree", "list"])).split("\n");
+    // git forgot the retired one: only the main checkout and the kept tree,
+    // beside the checkout a Mac clones new copies from.
+    const seeds = realpathSync(dirname(paths.worktreeSeedsDir));
+    const trees = (await git(repo, ["worktree", "list"]))
+      .split("\n")
+      .filter((tree) => !tree.startsWith(join(seeds, "worktree-seeds")));
     expect(trees).toHaveLength(2);
   });
 
@@ -236,6 +265,72 @@ describe("warm worktree pool: a closed task's tree is reused, never dirty", () =
     await workspace.poolSettled();
     await workspace.deletionsSettled();
     expect(existsSync(junk)).toBe(false);
+  });
+});
+
+// INF-15335 and INF-15370: the next start must recognize both the detached slot and its new, unmarked branch.
+describe("a start interrupted before a working copy write", () => {
+  const warm = gitStops({
+    "pin slot": ([op, ref]) => op === "update-ref" && ref?.startsWith("refs/worktree/") === true,
+    "move slot": ([op, sub]) => op === "worktree" && sub === "move",
+    "switch branch": ([op]) => op === "checkout",
+    "release slot ref": ([op, sub]) => op === "update-ref" && sub === "-d",
+    "mark branch": "mark",
+  });
+  const cold = gitStops({
+    "create worktree": ([op, sub]) => op === "worktree" && sub === "add",
+    "mark cold branch": "mark",
+  });
+  it.each([...warm, ...cold])("recovers before $step", async (point) => {
+    const repo = await project();
+    const { paths, workspace } = service({ seeds: { platform: "linux" } });
+    const pooled = warm.includes(point);
+    if (pooled) {
+      const first = await workspace.createTaskWorktree("acac1111", repo);
+      dirty(first.cwd);
+      await closeTask(workspace, first);
+    }
+    const id = "acac2222";
+    const branch = "inf/plan-beds";
+    const start = (owner: WorkspaceService) =>
+      owner.createTaskWorktree(id, repo, undefined, undefined, branch);
+    await point.stop(() => start(workspace));
+    const target = join(paths.worktreesDir, id);
+    if (point.step === "switch branch")
+      expect(await git(target, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("HEAD");
+    const next = await start(new WorkspaceService(paths));
+    expect(next.cwd).toBe(target);
+    expect(next.branch).toBe(branch);
+    expect(await git(target, ["symbolic-ref", "--short", "HEAD"])).toBe(branch);
+    expect(await git(repo, ["config", "--get", `branch.${branch}.infinitaryTask`])).toBe(id);
+    expect(await git(target, ["rev-parse", "HEAD"])).toBe(await git(repo, ["rev-parse", "main"]));
+    expect(await git(target, ["for-each-ref", "refs/worktree/"])).toBe("");
+    if (pooled) {
+      if (point.step === "switch branch") expect(next.acquired?.source).toBe("pool");
+      expect(await git(target, ["status", "--porcelain", "--ignored"])).toBe("!! node_modules/");
+      expect(existsSync(join(target, "node_modules", "dep", "index.js"))).toBe(true);
+    }
+  });
+
+  it("is switched even when no ref but the pool's own holds the commit it was parked at", async () => {
+    const repo = await project();
+    const { paths, workspace } = service();
+    const first = await workspace.createTaskWorktree("adad1111", repo);
+    const parked = await commitFile(first.cwd, "work.txt", "the last task's commit\n");
+    await closeTask(workspace, first);
+    // The folder without the closed task's kept ref, as a move of the first
+    // mate that carried only branches and tags leaves it (`savedWorkRefs.ts`).
+    await git(repo, ["update-ref", "-d", keptRefFor("adad1111")]);
+    expect(await git(repo, ["for-each-ref", "--contains", parked])).toBe("");
+    const pool = new WorktreePool(paths.worktreePoolDir, (dir) =>
+      rm(dir, { recursive: true, force: true }),
+    );
+    expect(await pool.acquire(repo, join(paths.worktreesDir, "adad2222"))).toBe(true);
+
+    const next = await new WorkspaceService(paths).createTaskWorktree("adad2222", repo);
+    expect(next.acquired?.source).toBe("pool");
+    expect(await git(next.cwd, ["symbolic-ref", "--short", "HEAD"])).toBe("fm/task-adad2222");
+    expect(existsSync(join(next.cwd, "work.txt"))).toBe(false);
   });
 });
 

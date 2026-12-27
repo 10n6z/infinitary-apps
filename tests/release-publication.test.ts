@@ -29,7 +29,7 @@ import {
 import { declaredStepOnly } from "./helpers/olderCask";
 import { loadYamlFile } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
-import { baseEnv, standInGh } from "./helpers/standInGh";
+import { baseEnv, type GitHubAnswer, standInGh } from "./helpers/standInGh";
 
 /**
  * The publication half of the signed channel workflow (docs/alpha.md "The
@@ -781,6 +781,151 @@ describe("a release's published assets", () => {
     expect(gh.published(record, `v${VERSION}`)).toBeNull();
   });
 
+  // INF-19644: alpha run 52026433086 failed because the account behind both tap
+  // keys had spent its hourly limit, which reset six minutes later.
+  it("waits until the reset GitHub names when the hourly limit is spent, then creates the release", () => {
+    const gh = standInGh(COMMIT);
+    const zip = gh.zip(VERSION, "build");
+    gh.refuse([PUBLIC], [{ kind: "taken" }, { kind: "hourly", seconds: 360 }]);
+    const alpha = gh.run("match", PUBLIC, `infinitary-alpha-v${VERSION}`, zip, {
+      TARGET: "main",
+      PRERELEASE: "true",
+      LATEST: "false",
+    });
+    expect(alpha.status, alpha.stderr).toBe(0);
+    expect(alpha.stderr).toContain(
+      `(https://api.github.com/repos/${PUBLIC}/releases)\ngh-patience: waiting 361s for GitHub, then asking again`,
+    );
+    // Asked once while the limit was spent, never again before it reset.
+    expect(gh.refusals()).toEqual([{ kind: "hourly", after: 0 }]);
+    expect(gh.waited()).toBe(361);
+    expect(gh.published(PUBLIC, `infinitary-alpha-v${VERSION}`)?.[NAME]).toBe(`${VERSION} build`);
+  });
+
+  it("waits as long as a burst's limit names, and a minute, then twice as long each time, when it names nothing", () => {
+    const wait = (burst: GitHubAnswer) => {
+      const gh = standInGh(COMMIT);
+      gh.refuse([PUBLIC], [burst]);
+      const result = gh.run("match", PUBLIC, "infinitary-v0.1.29", gh.zip("0.1.29", "build"), {
+        TARGET: "main",
+        PRERELEASE: "true",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      return gh.refusals().map(({ after }) => after);
+    };
+    expect(wait({ kind: "burst", seconds: 90, named: true })).toEqual([0]);
+    expect(wait({ kind: "burst", seconds: 400 })).toEqual([0, 60, 180]);
+  });
+
+  // The shared tap's badge is another product's: a listing GitHub refused, read
+  // as "no full release", would hand it to this stable.
+  it("never reads a refused listing as a tap with no latest release", () => {
+    const stable = (answers: GitHubAnswer[]) => {
+      const gh = standInGh(COMMIT);
+      gh.seed(PUBLIC, "other-tool-v2.0.0", COMMIT, {});
+      gh.refuse([PUBLIC], answers);
+      const result = gh.run("match", PUBLIC, "infinitary-v0.1.29", gh.zip("0.1.29", "build"), {
+        TARGET: "main",
+        PRERELEASE: "false",
+        LATEST: "false",
+      });
+      return { gh, result };
+    };
+    const waited = stable([{ kind: "taken" }, { kind: "hourly", seconds: 360 }]);
+    expect(waited.result.status, waited.result.stderr).toBe(0);
+    expect(waited.gh.latest(PUBLIC)).toBe("other-tool-v2.0.0");
+    const refused = stable([{ kind: "taken" }, { kind: "forbidden" }]);
+    expect(refused.result.status).toBe(1);
+    expect(refused.result.stderr).toContain(`could not read ${PUBLIC}'s releases`);
+    expect(refused.gh.published(PUBLIC, "infinitary-v0.1.29")).toBeNull();
+  });
+
+  it("asks again when the read of a release meets a server error, which does not say it is missing", () => {
+    const gh = standInGh(COMMIT);
+    const tag = `infinitary-alpha-v${VERSION}`;
+    gh.seed(PUBLIC, tag, COMMIT, { [NAME]: `${VERSION} build` });
+    gh.refuse([PUBLIC], [{ kind: "server error" }, { kind: "server error" }]);
+    const retry = gh.run("match", PUBLIC, tag, gh.zip(VERSION, "build"), { PRERELEASE: "true" });
+    expect(retry.status, retry.stderr).toBe(0);
+    expect(retry.outputs.state).toBe("identical");
+    expect(gh.refusals().map(({ after }) => after)).toEqual([0, 30]);
+  });
+
+  /**
+   * INF-19644's rule, for every order of answers: a spent limit is waited out
+   * while the job's time allows, any other refusal ends the run at once, and
+   * only GitHub's own word that the release is missing makes one. Every order
+   * of up to BOUND answers meets the script's first requests, on a tap that
+   * holds the release and on one that does not; every later request is taken.
+   */
+  it("carries on past every spent limit, stops at every other refusal, and never makes a release GitHub did not call missing", async () => {
+    const BOUND = 2;
+    const MAY_WAIT = 1_000;
+    const kinds: GitHubAnswer[] = [
+      { kind: "taken" },
+      { kind: "hourly", seconds: 360 },
+      { kind: "burst", seconds: 90, named: true },
+      { kind: "burst", seconds: 100 },
+      { kind: "forbidden" },
+      // Resets only after the job's time for waiting is over.
+      { kind: "hourly", seconds: 3_000 },
+    ];
+    const orders = Array.from({ length: BOUND }).reduce<GitHubAnswer[][]>(
+      (shorter) => shorter.flatMap((order) => kinds.map((kind) => [...order, kind])),
+      [[]],
+    );
+    const cases = orders.flatMap((order) => [true, false].map((held) => ({ order, held })));
+    expect(cases).toHaveLength(72);
+    const tag = `infinitary-alpha-v${VERSION}`;
+    const check = async ({ order, held }: (typeof cases)[number]) => {
+      const gh = standInGh(COMMIT);
+      if (held) gh.seed(PUBLIC, tag, COMMIT, {});
+      gh.refuse([PUBLIC], order);
+      const ends = order.findIndex(
+        ({ kind, seconds }) => kind === "forbidden" || seconds === 3_000,
+      );
+      const result = await gh.runBeside("match", PUBLIC, tag, gh.zip(VERSION, "build"), {
+        TARGET: "main",
+        PRERELEASE: "true",
+        LATEST: "false",
+        RELEASE_WAIT_UNTIL: String(Math.floor(Date.now() / 1000) + MAY_WAIT),
+      });
+      const label = `${held ? "held" : "missing"}: ${JSON.stringify(order)}\n${result.stderr}`;
+      expect(result.status, label).toBe(ends < 0 ? 0 : 1);
+      const creates = gh.calls().filter(([, verb]) => verb === "create").length;
+      if (held) expect(creates, label).toBe(0);
+      // A first read GitHub refused for good says nothing, so nothing is made after it.
+      if (ends === 0) expect(creates, label).toBe(0);
+      if (ends < 0) expect(gh.published(PUBLIC, tag)?.[NAME], label).toBe(`${VERSION} build`);
+      const passed = order.slice(0, ends < 0 ? undefined : ends);
+      const spent = passed.reduce((sum, { seconds = 0 }) => sum + seconds, 0);
+      expect(gh.waited(), label).toBeGreaterThanOrEqual(spent);
+      expect(gh.waited(), label).toBeLessThanOrEqual(MAY_WAIT);
+      // An hourly limit refuses at one moment, then is not asked again before its
+      // reset; a refusal that is not a limit is never asked again. A moment can
+      // hold two requests: gh calls a refused upload "release not found", so the
+      // read that says why is refused too.
+      const met = order.slice(0, ends < 0 ? undefined : ends + 1);
+      for (const once of ["hourly", "forbidden"] as const) {
+        const refused = gh.refusals().filter(({ kind }) => kind === once);
+        const moments = new Set(refused.map(({ after }) => after));
+        expect(moments.size, label).toBe(met.filter(({ kind }) => kind === once).length);
+      }
+      // The refusal that ends a run ends it at once.
+      if (ends >= 0) expect(gh.refusals().at(-1)?.after, label).toBe(gh.waited());
+    };
+    const left = [...cases];
+    // A failed case waits for the runs beside it: the cleanup after this test
+    // takes the stand-ins away, and a script still running would then find the
+    // machine's own gh and sleep.
+    const lanes = await Promise.allSettled(
+      Array.from({ length: 8 }, async () => {
+        for (let next = left.pop(); next; next = left.pop()) await check(next);
+      }),
+    );
+    for (const lane of lanes) if (lane.status === "rejected") throw lane.reason;
+  });
+
   it("refuses a record whose tag names another commit, and a sidecar that disagrees", () => {
     const gh = standInGh(COMMIT);
     gh.seed(PRIVATE, `v${VERSION}`, OTHER_COMMIT, {});
@@ -923,8 +1068,13 @@ describe("the Homebrew-free feed publication", () => {
       const folder = join(temp, "public-verify");
       mkdirSync(folder, { recursive: true });
       const windowsName = `Infinitary-${version}-windows-x64-setup.exe`;
+      const windowsZipName = `Infinitary-${version}-windows-x64.zip`;
       const installer = join(folder, windowsName);
-      if (windows) writeFileSync(installer, bytes);
+      const windowsZip = join(folder, windowsZipName);
+      if (windows) {
+        writeFileSync(installer, bytes);
+        writeFileSync(windowsZip, Buffer.concat([bytes, Buffer.from("zip")]));
+      }
       const zipName = `Infinitary-${version}-universal.zip`;
       const dmgName = `Infinitary-${version}-mac-universal.dmg`;
       const zip = join(folder, zipName);
@@ -955,6 +1105,7 @@ describe("the Homebrew-free feed publication", () => {
         ZIP_NAME: zipName,
         DMG_NAME: dmgName,
         WINDOWS_NAME: windows ? windowsName : "",
+        WINDOWS_ZIP_NAME: windows ? windowsZipName : "",
       };
       // Each publisher runs as its job's step declares it, in that job's workspace.
       const step = (workspace: string, command: string, more: Record<string, string> = {}) =>
@@ -968,6 +1119,7 @@ describe("the Homebrew-free feed publication", () => {
           ZIP: zip,
           DMG: dmg,
           WINDOWS: windows ? installer : "",
+          WINDOWS_ZIP: windows ? windowsZip : "",
           LINUX: folder,
         });
         if (upload.status !== 0) return { ...upload, work };
@@ -979,6 +1131,7 @@ describe("the Homebrew-free feed publication", () => {
               DIST_ZIP: zip,
               DIST_DMG: dmg,
               DIST_WINDOWS: windows ? installer : "",
+              DIST_WINDOWS_ZIP: windows ? windowsZip : "",
             });
       expect(existsSync(brewCalled)).toBe(false);
       return { ...result, work };
@@ -1051,17 +1204,27 @@ describe("the Homebrew-free feed publication", () => {
       readFileSync(join(rehearsal.work, "feeds", PUBLIC_RELEASE_NAMES.buildsFile), "utf8"),
     );
     const name = "Infinitary-0.5.0-alpha.9-windows-x64-setup.exe";
+    const zipName = "Infinitary-0.5.0-alpha.9-windows-x64.zip";
     const key = `releases/v0.5.0-alpha.9/${name}`;
+    const zipKey = `releases/v0.5.0-alpha.9/${zipName}`;
     expect(rehearsed.channels.alpha.systems.windows.x64.exe.url).toBe(
       `${releaseSource.downloadBase}${key}`,
+    );
+    expect(rehearsed.channels.alpha.systems.windows.x64.zip.url).toBe(
+      `${releaseSource.downloadBase}${zipKey}`,
     );
     const live = f.publish("0.5.0-alpha.9", "live", false, true);
     expect(live.status, live.stderr).toBe(0);
     const exe = f.read(PUBLIC_RELEASE_NAMES.buildsFile).channels.alpha.systems.windows.x64.exe;
     expect(exe).toEqual(rehearsed.channels.alpha.systems.windows.x64.exe);
     expect(exe.sha256).toBe(sha256Of(Buffer.from(f.object(key).bytes, "base64")));
+    const zip = f.read(PUBLIC_RELEASE_NAMES.buildsFile).channels.alpha.systems.windows.x64.zip;
+    expect(zip.sha256).toBe(sha256Of(Buffer.from(f.object(zipKey).bytes, "base64")));
     expect(Buffer.from(f.object(`${key}.sha256`).bytes, "base64").toString()).toBe(
       `${exe.sha256}  ${name}\n`,
+    );
+    expect(Buffer.from(f.object(`${zipKey}.sha256`).bytes, "base64").toString()).toBe(
+      `${zip.sha256}  ${zipName}\n`,
     );
     expect(
       parseBuilds(f.read(PUBLIC_RELEASE_NAMES.buildsFile), PUBLIC_RELEASE_NAMES),

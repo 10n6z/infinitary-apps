@@ -1,5 +1,6 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { writeNodeStandIn } from "./nodeStandIn";
 
 export type StandInTailscaleConfig = {
   /** Initial backendState emitted after start ("NeedsLogin" | "Running"). */
@@ -30,6 +31,18 @@ export type StandInTailscaleConfig = {
   dialMap?: Record<string, string>;
   /** Optional file path where the stand-in writes its own process PID on startup. */
   pidFile?: string;
+  /**
+   * Where a listen asked through the dial proxy is heard, as the helper's
+   * `listen` request listens on the tailnet: port -> "127.0.0.1:port" this
+   * stand-in binds for it. A port not named is refused.
+   */
+  listenMap?: Record<string, string>;
+  /**
+   * Status lines the real helper printed (`tests/fixtures/tailscale-status/`),
+   * sent as they are after each start's `ready`, in place of the stand-in's
+   * own status.
+   */
+  statusLines?: string[];
 };
 
 /**
@@ -63,10 +76,11 @@ export function writeTailscaleStandIn(dir: string, config: StandInTailscaleConfi
     signInAfterMs: config.signInAfterMs ?? 0,
     dialMap: config.dialMap ?? {},
     pidFile: config.pidFile ?? "",
+    listenMap: config.listenMap ?? {},
+    statusLines: config.statusLines ?? [],
   });
 
-  const source = `#!${process.execPath}
-import { existsSync, writeFileSync } from "node:fs";
+  const source = `import { existsSync, writeFileSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import { createInterface } from "node:readline";
 
@@ -107,6 +121,38 @@ function statusEvent() {
   };
 }
 
+// A listen held open by its proxy connection, as the helper's own: each
+// connection heard is forwarded to the asker's loopback channel with its token.
+function listenFor(control, req) {
+  const at = cfg.listenMap[String(req.listen)];
+  if (!at) {
+    control.end(JSON.stringify({ ok: false, error: "listen not mapped" }) + "\\n");
+    return;
+  }
+  const server = createServer((peerSock) => {
+    const [fHost, fPortStr] = req.forwardAddr.split(":");
+    const fwd = createConnection({ host: fHost, port: Number(fPortStr) });
+    fwd.once("connect", () => {
+      fwd.write(JSON.stringify({ token: req.token, caller: cfg.caller }) + "\\n");
+      peerSock.pipe(fwd);
+      fwd.pipe(peerSock);
+    });
+    fwd.once("error", () => peerSock.destroy());
+    peerSock.once("error", () => fwd.destroy());
+  });
+  server.once("error", (err) => {
+    control.end(JSON.stringify({ ok: false, error: err.message }) + "\\n");
+  });
+  const lastColon = at.lastIndexOf(":");
+  server.listen(Number(at.slice(lastColon + 1)), at.slice(0, lastColon), () => {
+    control.write(JSON.stringify({ ok: true, tailscaleIPs: cfg.tailscaleIPs, dnsName: cfg.dnsName }) + "\\n");
+  });
+  const stop = () => { try { server.close(); } catch {} };
+  control.on("data", () => {});
+  control.once("close", stop);
+  control.once("error", stop);
+}
+
 function startServers(cmd) {
   hostname = cmd.hostname || hostname;
   token = cmd.token || "";
@@ -124,6 +170,7 @@ function startServers(cmd) {
       let req;
       try { req = JSON.parse(line); } catch { localSock.destroy(); return; }
       if (req.token !== token) { localSock.destroy(); return; }
+      if (req.listen) { listenFor(localSock, req); return; }
       const mapped = cfg.dialMap[req.target] || req.target;
       const lastColon = mapped.lastIndexOf(":");
       const host = mapped.slice(0, lastColon);
@@ -147,7 +194,11 @@ function startServers(cmd) {
   dialServer.listen(0, "127.0.0.1", () => {
     const addr = dialServer.address();
     emit({ event: "ready", id: cmd.id, dialAddr: "127.0.0.1:" + addr.port });
-    emit(statusEvent());
+    if (cfg.statusLines.length > 0) {
+      for (const line of cfg.statusLines) process.stdout.write(line + "\\n");
+    } else {
+      emit(statusEvent());
+    }
 
     if (cfg.peerListenFile && forwardAddr) {
       peerServer = createServer((peerSock) => {
@@ -224,7 +275,6 @@ rl.on("line", (line) => {
 rl.on("close", shutdown);
 `;
 
-  writeFileSync(scriptPath, source, "utf8");
-  chmodSync(scriptPath, 0o755);
+  writeNodeStandIn(scriptPath, source);
   return scriptPath;
 }

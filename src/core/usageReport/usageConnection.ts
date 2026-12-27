@@ -3,18 +3,23 @@ import { lookup } from "node:dns/promises";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { dirname, join } from "node:path";
+import { createSecureContext } from "node:tls";
 import * as m from "@shared/i18n/messages.generated";
+import { PolicyLocked } from "@shared/managedPolicy";
 import type { SecretConsumer } from "@shared/secrets";
 import type { UsageReportingRefusalReason } from "@shared/usage";
 import {
   type UsageConnectionProblem,
+  type UsageConnectionProtocol,
   type UsageConnectionSave,
   type UsageConnectionSaved,
   type UsageConnectionView,
   usageConnectionFormatSchema,
+  usageConnectionProtocolSchema,
 } from "@shared/usageConnection";
 import { z } from "zod";
 import { claudeLoginEmail, defaultClaudeConfigDir } from "../claude/claudeQuota";
+import { grpcCollector } from "../claude/otlpGrpc";
 import type { CoreServices } from "../coreServices";
 import { hostEnv } from "../hostEnv";
 import {
@@ -25,16 +30,19 @@ import {
 import type { IntegrationKeys } from "../integrations/secrets";
 import type { AppPaths } from "../paths";
 import {
+  assertCustomApiAddresses,
   assertCustomHeaders,
   type CustomNetworkMode,
   classifyCustomApiAddresses,
   customApiHostname,
 } from "../pi/customApiPolicy";
-import type { SecretBroker } from "../secrets/brokers";
+import type { BrokerInput, SecretBroker } from "../secrets/brokers";
 import { canonical, sha256 } from "../secrets/custody";
+import type { KeyPlace, KeyPlaceTarget } from "../secrets/keyPlaces";
 import type { HomeUsageFacts } from "../storage/homeUsage";
 import { collectorFailureOf, computerRoots } from "../trustedRoots";
-import { type CompanyHosts, companyUsageDestinations, hostnameOf } from "./companyDestination";
+import { type CompanyHosts, type companyUsageDestinations, hostnameOf } from "./companyDestination";
+import { otlpProtobuf } from "./otlpProtobuf";
 import { appSessionWords } from "./sessionWords";
 import type { UsageReportDestination } from "./usageReporter";
 import type { OtlpSignal } from "./usageReportFormats";
@@ -54,12 +62,21 @@ export const USAGE_REPORT_BROKER = "usage-report";
 export const CONNECTION_SEND_MS = 10 * 60_000;
 
 const POST_TIMEOUT_MS = 10_000;
+/**
+ * The largest Export request one gRPC call carries: gRPC's usual receive
+ * limit, an OpenTelemetry Collector's default among them. Ten minutes of
+ * turns with their words can pass it, so a signal's batch goes as several
+ * calls that each stay under it.
+ */
+const GRPC_MESSAGE_BYTES = 4 * 1024 * 1024;
 const SIGNALS = ["metrics", "logs", "traces"] as const satisfies readonly OtlpSignal[];
 
 const savedSchema = z.object({
   endpoint: z.string(),
   mode: z.enum(["public", "private", "local"]),
   format: usageConnectionFormatSchema,
+  /** Written only over gRPC, so a file saved before the choice existed reads as OTLP/HTTP. */
+  protocol: z.literal("grpc").optional(),
   headers: z.array(z.object({ name: z.string(), ref: z.string() })),
   /** Written only while on, so a file saved before the switch existed, or by a build without it, reads as off. */
   words: z.literal(true).optional(),
@@ -71,13 +88,21 @@ export type UsageConnectionDeps = {
   file: string;
   keys: IntegrationKeys;
   resolve?: McpResolver;
-  /** Where a send goes; the guarded fetch of the saved address unless a check stands one in. */
+  /** Where an OTLP/HTTP send goes; the guarded fetch of the saved address unless a check stands one in. */
   fetchFor?: (saved: { endpoint: string; mode: CustomNetworkMode }) => typeof fetch;
   /**
    * The person's Claude Code sign-in email, read now, which every record
    * carries as `user.email` so a per-person view counts their work.
    */
   email?: () => string | undefined;
+  /** The largest Export request one gRPC call carries; gRPC's usual limit unless a check stands in a smaller collector. */
+  grpcMessageBytes?: number;
+  /**
+   * The administrator's policy turns the person's connection off on this
+   * computer, read now (docs/managed-policy.md): it sends nothing and takes
+   * no save, while staying saved so Remove can still forget it.
+   */
+  locked?: () => boolean;
 };
 
 export type UsageConnection = {
@@ -101,6 +126,8 @@ export type UsageConnection = {
   refusal(): UsageReportingRefusalReason | undefined;
   /** Sends what is waiting, once, as the app stops. */
   stop(): Promise<void>;
+  /** The administrator's policy changed: locked, what waits is dropped, never held for later. */
+  policyChanged(): void;
 };
 
 class Refused extends Error {
@@ -114,8 +141,9 @@ const lookupAll: McpResolver = async (hostname) =>
 
 /**
  * The reporting connection a person adds (docs/usage-report.md, "The
- * person's reporting connection"): an OTLP/HTTP address reached the way an
- * MCP server's is - its network class read on Save and held on every send -
+ * person's reporting connection"): an OTLP/HTTP or OTLP/gRPC address reached
+ * the way an MCP server's is - its network class read on Save and held on
+ * every send -
  * but checked against the computer's trusted list, as the company setup's
  * collector is, its headers kept as hidden Secrets entries the module never
  * reads back, and the one format the tool reading it takes. Save is the person's
@@ -124,6 +152,7 @@ const lookupAll: McpResolver = async (hostname) =>
  */
 export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
   const resolve = deps.resolve ?? lookupAll;
+  const locked = deps.locked ?? (() => false);
   const fetchFor =
     deps.fetchFor ??
     ((saved) =>
@@ -141,12 +170,79 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let refusal: UsageReportingRefusalReason | undefined;
 
+  const sendAll = (
+    connection: SavedConnection,
+    bodies: Partial<Record<OtlpSignal, string>>,
+    headers?: Headers,
+  ): Promise<SignalAnswers> =>
+    connection.protocol === "grpc"
+      ? exportAll(connection, bodies, resolve, deps.grpcMessageBytes ?? GRPC_MESSAGE_BYTES, headers)
+      : postAll(connection, bodies, fetchFor(connection), headers);
+
+  /** A given header being tried beside the kept ones, by its one-use id. */
+  const trying = new Map<string, { name: string; value: string }>();
+  /** One empty batch with the new header and every other the connection sends, whose values only the broker reads. */
+  const tryHeader = async (
+    connection: SavedConnection,
+    header: { name: string; value: string },
+  ): Promise<SignalAnswers> => {
+    const bodies = { metrics: JSON.stringify({ [OTLP_ARRAY.metrics]: [] }) };
+    if (!connection.headers.some((each) => !sameName(each.name, header.name)))
+      return sendAll(connection, bodies, new Headers([[header.name, header.value]]));
+    const id = randomUUID();
+    trying.set(id, header);
+    try {
+      const used = await deps.keys.use({
+        id: randomUUID(),
+        reason: m.settingsUsageConnectionUseReason({ host: new URL(connection.endpoint).host }),
+        broker: USAGE_REPORT_BROKER,
+        input: { bodies, trying: id },
+      });
+      return used.state === "completed" ? (used.result as SignalAnswers) : {};
+    } finally {
+      trying.delete(id);
+    }
+  };
+
   deps.keys.registerBroker(
     reportBroker(
       () => saved,
-      fetchFor,
+      sendAll,
+      trying,
       () => (unreadable ? undefined : (saved?.headers.map((header) => header.ref) ?? [])),
     ),
+  );
+
+  /** The one save: the file first, then memory; what waits in the old shape is dropped. */
+  const commit = async (next: SavedConnection): Promise<void> => {
+    const before = saved;
+    write(deps.file, next);
+    saved = next;
+    unreadable = false;
+    refusal = undefined;
+    // What waits was built in the old format for the old address; sent now it would reach
+    // the new address, or a tool reading the new format, in the old format, so it is dropped.
+    // With words just turned off it may hold words the person no longer sends: dropped too.
+    if (
+      before?.endpoint !== next.endpoint ||
+      before?.format !== next.format ||
+      (before?.words && !next.words)
+    )
+      dropWaiting();
+    await forgetUnnamed(before, next);
+  };
+
+  deps.keys.registerPlace?.(
+    headerPlace({
+      saved: () => saved,
+      locked,
+      resolve,
+      tryHeader,
+      commit,
+      replaced: () => {
+        refusal = undefined;
+      },
+    }),
   );
 
   const send = async (): Promise<void> => {
@@ -155,7 +251,7 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
     const batch = waiting;
     waiting = {};
     const connection = saved;
-    if (!connection) return;
+    if (!connection || locked()) return;
     const bodies: Partial<Record<OtlpSignal, string>> = {};
     for (const signal of SIGNALS) {
       const entries = batch[signal];
@@ -166,7 +262,7 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
     let answers: SignalAnswers;
     try {
       if (connection.headers.length === 0) {
-        answers = await postAll(connection, bodies, fetchFor(connection));
+        answers = await sendAll(connection, bodies);
       } else {
         const used = await deps.keys.use({
           id: randomUUID(),
@@ -189,9 +285,16 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
     for (const [signal, answer] of Object.entries(answers)) {
       if ("failure" in answer) {
         console.warn(
-          `[usage report] ${host} unreachable for a ${signal} batch (${answer.failure}); dropped`,
+          `[usage report] ${host} unreachable for a ${signal} batch (${answer.failure}${"grpc" in answer ? `, gRPC ${answer.grpc}` : ""}); dropped`,
         );
         failed ??= answer.failure;
+      } else if ("grpc" in answer) {
+        if (answer.grpc !== 0) {
+          console.warn(
+            `[usage report] ${host} refused a ${signal} batch (gRPC ${answer.grpc}); dropped`,
+          );
+          failed ??= "refused";
+        }
       } else if (answer.status < 200 || answer.status >= 300) {
         console.warn(
           `[usage report] ${host} refused a ${signal} batch (HTTP ${answer.status}); dropped`,
@@ -207,7 +310,12 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
     id: "person-connection",
     format: connection.format,
     endpoints: Object.fromEntries(
-      SIGNALS.map((signal) => [signal, `${connection.endpoint}/v1/${signal}`]),
+      SIGNALS.map((signal) => [
+        signal,
+        connection.protocol === "grpc"
+          ? connection.endpoint
+          : `${connection.endpoint}/v1/${signal}`,
+      ]),
     ),
     // Kept headers never leave Secrets: `post` sends through the broker.
     headers: () => Promise.resolve({}),
@@ -216,6 +324,7 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
     ...(connection.words ? { words: true as const } : {}),
     ...(connection.format === "claude-code" ? { claudeFromLedger: true as const } : {}),
     post: (signal, body) => {
+      if (locked()) return Promise.resolve(202);
       const entries = (body as Record<string, unknown>)[OTLP_ARRAY[signal]];
       if (Array.isArray(entries) && entries.length > 0) {
         waiting[signal] = [...(waiting[signal] ?? []), ...entries];
@@ -230,19 +339,31 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
 
   return {
     view: () => viewOf(saved),
-    host: () => (saved ? new URL(saved.endpoint).host : null),
-    refusal: () => refusal,
+    host: () => (saved && !locked() ? new URL(saved.endpoint).host : null),
+    refusal: () => (locked() ? undefined : refusal),
     destinations: (company) => {
-      if (!saved) return [];
+      if (!saved || locked()) return [];
       const host = hostnameOf(saved.endpoint);
       if (company?.allWork.includes(host)) return [];
       return [destination(saved)];
     },
     stop: send,
+    policyChanged() {
+      if (!locked()) return;
+      dropWaiting();
+      refusal = undefined;
+    },
     async save(input) {
+      if (locked()) throw new PolicyLocked("disableUsageConnection");
       const kept: string[] = [];
       try {
-        const place = await placeOf(input.endpoint, resolve);
+        // An older window sends no protocol: the one saved stays at the same address.
+        let protocol: UsageConnectionProtocol = input.protocol ?? saved?.protocol ?? "http";
+        let place = await placeOf(input.endpoint, protocol, resolve);
+        if (!input.protocol && protocol !== "http" && place.endpoint !== saved?.endpoint) {
+          protocol = "http";
+          place = await placeOf(input.endpoint, protocol, resolve);
+        }
         const sameAddress = saved?.endpoint === place.endpoint;
         const headers = input.headers.map((header) => {
           const value = header.value ?? "";
@@ -265,6 +386,7 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
         const next: SavedConnection = {
           ...place,
           format: input.format,
+          ...(protocol === "grpc" ? { protocol: "grpc" as const } : {}),
           headers: [],
           ...(input.words ? { words: true as const } : {}),
         };
@@ -282,21 +404,7 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
           kept.push(ref);
           next.headers.push({ name: header.name, ref });
         }
-        const before = saved;
-        write(deps.file, next);
-        saved = next;
-        unreadable = false;
-        refusal = undefined;
-        // What waits was built in the old format for the old address; sent now it would reach
-        // the new address, or a tool reading the new format, in the old format, so it is dropped.
-        // With words just turned off it may hold words the person no longer sends: dropped too.
-        if (
-          before?.endpoint !== next.endpoint ||
-          before?.format !== next.format ||
-          (before?.words && !next.words)
-        )
-          dropWaiting();
-        await forgetUnnamed(before, next);
+        await commit(next);
         return { saved: true, view: viewOf(saved) };
       } catch (caught) {
         for (const ref of kept) await deps.keys.forgetHidden(ref).catch(() => false);
@@ -333,6 +441,154 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
 /** The Secrets owner of the connection's kept headers (docs/secrets.md, "App sign-ins"). */
 const USAGE_REPORT_CONSUMER = "usage-report" satisfies SecretConsumer;
 
+/** A person's words for each format, as the form's choices say them. */
+const FORMAT_WORDS: Record<SavedConnection["format"], () => string> = {
+  standard: m.settingsUsageConnectionReadsStandard,
+  "claude-code": m.settingsUsageConnectionReadsClaudeCode,
+};
+
+/** What adding the connection starts sending, as its form says above Save. */
+function sends({ endpoint, format }: SavedConnection): string {
+  const { host } = new URL(endpoint);
+  const usage =
+    format === "claude-code"
+      ? m.settingsUsageConnectionClaudeCode({ host })
+      : m.settingsUsageConnectionStandard({ host });
+  return `${usage} ${m.settingsUsageConnectionGivenEmail()}`;
+}
+
+/**
+ * A kept secret given as one of the connection's headers (docs/secrets.md,
+ * "The other places a key goes"). With an address it adds the connection;
+ * without one it sets a header on the saved one and keeps the others. An
+ * empty batch tries it, which carries no usage: a collector that checks the
+ * header refuses it, and one that needs none takes anything.
+ */
+function headerPlace(at: {
+  saved: () => SavedConnection | null;
+  locked: () => boolean;
+  resolve: McpResolver;
+  tryHeader: (
+    connection: SavedConnection,
+    header: { name: string; value: string },
+  ) => Promise<SignalAnswers>;
+  commit: (next: SavedConnection) => Promise<void>;
+  replaced: () => void;
+}): KeyPlace {
+  return {
+    id: "usage-report",
+    // i18n-exempt: served to the asking agent, which reads English
+    takes:
+      "field, the header's name, such as authorization; to add the reporting connection, with.address, and optionally with.format (standard or claude-code) and with.protocol (http or grpc)",
+    reads: ["field"],
+    settings: ["address", "format", "protocol"],
+    async find({ field, with: settings = {} }): Promise<KeyPlaceTarget | { refused: string }> {
+      // i18n-exempt: served to the asking agent, which reads English
+      if (at.locked()) return { refused: "the organization's policy turns usage reporting off" };
+      // i18n-exempt: served to the asking agent, which reads English
+      if (!field) return { refused: "it needs a header's name as field" };
+      const now = at.saved();
+      const adding = settings.address !== undefined;
+      // i18n-exempt: served to the asking agent, which reads English
+      if (now && adding)
+        return {
+          refused: "a reporting connection is there already: leave with off to set its header",
+        };
+      if (!now && !adding)
+        // i18n-exempt: served to the asking agent, which reads English
+        return { refused: "there is no reporting connection: add one with with.address" };
+      if (!adding && Object.keys(settings).length > 0)
+        // i18n-exempt: served to the asking agent, which reads English
+        return { refused: "format and protocol go only with the address of a new connection" };
+      const format = usageConnectionFormatSchema.safeParse(settings.format ?? "standard");
+      const protocol = usageConnectionProtocolSchema.safeParse(settings.protocol ?? "http");
+      if (!format.success || !protocol.success)
+        // i18n-exempt: served to the asking agent, which reads English
+        return {
+          refused: "with.format is standard or claude-code, and with.protocol http or grpc",
+        };
+      const headers = now?.headers ?? [];
+      try {
+        assertCustomHeaders(
+          [...headers.filter((each) => !sameName(each.name, field)), { name: field }].map(
+            ({ name }) => ({ name, value: "kept" }),
+          ),
+          false,
+        );
+      } catch {
+        // i18n-exempt: served to the asking agent, which reads English
+        return { refused: "that header cannot be sent" };
+      }
+      let connection: SavedConnection;
+      if (now) connection = now;
+      else {
+        try {
+          connection = {
+            ...(await placeOf(settings.address ?? "", protocol.data, at.resolve)),
+            format: format.data,
+            ...(protocol.data === "grpc" ? { protocol: "grpc" as const } : {}),
+            headers: [],
+          };
+        } catch (caught) {
+          const problem = caught instanceof Refused ? caught.problem : "address";
+          // i18n-exempt: served to the asking agent, which reads English
+          return { refused: `that address cannot be used (${problem})` };
+        }
+      }
+      return {
+        name: m.settingsUsageConnectionTitle(),
+        field,
+        sentTo: [new URL(connection.endpoint).origin],
+        adds: !now,
+        replaces: headers.some((each) => sameName(each.name, field)),
+        ...(now
+          ? {}
+          : {
+              details: [
+                { name: m.settingsUsageConnectionAddress(), value: connection.endpoint },
+                { name: m.settingsUsageConnectionReads(), value: FORMAT_WORDS[format.data]() },
+                { name: m.secretsGiveOnceAllowed(), value: sends(connection) },
+              ],
+            }),
+        // A policy that locks it, or any change to what is saved, makes it another target.
+        at: () => ({ locked: at.locked(), saved: canonical(at.saved()), connection, field }),
+        async give({ value, keep }) {
+          const { metrics: answer } = await at.tryHeader(connection, {
+            name: field,
+            value: value.toString("utf8"),
+          });
+          const taken =
+            answer !== undefined &&
+            !("failure" in answer) &&
+            ("grpc" in answer ? answer.grpc === 0 : answer.status >= 200 && answer.status < 300);
+          // i18n-exempt: never shown; a give that throws says only that the service did not take the key
+          if (!taken) throw new Error("The collector did not take the header.");
+          const ref = await keep(
+            m.settingsUsageConnectionSecretLabel({ name: field }),
+            USAGE_REPORT_CONSUMER,
+          );
+          const kept = connection.headers.map((each) =>
+            sameName(each.name, field) ? { name: each.name, ref } : each,
+          );
+          await at.commit({
+            ...connection,
+            headers: kept.some((each) => each.ref === ref) ? kept : [...kept, { name: field, ref }],
+          });
+        },
+      };
+    },
+    holding: (refs) =>
+      at.saved()?.headers.some((each) => refs.includes(each.ref))
+        ? [m.settingsUsageConnectionTitle()]
+        : [],
+    replaced(refs) {
+      if (at.saved()?.headers.some((each) => refs.includes(each.ref))) at.replaced();
+    },
+  };
+}
+
+const sameName = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
+
 function personOf(email: string | undefined): Pick<UsageReportDestination, "person"> {
   return email ? { person: { "user.email": email } } : {};
 }
@@ -349,15 +605,21 @@ function viewOf(saved: SavedConnection | null): UsageConnectionView {
     ? {
         endpoint: saved.endpoint,
         format: saved.format,
+        ...(saved.protocol ? { protocol: saved.protocol } : {}),
         headers: saved.headers.map(({ name }) => ({ name })),
         ...(saved.words ? { words: true } : {}),
       }
     : null;
 }
 
-/** The address's network class now, from every DNS answer of its name, as an MCP server's is read. */
+/**
+ * The address's network class now, from every DNS answer of its name, as an
+ * MCP server's is read. Over gRPC it saves as its origin, since a gRPC call
+ * names its own path.
+ */
 async function placeOf(
   endpoint: string,
+  protocol: UsageConnectionProtocol,
   resolve: McpResolver,
 ): Promise<{ endpoint: string; mode: CustomNetworkMode }> {
   let hostname: string;
@@ -382,6 +644,7 @@ async function placeOf(
     throw new Refused("plain-http");
   try {
     const base = holdMcpDestination(endpoint.trim(), mode).baseUrl;
+    if (protocol === "grpc") return { endpoint: new URL(base).origin, mode };
     // A signal's own address, as a tool's guide often shows, saves as the base it sits under.
     return { endpoint: base.replace(/\/v1\/(?:metrics|logs|traces)$/, ""), mode };
   } catch {
@@ -389,9 +652,14 @@ async function placeOf(
   }
 }
 
-/** Each signal's answer: the collector's HTTP status, or why it gave none. */
+/** Each signal's answer: the collector's HTTP status or gRPC status code, or why it gave none. */
 type SignalAnswers = Partial<
-  Record<OtlpSignal, { status: number } | { failure: "secure-connection" | "unreachable" }>
+  Record<
+    OtlpSignal,
+    | { status: number }
+    | { grpc: number }
+    | { failure: "secure-connection" | "unreachable"; grpc?: number }
+  >
 >;
 
 /**
@@ -436,6 +704,106 @@ async function postAll(
 }
 
 /**
+ * Sends each signal's body to the saved origin as OTLP/gRPC Export calls of
+ * protobuf, each under `messageBytes`, on a channel made for this send
+ * alone: the name is resolved again and every answer held to the saved
+ * network class, the channel connects only to those addresses, and a secure
+ * origin is checked against the computer's trusted list, as the HTTP posts
+ * are. A signal's answer is its first refusal, else success. A call that
+ * gets no answer ends the send, as in `postAll`.
+ */
+async function exportAll(
+  connection: SavedConnection,
+  bodies: Partial<Record<OtlpSignal, string>>,
+  resolve: McpResolver,
+  messageBytes: number,
+  headers: Headers = new Headers(),
+): Promise<SignalAnswers> {
+  const answers: SignalAnswers = {};
+  const signals = SIGNALS.filter((signal) => bodies[signal] !== undefined);
+  const url = new URL(connection.endpoint);
+  const hostname = url.hostname.replace(/^\[|\]$/g, "");
+  let addresses: readonly string[];
+  try {
+    addresses = isIP(hostname) ? [hostname] : await resolve(hostname);
+    assertCustomApiAddresses(addresses, connection.mode);
+  } catch {
+    for (const signal of signals) answers[signal] = { failure: "unreachable" };
+    return answers;
+  }
+  const collector = grpcCollector(
+    url.origin,
+    url.protocol === "https:" ? createSecureContext({ ca: computerRoots() }) : undefined,
+    (line) => console.warn(`[usage report] ${url.host}: ${line}`),
+    addresses,
+  );
+  const metadata = Object.fromEntries(headers);
+  let failed: { failure: "secure-connection" | "unreachable"; grpc: number } | undefined;
+  try {
+    for (const signal of signals) {
+      if (failed) {
+        answers[signal] = failed;
+        continue;
+      }
+      let messages: Buffer[];
+      try {
+        messages = exportRequests(signal, JSON.parse(bodies[signal] as string), messageBytes);
+      } catch (caught) {
+        const reason = caught instanceof Error ? caught.message : "error";
+        console.warn(
+          `[usage report] ${url.host}: a ${signal} batch cannot be written as protobuf (${reason}); dropped`,
+        );
+        continue;
+      }
+      let code = 0;
+      for (const message of messages) {
+        const answer = await collector.send(signal, message, metadata, POST_TIMEOUT_MS);
+        if (!answer.answered) {
+          failed = {
+            failure: answer.failure === "secure-connection" ? "secure-connection" : "unreachable",
+            grpc: answer.code,
+          };
+          break;
+        }
+        if (code === 0) code = answer.code;
+      }
+      answers[signal] = failed ?? { grpc: code };
+    }
+  } finally {
+    collector.close();
+  }
+  return answers;
+}
+
+/**
+ * One signal's body as Export requests that each stay under `limit` bytes,
+ * split between its resource entries. Encoded requests of one kind joined
+ * end to end are one request holding all their entries, so each entry is
+ * written alone and the bytes grouped; an entry over the limit alone goes
+ * by itself, for the collector to answer.
+ */
+function exportRequests(signal: OtlpSignal, body: unknown, limit: number): Buffer[] {
+  const field = OTLP_ARRAY[signal];
+  const entries = (body as Record<string, unknown>)[field];
+  if (!Array.isArray(entries)) return [otlpProtobuf(signal, body)];
+  const requests: Buffer[] = [];
+  let group: Buffer[] = [];
+  let size = 0;
+  for (const entry of entries) {
+    const one = otlpProtobuf(signal, { [field]: [entry] });
+    if (group.length > 0 && size + one.length > limit) {
+      requests.push(Buffer.concat(group));
+      group = [];
+      size = 0;
+    }
+    group.push(one);
+    size += one.length;
+  }
+  if (group.length > 0) requests.push(Buffer.concat(group));
+  return requests;
+}
+
+/**
  * A batch to the saved address - what waited up to ten minutes, or the
  * last send at quit - its kept headers applied inside Secrets. It binds the saved address and each signal's body; a body never
  * reaches the journal, only its digest. Its result is each signal's answer,
@@ -444,7 +812,13 @@ async function postAll(
  */
 function reportBroker(
   current: () => SavedConnection | null,
-  fetchFor: (saved: SavedConnection) => typeof fetch,
+  sendAll: (
+    connection: SavedConnection,
+    bodies: Partial<Record<OtlpSignal, string>>,
+    headers: Headers,
+  ) => Promise<SignalAnswers>,
+  /** Headers being tried before they are kept (`tryHeader`), by the id their use names. */
+  trying: ReadonlyMap<string, { name: string; value: string }>,
   named: () => readonly string[] | undefined,
 ): SecretBroker {
   return {
@@ -453,17 +827,21 @@ function reportBroker(
     keeps: { consumer: USAGE_REPORT_CONSUMER, named },
     async prepare(input) {
       const connection = current();
-      const bodies =
-        input && typeof input === "object" && !Array.isArray(input) ? input.bodies : undefined;
+      const asked: { bodies?: BrokerInput; trying?: BrokerInput } =
+        input && typeof input === "object" && !Array.isArray(input) ? input : {};
+      const { bodies } = asked;
       if (!connection || connection.headers.length === 0 || !bodies || typeof bodies !== "object")
         return undefined;
+      const tried = typeof asked.trying === "string" ? trying.get(asked.trying) : undefined;
+      if (asked.trying !== undefined && !tried) return undefined;
+      const sent = connection.headers.filter((each) => !tried || !sameName(each.name, tried.name));
       const bound: Partial<Record<OtlpSignal, string>> = {};
       for (const [signal, body] of Object.entries(bodies)) {
         if (!SIGNALS.includes(signal as OtlpSignal) || typeof body !== "string") return undefined;
         bound[signal as OtlpSignal] = body;
       }
       const secrets = Object.fromEntries(
-        connection.headers.map((header, index) => [`header${index}`, header.ref]),
+        sent.map((header, index) => [`header${index}`, header.ref]),
       );
       return {
         facts: {
@@ -473,20 +851,27 @@ function reportBroker(
           operation: m.settingsUsageConnectionUseOperation({
             host: new URL(connection.endpoint).host,
           }),
-          inputDigest: sha256(canonical({ endpoint: connection.endpoint, bodies: bound })),
+          inputDigest: sha256(
+            canonical({
+              endpoint: connection.endpoint,
+              ...(connection.protocol ? { protocol: connection.protocol } : {}),
+              bodies: bound,
+            }),
+          ),
           read: false,
           result: m.settingsUsageConnectionUseResult(),
           secrets,
         },
         async run(values) {
           const headers = new Headers();
-          connection.headers.forEach((header, index) => {
+          sent.forEach((header, index) => {
             const value = values[`header${index}`];
             // i18n-exempt: never shown; the broker turns a failed run into its own outcome.
             if (!value) throw new Error("Credential unavailable.");
             headers.set(header.name, value.toString("utf8"));
           });
-          return postAll(connection, bound, fetchFor(connection), headers);
+          if (tried) headers.set(tried.name, tried.value);
+          return sendAll(connection, bound, headers);
         },
       };
     },
@@ -504,11 +889,17 @@ export function usageReportRoutes<Task>(
   paths: AppPaths,
   taskOf: (taskId: string) => Task | undefined,
   transcriptOf: (task: Task) => { path: string | null },
+  company: ReturnType<typeof companyUsageDestinations>,
+  policy: {
+    /** The administrator's policy turns the person's connection off, read now. */
+    locked: () => boolean;
+    subscribe: (heard: () => void) => () => void;
+  } = { locked: () => false, subscribe: () => () => undefined },
 ) {
-  const company = companyUsageDestinations();
   const words = appSessionWords(paths, taskOf, transcriptOf);
   const email = claudeEmail();
   let connection: UsageConnection | undefined;
+  policy.subscribe(() => connection?.policyChanged());
   const reads: Pick<CoreServices["usage"], "reporting" | "connection"> = {
     reporting: async () => {
       const host = connection?.host();
@@ -522,6 +913,7 @@ export function usageReportRoutes<Task>(
     connection: {
       view: () => connection?.view() ?? null,
       save: async (input) => {
+        if (policy.locked()) throw new PolicyLocked("disableUsageConnection");
         if (!connection) throw new Error("The reporting connection is not ready yet.");
         return connection.save(input);
       },
@@ -543,6 +935,7 @@ export function usageReportRoutes<Task>(
         file: join(paths.userData, USAGE_CONNECTION_FILE),
         keys,
         email: email.current,
+        locked: policy.locked,
       });
       return keys;
     },
