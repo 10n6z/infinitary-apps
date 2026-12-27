@@ -2050,6 +2050,13 @@ The pick then decides:
   so no thank-you goes out;
   the `pr-welcome` reply also names the release that shipped the other part,
   and once it reached GitHub the report that says so asks the first mate to drop the waiting task with a `drop` line ("For the first mate").
+  When that reply went out before a published release held the other part,
+  the thank-you send task sends one reply with no mark once a release does,
+  saying after the crewmate line,
+  word for word,
+  "@author,
+  part of this has shipped in [release](release page).[ That is an alpha release; an alpha release is usually promoted to stable within a day.]
+  A pull request for the rest is still welcome, so this issue stays open.", and once it reached GitHub its report asks the first mate to drop the waiting task with a `drop` line ("For the first mate").
 
 An offer no live task holds would never be asked again while a waiting task carries the issue,
 so the thank-you send task leaves it to a round, which asks it again.

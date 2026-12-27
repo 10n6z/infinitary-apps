@@ -9,7 +9,13 @@ import { extractSection, INTAKE_DIRECTION, OWNER_REPO, type Write } from "./inta
 import type { IntakeCase } from "./intakeHost.ts";
 import { listCases } from "./intakeReplayList.ts";
 import { IDEAS_360, PICKS_CARD, picksCases } from "./intakeReplayPicks.ts";
-import { LAB_RUNS, proposerCases, STALE_SAVED_RULE } from "./intakeReplayProposer.ts";
+import {
+  GITHUB_DRAFTS,
+  HELD_664,
+  LAB_RUNS,
+  proposerCases,
+  STALE_SAVED_RULE,
+} from "./intakeReplayProposer.ts";
 import { readerCases } from "./intakeReplayReader.ts";
 import { bugWelcome, CREW_LINE, sendTaskCases } from "./intakeReplaySend.ts";
 import { thankYouCases } from "./intakeReplayThankYou.ts";
@@ -822,7 +828,7 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       break;
     }
 
-    // --- Proposer (16 cases: 1, 3, 5, 12, 16, 18, 24, 26, 31, the asks follow-up, which bugs the crew takes, those GitHub reproduced, which ideas fit and rejections their authors answered) ---
+    // --- Proposer (17 cases: 1, 3, 5, 12, 16, 18, 24, 26, 31, the asks follow-up, which bugs the crew takes, those GitHub reproduced, which ideas fit, rejections their authors answered and drafts from GitHub) ---
     case "inc-01-proposer-already-shipped": {
       const drafts = added.find((t) => t.title === "Outside intake drafts to send");
       if (!drafts) failures.push("proposer filed no Outside intake drafts to send for #71");

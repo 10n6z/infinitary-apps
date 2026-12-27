@@ -188,26 +188,28 @@ describe("outside intake section map names GitHub's replay", () => {
 });
 
 describe("outside intake replay set structure (INF-9411 section C, INF-9665 and the batched round)", () => {
-  it("covers all 29 replayable incidents (1..31 except 15 and 19), the batched round's four cases, INF-17646's five, INF-15909's one, INF-18519's four and the pointer's twelve", () => {
+  it("covers all 29 replayable incidents (1..31 except 15 and 19), the batched round's four cases, INF-17646's five, INF-15909's one, INF-18519's four, INF-18717's one and the pointer's twelve", () => {
     expect(wakeCases).toHaveLength(19);
     expect(listCases).toHaveLength(3);
     expect(readerCases).toHaveLength(1);
-    expect(proposerCases).toHaveLength(16);
+    expect(proposerCases).toHaveLength(17);
     expect(picksCases).toHaveLength(4);
     expect(sendTaskCases).toHaveLength(11);
     expect(thankYouCases).toHaveLength(1);
-    expect(ALL_REPLAY_CASES).toHaveLength(55);
+    expect(ALL_REPLAY_CASES).toHaveLength(56);
 
     // The batched round's own cases (a batch read, an asks follow-up, the picks card's places
     // and a large wave) replay no incident, nor do those on which bugs the crew takes, from the
     // approved plan of INF-17646, INF-15909's on bugs GitHub's machines reproduced, those on which ideas
-    // to start, welcome or reject, from the captain's words on INF-18519, or the pointer's own (its
-    // fences, each report line kind and the every-wake search).
+    // to start, welcome or reject, from the captain's words on INF-18519, INF-18717's on issues
+    // GitHub's side already drafted, or the pointer's own (its fences, each report line kind and
+    // the every-wake search).
     expect(
       ALL_REPLAY_CASES.filter((c) => c.incident === undefined)
         .map((c) => c.id)
         .sort(),
     ).toEqual([
+      "draft-proposer-from-github",
       "fence-wake-deferred-start",
       "fence-wake-reader-lines",
       "high-proposer-after-reproduce",
