@@ -36,9 +36,9 @@ function keepProgramsStarting(): { ended: number } {
 }
 
 /**
- * INF-20327: a program the programs' thread is starting holds a copy of the
- * listener the home just closed, so listening there again was refused as in
- * use, and devices found no home until pairing next changed.
+ * A program the programs' thread is starting holds a copy of the listener the
+ * home just closed, so a listen that does not wait for it is refused as in
+ * use, and devices find no home until pairing next changes (INF-20327).
  */
 describe("a port the home closes and listens on again while programs start", () => {
   it("is where paired devices still find it, every time", async () => {
