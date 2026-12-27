@@ -22,6 +22,7 @@ import { withSeatWords } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import type { CoreDispatch } from "../dispatcher";
 import type { MessageFile } from "../overflow";
+import { onceOnDisk } from "../session/onceOnDisk";
 import type { ModelSession, SessionEvent } from "../session/session";
 import { FIRSTMATE_RECIPIENT, INBOX_ATTEMPT_MAX } from "../storage/inboxStore";
 import type { DeliveryNote } from "./answerDelivery";
@@ -1264,7 +1265,7 @@ export class FirstmateAgent {
       authority: () => this.authority(),
       replyEmote: (emote) => this.replyEmote(emote),
       sessionFile: () => this.sessionFile(),
-      bounded: (tool) => this.commandWaits.bound(tool, over),
+      bounded: (tool) => this.commandWaits.bound(onceOnDisk(tool, this.options.onDisk), over),
     };
   }
 
