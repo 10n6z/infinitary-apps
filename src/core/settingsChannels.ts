@@ -42,6 +42,7 @@ export function plainSettingsChannels(
     | "runbooks"
     | "removeRunbook"
     | "startShare"
+    | "madeItems"
     | "added"
     | "projectFiles"
     | "projectPanels"
