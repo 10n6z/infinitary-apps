@@ -172,6 +172,28 @@ export function fakeCrewmate(options: FakeSessionOptions = {}): FakeCrewmate {
 }
 
 /**
+ * An `open` that gives each recorded conversation back as itself, as Pi does while its file is
+ * there: a session of its own under the file it was asked for. A session that names another file
+ * reads as a conversation that could not be reopened, and its next turn says so. `prompts` is
+ * what every session it opened was handed, session by session in the order they opened.
+ */
+export function reopensRecorded(): {
+  open: (spec: SessionSpec) => Promise<ModelSession>;
+  prompts: () => string[];
+} {
+  const opened: FakeCrewmate[] = [];
+  return {
+    open: async (spec) => {
+      const resume = spec.shape.turns === "rolling" ? spec.shape.record.resume : undefined;
+      const crewmate = fakeCrewmate(resume ? { resume } : {});
+      opened.push(crewmate);
+      return crewmate;
+    },
+    prompts: () => opened.flatMap((crewmate) => crewmate.promptCalls),
+  };
+}
+
+/**
  * A supervisor's session options over fakes: one Pi factory whose `open`
  * the case supplies, bindings that carry the account, and the crewmate
  * preset, keeping every crewmate the host started (its callbacks are what a

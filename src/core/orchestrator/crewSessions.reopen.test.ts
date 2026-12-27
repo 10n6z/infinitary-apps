@@ -1625,7 +1625,10 @@ describe("CrewSupervisor", () => {
     // The app quits before that turn ends clean. A fresh supervisor over the
     // same database is the next boot, and its session reports no renewal.
     supervisor.disposeAll();
-    const bootCrewmate = fakeCrewmate();
+    const bootCrewmate = fakeCrewmate({
+      sessionId: "s-new",
+      resume: { backend: "pi", sessionFile: "/tmp/s-new.jsonl" },
+    });
     const fresh = reboot(
       { paths, db, workspace },
       vi.fn(async () => bootCrewmate),
