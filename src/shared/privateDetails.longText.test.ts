@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { pickFrom, seededRandom } from "../../tests/helpers/seededRandom";
 import { FRAME_PRIVATE_FINDER } from "./plugins/framePrivateScript";
 import {
+  asPathsRead,
+  findPaths,
   findRuns,
   ON_SCREEN_PATTERNS,
   onScreenDetails,
+  PATH_PATTERNS,
   PrivateDetailFinder,
   RUN_PATTERNS,
 } from "./privateDetails";
@@ -89,6 +92,13 @@ describe("a 200,000-character text", () => {
     "dotted names": repeat(() => `${word()}.`),
     "words of two scripts": repeat(() => pickFrom(next, ["東京", "f0", "12", "ab"])),
     "hex groups": repeat(() => `${letters("0123456789abcdef", 2)}:`),
+    "drive letters before slashes": repeat(() => "a:/b"),
+    "colons before slashes": repeat(() => ":/"),
+    "colons before home folders": repeat(() => "a:~/"),
+    "web addresses": repeat(() => "x://a/"),
+    "ports in web addresses": repeat(() => "https://a:/"),
+    "color codes in a web address": repeat(() => "x://\x1b[1m/"),
+    "slashes as JSON writes them": repeat(() => ")\\/)@"),
   };
 
   it.each(Object.entries(SHAPES))(
@@ -212,4 +222,80 @@ describe("the screen read run by run", () => {
       }
     },
   );
+});
+
+/**
+ * A path starts after a colon or a color code, except inside a web address. Asked from each colon of a long word, the
+ * question "does a web address start earlier in this word" reads back to the word's start, so the finder marks each
+ * such colon and color code once, in a pass over the text, before the patterns read it (`asPathsRead`).
+ *
+ * Formal verification, property test. The rule: reading the marked text finds exactly what the patterns find read
+ * over the text as written, with a look back for a web address at each colon in place of the marks.
+ */
+describe("paths read with the colons of web addresses marked", () => {
+  const SEED = 19200;
+  const CASES = 6000;
+  const next = seededRandom(SEED);
+  const IN_ADDRESS = String.raw`(?:\bhttps?:|\w://[^\s"'<>\x60]*)`;
+  const lookingBack = PATH_PATTERNS.map(
+    ({ source }) =>
+      new RegExp(
+        source
+          .replaceAll(String.raw`(?<!\bhttps?:)`, `(?<!${IN_ADDRESS})`)
+          .replaceAll(String.raw`\x01`, "")
+          .replaceAll(String.raw`\x02`, ""),
+        "gu",
+      ),
+  );
+  const PIECES = [
+    ..."aZ1é_-.:@%+~/\\ \"'<>`,;!?()[]{}*&#$=°×\x00\x01\x02",
+    "://",
+    "x://",
+    "http:",
+    "https:",
+    "file:",
+    "file://",
+    "smb://",
+    "C:",
+    "C:/",
+    "c:\\",
+    "/Users",
+    "/home",
+    "~/",
+    "\x1b[1m",
+    "\x1b[0m",
+    "\\n",
+    "\\/",
+    ".local",
+    "//nas",
+    "a:/b",
+    "/x/.test(",
+    "Application Support",
+    "&&",
+    "'s",
+  ];
+
+  it(`finds what the patterns find with a look back for a web address, seed ${SEED}`, () => {
+    let marked = 0;
+    for (let round = 0; round < CASES; round++) {
+      const alphabet = Array.from({ length: 2 + Math.floor(next() * 6) }, () =>
+        pickFrom(next, PIECES),
+      );
+      let text = "";
+      const length = Math.floor(next() * 80);
+      while (text.length < length) text += pickFrom(next, alphabet);
+      const { read, place } = asPathsRead(text);
+      if (read.includes("\x01") || read.includes("\x02")) marked++;
+      const asWritten = read.replaceAll("\x01", ":").replaceAll("\x02", "\x00");
+      const plain = lookingBack.flatMap((pattern) =>
+        Array.from(asWritten.matchAll(pattern), (match) => ({
+          kind: "path",
+          start: place(match.index),
+          end: place(match.index + match[0].length),
+        })),
+      );
+      expect(findPaths(text), JSON.stringify(text)).toEqual(plain);
+    }
+    expect(marked).toBeGreaterThan(CASES / 20);
+  });
 });
