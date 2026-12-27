@@ -2,6 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { runAlone } from "../../../tests/helpers/runAlone";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
 import { type FreezeLine, FreezeRecorder } from "./freezeRecorder";
@@ -99,5 +100,101 @@ describe.runIf(process.platform === "linux")("a main thread kept from its proces
     expect(kernelMs).toBeGreaterThan(line.wallMs / 3);
     const expected = (kernelMs * ready.overMs) / line.wallMs;
     expect(Math.abs(ready.ms - expected)).toBeLessThan(ready.overMs * 0.15);
+  });
+});
+
+/**
+ * Runs `work` in a process of its own that can start recorders (`record`) and
+ * hold still until the newest one's ready thread is inside koffi, and `ms`
+ * more (`intoKoffi`). A busy runner can keep the process from seeing the
+ * thread inside at all, so the wait has an end; `inside` counts the times it did.
+ */
+function endingRecorders(work: string) {
+  return runAlone(
+    "src/core/freeze/freezeRecorder.ts",
+    `const { Worker } = await import("node:worker_threads");
+const hold = setInterval(() => {}, 60_000);
+let watchdog;
+let koffiGate;
+const post = Worker.prototype.postMessage;
+Worker.prototype.postMessage = function (message, ...rest) {
+  if (message?.record) {
+    watchdog = this;
+    koffiGate = message.record.koffiGate;
+  }
+  return post.call(this, message, ...rest);
+};
+const record = () => {
+  const recorder = new thread.FreezeRecorder({
+    recordPath: ${JSON.stringify(join(scratchDir("infinitary-freeze-koffi-"), "freezes.jsonl"))},
+    onFreeze() {},
+  });
+  recorder.start();
+  return recorder;
+};
+let inside = 0;
+const intoKoffi = (ms) => {
+  const lost = performance.now() + 500;
+  while (Atomics.load(koffiGate, 0) === 0 && performance.now() < lost);
+  if (Atomics.load(koffiGate, 0) !== 0) inside += 1;
+  const until = performance.now() + ms;
+  while (performance.now() < until);
+};
+${work}
+clearInterval(hold);`,
+  );
+}
+
+// INF-20116: "On a Mac, stopping the freeze recorder at any moment, including while its ready
+// thread is still loading koffi, never ends the process; shown by a check that ends that thread
+// at varied moments". Off a Mac the thread uses no koffi. The load takes about 3 ms, 30 to 90 ms
+// after the recorder starts.
+describe.runIf(process.platform === "darwin")("ending the ready thread at any moment", () => {
+  it.each([
+    [
+      "the recorder stops as its threads start",
+      `for (let ms = 0; ms < 96; ms += 4) {
+  const recorder = record();
+  await new Promise((done) => setTimeout(done, ms));
+  await recorder.stop();
+}`,
+    ],
+    [
+      "the recorder stops with the thread inside koffi",
+      `for (let ms = 0; ms < 4; ms += 0.25) {
+  const recorder = record();
+  intoKoffi(ms);
+  await recorder.stop();
+}
+if (!inside) throw new Error("no stop met the thread inside koffi");`,
+    ],
+    [
+      "the watchdog fails with the thread inside koffi",
+      `for (let ms = 0; ms < 4; ms += 0.25) {
+  record();
+  intoKoffi(ms);
+  const ended = new Promise((resolve) => watchdog.once("exit", resolve));
+  watchdog.postMessage({ at: null });
+  await ended;
+}
+if (!inside) throw new Error("no failure met the thread inside koffi");`,
+    ],
+  ])("leaves the process running when %s", async (_when, work) => {
+    const ran = endingRecorders(work);
+    await vi.waitFor(() => expect(ran.ended).toBeDefined(), 9_000);
+    expect({ ended: ran.ended, errors: ran.errors }).toEqual({
+      ended: { code: 0, signal: null },
+      errors: "",
+    });
+  });
+
+  it("lets a process that ends with its recorder running end as it asked", async () => {
+    const runs = [0, 1, 2, 3].map((ms) =>
+      endingRecorders(`record();\nintoKoffi(${ms});\nprocess.exit(inside ? 7 : 8);`),
+    );
+    await vi.waitFor(() => expect(runs.every((ran) => ran.ended)).toBe(true), 9_000);
+    const codes = runs.map((ran) => (ran.ended as { code: number | null }).code);
+    expect(codes.filter((code) => code !== 7 && code !== 8)).toEqual([]);
+    expect(codes).toContain(7);
   });
 });

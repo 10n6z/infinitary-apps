@@ -107,6 +107,26 @@ which ends only once the threads it started have.
 So nothing the recorder started writes in the app's data folder after the core has stopped (INF-16197, which found a core's stop resolving while both threads still ran, and a check that removed the folder right after it meeting a late file).
 A memory reading still being taken is dropped, and a thread the system still holds in a file call 2 seconds after it was told to end (`WRITERS_END_WAIT_MS`) holds the quit no longer.
 
+On a Mac the ready thread ("The ready time") uses koffi,
+and a thread ended inside koffi aborts the whole process:
+Node refuses the exceptions koffi raises on a thread that is ending,
+and koffi answers that refusal by aborting (INF-20116,
+which found a stop in the thread's first tenth of a second,
+while it loads koffi,
+end the process).
+So the thread goes into koffi only through a gate in memory the threads share (`src/core/freeze/koffiGate.ts`),
+and whoever ends it first closes the gate,
+which lets it in no more,
+and waits until it is out:
+
+- The recorder's stop asks the watchdog to end itself, never `terminate()`, and the watchdog closes the gate as it ends.
+- A watchdog that fails does the same.
+- A process that ends with the recorder running closes the gate from its own `exit` listener, and waits 2 seconds at most (`WRITERS_END_WAIT_MS`).
+
+The load takes a few milliseconds and a reading a few microseconds,
+so none of them waits for long.
+Any other code that uses koffi off a process's main thread needs such a gate too.
+
 ## The record
 
 The record is `freezes.jsonl` in the app's data folder (`AppPaths.freezeRecordPath`), read and written only by a thread of its own that the watchdog starts (`src/core/freeze/recordWriter.ts`).

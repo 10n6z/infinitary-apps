@@ -8,6 +8,7 @@ import releaseConfig from "../../../packaging/release-source.json" with { type: 
 import type { TypedWake } from "../orchestrator/wakes";
 import { unpackedAsarPath } from "../plainFs";
 import type { VersionSummary } from "./freezeTally";
+import { closeKoffi, newKoffiGate } from "./koffiGate";
 import { MemoryRecorder, type ProgramMemory } from "./memoryRecorder";
 import type { PassSteps, RunEnded, StepMark } from "./passSteps";
 import { type SystemMemory, systemMemorySchema } from "./systemMemory";
@@ -365,10 +366,11 @@ export type TallyKeeper = {
 export const TALLY_WRITE_MS = 60_000;
 
 /**
- * How long stopping waits for the recorder's writers to end once told to. A
- * physical bound, not a judgment: a terminated thread ends within
- * milliseconds unless the system holds it in a file call, and one held
- * there never holds the app's quit longer than this.
+ * How long stopping waits for the recorder's writers to end once told to, and
+ * a process that ends with the recorder running for its ready thread to leave
+ * koffi. A physical bound, not a judgment: either takes milliseconds unless
+ * the system holds the thread in a file call, and one held there never holds
+ * the app's quit longer than this.
  */
 const WRITERS_END_WAIT_MS = 2_000;
 
@@ -401,6 +403,8 @@ function koffiEntry(): string | undefined {
  */
 export class FreezeRecorder {
   private worker: Worker | undefined;
+  /** Resolves once the watchdog's thread has ended, with every thread it started. */
+  private watchdogEnded: Promise<void> | undefined;
   private beat: ReturnType<typeof setInterval> | undefined;
   /** V8's collection profiler on the main thread, read and started again at each heartbeat. */
   private collections: GCProfiler | undefined;
@@ -518,6 +522,17 @@ export class FreezeRecorder {
     // watchdog reads without a message, and a slot it writes for its sampler
     // (./watchdog.ts, BEAT_SLOT).
     const beatClock = new BigInt64Array(new SharedArrayBuffer(8 * 4));
+    // A process that ends with the watchdog still running ends its threads too, with none of
+    // the watchdog's own code run first.
+    const koffiGate = newKoffiGate();
+    const beforeProcessEnds = () => closeKoffi(koffiGate, WRITERS_END_WAIT_MS);
+    process.on("exit", beforeProcessEnds);
+    this.watchdogEnded = new Promise((resolve) => {
+      worker.once("exit", () => {
+        process.off("exit", beforeProcessEnds);
+        resolve();
+      });
+    });
     worker.postMessage({
       record: {
         path: this.options.recordPath,
@@ -529,6 +544,7 @@ export class FreezeRecorder {
         childEnv: this.options.childEnv,
         beatClock,
         koffiPath: koffiEntry(),
+        koffiGate,
       },
     });
     // The watchdog hears each mark, for a stall it sees while it lasts. The
@@ -696,10 +712,13 @@ export class FreezeRecorder {
     const tally = this.options.tally?.stop();
     const worker = this.worker;
     this.worker = undefined;
-    const watchdog = worker?.terminate();
+    // Held open as `terminate()` would hold it, so a process with nothing else left to do
+    // still waits for the watchdog's threads.
+    worker?.ref();
+    worker?.postMessage({ stop: true });
     let bound: ReturnType<typeof setTimeout> | undefined;
     return Promise.race([
-      Promise.all([memory, tally, watchdog]).then(
+      Promise.all([memory, tally, this.watchdogEnded]).then(
         () => undefined,
         () => undefined,
       ),
