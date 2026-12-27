@@ -48,6 +48,9 @@ type Runbook = Extract<ListedLook, { state: "runbook" }>;
 const VERSIONS_SHOWN = 4;
 const MORE_SHOWN = 6;
 
+/** A ghost button under a group: its padding and border hang toward the start, so its words line up with the group. */
+const UNDER_GROUP = { marginTop: ROW_GAP, marginInlineStart: -13 };
+
 export function CommunityItem({
   item,
   community,
@@ -407,7 +410,7 @@ function About({ row, about }: { row: ListedRow; about: ListedAbout | undefined 
       <Button
         size="sm"
         variant="ghost"
-        style={{ marginTop: ROW_GAP }}
+        style={UNDER_GROUP}
         aria-label={m.communityReportNamed({ name: row.name })}
         onClick={() => openPage(listingReportPage(row.id, row.version))}
       >
@@ -454,7 +457,7 @@ function More({
         ))}
       </ul>
       {!all && rows.length > MORE_SHOWN && (
-        <Button size="sm" variant="ghost" style={{ marginTop: ROW_GAP }} onClick={showAll}>
+        <Button size="sm" variant="ghost" style={UNDER_GROUP} onClick={showAll}>
           {m.communityShowAllCount({ count: rows.length })}
         </Button>
       )}
