@@ -11,7 +11,8 @@ const SIGN_IN_CONTROLS =
  * and marks it as a landed Settings row is marked, with the sign-in started
  * under it; a host with no row yet, or an account to add beside those there
  * (`adding`), marks the group's foot, where its form or code opens. `key`
- * names one account's row on a computer that holds several. Read after the drawing the landing started has been committed.
+ * names one account's row on a computer that holds several. Read after the
+ * drawing the landing started has been committed.
  */
 export function landOnForge(at: {
   host: string;

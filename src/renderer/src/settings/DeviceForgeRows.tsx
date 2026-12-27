@@ -136,7 +136,7 @@ export function deviceForgeServers(device: DeviceSignIns): ForgeServerView[] {
   );
 }
 
-/** The sign-in a row draws, by its key; undefined for a row that holds none. */
+/** The sign-in a row draws, by its key; null for a row that holds none. */
 const keyOf = (row: DeviceForgeRow) => row.signIn && (row.signIn.key ?? row.signIn.host);
 
 /**
@@ -155,7 +155,6 @@ export function signInRow(
   return (
     onHost.find((row) => !row.signIn) ??
     onHost.find((row) => keyOf(row) === host && row.signIn?.state === "needs_reauth") ??
-    onHost.find((row) => row.signIn && !row.signIn.key && row.signIn.state === "needs_reauth") ??
     (onHost.length === 1 && onHost[0]?.server ? onHost[0] : undefined)
   );
 }
