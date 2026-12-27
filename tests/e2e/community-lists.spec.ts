@@ -423,7 +423,9 @@ test("each kind of item opens on a page that says what its files hold, by pointe
       await expect(inside(page, "crew")).toContainText("lessons/*.md");
       const skills = inside(page, "skills").getByRole("button");
       await expect(skills).toHaveText(COACH_SKILLS.map(({ name, line }) => `${name} ${line}`));
-      await expect(inside(page, "parts")).toHaveText("parts/score-table.html");
+      await expect(inside(page, "parts").getByRole("button")).toHaveAccessibleName(
+        "parts/score-table.html",
+      );
       await expect(inside(page, "panels")).toHaveText("Study streak");
       await expect(inside(page, "turns-off")).toHaveText("Lessons");
       await expect(inside(page, "versions")).toContainText(/0\.4\.1.*0\.3\.0/s);
