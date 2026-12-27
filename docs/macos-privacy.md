@@ -116,7 +116,10 @@ Some programs are only shown, never ended:
 
 - the app itself, and a program it runs for itself in a task's working copy, with every program that one starts:
   its git and the install of a new working copy.
-  The programs' thread says which programs it runs, most gits among them (`programsRunning`, `src/core/programThread.ts`), and the others are marked where the app starts them (`processRoots.addOwnWork`).
+  The programs' thread says which programs it runs,
+  most gits among them (`programsRunning`,
+  `src/core/programThread.ts`),
+  and the others are marked where the app starts them (`processRoots.addOwnWork`).
   A program whose parents cannot be read counts as one of these while any of them runs (`onlyShown`).
 - a program no task owns, such as a Pi crewmate's own `find`, or its `grep` outside its working copy.
 - a crewmate's own model client (`processRoots.sessions()`), whose end would cut its session rather than one command.
