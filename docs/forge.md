@@ -2277,6 +2277,9 @@ so the earlier version's files count as the change's own.
 Where those commits cannot be told apart, the combine leaves the change out, and the count reads from the version as it stands.
 A change on another computer is counted the same way there; one whose computer predates this (`own-earlier-line-count.md`) counts from the version as it stands.
 The count is the net diff from that version, not a sum of each commit's edits or of the batch's changes.
+A review round counts the reviewed version from the same batch versions (`countBasesOf`, `src/core/orchestrator/reviewCarry.ts`),
+so a change built on a waiting batch's version reads its own size in the review history and on the first mate's task row,
+while its change reading keeps the versions its crewmate was told to rebuild on, which a passed review's carry compares.
 
 A repair of a captain-approved Careful change goes through builder validation and lineage, without a routine reread of code or proof.
 A separately commissioned fix for a held batch is a new change.

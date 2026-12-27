@@ -72,7 +72,7 @@ import {
 import { fixFindings, fixOnce } from "./repeatedFixes";
 import type { ReportFacts, ReviewReturn, ReviewVerdictFacts, WakeFiled } from "./reportWakes";
 import { reviewAvoids } from "./reviewAvoids";
-import { readingBasesOf, reviewCoversHead, sameFilesOf } from "./reviewCarry";
+import { countBasesOf, readingBasesOf, reviewCoversHead, sameFilesOf } from "./reviewCarry";
 import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory";
 import { type ReviewPick, reviewPick, reviewPickSaid } from "./reviewPick";
 import type { SettleOwners } from "./settleOwners";
@@ -95,6 +95,12 @@ function roundLinesOf(count: RoundLines): RoundLines {
     deleted: count.deleted,
     ...(count.generated ? { generated: { ...count.generated } } : {}),
   };
+}
+
+/** Whether two lists of batch versions name the same versions. */
+function sameBases(one: readonly string[], other: readonly string[]): boolean {
+  const named = new Set(other);
+  return one.length === named.size && one.every((head) => named.has(head));
 }
 
 /** The once name prefix of a builder's answer returned to its reviewer at an unchanged version. */
@@ -208,6 +214,23 @@ export class Reviews {
       ({ headSha, changedFiles, changeReading, filesTree } = read);
       sinceRead = read.since;
       lines = read.changeLines;
+      const count = countBasesOf(this.options.repos, builder, headSha);
+      if (count.ownEarlier.length || !sameBases(count.bases, readingBases))
+        lines = (
+          await machines
+            .revision(
+              device,
+              builder.id,
+              headSha,
+              builtOn?.head,
+              count.bases,
+              undefined,
+              undefined,
+              undefined,
+              count.ownEarlier,
+            )
+            .catch(() => undefined)
+        )?.changeLines;
       // Named only where that computer read from it: an older one reads from the default branch.
       builtOnHead = read.builtOn;
       base = read.base;
@@ -259,13 +282,15 @@ export class Reviews {
       // From where the checklist above starts, never another task's approved version as a merge
       // card counts (`ownChangeLines`): the reviewer reads both as one change, and an approval
       // that comes or goes between rounds must not read as the change growing.
+      const count = countBasesOf(this.options.repos, builder, headSha ?? undefined);
       lines = headSha
         ? await this.options.workspace.changeLines(
             builder.repoDir,
             headSha,
             builtOnHead,
             ownBase,
-            readingBases,
+            count.bases,
+            count.ownEarlier,
           )
         : undefined;
       sinceRead =
