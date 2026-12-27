@@ -19,10 +19,12 @@ every task's program code dropped and read again.
   Low file cache and tight swap alone do not establish a stall.
 - **What it does.**
   It sets `MemoryMax` on the one task slice that holds the most, then moves the crew's `MemoryHigh` up to the ceiling (`liftCrew`, `src/core/crewGroups.ts`).
+  If the task limit command times out, the watch can resume the lift once it sees that cap in `memory.max` during the same sustained pressure.
   The other tasks get half of the ceiling's last tenth to run in.
   That task gets what is left, which can be less than it holds already.
   The kernel then pages that task out, and stops a program of its own if it still needs more; its crewmate hears that as any other stop.
   If the watch detects another failure it targets the largest task again.
+  Tasks already capped at the floor or holding no more resident memory than that floor cannot yield more room, so they do not compete for that choice.
   A repeat lowers an existing limit by at least 5% of the crew ceiling unless it reaches the 1 MiB floor.
   The 30 seconds measure pressure, not time to recovery.
 - **When it ends.**

@@ -364,12 +364,13 @@ describe("ending a slowing that failed", () => {
       if (!args.includes("set-property")) return answer;
       if (!starting && answers.refuse && args.includes(answers.refuse))
         return { ok: false, out: "" };
-      if (!args.includes("infinitary-crew.slice")) return answer;
+      const folder = args.includes(HEAVY) ? `${crew}/${HEAVY}` : crew;
+      if (folder === crew && !args.includes("infinitary-crew.slice")) return answer;
       const apply = () => {
         for (const arg of args) {
           const [key, value] = arg.split("=");
-          if (key === "MemoryHigh") vm.files[`${crew}/memory.high`] = value;
-          if (key === "MemoryMax") vm.files[`${crew}/memory.max`] = value;
+          if (key === "MemoryHigh") vm.files[`${folder}/memory.high`] = value;
+          if (key === "MemoryMax") vm.files[`${folder}/memory.max`] = value;
         }
       };
       if (!starting && answers.late && args.includes(answers.late)) {
@@ -409,6 +410,15 @@ describe("ending a slowing that failed", () => {
     const { host, calls } = await started({ refuse: HEAVY });
     await liftCrew(HEAVY, 900_000_000, host);
     expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000")]);
+  });
+
+  it("resumes after a late task cap without issuing the timed-out write again", async () => {
+    const { host, calls, applyLate } = await started({ late: HEAVY });
+    await liftCrew(HEAVY, 900_000_000, host);
+    expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000")]);
+    applyLate();
+    await liftCrew(HEAVY, 900_000_000, host);
+    expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000"), crewSlowedFrom(1_421_201_408)]);
   });
 
   it("keeps the heaviest task's limit until the crew is slowed again", async () => {

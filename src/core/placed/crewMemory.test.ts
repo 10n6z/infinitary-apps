@@ -291,18 +291,27 @@ describe("a crew the kernel only slows", () => {
   type Reading = (typeof slowing)["own memory"][number];
   async function replay(
     readings: readonly Reading[],
-    lifted = false,
-    pressureOn = true,
-    activeCap?: number,
-    local = true,
+    options: {
+      lifted?: boolean;
+      pressureOn?: boolean;
+      activeCap?: number;
+      local?: boolean;
+      scenario?: "late task cap" | "crowded";
+    } = {},
   ) {
+    const { pressureOn = true, activeCap, local = true, scenario } = options;
+    let lifted = options.lifted ?? false;
     const done: unknown[] = [];
     const files = new Map<string, string>();
     let seconds = 0;
     const memory = new CrewMemory({
       files: {
         read: (path) => files.get(path),
-        folders: () => [RUN, "infinitary-crew-othertask.slice"],
+        folders: () => [
+          RUN,
+          "infinitary-crew-othertask.slice",
+          ...(scenario === "crowded" ? ["infinitary-crew-thirdtask.slice"] : []),
+        ],
       },
       now: () => seconds * 1000,
       programs: () => [],
@@ -316,7 +325,7 @@ describe("a crew the kernel only slows", () => {
       easing: {
         lift: async (slice, taskMaxBytes) => {
           done.push({ seconds, limits: slice, to: taskMaxBytes });
-          lifted = true;
+          if (scenario !== "late task cap" || done.length > 1) lifted = true;
         },
         end: async (slices) => {
           done.push({ seconds, restore: slices });
@@ -349,6 +358,19 @@ describe("a crew the kernel only slows", () => {
         files.set(`${folder}/memory.swap.current`, `${held.swap}\n`);
       }
       files.set(`${CREW}/${RUN}/memory.max`, `${activeCap ?? reading.run.max ?? "max"}\n`);
+      if (scenario === "crowded") {
+        // Task charges from a three-task hold when the watch picked a victim. Replay
+        // that ranking under sustained pressure with the largest already at the floor.
+        for (const [name, anon, swap, current] of [
+          [RUN, 183_431_168, 368_640, 184_008_704],
+          ["infinitary-crew-othertask.slice", 32_452_608, 10_825_728, 32_948_224],
+          ["infinitary-crew-thirdtask.slice", 23_130_112, 19_083_264, 23_941_120],
+        ] as const) {
+          files.set(`${CREW}/${name}/memory.stat`, `anon ${anon}\n`);
+          files.set(`${CREW}/${name}/memory.current`, String(current));
+          files.set(`${CREW}/${name}/memory.swap.current`, String(swap));
+        }
+      }
       await memory.look();
     }
     return done;
@@ -382,19 +404,19 @@ describe("a crew the kernel only slows", () => {
   it.each([true, false])(
     "gives the neighbour room even with low stalls (pressure accounting: %s)",
     async (pressureOn) => {
-      expect(
-        await replay(slowing["holding memory beside a wide program"], false, pressureOn),
-      ).toEqual([
-        { seconds: 37.5, limits: RUN, to: 244_794_163 },
-        { seconds: 67.5, limits: RUN, to: 220_037_939 },
-      ]);
+      expect(await replay(slowing["holding memory beside a wide program"], { pressureOn })).toEqual(
+        [
+          { seconds: 37.5, limits: RUN, to: 244_794_163 },
+          { seconds: 67.5, limits: RUN, to: 220_037_939 },
+        ],
+      );
     },
   );
 
   // Replay an unrelieved freeze at a lifted ceiling to check the task's share there.
   // At 42.5 seconds 2,920,448 bytes are left under the ceiling: 10,501,325 short of the others' part.
   it("takes more from the task that holds the most where a lifted crew is still stalled", async () => {
-    expect(await replay(slowing["in-memory files, nothing lifted"], true)).toEqual([
+    expect(await replay(slowing["in-memory files, nothing lifted"], { lifted: true })).toEqual([
       { seconds: 42.5, limits: RUN, to: 223_141_888 - 10_501_325 },
     ]);
   });
@@ -404,8 +426,30 @@ describe("a crew the kernel only slows", () => {
   it("tightens an existing cap by the neighbours' share on a second relief", async () => {
     const cap = slowing["in-memory files"].find((reading) => reading.run.max !== null)?.run.max;
     if (!cap) throw new Error("Expected a recorded task limit");
-    expect(await replay(slowing["in-memory files, nothing lifted"], true, true, cap)).toEqual([
-      { seconds: 42.5, limits: RUN, to: cap - 13_421_773 },
+    expect(
+      await replay(slowing["in-memory files, nothing lifted"], { lifted: true, activeCap: cap }),
+    ).toEqual([{ seconds: 42.5, limits: RUN, to: cap - 13_421_773 }]);
+  });
+
+  it("resumes a failed slowing when the requested task cap first appears a look later", async () => {
+    const readings = slowing["holding memory beside a wide program"].filter(
+      (r) => r.seconds <= 42.5,
+    );
+    expect(await replay(readings, { scenario: "late task cap" })).toEqual([
+      { seconds: 37.5, limits: RUN, to: 244_794_163 },
+      { seconds: 42.5, limits: RUN, to: 244_572_160 },
+    ]);
+  });
+
+  it("skips the floor-capped holder and limits the next largest task in a crowded crew", async () => {
+    expect(
+      await replay(slowing["in-memory files, nothing lifted"], {
+        lifted: true,
+        activeCap: 1_048_576,
+        scenario: "crowded",
+      }),
+    ).toEqual([
+      { seconds: 42.5, limits: "infinitary-crew-othertask.slice", to: 32_948_224 - 10_501_325 },
     ]);
   });
 
@@ -413,10 +457,7 @@ describe("a crew the kernel only slows", () => {
     expect(
       await replay(
         slowing["own memory"].filter((r) => r.seconds <= 37.5),
-        false,
-        true,
-        undefined,
-        false,
+        { local: false },
       ),
     ).toEqual([]);
   });
@@ -426,8 +467,7 @@ describe("a crew the kernel only slows", () => {
     expect(
       await replay(
         slowing["own memory"].filter((r) => r.seconds <= 37.5),
-        false,
-        false,
+        { pressureOn: false },
       ),
     ).toEqual([]);
   });

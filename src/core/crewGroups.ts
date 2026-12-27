@@ -455,6 +455,12 @@ export function crewLifted(groups: CrewGroupsOn, read: CrewHost["read"]): boolea
   return high === "max" || Number(high) >= max;
 }
 
+/** Unlike an unlimited slice, a sub-page limit that reads back as zero still needs restoring. */
+export function taskCapBytes(folder: string, read: CrewHost["read"]): number {
+  const cap = Number(read(join(folder, "memory.max"))?.trim());
+  return Number.isFinite(cap) ? cap : Number.POSITIVE_INFINITY;
+}
+
 let setting: Promise<void> = Promise.resolve();
 
 /**
@@ -509,9 +515,11 @@ export async function liftCrew(
   taskMaxBytes: number,
   host: CrewHost = localHost(),
 ): Promise<void> {
-  await setSlices(host, async (_groups, set) => {
-    // The task first: it would take the room meant for the others.
-    if (!(await set(slice, [`MemoryMax=${taskMaxBytes}`]))) return;
+  await setSlices(host, async (groups, set) => {
+    // A timed-out task write can land before the watch asks again. Never
+    // loosen a cap or wait for the same write when the kernel confirms it.
+    const cap = taskCapBytes(join(groups.crewFolder, slice), host.read);
+    if (cap > taskMaxBytes && !(await set(slice, [`MemoryMax=${taskMaxBytes}`]))) return;
     // Only a refresh owns the hard and swap limits. One may have landed while
     // systemd was applying the task cap.
     const ceiling = crewCeilingBytes();

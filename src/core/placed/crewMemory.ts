@@ -14,6 +14,7 @@ import {
   ownerWord,
   refreshCrewCeiling,
   scopeFolder,
+  taskCapBytes,
 } from "../crewGroups";
 import { hostEnv } from "../hostEnv";
 
@@ -153,6 +154,8 @@ export class CrewMemory {
     | undefined;
   /** A change of the crew's limits still under way: a look then would judge by limits about to go. */
   private easing = false;
+  /** A requested cap is not an orphan if it lands late during the same failed slowing. */
+  private pendingLift: { name: string; max: number } | undefined;
   private readonly heldUntil = new Map<string, number>();
   /** Each slice's task, by the word in its name, kept after its programs end. */
   private readonly owners = new Map<string, string>();
@@ -376,12 +379,25 @@ export class CrewMemory {
     const hasRoom = own <= groups.highBytes - lastTenth;
     const tasks = folders(groups.crewFolder)
       .filter((name) => name.endsWith(".slice"))
-      .map((name) => ({ name, folder: join(groups.crewFolder, name) }));
-    const limited = tasks.filter(
-      ({ folder }) => (read(join(folder, "memory.max")) ?? "max").trim() !== "max",
-    );
+      .map((name) => {
+        const folder = join(groups.crewFolder, name);
+        return { name, folder, cap: taskCapBytes(folder, read) };
+      });
+    const limited = tasks.filter(({ cap }) => Number.isFinite(cap));
     const lifted = crewLifted(groups, read);
+    if (lifted || hasRoom || !crewHeld) this.pendingLift = undefined;
+    const pending = this.pendingLift;
+    if (pending) {
+      const applied = limited.find(
+        ({ name, cap }) => name === pending.name && cap > 0 && cap <= pending.max,
+      );
+      if (applied) {
+        this.ease(lift(applied.name, applied.cap));
+        return;
+      }
+    }
     if (lifted ? hasRoom : limited.length > 0) {
+      this.pendingLift = undefined;
       this.slowing = undefined;
       this.ease(end(limited.map(({ name }) => name)));
       return;
@@ -416,19 +432,23 @@ export class CrewMemory {
     this.slowing = sample;
     const stalledShare = (stalled - before.stalled) / (heldMs * 1000);
     if (!before.rereading && stalledShare < SLOWING_FAILED_STALL) return;
+    // Swapped pages count towards the largest holder, but a task already at
+    // the floor or with no resident room to give must not block the others.
+    const candidates = tasks
+      .filter(({ cap }) => cap > MIB)
+      .map((task) => ({ ...task, holds: wholeNumber(read(join(task.folder, "memory.current"))) }))
+      .filter(({ holds }) => holds > MIB);
     const most = largest(
-      tasks,
+      candidates,
       ({ folder }) =>
         (ownMemory(read(join(folder, "memory.stat"))) ?? 0) +
         wholeNumber(read(join(folder, "memory.swap.current"))),
     );
     if (!most) return;
-    const holds = wholeNumber(read(join(most.folder, "memory.current")));
-    // systemd refuses a limit of 0, which a task with most of its memory in swap could come to.
-    const cap = Number(read(join(most.folder, "memory.max"))?.trim());
-    const target = holds + Math.min(others, left - others);
-    const next = Math.max(MIB, Number.isFinite(cap) ? Math.min(target, cap - others) : target);
-    if (next >= cap) return;
+    // systemd refuses a limit of 0. The floor also exceeds a kernel page.
+    const target = most.holds + Math.min(others, left - others);
+    const next = Math.max(MIB, Math.min(target, most.cap - others));
+    if (!lifted) this.pendingLift = { name: most.name, max: next };
     this.ease(lift(most.name, next));
   }
 
