@@ -31,6 +31,7 @@ import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import { bindTool } from "../session/tools";
 import { SUPERVISOR_STEER } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
+import { STALL_WAKE_MS } from "./idleLadder";
 import { IDLE_NUDGE_TEXT } from "./idleWakes";
 import { REVIEW_HANDOFF_NEXT } from "./reportWakes";
 import { renderWake } from "./wakes";
@@ -80,23 +81,34 @@ type Verdict = "none" | "findings" | "ask" | "blocked" | "proof";
 describe("the quiet look on a reviewer waiting for its builder", () => {
   const { clock, hostClock, clockedSetup } = idleLadderHarness();
 
-  function request(crewmate: FakeCrewmate, taskId: string) {
+  /** One model request of a turn; a look's is `warm`, since it reads what the turn before it wrote. */
+  function request(crewmate: FakeCrewmate, taskId: string, warm = false) {
     crewmate.emit({ type: "request_started" });
     return () =>
       crewmate.emit({
         type: "turn_end",
         taskId,
-        usage: { input: 6, output: 38, cacheRead: 0, cacheWrite: 41_200, cacheLifetime: "1h" },
+        usage: {
+          input: 6,
+          output: 38,
+          cacheRead: warm ? 41_200 : 0,
+          cacheWrite: warm ? 212 : 41_200,
+          cacheLifetime: "1h",
+        },
       });
   }
 
-  /** A Careful change whose Claude reviewer ended its turn with the given verdict at `start`. */
-  async function reviewed(verdict: Verdict, options: { card?: boolean } = {}) {
+  type Options = { card?: boolean; reviewing?: boolean };
+
+  /**
+   * A Careful change whose Claude reviewer ended its turn with the given verdict at `start`,
+   * or still reads (`reviewing`). Its builder is on Claude too, its last request at `start`.
+   */
+  async function reviewed(verdict: Verdict, options: Options = {}) {
     const repo = gitRepo();
-    const builder = fakeCrewmate();
-    const reviewer = fakeCrewmate({
-      model: { provider: CLAUDE_PROVIDER_ID, id: "claude-opus-5-5" },
-    });
+    const model = { provider: CLAUDE_PROVIDER_ID, id: "claude-opus-5-5" };
+    const builder = fakeCrewmate({ model });
+    const reviewer = fakeCrewmate({ model });
     const h = clockedSetup(builder, {
       realWorkspace: true,
       crewmates: [reviewer],
@@ -136,6 +148,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
           scenarios: [SCENARIO],
         },
       });
+    request(builder, taskId)();
     await reportTurn(builder, taskId, "The meter reads after the flush.");
     const { taskId: reviewId, started: opened } = await supervisor.intake.commission({
       title: "Review",
@@ -170,8 +183,10 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
             : {}),
         }),
       });
-    ended();
-    await endTurn(reviewer, reviewId);
+    if (!options.reviewing) {
+      ended();
+      await endTurn(reviewer, reviewId);
+    }
     await settle();
     const looks = () => reviewer.promptCalls.filter((text) => text.includes(LOOK_WORDS));
     return {
@@ -203,7 +218,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
         await settle();
       },
       answerLook: async (text = "Waiting.") => {
-        request(reviewer, reviewId)();
+        request(reviewer, reviewId, true)();
         await endTurn(reviewer, reviewId, text);
         await settle();
       },
@@ -215,7 +230,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
   async function withReview(
     verdict: Verdict,
     run: (h: Reviewed) => Promise<void>,
-    options: { card?: boolean } = {},
+    options: Options = {},
   ) {
     const h = await reviewed(verdict, options);
     try {
@@ -286,7 +301,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
       const ops = h.ops.length;
       await h.lookAt(minutes(54));
       expect(h.looks()).toHaveLength(1);
-      request(h.reviewer, h.reviewId)();
+      request(h.reviewer, h.reviewId, true)();
       h.specs[1]?.onReport?.("Standing by for the fix.");
       await endTurn(h.reviewer, h.reviewId);
       await settle();
@@ -296,7 +311,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
 
       await h.lookAt(minutes(54 + 54));
       expect(h.looks()).toHaveLength(2);
-      request(h.reviewer, h.reviewId)();
+      request(h.reviewer, h.reviewId, true)();
       await h.specs[1]?.onReport?.("On a second reading the change is blocked.", undefined, {
         validation: typedReview(h.tasks, h.reviewId, { code: "blocked" }),
       });
@@ -416,7 +431,7 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
       "with its builder closed",
       "findings",
       (h) =>
-        void h.tasks.close(h.taskId, { status: "dropped", reason: "not-needed", actor: "captain" }),
+        void h.tasks.close(h.taskId, { status: "dropped", reason: "cancelled", actor: "captain" }),
     ],
     [
       "with its builder stopped",
@@ -463,10 +478,15 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
   });
 
   it("never goes to the builder whose review runs", async () => {
-    await withReview("none", async (h) => {
-      const turns = h.builder.promptCalls.length;
-      await h.lookAt(minutes(54));
-      expect(h.builder.promptCalls).toHaveLength(turns);
-    });
+    await withReview(
+      "none",
+      async (h) => {
+        expect(h.tasks.get(h.reviewId)?.activity).toBe("running");
+        const turns = h.builder.promptCalls.length;
+        await h.lookAt(minutes(54));
+        expect(h.builder.promptCalls).toHaveLength(turns);
+      },
+      { reviewing: true },
+    );
   });
 });
