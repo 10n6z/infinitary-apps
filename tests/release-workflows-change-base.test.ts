@@ -731,7 +731,9 @@ describe("the change's base (ci.yml)", () => {
   const phoneRequest = (
     loadYamlFile(".github/workflows/phone.yml") as {
       jobs: {
-        request: { steps: { id?: string; name?: string; run?: string; env?: Record<string, string> }[] };
+        request: {
+          steps: { id?: string; name?: string; run?: string; env?: Record<string, string> }[];
+        };
       };
     }
   ).jobs.request.steps;
@@ -964,13 +966,22 @@ describe("the change's base (ci.yml)", () => {
           ["--input-type=module", "-e", chooser, at, root],
           {
             cwd: join(repo.dir, "checked"),
-            env: { ...repo.env, GITHUB_REPOSITORY: repository, GITHUB_API_URL: api.url, ...stepEnv },
+            env: {
+              ...repo.env,
+              GITHUB_REPOSITORY: repository,
+              GITHUB_API_URL: api.url,
+              ...stepEnv,
+            },
           },
         );
         return { stepEnv, ...(JSON.parse(stdout) as Record<"plain" | "found", unknown>) };
       };
       expect(await chooserBase(head, branch)).toEqual({
-        stepEnv: { BATCH_RUNS_TOKEN: "token-of-this-run", OWN_BRANCH: branch, DEFAULT_BRANCH: "main" },
+        stepEnv: {
+          BATCH_RUNS_TOKEN: "token-of-this-run",
+          OWN_BRANCH: branch,
+          DEFAULT_BRANCH: "main",
+        },
         plain: { base: batch, batch },
         found: { base: practice, batch: practice },
       });
