@@ -15,7 +15,7 @@ import { armWatchdog } from "./watchdog";
 const HOLD_MS = 800;
 
 // Each case runs the recorder a second, then stalls it (docs/test-cohorts/ready-time.md).
-vi.setConfig({ testTimeout: 20_000 });
+vi.setConfig({ testTimeout: 15_000 });
 
 const undo: (() => unknown)[] = [];
 afterEach(async () => {
@@ -104,22 +104,23 @@ describe.runIf(process.platform === "linux")("a main thread kept from its proces
 });
 
 /**
- * Runs `work` in a process of its own where koffi takes `longerMs` longer to
- * load, all of it in the ready thread's own declaration made over and over: a
- * load as published takes about 3 ms, and only an end inside one of koffi's own
- * calls shows the fault, a small part of that. `recording(ms)` starts a
- * recorder and gives it back `ms` after the thread began to load koffi, or
- * after the start with `early`; the thread leaves a file `loading` as it begins
- * and one `loaded` as those calls end.
+ * Runs `work` in a process of its own where koffi takes a tenth of a second
+ * longer to load, or with `held` until `work` has written the file `release`,
+ * all of it in the ready thread's own declaration made over and over: a load as
+ * published takes about 3 ms, and only an end inside one of koffi's own calls
+ * shows the fault, a small part of that. `recording(ms)` starts a recorder and
+ * gives it back `ms` after the thread began to load koffi, or after the start
+ * with `early`; the thread leaves a file `loading` as it begins and one
+ * `loaded` as those calls end.
  */
-function endingRecorders(work: string, longerMs = 100) {
+function endingRecorders(work: string, held = false) {
   const dir = scratchDir("infinitary-freeze-koffi-");
   return runAlone(
     "src/core/freeze/freezeRecorder.ts",
     `const { existsSync, rmSync, writeFileSync } = await import("node:fs");
 const { Worker } = await import("node:worker_threads");
-const [slowKoffi, loading, loaded] = ${JSON.stringify(
-      ["koffi.cjs", "loading", "loaded"].map((name) => join(dir, name)),
+const [slowKoffi, loading, loaded, release] = ${JSON.stringify(
+      ["koffi.cjs", "loading", "loaded", "release"].map((name) => join(dir, name)),
     )};
 let watchdog;
 const post = Worker.prototype.postMessage;
@@ -132,9 +133,11 @@ Worker.prototype.postMessage = function (message, ...rest) {
 const lib = koffi.load("/usr/lib/libSystem.B.dylib");
 const fs = require("node:fs");
 fs.writeFileSync(\${JSON.stringify(loading)}, "");
-const until = performance.now() + ${longerMs};
-while (performance.now() < until)
-  lib.func("int proc_pidinfo(int pid, int flavor, uint64_t arg, void *buffer, int size)");
+do {
+  const until = performance.now() + 100;
+  while (performance.now() < until)
+    lib.func("int proc_pidinfo(int pid, int flavor, uint64_t arg, void *buffer, int size)");
+} while (${held} && !fs.existsSync(\${JSON.stringify(release)}));
 fs.writeFileSync(\${JSON.stringify(loaded)}, "");
 module.exports = koffi;\`,
     );
@@ -191,10 +194,10 @@ describe.runIf(process.platform === "darwin")("ending the ready thread at any mo
     const ran = endingRecorders(
       `const recorder = await recording(0);
 await recorder.stop();
-if (existsSync(loaded)) throw new Error("the stop waited the whole load out");
+writeFileSync(release, "");
 while (!existsSync(loaded)) await rest(1);
 await rest(300);`,
-      2_300,
+      true,
     );
     await vi.waitFor(() => expect(ran.ended).toBeDefined());
     expect({ ended: ran.ended, errors: ran.errors }).toEqual({
