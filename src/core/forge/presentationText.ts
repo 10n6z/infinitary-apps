@@ -24,9 +24,9 @@ export const BATCH_STORIES_MARKER = "<!-- infinitary-batch-stories -->";
 
 /**
  * Whether a pull request comment is one the app wrote to carry a story: each
- * host's comment reader leaves it out, so it wakes nobody (docs/forge.md,
- * "Comments on a pull request"). The batch line counts only where it opens the
- * comment, so a person who quotes it is still heard.
+ * host's comment reader marks it `story`, and the comment wake skips it
+ * (docs/forge.md, "Comments on a pull request"). The batch line counts only
+ * where it opens the comment, so a person who quotes it is still heard.
  */
 export function isAppStoryComment(body: string): boolean {
   return body.includes(STORY_LINE) || body.startsWith(BATCH_STORIES_MARKER);
