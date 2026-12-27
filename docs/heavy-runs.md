@@ -241,7 +241,22 @@ Missing or stale readings admit nothing.
 The shared `resourceCapacity` owner retains the existing placement margins: 80 percent of observed idle processor capacity, and available memory minus the greater of 512 MiB or 10 percent of installed memory.
 With no admitted run, the first waiting request starts when its memory declaration is at most installed memory less that same memory margin, regardless of processor load or today's available memory (INF-1685 and INF-2165, direction A).
 It still needs a fresh reading with a memory figure and normal pressure.
-Where task programs run under the crew's memory ceiling, in groups of their own on Linux or in the crew job on Windows, the most is the lower of that and the crew's memory ceiling, which every task's programs share, and the room for a run beside others is never more than the ceiling less what the running runs hold, each the larger of its declaration and its use (`crewCeiling`, `src/core/crewGroups.ts`); a recorded override still passes it.
+Where task programs run under the crew's memory ceiling,
+in groups of their own on Linux or in the crew job on Windows,
+the most is the lower of that and the most every task's programs can hold together there,
+and the room for a run beside others is never more than that less what the running runs hold,
+each the larger of its declaration and its use;
+a recorded override still passes it.
+On Linux that most is 90% of the crew's memory ceiling,
+where the kernel starts slowing every task's programs (`crewLineBytes`,
+`src/core/crewGroups.ts`);
+on Windows,
+which slows nothing,
+it is the ceiling itself.
+The line does not count what tasks' programs outside runs hold,
+such as their model clients,
+so admitted runs can still reach the slowing point beside them,
+and the app ends a slowing that fails ([When slowing the crew fails](helper/when-slowing-fails.md)).
 A claim that declares more memory than that, read from a fresh reading, can never start, so the line refuses it at once with words naming the most it may declare in MiB, unless a recorded override passes its task (INF-6381).
 A waiting run that can never fit, such as one saved before this rule or claimed without a fresh reading, leaves the line at the next fresh reading, and its next claim is refused.
 Further requests need 80 percent of whole-computer observed idle processors, minus the full processor declarations of admitted starts not yet covered by a qualifying aggregate interval.
@@ -400,7 +415,17 @@ It never blocks a move: `move_task` with a computer still moves a kept task on t
 The notice stops no work and changes no automatic placement.
 A keep also holds the task against the app's own moves for a wait.
 
-The app itself never kills, pauses, slows or moves a running program on a memory pressure change; on Linux the kernel slows task programs held at the crew's memory ceiling, on Windows the system refuses them memory past it, and the crewmate hears either ([helper.md](helper.md), "Task programs in groups of their own"; [windows.md](windows.md), "Task programs under one memory ceiling").
+The app itself never kills,
+pauses,
+slows or moves a running program on a memory pressure change;
+on Linux the kernel slows task programs held at the crew's memory ceiling,
+and where that fails for 30 seconds the app limits the task that holds the most,
+inside which the kernel then stops a program if it must;
+on Windows the system refuses them memory past it,
+and the crewmate hears each ([helper.md](helper.md),
+"Task programs in groups of their own";
+[windows.md](windows.md),
+"Task programs under one memory ceiling").
 The disk floor below is independent of memory pressure.
 With Computer cleanup enabled, on a memory warning or a finished-task line blockage, the first mate offers a read-only cleanup look on the reporting computer before spending the captain’s plan’s allowance, and starts it only on yes.
 The runbook owns that procedure, not the pressure wake: disabling it withdraws the offer guidance and the skill for new looks, without cancelling running conversations or suppressing the pressure facts.
@@ -1003,7 +1028,11 @@ They say its heavy run has not started, how long it has waited in which computer
 The join time is placed on the first mate's own clock from the owner's age and holds still while later estimates land within a minute of it, and a farther estimate replaces it; an age no date can place leaves `line_wait` out.
 A waiting run its disk holds says it waits for disk space and how many GB that disk has free, in place of its other reason ("The line holds new runs on a low disk").
 The run first in line, when it waits for room, says how many processors and how much memory are free, from the room the line last compared it with (`free` on the run); the waiting wrapper prints the same room to the crewmate.
-A waiting run whose ask is more than half of what this computer gives one run with nothing else running (80 percent of its processors, or installed memory less the margin) gets a warning in its claim answer, which the waiting wrapper prints to the crewmate (`large` on the claim answer, worded by `loadLargeWords` in `src/core/placed/loadWords.ts`, INF-10863).
+A waiting run whose ask is more than half of what this computer gives one run with nothing else running (80 percent of its processors,
+or the most memory it may declare) gets a warning in its claim answer,
+which the waiting wrapper prints to the crewmate (`large` on the claim answer,
+worded by `loadLargeWords` in `src/core/placed/loadWords.ts`,
+INF-10863).
 Such a run starts only when the line is nearly empty, and once its passing window ends nothing starts behind it, so the warning names its ask against that room and tells the crewmate it may cancel the run and ask again for less, at the end of the line.
 It is a warning, not a cap: only the crewmate knows whether its program can use fewer workers, and the line admits the run as before.
 Running shows the same declaration with its admitted state; it never calls that declaration measured use.

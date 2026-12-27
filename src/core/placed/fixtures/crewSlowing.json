@@ -1,0 +1,585 @@
+{
+  "in-memory files": [
+    {
+      "seconds": 2.5,
+      "high": 0,
+      "max": 0,
+      "fullStallUs": 0,
+      "anon": 42057728,
+      "shmem": 0,
+      "current": 59138048,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": null },
+      "other": { "anon": 42057728, "shmem": 0, "swap": 0, "current": 59097088 }
+    },
+    {
+      "seconds": 7.5,
+      "high": 1421,
+      "max": 0,
+      "fullStallUs": 1861017,
+      "anon": 42135552,
+      "shmem": 208928768,
+      "current": 252104704,
+      "run": {
+        "anon": 106496,
+        "shmem": 208928768,
+        "swap": 33292288,
+        "current": 209735680,
+        "max": null
+      },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 42291200 }
+    },
+    {
+      "seconds": 12.5,
+      "high": 2214,
+      "max": 0,
+      "fullStallUs": 5434106,
+      "anon": 42135552,
+      "shmem": 212602880,
+      "current": 255791104,
+      "run": {
+        "anon": 106496,
+        "shmem": 212602880,
+        "swap": 33292288,
+        "current": 213422080,
+        "max": null
+      },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 42291200 }
+    },
+    {
+      "seconds": 17.5,
+      "high": 2725,
+      "max": 0,
+      "fullStallUs": 9615512,
+      "anon": 42135552,
+      "shmem": 214966272,
+      "current": 258162688,
+      "run": {
+        "anon": 106496,
+        "shmem": 214966272,
+        "swap": 33292288,
+        "current": 215793664,
+        "max": null
+      },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 42291200 }
+    },
+    {
+      "seconds": 22.5,
+      "high": 3113,
+      "max": 0,
+      "fullStallUs": 13791841,
+      "anon": 42135552,
+      "shmem": 216793088,
+      "current": 259993600,
+      "run": {
+        "anon": 106496,
+        "shmem": 216793088,
+        "swap": 33292288,
+        "current": 217624576,
+        "max": null
+      },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 42291200 }
+    },
+    {
+      "seconds": 27.5,
+      "high": 3465,
+      "max": 0,
+      "fullStallUs": 18155766,
+      "anon": 42135552,
+      "shmem": 218365952,
+      "current": 261566464,
+      "run": {
+        "anon": 106496,
+        "shmem": 218365952,
+        "swap": 33292288,
+        "current": 219197440,
+        "max": null
+      },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 42291200 }
+    },
+    {
+      "seconds": 32.5,
+      "high": 3747,
+      "max": 0,
+      "fullStallUs": 22044562,
+      "anon": 42135552,
+      "shmem": 219582464,
+      "current": 262787072,
+      "run": {
+        "anon": 106496,
+        "shmem": 219582464,
+        "swap": 33292288,
+        "current": 220418048,
+        "max": null
+      },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 42291200 }
+    },
+    {
+      "seconds": 37.5,
+      "high": 4011,
+      "max": 0,
+      "fullStallUs": 25788294,
+      "anon": 42135552,
+      "shmem": 220725248,
+      "current": 263933952,
+      "run": {
+        "anon": 106496,
+        "shmem": 220725248,
+        "swap": 33292288,
+        "current": 221564928,
+        "max": null
+      },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 42291200 }
+    },
+    {
+      "seconds": 42.5,
+      "high": 4117,
+      "max": 0,
+      "fullStallUs": 27473828,
+      "anon": 42029056,
+      "shmem": 0,
+      "current": 59150336,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 4096, "max": 212643840 },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 59068416 }
+    },
+    {
+      "seconds": 47.5,
+      "high": 4117,
+      "max": 0,
+      "fullStallUs": 27473828,
+      "anon": 42029056,
+      "shmem": 0,
+      "current": 59146240,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": 212643840 },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 59068416 }
+    },
+    {
+      "seconds": 52.5,
+      "high": 4117,
+      "max": 0,
+      "fullStallUs": 27473828,
+      "anon": 42029056,
+      "shmem": 0,
+      "current": 59146240,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": null },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 28672, "current": 59068416 }
+    }
+  ],
+  "own memory": [
+    {
+      "seconds": 2.5,
+      "high": 0,
+      "max": 0,
+      "fullStallUs": 0,
+      "anon": 42053632,
+      "shmem": 0,
+      "current": 59199488,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": null },
+      "other": { "anon": 42053632, "shmem": 0, "swap": 0, "current": 59092992 }
+    },
+    {
+      "seconds": 7.5,
+      "high": 2896,
+      "max": 0,
+      "fullStallUs": 1276686,
+      "anon": 244469760,
+      "shmem": 0,
+      "current": 247889920,
+      "run": { "anon": 207925248, "shmem": 0, "swap": 27865088, "current": 209973248, "max": null },
+      "other": { "anon": 36544512, "shmem": 0, "swap": 5509120, "current": 37838848 }
+    },
+    {
+      "seconds": 12.5,
+      "high": 5696,
+      "max": 0,
+      "fullStallUs": 3742781,
+      "anon": 246599680,
+      "shmem": 0,
+      "current": 249765888,
+      "run": { "anon": 210055168, "shmem": 0, "swap": 27865088, "current": 211849216, "max": null },
+      "other": { "anon": 36544512, "shmem": 0, "swap": 5509120, "current": 37838848 }
+    },
+    {
+      "seconds": 17.5,
+      "high": 7586,
+      "max": 0,
+      "fullStallUs": 6772584,
+      "anon": 247595008,
+      "shmem": 0,
+      "current": 250761216,
+      "run": { "anon": 211050496, "shmem": 0, "swap": 27848704, "current": 212844544, "max": null },
+      "other": { "anon": 36544512, "shmem": 0, "swap": 5509120, "current": 37838848 }
+    },
+    {
+      "seconds": 22.5,
+      "high": 9301,
+      "max": 0,
+      "fullStallUs": 9194134,
+      "anon": 247795712,
+      "shmem": 0,
+      "current": 251219968,
+      "run": { "anon": 211251200, "shmem": 0, "swap": 27848704, "current": 213045248, "max": null },
+      "other": { "anon": 36544512, "shmem": 0, "swap": 5509120, "current": 38096896 }
+    },
+    {
+      "seconds": 27.5,
+      "high": 10962,
+      "max": 0,
+      "fullStallUs": 12409032,
+      "anon": 247984128,
+      "shmem": 0,
+      "current": 251158528,
+      "run": { "anon": 211439616, "shmem": 0, "swap": 27848704, "current": 213237760, "max": null },
+      "other": { "anon": 36544512, "shmem": 0, "swap": 5509120, "current": 37842944 }
+    },
+    {
+      "seconds": 32.5,
+      "high": 12555,
+      "max": 0,
+      "fullStallUs": 14398759,
+      "anon": 248172544,
+      "shmem": 0,
+      "current": 251342848,
+      "run": { "anon": 211628032, "shmem": 0, "swap": 27848704, "current": 213426176, "max": null },
+      "other": { "anon": 36544512, "shmem": 0, "swap": 5509120, "current": 37838848 }
+    },
+    {
+      "seconds": 37.5,
+      "high": 14024,
+      "max": 0,
+      "fullStallUs": 17508217,
+      "anon": 249118720,
+      "shmem": 0,
+      "current": 252547072,
+      "run": { "anon": 212574208, "shmem": 0, "swap": 27848704, "current": 214372352, "max": null },
+      "other": { "anon": 36544512, "shmem": 0, "swap": 5509120, "current": 38096896 }
+    },
+    {
+      "seconds": 42.5,
+      "high": 14583,
+      "max": 61,
+      "fullStallUs": 19227549,
+      "anon": 42029056,
+      "shmem": 0,
+      "current": 59146240,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": 217096192 },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 24576, "current": 59068416 }
+    },
+    {
+      "seconds": 47.5,
+      "high": 14583,
+      "max": 61,
+      "fullStallUs": 19227549,
+      "anon": 42029056,
+      "shmem": 0,
+      "current": 59146240,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": 217096192 },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 24576, "current": 59068416 }
+    },
+    {
+      "seconds": 52.5,
+      "high": 14583,
+      "max": 61,
+      "fullStallUs": 19227549,
+      "anon": 42029056,
+      "shmem": 0,
+      "current": 59146240,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": null },
+      "other": { "anon": 42029056, "shmem": 0, "swap": 24576, "current": 59068416 }
+    }
+  ],
+  "a short peak": [
+    {
+      "seconds": 2.5,
+      "high": 0,
+      "max": 0,
+      "fullStallUs": 0,
+      "anon": 42057728,
+      "shmem": 0,
+      "current": 59138048,
+      "run": { "anon": 0, "shmem": 0, "swap": 0, "current": 0, "max": null },
+      "other": { "anon": 42057728, "shmem": 0, "swap": 0, "current": 59097088 }
+    },
+    {
+      "seconds": 7.5,
+      "high": 704,
+      "max": 0,
+      "fullStallUs": 289175,
+      "anon": 240148480,
+      "shmem": 0,
+      "current": 241545216,
+      "run": { "anon": 211529728, "shmem": 0, "swap": 3952640, "current": 212566016, "max": null },
+      "other": { "anon": 28618752, "shmem": 0, "swap": 13881344, "current": 28901376 }
+    },
+    {
+      "seconds": 12.5,
+      "high": 1558,
+      "max": 0,
+      "fullStallUs": 544360,
+      "anon": 239738880,
+      "shmem": 0,
+      "current": 241238016,
+      "run": { "anon": 211705856, "shmem": 0, "swap": 4534272, "current": 212537344, "max": null },
+      "other": { "anon": 28033024, "shmem": 0, "swap": 14733312, "current": 28622848 }
+    },
+    {
+      "seconds": 17.5,
+      "high": 2156,
+      "max": 0,
+      "fullStallUs": 700937,
+      "anon": 234770432,
+      "shmem": 0,
+      "current": 241692672,
+      "run": { "anon": 215007232, "shmem": 0, "swap": 733184, "current": 215535616, "max": null },
+      "other": { "anon": 19763200, "shmem": 0, "swap": 22532096, "current": 25829376 }
+    },
+    {
+      "seconds": 22.5,
+      "high": 2689,
+      "max": 0,
+      "fullStallUs": 845067,
+      "anon": 236572672,
+      "shmem": 0,
+      "current": 241557504,
+      "run": { "anon": 215007232, "shmem": 0, "swap": 421888, "current": 215535616, "max": null },
+      "other": { "anon": 21565440, "shmem": 0, "swap": 21532672, "current": 25944064 }
+    },
+    {
+      "seconds": 27.5,
+      "high": 3318,
+      "max": 0,
+      "fullStallUs": 944410,
+      "anon": 239452160,
+      "shmem": 0,
+      "current": 241545216,
+      "run": { "anon": 214949888, "shmem": 0, "swap": 516096, "current": 215617536, "max": null },
+      "other": { "anon": 24502272, "shmem": 0, "swap": 18702336, "current": 25849856 }
+    },
+    {
+      "seconds": 32.5,
+      "high": 3835,
+      "max": 0,
+      "fullStallUs": 1187624,
+      "anon": 240099328,
+      "shmem": 0,
+      "current": 241717248,
+      "run": { "anon": 214941696, "shmem": 0, "swap": 507904, "current": 215756800, "max": null },
+      "other": { "anon": 25157632, "shmem": 0, "swap": 17858560, "current": 25882624 }
+    },
+    {
+      "seconds": 37.5,
+      "high": 4442,
+      "max": 0,
+      "fullStallUs": 1319035,
+      "anon": 239554560,
+      "shmem": 0,
+      "current": 240865280,
+      "run": { "anon": 214814720, "shmem": 0, "swap": 6279168, "current": 215531520, "max": null },
+      "other": { "anon": 24739840, "shmem": 0, "swap": 17723392, "current": 25255936 }
+    },
+    {
+      "seconds": 42.5,
+      "high": 5105,
+      "max": 0,
+      "fullStallUs": 1437578,
+      "anon": 240074752,
+      "shmem": 0,
+      "current": 241393664,
+      "run": { "anon": 214986752, "shmem": 0, "swap": 2703360, "current": 215519232, "max": null },
+      "other": { "anon": 25088000, "shmem": 0, "swap": 18939904, "current": 25796608 }
+    },
+    {
+      "seconds": 47.5,
+      "high": 5173,
+      "max": 0,
+      "fullStallUs": 1457840,
+      "anon": 41992192,
+      "shmem": 0,
+      "current": 59158528,
+      "run": { "anon": 0, "shmem": 0, "swap": 16384, "current": 40960, "max": null },
+      "other": { "anon": 41992192, "shmem": 0, "swap": 217088, "current": 59039744 }
+    },
+    {
+      "seconds": 52.5,
+      "high": 5173,
+      "max": 0,
+      "fullStallUs": 1457840,
+      "anon": 41992192,
+      "shmem": 0,
+      "current": 55750656,
+      "run": { "anon": 0, "shmem": 0, "swap": 16384, "current": 40960, "max": null },
+      "other": { "anon": 41992192, "shmem": 0, "swap": 65536, "current": 55631872 }
+    }
+  ],
+  "in-memory files, nothing lifted": [
+    {
+      "seconds": 7.5,
+      "high": 1541,
+      "max": 0,
+      "fullStallUs": 1458088,
+      "anon": 42131456,
+      "shmem": 208674816,
+      "current": 251854848,
+      "run": {
+        "anon": 106496,
+        "shmem": 208674816,
+        "swap": 33292288,
+        "current": 209481728,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 12.5,
+      "high": 2351,
+      "max": 0,
+      "fullStallUs": 4362662,
+      "anon": 42131456,
+      "shmem": 212336640,
+      "current": 255524864,
+      "run": {
+        "anon": 106496,
+        "shmem": 212336640,
+        "swap": 33292288,
+        "current": 213151744,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 17.5,
+      "high": 2896,
+      "max": 0,
+      "fullStallUs": 7600290,
+      "anon": 42131456,
+      "shmem": 214958080,
+      "current": 258154496,
+      "run": {
+        "anon": 106496,
+        "shmem": 214958080,
+        "swap": 33292288,
+        "current": 215781376,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 22.5,
+      "high": 3284,
+      "max": 0,
+      "fullStallUs": 12354700,
+      "anon": 42131456,
+      "shmem": 216793088,
+      "current": 259993600,
+      "run": {
+        "anon": 106496,
+        "shmem": 216793088,
+        "swap": 33292288,
+        "current": 217620480,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 27.5,
+      "high": 3619,
+      "max": 0,
+      "fullStallUs": 16428611,
+      "anon": 42131456,
+      "shmem": 218365952,
+      "current": 261562368,
+      "run": {
+        "anon": 106496,
+        "shmem": 218365952,
+        "swap": 33292288,
+        "current": 219189248,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 32.5,
+      "high": 3918,
+      "max": 0,
+      "fullStallUs": 20453845,
+      "anon": 42131456,
+      "shmem": 219676672,
+      "current": 262881280,
+      "run": {
+        "anon": 106496,
+        "shmem": 219676672,
+        "swap": 33292288,
+        "current": 220508160,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 37.5,
+      "high": 4165,
+      "max": 0,
+      "fullStallUs": 25187243,
+      "anon": 42131456,
+      "shmem": 220991488,
+      "current": 264200192,
+      "run": {
+        "anon": 106496,
+        "shmem": 220991488,
+        "swap": 33292288,
+        "current": 221827072,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 42.5,
+      "high": 4394,
+      "max": 0,
+      "fullStallUs": 29399122,
+      "anon": 42131456,
+      "shmem": 222302208,
+      "current": 265515008,
+      "run": {
+        "anon": 106496,
+        "shmem": 222302208,
+        "swap": 33292288,
+        "current": 223141888,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 47.5,
+      "high": 4588,
+      "max": 0,
+      "fullStallUs": 33637706,
+      "anon": 42131456,
+      "shmem": 223088640,
+      "current": 266301440,
+      "run": {
+        "anon": 106496,
+        "shmem": 223088640,
+        "swap": 33292288,
+        "current": 223928320,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    },
+    {
+      "seconds": 52.5,
+      "high": 4799,
+      "max": 0,
+      "fullStallUs": 37860412,
+      "anon": 42131456,
+      "shmem": 224137216,
+      "current": 267354112,
+      "run": {
+        "anon": 106496,
+        "shmem": 224137216,
+        "swap": 33292288,
+        "current": 224980992,
+        "max": null
+      },
+      "other": { "anon": 42024960, "shmem": 0, "swap": 32768, "current": 42295296, "max": null }
+    }
+  ]
+}

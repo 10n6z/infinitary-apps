@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type CrewGroups, type CrewProgram, resetCrewGroups, startCrewGroups } from "../crewGroups";
 import { CrewMemory, HELD_QUIET_MS, oomdStoppedUnits } from "./crewMemory";
 import { startCrewWatch } from "./crewWatch";
+import slowing from "./fixtures/crewSlowing.json";
 
 // #480, INF-11789's plan, part 2: when a task's group counts the kernel stopping
 // a program, or the crew is held at its ceiling, the app tells that task's
@@ -276,6 +277,101 @@ describe("the crew's memory watch", () => {
       '{"MESSAGE":"infinitary-task-fxst',
     ].join("\n");
     expect(oomdStoppedUnits(journal)).toEqual(["infinitary-task-fxheld-a1b2c3d4.scope"]);
+  });
+});
+
+// A crew past its slowing point with swap full stayed slowed for over an hour: every task's model
+// client stuck, no program stopped. Another time a test outside the heavy-run line did it, filling
+// in-memory files. Each reading below is a real kernel's (Linux 6.12, systemd 257), five seconds
+// apart, from a crew held to 256 MiB, this watch running on it but where a name says nothing was
+// lifted: one task's run, and beside it another task's program that maps 16 MiB of code and holds
+// 40 MiB of its own.
+describe("a crew the kernel only slows", () => {
+  const RUN = "infinitary-crew-heavyrun.slice";
+  type Reading = (typeof slowing)["own memory"][number];
+  async function replay(readings: readonly Reading[], lifted = false) {
+    const done: unknown[] = [];
+    const files = new Map<string, string>();
+    let seconds = 0;
+    const memory = new CrewMemory({
+      files: {
+        read: (path) => files.get(path),
+        folders: () => [RUN, "infinitary-crew-othertask.slice"],
+      },
+      now: () => seconds * 1000,
+      programs: () => [],
+      groups: () => ({
+        ...groups,
+        ceilingBytes: 268_435_456,
+        highBytes: 241_591_910,
+        lifted,
+      }),
+      refresh: () => {},
+      easing: {
+        lift: async (slice, taskMaxBytes) => {
+          done.push({ seconds, limits: slice, to: taskMaxBytes });
+          lifted = true;
+        },
+        end: async () => {
+          done.push({ seconds, slowsAgain: true });
+          lifted = false;
+        },
+        free: async (slice) => {
+          done.push({ seconds, frees: slice });
+        },
+      },
+    });
+    for (const reading of readings) {
+      seconds = reading.seconds;
+      files.set(`${CREW}/memory.events`, events(reading.high, 0, reading.max));
+      files.set(`${CREW}/memory.pressure`, pressure("0.00", reading.fullStallUs));
+      for (const [folder, held] of [
+        [CREW, reading],
+        [`${CREW}/${RUN}`, reading.run],
+        [`${CREW}/infinitary-crew-othertask.slice`, reading.other],
+      ] as const) {
+        files.set(`${folder}/memory.stat`, `anon ${held.anon}\nfile 0\nshmem ${held.shmem}\n`);
+        files.set(`${folder}/memory.current`, `${held.current}\n`);
+        if ("swap" in held) files.set(`${folder}/memory.swap.current`, `${held.swap}\n`);
+      }
+      files.set(`${CREW}/${RUN}/memory.max`, `${reading.run.max ?? "max"}\n`);
+      await memory.look();
+    }
+    return done;
+  }
+
+  // The others get 13,421,773 bytes, half of the ceiling's last tenth, and the run what is left:
+  // 268,435,456 less them, the crew's 263,933,952 or 252,547,072 and the run's own part of that.
+  it.each([
+    { fills: "in-memory files" as const, to: 212_644_659 },
+    { fills: "own memory" as const, to: 216_838_963 },
+  ])(
+    "limits the task that holds the most $fills after 30 seconds stalled, and undoes it once there is room",
+    async ({ fills, to }) => {
+      expect(await replay(slowing[fills])).toEqual([
+        { seconds: 37.5, limits: RUN, to },
+        // The kernel has stopped the run; the other task's program runs on.
+        { seconds: 42.5, slowsAgain: true },
+        { seconds: 47.5, frees: RUN },
+      ]);
+    },
+  );
+
+  it("leaves a run alone whose peak the kernel can page out while it lasts", async () => {
+    expect(await replay(slowing["a short peak"])).toEqual([]);
+  });
+
+  // No recorded crew stayed stalled once lifted, so one recorded without any relief stands in for it.
+  // At 42.5 seconds 2,920,448 bytes are left under the ceiling: 10,501,325 short of the others' part.
+  it("takes more from the task that holds the most where a lifted crew is still stalled", async () => {
+    expect(await replay(slowing["in-memory files, nothing lifted"], true)).toEqual([
+      { seconds: 42.5, limits: RUN, to: 223_141_888 - 10_501_325 },
+    ]);
+  });
+
+  it("takes off a limit an app that quit during the relief left on a task", async () => {
+    const after = slowing["in-memory files"].filter((reading) => reading.seconds === 47.5);
+    expect(await replay(after)).toEqual([{ seconds: 47.5, frees: RUN }]);
   });
 });
 

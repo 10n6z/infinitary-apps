@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "linux-crew-memory-stall",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "One task's program can no longer leave every task on a Linux computer stuck",
+      "body": "On a Linux computer, one task's program that used up the memory all tasks share could leave every other task there stuck for an hour or more, with nothing stopped. The app now notices within about half a minute and limits the task that uses the most, so the others carry on, and that task's crewmate hears if the system stopped its program. Runs that wait in line for memory also start only while there is room before the system would slow everyone down.",
+      "noPicture": "Nothing on screen changed: tasks on a Linux computer keep working where they used to stall.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

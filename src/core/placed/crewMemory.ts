@@ -3,10 +3,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CrewMemoryEvent } from "@shared/load";
 import {
+  type CrewGroups,
   type CrewProgram,
   crewGroups,
   crewPrograms,
+  endLift,
   forgetCrewProgram,
+  freeTask,
+  liftCrew,
   ownerWord,
   refreshCrewCeiling,
   scopeFolder,
@@ -18,7 +22,8 @@ import { hostEnv } from "../hostEnv";
  * programs (#480, INF-11789's plan, part 2), and keeps what it saw for the
  * computer's load reading, which carries it to the home (`CrewMemoryNotices`).
  * It reads only what the kernel counts in each group's files; it stops,
- * pauses and slows nothing itself.
+ * pauses and slows nothing itself. The one thing it changes is the limits the
+ * kernel holds the crew to, once slowing it has failed (`easeCrew`).
  *
  * - Stopped: a task's slice counts a new `oom_kill` in `memory.events`. The
  *   slice outlives its programs' scopes, so a stop is counted even when the
@@ -26,7 +31,8 @@ import { hostEnv } from "../hostEnv";
  *   scope counted it, else one whose scope ended since the last look, else
  *   the task's largest.
  * - Held: the crew slice counts new `high` events, the kernel slowing the
- *   crew at 90% of its ceiling, and a task's programs stalled on memory for at
+ *   crew at 90% of its ceiling, or new `max` events, the kernel freeing its
+ *   memory at the ceiling, and a task's programs stalled on memory for at
  *   least `HELD_STALL_US` of the look's interval (`memory.pressure`). A task
  *   is told once per stretch of holding, and again only after `HELD_QUIET_MS`
  *   without it.
@@ -42,6 +48,17 @@ export const CREW_MEMORY_INTERVAL_MS = 5_000;
 export const HELD_STALL_US = 500_000;
 /** How long a task goes without being held before a new hold is news again. */
 export const HELD_QUIET_MS = 120_000;
+/**
+ * How long the crew is held, its programs stalled, before slowing has failed:
+ * long enough for a run's short peak to end or its idle memory to page out.
+ */
+export const SLOWING_FAILED_MS = 30_000;
+/**
+ * The least share of that time every program of the crew stalled at once (`full`).
+ * On a stalled 8 GiB computer it read 19 to 31%; a crew that still pages out
+ * stayed under 5%.
+ */
+export const SLOWING_FAILED_STALL = 0.1;
 /** How long an event stays in the readings, so a home that missed a few still reads it. */
 export const CREW_EVENT_KEEP_MS = 10 * 60_000;
 /** The app's peak is read again this often, which may lower the ceiling. */
@@ -82,10 +99,21 @@ export function memoryEvent(text: string | undefined, name: string): number {
   return match ? Number(match[1]) : 0;
 }
 
-/** The `some` stall total, in microseconds, from a `memory.pressure` file. */
-export function stalledUs(text: string | undefined): number {
-  const match = text?.match(/^some .*total=(\d+)$/m);
+/** A stall total, in microseconds, from a `memory.pressure` file: `some` program's, or every one's at once. */
+export function stalledUs(text: string | undefined, whose: "some" | "full" = "some"): number {
+  const match = text?.match(new RegExp(`^${whose} .*total=(\\d+)$`, "m"));
   return match ? Number(match[1]) : 0;
+}
+
+/**
+ * What a group's programs hold themselves, from its `memory.stat`: their own
+ * and shared memory, which the kernel frees only by paging it out, not the
+ * files it can drop and read again.
+ */
+export function ownMemory(text: string | undefined): number | undefined {
+  const anon = text?.match(/^anon (\d+)$/m)?.[1];
+  const shared = text?.match(/^shmem (\d+)$/m)?.[1];
+  return anon === undefined ? undefined : Number(anon) + Number(shared ?? 0);
 }
 
 const wholeNumber = (text: string | undefined): number => {
@@ -101,7 +129,9 @@ export class CrewMemory {
   private readonly slices = new Map<string, TaskLook>();
   private looked = false;
   private readonly programs = new Map<string, { kills: number; memory: number }>();
-  private crewHigh: number | undefined;
+  private crewPressed: number | undefined;
+  /** When the crew was first held in this stretch, and its `full` stall then. */
+  private slowing: { since: number; stalled: number } | undefined;
   private readonly heldUntil = new Map<string, number>();
   /** Each slice's task, by the word in its name, kept after its programs end. */
   private readonly owners = new Map<string, string>();
@@ -120,6 +150,7 @@ export class CrewMemory {
       forget?: (unit: string) => void;
       groups?: typeof crewGroups;
       refresh?: () => unknown;
+      easing?: { lift: typeof liftCrew; end: typeof endLift; free: typeof freeTask };
       /** Which of these ended scopes systemd-oomd stopped, from the person's journal. */
       oomdStopped?: (units: string[], runtimeDir: string) => Promise<string[]>;
       /** Hears each new event as it is kept. */
@@ -183,9 +214,11 @@ export class CrewMemory {
       );
       scopes.set(program.unit, { program, kills, memory });
     }
-    const high = memoryEvent(read(join(groups.crewFolder, "memory.events")), "high");
-    const crewHeld = this.crewHigh !== undefined && high > this.crewHigh;
-    this.crewHigh = high;
+    const crewEvents = read(join(groups.crewFolder, "memory.events"));
+    const pressed = memoryEvent(crewEvents, "high") + memoryEvent(crewEvents, "max");
+    const crewHeld = this.crewPressed !== undefined && pressed > this.crewPressed;
+    this.crewPressed = pressed;
+    this.easeCrew(groups, crewHeld, now);
     for (const name of this.files.folders(groups.crewFolder)) {
       if (!name.endsWith(".slice")) continue;
       const folder = join(groups.crewFolder, name);
@@ -277,6 +310,70 @@ export class CrewMemory {
         ceilingBytes: groups.ceilingBytes,
       });
     }
+  }
+
+  /**
+   * Ends the kernel's slowing once it has failed, and brings it back once the
+   * crew has room. Past `MemoryHigh` the kernel only slows, never stops: with
+   * swap full and the crew's own memory past that point, it drops and rereads
+   * every task's program code for as long as the programs live, which held a
+   * whole computer's crew for over an hour. The other tasks get half of the
+   * ceiling's last tenth to run in, and the task that holds the most the rest
+   * (`liftCrew`). A held crew creeps toward its ceiling, so that rest can be
+   * less than the task holds already. Where the crew is stalled at its ceiling
+   * even so, the task that then holds the most gives up as much again.
+   *
+   * Room is own memory as far under the slowing point as the ceiling is over
+   * it, so a crew just under the point is not slowed, lifted and slowed again.
+   * Above that room a crew is held by its programs' memory; under it, by files
+   * alone, which the kernel drops at no program's cost.
+   */
+  private easeCrew(
+    groups: Extract<CrewGroups, { kind: "on" }>,
+    crewHeld: boolean,
+    now: number,
+  ): void {
+    const { read, folders } = this.files;
+    const own = ownMemory(read(join(groups.crewFolder, "memory.stat")));
+    if (own === undefined) return;
+    const { lift, end, free } = this.options.easing ?? {
+      lift: liftCrew,
+      end: endLift,
+      free: freeTask,
+    };
+    const lastTenth = groups.ceilingBytes - groups.highBytes;
+    const hasRoom = own <= groups.highBytes - lastTenth;
+    const tasks = folders(groups.crewFolder)
+      .filter((name) => name.endsWith(".slice"))
+      .map((name) => ({ name, folder: join(groups.crewFolder, name) }));
+    if (groups.lifted) {
+      if (hasRoom) void end();
+    } else {
+      for (const { name, folder } of tasks)
+        if (wholeNumber(read(join(folder, "memory.max"))) > 0) void free(name);
+    }
+    if (!crewHeld || hasRoom) {
+      this.slowing = undefined;
+      return;
+    }
+    const stalled = stalledUs(read(join(groups.crewFolder, "memory.pressure")), "full");
+    this.slowing ??= { since: now, stalled };
+    const before = this.slowing;
+    const heldMs = now - before.since;
+    if (heldMs < SLOWING_FAILED_MS) return;
+    this.slowing = { since: now, stalled };
+    if (stalled - before.stalled < heldMs * 1000 * SLOWING_FAILED_STALL) return;
+    const most = largest(
+      tasks,
+      ({ folder }) =>
+        (ownMemory(read(join(folder, "memory.stat"))) ?? 0) +
+        wholeNumber(read(join(folder, "memory.swap.current"))),
+    );
+    if (!most) return;
+    const left = groups.ceilingBytes - wholeNumber(read(join(groups.crewFolder, "memory.current")));
+    const others = Math.floor(lastTenth / 2);
+    const holds = wholeNumber(read(join(most.folder, "memory.current")));
+    void lift(most.name, Math.max(0, holds + Math.min(others, left - others)));
   }
 
   private keep(event: Omit<CrewMemoryEvent, "id" | "agoMs">): void {

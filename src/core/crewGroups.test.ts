@@ -4,8 +4,12 @@ import {
   crewCeiling,
   crewCeilingBytes,
   crewGroups,
+  crewLineBytes,
   crewPrograms,
+  endLift,
+  freeTask,
   inTaskGroup,
+  liftCrew,
   ownerWord,
   refreshCrewCeiling,
   resetCrewGroups,
@@ -168,6 +172,8 @@ describe("starting the groups", () => {
       ],
     ]);
     expect(crewCeilingBytes()).toBe(1_421_201_408);
+    // The heavy-run line gives out only up to where the kernel starts slowing the crew.
+    expect(crewLineBytes()).toBe(1_279_081_267);
   });
 
   // #759: with Ubuntu's stock settings systemd-oomd watched the person's session
@@ -326,6 +332,80 @@ describe("starting the groups", () => {
     const started = inTaskGroup("795ec4ec", "pnpm test", "/bin/sh", ["-c", "pnpm test"]);
     expect(started?.args).not.toContain("--property=OOMPolicy=continue");
     expect(started?.args.slice(-4)).toEqual(["--", "/bin/sh", "-c", "pnpm test"]);
+  });
+});
+
+// A crew past its slowing point with swap full stayed slowed for over an hour, every task stuck and
+// no program stopped. The recorded "Hold them at a ceiling; stop one only if holding fails" stands: the
+// relief is the crew's last tenth, and a limit on the one task that holds the most.
+describe("ending a slowing that failed", () => {
+  const HEAVY = "infinitary-crew-795ec4ec.slice";
+  const set = (slice: string, ...properties: string[]) => [
+    "systemctl",
+    "--user",
+    "set-property",
+    "--runtime",
+    slice,
+    ...properties,
+  ];
+  const crewSlowedFrom = (bytes: number) =>
+    set(
+      "infinitary-crew.slice",
+      "CPUWeight=20",
+      `MemoryHigh=${bytes}`,
+      "MemoryMax=1421201408",
+      "MemorySwapMax=177650176",
+    );
+  async function started(refuse: string[] = [], files: Record<string, string> = {}) {
+    const vm = ubuntuVm({ files });
+    await startCrewGroups(vm.host);
+    vm.calls.length = 0;
+    const run = vm.host.run;
+    vm.host.run = async (file, args, env) => {
+      const answer = await run(file, args, env);
+      return refuse.some((word) => args.includes(word)) ? { ok: false, out: "" } : answer;
+    };
+    return vm;
+  }
+
+  it("limits the heaviest task before it lets the crew up to its ceiling, then puts both back", async () => {
+    const { host, calls } = await started();
+    await liftCrew(HEAVY, 900_000_000, host);
+    // The other order would let that task take the room meant for the rest.
+    expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000"), crewSlowedFrom(1_421_201_408)]);
+    expect(crewGroups()).toMatchObject({ lifted: true });
+    // What the line gives out stays under the slowing point meanwhile.
+    expect(crewLineBytes()).toBe(1_279_081_267);
+    calls.length = 0;
+    // The task's limit stays for as long as the crew is lifted.
+    await freeTask(HEAVY, host);
+    expect(calls).toEqual([]);
+    await endLift(host);
+    await freeTask(HEAVY, host);
+    expect(calls).toEqual([crewSlowedFrom(1_279_081_267), set(HEAVY, "MemoryMax=infinity")]);
+    expect(crewGroups()).toMatchObject({ lifted: false });
+  });
+
+  it("keeps slowing the whole crew where the heaviest task's limit is refused", async () => {
+    const { host, calls } = await started([HEAVY]);
+    await liftCrew(HEAVY, 900_000_000, host);
+    expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000")]);
+    expect(crewGroups()).not.toHaveProperty("lifted");
+  });
+
+  it("keeps the crew lifted when its ceiling comes down for a growing app meanwhile", async () => {
+    const appStat = `/sys/fs/cgroup${MANAGER}/app.slice/infinitary.service/memory.stat`;
+    const { host, files, calls } = await started([], {
+      "/proc/meminfo": `MemTotal:       ${16 * 1024 * 1024} kB\n`,
+    });
+    files[appStat] = `anon ${2.5 * GIB}\n`;
+    // Together, as one look of the watch asks for both.
+    await Promise.all([liftCrew(HEAVY, 8 * GIB, host), refreshCrewCeiling(host)]);
+    // 16 GiB less the app's 2.5 GiB and 1 GiB beside it, with the slowing point at the ceiling.
+    expect(calls.at(-1)).toEqual(
+      expect.arrayContaining([`MemoryHigh=${12.5 * GIB}`, `MemoryMax=${12.5 * GIB}`]),
+    );
+    expect(crewGroups()).toMatchObject({ lifted: true, ceilingBytes: 12.5 * GIB });
   });
 });
 
