@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { batchBase, recordedDeletedPractice } from "../scripts/affected-phone.ts";
+import { batchBase } from "../scripts/affected-phone.ts";
 import { startGitHttpHost } from "./helpers/gitHttpHost";
 import { pathWithOwnPython } from "./helpers/ownPython";
 import { ciJobs, loadCi, loadYamlFile, root } from "./helpers/releaseWorkflows";
@@ -923,17 +923,22 @@ describe("the change's base (ci.yml)", () => {
      */
     it("is where a phone request on a change started on the rebuild is measured from", async () => {
       const repo = await deletedPractice();
-      const { git, commit, checkedGit, practice, batch, push } = repo;
+      const { git, commit, practice, batch, push } = repo;
       const branch = "inf/started-on-the-rebuild";
       git("checkout", "-q", "-b", branch);
       const head = commit("own.txt");
       git("push", "-q", "origin", branch);
       const api = await standIn({ runs: [], pushes: [push] });
       phoneCheckout(repo, head, branch);
-      const read = (args: string[]) => checkedGit(...args);
       const given = phoneRequest.find((candidate) => candidate.id === "request-select")?.env ?? {};
-      /** The chooser's reader with the environment phone.yml gives its step on a request of `on`. */
-      const chooserReader = (on: string) => {
+      /**
+       * The chooser's base for a request of `on` at `at` in the phone
+       * checkout, without and with the reader, run with the environment
+       * phone.yml gives its step. It runs in its own process, since the
+       * reader holds the process it runs in until it ends, and the stand-in
+       * answers from this one.
+       */
+      const chooserBase = async (at: string, on: string) => {
         const values: Record<string, string> = {
           "github.token": "token-of-this-run",
           "github.ref_name": on,
@@ -945,27 +950,36 @@ describe("the change's base (ci.yml)", () => {
             return expression && expression in values ? [[name, values[expression]]] : [];
           }),
         );
-        return recordedDeletedPractice(root, {
-          PATH: repo.env.PATH,
-          GITHUB_REPOSITORY: repository,
-          GITHUB_API_URL: api.url,
-          ...stepEnv,
-        });
+        const chooser = [
+          `import { execFileSync } from "node:child_process";`,
+          `import { batchBase, recordedDeletedPractice } from ${JSON.stringify(join(root, "scripts/affected-phone.ts"))};`,
+          `const git = (args) => execFileSync("git", args, { encoding: "utf8" });`,
+          `const [head, root] = process.argv.slice(1);`,
+          `const plain = batchBase("origin/main", head, git);`,
+          `const found = batchBase("origin/main", head, git, undefined, [], recordedDeletedPractice(root));`,
+          `console.log(JSON.stringify({ plain, found }));`,
+        ].join("\n");
+        const { stdout } = await promisify(execFile)(
+          process.execPath,
+          ["--input-type=module", "-e", chooser, at, root],
+          {
+            cwd: join(repo.dir, "checked"),
+            env: { ...repo.env, GITHUB_REPOSITORY: repository, GITHUB_API_URL: api.url, ...stepEnv },
+          },
+        );
+        return { stepEnv, ...(JSON.parse(stdout) as Record<"plain" | "found", unknown>) };
       };
-      expect(batchBase("origin/main", head, read)).toEqual({ base: batch, batch });
-      expect(batchBase("origin/main", head, read, undefined, [], chooserReader(branch))).toEqual({
-        base: practice,
-        batch: practice,
+      expect(await chooserBase(head, branch)).toEqual({
+        stepEnv: { BATCH_RUNS_TOKEN: "token-of-this-run", OWN_BRANCH: branch, DEFAULT_BRANCH: "main" },
+        plain: { base: batch, batch },
+        found: { base: practice, batch: practice },
       });
       // The rebuild's own later version: only another branch's push names the version.
       git("checkout", "-q", rebuilt);
       const later = commit("rebuilt-later.txt");
       git("push", "-q", "origin", rebuilt);
       phoneCheckout(repo, later, rebuilt);
-      expect(batchBase("origin/main", later, read, undefined, [], chooserReader(rebuilt))).toEqual({
-        base: batch,
-        batch,
-      });
+      expect(await chooserBase(later, rebuilt)).toMatchObject({ found: { base: batch, batch } });
     });
 
     // Every job of every push runs the step, on one hourly allowance of requests.
