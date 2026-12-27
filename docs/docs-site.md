@@ -126,7 +126,7 @@ folders included,
 or holds one English lacks,
 a translated page whose recorded fingerprints do not match every part of the English page,
 naming each part that moved,
-a translated page whose links (its language's segment aside on the docs site; on getinfinitary.com, only the Russian downloads page's link at its own segment),
+a translated page whose links (its language's segment aside on the docs site; on getinfinitary.com, its downloads link at its own language's segment, as English's is at the root),
 pictures and videos (a video's file and poster),
 code,
 keys,
@@ -207,7 +207,7 @@ The built site's `favicon.svg` is the skill's `assets/app-icon.svg`, copied at b
 - Check every claim against the app and the project page that owns the subject.
 - Link to the [public downloads page](https://getinfinitary.com/downloads/) for stable desktop releases,
   not directly to versioned files or to the private alpha page;
-  a translated page links to the same page in its language's segment (`/ru/downloads/`) where the landing page serves it.
+  a translated page links to the same page in its language's segment (`/ru/downloads/`, `/de/downloads/`) where the landing page serves it.
 - Link to the App Store listing for Infinitary on iPhone and iPad (`APP_STORE_PAGE` in `src/shared/sitePages.ts`),
   offer the public no way to join TestFlight,
   which is kept for internal development,

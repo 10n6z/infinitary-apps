@@ -186,15 +186,22 @@ describe("the docs site's languages check", () => {
     return new RegExp(`getinfinitary\\.com/${segment}/downloads/[^)\\s"]*`, "g");
   }
 
+  // Checks one translated page alone: the other pages and languages stay as the site has them.
+  function problemsOfPage(changed: SiteLanguages, tag: string, name: string): string[] {
+    const language = changed.languages.get(tag);
+    const segment = language?.segment;
+    return languageProblems({ ...changed, languages: new Map([[tag, language!]]) }).filter(
+      (problem) => problem.includes(`${segment}/${name}`),
+    );
+  }
+
   it("passes each language's downloads links to its own downloads page", () => {
     for (const [tag, language] of site.languages) {
       const segment = language.segment;
       for (const name of DOWNLOAD_PAGES) {
         const text = language.pages.get(name) ?? "";
         expect(text.match(downloadsLinkOf(segment)), `${segment}/${name}`).not.toBeNull();
-        expect(
-          languageProblems(site).filter((problem) => problem.includes(`${segment}/${name}`)),
-        ).toEqual([]);
+        expect(problemsOfPage(site, tag, name)).toEqual([]);
       }
     }
   });
@@ -217,9 +224,7 @@ describe("the docs site's languages check", () => {
               pages: new Map(language.pages).set(name, returned),
             }),
           };
-          const problems = languageProblems(other).filter((problem) =>
-            problem.includes(`${segment}/${name}`),
-          );
+          const problems = problemsOfPage(other, tag, name);
           expect(problems.join("\n"), `${segment}/${name} link ${n + 1}`).toContain(
             "its links differ",
           );
@@ -255,9 +260,7 @@ describe("the docs site's languages check", () => {
               pages: new Map(language.pages).set(name, changed),
             }),
           };
-          const problems = languageProblems(other).filter((problem) =>
-            problem.includes(`${segment}/${name}`),
-          );
+          const problems = problemsOfPage(other, tag, name);
           expect(problems.join("\n"), `${segment}/${name} link ${n + 1}`).toContain(
             `/${segment}/privacy/`,
           );
