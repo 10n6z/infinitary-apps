@@ -58,9 +58,8 @@ import { claudeModelName } from "./claudeModels";
 import { withClaudeNetwork, withoutProxyAddresses } from "./claudeNetwork";
 import { clientRunsOnce } from "./claudeOrganizationHooks";
 import {
-  type ClaudeModePolicy,
   type ClaudeModeRole,
-  type ClaudeRequestedMode,
+  type ClaudePermissionRead,
   claudeModeVerdict,
   claudeRequestedMode,
   OPEN_CLAUDE_MODE_POLICY,
@@ -169,18 +168,6 @@ type Questioned = {
  * (`notePermissionMode`), because a Claude Code policy left it there.
  */
 type Interrupt = { at: number; cut?: string; withheld?: "policy" };
-/**
- * The mode a client was asked for and why, the one it last reported, once
- * it did, and whether the session moved it to auto mode itself
- * (`bypassTurnedOff`).
- */
-type PermissionRead = {
-  requested: ClaudeRequestedMode;
-  role: ClaudeModeRole;
-  policy: ClaudeModePolicy;
-  reported?: string;
-  movedToAuto?: true;
-};
 type Starting = {
   kind: "starting";
   completion: Completion;
@@ -240,7 +227,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
    * The mode the newest client was asked for, from the policy read before it
    * started, which its init message confirms (`notePermissionMode`).
    */
-  private permission: PermissionRead | undefined;
+  private permission: ClaudePermissionRead | undefined;
   /**
    * A client of this session turned bypass off although the policy read
    * before it started allowed it (`bypassTurnedOff`): every later client is
@@ -768,10 +755,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   dispose(): void {
     if (this.life !== "open") return;
     this.life = "disposing";
-    this.disposeLimit = setTimeout(() => {
-      if (this.isStreaming()) this.abandon();
-      if (this.connection) this.close(this.connection, true);
-    }, DISPOSE_LIMIT_MS);
+    this.disposeLimit = setTimeout(() => this.letGoNow(), DISPOSE_LIMIT_MS);
     const finish = () => {
       this.life = "disposed";
       const connection = this.connection;
@@ -1009,7 +993,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       const role: ClaudeModeRole = this.spec.builtins === "coding" ? "crew" : "app-tools";
       const approval = this.spec.approval?.() ?? FULL_ACCESS;
       const requested = claudeRequestedMode(policy, role);
-      const permission: PermissionRead = { requested, role, policy };
+      const permission: ClaudePermissionRead = { requested, role, policy };
       this.permission = permission;
       const access = await accessForClient(
         await this.deps.accessSettings?.().catch(() => undefined),
@@ -1496,7 +1480,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
    * A fenced crewmate's reads and the app's own tools run in ask-first mode
    * as they are.
    */
-  private bypassTurnedOff(permission: PermissionRead): void {
+  private bypassTurnedOff(permission: ClaudePermissionRead): void {
     this.bypassRefused = true;
     this.reopen = true;
     if (this.spec.builtins !== "coding" || this.spec.fenced) return;
