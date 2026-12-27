@@ -383,8 +383,9 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/claude/session.ts": 1,
   // Split out of taskClose.ts and placedCopies.ts: the close notes both wrote.
   "src/core/computers/copyClose.ts": 3,
-  "src/core/connection/connection.ts": 38,
+  "src/core/connection/connection.ts": 33,
   // Split out of connection.ts with the words each held.
+  "src/core/connection/connectionContacts.ts": 5,
   "src/core/connection/deviceRequest.ts": 5,
   "src/core/connection/homeApp.ts": 9,
   "src/core/connection/pairRequest.ts": 3,

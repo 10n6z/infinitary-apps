@@ -1439,6 +1439,29 @@ describe("complete journey selection", () => {
     );
   });
 
+  // INF-20292 split these owners out of connection.ts with no test lost: each journey that
+  // starts the home's connection through tests/e2e/runWork.ts stays requested for them.
+  it.each(["src/core/connection/connectionContacts.ts", "src/core/connection/connectionCuts.ts"])(
+    "requests the journeys that start the home's connection when %s changes",
+    (file) => {
+      const chosen = requested(
+        select({ changed: [file], sourceDiff: "", specs: actualSpecs, read: readRepository }),
+      );
+      expect([...chosen.keys()]).toEqual(
+        expect.arrayContaining([
+          "tests/e2e/antigravity-on-computers.spec.ts",
+          "tests/e2e/run-work-command.spec.ts",
+          "tests/e2e/run-work-folder.spec.ts",
+          "tests/e2e/run-work-ssh.spec.ts",
+          "tests/e2e/run-work-tasks.spec.ts",
+          "tests/e2e/run-work-update.spec.ts",
+          "tests/e2e/run-work.spec.ts",
+          "tests/e2e/silence-guard.spec.ts",
+        ]),
+      );
+    },
+  );
+
   // The Batches panel's journeys were one file, which an edit to the batch record requested
   // whole; its split into three keeps every one of them requested.
   it("requests every Batches panel journey file when the batch record's shape changes", () => {
