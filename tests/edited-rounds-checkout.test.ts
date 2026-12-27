@@ -123,5 +123,5 @@ describe("a request's checkout of the version", () => {
     );
     expect(patch).toContain("-old: 1");
     expect(patch).toContain("+new: 2");
-  }, 10_000);
+  });
 });
