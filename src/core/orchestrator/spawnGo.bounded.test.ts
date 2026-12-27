@@ -6,17 +6,26 @@
  *   its go - the first mate is never asked for the go again nor told the
  *   start went on without it, and no Activity note says its directions were
  *   skipped - and a stronger-model retry's crewmate opens only once the
- *   attempt it replaces is closed and its working copy retired.
+ *   attempt it replaces is closed and its working copy retired. Until then
+ *   a ready sweep passes over the retry: the sweep ends although that
+ *   attempt has not stopped, and a ready task listed after the retry starts
+ *   in it.
  *
- * Intent: a bug fix. A stronger-model retry waited for a second go: the ready
- * sweep its rejected attempt's close runs reached the retry before its own
- * start and asked the first mate, and the retry stayed unstarted.
+ * Intent: two bug fixes. A stronger-model retry waited for a second go: the
+ * ready sweep its rejected attempt's close runs reached the retry before its
+ * own start and asked the first mate, and the retry stayed unstarted. And a
+ * sweep that waited on the retry's claimed start held every ready task
+ * listed after it for as long as the rejected attempt took to stop, without
+ * limit when its stop never returned.
  *
- * Every case up to the bound: three spawns (plain, a retry of an attempt
- * that finished its turn, a retry of an attempt still mid-turn), the ready
- * sweeps the host runs alone or one more while the spawn is recorded and the
- * rejected attempt's work is still being saved, and the first mate able to
- * answer or not.
+ * Every case up to the bound: a plain spawn, a retry of an attempt that
+ * finished its turn while its work is still being saved, and a retry of an
+ * attempt still mid-turn while its crewmate's stop or the save of its work
+ * has not returned; the ready sweeps the host runs alone, one more as the
+ * spawn is called, or one more while the rejected attempt is still stopping
+ * and another ready task is listed after the spawned one; and the first
+ * mate able to answer or not. The stop or save returns only after that
+ * sweep was judged, so for the sweep it never returns.
  *
  * A bounded check, not a spec check of event orders: the retry's row and the
  * claim on its start are made in one synchronous stretch, and every point
@@ -36,24 +45,30 @@ import { seedTask } from "../tasks/seedTask";
 
 fakeCrewTimersEachTest();
 
-const SPAWNS = ["plain", "retry-of-idle", "retry-of-running"] as const;
-const SWEEPS = ["host-only", "mid-spawn"] as const;
+/** The spawn, and what of the attempt it rejects has not returned while the case's own sweep runs. */
+const SPAWNS = [
+  { spawn: "plain" },
+  { spawn: "retry-of-idle", pending: "save" },
+  { spawn: "retry-of-running", pending: "save" },
+  { spawn: "retry-of-running", pending: "stop" },
+] as const;
+const SWEEPS = ["host-only", "mid-spawn", "while-stopping"] as const;
 const SEATS = ["answers", "cannot"] as const;
 
-type Case = {
-  spawn: (typeof SPAWNS)[number];
+type Case = (typeof SPAWNS)[number] & {
   sweep: (typeof SWEEPS)[number];
   seat: (typeof SEATS)[number];
 };
 
 const CASES: Case[] = SPAWNS.flatMap((spawn) =>
-  SWEEPS.flatMap((sweep) => SEATS.map((seat) => ({ spawn, sweep, seat }))),
+  SWEEPS.flatMap((sweep) => SEATS.map((seat) => ({ ...spawn, sweep, seat }))),
 );
 
 const AS_IS = "started without applying your standing directions";
 
 async function run(c: Case): Promise<string[]> {
-  const ctx = setup(fakeCrewmate(), {
+  const crewmate = fakeCrewmate();
+  const ctx = setup(crewmate, {
     routedModel: { provider: "openai-codex", id: "gpt-6-astra" },
   });
   const { supervisor, tasks, inbox, sessions, workspace } = ctx;
@@ -62,6 +77,10 @@ async function run(c: Case): Promise<string[]> {
     firstmateCannotAnswer: () => (c.seat === "cannot" ? "your first mate is paused" : undefined),
     retryConverse: vi.fn(),
   });
+  const opensOf = (owner: string) =>
+    vi
+      .mocked(sessions.open)
+      .mock.calls.filter(([spec]) => (spec as { owner?: string }).owner === owner).length;
   const broken: string[] = [];
   let previousId: string | undefined;
   if (c.spawn === "retry-of-idle") {
@@ -86,27 +105,63 @@ async function run(c: Case): Promise<string[]> {
     if (tasks.get(previousId)?.status !== "active") broken.push("the first attempt never started");
   }
 
-  // Saving the rejected attempt's work on its kept ref takes a while, as git does.
-  let saved: () => void = () => {};
-  if (previousId)
+  // Stopping the rejected attempt's crewmate and saving its work on its kept
+  // ref each take a while, as a session on a computer out of reach and git do.
+  let returned: () => void = () => {};
+  if (c.spawn !== "plain" && c.pending === "save")
     vi.mocked(workspace.retireTaskWorktree).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          saved = () => resolve({ outcome: "removed", kept: null });
+          returned = () => resolve({ outcome: "removed", kept: null });
         }),
     );
+  if (c.spawn !== "plain" && c.pending === "stop") {
+    const { abort } = crewmate;
+    crewmate.abort = (failure) => {
+      crewmate.abort = abort;
+      return new Promise((resolve) => {
+        returned = () => resolve(abort(failure));
+      });
+    };
+  }
   const opensBefore = vi.mocked(sessions.open).mock.calls.length;
   const spawned = supervisor.intake.commission({
     title: "Fix the flaky meter test",
     intent: intentOf("that is not a fix, try again with something smarter"),
     ...(previousId ? { shape: { escalate_from: tasks.get(previousId)?.key || previousId } } : {}),
   });
-  // A sweep meanwhile waits on the spawn's own start, so it ends after the save does.
   const sweeping = c.sweep === "mid-spawn" ? supervisor.watch.sweepGates(Date.now()) : undefined;
   await tick();
-  if (previousId && vi.mocked(sessions.open).mock.calls.length > opensBefore)
-    broken.push("its crewmate opened before the rejected attempt's work was saved");
-  saved();
+  let other: string | undefined;
+  let swept = false;
+  if (c.sweep === "while-stopping") {
+    // The ready query lists it after the spawned task: the same priority, filed later.
+    vi.setSystemTime(Date.now() + 1_000);
+    other = seedTask(tasks, {
+      id: "other",
+      title: "Ship the gauge",
+      status: "queued",
+      startPolicy: "when-ready",
+    }).id;
+    tasks.starts.recordGo(other, "captain", { text: "start it once it is ready" }, false);
+    void supervisor.watch.sweepGates(Date.now()).then(() => {
+      swept = true;
+    });
+    for (let turn = 0; turn < 20; turn++) await tick();
+  }
+  const otherOpens = other ? opensOf(other) : 0;
+  if (previousId && vi.mocked(sessions.open).mock.calls.length - otherOpens > opensBefore)
+    broken.push(
+      "its crewmate opened before the rejected attempt had stopped and its work was saved",
+    );
+  if (other) {
+    if (!swept) broken.push("the ready sweep waited for the rejected attempt to stop");
+    if (tasks.get(other)?.status !== "active" || otherOpens !== 1)
+      broken.push(
+        `another ready task is ${tasks.get(other)?.status} with ${otherOpens} crewmates while the rejected attempt stops`,
+      );
+  }
+  returned();
   const { taskId, started } = await spawned;
   await started;
   await sweeping;
@@ -117,10 +172,7 @@ async function run(c: Case): Promise<string[]> {
 
   const status = tasks.get(taskId)?.status;
   if (status !== "active") broken.push(`it never started (${status})`);
-  const opens = vi
-    .mocked(sessions.open)
-    .mock.calls.filter(([spec]) => (spec as { owner?: string }).owner === taskId);
-  if (opens.length !== 1) broken.push(`its crewmate opened ${opens.length} times`);
+  if (opensOf(taskId) !== 1) broken.push(`its crewmate opened ${opensOf(taskId)} times`);
   const told = inbox
     .allFor(FIRSTMATE_RECIPIENT)
     .filter((row) => row.ref === taskId)
@@ -143,7 +195,9 @@ describe("a spawn is its own go, a stronger-model retry's included", () => {
     for (const c of CASES) {
       const broken = await run(c);
       if (broken.length)
-        failures.push(`${c.spawn} / sweep ${c.sweep} / ${c.seat}: ${broken.join("; ")}`);
+        failures.push(
+          `${c.spawn}${c.spawn === "plain" ? "" : ` (${c.pending} pending)`} / sweep ${c.sweep} / ${c.seat}: ${broken.join("; ")}`,
+        );
     }
     expect(failures).toEqual([]);
   }, 120_000);
