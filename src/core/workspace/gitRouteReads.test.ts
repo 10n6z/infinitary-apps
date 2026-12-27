@@ -91,9 +91,12 @@ it("reads the route's hosts once for each start of the app's own git, which stil
   const hooksPath = HOOKS_PATHS[process.platform === "win32" ? "win32" : "linux"];
   for (const [env] of started.mock.calls as [NodeJS.ProcessEnv][]) {
     expect(env.GIT_CONFIG_PARAMETERS).toBe(
-      ["'commit.gpgsign=false'", `'core.hooksPath=${hooksPath}'`, ...HOOKS_OFF, ...ROUTE_SETTINGS].join(
-        " ",
-      ),
+      [
+        "'commit.gpgsign=false'",
+        `'core.hooksPath=${hooksPath}'`,
+        ...HOOKS_OFF,
+        ...ROUTE_SETTINGS,
+      ].join(" "),
     );
     expect(env).toMatchObject({
       GIT_TERMINAL_PROMPT: "0",
