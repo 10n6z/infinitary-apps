@@ -697,7 +697,7 @@ with one flag setting,
 that runs it from there.
 The client runs a token command through `sh -c` in its own environment,
 so the person's command keeps its quotes, variables and pipes (`claudeAccess.integration.test.ts`),
-and a crewmate's own commands run without the variable ("A crewmate's shell").
+and the app's crew shell runs a crewmate's own commands without the variable ("A crewmate's shell").
 On Windows that flag setting is the command itself,
 since `cmd.exe` expands variables once,
 so those a command names would stay as written if it came out of another.
@@ -706,7 +706,8 @@ which it lays over the environment it was started with and under its flag settin
 So where that file sets another address, or cannot be read,
 the address is a flag setting as well (`accessForClient`),
 and requests keep going where the person's settings send them.
-`claudeAccess.test.ts` holds this for every kind of session and for the read that lists an account's models.
+`claudeAccess.test.ts` holds this for the read that lists an account's models, over what that file can hold and where the client keeps it,
+and `claudeAccess.integration.test.ts` for a crewmate's session and a question on the client the product would run.
 Three other parts of that file are read:
 the proxy and certificate authority ([below](#a-proxy-and-certificate-authority));
 a company's usage reporting setup,
