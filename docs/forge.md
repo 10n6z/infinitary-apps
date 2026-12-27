@@ -1753,6 +1753,7 @@ An off the person set is kept: no reading turns it on again, and a switch set wh
 A read that fails opens the pull request ready, as before.
 
 While the record is on, `open_change` opens the crew's own new pull request as a draft (GitHub's draft, GitLab's `Draft:` title, Bitbucket's draft) and keeps `delivery.reviewDraft`: its number and whether its host last read it a draft (`observePullReview`).
+A branch renamed from the task's own with `git branch -m` counts as the task's own here; any other branch opens as it does without the record.
 It keeps the record as soon as the host answers the opening, before the story is read back, so a read-back that fails leaves the draft recorded.
 An opening whose answer never came has no number to keep: the next `open_change` finds the draft carrying the story, reconciles it and keeps the record then.
 Only the app's own opening counts, so a draft that already existed when the story was first written stays one for "Sending an existing draft without approving its merge" below.
