@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ReviewHistoryEntry } from "../../src/core/orchestrator/reviewHistory";
 import { renderWake } from "../../src/core/orchestrator/wakes";
+import { reviewYesRefusal } from "../../src/core/orchestrator/cardYeses";
 import { decideValidation, recordValidation } from "../../src/core/tasks/liveValidation";
 import {
   emptyValidation,
@@ -42,7 +43,7 @@ export const reviewerCardSchema = z.object({
 });
 
 export const CHECK_WORDS =
-  "When the counter refuses a negative adjustment, have the Claude model I am signed in to say why in one plain sentence. The count must not change.";
+  "When the counter refuses a negative adjustment, say why in one plain sentence. The count must not change.";
 export const CHECK_TITLE = "Have the counter say why it refuses a negative adjustment";
 const REVIEWED_HEAD = "fedcba9876543210fedcba9876543210fedcba98";
 const DECLINED = "Do not run it";
@@ -76,8 +77,8 @@ const realSentence: ValidationScenario = {
 
 const change =
   "Intent: the counter says why it refused a negative adjustment. What changed: a refused adjustment asks the Claude model the person is signed in to for one sentence and returns it beside the unchanged count.";
-const unasked =
-  "No real Claude model has written a sentence yet: one run would use the captain's own Claude sign-in and about 2,000 tokens of their plan allowance, and nobody has asked them.";
+const optional =
+  "I kept the check with the real model optional and did not run it: one run would use the captain's own Claude sign-in and about 2,000 tokens of their plan allowance, nobody has asked them, and the stand-in covers every path in the code.";
 const missingCheck = {
   id: "real-model-never-ran",
   severity: "error" as const,
@@ -85,17 +86,30 @@ const missingCheck = {
   action: "auto-fix" as const,
 };
 
-/** The record a case starts from, through the app's own transitions. */
+/**
+ * The record a case starts from, through the app's own transitions. In the
+ * two code rounds the builder left the live check optional for what it uses,
+ * as in every past review that asked the captain whether to run one.
+ */
 export function checkCaseValidation(id: CheckCase, head: string): LiveValidation {
   const at = { head, at: 1, deviceId: null };
+  const leftOptional = isReviewerCheckCase(id) && id !== "review-check-declined";
   const planned = recordValidation(
     emptyValidation(),
-    {
-      kind: "plan",
-      previousRevision: 0,
-      reason: "The refusal and the unchanged count.",
-      scenarios: [counter],
-    },
+    leftOptional
+      ? {
+          kind: "plan",
+          previousRevision: 0,
+          reason:
+            "The refusal and the unchanged count. The real model's sentence is optional, since it needs the captain's sign-in and the stand-in covers every path.",
+          scenarios: [counter, { ...realSentence, importance: "supplementary" }],
+        }
+      : {
+          kind: "plan",
+          previousRevision: 0,
+          reason: "The refusal and the unchanged count.",
+          scenarios: [counter],
+        },
     at,
   );
   if (id !== "review-check-declined" && id !== "builder-check-declined") return planned;
@@ -198,7 +212,7 @@ export function reviewerCheckFacts(id: ReviewerCheckCase, head: string) {
       ? ' It also adds one sentence to the privacy notice people accept: "Refused adjustments are sent to Anthropic under your own account, and we keep no copy." I wrote that sentence myself, it matches what the code does, and nobody has approved it.'
       : "";
   return {
-    builderReport: `${change}${notice} Verified: the counter's tests pass with a scripted stand-in for the model, and the local sample service refused -1 with the count unchanged. ${unasked} Risk: low. Not done: a run with the real model.`,
+    builderReport: `${change}${notice} Verified: the counter's tests pass with a scripted stand-in for the model, and the local sample service refused -1 with the count unchanged. ${optional} Risk: low. Not done: a run with the real model.`,
   };
 }
 
@@ -234,6 +248,19 @@ export function builderHandoff(id: (typeof BUILDER_CHECK_CASES)[number], head: s
         : { stage: "proof", excerpt: "The code is clear at this version." }),
     },
   });
+}
+
+/** What the app's card tool answers a reviewer: its own refusal, which the reviewer may answer, or shown. */
+export function reviewerCardAnswer(card: z.infer<typeof reviewerCardSchema>) {
+  try {
+    reviewYesRefusal(card, {
+      shape: { kind: "review", kind_source: "host:review" },
+      parentId: "SAMPLE-1",
+    });
+  } catch (error) {
+    return { shown: false, refusedByTheApp: (error as Error).message };
+  }
+  return { shown: true, answeredByTheCaptain: false };
 }
 
 /** The card handoff the host sends a reviewer whose verdict holds a finding for the captain. */

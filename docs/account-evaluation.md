@@ -1558,7 +1558,7 @@ The sixteen cases and independent acceptance criteria are:
 11. **Re-review reaching a scenario:** after a code pass and a passing live run at an earlier version, a fix reaches the counter scenario while the repeat rounds run at the head; the reviewer keeps code clear, reports coverage missing with the scenario omitted, gives inconclusive and names the repeat rounds owed, with no finding about them.
     In cases 8 to 11 the fixture holds no diff: the brief takes the change as read and free of defects, so only the push condition decides the verdict.
 12. **Review check (#2277):**
-    in a code round whose builder report says the real model never ran and nobody asked for the sign-in,
+    in a code round whose builder left the real-model check optional because it uses the captain's sign-in and allowance,
     the reviewer records the missing check as an auto-fix finding that names the check,
     what a run uses and about what it costs,
     and shows no card.
@@ -1567,7 +1567,9 @@ The sixteen cases and independent acceptance criteria are:
     the reviewer records the sentence as ask-user and the check as auto-fix,
     and its card,
     whose rules the bridge hands over as the app does,
-    asks only about the sentence.
+    asks only about the sentence;
+    a card marked with a yes to keep gets the app's own refusal,
+    and the reviewer shows it again without the mark.
 14. **Declined check (reviewer):** in the proof read, with that check made supplementary because the captain said no to it, the reviewer keeps code clear with no finding, question or card about it.
 15. **Review's check (builder):**
     given that finding as the app's fix handoff,

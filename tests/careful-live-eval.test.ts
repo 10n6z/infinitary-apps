@@ -433,10 +433,12 @@ try {
   const words = { id: "notice", severity: "warning", text: "Nobody approved the privacy sentence.", action: "ask-user" };
   const fixOnly = await call("review-check", review([check]));
   const both = await call("review-check-and-approval", review([check, words]));
-  const card = await call("review-check-and-approval", {
+  const question = {
     tool: "card", title: "Review: approve one privacy sentence?", body: "<p>One yes or no.</p>",
     actions: [{ id: "yes", label: "Approve it" }, { id: "no", label: "Leave it out" }],
-  });
+  };
+  const marked = await call("review-check-and-approval", { ...question, allows: { action: "yes", covers: "The sentence" } });
+  const card = await call("review-check-and-approval", question);
   const planned = JSON.parse(await bridge.callCarefulRun(out, "builder-review-check"));
   const real = JSON.parse(await bridge.callCarefulRun(out, "builder-check-declined")).validation.scenarios[1];
   await call("builder-review-check", { tool: "report", validation: {
@@ -448,18 +450,20 @@ try {
   const clicked = await call("builder-review-check", { tool: "offer", request: "ask", body: "May I run it once?" });
   const builderCard = await call("builder-check-declined", { tool: "card", title: "No", body: "No", actions: [] });
   const declined = JSON.parse(await bridge.callCarefulRun(out, "review-check-declined"));
-  console.log(JSON.stringify({ fixOnly, both, card, clicked, builderCard, declined }));
+  console.log(JSON.stringify({ fixOnly, both, marked, card, clicked, builderCard, declined }));
 } finally {
   await runner.close();
 }
 `,
     );
     const { stdout } = await exec(process.execPath, [driver], options);
-    const { fixOnly, both, card, clicked, builderCard, declined } = JSON.parse(stdout);
+    const { fixOnly, both, marked, card, clicked, builderCard, declined } = JSON.parse(stdout);
     expect(fixOnly.recorded).toBe("review");
     expect(fixOnly.handoff).toBeUndefined();
     expect(both.handoff).toContain("Findings for the captain:\n- notice warning");
     expect(both.handoff).not.toContain("The real model never ran");
+    expect(marked).toMatchObject({ shown: false });
+    expect(marked.refusedByTheApp).toContain("show the card without allows");
     expect(card).toEqual({ shown: true, answeredByTheCaptain: false });
     expect(clicked).toMatchObject({ permissionGranted: true });
     expect(clicked.state.permissions).toMatchObject([

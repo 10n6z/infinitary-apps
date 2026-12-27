@@ -158,7 +158,7 @@ export function yesSaid(
  */
 export function reviewYesRefusal(
   input: Pick<DeclaredCardInput, "allows">,
-  record: TaskRecord | undefined,
+  record: Pick<TaskRecord, "shape" | "parentId"> | undefined,
 ): void {
   if (!input.allows || input.allows.gate?.trim() || !record || !reviewBuilderOf(record)) return;
   // i18n-exempt: a refusal served to the reviewer, never shown to a person
