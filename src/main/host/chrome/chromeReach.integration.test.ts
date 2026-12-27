@@ -88,20 +88,26 @@ requestAnimationFrame(() => requestAnimationFrame(() => parent.postMessage('draw
   // moves its target to an app link, and the page shows whether Chrome let it.
   "/tree": `<!doctype html><title>Tree</title><p id="s">case waiting</p><script>${TREE}</script>`,
   "/node": `<!doctype html><title>Node</title><body><script>${TREE}</script>`,
-  // Opens the page its hash names, as a site does on a press.
-  "/opens": `<!doctype html><title>Opener</title><style>body{margin:0}button{width:100vw;height:100vh}</style><button onclick="window.open(decodeURIComponent(location.hash.slice(1)))">Open</button>`,
-  // Sends one call to the address its query names, then goes as the query says.
+  // Opens the pages its hash lists, one on each press, as a site does.
+  "/opens": `<!doctype html><title>Opener</title><style>body{margin:0}button{width:100vw;height:100vh}</style><button>Open</button><script>
+const next = location.hash.slice(1).split(',').map(decodeURIComponent);
+document.querySelector('button').onclick = () => window.open(next.shift());</script>`,
+  // Sends the calls its query lists, each a way and an address, then goes as the query says.
   "/sends": `<!doctype html><title>Sends</title><script>
 const q = new URLSearchParams(location.search);
-const send = {
-  read: () => fetch(q.get('to'), { mode: 'no-cors', keepalive: true }),
-  post: () => fetch(q.get('to'), { mode: 'no-cors', keepalive: true, method: 'POST', body: 'x', referrerPolicy: 'no-referrer' }),
-  beacon: () => navigator.sendBeacon(q.get('to'), 'x'),
-}[q.get('send')];
+const ways = {
+  read: (to) => fetch(to, { mode: 'no-cors', keepalive: true }),
+  post: (to) => fetch(to, { mode: 'no-cors', keepalive: true, method: 'POST', body: 'x', referrerPolicy: 'no-referrer' }),
+  beacon: (to) => navigator.sendBeacon(to, 'x'),
+};
+const send = () => q.getAll('call').forEach((call) => {
+  const [way, to] = call.split(' ');
+  ways[way](to);
+});
 const go = {
   closes: () => { send(); close(); },
   'leaves and closes': () => { addEventListener('pagehide', send); location.href = '/closes'; },
-  'keeps busy and closes': () => { send(); const until = Date.now() + 2500; while (Date.now() < until); close(); },
+  'keeps busy and closes': () => { send(); const until = Date.now() + 1000; while (Date.now() < until); close(); },
   stays: send,
 }[q.get('then')];
 addEventListener('load', () => setTimeout(go, 100));</script>`,
@@ -470,40 +476,44 @@ describe.skipIf(!chrome)("a program on this computer in Google Chrome", () => {
         new Set([`${allowed} ${protocol}//${host}`]),
       ).allowed;
     };
-    const chromeEngine = engine();
-    const sends = async (from: string, send: string, then: string, to: string): Promise<void> => {
-      const { open } = await opening(allow);
-      let shown: HostBrowserPage | undefined;
-      let gone = false;
-      const events = { ...open, onClosed: () => (gone = true) };
-      open.onPopup = () => ({
-        events,
-        viewport: open.viewport,
-        opened: (page) => (shown = page),
-      });
-      const page = await chromeEngine.open(open);
-      const popup = `${from}/sends?${new URLSearchParams({ send, then, to })}`;
-      await page.load(`${other}/opens#${encodeURIComponent(popup)}`);
-      await page.click({ x: 200, y: 200 });
-      await until(() => (then === "stays" ? shown !== undefined : gone) || undefined);
-    };
+    const sends = (from: string, then: string, ...calls: string[]): string =>
+      `${from}/sends?${new URLSearchParams([["then", then], ...calls.map((call) => ["call", call])])}`;
     const late = at("127.0.0.1", "other-sent-on");
+    const closing = [
+      sends(
+        other,
+        "closes",
+        `read ${at("127.0.0.1", "other-read")}`,
+        `post ${at("127.9.8.7", "other-post")}`,
+        `beacon ${at("localhost", "other-beacon")}`,
+        `read ${at("app.localhost", "other-name")}`,
+        `beacon ${at("[::1]", "other-six")}`,
+        `read ${other}/sends-on?to=${late}`,
+        `read http://127.0.0.1:${opened.port}/opened-read`,
+      ),
+      sends(other, "leaves and closes", `beacon ${at("127.0.0.1", "other-leaves")}`),
+      sends(other, "keeps busy and closes", `read ${at("127.0.0.1", "other-busy")}`),
+      sends(allowed, "closes", `beacon ${at("127.0.0.1", "allowed-beacon")}`),
+    ];
+    const last = sends(allowed, "stays", `read ${at("127.0.0.1", "allowed-read")}`);
+    const { open } = await opening(allow);
+    let closed = 0;
+    open.onPopup = () => ({
+      events: { ...open, onClosed: () => (closed += 1) },
+      viewport: open.viewport,
+      opened: () => undefined,
+    });
     try {
-      await Promise.all([
-        sends(other, "read", "closes", at("127.0.0.1", "other-read")),
-        sends(other, "post", "closes", at("127.9.8.7", "other-post")),
-        sends(other, "beacon", "closes", at("localhost", "other-beacon")),
-        sends(other, "read", "closes", at("app.localhost", "other-name")),
-        sends(other, "beacon", "closes", at("[::1]", "other-six")),
-        sends(other, "beacon", "leaves and closes", at("127.0.0.1", "other-leaves")),
-        sends(other, "read", "keeps busy and closes", at("127.0.0.1", "other-busy")),
-        sends(other, "read", "closes", `${other}/sends-on?to=${late}`),
-        sends(allowed, "beacon", "closes", at("127.0.0.1", "allowed-beacon")),
-        sends(other, "read", "closes", `http://127.0.0.1:${opened.port}/opened-read`),
-      ]);
+      const page = await engine().open(open);
+      await page.load(`${other}/opens#${[...closing, last].map(encodeURIComponent).join(",")}`);
+      // One popup at a time: a Mac takes about a second to show and close each window, whoever waits.
+      for (const [before] of closing.entries()) {
+        await page.click({ x: 200, y: 200 });
+        await until(() => closed > before || undefined);
+      }
       await until(() => sentOn.has(late) || undefined);
       // Sent after every other call, so what Chrome let on before it is heard by then.
-      await sends(allowed, "read", "stays", at("127.0.0.1", "allowed-read"));
+      await page.click({ x: 200, y: 200 });
       await until(() => listening.heard.some((each) => each.includes("allowed-read")) || undefined);
       expect(listening.heard.sort()).toEqual([
         `/allowed-beacon ${allowed}`,
@@ -514,5 +524,5 @@ describe.skipIf(!chrome)("a program on this computer in Google Chrome", () => {
       listening.close();
       opened.close();
     }
-  });
+  }, 60_000);
 });
