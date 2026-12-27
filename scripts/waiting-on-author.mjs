@@ -33,7 +33,7 @@ const kind = (item) => (item.pull_request ? "pull request" : "issue");
 export function reminderComment(item) {
   return [
     REMINDER_MARK,
-    `@${item.user.login}, this ${kind(item)} is waiting on you: the newest reply above says what it needs. If nothing changes in the next ${CLOSE_DAYS - REMIND_DAYS} days, it closes on its own. Any reply from you starts that count again, and puts it back in line for a maintainer unless a failed check on it still needs a change.`,
+    `@${item.user.login}, this ${kind(item)} is waiting on you: the newest reply above says what it needs. If nothing changes in the next ${CLOSE_DAYS - REMIND_DAYS} days, it closes on its own. Any reply from you starts that count again, and puts it back in line for a maintainer${item.pull_request ? " unless a failed check on it still needs a change" : ""}.`,
   ].join("\n");
 }
 
@@ -99,9 +99,8 @@ export async function tick({ github, context, core, now = () => new Date() }) {
     labels: WAITING,
     per_page: 100,
   });
-  const done = { reminded: [], closed: [], passed: [] };
-  for (const item of items) {
-    const number = item.number;
+  const done = { reminded: [], closed: [], passed: [], failed: [] };
+  const visit = async (item, number) => {
     const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
       owner,
       repo,
@@ -109,13 +108,13 @@ export async function tick({ github, context, core, now = () => new Date() }) {
       per_page: 100,
     });
     const since = waitingSince(item, timeline);
-    if (since === null) continue;
+    if (since === null) return;
     const reminded = remindedAt(timeline, since);
     if (reminded === null) {
-      if (at - since < REMIND_DAYS * DAY) continue;
+      if (at - since < REMIND_DAYS * DAY) return;
       if (!(await waitsOnAuthor(number))) {
         done.passed.push(number);
-        continue;
+        return;
       }
       await github.rest.issues.createComment({
         owner,
@@ -124,12 +123,12 @@ export async function tick({ github, context, core, now = () => new Date() }) {
         body: reminderComment(item),
       });
       done.reminded.push(number);
-      continue;
+      return;
     }
-    if (at - reminded < (CLOSE_DAYS - REMIND_DAYS) * DAY) continue;
+    if (at - reminded < (CLOSE_DAYS - REMIND_DAYS) * DAY) return;
     if (!(await waitsOnAuthor(number))) {
       done.passed.push(number);
-      continue;
+      return;
     }
     await github.rest.issues.createComment({
       owner,
@@ -146,9 +145,19 @@ export async function tick({ github, context, core, now = () => new Date() }) {
       ...(item.pull_request ? {} : { state_reason: "not_planned" }),
     });
     done.closed.push(number);
+  };
+  for (const item of items) {
+    try {
+      await visit(item, item.number);
+    } catch (error) {
+      // One item GitHub refuses never keeps the others from their reminder.
+      core.info(`#${item.number}: ${error.message}`);
+      done.failed.push(item.number);
+    }
   }
   const named = (numbers) => `${numbers.length}${numbers.map((n) => ` #${n}`).join("")}`;
-  const line = `Read ${items.length}; reminded ${named(done.reminded)}; closed ${named(done.closed)}; labeled but not waiting on its author ${named(done.passed)}.`;
+  const line = `Read ${items.length}; reminded ${named(done.reminded)}; closed ${named(done.closed)}; labeled but not waiting on its author ${named(done.passed)}; not read or written ${named(done.failed)}.`;
   core.info(line);
+  if (done.failed.length > 0) core.setFailed(`Not read or written: ${named(done.failed)}. The next run tries them again.`);
   return done;
 }

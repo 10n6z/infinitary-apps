@@ -75,12 +75,13 @@ export async function recheckTurns({ github, context, core, dryRun = false, inde
   const { owner, repo } = context.repo;
   const reader = turnReader({ github, owner, repo, crewmateLine });
   const readAt = now();
-  const { items: read, points } = await reader.open();
+  const { items: read, failed: unread, points } = await reader.open();
   const items = read.map(decide);
   const wrong = items.filter(needs);
   const taken = wrong.slice(0, MOST_CHANGES);
   const corrected = [];
-  const failed = [];
+  const failed = unread.map(({ number }) => number);
+  for (const { number, why } of unread) core.info(`#${number}: ${why}`);
   for (const { number } of taken) {
     try {
       // The list took a while to read, and an event may have set the labels since.

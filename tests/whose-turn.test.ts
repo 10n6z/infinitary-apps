@@ -11,11 +11,20 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { noteFailedChecks } from "../scripts/failed-checks.mjs";
 import { turnReader } from "../scripts/intake/turn-facts.mjs";
-import { labelChanges, turnOfLabels } from "../scripts/intake/whose-turn.mjs";
+import { labelChanges, type Turn, turnOfLabels } from "../scripts/intake/whose-turn.mjs";
 import { syncWaiting } from "../scripts/intake-labels.mjs";
 import { applyMark } from "../scripts/triage-mark.mjs";
 import { MOST_CHANGES, recheckTurns, type TurnIndex } from "../scripts/turn-labels.mjs";
 import { AUTHOR, CREWMATE_LINE, MAINTAINER, NUMBER, TurnWorld } from "./helpers/turnWorld";
+
+/** What a set of labels says, typed from the page's own table and never taken from the code under test. */
+const said = (labels: Iterable<string>): Turn | null => {
+  const on = new Set(labels);
+  if (on.has("waiting on author")) return "author";
+  for (const ours of ["needs triage", "accepted", "needs reproduce", "needs maintainer"])
+    if (on.has(ours)) return "us";
+  return on.has("pr-welcome") ? "anyone" : null;
+};
 
 const summary = () => {
   const page: string[] = [];
@@ -76,7 +85,10 @@ const ciEnds = (conclusion: "success" | "failure") => (world: TurnWorld) => {
   return (github: Client) => noteFailedChecks({ github, context, core: summary().core });
 };
 const edits = (world: TurnWorld) => {
-  world.edited = { at: world.now, by: AUTHOR };
+  world.edits.push({ at: world.now, by: AUTHOR });
+};
+const reopens = (world: TurnWorld) => {
+  world.timeline.push({ type: "ReopenedEvent", at: world.now, by: AUTHOR });
 };
 const newVersion = (now: Expected, requiredFails: boolean) =>
   Object.assign(now, { requiredFails, namedFailing: false, asked: false });
@@ -113,6 +125,13 @@ const PULL_EVENTS: Event[] = [
   {
     name: "the author edits it",
     happen: synced(AUTHOR, edits),
+    expect: (now) => {
+      now.asked = false;
+    },
+  },
+  {
+    name: "the author reopens it",
+    happen: synced(AUTHOR, reopens),
     expect: (now) => {
       now.asked = false;
     },
@@ -185,6 +204,17 @@ const ISSUE_EVENTS: Event[] = [
     },
   },
   {
+    name: "the author reopens it",
+    // Nor does a reopening of an issue.
+    happen: (world) => {
+      reopens(world);
+      return async () => undefined;
+    },
+    expect: (now) => {
+      now.asked = false;
+    },
+  },
+  {
     name: "the crew asks for facts",
     happen: says(MAINTAINER, mark("needs-info")),
     expect: (now) => Object.assign(now, { asked: true, welcome: false }),
@@ -232,7 +262,7 @@ function* orders<T>(
 /** The longest order with every kind of run, and the longest with every run whole. */
 const LONGEST = 3;
 const LONGEST_WHOLE = 4;
-const said = (steps: readonly { event: Event; run: RunKind }[]) =>
+const story = (steps: readonly { event: Event; run: RunKind }[]) =>
   steps.map(({ event, run }) => `${event.name} (${run})`).join(", then ");
 
 describe("whose turn it is, bounded: every order of up to three events with each run whole, lost or overlapped, and of four with whole runs", () => {
@@ -253,14 +283,14 @@ describe("whose turn it is, bounded: every order of up to three events with each
       for (const order of [...orders(steps, LONGEST), ...longer]) {
         cases++;
         const { world, expected } = await play(kind, order);
-        if (turnOfLabels([...world.labels]) !== expected)
+        if (said(world.labels) !== expected)
           before[order.every(({ run }) => run === "whole") ? "whole" : "lostOrOverlapped"]++;
         await recheck(world);
-        const after = turnOfLabels([...world.labels]);
-        if (after !== expected) wrong.push(`${said(order)}: ${after}, not ${expected}`);
+        const after = said(world.labels);
+        if (after !== expected) wrong.push(`${story(order)}: ${after}, not ${expected}`);
         const writes = world.labelWrites;
         await recheck(world);
-        if (world.labelWrites !== writes) wrong.push(`${said(order)}: a second recheck wrote`);
+        if (world.labelWrites !== writes) wrong.push(`${story(order)}: a second recheck wrote`);
       }
       expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
       const each = events.length * RUNS.length;
@@ -288,10 +318,9 @@ describe("whose turn it is, bounded: every order of up to three events with each
           await during.happen(world)(world.client());
           for (const write of late) write();
           await recheck(world);
-          expect(
-            turnOfLabels([...world.labels]),
-            said([first, { event: during, run: "whole" }]),
-          ).toBe(now.expected);
+          expect(said(world.labels), story([first, { event: during, run: "whole" }])).toBe(
+            now.expected,
+          );
         }
     },
   );
@@ -322,13 +351,56 @@ describe("the facts, read from what GitHub answers", () => {
     expect(await marksFrom({ login: "drive-by", id: 55555, type: "User" }, asks)).toEqual([]);
   });
 
-  it("takes a maintainer's edit of the author's words for no answer", async () => {
-    const world = new TurnWorld("issue");
-    world.comment(MAINTAINER, asks);
+  /** The turn a recheck leaves the labels saying, a minute after `answer` followed a request. */
+  const turnAfter = async (kind: "issue" | "pull", answer: (world: TurnWorld) => void) => {
+    const world = new TurnWorld(kind);
     world.tick();
-    world.edited = { at: world.now, by: MAINTAINER };
+    const words = world.comment(AUTHOR, "It fails on every start.");
+    world.tick();
+    world.comment(MAINTAINER, mark(kind === "pull" ? "changes-requested" : "needs-info"));
+    expect(words.edits).toEqual([]);
+    world.tick();
+    answer(world);
     await recheck(world);
-    expect(turnOfLabels([...world.labels])).toBe("author");
+    return said(world.labels);
+  };
+  const editedBy = (text: Pick<TurnWorld, "edits">, world: TurnWorld, by: typeof AUTHOR) =>
+    void text.edits.push({ at: world.now, by });
+
+  it.each([
+    ["the description", (world: TurnWorld): Pick<TurnWorld, "edits"> => world],
+    ["a comment of theirs", (world: TurnWorld) => world.comments[0]!],
+  ])(
+    "takes the author's edit of %s for an answer, a maintainer's later edit or not, and a maintainer's alone for none",
+    async (_, textOf) => {
+      const by = (...editors: (typeof AUTHOR)[]) =>
+        turnAfter("issue", (world) => {
+          for (const editor of editors) {
+            editedBy(textOf(world), world, editor);
+            world.tick();
+          }
+        });
+      expect(await by(AUTHOR)).toBe("us");
+      expect(await by(AUTHOR, MAINTAINER)).toBe("us");
+      expect(await by(MAINTAINER)).toBe("author");
+    },
+  );
+
+  it("takes the author's new title for an answer, and a maintainer's for none", async () => {
+    const renamed = (by: typeof AUTHOR) => (world: TurnWorld) =>
+      void world.timeline.push({ type: "RenamedTitleEvent", at: world.now, by });
+    for (const kind of ["issue", "pull"] as const) {
+      expect(await turnAfter(kind, renamed(AUTHOR)), kind).toBe("us");
+      expect(await turnAfter(kind, renamed(MAINTAINER)), kind).toBe("author");
+    }
+  });
+
+  it("takes a force push back to a version older than the request for an answer", async () => {
+    // The version arrived before the request, so only the force push itself says when it came back.
+    const pushedBack = (world: TurnWorld) =>
+      void world.timeline.push({ type: "HeadRefForcePushedEvent", at: world.now, by: AUTHOR });
+    expect(await turnAfter("pull", () => undefined)).toBe("author");
+    expect(await turnAfter("pull", pushedBack)).toBe("us");
   });
 
   it("reads back past an item's newest hundred comments", async () => {
@@ -344,7 +416,7 @@ describe("the facts, read from what GitHub answers", () => {
       graphql: async (query: string) => {
         queries.push(query);
         const answer = await github.graphql(query);
-        const item = answer.repository.issueOrPullRequest!;
+        const item = answer.repository!.issueOrPullRequest!;
         item.comments = query.includes('before: "cursor-1"')
           ? older
           : {
@@ -390,11 +462,12 @@ describe("the labels", () => {
         const labels = all.filter((_, at) => subset & (2 ** at));
         const { add, remove } = labelChanges(labels, turn);
         const after = [...labels.filter((name) => !remove.includes(name)), ...add];
+        expect(turnOfLabels(labels), labels.join(", ")).toBe(said(labels));
         const what = `${labels.join(", ")} toward ${turn}`;
-        expect(turnOfLabels(after), what).toBe(turn);
+        expect(said(after), what).toBe(turn);
         expect(after.includes("bug"), what).toBe(labels.includes("bug"));
         if (labels.includes("pr-welcome")) expect(after.includes("pr-welcome"), what).toBe(true);
-        if (turnOfLabels(labels) === turn) expect([...add, ...remove], what).toEqual([]);
+        if (said(labels) === turn) expect([...add, ...remove], what).toEqual([]);
       }
   });
 });
@@ -497,6 +570,81 @@ describe("a recheck of every open item", () => {
     expect(wrote).toEqual([1, 3]);
     expect(done.failed).toEqual([2]);
     expect(page.join("\n")).toContain("FAILED 1 items");
+  });
+
+  it("goes on past an item GitHub refuses to read, names it, and still saves the index of the rest", async () => {
+    const world = unlabeled();
+    const { github, wrote } = many(world, 3);
+    const graphql = async (query: string) => {
+      const answer = await github.graphql(query);
+      const nodes = answer.repository.issues?.nodes ?? [];
+      // Its author may be a writer, so it alone needs the read GitHub refuses.
+      if (nodes[1])
+        Object.assign(nodes[1], {
+          authorAssociation: "CONTRIBUTOR",
+          author: { __typename: "User", login: "renamed-away" },
+        });
+      return answer;
+    };
+    const allowed = github.rest.repos.getCollaboratorPermissionLevel;
+    const repos = {
+      ...github.rest.repos,
+      getCollaboratorPermissionLevel: async (params: { username: string }) => {
+        if (params.username === "renamed-away") throw new Error("Not Found");
+        return allowed(params);
+      },
+    };
+    const dir = mkdtempSync(join(tmpdir(), "whose-turn-"));
+    dirs.push(dir);
+    const indexPath = join(dir, "turns.json");
+    const { page, core } = summary();
+    const refusing = { ...github, graphql, rest: { ...github.rest, repos } };
+    const done = await recheck(world, refusing, { core, indexPath });
+    expect(wrote).toEqual([1, 3]);
+    expect(done.failed).toEqual([2]);
+    expect(page.join("\n")).toContain("Not read or written: #2.");
+    expect(page.join("\n")).toContain("FAILED 1 items");
+    const index = JSON.parse(readFileSync(indexPath, "utf8")) as TurnIndex;
+    expect(index.items.map((item) => item.number)).toEqual([1, 3]);
+  });
+
+  it("reads an item whose author deleted their account, asking GitHub nothing about no login", async () => {
+    const { github, wrote } = many(unlabeled(), 1);
+    const world = unlabeled();
+    const ghost = {
+      ...world.node(),
+      number: 1,
+      author: null,
+      comments: {
+        ...world.node().comments,
+        nodes: [
+          ...world.node().comments.nodes,
+          { ...world.node().comments.nodes[0]!, author: null },
+        ],
+      },
+    };
+    const asked: string[] = [];
+    const repos = {
+      ...github.rest.repos,
+      getCollaboratorPermissionLevel: async (params: { username: string }) => {
+        asked.push(params.username);
+        return github.rest.repos.getCollaboratorPermissionLevel(params);
+      },
+    };
+    const graphql = async (query: string) =>
+      query.includes("issueOrPullRequest")
+        ? { repository: { issueOrPullRequest: ghost } }
+        : {
+            rateLimit: { cost: 1, remaining: 900 },
+            repository: {
+              issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [ghost] },
+              pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+            },
+          };
+    const done = await recheck(world, { ...github, graphql, rest: { ...github.rest, repos } });
+    expect(done.failed).toEqual([]);
+    expect(wrote).toEqual([1]);
+    expect(asked).toEqual([MAINTAINER.login]);
   });
 
   it("relabels no more than its cap in a run, and says how many it left", async () => {

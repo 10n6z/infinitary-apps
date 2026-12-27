@@ -27,6 +27,7 @@ import {
   splitDigests,
 } from "../scripts/intake/owed-items.mjs";
 import { directionMismatches } from "../scripts/intake/rule-text.mjs";
+import { CHECK_FAILS, WHY } from "../scripts/intake/whose-turn.mjs";
 import { renderAppToolReply } from "../src/core/axi/appToolCommands.ts";
 
 const OWED_CLI = fileURLToPath(new URL("../scripts/intake/owed-items.mjs", import.meta.url));
@@ -759,7 +760,7 @@ describe("what GitHub's recheck of whose turn it is changes in the list", () => 
   const entry = {
     number: 2050,
     turn: "author" as const,
-    why: "required check fails",
+    why: WHY.requiredFails,
     since: "2026-12-04T08:00:00.000Z",
     head: sha,
     actAt: "2026-12-05T10:00:00.000Z",
@@ -771,18 +772,62 @@ describe("what GitHub's recheck of whose turn it is changes in the list", () => 
 
   it("leaves out a reply on a pull request whose check fails, as waiting on its author", () => {
     expect(owedItems(pullRequest).batches).toEqual([[2050]]);
-    for (const why of ["required check fails", "checks failed"]) {
+    for (const why of CHECK_FAILS) {
       const listed = owedItems({ ...pullRequest, turns: index({ why }) });
       expect(listed.batches, why).toEqual([]);
       expect(listed.skipped.waitingOnAuthor, why).toBe(1);
     }
   });
 
+  it("reads an index up to 3 hours old, and lists as it does without one past that", () => {
+    const dir = mkdtempSync(join(tmpdir(), "owed-items-turns-"));
+    dirs.push(dir);
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    writeFileSync(
+      join(dir, "open-1"),
+      printedRead("/issues", ["number"], [item(2050, minutesAgo(3 * 24 * 60), { pull: true })]),
+    );
+    writeFileSync(
+      join(dir, "pulls-1"),
+      printedRead("/pulls", ["number"], [{ number: 2050, head: { sha } }]),
+    );
+    saveEmpty(dir, ["closed-1", "comments-1"]);
+    saveNoPushes(dir);
+    saveNoneInFlight(dir);
+    saveNoIndexes(dir);
+    writeFileSync(
+      join(dir, "turns-run"),
+      printedRead("/runs", ["workflow_runs.id"], { total_count: 1, workflow_runs: [{ id: 81 }] }),
+    );
+    writeFileSync(
+      join(dir, "turns-artifact"),
+      printedRead("/artifacts", ["artifacts.id"], {
+        total_count: 1,
+        artifacts: [
+          { id: 91, expired: false, created_at: minutesAgo(5), workflow_run: { id: 81 } },
+        ],
+      }),
+    );
+    writeFileSync(join(dir, "turns-index"), JSON.stringify({ path: join(dir, "turns.json") }));
+    const batches = (readAt: string) => {
+      writeFileSync(join(dir, "turns.json"), JSON.stringify(index({ actAt: null }, readAt)));
+      return execFileSync(
+        process.execPath,
+        [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
+        { encoding: "utf8" },
+      );
+    };
+    expect(batches(minutesAgo(170))).toContain("1 waiting on author");
+    const stale = batches(minutesAgo(190));
+    expect(stale).toContain("0 waiting on author");
+    expect(stale).toContain("Batch 1: 2050\n");
+  });
+
   it("still lists it for a newer version, for words the recheck had not read, and when only an answer was owed", () => {
     for (const turns of [
       index({ head: "b".repeat(40) }),
       index({}, "2026-12-05T09:41:00.000Z"),
-      index({ why: "asked" }),
+      index({ why: WHY.asked }),
     ])
       expect(owedItems({ ...pullRequest, turns }).batches).toEqual([[2050]]);
   });
@@ -801,7 +846,7 @@ describe("what GitHub's recheck of whose turn it is changes in the list", () => 
           {
             number: 891,
             turn: "us" as const,
-            why: "answered",
+            why: WHY.answered,
             since: edited,
             head: null,
             actAt: edited,

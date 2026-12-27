@@ -13,12 +13,13 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { decode } from "@toon-format/toon";
 import { weekLine } from "./reproduce/week.mjs";
-import { HANDOFF_LABELS, isRegistryItem, PR_WELCOME, REGISTRY_BRANCH } from "../intake-labels.mjs";
+import { HANDOFF_LABELS, isRegistryItem, PR_WELCOME } from "../intake-labels.mjs";
 import { readMethodTemplates } from "./draft-check.mjs";
 import { inFlightFrom, readTaskAnswers } from "./in-flight.mjs";
-import { isAutomation, isBotCrewReply, loginOf, WORKFLOW_BOT, WRITES } from "./outside.mjs";
+import { isAutomation, isBotCrewReply, leftAlone, loginOf, mayWrite, WORKFLOW_BOT, WRITES } from "./outside.mjs";
 import { GITHUB_HANDS_OVER, onGitHubsList, windowOf } from "./sending.mjs";
 import { newestFirst } from "./shadow/newest-artifact.mjs";
+import { CHECK_FAILS, WHY } from "./whose-turn.mjs";
 
 export const BATCH_SIZE = 20;
 /** GitHub's largest page; a saved page holding fewer items is a list's last. */
@@ -40,15 +41,7 @@ const PULL_FIELDS = ["number", "head.sha", "base.ref"];
 const PUSH_FIELDS = ["workflow_runs.head_sha", "workflow_runs.created_at"];
 const HOUR = 3_600_000;
 
-/**
- * GitHub's author associations that may hold write access; any other cannot write. A workflow's own
- * token cannot see a private organization membership, so there a member who has committed reads as
- * CONTRIBUTOR; the collaborator permission then decides, as for the others.
- */
-const MAY_WRITE = new Set(["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"]);
-
 const NEVER_LABEL = "waiting on author";
-const FEEDBACK_LABEL = "from-app";
 const ACCEPTED_LABEL = "accepted";
 
 /**
@@ -56,8 +49,6 @@ const ACCEPTED_LABEL = "accepted";
  * (docs/outside-intake.md, "Whose turn it is"), and the round lists as it does without one.
  */
 const TURNS_KEPT = 3 * HOUR;
-/** Why a pull request waits on its author whatever anyone says on it, as scripts/intake/whose-turn.mjs names it. */
-const CHECK_FAILS = new Set(["required check fails", "checks failed"]);
 
 /** "None today" still hears of a step that finished after the evening round or over a day with no round. */
 const NEWS_LOOKBACK = 48 * HOUR;
@@ -69,25 +60,21 @@ const at = (iso) => Date.parse(iso);
 export function loginsToRead({ open = [], closed = [], comments = [], permissions = {} }) {
   const logins = new Set();
   for (const thing of [...open, ...closed, ...comments]) {
-    if (isAutomation(thing)) continue;
     const login = loginOf(thing);
-    if (login && MAY_WRITE.has(thing.author_association) && !(login in permissions)) logins.add(login);
+    if (login && mayWrite(thing) && !(login in permissions)) logins.add(login);
   }
   return [...logins].sort();
 }
 
 const issueOf = (comment) => Number(String(comment.issue_url ?? comment.issue ?? "").match(/(\d+)$/)?.[1]);
 
-const writerIn = (permissions) => (thing) =>
-  !isAutomation(thing) && MAY_WRITE.has(thing.author_association) && WRITES.has(permissions[loginOf(thing)]);
+const writerIn = (permissions) => (thing) => mayWrite(thing) && WRITES.has(permissions[loginOf(thing)]);
 
 /** Why the list leaves an item out whatever its comments say, by its name in `skipped`; null when they decide. */
-function neverListed(item, canWrite) {
+function neverListed(item, canWrite, base) {
   const labels = labelsOf(item);
-  if (isRegistryItem(labels)) return "registry";
-  if (labels.includes(NEVER_LABEL)) return "waitingOnAuthor";
-  if (isAutomation(item)) return "automation";
-  return canWrite(item) && !labels.includes(FEEDBACK_LABEL) ? "canWrite" : null;
+  const why = leftAlone(item, { labels, canWrite: canWrite(item), base });
+  return why !== "registry" && labels.includes(NEVER_LABEL) ? "waitingOnAuthor" : why;
 }
 
 /**
@@ -150,7 +137,7 @@ export function owedItems({
   }
   const flying = new Set(inFlight.map(Number));
   // The label follows a listing pull request's opening by some minutes; its base says so at once.
-  const listingPulls = new Set(pulls.filter((pull) => (pull.base?.ref ?? pull.base_ref) === REGISTRY_BRANCH).map((pull) => pull.number));
+  const baseOf = new Map(pulls.map((pull) => [pull.number, pull.base?.ref ?? pull.base_ref]));
   const news = new Map();
   for (const { number, at: time } of local?.news ?? []) news.set(number, Math.max(news.get(number) ?? -Infinity, at(time)));
   const unanswered = new Set((local?.news ?? []).filter((item) => item.unanswered).map((item) => item.number));
@@ -164,7 +151,7 @@ export function owedItems({
   const owedSince = {};
   const consider = (item, isClosed) => {
     const labels = labelsOf(item);
-    const never = listingPulls.has(item.number) ? "registry" : neverListed(item, canWrite);
+    const never = neverListed(item, canWrite, baseOf.get(item.number));
     if (never) return skipped[never]++;
     if (flying.has(item.number)) return skipped.inFlight++;
     const seen = byItem.get(item.number) ?? [];
@@ -180,7 +167,7 @@ export function owedItems({
     const sameVersion = !item.pull_request || turn?.head === head;
     const readAll = outside.every((time) => time <= at(turns?.readAt));
     if (turn?.turn === "author" && CHECK_FAILS.has(turn.why) && sameVersion && readAll) return skipped.waitingOnAuthor++;
-    if (turn?.why === "answered" && turn.actAt && (sinceMs === null || at(turn.actAt) >= sinceMs)) outside.push(at(turn.actAt));
+    if (turn?.why === WHY.answered && turn.actAt && (sinceMs === null || at(turn.actAt) >= sinceMs)) outside.push(at(turn.actAt));
     const newestCrew = crew.length ? Math.max(...crew) : null;
     const newestOutside = outside.length ? Math.max(...outside) : null;
     const created = at(item.created_at);

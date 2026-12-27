@@ -9,7 +9,8 @@ name: whose-turn
 #
 # It checks out only its scripts and the page that holds the crew's opening
 # line, runs no pull request's code, uses no secret beyond its own token, and
-# runs on GitHub's own machines. Started by hand it can write nothing at all.
+# runs on GitHub's own machines. Started by hand it writes nothing unless
+# dry_run is turned off.
 
 on:
   schedule:

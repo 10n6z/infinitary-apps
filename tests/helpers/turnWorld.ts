@@ -16,7 +16,8 @@ const BOT = { login: "github-actions[bot]", id: 41898282, type: "Bot" };
 export const CREWMATE_LINE = readMethodTemplates().crewmateLine;
 
 type User = typeof AUTHOR;
-type Comment = { id: number; user: User; body: string; created_at: string; edited: string | null };
+type Comment = { id: number; user: User; body: string; created_at: string; edits: Edit[] };
+type Edit = { at: string; by: User };
 type Run = { id: number; name: string; conclusion: string; jobs: Record<string, unknown>[] };
 type Params = Record<string, never> & { sha?: string; ref?: string; body?: string };
 /** Writes a run left for later, so the runs of two events overlap. */
@@ -28,13 +29,32 @@ const actor = (user: User) => ({
   login: user.login.replace(/\[bot\]$/, ""),
 });
 
+/** Whether a query asks for a kind of timeline event on this kind of item; one for a single item names both kinds' fields. */
+function asksFor(query: string, kind: "issue" | "pull", type: string) {
+  const [first = "", pull = first] = query.split("... on PullRequest {");
+  const fields = kind === "pull" ? pull : first;
+  const constant = type.replace(/(?!^)[A-Z]/g, "_$&").toUpperCase();
+  return (
+    fields.includes(`... on ${type} {`) &&
+    (/itemTypes: \[(.*?)\]/.exec(fields)?.[1] ?? "").split(", ").includes(constant)
+  );
+}
+
+/** GitHub names a text's newest edit and editor alone. */
+const newestEdit = (edits: readonly Edit[]) => {
+  const last = edits.at(-1);
+  return { lastEditedAt: last?.at ?? null, editor: last ? actor(last.by) : null };
+};
+
 export class TurnWorld {
   readonly labels: Set<string>;
   readonly comments: Comment[] = [];
-  readonly timeline: { __typename: string; createdAt: string; actor: unknown }[] = [];
+  /** What the author or a maintainer did that GitHub keeps on the item's timeline, by its GraphQL type. */
+  readonly timeline: { type: string; at: string; by: User }[] = [];
   /** Each version's required statuses, its checks' runs and when it arrived. */
   readonly versions: { sha: string; arrived: string; states: string[]; runs: Run[] }[] = [];
-  edited: { at: string; by: User } | null = null;
+  /** Edits of the description, oldest first. */
+  readonly edits: Edit[] = [];
   labelWrites = 0;
   private minute = 0;
   private ids = 100;
@@ -69,7 +89,7 @@ export class TurnWorld {
     });
   }
   comment(user: User, body: string) {
-    const made = { id: this.ids++, user, body, created_at: this.now, edited: null };
+    const made = { id: this.ids++, user, body, created_at: this.now, edits: [] as Edit[] };
     this.comments.push(made);
     return made;
   }
@@ -108,29 +128,34 @@ export class TurnWorld {
     };
   }
 
-  /** The item as GraphQL answers the fields scripts/intake/turn-facts.mjs asks for. */
-  node() {
+  /** The item as GraphQL answers the fields scripts/intake/turn-facts.mjs asks for, with the timeline events `query` names. */
+  node(query = "") {
     const { head } = this.kind === "pull" ? this : { head: null };
     return {
       __typename: this.kind === "pull" ? "PullRequest" : "Issue",
+      id: "item",
       closed: false,
       number: NUMBER,
       createdAt: new Date(START).toISOString(),
       authorAssociation: "NONE",
       author: actor(AUTHOR),
-      lastEditedAt: this.edited?.at ?? null,
-      editor: this.edited ? actor(this.edited.by) : null,
+      ...newestEdit(this.edits),
       labels: { nodes: [...this.labels].map((name) => ({ name })) },
       comments: {
         pageInfo: { hasPreviousPage: false, startCursor: null },
         nodes: this.comments.map((each) => ({
+          id: `comment-${each.id}`,
           createdAt: each.created_at,
-          lastEditedAt: each.edited,
+          ...newestEdit(each.edits),
           body: each.body,
           author: actor(each.user),
         })),
       },
-      timelineItems: { nodes: [...this.timeline] },
+      timelineItems: {
+        nodes: this.timeline
+          .filter(({ type }) => asksFor(query, this.kind, type))
+          .map(({ type, at, by }) => ({ __typename: type, createdAt: at, actor: actor(by) })),
+      },
       ...(head && {
         isCrossRepository: true,
         baseRefName: "main",
@@ -156,6 +181,20 @@ export class TurnWorld {
     };
   }
 
+  /** Every edit of a comment, or of the description, newest first and with the text as it was written, as GitHub keeps them. */
+  private history(comment?: string) {
+    const text = this.comments.find((each) => String(each.id) === comment);
+    const written = text
+      ? { at: text.created_at, by: text.user }
+      : { at: new Date(START).toISOString(), by: AUTHOR };
+    return {
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: [written, ...(text ?? this).edits]
+        .reverse()
+        .map(({ at, by }) => ({ editedAt: at, editor: actor(by) })),
+    };
+  }
+
   /** actions/github-script's `github` for one run; `held` keeps the run's label writes instead of making them. */
   client(held?: LabelWrite[]) {
     const label = (write: LabelWrite) => {
@@ -164,13 +203,18 @@ export class TurnWorld {
       return { data: {} };
     };
     const graphql = async (query: string) => {
-      const found = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [this.node()] };
+      const text = query.match(/node\(id: "(?:comment-(\d+)|item)"\)/);
+      if (text) return { node: { userContentEdits: this.history(text[1]) } };
+      const found = {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [this.node(query)],
+      };
       const none = { ...found, nodes: [] };
       const pull = this.kind === "pull";
       return {
         rateLimit: { cost: 1, remaining: 900 },
         repository: query.includes("issueOrPullRequest")
-          ? { issueOrPullRequest: this.node() }
+          ? { issueOrPullRequest: this.node(query) }
           : { issues: pull ? none : found, pullRequests: pull ? found : none },
       };
     };
@@ -216,7 +260,7 @@ export class TurnWorld {
           updateComment: async ({ comment_id, body }: { comment_id: number; body: string }) => {
             Object.assign(this.comments.find((each) => each.id === comment_id)!, {
               body,
-              edited: this.now,
+              edits: [{ at: this.now, by: BOT }],
             });
             return { data: {} };
           },

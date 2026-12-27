@@ -15,6 +15,18 @@ const adding = (label) =>
 const ASKS = adding(WAITING);
 const WELCOMES = adding(PR_WELCOME);
 
+/** Why it is that turn, in the words the run's index carries to the intake list (./owed-items.mjs). */
+export const WHY = Object.freeze({
+  requiredFails: "required check fails",
+  checksFailed: "checks failed",
+  asked: "asked",
+  answered: "answered",
+  welcome: "welcome",
+  unanswered: "no answer yet",
+});
+/** The reasons a pull request waits on its author whatever anyone says on it. */
+export const CHECK_FAILS = new Set([WHY.requiredFails, WHY.checksFailed]);
+
 const newest = (times) => times.reduce((most, time) => Math.max(most, time), -Infinity);
 
 /**
@@ -31,7 +43,7 @@ export function whoseTurn(facts) {
   const { kind, createdAt, marks = [], authorActs = [] } = facts;
   const { requiredFails = false, versionAt = createdAt, crewUpdateAt = null, note = null } = facts;
   // Words cannot make a required check pass, so a reply never ends this wait.
-  if (requiredFails) return { turn: "author", why: "required check fails", since: versionAt };
+  if (requiredFails) return { turn: "author", why: WHY.requiredFails, since: versionAt };
 
   const applies = marks.filter(({ disposition }) => (DISPOSITIONS[disposition].only ?? kind) === kind);
   const last = applies.reduce((best, mark) => (best && best.at > mark.at ? best : mark), null);
@@ -40,7 +52,7 @@ export function whoseTurn(facts) {
   // An answer that asks for nothing, after the note, took the version on as it is.
   const takenOn = applies.some((mark) => !ASKS.has(mark.disposition) && mark.at >= note?.editedAt);
   if (note?.waits === "author" && !takenOn)
-    return { turn: "author", why: "checks failed", since: note.at };
+    return { turn: "author", why: WHY.checksFailed, since: note.at };
 
   if (asked) {
     // GitHub's times are whole seconds, so an act in the same second as the request counts as its answer:
@@ -49,12 +61,12 @@ export function whoseTurn(facts) {
     if (crewUpdateAt !== null && crewUpdateAt >= last.at) answers.push(crewUpdateAt);
     // The note takes off a label it put on before the request, once its checks pass (scripts/failed-checks.mjs).
     if (note?.labeled && note.at <= last.at && note.editedAt >= last.at) answers.push(note.editedAt);
-    if (answers.length === 0) return { turn: "author", why: "asked", since: last.at };
-    return { turn: "us", why: "answered", since: Math.min(...answers) };
+    if (answers.length === 0) return { turn: "author", why: WHY.asked, since: last.at };
+    return { turn: "us", why: WHY.answered, since: Math.min(...answers) };
   }
-  if (last && WELCOMES.has(last.disposition)) return { turn: "anyone", why: "welcome", since: last.at };
+  if (last && WELCOMES.has(last.disposition)) return { turn: "anyone", why: WHY.welcome, since: last.at };
   const after = authorActs.filter((at) => last === null || at >= last.at);
-  if (last === null) return { turn: "us", why: "no answer yet", since: createdAt };
+  if (last === null) return { turn: "us", why: WHY.unanswered, since: createdAt };
   return { turn: "us", why: last.disposition, since: after.length ? Math.min(...after) : last.at };
 }
 

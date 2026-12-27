@@ -902,12 +902,13 @@ It posts, closes, approves and merges nothing.
 5. Anything else is ours.
 
 A mark counts from an account that can write to the project or in a reply of GitHub's side that opens with the crewmate line.
-A maintainer's edit of the author's words is no answer.
+The author's edit of their description or of a comment of theirs counts even when a maintainer edited the same words later; a maintainer's edit is no answer.
 A version arrived when GitHub made its first check suite, since a commit's own date is whatever its author's computer said.
 One GraphQL query reads 50 issues or 25 pull requests with all of that.
 A pass over every open item so takes a small part of the 1,000 points an hour GitHub gives a workflow's token.
 Reading them all each time also finds what no list of changed items shows, such as a check rerun or a run that never started.
 Before it corrects an item it reads that item once more, and it corrects at most 100 in a run, leaving the rest to the next.
+An item GitHub refuses to read or write stops no other: the run's page names it, and the run fails at its end.
 
 The run's page shows how many items wait on each side and which has waited longest, then the numbers it corrected and the query points it spent.
 Started by hand, it only shows what it would correct unless `dry_run` is turned off.

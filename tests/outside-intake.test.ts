@@ -97,7 +97,7 @@ function gitHub(item: Item) {
   return { github, labels, updates, comments, writes: () => writes };
 }
 
-const core = { info: () => undefined };
+const core = { info: () => undefined, setFailed: () => undefined };
 const commented = (item: Item, by: { login: string; id: number }, body: string) => ({
   repo: project,
   eventName: "issue_comment",
@@ -496,8 +496,8 @@ const labeled = {
   created_at: day(0),
 };
 
-/** What happened on a waiting item: the crew asked its author on day 0, and either the author edited it in answer or its required check fails, if so said. */
-type Happened = { editedOn?: number; requiredFails?: boolean };
+/** What happened on a waiting item: the crew asked its author on day 0, and either the author edited it in answer or its required check fails, if so said; or GitHub refuses to read it. */
+type Happened = { editedOn?: number; requiredFails?: boolean; refused?: boolean };
 /** The item as GraphQL answers it to the rule that says whose turn it is (scripts/intake/turn-facts.mjs). */
 function turnNode(item: Item, { editedOn, requiredFails = false }: Happened) {
   return {
@@ -551,6 +551,7 @@ function project_(
     graphql: async (query: string) => {
       const number = Number(query.match(/issueOrPullRequest\(number: (\d+)\)/)?.[1]);
       const { item, happened = {} } = items.find((each) => each.item.number === number)!;
+      if (happened.refused) throw new Error("Something went wrong while executing your query.");
       return { repository: { issueOrPullRequest: turnNode(item, happened) } };
     },
     rest: {
@@ -577,9 +578,12 @@ function project_(
     paginate: async <T>(list: (params: T) => Promise<{ data: unknown[] }>, params: T) =>
       (await list(params)).data,
   };
+  const failures: string[] = [];
+  const failing = { ...core, setFailed: (why: string) => void failures.push(why) };
+  const now = (at: number) => () => new Date(start + at * DAY);
   const run = (at: number) =>
-    tick({ github, context: { repo: project }, core, now: () => new Date(start + at * DAY) });
-  return { run, comments, closed };
+    tick({ github, context: { repo: project }, core: failing, now: now(at) });
+  return { run, comments, closed, failures };
 }
 
 describe("the waiting-on-author timer", () => {
@@ -637,11 +641,17 @@ describe("the waiting-on-author timer", () => {
       },
     ]);
     // The push came after the reminder, so it no longer counts, and a new one waits its 14 days.
-    expect(await timer.run(CLOSE_DAYS)).toEqual({ reminded: [], closed: [], passed: [] });
+    expect(await timer.run(CLOSE_DAYS)).toEqual({
+      reminded: [],
+      closed: [],
+      passed: [],
+      failed: [],
+    });
     expect(await timer.run(REMIND_DAYS * 2 + 3)).toEqual({
       reminded: [50],
       closed: [],
       passed: [],
+      failed: [],
     });
   });
 
@@ -668,10 +678,32 @@ describe("the waiting-on-author timer", () => {
       const timer = project_([
         { item: waiting, timeline: [...timeline], happened: { editedOn: 1 } },
       ]);
-      expect(await timer.run(on)).toEqual({ reminded: [], closed: [], passed: [52] });
+      expect(await timer.run(on)).toEqual({
+        reminded: [],
+        closed: [],
+        passed: [52],
+        failed: [],
+      });
       expect(timer.comments.size).toBe(0);
       expect(timer.closed).toEqual([]);
     }
+  });
+
+  it("goes on past an item GitHub refuses to read, and fails the run at its end", async () => {
+    const other = { ...waiting, number: 53 };
+    const timer = project_([
+      { item: waiting, timeline: [labeled], happened: { refused: true } },
+      { item: other, timeline: [labeled] },
+    ]);
+    const done = await timer.run(REMIND_DAYS);
+    expect(done).toMatchObject({ reminded: [53], failed: [52] });
+    expect(timer.comments.has(52)).toBe(false);
+    expect(timer.failures).toEqual(["Not read or written: 1 #52. The next run tries them again."]);
+  });
+
+  it("names a failed check in a pull request's reminder alone, since an issue has none", () => {
+    expect(reminderComment(pull())).toContain("unless a failed check on it still needs a change.");
+    expect(reminderComment(waiting)).not.toContain("check");
   });
 
   it("closes a pull request with no reason", async () => {
