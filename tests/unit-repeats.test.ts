@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { PROBE_FILES } from "../scripts/affected-probes.ts";
@@ -15,6 +15,7 @@ import { directUnitReach } from "../scripts/unit-reach.ts";
 import {
   LINUX_SKIPS,
   laterParts,
+  linuxCannotProve,
   localRunNeeds,
   needsPart,
   owedRounds,
@@ -806,6 +807,42 @@ describe("the pull request's direct-reader round", () => {
       expect(runEditedRounds([portable], run, (said) => lines.push(...said), root)).toBe(1);
       expect(run).toHaveBeenCalledOnce();
       expect(lines).toContain(`- \`${portable}\` (no list says why)`);
+    });
+
+    // INF-19794: edited_rounds runs main's script on a version whose new Windows-only test only that version lists.
+    it("reads the Windows-only list of the version it runs, and gives its other files all three rounds", () => {
+      const added = "src/core/plugins/folderPanel.windows.integration.test.ts";
+      const checkout = realpathSync(scratchDir("infinitary-windows-list-"));
+      mkdirSync(join(checkout, ".github", "windows-tests"), { recursive: true });
+      writeFileSync(
+        join(checkout, ".github", "windows-tests", "folder-panel.yml"),
+        `name: Folder panel\ntest: ${added}\n`,
+      );
+      mkdirSync(join(checkout, "tests"));
+      for (const file of ["tsconfig.node.json", "tsconfig.web.json"])
+        cpSync(resolve(import.meta.dirname, "..", file), join(checkout, file));
+      for (const file of [added, portable]) {
+        mkdirSync(dirname(join(checkout, file)), { recursive: true });
+        writeFileSync(join(checkout, file), "");
+      }
+      expect(linuxCannotProve(added)).toBeUndefined();
+      expect(selectLinuxReach([added, portable], checkout).windows).toEqual([added]);
+      const run = vi.fn((_: string[], file: string) => {
+        const testResults = [
+          { name: join(checkout, added), assertionResults: [{ status: "skipped" }] },
+          { name: join(checkout, portable), assertionResults: [{ status: "passed" }] },
+        ];
+        writeFileSync(file, JSON.stringify({ testResults }));
+        return 0;
+      });
+      const lines: string[] = [];
+      expect(runEditedRounds([added, portable], run, (said) => lines.push(...said), checkout)).toBe(
+        0,
+      );
+      expect(run).toHaveBeenCalledTimes(3);
+      expect(lines).toContain(`- \`${added}\` (${linuxCannotProve(added, checkout)})`);
+      expect(linuxCannotProve(added, checkout)).toMatch(/Windows job/);
+      expect(lines).toContain(`All ${REPEATS} rounds of the edited test files passed.`);
     });
 
     it("passes a listed file whose every case skips, and says these rounds do not prove it", () => {
