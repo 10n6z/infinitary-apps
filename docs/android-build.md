@@ -135,6 +135,7 @@ Each journey joins a disposable test home, so it needs a computer: `node scripts
 The journeys read both as instrumentation arguments, `joinLink` and `control`, and skip themselves without them.
 A link joins once and `revised-scroll-card` raises its cards once, so each Gradle run takes a fresh test home and a fresh link.
 The run's first round opens the link and accepts the app's question, waiting up to 30 seconds for it; every later round starts the app instead, since a joined app answers the link again by asking to add another computer, which the used key refuses.
+Each round waits for Home and answers the card alert ask with Not now, which a joined app with Play services shows as the join lands or seconds later, until answered.
 It also starts with the app uninstalled (`adb uninstall com.getinfinitary.app`), so the journeys time an app joined to this test home alone:
 
 ```sh
