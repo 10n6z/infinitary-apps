@@ -263,6 +263,11 @@ public enum PhoneConversation {
 
 /// What the phone draws of its calls' turns, beside the rounds the home recorded.
 extension ReadOnlySession {
+    /// INF-6366: the newest recorded rounds the strip draws from, newest first.
+    public var stripRounds: [PhoneConversationRound] {
+        PhoneConversation.strip(turn: lastTurn, page: stripPage, readAt: stripReadAt, count: PhoneConversation.roundsRead)
+    }
+
     /// The strip's rounds, newest first, each turn of a call as one (docs/live-voice/the-words.md).
     public var strip: [PhoneShownRound] { PhoneConversation.strip(stripRounds, turns: call.turns) }
 

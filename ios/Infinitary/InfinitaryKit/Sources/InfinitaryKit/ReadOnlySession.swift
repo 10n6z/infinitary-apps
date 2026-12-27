@@ -699,11 +699,6 @@ import Observation
         if revision == threadRevisions[id, default: 0], !waits { syncedThreads[id] = thread; saw(.thread(card: id, thread)) }
     }
 
-    /// INF-6366: the newest recorded rounds the strip draws from, newest first.
-    public var stripRounds: [PhoneConversationRound] {
-        PhoneConversation.strip(turn: lastTurn, page: stripPage, readAt: stripReadAt, count: PhoneConversation.roundsRead)
-    }
-
     /// One page of the conversation, newest first, older than `before` when given; with `projectId`, only the rounds
     /// about that project and those about no project (docs/project-focus.md).
     public func readConversation(before: PhoneConversationRound? = nil, limit: Int,
