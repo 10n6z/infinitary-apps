@@ -630,6 +630,13 @@ describe("a held batch's early run with its declared fix", () => {
 
     expect(repairTrialOf(home.record())).toMatchObject({ task: FIX.taskId, version: FIX.head });
     expect(home.heard.pushes).toHaveLength(pushes + 1);
+
+    // Approved while its run still goes, the fix waits in line for it beside the refused one.
+    home.host.report([passed("build"), running("unit-tests")]);
+    await home.approve(FIX);
+    await home.pass();
+    expect(repairTrialOf(home.record())).toMatchObject({ task: FIX.taskId, version: FIX.head });
+    expect(home.heard.pushes).toHaveLength(pushes + 1);
   });
 
   // Intent: the ask that a late declaration starts the run: a fix declared last takes the place
