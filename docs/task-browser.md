@@ -760,14 +760,19 @@ The built-in engine has no such hold for a window Electron makes, so there the t
 - the host sends the new window its guard while the engine is still making that window, before anything runs in it (`guardDocument`, `src/main/host/pageProtocol.ts`);
 - the page stops at a `debugger` statement in its own guard as soon as it has opened a window (`openWindow`,
   `src/main/host/pageGuard.ts`),
-  and the host lets it go on once every window that browser is opening has its guard or is gone (`OpeningWindows`,
-  `src/main/host/openingWindows.ts`).
+  and once every window that browser is opening has its guard or is gone (`OpeningWindows`,
+  `src/main/host/openingWindows.ts`),
+  the host answers the page's guard and lets the page go on.
 
 A window that closes, that the host cannot prepare or whose process ends is gone, so it never keeps the page waiting; the host closes the last two.
 The rest of a new window's setup, such as its size, comes after the page goes on, and the page never waits for the window's address to load.
+The page has the window only once that answer came:
+a window it did not stop for is none to it, as a blocked one is.
+That window stays, with its own guard, and the page can ask for it again by its name.
 A `debugger` statement of the page's own takes the same way through the host and goes on at once unless a window is being opened.
 Opening a window needs 256 KB of the page's stack free for the stop; with less, the page gets the RangeError any call gives it there, and no window.
 Chrome and Edge never take the stop, which hangs a page there.
+The built-in engine offers a page no picture-in-picture window (`documentPictureInPicture`), which Electron closes as it opens.
 
 The captain's view watches the current page, and the card's tab strip names each page Browser and its title ("The view").
 While the captain holds the browser, the captain's pick of a page's tab makes that page current for the captain's input, and for the crewmate's fresh look once the captain hands it back.
@@ -1878,9 +1883,9 @@ and no window offers the quiet request.
 with up to three windows opened,
 each then guarded,
 closed or its process gone,
-and the page stopping at any point among them,
+and the page telling of its window and then stopping at any points among them,
 or two windows with a frame of the page stopping too,
-a stopped page goes on exactly when each window being opened as it stopped is guarded or gone;
+a stopped page is answered and goes on exactly when each window being opened as it stopped is guarded or gone;
 and a page of an engine that holds each new window itself is never stopped.
 `tests/e2e/task-browser-opened-window.spec.ts` drives the real core and host in an Electron of its own (`tests/fixtures/opened-window/entry.ts`),
 since Playwright holds each window of an app it started:
@@ -1890,6 +1895,7 @@ a form or a script at an address on the site or another one,
 has its guard,
 and so has a frame inside it,
 by the time any page's script reads them,
+a page gets no window it did not stop for,
 and the page goes on when the window closes or cannot be prepared,
 and past a `debugger` statement of its own.
 `tests/e2e/task-browser-frames.spec.ts` drives the real core and Electron host on a page whose form sits in a frame from another site: the frame reads under its site's line, the crewmate types into its field and sends it with Enter, the page believes it is in front, and a passkey request in the frame ends as not allowed before a second passes on the frame's own clock, with its notice.

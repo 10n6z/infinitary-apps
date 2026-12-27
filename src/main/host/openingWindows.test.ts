@@ -14,24 +14,27 @@ import {
 /**
  * Intent, INF-20197: in the built-in engine "a page that opens a window goes
  * on only once that window has its page guard", and the wait ends when the
- * opened window closes or fails; Chrome holds each new window itself, and its
- * pages are never stopped.
+ * opened window closes or fails; the page hears that it may have the window
+ * before it goes on; Chrome holds each new window itself, and its pages are
+ * never stopped.
  *
- * The page's stop and what becomes of each window reach the host as separate
- * events, so every order of them runs through the host's own page and window
- * wait. The window is a stand-in with Electron's own events; the engine
+ * What a page tells of the window it opened, its stop and what becomes of each
+ * window reach the host as separate events, so every order of them runs
+ * through the host's own page and window wait. The window is a stand-in with Electron's own events; the engine
  * itself is in `tests/e2e/task-browser-opened-window.spec.ts`.
  */
 
 const ENDINGS = ["guarded", "closed", "process gone"] as const;
 type Ending = (typeof ENDINGS)[number];
-type Step = { do: "open" | "end"; window: number } | { do: "stop"; session: string | undefined };
+type Step =
+  | { do: "open" | "end"; window: number }
+  | { do: "tell" | "stop"; session: string | undefined };
 
 function pageOf(windows: OpeningWindows | undefined) {
-  const sent: { method: string; session: string | undefined }[] = [];
+  const sent: { method: string; session: string | undefined; context: unknown }[] = [];
   const page: ProtocolPage = {
-    sendTo: async <T>(method: string, _params?: Record<string, unknown>, session?: string) => {
-      sent.push({ method, session });
+    sendTo: async <T>(method: string, params?: Record<string, unknown>, session?: string) => {
+      sent.push({ method, session, context: params?.contextId });
       return {} as T;
     },
     events: new Proxy({} as HostPageEvents, { get: () => () => undefined }),
@@ -58,15 +61,11 @@ function windowStandIn() {
   return win as unknown as BrowserWindow;
 }
 
-/** Every order of the steps in which a window ends only after it opened. */
-function* orders(left: readonly Step[], opened: readonly number[] = []): Generator<Step[]> {
-  if (left.length === 0) yield [];
-  for (const [at, step] of left.entries()) {
-    if (step.do === "end" && !opened.includes(step.window)) continue;
-    const rest = left.toSpliced(at, 1);
-    const next = step.do === "open" ? [...opened, step.window] : opened;
-    for (const tail of orders(rest, next)) yield [step, ...tail];
-  }
+/** Every order of the pairs' steps in which the first of a pair comes before its second. */
+function* orders(pairs: readonly (readonly Step[])[]): Generator<Step[]> {
+  if (pairs.every((pair) => pair.length === 0)) yield [];
+  for (const [at, [step, ...rest]] of pairs.entries())
+    if (step) for (const tail of orders(pairs.with(at, rest))) yield [step, ...tail];
 }
 
 function* endings(windows: number): Generator<Ending[]> {
@@ -87,7 +86,14 @@ async function wrongIn(order: readonly Step[], ends: readonly Ending[]): Promise
   const waitsFor = new Map<string | undefined, Set<number>>();
   const wrong: string[] = [];
   for (const [at, step] of order.entries()) {
-    if (step.do === "stop") {
+    if (step.do === "tell") {
+      const told = {
+        name: state.pickerBinding,
+        payload: "opened 1",
+        executionContextId: step.session ? 8 : 7,
+      };
+      protocolMessage(page, state, "Runtime.bindingCalled", told, step.session);
+    } else if (step.do === "stop") {
       waitsFor.set(step.session, new Set(opening));
       protocolMessage(page, state, "Debugger.paused", {}, step.session);
     } else {
@@ -106,11 +112,13 @@ async function wrongIn(order: readonly Step[], ends: readonly Ending[]): Promise
     }
     await settled();
     for (const [session, waits] of waitsFor) {
-      const resumed = sent.filter(
-        (command) => command.method === "Debugger.resume" && command.session === session,
-      ).length;
-      if (resumed !== (waits.size === 0 ? 1 : 0))
-        wrong.push(`${session ?? "page"} resumed ${resumed} times after step ${at + 1}`);
+      const got = sent
+        .filter((command) => command.session === session)
+        .map(({ method, context }) => (context ? `${method} in ${context}` : method))
+        .join(", ");
+      const answered = `Runtime.evaluate in ${session ? 8 : 7}, Debugger.resume`;
+      if (got !== (waits.size === 0 ? answered : ""))
+        wrong.push(`${session ?? "page"} got "${got}" after step ${at + 1}`);
     }
   }
   return wrong;
@@ -119,23 +127,26 @@ async function wrongIn(order: readonly Step[], ends: readonly Ending[]): Promise
 describe("a page that opened a window", () => {
   // One page and up to three windows, then the page and a frame of it from another site with two.
   it.each([
-    { windows: 1, stops: [undefined], cases: 9 },
-    { windows: 2, stops: [undefined], cases: 270 },
-    { windows: 3, stops: [undefined], cases: 17_010 },
-    { windows: 2, stops: [undefined, "frame"], cases: 1_620 },
+    { windows: 1, stops: [undefined], cases: 18 },
+    { windows: 2, stops: [undefined], cases: 810 },
+    { windows: 3, stops: [undefined], cases: 68_040 },
+    { windows: 2, stops: [undefined, "frame"], cases: 22_680 },
   ])(
-    "goes on exactly when each window being opened is guarded or gone, in every order of $windows windows and $stops.length stops",
+    "is answered and goes on exactly when each window being opened is guarded or gone, in every order of $windows windows and $stops.length stops",
     async ({ windows, stops, cases }) => {
-      const steps: Step[] = [
+      const pairs: Step[][] = [
         ...Array.from({ length: windows }, (_, window): Step[] => [
           { do: "open", window },
           { do: "end", window },
-        ]).flat(),
-        ...stops.map((session): Step => ({ do: "stop", session })),
+        ]),
+        ...stops.map((session): Step[] => [
+          { do: "tell", session },
+          { do: "stop", session },
+        ]),
       ];
       let ran = 0;
       const failures: string[] = [];
-      for (const order of orders(steps))
+      for (const order of orders(pairs))
         for (const ends of endings(windows)) {
           ran += 1;
           const wrong = await wrongIn(order, ends);

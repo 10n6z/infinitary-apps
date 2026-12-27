@@ -309,6 +309,10 @@ const PAGE_PREFERENCES = {
   spellcheck: false,
   navigateOnDragDrop: false,
   safeDialogs: true,
+  // Every window a page has comes through its guard's `openWindow`, and
+  // Electron closes a picture-in-picture one as it opens, so a page is told
+  // the browser has none.
+  disableBlinkFeatures: "DocumentPictureInPictureAPI",
 } as const;
 
 /**

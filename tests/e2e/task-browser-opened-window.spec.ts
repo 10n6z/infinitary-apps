@@ -15,8 +15,9 @@ import { stopWithWorker } from "./workerApps";
 /**
  * A window a page opens in the built-in engine (docs/task-browser.md, "A
  * second page"). Intent, INF-20197: "a page that opens a window goes on only
- * once that window has its page guard", in the window and in its frames, and
- * the page's wait ends when the window closes or its guard cannot be put in.
+ * once that window has its page guard", in the window and in its frames, the
+ * page's wait ends when the window closes or its guard cannot be put in, and
+ * a page that did not wait gets no window.
  */
 
 /** Runs the steps on the real core and host (`tests/fixtures/opened-window/entry.ts`), and gives each one's answer by name. */
@@ -100,6 +101,41 @@ test("a page goes on once the window it opened has its page guard", async () => 
   expect(await answersTo(steps)).toEqual(
     Object.fromEntries(steps.map((step) => [step.name, GUARDED])),
   );
+});
+
+test("a page gets no window it did not wait for", async () => {
+  expect(
+    await answersTo([
+      {
+        name: "window.open of a removed frame, then its own",
+        script: `const ofFrame = fromRemovedFrame((view) => view.open);
+          [reading(ofFrame.call(window, "", "named")), reading(open("", "named"))]`,
+        reads: "page",
+      },
+      {
+        name: "document.open of a removed frame",
+        script: `const ofFrame = fromRemovedFrame((view) => view.Document.prototype.open);
+          reading(ofFrame.call(document, "", "_blank", ""))`,
+        reads: "page",
+      },
+      {
+        name: "window.open again by name while the page waits",
+        script: `open("", "named"); again`,
+        asMade: `var again = reading(open("", "named"))`,
+        reads: "page",
+      },
+      {
+        name: "picture-in-picture",
+        script: `"documentPictureInPicture" in window ? "offered" : "not offered"`,
+        reads: "page",
+      },
+    ]),
+  ).toEqual({
+    "window.open of a removed frame, then its own": ["no window", GUARDED],
+    "document.open of a removed frame": "no window",
+    "window.open again by name while the page waits": "no window",
+    "picture-in-picture": "not offered",
+  });
 });
 
 test("a page goes on when the window it opened closes or cannot be prepared", async () => {

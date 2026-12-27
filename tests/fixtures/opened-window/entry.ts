@@ -20,6 +20,8 @@ export type OpenedWindowStep = {
   reads: "page" | "opened page";
   /** What becomes of the window as the engine makes it, once the host has it. */
   ending?: "closes" | "cannot be prepared";
+  /** What the engine runs in the page as it makes the window, before the host has it. */
+  asMade?: string;
   /** Goes on with the page of the step before. */
   samePage?: boolean;
 };
@@ -39,9 +41,17 @@ const PAGE_SCRIPT = `
     "clipboard read": whose(view.Clipboard?.prototype.readText),
   });
   const reading = (view) => {
+    if (!view) return "no window";
     const frame = view.document.createElement("iframe");
     view.document.body.append(frame);
     return { window: calls(view), frame: calls(frame.contentWindow) };
+  };
+  const fromRemovedFrame = (take) => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const taken = take(frame.contentWindow);
+    frame.remove();
+    return taken;
   };
   const link = (href, rel) => {
     const made = Object.assign(document.createElement("a"), { href, rel, target: "_blank" });
@@ -107,6 +117,11 @@ async function runSteps(run: OpenedWindowRun): Promise<Record<string, unknown>> 
     }
     const page = webContents.getAllWebContents().find((each) => each.getURL() === `${site}/`);
     if (!page) throw new Error("The site's page is not open");
+    const { asMade } = step;
+    if (asMade)
+      page.prependOnceListener("did-create-window", () => {
+        void page.debugger.sendCommand("Runtime.evaluate", { expression: asMade });
+      });
     if (step.ending)
       page.once("did-create-window", (child) => {
         if (step.ending === "closes") child.destroy();

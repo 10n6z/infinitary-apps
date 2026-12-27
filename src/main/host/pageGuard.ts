@@ -9,8 +9,24 @@ import { BROWSER_SCHEMES } from "@core/browser/destinations";
  */
 // i18n-exempt: code the page runs, never shown
 const NEEDS_STACK = "\n    apply(() => {}, undefined, List(32768));";
+/**
+ * The engine takes no stop in a document that is gone, nor while the page is
+ * stopped already, and says nothing of it. So the page has the window only
+ * once the host's answer came, which nothing but a stop lets in here. The
+ * window is left open: a document that is gone cannot close one, and the
+ * window may be an older one the page asked for by its name.
+ */
 // i18n-exempt: code the page runs, never shown
-const STOPS_ONCE_OPENED = "\n    if (opened) debugger;";
+const STOPS_ONCE_OPENED = `
+    if (opened) {
+      let ready = false;
+      const n = ++asked;
+      answers[n] = (allow) => { ready = allow; };
+      say("opened " + n);
+      debugger;
+      delete answers[n];
+      if (!ready) return null;
+    }`;
 
 /**
  * What a page may not open on the Mac (docs/task-browser.md, "A page that
@@ -40,9 +56,9 @@ const STOPS_ONCE_OPENED = "\n    if (opened) debugger;";
  * tells the host through a binding whose name it removes at once, and hears
  * the host through a function a page can find but not use without `hostKey`.
  * With `waitsForWindows` the page also stops, before it has a window it
- * opened, until the host resumes it (`Debugger.paused` in pageProtocol.ts):
- * for an engine that does not hold a new window itself, and never for
- * Chrome, where the stop hangs the page.
+ * opened, until the host answers that the window is ready and resumes it
+ * (`Debugger.paused` in pageProtocol.ts): for an engine that does not hold a
+ * new window itself, and never for Chrome, where the stop hangs the page.
  */
 export function pickerGuard(
   binding: string,
@@ -499,11 +515,9 @@ export function pickerGuard(
   for (const type of ["copy", "cut"]) {
     addEventListener(type, (event) => {
       if (!event.isTrusted) return;
-      // Unheld, a copy command the wrapper above never saw, such as one run
-      // through a function the page took from a window it opened before that
-      // window's guard ran, still writes nothing: no handler of the page's
-      // sets words, and the browser's own copy, which looks at the selection
-      // only after this event, finds none.
+      // Unheld, a copy command the wrapper above never saw still writes
+      // nothing: no handler of the page's sets words, and the browser's own
+      // copy, which looks at the selection only after this event, finds none.
       if (!held) {
         apply(stopNow, event, []);
         const selection = apply(selectionOf, globalThis, []);

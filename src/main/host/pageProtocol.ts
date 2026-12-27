@@ -331,6 +331,8 @@ export type ProtocolState = {
   holding: Holding;
   /** Each ask let run or still waiting, by its document's session and number. */
   asking: Map<string, { context: number; sessionId?: string; end: () => void }>;
+  /** The last window each session's documents told they opened, by its session ("" for the page's own), until the stop that follows takes it. */
+  opened: Map<string, { context: number; n: number }>;
   /**
    * The dialog each frame holds open, by its session (none for the page's
    * own document): what ends it for the core once it closed, answered or not.
@@ -404,6 +406,7 @@ export function protocolState(
     answerName: `a${randomUUID().replaceAll("-", "")}`,
     holding: newHolding(),
     asking: new Map(),
+    opened: new Map(),
     dialogs: new Map(),
     copying: {
       writes: 0,
@@ -528,8 +531,12 @@ export function protocolMessage(
   }
   if (method === "Debugger.paused") {
     // The page opened a window (`openWindow` in pageGuard.ts), or its own
-    // script has a `debugger` statement, which waits for nothing else.
+    // script has a `debugger` statement, which waits for nothing else. The
+    // answer goes first: the page has the window only if it came by then.
+    const opened = state.opened.get(sessionId ?? "");
+    state.opened.delete(sessionId ?? "");
     void Promise.resolve(page.windowsReady?.())
+      .then(() => opened && answerPage(page, state, opened.n, true, opened.context, sessionId))
       .then(() => sendTo("Debugger.resume", {}, sessionId))
       .catch(() => undefined);
     return true;
@@ -575,6 +582,11 @@ export function protocolMessage(
       page.allow({ url: address.join(" "), topLevel: where === "top" && !sessionId, page: maker });
     } else if (payload.startsWith("ask ")) {
       pageAsked(page, state, payload, Number(params.executionContextId), sessionId);
+    } else if (payload.startsWith("opened ")) {
+      state.opened.set(sessionId ?? "", {
+        context: Number(params.executionContextId),
+        n: Number(payload.slice("opened ".length)),
+      });
     } else if (payload.startsWith("done ")) {
       const n = payload.slice("done ".length);
       endAsk(state, `${sessionId ?? ""} ${Number(params.executionContextId)} ${n}`);
@@ -678,6 +690,21 @@ export function protocolMessage(
   return false;
 }
 
+/** Answers what a document's guard told by its number, in that document; one that is gone takes no answer. */
+function answerPage(
+  page: ProtocolPage,
+  state: ProtocolState,
+  n: number,
+  allow: boolean,
+  contextId: number,
+  sessionId: string | undefined,
+): Promise<unknown> {
+  const expression = answerScript(state.answerName, state.holding.key, n, allow);
+  return page
+    .sendTo("Runtime.evaluate", { expression, contextId }, sessionId)
+    .catch(() => undefined);
+}
+
 /**
  * One ask a document's guard sent (`ask <n> <kind> <origin>`): answered yes
  * at once when its site already holds what it asks for, otherwise by the
@@ -706,16 +733,7 @@ function pageAsked(
       state.holding.capturing.add(sessionId ?? "");
       void ended.then(page.grants.letCapture(kind, origin));
     }
-    void page
-      .sendTo(
-        "Runtime.evaluate",
-        {
-          expression: answerScript(state.answerName, state.holding.key, number, allow),
-          contextId: context,
-        },
-        sessionId,
-      )
-      .catch(() => undefined);
+    void answerPage(page, state, number, allow, context, sessionId);
   };
   const answer = (allow: boolean): void => {
     if (allow && kind === "clipboard" && page.ownClipboard) {
