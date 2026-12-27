@@ -33,9 +33,17 @@ export function startHomePlacedSessions({
   homePersonalSet,
   selectors,
   policyOf,
+  policyReported,
 }: Pick<
   PlacedSessionsOptions,
-  "tasks" | "paths" | "browsers" | "leftRecordHome" | "now" | "selectors" | "policyOf"
+  | "tasks"
+  | "paths"
+  | "browsers"
+  | "leftRecordHome"
+  | "now"
+  | "selectors"
+  | "policyOf"
+  | "policyReported"
 > & {
   beforeAct: NonNullable<PlacedSessionsOptions["beforeKept"]>;
   homeDevices: PlacementDevices;
@@ -111,5 +119,6 @@ export function startHomePlacedSessions({
     now,
     personal: homePersonalSet,
     ...(policyOf ? { policyOf } : {}),
+    ...(policyReported ? { policyReported } : {}),
   });
 }

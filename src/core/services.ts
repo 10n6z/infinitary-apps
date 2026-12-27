@@ -599,7 +599,9 @@ async function buildServices(
     // A task there binds the account the one account rule picks there.
     selectors: () => homeRouting.selectors,
     policyOf: devicePolicy,
+    policyReported: (deviceId) => saidPolicies.reportedInContact(deviceId),
   });
+  saidPolicies.subscribe((deviceId) => placed.policyHeard(deviceId));
   homeRouting.attachComputerSignIns(deviceSignIns);
   /**
    * A crewmate's account to its binding: the account's own Pi runtime, or

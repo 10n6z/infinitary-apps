@@ -43,7 +43,7 @@ import { ComputerBrowsers, type ComputerBrowsersOptions } from "./browsers";
 import { claudeFoldersHere } from "./claudeFolders";
 import { computerForgesDir, computerKnownHosts } from "./forges";
 import type { OwnAccounts } from "./ownAccounts";
-import { PersonalCopy } from "./personalCopy";
+import { followPersonalPolicy, PersonalCopy } from "./personalCopy";
 import type { PlacedTasks } from "./placedTasks";
 import { SessionHost } from "./sessionHost";
 import { PLACED_TOOL_WAIT_MS } from "./toolWait";
@@ -428,6 +428,10 @@ export async function startConversations(options: {
   );
   void tasks.removeClosedProgramStores(log);
   const claudeFolders = claudeFoldersHere(options.dataDir, defaultClaudeConfigDir);
+  const personal = new PersonalCopy(join(options.dataDir, "personal"));
+  const stopDroppingPersonal = options.policy
+    ? followPersonalPolicy(personal, options.policy)
+    : undefined;
   const forgeStore = new ForgeSignInStore(computerForgesDir(options.dataDir));
   host = new SessionHost({
     tasks,
@@ -441,7 +445,7 @@ export async function startConversations(options: {
       ),
     secretRunsDir,
     ...(options.commandFolders ? { commandFolders: options.commandFolders } : {}),
-    personal: new PersonalCopy(join(options.dataDir, "personal")),
+    personal,
     ...(options.source ? { source: options.source } : {}),
     ask: options.ask,
     factories: (options.watchFactories ?? ((factories) => factories))({
@@ -596,6 +600,7 @@ export async function startConversations(options: {
     host: held,
     ...(browsers ? { browsers } : {}),
     close: async () => {
+      stopDroppingPersonal?.();
       const closing = held.close();
       // Every browser goes with this computer's run, and every key with it,
       // and every job: at once, as a session that does not let go may hold
