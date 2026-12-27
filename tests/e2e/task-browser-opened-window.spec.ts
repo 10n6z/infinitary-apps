@@ -104,6 +104,7 @@ test("a page goes on once the window it opened has its page guard", async () => 
 });
 
 test("a page gets no window it did not wait for", async () => {
+  const pictureInPicture = `"documentPictureInPicture" in window ? "offered" : "not offered"`;
   expect(
     await answersTo([
       {
@@ -124,10 +125,12 @@ test("a page gets no window it did not wait for", async () => {
         asMade: `var again = reading(open("", "named"))`,
         reads: "page",
       },
+      { name: "picture-in-picture", script: pictureInPicture, reads: "page" },
       {
-        name: "picture-in-picture",
-        script: `"documentPictureInPicture" in window ? "offered" : "not offered"`,
+        name: "picture-in-picture in the process of the site's service worker",
+        script: pictureInPicture,
         reads: "page",
+        inWorkerProcess: true,
       },
     ]),
   ).toEqual({
@@ -135,6 +138,7 @@ test("a page gets no window it did not wait for", async () => {
     "document.open of a removed frame": "no window",
     "window.open again by name while the page waits": "no window",
     "picture-in-picture": "not offered",
+    "picture-in-picture in the process of the site's service worker": "not offered",
   });
 });
 

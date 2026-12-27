@@ -772,7 +772,7 @@ That window stays, with its own guard, and the page can ask for it again by its 
 A `debugger` statement of the page's own takes the same way through the host and goes on at once unless a window is being opened.
 Opening a window needs 256 KB of the page's stack free for the stop; with less, the page gets the RangeError any call gives it there, and no window.
 Chrome and Edge never take the stop, which hangs a page there.
-The built-in engine offers a page no picture-in-picture window (`documentPictureInPicture`), which Electron closes as it opens.
+In the built-in engine the guard also leaves a page no picture-in-picture window (`documentPictureInPicture`), which Electron closes as it opens.
 
 The captain's view watches the current page, and the card's tab strip names each page Browser and its title ("The view").
 While the captain holds the browser, the captain's pick of a page's tab makes that page current for the captain's input, and for the crewmate's fresh look once the captain hands it back.

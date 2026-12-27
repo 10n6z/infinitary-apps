@@ -22,6 +22,8 @@ export type OpenedWindowStep = {
   ending?: "closes" | "cannot be prepared";
   /** What the engine runs in the page as it makes the window, before the host has it. */
   asMade?: string;
+  /** Loads the page in the process its site's service worker started, not one started for a window. */
+  inWorkerProcess?: boolean;
   /** Goes on with the page of the step before. */
   samePage?: boolean;
 };
@@ -76,6 +78,11 @@ async function openSites(): Promise<{ site: string; other: string }> {
       told(JSON.parse(body));
       return;
     }
+    if (request.url === "/worker.js") {
+      response.setHeader("content-type", "text/javascript");
+      response.end();
+      return;
+    }
     const bodies: Record<string, string> = {
       "/opened": `<script>fetch(SITE + "/told", { method: "POST", mode: "no-cors", body: JSON.stringify(reading(window)) })</script>`,
       // Its script keeps it busy, so its frame starts before the page can answer the host.
@@ -117,6 +124,21 @@ async function runSteps(run: OpenedWindowRun): Promise<Record<string, unknown>> 
     }
     const page = webContents.getAllWebContents().find((each) => each.getURL() === `${site}/`);
     if (!page) throw new Error("The site's page is not open");
+    if (step.inWorkerProcess) {
+      const crewmate = browsers.forTask("opened-window");
+      const workers = page.session.serviceWorkers;
+      await page.executeJavaScript(
+        `navigator.serviceWorker.register("/worker.js").then(() => navigator.serviceWorker.ready).then(() => "ready")`,
+      );
+      await crewmate.navigate({ url: `${other}/` });
+      // The worker that just started runs in the page's old process.
+      await page.debugger.sendCommand("ServiceWorker.enable");
+      await page.debugger.sendCommand("ServiceWorker.stopAllWorkers");
+      const { versionId } = await workers.startWorkerForScope(`${site}/`);
+      await crewmate.navigate({ url: `${site}/` });
+      if (workers.getInfoFromVersionID(versionId).renderProcessId !== page.getProcessId())
+        throw new Error("The page is not in its service worker's process");
+    }
     const { asMade } = step;
     if (asMade)
       page.prependOnceListener("did-create-window", () => {

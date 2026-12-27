@@ -27,6 +27,15 @@ const STOPS_ONCE_OPENED = `
       delete answers[n];
       if (!ready) return null;
     }`;
+/**
+ * Electron closes a picture-in-picture window as it opens, so a page is told
+ * the browser has none. The guard tells it, in every document: Electron's
+ * `disableBlinkFeatures` reaches only a process started for a window.
+ */
+// i18n-exempt: code the page runs, never shown
+const NO_PICTURE_IN_PICTURE = `
+  for (const name of ["documentPictureInPicture", "DocumentPictureInPicture", "DocumentPictureInPictureEvent"])
+    delete globalThis[name];`;
 
 /**
  * What a page may not open on the Mac (docs/task-browser.md, "A page that
@@ -57,8 +66,9 @@ const STOPS_ONCE_OPENED = `
  * the host through a function a page can find but not use without `hostKey`.
  * With `waitsForWindows` the page also stops, before it has a window it
  * opened, until the host answers that the window is ready and resumes it
- * (`Debugger.paused` in pageProtocol.ts): for an engine that does not hold a
- * new window itself, and never for Chrome, where the stop hangs the page.
+ * (`Debugger.paused` in pageProtocol.ts), and finds no picture-in-picture
+ * window: for an engine that does not hold a new window itself, and never for
+ * Chrome, where the stop hangs the page.
  */
 export function pickerGuard(
   binding: string,
@@ -448,7 +458,7 @@ export function pickerGuard(
         return arguments.length > 2 ? openWindow(own, this, arguments) : apply(own, this, arguments);
       });
   };
-  guardOpen(globalThis);
+  guardOpen(globalThis);${waitsForWindows ? NO_PICTURE_IN_PICTURE : ""}
   // A copy or cut is told as it starts and, once the page's handlers and the
   // browser's own copy ran, whether it put words, so the host reads its
   // clipboard only after a copy that did, never before a press: on Linux

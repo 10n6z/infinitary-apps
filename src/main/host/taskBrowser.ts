@@ -309,9 +309,6 @@ const PAGE_PREFERENCES = {
   spellcheck: false,
   navigateOnDragDrop: false,
   safeDialogs: true,
-  // Electron closes a picture-in-picture window as it opens, so a page is told
-  // the browser has none.
-  disableBlinkFeatures: "DocumentPictureInPictureAPI",
 } as const;
 
 /**
