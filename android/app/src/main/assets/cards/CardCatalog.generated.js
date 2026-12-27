@@ -244412,6 +244412,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `Crewmates' commands can still read the sign-in GitHub CLI keeps for your own use.`;
   }
+  function settingsIntegrationsCommandExample() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `شغّله وحده لترى ما ينتظرك، أو مع card وtask وsay وwatch وغيرها. أضف note - < note.txt لإرسال ملاحظة إلى نائب القبطان بالكلمات الموجودة في note.txt.`;
+      case "cs":
+        return `Spusťte ho samotný a uvidíte, co na vás čeká, nebo s card, task, say, watch a dalšími. Přidejte note - < note.txt a pošlete prvnímu důstojníkovi poznámku s obsahem souboru note.txt.`;
+      case "de":
+        return `Führe ihn allein aus, um zu sehen, was auf dich wartet, oder mit card, task, say, watch und den übrigen. Ergänze note - < note.txt, um deinem ersten Offizier den Text aus note.txt als Notiz zu senden.`;
+      case "es":
+        return `Ejecútalo solo para ver qué te espera, o con card, task, say, watch y los demás. Añade note - < note.txt para enviar a tu primer oficial una nota con el texto de note.txt.`;
+      case "fr":
+        return `Lancez-la seule pour voir ce qui vous attend, ou avec card, task, say, watch et les autres. Ajoutez note - < note.txt pour envoyer à votre second une note avec le texte de note.txt.`;
+      case "ja":
+        return `そのまま実行すると、あなたを待っているものが表示されます。card、task、say、watch などを付けても実行できます。note - < note.txt を付けると、note.txt の内容を一等航海士にメモとして送れます。`;
+      case "ko":
+        return `그대로 실행하면 나를 기다리는 것을 볼 수 있고, card, task, say, watch 등을 붙여 실행할 수도 있어요. note - < note.txt를 붙이면 note.txt에 적힌 말을 일등항해사에게 메모로 보내요.`;
+      case "pl":
+        return `Uruchom je samo, aby zobaczyć, co na ciebie czeka, albo z card, task, say, watch i pozostałymi. Dodaj note - < note.txt, aby wysłać pierwszemu oficerowi notatkę z treścią pliku note.txt.`;
+      case "pt-BR":
+        return `Execute-o sozinho para ver o que espera por você, ou com card, task, say, watch e os demais. Acrescente note - < note.txt para enviar ao seu imediato uma nota com o texto de note.txt.`;
+      case "ru":
+        return `Запустите её без аргументов, чтобы увидеть, что вас ждёт, или с card, task, say, watch и остальными. Добавьте note - < note.txt, чтобы отправить старпому заметку с текстом из note.txt.`;
+      case "vi":
+        return `Chạy riêng lệnh này để xem điều gì đang chờ bạn, hoặc chạy cùng card, task, say, watch và các lệnh còn lại. Thêm note - < note.txt để gửi cho thuyền phó ghi chú có nội dung trong note.txt.`;
+      case "zh-Hans":
+        return `直接运行可查看有什么在等你，也可以加上 card、task、say、watch 等运行。加上 note - < note.txt，就能把 note.txt 里的话作为便条发给大副。`;
+      case "zh-Hant":
+        return `直接執行可查看有什麼在等你，也可以加上 card、task、say、watch 等執行。加上 note - < note.txt，就能把 note.txt 裡的話作為便條傳給大副。`;
+      case "en-XA":
+        return `[Ŕûñ îţ ƀáŕé ţö šéé ŵĥáţ ŵáîţš öñ ýöû, öŕ ŵîţĥ çáŕð, ţášķ, šáý, ŵáţçĥ áñð ţĥé ŕéšţ. Åðð ñöţé - < ñöţé.ţẋţ ţö šéñð ýöûŕ ƒîŕšţ ɱáţé ţĥé ŵöŕðš îñ ñöţé.ţẋţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Run it bare to see what waits on you, or with card, task, say, watch and the rest. Add note - < note.txt to send your first mate the words in note.txt.‬`;
+    }
+    return `Run it bare to see what waits on you, or with card, task, say, watch and the rest. Add note - < note.txt to send your first mate the words in note.txt.`;
+  }
   function settingsIntegrationsCommandIntro(input) {
     const computer = input.computer;
     switch (currentLanguage()) {
@@ -362980,6 +363015,7 @@ var PhoneCardCatalog = (function(exports) {
     settingsIntegrationsAskerLine,
     settingsIntegrationsCheckNow,
     settingsIntegrationsCliCrewReach,
+    settingsIntegrationsCommandExample,
     settingsIntegrationsCommandIntro,
     settingsIntegrationsCommandOffKept,
     settingsIntegrationsCommandReach,
@@ -372259,6 +372295,7 @@ var PhoneCardCatalog = (function(exports) {
     "settingsIntegrationsAskerLine": ["asker"],
     "settingsIntegrationsCheckNow": [],
     "settingsIntegrationsCliCrewReach": [],
+    "settingsIntegrationsCommandExample": [],
     "settingsIntegrationsCommandIntro": ["computer"],
     "settingsIntegrationsCommandOffKept": [],
     "settingsIntegrationsCommandReach": [],
@@ -381543,6 +381580,7 @@ var PhoneCardCatalog = (function(exports) {
     settingsIntegrationsAskerLine,
     settingsIntegrationsCheckNow,
     settingsIntegrationsCliCrewReach,
+    settingsIntegrationsCommandExample,
     settingsIntegrationsCommandIntro,
     settingsIntegrationsCommandOffKept,
     settingsIntegrationsCommandReach,
