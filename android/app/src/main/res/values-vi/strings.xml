@@ -2989,6 +2989,7 @@
     <string name="feedNoted">Đã ghi nhận: %1$s</string>
     <string name="feedPersonalized">Thuyền phó · đã cá nhân hóa: %1$s</string>
     <string name="feedProblem">Sự cố: %1$s</string>
+    <string name="feedProblemClientStartShortage">máy tính không còn chỗ để khởi động chương trình của thủy thủ - hãy thử lại sau ít phút</string>
     <string name="feedProblemFirstMateTold">đã có lỗi xảy ra - thuyền phó của bạn đã được báo</string>
     <string name="feedProblemNamedFirstMateTold">%1$s - thuyền phó của bạn đã được báo</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s - ứng dụng sẽ tự thử lại</string>

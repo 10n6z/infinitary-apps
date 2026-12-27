@@ -3191,6 +3191,7 @@
     <string name="feedNoted">Noté : %1$s</string>
     <string name="feedPersonalized">Second · personnalisé : %1$s</string>
     <string name="feedProblem">Problème : %1$s</string>
+    <string name="feedProblemClientStartShortage">l’ordinateur n’avait pas la place de lancer le programme de l’équipier – réessayez dans un instant</string>
     <string name="feedProblemFirstMateTold">un problème est survenu – votre second est prévenu</string>
     <string name="feedProblemNamedFirstMateTold">%1$s – votre second est prévenu</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s – l’app réessaie automatiquement</string>

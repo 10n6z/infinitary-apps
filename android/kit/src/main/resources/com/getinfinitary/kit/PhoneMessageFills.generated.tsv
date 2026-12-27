@@ -2783,6 +2783,7 @@ feedNoChecksRecorded	name,task
 feedNoted	text	
 feedPersonalized	text	
 feedProblem	problem	
+feedProblemClientStartShortage		
 feedProblemFirstMateTold		
 feedProblemNamedFirstMateTold	problem	
 feedProblemRetriedOnItsOwn	problem	

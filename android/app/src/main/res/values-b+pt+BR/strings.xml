@@ -3191,6 +3191,7 @@
     <string name="feedNoted">Anotado: %1$s</string>
     <string name="feedPersonalized">Imediato · personalizou: %1$s</string>
     <string name="feedProblem">Problema: %1$s</string>
+    <string name="feedProblemClientStartShortage">o computador não tinha espaço para iniciar o programa do tripulante - tente de novo em instantes</string>
     <string name="feedProblemFirstMateTold">algo deu errado - seu imediato foi avisado</string>
     <string name="feedProblemNamedFirstMateTold">%1$s - seu imediato foi avisado</string>
     <string name="feedProblemRetriedOnItsOwn">%1$s - o app tenta de novo sozinho</string>

@@ -2683,6 +2683,7 @@
 "feedNoted" = "Notiert: %1$@";
 "feedPersonalized" = "Erster Offizier · personalisiert: %1$@";
 "feedProblem" = "Problem: %1$@";
+"feedProblemClientStartShortage" = "auf dem Computer war kein Platz, um das Programm des Crewmitglieds zu starten – versuche es gleich erneut";
 "feedProblemFirstMateTold" = "etwas ist schiefgelaufen – dein erster Offizier ist informiert";
 "feedProblemNamedFirstMateTold" = "%1$@ – dein erster Offizier ist informiert";
 "feedProblemRetriedOnItsOwn" = "%1$@ – die App versucht es automatisch erneut";
