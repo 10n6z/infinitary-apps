@@ -243,31 +243,33 @@ describe("what decides whether the stand-ins run (scripts/job-order-status.ts)",
         Object.entries(jobs).filter(([id]) => id.startsWith("job-order")),
       ]);
     };
+    const lines = ci.split("\n");
+    const parts = jobOrderParts(ci);
+    const real = parsed(ci);
     let changes = 0;
-    // A comment in the first column, which YAML allows inside any block, ends
-    // no part: an edit of the line below it is seen as without one.
-    for (const comment of [[], ["# a note"]]) {
-      const lines = ci.split("\n");
-      lines.forEach((line, at) => {
-        const before = lines.toSpliced(at, 0, ...comment).join("\n");
-        const real = parsed(before);
-        if (real === undefined) return;
-        const parts = jobOrderParts(before);
-        for (const edited of [[], [`${line}x`]]) {
-          const text = lines.toSpliced(at, 1, ...comment, ...edited).join("\n");
-          const now = parsed(text);
-          // GitHub refuses a file YAML cannot read, or one with no jobs.
-          if (now === undefined) continue;
-          const label = `line ${at + 1}, ${edited.length ? "changed" : "dropped"}${comment.length ? " under a comment" : ""}: ${line}`;
-          if (now !== real) {
-            changes++;
-            expect(jobOrderParts(text), label).not.toBe(parts);
-          } else if (!parts.includes(line)) expect(jobOrderParts(text), label).toBe(parts);
-        }
-      });
+    const tryLine = (at: number, comment: string[]) => {
+      const line = lines[at] ?? "";
+      const before = jobOrderParts(lines.toSpliced(at, 0, ...comment).join("\n"));
+      for (const edited of [[], [`${line}x`]]) {
+        const text = lines.toSpliced(at, 1, ...comment, ...edited).join("\n");
+        const now = parsed(text);
+        // GitHub refuses a file YAML cannot read, or one with no jobs.
+        if (now === undefined) continue;
+        const label = `line ${at + 1}, ${edited.length ? "changed" : "dropped"}${comment.length ? " under a comment" : ""}: ${line}`;
+        if (now !== real) {
+          changes++;
+          expect(jobOrderParts(text), label).not.toBe(before);
+        } else if (!parts.includes(line)) expect(jobOrderParts(text), label).toBe(before);
+      }
+    };
+    for (const at of lines.keys()) {
+      tryLine(at, []);
+      // A comment in the first column, which YAML allows inside any block, ends
+      // no part: an edit of a part's line below it is seen as without one.
+      if (jobOrderParts(lines.toSpliced(at, 1).join("\n")) !== parts) tryLine(at, ["# a note"]);
     }
     expect(changes).toBeGreaterThan(300);
-  }, 120_000);
+  }, 20_000);
 
   it("reads the whole file when a job order part takes its text from elsewhere, or is not found", () => {
     for (const [find, replace] of [
