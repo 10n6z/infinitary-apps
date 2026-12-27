@@ -182,7 +182,11 @@ A change that leaves a cycle or an unresolved need refuses the call, and nothing
 
 In that write each part is filed in an order where its part needs come first, when-ready, with the plan as basis, the plan's user words, its parent, and a constraint naming the part and what it needs, with each merged need's `why`.
 Its parent is the plan's parent; when the plan has none and files two or more parts, it is the plan itself, so the stream keeps one head and no container task is added: pinning the plan lists its parts under it in Tasks' Pinned (`pinnedRowsOf` in `src/panels/now/rows.ts`), and a by-key read of the plan counts them.
-When the first mate pins a part, the answer names its head (the topmost parent) and how many open parts the head lists when pinned, and `update_task`'s `pinned` tells the first mate to pin a stream's head, never each part; a part the captain names still pins.
+When the first mate pins a part,
+the answer names its head (the topmost parent) and how many open parts the head lists when pinned,
+and `update_task`'s `pinned` tells the first mate to pin a stream's head,
+never each part;
+a part the captain names still pins.
 Once the plan closed more than seven days ago, Tasks and the board list it in no Done group or lane unless it is pinned; its parts still read part of its key (`closedPastWeek`, `docs/task-board.md`).
 The plan keeps its answered close while its parts carry the work on ("The close rules" below), and the next-move check reads each part on its own, as it reads any part under a task that delivers an answer, so begun work still always has a next move (INF-3846).
 Under a plan with no parent, a part in a project other than the plan's stays without a parent, since a child lives in its parent's project; a plan of one part files it with none.
