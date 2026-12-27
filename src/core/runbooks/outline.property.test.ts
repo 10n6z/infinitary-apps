@@ -255,7 +255,8 @@ describe("what an item's page says is inside a runbook", () => {
         ).toEqual(expected.skills);
         for (const skill of got.skills) {
           const listed = page.skills.find(({ name }) => name === skill.name);
-          expect(skill.files["SKILL.md"], about).toBe(made.files[listed?.file ?? ""]);
+          const text = Buffer.from(skill.files["SKILL.md"] ?? "", "base64").toString();
+          expect(text, about).toBe(made.files[listed?.file ?? ""]);
         }
         met.sections += expected.sections.length;
         met.withheld += (page.crew?.sections.length ?? 0) - expected.sections.length;
