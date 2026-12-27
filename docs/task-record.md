@@ -319,7 +319,14 @@ Migration 95 moved each name out of the shape into its row in one transaction be
 
 ## Where a task's time went
 
-A task's time (`TaskDetail.splitTime`, `taskTimeFrom` in `src/core/tasks/taskTimeRead.ts`, `taskTimeOf` in `src/shared/taskTime.ts`) is worked out at each read from records the app already keeps; the read itself stores nothing and guesses nothing, and only a close keeps its totals ("A finished task's time, kept" below; INF-11648's plan, for outside request #457).
+A task's time (`TaskDetail.splitTime`,
+`taskTimeFrom` in `src/core/tasks/taskTimeRead.ts`,
+`taskTimeOf` in `src/shared/taskTime.ts`) is worked out at each read from records the app already keeps;
+the read itself stores nothing and guesses nothing,
+and only a close keeps its totals ("A finished task's time,
+kept" below;
+INF-11648's plan,
+for outside request #457).
 The whole runs from the task's creation to its close, or to now while it is open.
 Each kind of record gives spans, and a fixed table (`RECORD_LANE`) puts each kind in exactly one lane by its kind alone, never by its words:
 
@@ -345,7 +352,10 @@ Only the newest approval keeps its recorded end, so an older one ends at the mer
 A live heavy run counts only while its task is open, and an ended one counts once the home kept it (`docs/heavy-runs.md`, "A run that ended"); a run on a computer with an older app is never kept, so its stretch reads Nothing recorded.
 A run on a computer whose System resource scheduler is off starts at its first claim, so it reads Checks with no Waiting in line before it (`docs/heavy-runs.md`, "When the scheduler is off").
 The Timeline tab draws it (`docs/task-card-tabs.md`, "The Timeline tab"), and the crew's `tasks` key read carries the same read as `time`; a list read and a read of the `timeline` field leave it out.
-A detail read also carries `TaskDetail.time`, the same clock with the two lanes before a start folded into Waiting in line (`unsplitTimeFrom`): a window or phone from an older app refuses a lane it does not know, so the split travels in a field of its own that such a view ignores (`src/shared/contract-changes/task-time-split.md`).
+A detail read also carries `TaskDetail.time`,
+the same clock with the two lanes before a start folded into Waiting in line (`unsplitTimeFrom`):
+a window or phone from an older app refuses a lane it does not know,
+so the split travels in a field of its own that such a view ignores (`src/shared/contract-changes/task-time-split.md`).
 A view draws `splitTime`, and `time` from a home that sends no split.
 
 ### Why a task waited to start
@@ -353,11 +363,18 @@ A view draws `splitTime`, and `time` from a home that sends no split.
 Outside request #1840 asked for this: the clock names what held a start, from kept records alone (`src/core/tasks/startWaits.ts`).
 The lanes may overlap, as a task on request behind unfinished work waits on both.
 
-- **Waiting on other work** runs per `blocks` link from the link's creation to the first of three moments: the blocker's done close, an approval of its version where the task may start on one, or the link's removal.
+- **Waiting on other work** runs per `blocks` link from the link's creation to the first of three moments:
+  the blocker's done close,
+  an approval of its version where the task may start on one,
+  or the link's removal.
   Dropped work goes on holding, since only a done close clears a wait.
   A task that waits for a tag waits on until a tag holds the merged work.
   A parent's open parts hold it the same way; its reviews do not.
-- **Waiting for Start** runs while the start policy is on request, until a policy move, a kept go or a claim, whichever is first; a failed start that puts the task back on request begins another stretch.
+- **Waiting for Start** runs while the start policy is on request,
+  until a policy move,
+  a kept go or a claim,
+  whichever is first;
+  a failed start that puts the task back on request begins another stretch.
   The `created` event keeps the policy the task was filed with (`startPolicy`), and an older task's later lines show what it was.
   A parent whose parts do its work has no Start to wait for, nor does a review, a side effect or a step.
 - **Waiting in line** is what is left, a start held for a date or a spending allowance included.
@@ -399,7 +416,14 @@ and find a file kept when either way read it as it stands.
 
 ### A finished task's time, kept
 
-When a task closes, the task service keeps that read's totals in the same commit as the close: one `task_time_totals` row per lane, each with the lane's total in milliseconds and the whole's start and end, the two lanes before a start among them (`TaskWriter.keepClosedTimes`, `TaskTimeStore`; INF-11648's plan, part time-across-tasks).
+When a task closes,
+the task service keeps that read's totals in the same commit as the close:
+one `task_time_totals` row per lane,
+each with the lane's total in milliseconds and the whole's start and end,
+the two lanes before a start among them (`TaskWriter.keepClosedTimes`,
+`TaskTimeStore`;
+INF-11648's plan,
+part time-across-tasks).
 The read is the one the Timeline tab draws (`TaskService.keepTimeAtClose`, set by `startHomeTaskProtocol`), so what is kept is what the tab showed at the close.
 It takes only the timeline's events of the kinds the table above reads (`TIME_EVENT_KINDS`), so a task's reports and steers are not decoded for it.
 A crewmate's sessions are the long part of the read,
