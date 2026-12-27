@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "approved-rebuild-first-in-line",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Changes you approved get back into their batch sooner",
+      "body": "When a change you approved has to be rebuilt before it can merge, its heavy runs, such as installs, builds and test suites, now start before those of other tasks. Only urgent tasks go before them, and nothing already running stops. The task's record says when a waiting run goes ahead for this reason.",
+      "noDocsSite": "The docs site says heavy runs wait their turn, which still holds; no page says in which order waiting runs start.",
+      "provenance": {
+        "origin": "change"
+      },
+      "noPicture": "Only a line of words on the task's record changes."
+    }
+  ],
+  "exclusions": []
+}
