@@ -8,6 +8,7 @@ Hover lifts the background one step (`--bg-3`); the row whose detail is open bes
 A click is a POINTING gesture - bring something to the front, open a record - never a write.
 
 **FeedLine** - one line of a chromeless log: a semantic kind dot at the far left, the text (`--text-sm`, `--fg-2`, ellipsized on overflow), and relative age in dim mono (`--text-xs`, `--fg-3`) at the right.
+The age never breaks: its column is 32px, and grows to a language's longer age (`59 Min.`, `maintenant`), which the text gives way to.
 The dot carries the only color: `--fg-3` by default, `--ok` / `--warn` / `--danger` for real state and `--captain` for the captain's own activity.
 A line about a task leads with its key in dim mono.
 Stack oldest to newest, newest at the bottom; no container or background.
@@ -36,6 +37,7 @@ Everything richer hides behind a click.
 
 A panel's title, collapse and attribution are the HOST's chrome, rendered from the manifest - a panel never draws its own title bar, border or card.
 That chrome has no fill or border either, so it clips the panel to a plain rectangle, never rounded corners.
+Where scroll bars take room, the panel reaches the window's own edge and its body's bar stands there (readme, "Scroll bars"); the title, the chevron and what the panel draws keep their place.
 
 **Header buttons.**
 A panel may name up to three buttons for its header; the host draws them beside the chevron.

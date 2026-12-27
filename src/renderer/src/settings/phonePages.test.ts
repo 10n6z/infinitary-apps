@@ -33,8 +33,8 @@ import {
  * INF-3563's Intelligence page groups accounts by the computer they are on
  * (its done criteria: "grouped by computer", a waiting row "says to sign in
  * on the computer", a computer out of reach "keeps the last reading"). The
- * phone check's stand-in home runs no second computer, so this file owns
- * those three facts; tests/phone-settings-pages.test.ts owns the pages built
+ * phone check's stand-in home runs a second computer that has said nothing,
+ * so this file owns those three facts; tests/phone-settings-pages.test.ts owns the pages built
  * from a real home's answers.
  * Fixture: the account and reading shapes the home sends for a computer that
  * runs work, parsed by the published schema so a shape it would refuse fails
@@ -189,6 +189,40 @@ describe("the phone's Intelligence page with a computer that runs work", () => {
     const [, away] = page("out-of-reach").groups;
     expect(away?.note).toMatch(/^out of reach · as of /);
     expect(away?.rows[0]?.meters).toMatchObject([{ label: "weekly", text: "38%" }]);
+  });
+
+  // INF-16373's approved plan, part "phone computer tabs", from the captain's "can we create tabs to
+  // organize different machines here?": the phone picks one computer at a time, first mate's first,
+  // and marks a computer as the desktop's tab does, in the same words.
+  it("names the pick between computers and marks one with a sign-in waiting", () => {
+    const { computers, groups } = page("in-reach");
+    expect(computers).toBe("Computers");
+    expect(groups.map((group) => [group.id, group.marked])).toEqual([
+      ["home", undefined],
+      ["mini", "Mac mini: 2 accounts · 1 needs a sign-in"],
+    ]);
+  });
+
+  it("marks a computer out of reach with its away note", () => {
+    const [, away] = page("out-of-reach").groups;
+    expect(away?.marked).toBe(`Mac mini: ${away?.note}`);
+    expect(away?.note).toMatch(/^out of reach · as of /);
+  });
+
+  it("offers no pick with only the first mate's computer", () => {
+    const only = intelligencePage({
+      accounts: [account("acct_h1", "Personal", { connected: false })],
+      snapshot: null,
+      providers,
+      devices: [],
+      firstmateAccount: null,
+      home: "Studio",
+      now: NOW,
+    });
+    expect(only.computers).toBeUndefined();
+    expect(only.groups.map((group) => [group.label, group.marked])).toEqual([
+      [undefined, undefined],
+    ]);
   });
 
   it("says where a waiting account signs in in the phone's language", () => {
@@ -684,5 +718,63 @@ describe("the phone's Runbooks page for a project runbook whose panels ask for m
     expect(row(true)?.apply).toEqual({ commit: "fedcba9876543210", label: "Allow" });
     expect(row(false)?.notes?.join(" ")).toContain("in a change you did not merge");
     expect(row(false)?.apply).toEqual({ commit: "fedcba9876543210", label: "Apply" });
+  });
+});
+
+// INF-17153's approved plan, part "updates-and-withdrawals": the phone's Runbooks page shows an added
+// runbook's mark and Remove as the computer's row does. Fixture: the views the computer publishes.
+describe("the phone's Runbooks page for a runbook added from Community", () => {
+  const row = (added: Record<string, unknown>) =>
+    runbooksPage({
+      books: [
+        runbookViewSchema.parse({
+          id: "standup-notes",
+          name: "Standup notes",
+          description: "",
+          enabled: true,
+          source: "installed",
+          added: {
+            id: "standup-notes",
+            author: "ana-r",
+            source: "https://github.com/ana-r/desk/standup-notes",
+            version: "1.0.0",
+            ...added,
+          },
+        }),
+      ],
+      home: "Studio Mac",
+    }).groups.flatMap((group) => group.books)[0];
+
+  it("names where it came from, says a newer version is listed and offers Update and Remove", () => {
+    const marked = row({ update: "1.1.0" });
+    expect(marked?.from).toBe(
+      "By ana-r · https://github.com/ana-r/desk/standup-notes · version 1.0.0",
+    );
+    expect(marked?.notes).toEqual(["Version 1.1.0 is in Community."]);
+    expect(marked?.presses?.map((press) => [press.kind, press.label])).toEqual([
+      ["update", "Update"],
+      ["remove", "Remove"],
+    ]);
+    expect(marked?.presses?.[1]?.ask?.question).toContain("Standup notes");
+  });
+
+  it("offers Turn back on in place of Update while it is stopped", () => {
+    const stopped = row({ withdrawn: "harmful", stopped: true, update: "1.1.0" });
+    expect(stopped?.error).toBe(
+      "Stopped: it was withdrawn from Community as harmful. It does nothing until you turn it back on.",
+    );
+    expect(stopped?.presses?.map((press) => press.kind)).toEqual(["turn-on", "remove"]);
+  });
+
+  it("says a listing taken back or gone on a quiet line, and offers only Remove", () => {
+    for (const withdrawn of ["author", "gone"]) {
+      const quiet = row({ withdrawn });
+      expect(quiet?.notes?.join(), withdrawn).toContain("Your copy keeps working.");
+      expect(quiet?.error, withdrawn).toBeUndefined();
+      expect(
+        quiet?.presses?.map((press) => press.kind),
+        withdrawn,
+      ).toEqual(["remove"]);
+    }
   });
 });

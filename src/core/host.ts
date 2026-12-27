@@ -180,13 +180,17 @@ export type HostPanelShot = { png: Buffer; width: number; height: number };
  * The live window's theme is not changed. Null when the window draws no such
  * panel; `no-window` when there is no window to look in, such as a first mate
  * a command started with no window open beside it. An effect, not a policy:
- * what to capture and when is the core's.
+ * what to capture and when is the core's. The signal is the caller's stop:
+ * once it aborts, the capture rejects with its reason at once.
  */
 export type HostPanelCapture = {
-  capturePanel: (input: {
-    panelId: string;
-    theme: "dark" | "light";
-  }) => Promise<HostPanelShot | null | "no-window">;
+  capturePanel: (
+    input: {
+      panelId: string;
+      theme: "dark" | "light";
+    },
+    signal?: AbortSignal,
+  ) => Promise<HostPanelShot | null | "no-window">;
 };
 
 /**
@@ -219,8 +223,12 @@ export type HostBrowserNetwork =
  * each second page's that a page opened.
  */
 export type HostPageEvents = {
-  /** The top frame committed a new document (a link, a redirect, a script). */
-  onNavigated: (url: string) => void;
+  /**
+   * The top frame committed a new document (a link, a redirect, a script),
+   * or with `sameDocument` only its address changed (a fragment, the site's
+   * own history), so what the page showed may still be there.
+   */
+  onNavigated: (url: string, sameDocument?: true) => void;
   /**
    * The top frame's load of `url` failed, and the page now shows the
    * browser's own error page at that address, such as its refusal of an
@@ -567,8 +575,8 @@ export type HostBrowserPage = {
    * Bring the engine's own window of this page forward on the computer it
    * runs on, or put it away again (docs/task-browser.md, "A passkey in
    * Chrome"): only an engine that draws a passkey's prompt in a window of
-   * its own has it. Absent on the built-in engine, whose page never shows
-   * a passkey's prompt.
+   * its own has it. Absent on the built-in engine and on Chrome on Linux,
+   * whose page has no window to show a passkey's prompt in.
    */
   showWindow?: (shown: boolean) => Promise<void>;
   /**
@@ -683,6 +691,13 @@ export type HostTaskBrowser = {
   chooseFiles?: (options: { multiple: boolean }) => Promise<string[]>;
   /** The kept profiles; absent on a host that keeps none, where no browser opens in one. */
   kept?: HostKeptProfiles;
+  /**
+   * Opens an app link a task's page moved to, such as `msauth:` or
+   * `com-okta-authenticator:`, in the app the system gives it, on the
+   * captain's Allow once (docs/task-browser.md, "A program on the browser's
+   * computer"). Absent on a host that cannot, where the page is only told no.
+   */
+  openApp?: (url: string) => Promise<void>;
 };
 
 /** The archive's and the key's files, as a recovery's pickers chose them. */
@@ -783,6 +798,8 @@ export type HostCapabilities = {
    * Resolves once the reset is set to start. Absent where no program can.
    */
   resetForController?: () => Promise<void>;
+  /** A Linux start entry for this account still needs linger, as loginctl reports now. */
+  needsLinger?: () => Promise<boolean>;
   /** Signed Mac update effects; absent outside an installed release. */
   macUpdates?: MacUpdateDriver;
   readonly notifications: HostNotifications;
@@ -957,6 +974,15 @@ export type HostCapabilities = {
    * Node. Absent, a file is set aside in the core's own process.
    */
   readonly setAsideProcess?: HostChildSpawner;
+  /**
+   * Starts the process that holds a task browser's connections to this
+   * computer's own servers (src/core/browser/localDialProcess.ts,
+   * docs/task-browser.md "Where a page may go"), so stopping every process
+   * on such a server's port never stops the core. Electron spawns a utility
+   * process; a test forks the same entry with Node. Absent, the core's own
+   * process dials them.
+   */
+  readonly localDialProcess?: HostChildSpawner;
 };
 
 /** A child process the core talks to by messages and may kill at any moment. */

@@ -1,12 +1,14 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { Said } from "@shared/i18n/said";
 import {
   keepsAtClose,
   LEFTOVERS_DATA_KEY,
   type LeftoversReport,
   leftoversKept,
   leftoversLine,
+  leftoversLineSaid,
   type ProgramOutcome,
   reportsAnything,
   type StopOutcome,
@@ -18,7 +20,7 @@ import { type DiskPauses, diskPausesAt } from "../placed/diskPauses";
 import { endHolder, findFolderHolders, type HolderOptions } from "../placed/folderHolders";
 import { processRoots } from "../placed/processRoots";
 import { hostPlatform } from "../platform";
-import { removeAll } from "../removeWhole";
+import { removeUnlocking } from "../removePastRefusals";
 import type { TaskRecord } from "../storage/taskRecords";
 import { type KeptJob, type KeptJobs, keptJobsAt } from "./keptJobs";
 import { keepLeftovers, LeftBehindHere, type LeftBehindOptions } from "./leftBehind";
@@ -186,7 +188,7 @@ export async function sweepLeftovers(input: LeftoverSweep): Promise<LeftoversRep
         const outcome = await runKeptCommand(keep.label, keep.remove, keep.folder, timeMs);
         // A job removed cleanly takes its kept folder; a failed remove keeps both for a later look.
         // A folder the job left read-only is made writable once; one still not gone stays, never stopping the close.
-        if (outcome.outcome === "ran") removeAll(keep.folder);
+        if (outcome.outcome === "ran") await removeUnlocking(keep.folder);
         removes.push({ stop, outcome });
       }
   }
@@ -302,7 +304,7 @@ type TasksPart = {
   get(id: string): TaskRecord | undefined;
   note(
     id: string,
-    text: string,
+    line: string | Said,
     options: { news: boolean; feed?: boolean; data?: Record<string, unknown> },
   ): unknown;
   graph: {
@@ -356,7 +358,7 @@ export function noteLeftovers(
 ): void {
   if (!reportsAnything(report)) return;
   const kept = leftoversKept(report);
-  tasks.note(taskId, leftoversLine(report), {
+  tasks.note(taskId, leftoversLineSaid(report) ?? leftoversLine(report), {
     news: kept.stops.length > 0 || kept.programs.length > 0,
     data: {
       [LEFTOVERS_DATA_KEY]: report,
@@ -412,6 +414,16 @@ export class LeftoverPrograms {
 
   settled(taskId: string): Promise<void> {
     return this.sweeps.get(taskId) ?? Promise.resolve();
+  }
+
+  /**
+   * Every sweep begun so far, settled, with the jobs it kept recorded: a
+   * first mate's move waits for them at its stop, so each job is named
+   * under the computer it runs on before the record crosses
+   * (docs/leftover-programs.md, "A first mate's move").
+   */
+  async allSettled(): Promise<void> {
+    await Promise.all(this.sweeps.values());
   }
 
   sweeping(taskId: string): boolean {

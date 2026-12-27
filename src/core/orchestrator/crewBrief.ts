@@ -45,6 +45,7 @@ import { FLEET_STARTED_CHANGE_WORDS } from "./crewStartedWords";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { handedFilesLines, referencedFilesLines } from "./handedPictures";
 import {
+  type AnsweredCardFacts,
   type BasisBriefFacts,
   type BriefPart,
   type BriefPictures,
@@ -184,6 +185,9 @@ export type CrewBriefHost = {
  * its instructions are selected by.
  */
 export class CrewBrief {
+  /** Each repository's tracked file names as last read, for the runbooks that name `files`. */
+  private readonly projectFiles = new Map<string, readonly string[]>();
+
   constructor(
     private readonly options: CrewSupervisorOptions,
     private readonly host: CrewBriefHost,
@@ -841,6 +845,46 @@ export class CrewBrief {
           startingRef,
         );
       }
+    }
+    const media = `${facts.taskId ?? facts.key}-media`;
+    const name = facts.key.replace(/[^A-Za-z0-9_-]/g, "-");
+    const saved = await this.savedCard(taskId, facts, name, media);
+    if (!saved.others) return saved;
+    const others: NonNullable<BasisBriefFacts["others"]> = [];
+    // The first card's files keep the task's plain name; each other card's add its place.
+    for (const [index, other] of saved.others.entries())
+      others.push(
+        await this.savedCard(taskId, other, `${name}-${index + 2}`, `${media}-${index + 2}`),
+      );
+    return { ...saved, others };
+  }
+
+  /** One card's body saved as `name`, its pictures and recordings carried to the task's computer first. */
+  private async savedCard<Facts extends AnsweredCardFacts>(
+    taskId: string,
+    facts: Facts,
+    name: string,
+    media: string,
+  ): Promise<Facts> {
+    const write = (body: string | undefined): string | undefined => {
+      if (!body) return undefined;
+      const dir = crewmateSourceCardsDir(this.options.paths, taskId);
+      const file = join(dir, `${name}.html`);
+      try {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(file, body, "utf8");
+        return file;
+      } catch {
+        return undefined;
+      }
+    };
+    const machine = this.host.machineOf(taskId);
+    if (machine === LOCAL_MACHINE_ID) {
+      const cardFile = write(facts.card);
+      return cardFile ? { ...facts, card: undefined, cardFile } : facts;
+    }
+    const sourceFile = this.options.machines?.sourceFile?.bind(this.options.machines);
+    if (sourceFile) {
       const replacements = new Map<string, string>();
       for (const [index, file] of [
         ...(facts.pictures ?? []),
@@ -849,12 +893,7 @@ export class CrewBrief {
         const extension = file.split(".").at(-1) ?? "bin";
         replacements.set(
           file,
-          await machines.sourceFile(
-            machine,
-            taskId,
-            `${facts.taskId ?? facts.key}-media-${index}.${extension}`,
-            file,
-          ),
+          await sourceFile(machine, taskId, `${media}-${index}.${extension}`, file),
         );
       }
       let body = facts.card;
@@ -866,26 +905,11 @@ export class CrewBrief {
         recordings: facts.recordings?.map((file) => replacements.get(file) ?? file),
       };
     }
-    const { card, ...rest } = facts;
-    if (!card) return facts;
-    const dir = crewmateSourceCardsDir(this.options.paths, taskId);
-    const file = join(dir, `${facts.key.replace(/[^A-Za-z0-9_-]/g, "-")}.html`);
-    try {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(file, card, "utf8");
-    } catch {
-      return facts;
-    }
-    if (machine === LOCAL_MACHINE_ID) return { ...rest, cardFile: file };
-    if (!machines?.sourceFile)
-      throw new Error("The source card cannot be copied to that computer.");
-    const remoteFile = await machines.sourceFile(
-      machine,
-      taskId,
-      `${facts.key.replace(/[^A-Za-z0-9_-]/g, "-")}.html`,
-      file,
-    );
-    return { ...rest, cardFile: remoteFile };
+    const file = write(facts.card);
+    if (!file) return facts;
+    if (!sourceFile) throw new Error("The source card cannot be copied to that computer.");
+    const remoteFile = await sourceFile(machine, taskId, `${name}.html`, file);
+    return { ...facts, card: undefined, cardFile: remoteFile };
   }
 
   private codeElsewhere(source: TaskRecord): CodeElsewhere {
@@ -973,12 +997,14 @@ export class CrewBrief {
 
   /**
    * The closed facts the runbook selectors read for a task (docs/runbooks.md,
-   * "Typed crew reach"): its kind, place, delivery, care, backend, project
-   * and whether it is a side-effect task or an unsafe data reader.
+   * "Typed crew reach"): its kind, place, delivery, care, backend, project,
+   * that project's file names once read (`readProjectFiles`), and whether it
+   * is a side-effect task or an unsafe data reader.
    */
   runbookFacts(taskId: string, procedure: CrewmateProcedureFacts, backend: string): RunbookFacts {
     const record = this.options.tasks.get(taskId);
     const repo = record?.repoId ? this.options.repos.get(record.repoId) : undefined;
+    const projectFiles = record?.repoId ? this.projectFiles.get(record.repoId) : undefined;
     return {
       kind: record?.shape?.kind ?? "unclear",
       place: repo?.kind === "personal" ? "personal" : "project",
@@ -986,9 +1012,50 @@ export class CrewBrief {
       care: procedure.rigor,
       backend,
       ...(record?.repoId ? { project: record.repoId } : {}),
+      ...(projectFiles ? { projectFiles } : {}),
       sideEffect: record?.shape?.side_effect === true,
       reader: record?.shape?.unsafe_data_reader === true,
     };
+  }
+
+  /**
+   * Reads the task's project's file names while a runbook that is on asks
+   * for them (docs/runbooks.md, "Reach by file names"), for `runbookFacts` to
+   * hold. Names that cannot be read never stop the crewmate: those runbooks
+   * then do not reach it.
+   */
+  async readProjectFiles(taskId: string): Promise<void> {
+    const repoId = this.options.tasks.get(taskId)?.repoId;
+    const repo = repoId ? this.options.repos.get(repoId) : undefined;
+    if (!repo || !this.options.runbooks?.asksProjectFiles(repo.id, this.runbookServing(taskId)))
+      return;
+    try {
+      this.projectFiles.set(repo.id, await this.options.workspace.projectFileNames(repo.path));
+    } catch (error) {
+      this.projectFiles.delete(repo.id);
+      console.warn(`Could not read the file names of project ${repo.name}`, error);
+    }
+  }
+
+  /**
+   * The runbook sections a review of the builder's change is served for the
+   * files it touches. They are read by the builder's project with the facts
+   * every review has, so the brief made before the review's row exists and
+   * each later round read the same; its backend is not known then either.
+   */
+  async reviewSections(builderId: string, changes: readonly string[]): Promise<string[]> {
+    if (!this.options.runbooks) return [];
+    await this.readProjectFiles(builderId);
+    return this.options.runbooks.reviewSections(
+      {
+        ...this.runbookFacts(builderId, crewmateProcedureFor(null), ""),
+        kind: "review",
+        sideEffect: false,
+        reader: false,
+        changes,
+      },
+      this.runbookServing(builderId),
+    );
   }
 
   /**

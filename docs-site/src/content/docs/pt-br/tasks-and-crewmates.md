@@ -1,37 +1,4 @@
 ---
-source:
-  start:
-    "806201a37b5f0720"
-  "#where-a-task-stands":
-    "defd451ae580806b"
-  "#the-mark-beside-each-task":
-    "ebf508fa38b04a21"
-  "#the-task-board":
-    "3e251e34b174a872"
-  "#a-tasks-card":
-    "4364e2928c2d27d5"
-  "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
-  "#tags":
-    "6bed00f97966b8f6"
-  "#steering-a-crewmate":
-    "1d3f51a22bed8474"
-  "#rigor":
-    "033c3ab27c1f5bdc"
-  "#when-a-new-review-runs":
-    "6a247cbcabfa7cff"
-  "#when-a-live-check-cannot-run":
-    "9eacaca65498afce"
-  "#which-model-reviews":
-    "aafa49e9940f1417"
-  "#switch-a-tasks-model":
-    "da013bd4e54bb297"
-  "#asking-before-merging":
-    "253f96cb080d6559"
-  "#a-step-that-waits-on-work":
-    "0b054ac81962355a"
-  "#closing-a-task":
-    "ca2df79640bb1c66"
 title: Tarefas e tripulantes
 description: O que é uma tarefa, como ela vai do backlog até concluída, onde acompanhá-la e como orientar o tripulante que a faz.
 ---
@@ -117,6 +84,8 @@ O quadro mostra Aguardando você no alto e depois três colunas: Backlog, Na fil
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="O quadro de tarefas: uma fileira com as etiquetas do projeto, uma tarefa aguardando você no alto e depois as colunas Backlog, Na fila e Trabalhando." width="876" height="493" />
 
 As visualizações dele também listam o backlog inteiro, Concluídas · 7 d e o trabalho abandonado nesta semana.
+**Seus pedidos** lista cada mensagem sua que iniciou trabalho no quadro, a mais recente primeiro, com as tarefas que ela iniciou.
+Uma tarefa mesclada diz se o seu app já a tem, e as tarefas concluídas ficam recolhidas em uma linha que você pode abrir.
 Digite uma chave ou um título em **Buscar uma tarefa** para filtrar todas as faixas, inclusive trabalhos concluídos mais antigos.
 Quando seu projeto tem etiquetas, o quadro mostra uma fileira com elas, e pressionar uma delas deixa no quadro só as tarefas que a levam; veja [Etiquetas](#tags).
 
@@ -235,6 +204,13 @@ Cada passo entre a revisão e o tripulante aparece na **Atividade** da tarefa co
 Uma linha de uma rodada de revisão também diz o tamanho da mudança naquela versão, como "A mudança em 7551832 soma +4.621 −0 linhas.", contando à parte os arquivos que o projeto marca como gerados, para você ver uma mudança crescer de uma rodada para a outra.
 Quando uma mudança cresce muito além do plano aprovado ao longo das rodadas de revisão, o revisor, ou o tripulante quando não há revisão aberta, para de acrescentar ao mesmo desenho e pergunta a você em um cartão: um passo menor que já funcione, um desenho mais simples que mantenha cada garantia, ou seguir como está. Sua resposta vale até a mudança ultrapassar o que você aceitou.
 
+### Quando uma verificação ao vivo precisa do seu sim {#when-a-live-check-needs-your-yes}
+
+Quando verificações da prova usam suas contas, planos ou dispositivos, o tripulante pede o seu sim em um só cartão, com uma linha por verificação: o que ela faz, o que usa e quanto custa uma execução.
+Todas as linhas vêm marcadas, então um clique aprova todas; desmarque as que você recusar.
+Seu sim cobre as execuções posteriores das verificações que você deixou marcadas, e qualquer outra pergunta a você em um novo cartão.
+O cartão também nomeia uma verificação planejada que ainda precisa do seu sim e não está nele.
+
 ### Quando uma verificação ao vivo não pode rodar {#when-a-live-check-cannot-run}
 
 Quando uma verificação da prova não pode rodar, como uma que precisa de um segundo computador, o tripulante pergunta a você em um cartão quais verificações podem seguir sem prova ao vivo; o resto fica retido.
@@ -286,12 +262,26 @@ Cada passo ganha uma linha na **Atividade** da tarefa.
 Trocar não é o mesmo que pedir um resultado melhor.
 Uma nova tentativa em um modelo mais forte começa uma tarefa nova que continua o trabalho, com a própria chave; uma troca mantém a mesma tarefa.
 
+## Mudar o raciocínio de uma tarefa {#change-a-tasks-reasoning}
+
+Uma tarefa que já começou pode trabalhar em outro nível de raciocínio, como **Baixo** ou **Muito alto**, e continuar na mesma conversa, no mesmo modelo.
+Peça ao seu imediato, por exemplo "Dê raciocínio alto para WEB-12".
+
+Um tripulante no meio de um turno termina o turno primeiro: o registro da tarefa diz "O raciocínio vai mudar para" o novo nível "quando este turno terminar", e o tripulante trabalha no nível atual até lá.
+Enquanto ela espera:
+
+- **Mudar agora** interrompe o turno, e o tripulante continua o trabalho no novo nível.
+- **Manter**, seguido do nível atual, continua nele.
+
+A mudança é mantida se você sair do app, e cada passo ganha uma linha na **Atividade** da tarefa.
+
 ## Perguntar antes de mesclar {#asking-before-merging}
 
 Cada projeto pergunta antes de mesclar ou mescla por conta própria.
 O interruptor **Perguntar antes de mesclar** em Ajustes → Projetos define isso.
 Quando ele está ligado, o trabalho terminado espera o seu cartão de mesclagem.
 Quando está desligado, o trabalho que passa nas verificações pode ser mesclado sem perguntar a você, e você recebe depois um cartão com a história dele.
+Desligue **Mostrar uma nota quando o trabalho é mesclado por conta própria**, logo abaixo, e esse cartão não chega.
 Para mudar isso em uma tarefa só, diga ao seu imediato.
 
 ## Um passo que espera o trabalho {#a-step-that-waits-on-work}
