@@ -67,13 +67,16 @@ So from the click on, the batch's checks run it on the project's own machines wi
 ### How an outside pull request moves
 
 1. **It opens.**
-   GitHub starts the contributor agreement check and the Careful review check at once, which need no run approval ("The contributor agreement check", "The Careful review check"); every other check waits for the captain's approval of the run.
+   GitHub starts the contributor agreement check and the Careful review check at once,
+   which need no run approval ("The contributor agreement check",
+   "The Careful review check");
+   every other check waits until a review passed that version or the captain approved its runs.
    The check-file flag labels it `needs triage` ("Intake").
 2. **An intake round reads it and proposes.**
    Six times each day an intake round runs (`docs/outside-intake.md`): a read-only crewmate ("Outside intake list") decides from GitHub's metadata alone which items changed since the crew last answered and splits them into batches of up to 20; a fenced reader ("Outside intake read") reads each batch and returns a digest; and a read-only crewmate ("Outside intake round") reads each digest and the task record and drafts a reply for each item, while one "Outside intake picks" task owns the captain's card.
    While either required check fails the pull request waits on its author unread.
    Once both pass, the round judges it against six criteria, among them its size, how it fits `STRATEGY.md`, an agreed need (it closes an issue the project accepted or welcomed, or fixes a bug the round confirms on `main`) and its author allowing edits by maintainers ("Which pull requests reach the review"), and drafts the reply that fits.
-   It drafts no run approval: every check but the two above waits for the crew's review and the captain's click.
+   It drafts no run approval: every check but the two above waits for the crew's review.
 3. **A send task sends the plain replies, and the captain ticks the rest.**
    A reply that plainly follows the method goes to a send task that never reads the pull request's words: it checks each draft, and sends the ones the captain's intake direction covers with no click (`docs/outside-intake.md`, "The send task").
    Anything odd, or that no direction covers, waits on a card, and the ticked replies go out.
@@ -84,15 +87,29 @@ So from the click on, the batch's checks run it on the project's own machines wi
    asks the first mate for one with a `For the first mate: review #N` line while its runs wait,
    filing no follow-up;
    the first mate starts it under the intake rules' standing yes as a fresh review task naming the pull request's number,
-   with up to three reviews open at once ("The review" in `docs/outside-intake.md`).
-   A crewmate reads its whole change against `main`, never runs it, and either asks for changes on a card or shows the captain a run card: what it found, each criterion met, each check file the change edits and what that edit does, the waiting runs and about 460 hosted minutes they cost.
-   The captain's click on Run its checks approves the runs waiting on that version and nothing else, once any of the project's own batch or alpha checks finish; each new version, whoever pushed it, needs a new review and a new click.
+   with up to three reviews still reading at once ("The review" in `docs/outside-intake.md`).
+   A crewmate reads its whole change against `main`, never runs it, and either asks for changes or passes that exact version in a comment whose hidden last line names it.
+   `outside-start.yml` then starts the runs waiting on that version with no click ("Starting a reviewed version").
+   A version that changes anything in `.github/` gets a run card instead:
+   what the review found,
+   each criterion met,
+   each check file the change edits and what that edit does,
+   the waiting runs and about 1,000 hosted minutes they cost.
+   The captain's click on Run its checks approves the runs waiting on that version and nothing else, once any of the project's own batch or alpha checks finish.
+   Each new version, whoever pushed it, needs a new review.
 5. **GitHub's machines run them, and the crew shows the merge card.**
    The checks in the list above run on the pull request's own version, merged with the current `main`.
    If any check fails, the failed-check note sends the pull request back to its author ("The failed-check note"), and the author's next push brings it back to the round.
-   When every failed check also fails on `main`, the note tells the author so and the pull request waits on `main` instead: the first round after `main` passes reruns its failed jobs through the send task, since the captain already ran that version ("Once main passes" in `docs/outside-intake.md`).
+   When every failed check also fails on `main`,
+   the note tells the author so and the pull request waits on `main` instead:
+   `outside-start.yml` reruns its failed jobs once `main` passes ("Once main passes" in `docs/outside-intake.md`).
    Once every check passed, the crewmate shows the merge card with `asks_first`.
-   When GitHub cannot merge it as it stands, the crew brings it up to date on the author's own branch with an update that leaves the reviewed behavior as it was, reviews only that update, and lets the checks run again on GitHub's machines: before the merge click on a new run card, after it on the click's kept approval ("Carrying it to the merge" in `docs/outside-intake.md`).
+   When GitHub cannot merge it as it stands,
+   the crew brings it up to date on the author's own branch with an update that leaves the reviewed behavior as it was,
+   reviews only that update,
+   and lets the checks run again on GitHub's machines,
+   on the pass or click the reviewed version had,
+   or on the merge click's kept approval ("Carrying it to the merge" in `docs/outside-intake.md`).
 6. **The captain approves it into the next batch.**
    Only the captain's click approves the contributor's pull request; no standing rule that lets a change merge on its own covers an outside one.
    The click sends one approving review under the captain's sign-in and puts the approved version in line; the batch carries it unchanged, and its pull request reads merged when the batch merges.
@@ -107,7 +124,12 @@ A check requested by hand carries no pull request, so that guard never sees it; 
 Routing is not the guard: a pull request runs the check files it carries, so it can send itself to the project's own machines by editing them.
 The guards are GitHub's approval of each outside run and the fork guard on the project's own runners.
 Set the destination's fork run approval to "Require approval for all external contributors"; the first-time contributor options stop asking once a person has one change merged.
-Approve a run only after reading the change, and read any change to the check files before approving: the crew's review shows the captain each check file a change edits on the run card whose click approves its runs (`docs/outside-intake.md`, "The review").
+A run starts only after a review read the change,
+its check files included;
+one in `.github/`,
+where a change could choose its own machines,
+also takes the captain's click on a run card that shows each check file it edits (`docs/outside-intake.md`,
+"The review").
 The check files are what decide which checks run, where they run and what installs: `.github/`, `scripts/`, every `package.json` and `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`, `packaging/` and the `electron-builder*.yml` files.
 `check-file-flag.yml` marks such a pull request before anyone approves a run: it labels it `edits checks` and names its check files in one comment, and removes the label once a later version edits none (`scripts/check-file-flag.mjs`).
 It also labels a pull request whose changed files GitHub lists only in part, since GitHub lists at most 3,000, and says so in that comment.
@@ -115,6 +137,25 @@ It marks and never fails or blocks a pull request, and leaves the project's own 
 Like the agreement check below, it runs from the default branch on `pull_request_target`, checks out only its script and `scripts/intake-labels.mjs`, never the pull request's code, uses no secret beyond its own token, holds only issue and pull request writes (GitHub refuses a label on a pull request without pull request writes), and runs on GitHub's hosted Ubuntu (`tests/check-file-flag.test.ts`).
 Started by hand with a pull request number, it reads any pull request of the project, its own included, so the flag can be proved before an outside copy exists.
 Keep fork workflow write tokens and secrets restricted at the host: an outside pull request gets a read-only token and no secrets.
+
+### Starting a reviewed version
+
+`outside-start.yml` starts an outside version's waiting runs once a review passed it, and reruns failed or cancelled ones (`scripts/intake/start-checks.mjs`).
+The conditions it reads again before each start, and its limits, are in `docs/outside-intake.md`, "Check starts".
+
+- It runs from the default branch every 15 minutes and when a run of the project's own batch ends, on GitHub's hosted Ubuntu, one at a time.
+- It has no model.
+  It checks out only its own scripts, never the pull request's code, reads what a contributor wrote as data and uses no secret beyond its own token.
+- Its token's only write is Actions runs, so it cannot merge, push, approve a review, comment or label.
+- It approves the newest waiting run of each workflow on that version, `contributors` first, and never a run whose branch is the project's own, since GitHub also holds some of those.
+- GitHub counts an approved run as its second attempt, so its third rerun is the fifth.
+- It starts and reruns nothing beside a batch or release of the project's own, and runs at most two outside versions at once, one an author, and starts at most 20 a day.
+- When GitHub refuses a write, its job fails and names the pull request.
+- It looks for a pass among a pull request's last 100 comments; an older one needs a new comment.
+
+`GITHUB_STARTS` in `scripts/intake/sending.mjs`, read from `main` just before each version is started or rerun, turns it off.
+Started by hand with a pull request number, it is a dry run that says what it would start or rerun, and why not.
+`tests/outside-start.test.ts` runs the workflow's own step, and `tests/outside-start.bounded.test.ts` checks the rule in every combination of its facts and every order of six events.
 
 ### The failed-check note
 
@@ -129,7 +170,10 @@ It starts when `ci`, `contributors` or `docs-site` finishes a run for a pull req
   Only the jobs `contributors` runs through `verify.yml` and `linux-startup.yml` have a counterpart on main; main runs none of the jobs `ci` and `docs-site` run on a pull request, so those are never left out.
   Whenever main's newest run has any failed job, the comment adds a line saying main is failing too, so a check it names may not be the contributor's to fix.
 - It writes one comment per version, saying it was posted automatically and naming each failed job with a link to its log and then, without links, any failed job it left out because main fails it too, and edits that comment when a later workflow of the same version finishes.
-- A version whose every failed check also fails on main gets a comment naming those checks without links, saying they need nothing from the author and that a maintainer can run them again once `main` passes, and no label; the intake round offers that rerun ("Once main passes" in `docs/outside-intake.md`).
+- A version whose every failed check also fails on main gets a comment naming those checks without links,
+  saying they need nothing from the author and that a maintainer can run them again once `main` passes,
+  and no label;
+  `outside-start.yml` reruns them then ("Once main passes" in `docs/outside-intake.md`).
 - The version's first comment that names a check labels the pull request `waiting on author`; the author's next push takes the label off once both required checks pass ("Intake").
 - The comment's hidden first line, `<!-- failed-checks sha=<version> labeled=yes|no waits=author|main|none -->`, records whether the note put the label on and whom the version waits on: its author while the comment names a check, `main` while every failed check also fails on main, and nobody once none fails.
 - A run of the same version, such as a maintainer's rerun, reads the version again; once nothing the comment names is left for the pull request to fix, it edits the comment to say so, and when the note put the label on and both required checks pass, it takes the label off and adds `needs triage`, as the author's push does.

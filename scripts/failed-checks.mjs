@@ -190,7 +190,7 @@ export function clearedComment({ sha, onMain = [], labeled = true }) {
 }
 
 /** The latest attempt's jobs of each run. */
-async function jobsOf(github, owner, repo, runs) {
+export async function jobsOf(github, owner, repo, runs) {
   const lists = await Promise.all(
     runs.map((run) =>
       github.paginate(github.rest.actions.listJobsForWorkflowRun, {
@@ -248,7 +248,7 @@ async function crewUpdatePassed({ github, owner, repo, sha, runs, comments }) {
  * run with no failed job; none when main has no such run among its newest
  * twenty.
  */
-async function mainJobs(github, owner, repo) {
+export async function mainJobs(github, owner, repo) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     owner,
     repo,

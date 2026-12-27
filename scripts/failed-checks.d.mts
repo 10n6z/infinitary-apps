@@ -39,3 +39,9 @@ export function noteFailedChecks(script: {
   core: { setFailed(why: string): void; summary: { addRaw(text: string): unknown; write(): Promise<unknown> } };
   pullNumber?: string;
 }): Promise<string>;
+/** A job as GitHub lists it, read by its name and outcome. */
+export type CheckJob = { id: number; run_id: number; name: string; status: string; conclusion: string | null };
+/** The latest attempt's jobs of each run. */
+export function jobsOf(github: unknown, owner: string, repo: string, runs: readonly { id: number }[]): Promise<CheckJob[]>;
+/** The jobs of main's newest finished run of main.yml that checked something. */
+export function mainJobs(github: unknown, owner: string, repo: string): Promise<CheckJob[]>;

@@ -803,6 +803,20 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger,
     scenario: { github: { event_name, ref: "refs/heads/main" } },
   })),
+  // The start of reviewed outside checks (outside-start.yml, docs/public-ci.md
+  // "Starting a reviewed version"): its timer, the end of a merge batch, and a
+  // dry run started by hand.
+  ...(
+    [
+      ["Every 15 minutes", "schedule"],
+      ["Merge batch", "workflow_run"],
+      ["Manual request", "workflow_dispatch"],
+    ] as const
+  ).map(([trigger, event_name]) => ({
+    file: "outside-start.yml",
+    trigger,
+    scenario: { github: { event_name, ref: "refs/heads/main" } },
+  })),
   // The waiting-on-author timer (waiting-on-author.yml, docs/public-ci.md
   // "Intake"): its daily run, and a run started by hand.
   {
