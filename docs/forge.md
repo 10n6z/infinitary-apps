@@ -3031,7 +3031,10 @@ a batch that ends,
 or a restart,
 drops them,
 and the panel then says the checks are not read yet.
-The last finished practice of the line is also saved on the project's record (`BatchRecord.checked`): when it finished, the version it ran onto, and each change's version and state.
+Each change's result shows as soon as its own try ends (`BatchPractice.try`),
+whatever is still to be tried,
+and while the tip is built again a change keeps its last result until its own next try ends (`BatchPractice.show`).
+The practice of the line is also saved on the project's record after each try (`BatchRecord.checked`): when it was last read, the version it ran onto, and each change's version and state.
 With no snapshot on the batch as it is now,
 the panel reads that saved result for each change still in line at the version it names,
 and its counts line ends with the result's age (`practiceAt`,
@@ -3088,12 +3091,19 @@ Open, it shows:
   or is at a version the part is not yet built on,
   or a pull request stacked on the branch of an open task with no change in the line or the open batch,
   by that task's key),
-  clash with the branch work goes into (`practiceClashesWith`:
-  an outside pull request,
-  which no rebuild is told for),
+  clash with a change ahead or in the open batch,
+  named by its key (`practiceClashesKey`),
+  or with the branch work goes into (`practiceClashesWith`),
+  while no crewmate rebuilds them:
+  the crewmate is told once every waiting change was tried,
+  and none is told for an outside pull request or where the host refuses the version to rebuild on,
   changed since approval (`practiceMoved`:
   the pushed branch is no longer at the approved version),
-  or are not checked yet (no practice result for that version),
+  can’t join as approved (`practiceRefused`,
+  such as a change that adds nothing,
+  with the reason in its row of the details card),
+  are being tried now for the first time (`practiceTrying`),
+  or are not checked yet (its first try has not started),
   a held batch's declared fix waiting there by its key,
   since practice never checks it,
   and `on held snapshot` when practiced against a verified held batch;
@@ -3109,8 +3119,9 @@ Open, it shows:
   at the next batch's time,
   once checked while practice holds it back,
   once rebuilt after a clash,
-  or once approved again (`waitCells`);
-  an outside pull request that clashes only with the open batch or with a change ahead reads as not checked yet;
+  or once approved again (`waitCells`),
+  and nothing for one that can’t join,
+  whose reason says what it needs;
 - a row for each change left out,
   ending with its next step and who has it,
   in one rule the panel and its details card share (`leftOutNext`,
@@ -3172,6 +3183,10 @@ whatever batch is open and never over a live check),
 the counts through a restart,
 a merged batch and a change replaced during a check,
 and each reason a finished check gives),
+`practice.shown.test.ts` (real git,
+every order of three changes:
+each one's result as its own try ends,
+kept while the tip is built again and when the app closes during a try),
 `line.test.ts` ("a batch that ended"),
 `batches.test.ts` ("the open batch's checks reading"),
 `src/shared/batches.test.ts` ("what happens next to a change left out of its batch"),
@@ -3183,6 +3198,7 @@ the browser test `tests/browser/batches-details-waiting-table.test.tsx`,
 which reads each waiting change's state and when it joins under their headings at the wide card's width,
 and the journeys `tests/e2e/batch-panel-restart.spec.ts` (the counts through an app restart,
 with their age),
+`tests/e2e/batch-start-from-fit.spec.ts` (each change's result while git holds the next try),
 `tests/e2e/batch-panel.spec.ts`,
 which walks a held batch in the panel and its details card by keys on a disposable GitHub,
 and `tests/e2e/batch-panel-left-out.spec.ts`,

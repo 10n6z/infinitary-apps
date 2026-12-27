@@ -85,8 +85,10 @@ export async function launchChecking({
   const holds = join(userDataDir, "held-tries");
   if (held) {
     mkdirSync(holds);
+    // e2e-fixture: input -- git holds each clashing change's try until the journey lets it go on.
     for (const id of ["colors", "order"]) writeFileSync(join(holds, id), "");
     const driver = join(userDataDir, "held-merge.sh");
+    // e2e-fixture: input -- the merge driver git runs for the clashing file.
     writeFileSync(
       driver,
       `#!/bin/sh
@@ -97,9 +99,11 @@ exec git merge-file "$1" "$2" "$3"
       { mode: 0o755 },
     );
     git("config", "merge.held.driver", `"${driver}" %A %O %B`);
+    // e2e-fixture: input -- the project's own record of which file that driver merges.
     writeFileSync(join(repoDir, ".git", "info", "attributes"), "legend.txt merge=held\n");
   }
   /** Git goes on with the try of a change `held` holds. */
+  // e2e-fixture: input -- git goes on once the change's file is gone.
   const letTry = (id: keyof typeof CLASHING) => rmSync(join(holds, id));
   const github = await startGitHubStub();
   github.serveNumbered({ number: 31, branch: BRANCH, title: "Batch of 2 changes", headSha: HEAD });

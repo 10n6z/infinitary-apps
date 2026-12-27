@@ -173,6 +173,43 @@ test("each waiting change's state and when it joins stand under their own headin
   );
 });
 
+// Intent: the captain's ask "why the 7 not checked stay not checked for a long time?" (INF-19268's
+// approved plan, "Fit result shown"): each change's row says what its own try found, and the
+// reason a change can't join wraps inside the narrowest card.
+test("each tried change's row names what it clashes with or why it can't join, inside the narrowest card", () => {
+  const host = draw(CARD_DRAG_MIN, {
+    ...repo,
+    line: [
+      change(1, "INF-19341", "fix(batches): fit each change onto the tip", {
+        practiceClashesKey: "INF-15546",
+      }),
+      change(2, "INF-19343", "feat(forge): read the checks once", {
+        practiceRefused: "it changes nothing on the branch work goes into as it is now",
+      }),
+      change(3, "INF-19449", "perf(batches): push a batch sooner", { practiceTrying: true }),
+    ],
+  });
+  const table = host.querySelector<HTMLTableElement>("[data-batches-details-line] table");
+  const rows = [...(table?.tBodies[0]?.rows ?? [])];
+  expect(
+    rows.map((row) => [
+      row.cells[2]?.querySelector<HTMLElement>("[data-tone]")?.dataset.tone,
+      row.cells[2]?.textContent,
+      words(row.cells[3]),
+    ]),
+  ).toEqual([
+    ["warn", "Clashes with INF-15546", "Once rebuilt"],
+    ["warn", "Can’t join: it changes nothing on the branch work goes into as it is now", ""],
+    ["busy", "Being tried now", "1:03 AM"],
+  ]);
+  expect(rows[0]?.cells[2]?.querySelector(".fm-batches-details-whole")?.textContent).toBe(
+    "INF-15546",
+  );
+  expect(table?.getBoundingClientRect().right).toBeLessThanOrEqual(
+    host.getBoundingClientRect().right,
+  );
+});
+
 test("at the narrowest a card is dragged, no column of the changes waiting or left out leaves the card", () => {
   const host = draw(CARD_DRAG_MIN);
   const tables = [...host.querySelectorAll("table")];
