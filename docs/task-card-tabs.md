@@ -99,6 +99,8 @@ It reads three things and stores nothing:
   A working crewmate's new line then costs a view about its own bytes; the window on the home takes these answers, a paired view or phone only when its hello lists that change, and any other reader, or one naming an older revision, gets the whole transcript.
   A reader whose tail does not fit what it holds reads the whole transcript again.
   The revision names each session by its file's name and its follower's generation, which no other follower shares, because the client's own file and the app's copy share a name: when one stands in for the other, the transcript moves too, and never keeps lines from before the swap.
+  It also carries a digest of the task's working copy path,
+  since a call names its file by its place there and a move between computers changes that path alone.
   The merge question reads only the words of the lines the captain sent (`captainSent`), from the task's steer, interrupt and brief events alone (`TaskService.eventsOfKinds`), which the reader keeps per task with each session file's path, inode, size and last write and the record's own part of the revision; while none of them moved, a read takes those words without reading or redacting a session, even after other tasks' reads pushed the task out of the followers and transcripts the reader keeps.
   The record's part of the revision is read without the events' words (`TaskService.transcriptMarks`):
   the steers,
@@ -228,5 +230,20 @@ Inside the Crewmate tab the transcript is one Tab stop that scrolls by keys, eac
 
 ## Tests
 
-`src/core/tasks/crewTranscript.test.ts` holds the transcript to both dialects, the senders, the queued line, redaction, pictures and diffs; `crewmateState.test.ts`, `taskTabs.test.ts` and `stackActions.test.ts` the window's side, `taskTabs.test.ts` the tab order, the Cards count, Show Timeline and Show Files; `src/shared/taskFiles.test.ts` the Files list's rule across every combination of what up to three cards hold, and `src/core/storage/cardHolds.test.ts` what a card row carries for it; `crewSteer.lanes.test.ts` the steer and the interrupt.
+`src/core/tasks/crewTranscript.test.ts` holds the transcript to both dialects,
+the senders,
+the queued line,
+redaction,
+pictures and diffs;
+`crewTranscript.property.test.ts` holds a read that keeps lines to what a new reader answers,
+over seeded random orders of changes to a task's sessions,
+record and working copy;
+`crewmateState.test.ts`,
+`taskTabs.test.ts` and `stackActions.test.ts` the window's side,
+`taskTabs.test.ts` the tab order,
+the Cards count,
+Show Timeline and Show Files;
+`src/shared/taskFiles.test.ts` the Files list's rule across every combination of what up to three cards hold,
+and `src/core/storage/cardHolds.test.ts` what a card row carries for it;
+`crewSteer.lanes.test.ts` the steer and the interrupt.
 `tests/e2e/task-crewmate.spec.ts` replays a closed task's session by keys (folds, a diff, a picture, the blocks, Show Info and Show Crewmate), types a line a mock Claude crewmate takes mid-turn and reports on, and stops a turn with ⌃C; `tests/e2e/task-browser-view.spec.ts` walks the three kinds of tab; `tests/e2e/task-timeline-tab.spec.ts` walks the Timeline tab from the strip and Show Timeline: every lane's total, the lanes by keys and a refused Show Timeline while it is shown; `tests/e2e/task-files-tab.spec.ts` walks the Files tab by keys from Show Files: the count, each item once under its card's link, the viewer's arrows, a recording playing, a clip's Listen, Save, Open and Save all across both cards, an open and a past card's link, Move a cursor and Select words refused on Files, and a task with no Files tab.
