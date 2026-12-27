@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 import BatchesDetails from "../../resources/runbooks/batches/panel/cards/details";
 import panelCss from "../../resources/runbooks/batches/panel/panel.css?raw";
-import { LEFT_OUT_WORDS } from "../../src/core/batches/leftOutWords";
 import { CARD_DRAG_MIN, CARD_SIZES } from "../../src/renderer/src/cards/cardGeometry";
 import { panelStylesheet } from "../../src/renderer/src/plugins/frames/frameStylesheet";
 
@@ -216,11 +215,8 @@ test("each tried change's row names what it clashes with or why it can't join, i
 test.each([CARD_SIZES.wide, CARD_DRAG_MIN])(
   "a long reason that names a commit wraps inside a %ipx card, beside a readable title",
   (width) => {
-    const reason = LEFT_OUT_WORDS.stackMerged(
-      "3a49fe451a5f785b1d022a0ba1f307a12a961108",
-      "main",
-      "ce5071405f8d2876a3cea15e15643d92cb658b72",
-    );
+    const reason =
+      "the parent merged separately at ce5071405f8d2876a3cea15e15643d92cb658b72; fetch main and bring only the commits after 3a49fe451a5f785b1d022a0ba1f307a12a961108 onto the fetched branch work goes into, then check and push the rebuilt change";
     const host = draw(width, {
       ...repo,
       line: [
