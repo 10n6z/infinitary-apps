@@ -13,7 +13,9 @@ import { CLASSIFIABLE_KINDS, type WorkShapeAsk } from "@shared/routingPolicy";
 import type { TaskPolicyEdits } from "@shared/taskPolicies";
 import { CAPTAIN_GIVES, type CaptainGives } from "@shared/tasks";
 import { SHORT_TITLE_MAX, SHORT_TITLE_WORDS } from "@shared/taskTitle";
+import { parseWithZodRefusal } from "@shared/zodRefusal";
 import { type Static, type TSchema, Type } from "typebox";
+import { z } from "zod";
 import { seatTool } from "../axi/appToolWords";
 import { answerKindRefusal, parseSpawnIntent, type SpawnIntent } from "../orchestrator/intentBrief";
 import { CAPTAIN_WAIT_WORDS } from "../prompts/captainWait";
@@ -38,13 +40,7 @@ import {
   type TaskQueryRow,
 } from "../tasks/taskQuery";
 import { inTurns } from "../turnParts";
-import {
-  CONSTRAINTS_PARAM,
-  checkInto,
-  type IntoChecker,
-  PLACEMENT_REQUIREMENTS_PARAM,
-  RESULT_SCHEMA_PARAM,
-} from "./crewTools";
+import { checkInto, type IntoChecker, placementAsk, RESULT_SCHEMA_PARAM } from "./crewTools";
 import { carriedWords, handOverTitle, type NamedWords } from "./handOver";
 import {
   LIST_NOTE,
@@ -280,6 +276,27 @@ function described<T extends TSchema>(schema: T, description: string) {
   return Type.Unsafe<Static<T>>({ ...schema, description });
 }
 
+/**
+ * update_task's revise_required_action, served as an open object; the required-actions guide
+ * spells it. Only its shape is checked here: `TaskDeliveries.reviseRequiredAction` owns what the
+ * words may be.
+ */
+const revisionAskSchema = z.object({
+  source: z.string(),
+  action_id: z.string(),
+  expected_generation: z.number().int().min(0),
+  // Strict, so a field a correction cannot change is refused by name rather than ignored.
+  patch: z.strictObject({
+    title: z.string().optional(),
+    consequence: z.string().optional(),
+    instructions: z.array(z.string()).optional(),
+    criterion: z.string().optional(),
+  }),
+  reason: z.string(),
+  operation_id: z.string(),
+  same_action: z.boolean(),
+});
+
 const TAGS_PARAM = Type.Array(Type.String(), {
   description:
     "Its project's tag names (project-tags): exactly these, an empty list none. Set only as the captain asks.",
@@ -310,7 +327,12 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       short_title: Type.Optional(Type.String({ description: SHORT_TITLE_DESCRIPTION })),
       goal: Type.String({ description: "As spawn_crewmate's goal." }),
       user_words: Type.Optional(Type.String({ description: "As spawn_crewmate's user_words." })),
-      constraints: Type.Optional(described(CONSTRAINTS_PARAM, "As spawn_crewmate's constraints.")),
+      // spawn_crewmate's constraints lists the kinds, and `parseSpawnIntent` refuses any other.
+      constraints: Type.Optional(
+        Type.Array(Type.Object({ kind: Type.String(), text: Type.Optional(Type.String()) }), {
+          description: "As spawn_crewmate's constraints.",
+        }),
+      ),
       delivery_note: Type.Optional(
         Type.String({ description: "As spawn_crewmate's delivery_note." }),
       ),
@@ -334,10 +356,12 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       kind: Type.Optional(stringEnum([...CLASSIFIABLE_KINDS, "unclear"])),
       basis: Type.Optional(Type.String({ description: "As spawn_crewmate's shape.basis." })),
       placement_requirements: Type.Optional(
-        described(
-          PLACEMENT_REQUIREMENTS_PARAM,
-          "Declare systems, chips, exact programs and admission profile. Omitted platforms inherit home. Never infer portability or tools from keywords or relax project requirements.",
-        ),
+        Type.Unsafe<Record<string, unknown>>({
+          type: "object",
+          additionalProperties: true,
+          description:
+            "Declare systems, chips, exact programs and admission profile, as the task-settings guide spells them. Omitted platforms inherit home. Never infer portability or tools from keywords or relax project requirements.",
+        }),
       ),
       internal_step: Type.Optional(
         Type.Boolean({
@@ -415,7 +439,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       const basis = params.basis?.trim();
       const shape = {
         ...(params.placement_requirements
-          ? { placement_requirements: params.placement_requirements }
+          ? { placement_requirements: placementAsk(params.placement_requirements) }
           : {}),
         ...(basis ? { basis } : {}),
         ...(params.ongoing !== undefined ? { ongoing: params.ongoing } : {}),
@@ -690,25 +714,12 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         }),
       ),
       revise_required_action: Type.Optional(
-        Type.Object(
-          {
-            source: Type.String(),
-            action_id: Type.String(),
-            expected_generation: Type.Integer({ minimum: 0 }),
-            patch: Type.Object({
-              title: Type.Optional(Type.String()),
-              consequence: Type.Optional(Type.String()),
-              instructions: Type.Optional(Type.Array(Type.String())),
-              criterion: Type.Optional(Type.String()),
-            }),
-            reason: Type.String(),
-            operation_id: Type.String(),
-            same_action: Type.Boolean(),
-          },
-          {
-            description: "Correct a required action's verified-wrong words; it reopens nothing.",
-          },
-        ),
+        Type.Unsafe<Record<string, unknown>>({
+          type: "object",
+          additionalProperties: true,
+          description:
+            "Correct a required action's verified-wrong words, as the required-actions guide spells it; it reopens nothing.",
+        }),
       ),
       cost_limit: Type.Optional(
         Type.String({
@@ -907,9 +918,11 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         };
       }
       if (params.revise_required_action) {
-        const revision = params.revise_required_action;
         if (!delegate.reviseRequiredAction)
           return { text: "Required-action corrections are not available here." };
+        const revision = parseWithZodRefusal(revisionAskSchema, params.revise_required_action, {
+          prefix: "revise_required_action",
+        });
         return {
           text: delegate.reviseRequiredAction({
             action: params.task,
