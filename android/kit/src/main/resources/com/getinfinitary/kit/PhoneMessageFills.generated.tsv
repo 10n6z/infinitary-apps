@@ -6587,6 +6587,8 @@ settingsAddRepositoryNext	key,project
 settingsAddRepositoryTitle		
 settingsAddedAsking		
 settingsAddedFrom	author,source,version	
+settingsAddedFromFolder	source,version	
+settingsAddedFromUnversioned	author,source	
 settingsAddedPanelRemoveAsk	name	
 settingsAddedPanels		
 settingsAddedStopped		
