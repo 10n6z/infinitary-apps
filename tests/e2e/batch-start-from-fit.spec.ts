@@ -19,7 +19,9 @@ import { focusOn, pressKey } from "./windowKeys";
  * crewmates rebuild at the same time, and Start now takes what fits without combining it again.
  *
  * - Promised result: with three changes that fit and two that clash, both clashing changes are told
- *   to rebuild together, and Start now opens a batch at the very commit the waiting batch stood on.
+ *   to rebuild together, and Start now opens a batch at the very commit the waiting batch stood on,
+ *   which the project's host held already, on no branch (INF-19449, "A batch's push and its pull
+ *   request open in a few seconds").
  * - Data: `launchChecking`'s project, paused with five changes waiting, two of them writing one
  *   file the third also writes; real git for the combine and the push, and a stand-in GitHub.
  * - Completion signal: the counts line's own words, the saved rebuilds, and the pull request the
@@ -65,6 +67,12 @@ test("Start now opens a batch from the changes that already fit while two clashi
     ]);
 
     const waiting = git("rev-parse", "refs/infinitary/practice/head");
+    const sentAhead = () =>
+      git("for-each-ref", "--format=%(parent) %(refname)", "refs/infinitary/waiting/");
+    await expect
+      .poll(sentAhead, { timeout: 20_000 })
+      .toMatch(new RegExp(`^${waiting}.* refs/infinitary/waiting/\\S+$`));
+    expect(git("branch", "--contains", waiting)).toBe("");
     github.setChecks(RUNNING.map((check) => ({ ...check })));
     const at = (stop: string) => body.locator(`[data-batches-stop="${stop}:${REPO}"]`);
     await focusOn(at("start-now"));
