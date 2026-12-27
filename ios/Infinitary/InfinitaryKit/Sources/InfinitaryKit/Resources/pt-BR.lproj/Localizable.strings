@@ -5293,6 +5293,8 @@
 "recordNoteCrewPersonalRead" = "Leu as instruções e habilidades pessoais, versão %2$@, que %1$@ guarda.";
 "recordNoteCrewPlacedOnRail" = "colocado na barra lateral: %1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "iniciado durante o trabalho em “%2$@” (%1$@)";
+"recordNoteCrewProjectFilesHeld" = "A leitura de %1$@ demorou demais, então esta conversa foi aberta sem algumas das instruções e habilidades do próprio projeto.";
+"recordNoteCrewProjectFilesOutside" = "Não carregado, porque um link leva para fora do projeto: %1$@. Para usar aqui, coloque uma cópia dentro do projeto.";
 "recordNoteCrewQueuedGuidanceDelivered" = "Entregou as orientações que aguardavam o fim do turno";
 "recordNoteCrewQuietFor" = "em silêncio há %1$@ minutos";
 "recordNoteCrewQuietInsideCall" = "dentro de %1$@ há %2$@";

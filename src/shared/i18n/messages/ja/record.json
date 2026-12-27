@@ -443,6 +443,8 @@
   "recordNoteCrewPersonalRead": "{computer} で全体の指示とスキルのバージョン {version} を読み込みました。",
   "recordNoteCrewPlacedOnRail": "パネル列に配置しました：{placed}",
   "recordNoteCrewProgramStartedWhileWorking": "「{title}」（{key}）の作業中に開始しました",
+  "recordNoteCrewProjectFilesHeld": "{files} の読み込みに時間がかかりすぎたため、この会話はプロジェクトの指示とスキルの一部がないまま始まりました。",
+  "recordNoteCrewProjectFilesOutside": "リンク先がプロジェクトの外にあるため、読み込みませんでした：{files}。ここで使うには、プロジェクトの中にコピーを置いてください。",
   "recordNoteCrewQueuedGuidanceDelivered": "ターンの終了を待っていたメッセージを届けました",
   "recordNoteCrewQuietFor": "{minutes}分間動きがありません",
   "recordNoteCrewQuietInsideCall": "{tool} を {waited} 実行中",
