@@ -98,10 +98,19 @@ export interface HeldAnswersOwner {
 /**
  * A repair recorded while a held member's approval-ended refusal stands hears that refusal once,
  * as the repair recorded before it did when the refusal was recorded (`reconcileCurrentApprovals`).
- * The member's own crewmate already heard it, so only the new repair is told. `until` is when the
- * repair was filed: it heard each refusal recorded since then as that one was recorded.
+ * The member's own crewmate already heard it, so only the new repair is told.
  */
 function tellLaterRepair(
+  owner: HeldAnswersOwner,
+  repoId: string,
+  before: BatchRecord,
+  after: BatchRecord,
+): void {
+  if (after.open?.repair !== before.open?.repair) tellRepair(owner, repoId, after);
+}
+
+/** `until` is when a repair was filed: it heard each refusal recorded since as that one was recorded. */
+function tellRepair(
   owner: HeldAnswersOwner,
   repoId: string,
   record: BatchRecord,
@@ -146,8 +155,7 @@ export async function declareFixAnswer(
     told = { before: record, after };
     return after;
   });
-  if (wrote && told && told.before.open?.repair !== taskId)
-    tellLaterRepair(owner, repoId, told.after);
+  if (wrote && told) tellLaterRepair(owner, repoId, told.before, told.after);
   if (!refused) void owner.pass(repoId);
   return refused;
 }
@@ -256,7 +264,7 @@ export function settleRepair(owner: HeldAnswersOwner, repoId: string): void {
   if (stands) owner.save(repoId, record);
   const asks = owner.repo(repoId)?.batchAsks;
   if (asks) owner.recordAsks(repoId, repairSettled(asks));
-  if (stands) tellLaterRepair(owner, repoId, record, filed.at);
+  if (stands) tellRepair(owner, repoId, record, filed.at);
 }
 
 export async function declarePassedAnswer(
