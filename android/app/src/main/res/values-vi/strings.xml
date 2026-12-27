@@ -5917,6 +5917,8 @@
     <string name="recordNoteCrewPersonalRead">Đã đọc chỉ dẫn và kỹ năng cá nhân, phiên bản %2$s, trên %1$s.</string>
     <string name="recordNoteCrewPlacedOnRail">đã đặt lên thanh bên: %1$s</string>
     <string name="recordNoteCrewProgramStartedWhileWorking">đã khởi chạy trong lúc làm “%2$s” (%1$s)</string>
+    <string name="recordNoteCrewProjectFilesHeld">Đọc %1$s mất quá nhiều thời gian, nên cuộc trò chuyện này mở ra mà thiếu một số chỉ dẫn và kỹ năng của chính dự án.</string>
+    <string name="recordNoteCrewProjectFilesOutside">Không tải vì liên kết dẫn ra ngoài dự án: %1$s. Để dùng ở đây, hãy đặt một bản sao bên trong dự án.</string>
     <string name="recordNoteCrewQueuedGuidanceDelivered">Đã gửi hướng dẫn vốn chờ đến khi lượt của nó kết thúc</string>
     <string name="recordNoteCrewQuietFor">im lặng %1$s phút</string>
     <string name="recordNoteCrewQuietInsideCall">đang ở trong %1$s suốt %2$s</string>

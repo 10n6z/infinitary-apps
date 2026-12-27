@@ -475,6 +475,8 @@
   "recordNoteCrewPersonalRead": "Instructions et compétences personnelles lues, version {version}, sur {computer}.",
   "recordNoteCrewPlacedOnRail": "placé dans la colonne : {placed}",
   "recordNoteCrewProgramStartedWhileWorking": "démarrée pendant le travail sur « {title} » ({key})",
+  "recordNoteCrewProjectFilesHeld": "La lecture de {files} a pris trop de temps : cette conversation s’est ouverte sans une partie des instructions et compétences du projet.",
+  "recordNoteCrewProjectFilesOutside": "Non chargé, car un lien mène hors du projet : {files}. Pour l’utiliser ici, placez une copie dans le projet.",
   "recordNoteCrewQueuedGuidanceDelivered": "Instructions remises : elles attendaient la fin de son tour",
   "recordNoteCrewQuietFor": "aucune activité depuis {minutes} minutes",
   "recordNoteCrewQuietInsideCall": "dans {tool} depuis {waited}",

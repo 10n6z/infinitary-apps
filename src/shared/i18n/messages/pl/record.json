@@ -491,6 +491,8 @@
   "recordNoteCrewPersonalRead": "Odczytano osobiste instrukcje i umiejętności w wersji {version} ({computer}).",
   "recordNoteCrewPlacedOnRail": "umieszczono na pasku bocznym: {placed}",
   "recordNoteCrewProgramStartedWhileWorking": "uruchomione podczas pracy nad zadaniem „{title}” ({key})",
+  "recordNoteCrewProjectFilesHeld": "Odczyt {files} trwał zbyt długo, więc ta rozmowa otworzyła się bez części własnych instrukcji i umiejętności projektu.",
+  "recordNoteCrewProjectFilesOutside": "Nie wczytano, ponieważ link prowadzi poza projekt: {files}. Aby użyć tego tutaj, umieść kopię w projekcie.",
   "recordNoteCrewQueuedGuidanceDelivered": "Dostarczono wskazówki, które czekały na koniec jego tury",
   "recordNoteCrewQuietFor": "bez aktywności od {minutes} min",
   "recordNoteCrewQuietInsideCall": "w wywołaniu {tool} od {waited}",

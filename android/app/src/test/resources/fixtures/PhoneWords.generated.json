@@ -4490,6 +4490,8 @@
   {"said":{"m":"recordNoteCrewPersonalRead","a":{"computer":"‹computer›","version":"‹version›"}},"words":"Read the personal instructions and skills, version ‹version›, on ‹computer›."},
   {"said":{"m":"recordNoteCrewPlacedOnRail","a":{"placed":"‹placed›"}},"words":"placed on the rail: ‹placed›"},
   {"said":{"m":"recordNoteCrewProgramStartedWhileWorking","a":{"key":"‹key›","title":"‹title›"}},"words":"started while working on \"‹title›\" (‹key›)"},
+  {"said":{"m":"recordNoteCrewProjectFilesHeld","a":{"files":"‹files›"}},"words":"Reading ‹files› took too long, so this conversation opened without some of the project's own instructions and skills."},
+  {"said":{"m":"recordNoteCrewProjectFilesOutside","a":{"files":"‹files›"}},"words":"Not loaded, because a link leads outside the project: ‹files›. To use it here, put a copy inside the project."},
   {"said":{"m":"recordNoteCrewQueuedGuidanceDelivered"},"words":"Delivered guidance that waited for its turn to end"},
   {"said":{"m":"recordNoteCrewQuietFor","a":{"minutes":"‹minutes›"}},"words":"quiet for ‹minutes› minutes"},
   {"said":{"m":"recordNoteCrewQuietInsideCall","a":{"tool":"‹tool›","waited":"‹waited›"}},"words":"inside ‹tool› for ‹waited›"},

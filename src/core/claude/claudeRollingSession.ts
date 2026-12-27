@@ -11,11 +11,13 @@ import { fseventsdGeneration } from "../placed/fseventsdReading";
 import { hostPlatform } from "../platform";
 import { outputCapErrorMessage, type SessionClock } from "../session/bounds";
 import {
+  digestsFrom,
   type PersonalResourceDigests,
   personalPluginSource,
   personalResources,
+  personalResourcesChanged,
 } from "../session/personalResources";
-import { projectSkillFolders } from "../session/projectResources";
+import { projectSkillNames } from "../session/projectResources";
 import {
   type ContractStamp,
   type ModelSession,
@@ -198,7 +200,7 @@ type Life = "open" | "disposing" | "disposed" | "retired";
 
 type OpeningInstructions = {
   id: string;
-  kept: Pick<ClaudeProjectResources, "instructions" | "personalInstructions">;
+  kept: Pick<ClaudeProjectResources, "instructions" | "skippedText" | "personalInstructions">;
 };
 
 /** What a rolling session runs on, resolved at open. */
@@ -578,14 +580,17 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   async renewPersonalIfChanged(): Promise<void> {
     if (this.spec.builtins !== "coding" || this.record.clientTranscript(this.id) === null) return;
     const previous = this.record.personalAtStart(this.id);
-    const current = this.spec.personalResources
-      ? personalResources(
-          claudePersonalHome(this.spec, this.config.env),
-          new Set(projectSkillFolders(this.spec).map((skill) => skill.name)),
-          await personalPluginSource(this.spec),
-        ).digests
-      : undefined;
-    if (JSON.stringify(previous) !== JSON.stringify(current)) this.renewFor(["instructions"]);
+    let current: PersonalResourceDigests | undefined;
+    if (this.spec.personalResources) {
+      const { names, partial } = await projectSkillNames(this.spec);
+      const { digests } = personalResources(
+        claudePersonalHome(this.spec, this.config.env),
+        names,
+        await personalPluginSource(this.spec),
+      );
+      current = digestsFrom(digests, partial);
+    }
+    if (personalResourcesChanged(previous, current)) this.renewFor(["instructions"]);
   }
 
   private renewFor(changed: SessionRenewal["changed"], parts?: SessionRenewal["parts"]): void {
@@ -900,14 +905,20 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       // opened with, as the installed client restores its recorded opening
       // prompt; the SDK's client takes what this attach sends, and a changed
       // file would otherwise rewrite a prompt the cache and history depend on.
-      const { instructions: _instructions, personalInstructions: _personal, ...staged } = project;
+      const {
+        instructions: _instructions,
+        skippedText: _skipped,
+        personalInstructions: _personal,
+        ...staged
+      } = project;
       return { ...staged, ...opening.kept };
     }
-    const { instructions, personalInstructions } = project;
+    const { instructions, skippedText, personalInstructions } = project;
     this.candidate = {
       id: this.id,
       kept: {
         ...(instructions ? { instructions } : {}),
+        ...(skippedText ? { skippedText } : {}),
         ...(personalInstructions !== undefined ? { personalInstructions } : {}),
       },
     };

@@ -5293,6 +5293,8 @@
 "recordNoteCrewPersonalRead" = "%1$@ で全体の指示とスキルのバージョン %2$@ を読み込みました。";
 "recordNoteCrewPlacedOnRail" = "パネル列に配置しました：%1$@";
 "recordNoteCrewProgramStartedWhileWorking" = "「%2$@」（%1$@）の作業中に開始しました";
+"recordNoteCrewProjectFilesHeld" = "%1$@ の読み込みに時間がかかりすぎたため、この会話はプロジェクトの指示とスキルの一部がないまま始まりました。";
+"recordNoteCrewProjectFilesOutside" = "リンク先がプロジェクトの外にあるため、読み込みませんでした：%1$@。ここで使うには、プロジェクトの中にコピーを置いてください。";
 "recordNoteCrewQueuedGuidanceDelivered" = "ターンの終了を待っていたメッセージを届けました";
 "recordNoteCrewQuietFor" = "%1$@分間動きがありません";
 "recordNoteCrewQuietInsideCall" = "%1$@ を %2$@ 実行中";
