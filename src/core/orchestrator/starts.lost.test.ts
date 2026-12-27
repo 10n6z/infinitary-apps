@@ -541,7 +541,11 @@ describe("a task that branches from work kept here", () => {
     saves: boolean,
   ) {
     const git = (...args: string[]) =>
-      execFileSync("git", ["-C", h.repo.path, ...args], { encoding: "utf8" }).trim();
+      execFileSync(
+        "git",
+        ["-C", h.repo.path, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+        { encoding: "utf8" },
+      ).trim();
     git("commit", "--allow-empty", "--quiet", "-m", "feat: cap the meter");
     const saved = git("rev-parse", "HEAD");
     const source = seedTask(h.tasks, {
