@@ -645,6 +645,43 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
         '[job] background job j-14 did not finish: "lsof -ti:3000 | xargs kill" was stopped after 1m 1s, when a stop signal nobody asked for ended Infinitary on this computer. No exit will come. This command may have sent that signal, as one that stops every process on a port does: check that it stops only its own processes before you run it again.',
     },
     {
+      // The same spec, for a job whose output is known: the check comes before its work is done again.
+      name: "stopped by a stop signal nobody asked for, with its output kept",
+      wake: {
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId: "j-15",
+          command: "lsof -ti:3000 | xargs kill",
+          exitCode: null,
+          durationMs: 61_000,
+          interrupted: "quit",
+          unasked: true,
+          output: { path: "/tmp/tasks/j-15.output" },
+        },
+      },
+      words:
+        '[job] background job j-15 did not finish: "lsof -ti:3000 | xargs kill" was stopped after 1m 1s, when a stop signal nobody asked for ended Infinitary on this computer. No exit will come. This command may have sent that signal, as one that stops every process on a port does: check that it stops only its own processes before you run it again; use what it had already done, and run again only what is still missing. Its output is in /tmp/tasks/j-15.output, on the computer that ran it.',
+    },
+    {
+      name: "stopped by a stop signal nobody asked for, its end unseen",
+      wake: {
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId: "j-16",
+          command: "lsof -ti:3000 | xargs kill",
+          exitCode: null,
+          durationMs: 61_000,
+          interrupted: "quit",
+          unasked: true,
+          unseen: true,
+        },
+      },
+      words:
+        '[job] background job j-16 did not report an end: "lsof -ti:3000 | xargs kill" had run for 1m 1s when a stop signal nobody asked for ended Infinitary on this computer, and nobody saw how it ended. It may have finished. No exit will come. This command may have sent that signal, as one that stops every process on a port does: check that it stops only its own processes before you run it again.',
+    },
+    {
       name: "cut by a crash",
       wake: {
         facts: {
