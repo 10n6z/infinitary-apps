@@ -2,7 +2,7 @@
 
 Outside issue #1246 described a crewmate's turn that stayed inside one waiting command, where no message could reach it.
 In 15 days of one computer's records, 64% of Claude crewmates' heavy runs held their turn (11,891 of 18,480 calls).
-A crewmate reads nothing a waiting run prints until its command ends, so the words must come before the start.
+A Claude crewmate reads nothing a run prints while that command holds its turn, so the words must come before the start.
 The captain approved the new sentence on the plan's card (INF-19803, part 3) and wants no harness change on Antigravity.
 
 - `CREWMATE_LOAD_LINE` in `src/core/pi/piResources.ts`, the rule's one home, now tells a Claude or Pi crewmate to start a heavy run as a background command, still with its shell's longest time limit.

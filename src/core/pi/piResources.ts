@@ -604,8 +604,8 @@ function loadLine(start: string): string {
 }
 
 /**
- * The background start is said before the run, since nothing a waiting run
- * prints is read until its command ends.
+ * The background start is said before the run, since a Claude crewmate reads
+ * nothing a run prints while that command holds its turn.
  */
 export const CREWMATE_LOAD_LINE = loadLine(
   // i18n-exempt: served to a crewmate model, never shown to a person

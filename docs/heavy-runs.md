@@ -74,7 +74,7 @@ A run whose very first claim loses its connection has waited for nothing yet, so
 The wrapper waits inside the caller's shell command, so a shell that stops a command after a time limit counts the wait against it.
 The served words tell a Claude or Pi crewmate to start a heavy run as a background command with the longest limit its shell allows (`CREWMATE_LOAD_LINE`).
 Messages then reach it while the run waits and runs, and the run's end wakes it.
-The words come before the start because a crewmate reads nothing a waiting run prints until its command ends.
+The words come before the start because a Claude crewmate reads nothing a run prints while that command holds its turn.
 An Antigravity crewmate is told only to give the run the longest limit (`ANTIGRAVITY_LOAD_LINE`): the captain wants no harness change there, since one can get a person's account banned.
 A Pi crewmate's background commands have no time limit.
 A Claude crewmate's client counts a command's own limit from its start and stops the whole process tree when it passes, so every Claude coding session raises the longest limit a command may ask for to 3 days ([Claude client](claude-client.md), "The crewmate on Claude").
