@@ -1,9 +1,11 @@
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readStandIns } from "../src/core/standIns";
 import { PHONE_PUSH_RELAY } from "../src/shared/phonePush";
-import { builtAppDir, hermeticEnv } from "./e2e/launch";
+import { builtAppDir, finishAfterExit, hermeticEnv } from "./e2e/launch";
 import { scratchDir } from "./helpers/scratchDirs";
 
 const temporaryDirs: string[] = [];
@@ -59,5 +61,74 @@ describe("the hermetic environment", () => {
     const asked = readStandIns(false, env).pushRelayUrl ?? PHONE_PUSH_RELAY;
 
     expect(asked).toBe("http://127.0.0.1:9/v1/push");
+  });
+});
+
+/**
+ * INF-19637, from INF-19035's finding: on a Mac a program the app leaves
+ * running keeps the app's crash handler alive, which holds the app's pipes
+ * and so Playwright's close; the harness then waited two seconds of load time,
+ * about seven on a busy Mac. The app here is a shell that ends at once and
+ * leaves a `sleep` holding its real pipes, and Playwright's close is the
+ * process's own `close` event, which it waits for.
+ */
+describe("closing an app whose pipes another process still holds", () => {
+  const LOAD_CLOCK = Symbol.for("infinitary.loadClock");
+  const scope = globalThis as { [LOAD_CLOCK]?: unknown };
+  let holder: number | undefined;
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    delete scope[LOAD_CLOCK];
+    if (holder !== undefined) process.kill(holder, "SIGKILL");
+    holder = undefined;
+  });
+
+  /** The ended app, its pipes still held, and the close that waits for them. */
+  async function endedApp(): Promise<{
+    child: ChildProcessWithoutNullStreams;
+    closed: Promise<void>;
+  }> {
+    const child = spawn("/bin/sh", ["-c", "sleep 600 & echo $!"]);
+    const closed = once(child, "close").then(() => undefined);
+    const exited = once(child, "exit");
+    const [said] = (await once(child.stdout, "data")) as [Buffer];
+    holder = Number(said.toString());
+    await exited;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    return { child, closed };
+  }
+
+  it("lets go of them on a Mac after a quarter of a second, however little load time passed", async () => {
+    const { child, closed } = await endedApp();
+    // A Mac too busy to give the harness any load time: this clock's timers never fire.
+    scope[LOAD_CLOCK] = {
+      now: () => 0,
+      timer: () => {
+        const stopped = { cancel: () => {}, unref: () => stopped };
+        return stopped;
+      },
+    };
+
+    const finished = finishAfterExit(child, closed, "darwin");
+    await vi.advanceTimersByTimeAsync(249);
+    expect(child.stdout.destroyed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(child.stdout.destroyed).toBe(true);
+    // Its wait past the pipes never times out here, so it ends only because the close did.
+    await finished;
+  });
+
+  it("keeps the two seconds on Linux, where the debugging connection is held too", async () => {
+    const { child, closed } = await endedApp();
+
+    const finished = finishAfterExit(child, closed, "linux");
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(child.stdout.destroyed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(child.stdout.destroyed).toBe(true);
+    await finished;
   });
 });
