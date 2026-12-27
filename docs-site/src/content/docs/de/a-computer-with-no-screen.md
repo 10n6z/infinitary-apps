@@ -51,7 +51,7 @@ Unter Fedora installierst du die .rpm-Datei genauso, mit `sudo dnf install ./inf
 Das Paket installiert auch git und Xvfb, die Infinitary dort zum Laufen braucht.
 
 Unter NixOS installierst du es über deine Systemkonfiguration.
-Kopier auf dieser Seite den Link des Nix-Rezepts und speichere das Rezept neben deiner Konfiguration:
+Kopier auf der Download-Seite den Link des Nix-Rezepts und speichere das Rezept neben deiner Konfiguration:
 
 ```sh
 sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>

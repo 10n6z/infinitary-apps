@@ -4,7 +4,7 @@
       "id": "nix-update-command",
       "kind": "fix",
       "title": "The update command works on every Nix profile",
-      "body": "On NixOS and other systems with Nix, the update notice's command now suits the profile Infinitary is installed in. On a profile that nix profile manages, where the old command was refused, it installs the new version and only then removes the old one, so a failed build keeps your copy. A profile that nix-env manages updates as before. A copy that your Nix configuration installs shows no command, because one would install a second copy: the notice says to replace the recipe there and rebuild. The line Settings → Devices shows to update another Nix computer by hand picks the right way on that computer too.",
+      "body": "On NixOS and other systems with Nix, the update notice's command now suits the profile Infinitary is installed in. Where nix profile manages it, which refused the old command, the new version is installed before the old one is removed, so a failed build keeps your copy. A copy your Nix configuration installs shows no command, since one would install a second copy: the notice says to replace the recipe there and rebuild, also on a computer or phone that controls it. The line Settings → Devices shows for another Nix computer picks the right way there too.",
       "area": "updates",
       "noPicture": "The notice keeps its look: only the command's text changes, or a sentence stands in its place for a copy a Nix configuration installs.",
       "docsSite": [
