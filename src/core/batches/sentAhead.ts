@@ -180,6 +180,7 @@ export class SentAhead {
         `${head}^{tree}`,
         ...[head, ...replaced].flatMap((commit) => ["-p", commit]),
         "-m",
+        // i18n-exempt: a commit message, English as every commit the app writes.
         "chore: keep the commits of the changes waiting for a batch",
       ],
       {

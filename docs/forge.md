@@ -2558,7 +2558,12 @@ Once its base merged:
   It stops before the first waiting change that would wait for this one, such as a part built on it, since each would then wait for the other (`freeOf`, `src/core/batches/lineBehind.ts`).
   A version rebuilt on a batch is told why by the first change ahead it clashes with (`LEFT_OUT_WORDS.aheadInLine`); with none, when the version it is told onto is not the open batch's own, by what it no longer combines with beneath them, the open batch's changes (`LEFT_OUT_WORDS.clashesBatch`) or the branch work goes into (`LEFT_OUT_WORDS.conflict`), rather than by its batch reason, which asks for a rebuild on the batch's version and would send its crewmate onto a version without the changes ahead (INF-10344).
 
-That practice version is published at its own ref only then, one that is no branch or tag (`refs/infinitary/practice/…`, `PRACTICE_REF_PREFIX`), the captain's choice: a host's push triggers watch branches and tags alone, so it starts no check run on any project and shows in no branch list.
+That practice version is published at its own ref only then,
+one that is no branch or tag (`refs/infinitary/practice/…`,
+`PRACTICE_REF_PREFIX`),
+the captain's choice:
+a host's push triggers watch branches and tags alone,
+so it starts no check run on any project and shows in no branch list.
 The crewmate fetches it by that ref; a host that refuses the push tells nothing, and the change is left out as the batch forms.
 The record keeps each published ref (`BatchRecord.practiced`), and a pass deletes it with a push once no told rebuild names it, a ref already gone counting as deleted, so a task that closes or is told again leaves none behind.
 Every clashing change is told as soon as its own try ends,
@@ -2664,7 +2669,12 @@ When the version beneath moves, `movedOnto` decides:
 - any other move carries all of them over the same way (`carriedTrees`, `merge-tree --stdin`).
   While the new version holds the old one, the kinds named above are carried too.
 
-A batch forms from the tip: the tip's changes with approvals that stand, combined with nothing again (`BatchPractice.form`), so a due time or Start now takes a fetch, a push and the pull request, and most of what those send went up before ("Sent ahead of a start" below).
+A batch forms from the tip:
+the tip's changes with approvals that stand,
+combined with nothing again (`BatchPractice.form`),
+so a due time or Start now takes a fetch,
+a push and the pull request,
+and most of what those send went up before ("Sent ahead of a start" below).
 Pressed while a change is tried or the tip is built again, it takes what the tip holds then, and the rest wait for the next batch.
 After the default branch moved it takes the changes up to the first that no longer goes along.
 A change its last try left out for a reason other than a clash,
@@ -2723,7 +2733,7 @@ which takes those already on their way once they are up.
 
 The ref names a kept commit: the tip's version,
 with every commit that version replaced named behind it.
-git reads what a host holds from the commits it is told of,
+What a host holds is read from the commits git is told of,
 so when the tip's commits are written again,
 as when the batch ahead merged,
 their files would all go up again without those names.

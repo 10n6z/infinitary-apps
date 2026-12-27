@@ -598,7 +598,7 @@ export class BatchPractice {
     if (!known || known.changed || stood !== moved || state.setting !== setting) state.epoch += 1;
     state.setting = setting;
     state.tip = next;
-    state.kept ??= tip;
+    if (!read) state.kept = tip;
     return state;
   }
 

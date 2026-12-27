@@ -238,7 +238,7 @@ describe("what waits for a batch, sent ahead of its start", () => {
     lands(at);
 
     const started = await app.start();
-    expect(started.map(({ refs }) => refs)).toEqual([
+    expect(started.map(({ refs }) => refs.sort())).toEqual([
       [`refs/heads/${app.forge.batch?.branch}`, ...aheadRefs(at.bare)],
     ]);
     expect([timesSent(at, "title", started), timesSent(at, "legend", started)]).toEqual([0, 0]);
@@ -259,7 +259,8 @@ describe("what waits for a batch, sent ahead of its start", () => {
   it("leaves nothing where the project lives once no change waits, and starts afresh with the next", async () => {
     const { at, ...app } = await home();
     await app.approve(page(at, "title", 1_000));
-    const [first] = aheadRefs(at.bare);
+    const first = aheadRefs(at.bare);
+    expect(first).toHaveLength(1);
     await app.withdraw("task-title");
     expect([aheadRefs(at.bare), aheadRefs(at.home), app.record().practiced]).toEqual([
       [],
@@ -268,7 +269,7 @@ describe("what waits for a batch, sent ahead of its start", () => {
     ]);
 
     await app.approve(page(at, "legend", 2_000));
-    expect(aheadRefs(at.bare)).not.toEqual([first]);
+    expect(aheadRefs(at.bare)).not.toEqual(first);
     expect((await app.start()).map(({ objects }) => objects)).toEqual([[]]);
   });
 

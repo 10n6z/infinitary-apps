@@ -38,8 +38,6 @@ import {
   type Forge,
   ForgeBranchMissing,
   type ForgeChange,
-  type ForgeCheck,
-  type ForgeChecks,
   ForgeError,
   type ForgePull,
   type ForgeReadiness,
@@ -115,11 +113,11 @@ import {
 } from "./line";
 import { behindNoteWords } from "./lineBehind";
 import { BatchMerges, memberName } from "./merge";
-import { BATCH_NO_CHECKS_WAKE_MS, batchRunsNoChecks, noneStartedOn } from "./noChecks";
+import { BATCH_NO_CHECKS_WAKE_MS, batchRunsNoChecks, noneStartedOn, notRun } from "./noChecks";
 import { BatchPractice, type BatchPracticeSnapshot } from "./practice";
 import { type PushOwner, pushingOf, resumePush, sendPush } from "./pushing";
 import { BatchRebuilds, untoldStack } from "./rebuild";
-import { SentAhead } from "./sentAhead";
+import { type AheadOwner, SentAhead } from "./sentAhead";
 import { type StackDisposition, stackReady } from "./stackPractice";
 import { BatchStories, batchTitle, trialMark } from "./stories";
 import { membersOf, tipHead } from "./tip";
@@ -139,27 +137,6 @@ import { BATCH_WORDS } from "./words";
 import { awaitingWorkflows, workflowsRan } from "./workflows";
 
 export { BATCH_WORDS, type BatchPassedRefusal, batchTitle, NO_DECLARED_FIX_REFUSAL };
-
-/**
- * The checks of a held batch's reading that never ran to an end on its
- * changes, each name once: cancelled, skipped or not finished yet, a manual
- * job nobody started, and a job its project allows to fail that was
- * cancelled. A row that sums up a whole run (`ForgeCheck.summary`) names no
- * check: its jobs are the checks. Undefined when the reading is incomplete,
- * so which checks never ran is not known.
- */
-function notRun(checks: ForgeChecks): string[] | undefined {
-  if (checks.complete === false || checks.problem || checks.notStarted) return undefined;
-  const unfinished = (item: ForgeCheck) =>
-    item.summary !== true &&
-    (item.state === "cancelled" ||
-      item.state === "skipped" ||
-      item.state === "pending" ||
-      (item.state === "neutral" &&
-        (item.manual === true ||
-          (item.failureAllowed === true && /^cancell?ed$/.test(item.status ?? "")))));
-  return [...new Set(checks.items.filter(unfinished).map((item) => item.name))];
-}
 
 export type BatchHeld = {
   repo: RepoView;
@@ -475,19 +452,18 @@ export class Batches {
       save: (repoId, record) => this.save(repoId, record),
       stillAt: (repo) => this.stillAt(repo),
     });
-    this.ahead = new SentAhead({
+    const besideThePass: AheadOwner = {
       record: (repoId) => this.record(repoId),
       save: (repoId, record) => this.save(repoId, record),
       stillAt: (repo) => this.stillAt(repo),
       turn: (repoId, work) => this.serial(repoId, "job", work),
       now: () => options.now(),
-    });
+    };
+    this.ahead = new SentAhead(besideThePass);
     this.practice = new BatchPractice({
+      ...besideThePass,
       options,
       approved: options.approved,
-      record: (repoId) => this.record(repoId),
-      save: (repoId, record) => this.save(repoId, record),
-      stillAt: (repo) => this.stillAt(repo),
       tellOpen: (repoId, change, reason) => this.rebuilds.tellRebuild(repoId, change, reason),
       onPracticed: (repoId) => this.options.checksRead?.(repoId),
       fitted: (repo, tip) => {
@@ -495,7 +471,6 @@ export class Batches {
         this.stories.sendAhead(repo, membersOf(tip), this.options.forgeFor(repo));
       },
       kept: (repo) => this.ahead.kept(repo),
-      turn: (repoId, work) => this.serial(repoId, "job", work),
     });
     this.stories = new BatchStories({
       options,
