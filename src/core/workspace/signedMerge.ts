@@ -20,7 +20,7 @@ export class MergeNotSigned extends SaidError {
     signer: string,
   ) {
     const said: SaidPart = unanswered
-      ? saidPart("settleProblemSigningUnanswered", { seconds: SIGNING_WAIT_MS / 1_000 })
+      ? saidPart("settleProblemSigningUnanswered", { seconds: String(SIGNING_WAIT_MS / 1_000) })
       : saidPart("settleProblemNotSigned");
     super(said, [englishOf(said), signer.trim().slice(0, SIGNER_WORDS)].filter(Boolean).join("\n"));
   }
