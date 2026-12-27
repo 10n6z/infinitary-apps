@@ -53,6 +53,7 @@ import { systemClipboard } from "./pageClipboard";
 import { givePagePrompt } from "./pagePrompt";
 import {
   AskGrants,
+  type AskPermission,
   cookieUrl,
   endAsks,
   firstFrame,
@@ -436,12 +437,14 @@ function grantsAllow(
   // A site's plain-text write, granted while the captain holds the browser (`AskGrants.allowWrites`).
   if (permission === "clipboard-sanitized-write") return grants.has("clipboard-write", origin);
   if (permission !== "media" || media.length === 0) return false;
-  return media.every(
-    (type) =>
-      (type === "video" && grants.has("camera", origin)) ||
-      (type === "audio" && grants.has("microphone", origin)),
-  );
+  return media.every((type) => {
+    const device = DEVICE_OF[type];
+    return device !== undefined && grants.has(device, origin);
+  });
 }
+
+/** The permission each media type of the engine's needs. */
+const DEVICE_OF: Partial<Record<string, AskPermission>> = { video: "camera", audio: "microphone" };
 
 /** Whether the page's browser, or with no page any browser of the session, was let use it. */
 function granted(
@@ -469,17 +472,15 @@ function originOf(url: string): string {
  * are, but what the captain let a site use for now (`pageGrants`).
  */
 function refuseEveryPermission(ses: Session): void {
-  ses.setPermissionRequestHandler((contents, permission, callback, details) =>
+  ses.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const origin = originOf(details.requestingUrl);
+    const media = "mediaTypes" in details ? (details.mediaTypes ?? []) : [];
+    const devices = media.flatMap((type) => DEVICE_OF[type] ?? []);
     callback(
-      granted(
-        ses,
-        contents,
-        permission,
-        originOf(details.requestingUrl),
-        "mediaTypes" in details ? (details.mediaTypes ?? []) : [],
-      ),
-    ),
-  );
+      granted(ses, contents, permission, origin, media) &&
+        (permission !== "media" || pageGrants.get(contents)?.takeCapture(origin, devices) === true),
+    );
+  });
   // The check names the origin as a URL ("http://site/"), not an origin.
   ses.setPermissionCheckHandler((contents, permission, origin, details) =>
     granted(

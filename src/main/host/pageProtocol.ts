@@ -104,6 +104,9 @@ const ASK_PERMISSIONS: Record<HostAskKind, readonly AskPermission[]> = {
   clipboard: ["clipboard-read"],
 };
 
+/** The asks whose yes opens a device. */
+const CAPTURES: ReadonlySet<HostAskKind> = new Set(["camera", "microphone", "camera-microphone"]);
+
 /** A permission an ask, or the captain's hold (`AskGrants.allowWrites`), may grant, by its name in the browser's own protocol. */
 export type AskPermission =
   | "camera"
@@ -124,6 +127,8 @@ export class AskGrants {
   private writing = false;
   /** Counts revokes, so a grant still being made when one runs is taken back too. */
   private revokes = 0;
+  /** What each camera or microphone call the page's guard let run, and that has not ended, may still open. */
+  private readonly calls = new Set<{ origin: string; permissions: readonly AskPermission[] }>();
 
   constructor(
     private readonly apply: (
@@ -148,6 +153,28 @@ export class AskGrants {
       await this.apply(permission, origin, true);
       this.held.add(`${origin} ${permission}`);
     }
+  }
+
+  /** A guard's camera or microphone call is let run; the answer ends it. */
+  letCapture(kind: HostAskKind, origin: string): () => void {
+    const call = { origin, permissions: ASK_PERMISSIONS[kind] };
+    this.calls.add(call);
+    return () => this.calls.delete(call);
+  }
+
+  /**
+   * Whether the engine may open these devices for a site: once for each call
+   * the page's guard let run, since only the guard ends what a call opened
+   * at Return control (`pickerGuard`).
+   */
+  takeCapture(origin: string, permissions: readonly AskPermission[]): boolean {
+    for (const call of this.calls) {
+      if (call.origin !== origin) continue;
+      if (!permissions.every((permission) => call.permissions.includes(permission))) continue;
+      this.calls.delete(call);
+      return true;
+    }
+    return false;
   }
 
   /** The captain holds the browser: `allowWrites` grants a site the clipboard until the revoke. */
@@ -176,6 +203,7 @@ export class AskGrants {
     this.revokes += 1;
     const held = [...this.held];
     this.held.clear();
+    this.calls.clear();
     for (const each of held) {
       const at = each.lastIndexOf(" ");
       await this.apply(each.slice(at + 1) as AskPermission, each.slice(0, at), false).catch(
@@ -611,6 +639,10 @@ function pageAsked(
   state.asking.set(key, { context, ...(sessionId ? { sessionId } : {}), end });
   const tell = (allow: boolean): void => {
     if (!state.asking.has(key) || !page.alive()) return;
+    if (allow && isAskKind(kind) && CAPTURES.has(kind)) {
+      state.holding.capturing.add(sessionId ?? "");
+      void ended.then(page.grants.letCapture(kind, origin));
+    }
     void page
       .sendTo(
         "Runtime.evaluate",
