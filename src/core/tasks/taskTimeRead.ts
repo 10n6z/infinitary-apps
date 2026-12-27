@@ -273,31 +273,32 @@ const wholeOf = ({ record, now }: TaskTimeSources) => ({
   open: record.closedAt === null,
 });
 
-/** A task's time, from created to closed or to now, its wait before a start told apart by why. */
-export function taskTimeFrom(sources: TaskTimeSources): TaskTime {
+/** Each record's span, by the kind of record it is (`RECORD_LANE` gives its lane). */
+export function taskTimeRecords(sources: TaskTimeSources): TimeRecordSpan[] {
   const { record, observations } = sources;
   const events = sources.events.filter(isTimeEvent);
-  const whole = wholeOf(sources);
-  const end = firstStart(sources, events) ?? whole.to;
+  const end = firstStart(sources, events) ?? wholeOf(sources).to;
   const holds = sources.startHolds(end);
   const step = record.delivery?.captainAction;
-  return taskTimeOf({
-    ...whole,
-    records: step
-      ? [
-          ...stepRecords(record, observations, holds.work),
-          // Its own card is read above, where a put-off does not end the wait.
-          ...workRecords(
-            sources,
-            events,
-            observations.filter((each) => each.cardId !== step.cardId),
-          ),
-        ]
-      : [
-          ...unstartedRecords(record, byTime(events), holds, end),
-          ...workRecords(sources, events, observations),
-        ],
-  });
+  if (!step)
+    return [
+      ...unstartedRecords(record, byTime(events), holds, end),
+      ...workRecords(sources, events, observations),
+    ];
+  return [
+    ...stepRecords(record, observations, holds.work),
+    // Its own card is read above, where a put-off does not end the wait.
+    ...workRecords(
+      sources,
+      events,
+      observations.filter((each) => each.cardId !== step.cardId),
+    ),
+  ];
+}
+
+/** A task's time, from created to closed or to now, its wait before a start told apart by why. */
+export function taskTimeFrom(sources: TaskTimeSources): TaskTime {
+  return taskTimeOf({ ...wholeOf(sources), records: taskTimeRecords(sources) });
 }
 
 /**

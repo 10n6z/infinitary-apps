@@ -669,10 +669,64 @@ describe("a wait before a start, told apart by why", () => {
     expect(waits(readOf(h, "stream", 10).split)).toEqual({ work: [], start: [[0, 10]], line: [] });
     h.setClock(20);
     h.tasks.setParent("bay", "stream", "firstmate");
-    // With a part doing the work it has no Start, so it never waited for one.
+    // From then its part does the work, and the wait already told stays told.
     expect(waits(readOf(h, "stream", 30).split)).toEqual({
       work: [[20, 30]],
-      start: [],
+      start: [[0, 20]],
+      line: [],
+    });
+  });
+
+  // A finished stretch keeps its reason: what a clock said before a start or
+  // a drop, it says after.
+  it("ends a wait for Start when a write with no line queued the task, before and after its start or drop", () => {
+    const h = world();
+    for (const id of ["started", "dropped", "again"]) {
+      h.setClock(0);
+      seedTask(h.tasks, {
+        id,
+        title: `Sound the ${id} channel`,
+        ...goal("Sound the channel."),
+        status: "queued",
+        startPolicy: "on-request",
+      });
+    }
+    h.setClock(10);
+    for (const id of ["started", "dropped"]) h.tasks.starts.queueForStart(id);
+    const queued = { work: [], start: [[0, 10]], line: [[10, 30]] };
+    expect(waits(readOf(h, "started", 30).split)).toEqual(queued);
+    expect(waits(readOf(h, "dropped", 30).split)).toEqual(queued);
+    h.setClock(30);
+    h.start("started");
+    h.tasks.starts.keepOnRequest("started");
+    h.tasks.close("dropped", { status: "dropped", reason: "cancelled", actor: "captain" });
+    expect(waits(readOf(h, "started", 50).split)).toEqual(queued);
+    expect(waits(readOf(h, "dropped", 50).split)).toEqual(queued);
+    // A stop on the way dates the row too, and the wait goes on to the claim.
+    h.setClock(40);
+    h.tasks.starts.declareCaptainStop("again", "firstmate");
+    h.setClock(50);
+    h.start("again");
+    expect(waits(readOf(h, "again", 60).split)).toEqual({ work: [], start: [[0, 50]], line: [] });
+  });
+
+  it("claims no wait for Start that a line shows had ended at a time nobody kept", () => {
+    const h = world();
+    h.setClock(0);
+    seedTask(h.tasks, {
+      id: "buoy",
+      title: "Moor the buoy",
+      ...goal("Moor the buoy."),
+      status: "queued",
+      startPolicy: "on-request",
+    });
+    h.setClock(10);
+    h.tasks.starts.queueForStart("buoy");
+    h.setClock(20);
+    h.tasks.updateFields("buoy", { startPolicy: "on-request" }, "captain");
+    expect(waits(readOf(h, "buoy", 30).split)).toEqual({
+      work: [],
+      start: [[20, 30]],
       line: [[0, 20]],
     });
   });
@@ -708,6 +762,34 @@ describe("a wait before a start, told apart by why", () => {
       work: [],
       start: [[0, 15]],
       line: [[15, 20]],
+    });
+  });
+
+  it("claims no wait for Start before a hand-off, or an edit that only repeats the policy, that kept none", () => {
+    const h = world();
+    h.setClock(0);
+    for (const id of ["handed", "edited"])
+      seedTask(h.tasks, {
+        id,
+        title: `Log the ${id} tide`,
+        ...goal("Log the tide."),
+        status: "queued",
+      });
+    h.setClock(10);
+    h.tasks.updateFields("handed", { doer: "firstmate" }, "captain");
+    expect(h.tasks.starts.handToFirstmate("handed", "captain")).toBe(true);
+    h.tasks.updateFields("edited", { startPolicy: "on-request" }, "captain");
+    // As the app wrote these lines before it kept the policy and its move.
+    h.db
+      .prepare(
+        "UPDATE task_events SET data_json = json_remove(data_json, '$.startPolicy', '$.startPolicyChanged') WHERE kind = 'created' OR json_type(data_json, '$.startPolicyChanged') IS NOT NULL",
+      )
+      .run();
+    expect(waits(readOf(h, "handed", 20).split)).toEqual({ work: [], start: [], line: [[0, 20]] });
+    expect(waits(readOf(h, "edited", 20).split)).toEqual({
+      work: [],
+      start: [[10, 20]],
+      line: [[0, 10]],
     });
   });
 

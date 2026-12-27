@@ -20,7 +20,7 @@ type Hold = { from: number; to: number | null };
 type WaitEvent = Pick<TaskEvent, "at" | "kind" | "data" | "ref">;
 type WaitRecord = Pick<
   TaskRecord,
-  "kind" | "status" | "createdAt" | "closedAt" | "startPolicy" | "shape" | "delivery"
+  "kind" | "status" | "createdAt" | "startedAt" | "closedAt" | "startPolicy" | "shape" | "delivery"
 >;
 
 /** What held the start that the task's own row and timeline do not say. */
@@ -122,9 +122,11 @@ function policySet(
   const data = event.data;
   if (!data || event.kind === "created") return undefined;
   const changes = data.changes as { startPolicy?: unknown } | undefined;
-  const edited = data.startPolicyChanged === true ? changes?.startPolicy : undefined;
-  const to = data.startPolicy ?? edited;
+  const to = data.startPolicy ?? changes?.startPolicy;
   if (!isPolicy(to)) return undefined;
+  // An edit names the policy it set even where the task already had it, and
+  // only a newer line says that it moved.
+  if (data.startPolicy === undefined && data.startPolicyChanged !== true) return { to };
   // The line that ends a stop repeats the policy the task keeps (`TaskStarts.endCaptainHold`).
   if (data.holdEnded !== undefined) return { to, before: to };
   // A failed or returned start is put on request whatever it was before.
@@ -146,6 +148,8 @@ function filedPolicy(
   const saved = events.find((event) => event.kind === "created")?.data?.startPolicy;
   if (isPolicy(saved)) return saved;
   for (const event of events) {
+    // The hand-off puts a task on request whatever it was before.
+    if (event.data?.handedToFirstmate === true) return undefined;
     const set = policySet(event);
     if (set) return set.before;
   }
@@ -155,9 +159,35 @@ function filedPolicy(
 }
 
 /**
+ * When a write with no line of its own queued a task on request since
+ * `since`: the row dates it, and a start or a close leaves that date. A stop,
+ * a hold's end and a failed start date the row too, each beside its own
+ * line. A started task reads on request again (`keepOnRequest`), so
+ * only one that never started shows it was not queued.
+ */
+function queuedUnsaid(
+  record: WaitRecord,
+  events: readonly WaitEvent[],
+  since: number,
+): number | null {
+  const at = record.shape?.start_wait_since?.policy;
+  if (at === undefined || at <= since) return null;
+  const unstarted = record.status === "open" || record.startedAt === null;
+  if (unstarted && record.startPolicy === "on-request") return null;
+  const said = events.some(
+    (event) =>
+      event.at === at &&
+      (event.data?.captainStop === true || policySet(event)?.to === "on-request"),
+  );
+  return said ? null : at;
+}
+
+/**
  * Each stretch the task was on request with its start not asked for. A
  * later line that puts it back on request, such as a failed start's, begins
- * another. `events` run oldest first.
+ * another. A line that moves it back from when-ready while a stretch runs
+ * shows that something queued it at a time nobody kept, so that stretch
+ * claims nothing. `events` run oldest first.
  */
 function requestHolds(record: WaitRecord, events: readonly WaitEvent[]): Hold[] {
   const holds: Hold[] = [];
@@ -169,19 +199,13 @@ function requestHolds(record: WaitRecord, events: readonly WaitEvent[]): Hold[] 
   for (const event of events) {
     if (asksForStart(event)) end(event.at);
     else {
-      const set = policySet(event)?.to;
-      if (set === "when-ready") end(event.at);
-      else if (set === "on-request") since ??= event.at;
+      const set = policySet(event);
+      if (set?.to === "when-ready") end(event.at);
+      else if (set?.to === "on-request")
+        since = set.before === "when-ready" ? event.at : (since ?? event.at);
     }
   }
-  if (since !== null) {
-    // Some writes queue a task with no line of their own; the row dates the change.
-    const moved =
-      record.status === "open" && record.startPolicy === "when-ready"
-        ? record.shape?.start_wait_since?.policy
-        : undefined;
-    holds.push({ from: since, to: moved !== undefined && moved > since ? moved : null });
-  }
+  if (since !== null) holds.push({ from: since, to: queuedUnsaid(record, events, since) });
   return holds;
 }
 
@@ -266,9 +290,17 @@ export function unstartedRecords(
       })),
     );
   const work = cut([...holds.work, ...holds.parts]);
-  // A parent whose parts do its work has no Start, and only work a crewmate does has one.
-  const parent = cut(holds.parts).length > 0;
-  const asked = record.kind === "work" && !parent ? cut(requestHolds(record, events)) : [];
+  // Only work a crewmate does has a Start, and none from its first part on, whose parts do its work.
+  const parted = Math.min(end, ...holds.parts.map((part) => part.from));
+  const asked =
+    record.kind === "work"
+      ? cut(
+          requestHolds(record, events).map(({ from, to }) => ({
+            from,
+            to: Math.min(to ?? parted, parted),
+          })),
+        )
+      : [];
   return [
     ...work.map((span): TimeRecordSpan => ({ record: "held-by-work", ...span })),
     ...asked.map((span): TimeRecordSpan => ({ record: "start-on-request", ...span })),

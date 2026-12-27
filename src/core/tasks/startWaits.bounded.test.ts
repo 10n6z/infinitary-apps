@@ -13,8 +13,8 @@ import { type TaskTimeSources, taskTimeFrom, unsplitTimeFrom } from "./taskTimeR
 // below a bound, on tasks the app's own writers write, a step a minute:
 //
 // 1. Before its start, every moment of a task is in Waiting on other work
-//    while other work holds it, in Waiting for Start while it is on request
-//    and not asked for, and in Waiting in line only when neither is so. The
+//    while other work holds it, in Waiting for Start while it is on request,
+//    not asked for and without a part yet, and in Waiting in line only when neither is so. The
 //    three together are exactly what the clock without the split calls
 //    Waiting in line.
 // 2. Every moment of a step only the person can do is in exactly one of
@@ -184,7 +184,6 @@ describe("a task's wait before its start", () => {
       const sources = h.sources(id);
       const split = taskTimeFrom(sources);
       const unsplit = unsplitTimeFrom(sources);
-      const parent = states.some((state) => state.part !== "none");
       states.forEach((state, minute) => {
         const why = `${policy}, ${steps.join(", ")}: minute ${minute}`;
         if (state.started) {
@@ -195,7 +194,8 @@ describe("a task's wait before its start", () => {
           (state.linked && state.work !== "done") ||
           state.other === "open" ||
           state.part === "open";
-        const asked = state.asking && !parent;
+        // Its parts do its work from the first on, so it has no Start to wait for.
+        const asked = state.asking && state.part === "none";
         const expected: TaskTimeLane[] = [
           ...(asked ? ["waiting-for-start" as const] : []),
           ...(held ? ["waiting-on-work" as const] : []),
