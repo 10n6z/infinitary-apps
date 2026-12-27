@@ -74,6 +74,11 @@ English is the source and keeps every address it has.
 Each other language lives under its catalog tag in lowercase, such as `/ar/` or `/zh-hans/`, with its pages in `docs-site/src/content/docs/<tag in lowercase>/`.
 A language ships when that folder exists; its pages carry the catalog tag as their `lang`, and Arabic runs right to left.
 A language appears only with every page translated, so no reader gets a translated frame around English words.
+A translated page's link to the website's downloads page goes to that language's own downloads page,
+`https://getinfinitary.com/<segment>/downloads/`,
+which the website serves in every shipped language;
+English's link to `/downloads/` compares as that address,
+so a translation that returns to English's page is refused.
 
 A catalog language that has not shipped yet answers its addresses with a temporary redirect to the same English page, written by the build to `dist/_redirects`, so a link to it never leads nowhere.
 Every page names itself as its canonical address and its version in each shipped language, with English as `x-default`, as alternates, and the sitemap carries the same, its `x-default` added by the build since Starlight's sitemap names only the languages; the language menu names each shipped language in itself.

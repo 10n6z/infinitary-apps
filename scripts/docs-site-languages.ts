@@ -125,9 +125,9 @@ function keptFrontmatter(lines: string[]): string[] {
 export const WEBSITE_ORIGIN = "https://getinfinitary.com";
 
 /**
- * The English downloads page on the marketing site. The Russian page links to
- * `https://getinfinitary.com/ru/downloads/` instead, so English's link compares
- * as that address when the page is checked against Russian.
+ * The downloads page on the marketing site, English's at its root. Each translated
+ * page links to its own language's downloads page (`/<segment>/downloads/`), so
+ * English's link compares as the translation's address when the page is checked against it.
  */
 const DOWNLOADS_PAGE = "/downloads/";
 
@@ -180,11 +180,11 @@ export function structureOf(
   const route = `${SITE_ORIGIN}${routeOf(name, segment)}`;
   const unprefixed = (href: string) => {
     const url = URL.parse(href, route);
-    // The Russian page's downloads link is its own page's address, and English's
-    // downloads link compares as that address; every other website link is kept as written.
+    // A translated page's downloads link is its own language's address, and English's
+    // downloads link compares as the checked translation's address; every other website link is kept as written.
     if (url?.origin === WEBSITE_ORIGIN) {
-      if (!segment && translatedSegment === "ru" && url.pathname === DOWNLOADS_PAGE)
-        return `${WEBSITE_ORIGIN}/ru${DOWNLOADS_PAGE}${url.search}${url.hash}`;
+      if (!segment && translatedSegment && url.pathname === DOWNLOADS_PAGE)
+        return `${WEBSITE_ORIGIN}/${translatedSegment}${DOWNLOADS_PAGE}${url.search}${url.hash}`;
       return href;
     }
     if (!url || url.origin !== SITE_ORIGIN) return href;
