@@ -116550,6 +116550,41 @@ var PhoneCardCatalog = (function(exports) {
     }
     return `X app`;
   }
+  function keptAllowance() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر الدمج حاليًا: المهمة تنتظر رصيد باقتك. قرار الدمج محفوظ، ويُنفَّذ بعد أن يعود الرصيد.`;
+      case "cs":
+        return `Zatím nelze sloučit: úkol čeká na limit vašeho tarifu. Vaše sloučení zůstává naplánované a proběhne, jakmile bude limit zpět.`;
+      case "de":
+        return `Noch kein Zusammenführen möglich: Die Aufgabe wartet auf das Kontingent deines Tarifs. Dein Zusammenführen bleibt vorgemerkt und läuft, sobald das Kontingent wieder da ist.`;
+      case "es":
+        return `Todavía no se puede fusionar: la tarea espera la asignación de tu plan. Tu fusión queda pendiente y se hace cuando vuelva la asignación.`;
+      case "fr":
+        return `Fusion impossible pour l’instant : la tâche attend l’allocation de votre forfait. Votre fusion est conservée et s’exécutera dès que l’allocation sera revenue.`;
+      case "ja":
+        return `まだマージできません：タスクはプランの利用枠を待っています。マージの承認はそのまま残り、利用枠が戻ると実行されます。`;
+      case "ko":
+        return `아직 병합할 수 없어요: 작업이 요금제 사용 한도를 기다리고 있어요. 병합 승인은 유지되며, 사용 한도가 돌아오면 병합해요.`;
+      case "pl":
+        return `Nie można jeszcze scalić: zadanie czeka na limit twojego planu. Twoje scalenie jest zachowane i zostanie wykonane, gdy limit wróci.`;
+      case "pt-BR":
+        return `Ainda não é possível mesclar: a tarefa aguarda a franquia do seu plano. Sua mesclagem está guardada e acontece assim que a franquia voltar.`;
+      case "ru":
+        return `Пока нельзя слить: задача ждёт лимита вашего тарифа. Ваше слияние сохранено и выполнится, как только лимит вернётся.`;
+      case "vi":
+        return `Chưa thể gộp: tác vụ đang chờ hạn mức gói của bạn. Lệnh gộp của bạn được giữ lại và sẽ chạy khi hạn mức trở lại.`;
+      case "zh-Hans":
+        return `暂时无法合并：任务在等待你的套餐额度。你的合并已保留，额度恢复后就会执行。`;
+      case "zh-Hant":
+        return `還不能合併：任務在等待你的方案額度。你的合併會保留，額度恢復後就會執行。`;
+      case "en-XA":
+        return `[Çáññöţ ɱéŕĝé ýéţ: ţĥé ţášķ îš ŵáîţîñĝ ƒöŕ ýöûŕ þļáñ'š áļļöŵáñçé. Ýöûŕ ɱéŕĝé îš ķéþţ áñð ŕûñš öñçé ţĥé áļļöŵáñçé îš ƀáçķ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Cannot merge yet: the task is waiting for your plan's allowance. Your merge is kept and runs once the allowance is back.‬`;
+    }
+    return `Cannot merge yet: the task is waiting for your plan's allowance. Your merge is kept and runs once the allowance is back.`;
+  }
   function keptChecks() {
     switch (currentLanguage()) {
       case "ar":
@@ -116654,6 +116689,41 @@ var PhoneCardCatalog = (function(exports) {
         return `‮Cannot merge yet: it conflicts with newer work in the project. Your merge is kept and runs once its crewmate has brought it up to date and its checks pass.‬`;
     }
     return `Cannot merge yet: it conflicts with newer work in the project. Your merge is kept and runs once its crewmate has brought it up to date and its checks pass.`;
+  }
+  function keptContinuation() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر الدمج حاليًا: المهمة تنتظر متابعتها المجدولة. قرار الدمج محفوظ، ويُنفَّذ بعد أن تتابع المهمة.`;
+      case "cs":
+        return `Zatím nelze sloučit: úkol čeká na své naplánované pokračování. Vaše sloučení zůstává naplánované a proběhne, jakmile bude úkol pokračovat.`;
+      case "de":
+        return `Noch kein Zusammenführen möglich: Die Aufgabe wartet auf ihre geplante Fortsetzung. Dein Zusammenführen bleibt vorgemerkt und läuft, sobald die Aufgabe weitergeht.`;
+      case "es":
+        return `Todavía no se puede fusionar: la tarea espera su continuación programada. Tu fusión queda pendiente y se hace cuando la tarea continúe.`;
+      case "fr":
+        return `Fusion impossible pour l’instant : la tâche attend sa reprise planifiée. Votre fusion est conservée et s’exécutera dès que la tâche reprendra.`;
+      case "ja":
+        return `まだマージできません：タスクは予定された再開を待っています。マージの承認はそのまま残り、タスクが再開すると実行されます。`;
+      case "ko":
+        return `아직 병합할 수 없어요: 작업이 예약된 재개를 기다리고 있어요. 병합 승인은 유지되며, 작업이 다시 시작되면 병합해요.`;
+      case "pl":
+        return `Nie można jeszcze scalić: zadanie czeka na zaplanowaną kontynuację. Twoje scalenie jest zachowane i zostanie wykonane, gdy zadanie będzie kontynuowane.`;
+      case "pt-BR":
+        return `Ainda não é possível mesclar: a tarefa aguarda sua continuação agendada. Sua mesclagem está guardada e acontece assim que a tarefa continuar.`;
+      case "ru":
+        return `Пока нельзя слить: задача ждёт запланированного продолжения. Ваше слияние сохранено и выполнится, как только задача продолжится.`;
+      case "vi":
+        return `Chưa thể gộp: tác vụ đang chờ lần tiếp tục đã lên lịch. Lệnh gộp của bạn được giữ lại và sẽ chạy khi tác vụ tiếp tục.`;
+      case "zh-Hans":
+        return `暂时无法合并：任务在等待预定的继续运行。你的合并已保留，任务继续后就会执行。`;
+      case "zh-Hant":
+        return `還不能合併：任務在等待排定的繼續執行。你的合併會保留，任務繼續後就會執行。`;
+      case "en-XA":
+        return `[Çáññöţ ɱéŕĝé ýéţ: ţĥé ţášķ îš ŵáîţîñĝ ƒöŕ îţš šçĥéðûļéð çöñţîñûáţîöñ. Ýöûŕ ɱéŕĝé îš ķéþţ áñð ŕûñš öñçé ţĥé ţášķ çöñţîñûéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Cannot merge yet: the task is waiting for its scheduled continuation. Your merge is kept and runs once the task continues.‬`;
+    }
+    return `Cannot merge yet: the task is waiting for its scheduled continuation. Your merge is kept and runs once the task continues.`;
   }
   function keptDecisionQuestion(input) {
     const title = input.title;
@@ -365769,9 +365839,11 @@ var PhoneCardCatalog = (function(exports) {
     integrationsXSetupTitle,
     integrationsXSetupTraining,
     integrationsXSetupWhichApp,
+    keptAllowance,
     keptChecks,
     keptChecksFailed,
     keptConflict,
+    keptContinuation,
     keptDecisionQuestion,
     keptDecisionWait,
     keptDraft,
@@ -375220,9 +375292,11 @@ var PhoneCardCatalog = (function(exports) {
     "integrationsXSetupTitle": [],
     "integrationsXSetupTraining": [],
     "integrationsXSetupWhichApp": [],
+    "keptAllowance": [],
     "keptChecks": [],
     "keptChecksFailed": [],
     "keptConflict": [],
+    "keptContinuation": [],
     "keptDecisionQuestion": ["title"],
     "keptDecisionWait": [],
     "keptDraft": [],
@@ -384676,9 +384750,11 @@ var PhoneCardCatalog = (function(exports) {
     integrationsXSetupTitle,
     integrationsXSetupTraining,
     integrationsXSetupWhichApp,
+    keptAllowance,
     keptChecks,
     keptChecksFailed,
     keptConflict,
+    keptContinuation,
     keptDecisionQuestion,
     keptDecisionWait,
     keptDraft,
