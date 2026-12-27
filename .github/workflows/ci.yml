@@ -99,7 +99,8 @@ on:
   pull_request:
 
 # The change's base reads the batch's runs to find an earlier batch version a
-# pushed branch is built on (.github/actions/change-base).
+# pushed branch is built on (.github/actions/change-base), and the job order
+# step reads the branch's own runs for an earlier pass.
 permissions:
   contents: read
   actions: read
@@ -153,7 +154,7 @@ jobs:
       # The parts of the tests a change reaches past REACH_PARTS_AT_ONCE,
       # which reached-tests-wide-parts runs; empty when they take no more.
       reach-parts: ${{ steps.reach-parts.outputs.later }}
-      # 'true' when the version changes what the job order stand-ins run or check.
+      # 'true' when the job order stand-ins must run on this version.
       job-order: ${{ steps.job-order.outputs.run }}
     steps:
       # A pull request's merge commit and its base parent, for the notes
@@ -238,22 +239,7 @@ jobs:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
           size-headroom: true
           main-files: true
-      # A stand-in differs from the base's exactly when a job, need, condition
-      # or output of its source workflow changed (docs/testing/job-order.md); `pnpm check` below refuses one not regenerated.
-      # It runs on a branch built on a batch's version too, measured from that
-      # version, since the batch's own run starts no stand-in: a held batch's
-      # fix to a job order would otherwise merge with none.
-      - name: Find job order changes
-        id: job-order
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) }}
-        run: |
-          changed=$(git diff --name-only --no-renames "$CHANGE_BASE" HEAD -- \
-            '.github/workflows/*job-order*' .github/workflows/ci.yml \
-            scripts/generate-job-order.ts scripts/check-job-order.ts)
-          if [ -n "$changed" ]; then
-            echo 'run=true' >> "$GITHUB_OUTPUT"
-          fi
-      # On a branch built on a batch's version the job order step, the setup,
+      # On a branch built on a batch's version the setup, the job order step,
       # the release notes check, the install and pnpm check still run, measured from that
       # version, and every other step after the base step skips: a held
       # batch's fix that broke the raw-words ledger passed this check and held
@@ -264,6 +250,20 @@ jobs:
         with:
           node-version: 24
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+      # A stand-in differs from the base's exactly when a job, need, condition
+      # or output of its source workflow changed (docs/testing/job-order.md); `pnpm check` below refuses one not regenerated.
+      # The stand-ins start for such a change unless they passed at an earlier
+      # version of the branch with everything they read the same.
+      # It runs on a branch built on a batch's version too, measured from that
+      # version, since the batch's own run starts no stand-in: a held batch's
+      # fix to a job order would otherwise merge with none. Plain Node, no
+      # install.
+      - name: Find job order changes
+        id: job-order
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) }}
+        run: node scripts/job-order-status.ts --base "$CHANGE_BASE"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       # A change adds its release note or exclusion and the ledger stays
       # consistent (docs/release-notes.md "The release check"), read by main's
       # current rules on the branch merged onto main, so a rule main gained
