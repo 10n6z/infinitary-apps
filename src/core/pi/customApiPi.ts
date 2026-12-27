@@ -235,8 +235,13 @@ function enforcePolicy(input: CustomGeneration, payload: unknown): Record<string
     delete body.service_tier;
   }
   const retention = input.cacheRetention ?? customDefaultCacheRetention(input.protocol);
-  if (retention === "long" && input.capabilities?.longCacheTtl && body.prompt_cache_options)
-    body.prompt_cache_options = { ttl: input.capabilities.longCacheTtl };
+  // A line checked before \`longCacheTtl\` existed was checked with no cache
+  // option, so it keeps sending none; Pi's 30 minutes is OpenAI's default.
+  if (retention === "long" && body.prompt_cache_options) {
+    if (input.capabilities?.longCacheTtl)
+      body.prompt_cache_options = { ttl: input.capabilities.longCacheTtl };
+    else delete body.prompt_cache_options;
+  }
   if (retention === "none") {
     // Pi's {mode: "explicit"} at none would switch the server's automatic
     // caching off for a line saved at none; a file's sampling fields never

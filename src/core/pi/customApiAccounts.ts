@@ -581,6 +581,10 @@ export class CustomApiAccountOwner {
         home.refused.has(model.id) ||
         draft.failures.has(model.id) ||
         sentLine(draft.input.protocol, checked) !== sentLine(draft.input.protocol, model) ||
+        // The home's check may predate the 12-hour lifetime this snapshot asks
+        // for at Long, so this computer checks that request itself.
+        (draft.capabilities?.[model.id]?.longCacheTtl &&
+          (model.cacheRetention ?? customDefaultCacheRetention(draft.input.protocol)) === "long") ||
         this.proofMatches(draft, model.id)
       )
         continue;

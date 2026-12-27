@@ -352,13 +352,13 @@ describe("prompt_cache_options on a profile with explicit cache mode", () => {
     expect(await send("openai-responses", "short")).not.toHaveProperty("prompt_cache_options");
   });
 
-  it("keeps a line saved before the 12-hour lifetime on Pi's 30 minutes", async () => {
+  it("sends no cache option for a line saved before the 12-hour lifetime", async () => {
     const { longCacheTtl: _, ...checkedBefore } = customCapabilities(
       "openai-responses",
       explicitProfile ?? "",
     );
     const body = await send("openai-responses", "long", undefined, checkedBefore);
-    expect(body.prompt_cache_options).toEqual({ ttl: "30m" });
+    expect(body).not.toHaveProperty("prompt_cache_options");
   });
 
   it("strips Pi's explicit mode at none and sends no cache key", async () => {
