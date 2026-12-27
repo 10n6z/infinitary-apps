@@ -9510,10 +9510,12 @@ settleProblemHostRefused
 settleProblemHostUnreached		
 settleProblemLocalConflict		
 settleProblemMissingHere		
+settleProblemNotSigned		
 settleProblemNotSignedIn		
 settleProblemProjectNotFound		
 settleProblemSignInAgain		
 settleProblemSignInRefused		
+settleProblemSigningUnanswered	seconds	
 settleProblemStopped		
 settleProblemUncommittedEdits		
 settleProblemUnknown		
@@ -9538,6 +9540,7 @@ settleReviewRestRiskEnd	risk,verdict
 settleReviewUncovered	head	
 settleRunRest	age,head,run	
 settleRunningFor	duration	
+settleSigning		
 settleVerdictBaselineBlocked		
 settleVerdictFailsOnMain		
 settleVerdictMainLine	age,head	
