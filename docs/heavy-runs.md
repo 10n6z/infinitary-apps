@@ -87,10 +87,9 @@ When the launcher starts but its request is refused, it answers `CLAIM_UNSTARTED
 The wrapper says once for each such spell that this computer cannot start another process, that the run keeps waiting and that its program has not started.
 Nothing counts these claims, so a spell of any length only lengthens the wait, and `lostLimit` never sees one, since no request left.
 The program still starts only on a fresh running answer: a start refused between that answer and the program, such as the read of the wrapper's parent on a Mac, asks for that answer again.
-An exit trap would make bash hold a hangup,
-quit or termination signal until its request ends,
+An exit trap would make bash hold a hangup or termination signal until its request ends,
 and lose one that comes during the `exec`,
-so the wrapper gives those three back their own effect and each still ends the waiting shell at once.
+so the wrapper gives those two back their own effect and each still ends the waiting shell at once.
 When the supervisor's turn comes to start the program and the system refuses, it says so once and tries again every 2 seconds until it can or a signal ends it.
 On Windows the wrapper ends instead,
 saying its program never started:

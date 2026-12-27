@@ -423,13 +423,14 @@ ask_again() {
   exec "$BASH" "$0" _again "$group" "$outerWrapper" "${retryDelay:-2}" "$lost" \
     run --processors "$cpu" --memory-mib "$memory" -- "${program[@]}"
 }
-# An exit trap makes bash catch the signals that end it, so one that came as it
+# An exit trap makes bash catch a hangup or a termination, so one that came as it
 # execs would be lost, and a cancelled run would go on or start its program.
 # Trapping each first and resetting it after gives it back its own effect: it
-# ends this shell at once. One that comes in between is sent again.
-for signal in HUP QUIT TERM; do trap "trap - $signal; kill -$signal $$" "$signal"; done
+# ends this shell at once. One that comes in between is sent again. An interrupt
+# comes to the whole group, so the request it ends brings this shell to its end.
+for signal in HUP TERM; do trap "trap - $signal; kill -$signal $$" "$signal"; done
 trap ask_again EXIT
-trap - HUP QUIT TERM
+trap - HUP TERM
 # Bash's own words for a refused start go unsaid, since say_refused has plain ones.
 cadence() {
   starting=1
