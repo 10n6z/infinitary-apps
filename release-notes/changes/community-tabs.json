@@ -9,7 +9,7 @@
       "picture": {
         "dark": "community-tabs-dark.webp",
         "light": "community-tabs-light.webp",
-        "alt": "Settings open on Community's Mine tab: a list of runbooks and a list of panels the person made, each with a line saying whether it is shared, and buttons to share it, share a new version or take it back."
+        "alt": "Community's Mine tab in Settings: runbooks and a panel the person made, each with a line saying how it is shared, and buttons to share a new version or take it back."
       },
       "docsSite": [
         "settings"
