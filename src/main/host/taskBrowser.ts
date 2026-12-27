@@ -667,7 +667,7 @@ async function drivePage(
 ): Promise<HostBrowserPage> {
   taskWindows.add(win);
   const contents = win.webContents;
-  // From here, since a window's opener may use a device through it before its guard is in.
+  // From here, so no camera or microphone call let run from now on is missed.
   const endUnfollowed = unfollowedCaptures(contents, grants);
   pageRefusals.set(contents, open.onRefused);
   // A page another page opened is let use what its browser was.
@@ -983,14 +983,12 @@ async function drivePage(
 }
 
 /**
- * What Return control ends beyond the guard's own tracks. This engine runs
- * the opener's script in a window it opens before the host reaches that
- * window, so a frame the script makes there has the browser's own functions,
- * whose copies of a track no guard sees and which outlive the window. So once
- * a page of the browser has opened a window, each page of a site that was let
- * use a camera or microphone since the last return is loaded again, which
- * ends every track of its documents. Read as the return begins, it answers
- * that load, or nothing.
+ * What Return control does beyond ending the guard's own tracks. A track's
+ * copy can outlive the window it was made in, and only a load ends every
+ * track of a document whether or not a guard keeps it. So once a page of the
+ * browser has opened a window, each page of a site that was let use a camera
+ * or microphone since the last return is loaded again. Read as the return
+ * begins, it answers that load, or nothing.
  */
 function unfollowedCaptures(
   contents: WebContents,

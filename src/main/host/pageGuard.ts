@@ -257,8 +257,8 @@ export function pickerGuard(
     try { apply(own, self, call); } catch (error) { settled(); throw error; }
   };
   const unasked = () => {};
-  // A window the page opened has its own guard's functions already in
-  // Chrome's engine, and still the browser's in the built-in one.
+  // A window the page opened has its own guard's functions already, and
+  // they stay: that guard keeps the tracks of its own document.
   const browsersOwn = (call) => apply(includes, apply(sourceOf, call, []), ["[native code]"]);
   const guardCaptures = (realm) => {
     const here = realm === globalThis;
