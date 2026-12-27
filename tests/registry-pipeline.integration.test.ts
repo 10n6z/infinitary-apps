@@ -709,12 +709,12 @@ describe("upkeep", () => {
     hub.open(1, octocat, file(listing()));
     await run(hub, 1);
     const gh = hub.client();
-    expect(await markGone({ gh, served: async () => true })).toEqual([]);
-    expect(await markGone({ gh, served: async () => null })).toEqual([]);
-    expect(await markGone({ gh, served: async () => false })).toEqual(["tokyo-clock"]);
+    expect((await markGone({ gh, served: async () => true })).gone).toEqual([]);
+    expect((await markGone({ gh, served: async () => null })).gone).toEqual([]);
+    expect((await markGone({ gh, served: async () => false })).gone).toEqual(["tokyo-clock"]);
     expect(index(hub)[0]?.withdrawn).toEqual({ reason: "gone" });
     hub.repositories.clear();
-    expect(await markGone({ gh, served: async () => true })).toEqual([]);
+    expect((await markGone({ gh, served: async () => true })).gone).toEqual([]);
   });
 
   it("makes the index again from the listing files, so a maintainer's edit reaches it", async () => {
@@ -726,7 +726,7 @@ describe("upkeep", () => {
       "index.json": { content: hub.files()["index.json"] as string, mode: "100644" },
       "listings/tokyo-clock.json": { content: JSON.stringify(edited), mode: "100644" },
     });
-    expect(await markGone({ gh: hub.client(), served: async () => true })).toEqual([]);
+    expect((await markGone({ gh: hub.client(), served: async () => true })).gone).toEqual([]);
     expect(index(hub)).toEqual([edited]);
     const before = hub.refs.registry;
     await markGone({ gh: hub.client(), served: async () => true });

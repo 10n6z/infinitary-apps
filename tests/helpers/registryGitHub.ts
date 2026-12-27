@@ -30,6 +30,8 @@ export type Pull = {
 type Repository = {
   id: number;
   private: boolean;
+  /** GraphQL keeps this one to itself and still answers for the others it was asked about. */
+  forbidden?: boolean;
   owner: { id: number };
   branch?: { oid: string; committedDate: string }[];
   others?: { oid: string; committedDate: string }[];
@@ -358,8 +360,9 @@ export class FakeRegistry {
         /^(r\d+): repository\(owner: "(.+?)", name: "(.+?)"\)/,
       ) as string[];
       const held = this.repositories.get(`${owner}/${repo}`);
-      if (!held) {
-        errors.push({ type: "NOT_FOUND", path: [name], message: "Could not resolve" });
+      if (!held || held.forbidden) {
+        const type = held ? "FORBIDDEN" : "NOT_FOUND";
+        errors.push({ type, path: [name], message: "Could not resolve" });
         return [name, null];
       }
       const { branch = [], others = [] } = held;

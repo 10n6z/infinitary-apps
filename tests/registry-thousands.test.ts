@@ -166,77 +166,84 @@ describe("an answer it could not get", () => {
     return numbered === "public" && cloned === false;
   };
 
-  it("marks nothing gone, in every combination of answers", async () => {
-    const cases = BATCHED.flatMap((batched) =>
-      HISTORY.flatMap((history) =>
+  // A history that fails does so for all it was asked about at once, so each of its answers has a night of its own.
+  it.each(HISTORY)(
+    "marks nothing gone, in every combination of answers, history %s",
+    async (history) => {
+      const cases = BATCHED.flatMap((batched) =>
         NUMBERED.flatMap((numbered) =>
           CLONED.map((cloned) => ({ batched, history, numbered, cloned })),
         ),
-      ),
-    );
-    expect(cases).toHaveLength(420);
-    const listings = manyListings(cases.length);
-    const hub = new FakeRegistry();
-    publish(hub, listings);
-    const of = new Map(listings.map((listing, i) => [listing, cases[i] as (typeof cases)[number]]));
-    const later = { oid: "f".repeat(40), committedDate: "2026-12-20T10:00:00Z" };
-    for (const [listing, { batched }] of of) {
-      const repository = repositoryOf(hub, listing);
-      const own = { oid: newestOf(listing), committedDate: "2026-12-01T10:00:00Z" };
-      repository.branch = [own, later];
-      if (batched === "at its head") repository.branch = [own];
-      if (batched === "commit elsewhere")
-        Object.assign(repository, { branch: [later], others: [own] });
-      if (batched === "no commit") repository.branch = [later];
-      if (batched === "empty repository") repository.branch = [];
-      if (batched === "another repository") repository.id = 5;
-      if (batched === "private") repository.private = true;
-      if (batched === "not found")
-        hub.repositories.delete(new URL(listing.repository).pathname.slice(1));
-    }
-    const asked = (query: string, listing: Listing) =>
-      query.includes(`"${new URL(listing.repository).pathname.split("/")[2]}"`);
-    hub.instead = ({ path, query }) => {
-      const number = Number(path.match(/^\/repositories\/(\d+)$/)?.[1]);
-      if (number) {
-        const [, answer] = [...of].find(([{ repositoryId }]) => repositoryId === number) ?? [];
-        if (typeof answer?.numbered === "number") return answer.numbered;
-        return { id: number, private: answer?.numbered === "private" };
+      );
+      expect(cases).toHaveLength(210);
+      const listings = manyListings(cases.length);
+      const hub = new FakeRegistry();
+      publish(hub, listings);
+      const of = new Map(
+        listings.map((listing, i) => [listing, cases[i] as (typeof cases)[number]]),
+      );
+      const later = { oid: "f".repeat(40), committedDate: "2026-12-20T10:00:00Z" };
+      for (const [listing, { batched }] of of) {
+        const repository = repositoryOf(hub, listing);
+        const own = { oid: newestOf(listing), committedDate: "2026-12-01T10:00:00Z" };
+        repository.branch = [own, later];
+        if (batched === "at its head") repository.branch = [own];
+        if (batched === "commit elsewhere")
+          Object.assign(repository, { branch: [later], others: [own] });
+        if (batched === "no commit") repository.branch = [later];
+        if (batched === "empty repository") repository.branch = [];
+        if (batched === "another repository") repository.id = 5;
+        if (batched === "private") repository.private = true;
+        if (batched === "forbidden") repository.forbidden = true;
+        if (batched === "not found")
+          hub.repositories.delete(new URL(listing.repository).pathname.slice(1));
       }
-      const named = [...of].filter(([listing]) => asked(query, listing));
-      if (query.includes("history(") && named.some(([, { history }]) => history === "failed"))
-        return { errors: [{ message: "Something went wrong while executing your query" }] };
-      if (!query.includes("databaseId isPrivate")) return undefined;
-      if (named.some(([, { batched }]) => batched === "never answered")) return 502;
-      const [forbidden] = named.find(([, { batched }]) => batched === "forbidden") ?? [];
-      if (named.length !== 1 || !forbidden) return undefined;
-      return { data: { r0: null }, errors: [{ type: "FORBIDDEN", path: ["r0"], message: "no" }] };
-    };
-    // One of a kind a batch, so a batch of nothing but failures does not read as GitHub being down.
-    const shuffled = listings.map((listing, i) => ({ listing, at: (i * 187) % listings.length }));
-    const checked = Object.fromEntries(
-      shuffled.map(({ listing, at }) => [listing.id, `2026-01-01 ${String(at).padStart(4, "0")}`]),
-    );
-    hub.refs.registry = hub.commit([hub.refs.registry as string], {
-      ...hub.commits.get(hub.refs.registry as string)?.files,
-      [CHECKED_PATH]: { content: JSON.stringify(checked), mode: "100644" },
-    });
-    const night = await markGone({
-      gh: hub.client(),
-      now: () => NOW,
-      requests: 100_000,
-      served: async (address) => {
-        const [, answer] = [...of].find(([{ repository }]) => repository === address) ?? [];
-        return answer?.cloned ?? null;
-      },
-    });
-    expect(night).toMatchObject({ looked: cases.length, left: 0 });
-    const expected = [...of]
-      .filter(([, c]) => isGone(c.batched, c.history, c.numbered, c.cloned))
-      .map(([{ id }]) => id);
-    expect(expected.length).toBeGreaterThan(0);
-    expect(markedGone(hub)).toEqual(expected.sort());
-  });
+      const asked = (query: string, listing: Listing) =>
+        query.includes(`"${new URL(listing.repository).pathname.split("/")[2]}"`);
+      hub.instead = ({ path, query }) => {
+        const number = Number(path.match(/^\/repositories\/(\d+)$/)?.[1]);
+        if (number) {
+          const [, answer] = [...of].find(([{ repositoryId }]) => repositoryId === number) ?? [];
+          if (typeof answer?.numbered === "number") return answer.numbered;
+          return { id: number, private: answer?.numbered === "private" };
+        }
+        if (query.includes("history(") && history === "failed")
+          return { errors: [{ message: "Something went wrong while executing your query" }] };
+        if (!query.includes("databaseId isPrivate")) return undefined;
+        const failing = [...of].some(
+          ([listing, { batched }]) => batched === "never answered" && asked(query, listing),
+        );
+        return failing ? 502 : undefined;
+      };
+      // One of a kind a batch, so a batch of nothing but failures does not read as GitHub being down.
+      const shuffled = listings.map((listing, i) => ({ listing, at: (i * 187) % listings.length }));
+      const checked = Object.fromEntries(
+        shuffled.map(({ listing, at }) => [
+          listing.id,
+          `2026-01-01 ${String(at).padStart(4, "0")}`,
+        ]),
+      );
+      hub.refs.registry = hub.commit([hub.refs.registry as string], {
+        ...hub.commits.get(hub.refs.registry as string)?.files,
+        [CHECKED_PATH]: { content: JSON.stringify(checked), mode: "100644" },
+      });
+      const night = await markGone({
+        gh: hub.client(),
+        now: () => NOW,
+        requests: 100_000,
+        served: async (address) => {
+          const [, answer] = [...of].find(([{ repository }]) => repository === address) ?? [];
+          return answer?.cloned ?? null;
+        },
+      });
+      expect(night).toMatchObject({ looked: cases.length, left: 0 });
+      const expected = [...of]
+        .filter(([, c]) => isGone(c.batched, c.history, c.numbered, c.cloned))
+        .map(([{ id }]) => id);
+      expect(expected.length).toBeGreaterThan(0);
+      expect(markedGone(hub)).toEqual(expected.sort());
+    },
+  );
 
   it("ends the night and marks nothing when GitHub answers nothing at all", async () => {
     const hub = new FakeRegistry();
