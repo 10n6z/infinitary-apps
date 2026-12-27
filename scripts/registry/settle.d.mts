@@ -25,6 +25,6 @@ export function registryAt(
   ref: string,
   known?: Map<string, string>,
 ): Promise<{ files: Map<string, string>; listings: Listing[] }>;
-export function listingsAt(gh: GitHub, ref: string): Promise<Listing[]>;
+export function listingsAt(gh: GitHub, ref: string, known?: Map<string, string>): Promise<Listing[]>;
 export function settlePull(answer: Answered): Promise<string>;
 export function settleReport(answer: Answered): Promise<string>;

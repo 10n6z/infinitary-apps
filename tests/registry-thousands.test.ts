@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHECKED_PATH, markGone } from "../scripts/registry/gone.mjs";
 import { blobId, commentBody, INDEX_NOTICE_BYTES, indexText } from "../scripts/registry/rules.mjs";
+import { listingsAt, settlePull, settleReport } from "../scripts/registry/settle.mjs";
 import { sweep } from "../scripts/registry/upkeep.mjs";
 import { type Listing, readListingIndex } from "../src/shared/listings";
 import { manyListings, newestOf, publish, repositoryOf } from "./helpers/manyListings";
@@ -248,11 +249,93 @@ describe("an answer it could not get", () => {
   it("ends the night and marks nothing when GitHub answers nothing at all", async () => {
     const hub = new FakeRegistry();
     publish(hub, manyListings(300));
-    hub.instead = ({ query }) => (query.includes("databaseId isPrivate") ? 502 : undefined);
+    hub.instead = ({ query }) => (query ? 502 : undefined);
     const night = await markGone({ gh: hub.client(), served: async () => false, now: () => NOW });
     expect(night).toMatchObject({ gone: [], looked: 0, left: 300 });
     expect(night.stopped).toContain("502");
     expect(markedGone(hub)).toEqual([]);
+  });
+
+  // The review of INF-19743 (INF-19780): neighbors like these ended every night at the same place.
+  it("does not end the night at a whole batch of neighbors GitHub cannot answer for", async () => {
+    const hub = new FakeRegistry();
+    const listings = manyListings(300);
+    publish(hub, listings);
+    const inOrder = listings.toSorted((a, b) => (a.id < b.id ? -1 : 1));
+    const unanswerable = inOrder.slice(0, 50).map(({ id }) => id);
+    hub.instead = ({ query }) =>
+      unanswerable.some((id) => query.includes(`"${id}"`)) ? 502 : undefined;
+    const last = inOrder[299] as Listing;
+    hub.repositories.delete(new URL(last.repository).pathname.slice(1));
+    const night = await markGone({ gh: hub.client(), served, now: () => NOW });
+    expect(night.stopped).toBeUndefined();
+    expect(night).toMatchObject({ gone: [last.id], looked: 300, left: 0 });
+  });
+});
+
+describe("one listing's change beside 5,000 others", () => {
+  /** Has another listing land first at each of the first `races` tries, as GitHub answers a lost one. */
+  const lose = (hub: FakeRegistry, listings: Listing[], races: number) => {
+    const others = manyListings(5_000 + races).slice(5_000);
+    let lost = 0;
+    hub.instead = ({ method, path }) => {
+      if (method !== "PATCH" || !path.startsWith("/git/refs") || lost >= races) return undefined;
+      publish(hub, [...listings, ...others.slice(0, ++lost)]);
+      return 422;
+    };
+    return others;
+  };
+  const queries = (hub: FakeRegistry) => hub.requests.filter((each) => each === "POST /graphql");
+  const indexReads = (hub: FakeRegistry) =>
+    hub.requests.filter((each) => each.startsWith("GET /git/blobs/"));
+
+  // GitHub allows the repository 1,000 GraphQL points an hour and a day lists up to 60 (INF-19780).
+  it("merges after lost races by asking only for the files that changed", async () => {
+    const hub = new FakeRegistry();
+    const listings = manyListings(5_000);
+    publish(hub, listings);
+    const [shape] = manyListings(1) as [Listing];
+    const added = { ...shape, id: "tokyo-clock", author: "octocat" };
+    const octocat = { id: 583231, login: "octocat" };
+    const pull = hub.open(1, octocat, { "listings/tokyo-clock.json": JSON.stringify(added) });
+    const others = lose(hub, listings, 4);
+    const checked = { action: "review", head: pull.head.sha, author: octocat.id, listing: added };
+    const review = { result: "pass" as const, reason: "" };
+    expect(await settlePull({ gh: hub.client(), number: 1, checked, review })).toBe("merged");
+    const ids = [...listings, ...others, added].map(({ id }) => id).sort();
+    expect(listed(hub).map(({ id }) => id)).toEqual(ids);
+    expect(queries(hub).length).toBeLessThanOrEqual(4);
+    expect(indexReads(hub)).toHaveLength(1);
+  });
+
+  it("withdraws a harmful one the same way", async () => {
+    const hub = new FakeRegistry();
+    const listings = manyListings(5_000);
+    publish(hub, listings);
+    const harmful = listings[1_234] as Listing;
+    hub.report(7, { id: 5, login: "mona" }, "words");
+    lose(hub, listings, 1);
+    const checked = { action: "review", head: newestOf(harmful), author: 5, listing: harmful };
+    const review = { result: "harmful" as const, reason: "" };
+    expect(await settleReport({ gh: hub.client(), number: 7, checked, review })).toBe("withdrawn");
+    expect(listed(hub).filter(({ withdrawn }) => withdrawn)).toEqual([
+      { ...harmful, withdrawn: { reason: "harmful" } },
+    ]);
+    expect(queries(hub).length).toBeLessThanOrEqual(1);
+    expect(indexReads(hub)).toHaveLength(1);
+  });
+
+  it("reads a file the index holds another way, or not at all, from the file itself", async () => {
+    const hub = new FakeRegistry();
+    const listings = manyListings(300);
+    const stale = listings.slice(1).map((each, i) => (i === 0 ? { ...each, name: "Old" } : each));
+    publish(hub, listings, indexText(stale));
+    const read = await listingsAt(hub.client(), "registry");
+    expect(new Map(read.map((each) => [each.id, each]))).toEqual(
+      new Map(listings.map((each) => [each.id, each])),
+    );
+    publish(hub, listings, "{ broken");
+    expect(await listingsAt(hub.client(), "registry")).toHaveLength(300);
   });
 });
 

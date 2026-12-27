@@ -39,7 +39,7 @@ const BATCH = 50;
 /** How many listings are looked at between two commits of what was found. */
 const COMMIT_EVERY = 1_000;
 const CLONES_AT_ONCE = 4;
-/** One listing alone can fail a batch and each smaller part it is in, 7 in a row; more is GitHub failing. */
+/** One listing alone can fail a batch and each smaller part it is in, 7 in a row; after more, GitHub is asked whether it answers at all. */
 const FAILURES_IN_A_ROW = 10;
 /**
  * The day each listing was last looked at, by id. Written only on a night that could not look at the
@@ -80,12 +80,19 @@ const repositoryPart = ({ repository }, i, fields) => {
   return `r${i}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ${fields} }`;
 };
 
-/** Looks at listings a batch at a time, sending while `room` answers true and starting clones while `inTime` does. */
+/** Looks at listings a batch at a time, sending while `room` answers true and starting batches and clones while `inTime` does. */
 function looker({ gh, served, room, inTime }) {
   let failures = 0;
 
-  const failed = (error) => {
-    if (error.limited || ++failures >= FAILURES_IN_A_ROW) throw new Stopped(error.message);
+  const failed = async (error) => {
+    if (error.limited) throw new Stopped(error.message);
+    if (++failures < FAILURES_IN_A_ROW) return;
+    // Neighbors GitHub cannot answer for fail as many in a row as an outage does, and a night that
+    // ended at them would leave them the longest unchecked, so every later one would end there too.
+    await gh.ask("{ rateLimit { remaining } }").catch(() => {
+      throw new Stopped(error.message);
+    });
+    failures = 0;
   };
 
   /**
@@ -93,7 +100,7 @@ function looker({ gh, served, room, inTime }) {
    * fails is asked again in halves, so one listing GitHub cannot answer for hides no other.
    */
   async function repositories(batch) {
-    if (!room()) return [];
+    if (!room() || !inTime()) return [];
     const parts = batch.map((listing, i) =>
       repositoryPart(
         listing,
@@ -106,7 +113,7 @@ function looker({ gh, served, room, inTime }) {
       failures = 0;
       return batch.map((listing, i) => ({ listing, repository: data[`r${i}`] ?? null }));
     } catch (error) {
-      failed(error);
+      await failed(error);
       if (batch.length === 1) return [{ listing: batch[0], repository: null }];
       const half = Math.ceil(batch.length / 2);
       return [...(await repositories(batch.slice(0, half))), ...(await repositories(batch.slice(half)))];
@@ -136,7 +143,7 @@ function looker({ gh, served, room, inTime }) {
       return new Set(found.filter(holds).map(({ listing }) => listing.id));
     } catch (error) {
       // A clone answers for each of them instead.
-      failed(error);
+      await failed(error);
       return new Set();
     }
   }

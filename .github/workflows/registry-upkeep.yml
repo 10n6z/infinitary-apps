@@ -75,7 +75,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-      issues: write
+      issues: read
       pull-requests: write
       statuses: read
     steps:

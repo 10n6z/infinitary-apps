@@ -13,6 +13,7 @@ import { dayOf } from "../intake/shadow/day.mjs";
 import { fileAt, gitHub } from "./github.mjs";
 import {
   AGREEMENT_STATUS,
+  blobId,
   changeRefusals,
   commentBody,
   FAILED_REVIEWS,
@@ -121,6 +122,22 @@ async function folderAt(gh, tree) {
 }
 
 /**
+ * Each listing `index.json` holds, as the text of a file written by `listingText`, by that text's own
+ * blob id. A file with that id holds that text, so one request stands for thousands of files, and a
+ * file written another way, or changed by hand since, matches none and is read itself.
+ */
+async function textsInIndex(gh, blob) {
+  const { content } = await gh.get(`/{repo}/git/blobs/${blob}`);
+  let listings;
+  try {
+    ({ listings } = JSON.parse(Buffer.from(content, "base64").toString("utf8")));
+  } catch {
+    // Someone's hand edit broke it, and it is about to be made again from the files.
+  }
+  return new Map((Array.isArray(listings) ? listings : []).map(listingText).map((text) => [blobId(text), text]));
+}
+
+/**
  * The branch at `ref`: every listing, and its top files' blobs by path. `known` keeps each listing
  * file's text by its blob, so reading a later commit with it asks only for the files that changed.
  */
@@ -130,7 +147,10 @@ export async function registryAt(gh, ref, known = new Map()) {
   if (!folder) return { files, listings: [] };
   const blobs = [...(await folderAt(gh, folder))].filter(([name]) => name.endsWith(".json")).map(([, blob]) => blob);
   const [owner, name] = gh.repository.split("/").map((part) => JSON.stringify(part));
-  for (const page of inPages(blobs.filter((blob) => !known.has(blob)), LISTINGS_PAGE)) {
+  const unread = () => blobs.filter((blob) => !known.has(blob));
+  if (unread().length > LISTINGS_PAGE && files.has(INDEX_PATH))
+    for (const [blob, text] of await textsInIndex(gh, files.get(INDEX_PATH))) known.set(blob, text);
+  for (const page of inPages(unread(), LISTINGS_PAGE)) {
     const asked = page.map((blob, i) => `b${i}: object(oid: "${blob}") { ... on Blob { text isTruncated } }`);
     const { repository } = await gh.ask(`{ repository(owner: ${owner}, name: ${name}) { ${asked.join(" ")} } }`);
     for (const [i, blob] of page.entries()) {
@@ -143,14 +163,15 @@ export async function registryAt(gh, ref, known = new Map()) {
 }
 
 /**
- * Every listing file at `ref`. The index is always made from these files, so what a maintainer
- * merges or edits on the branch by hand reaches it too.
+ * Every listing file at `ref`, with `known` as `registryAt` takes it. The index is always made from
+ * these files, so what a maintainer merges or edits on the branch by hand reaches it too.
  */
-export const listingsAt = async (gh, ref) => (await registryAt(gh, ref)).listings;
+export const listingsAt = async (gh, ref, known) => (await registryAt(gh, ref, known)).listings;
 
 async function merge(gh, pull, listing, takenBack) {
   const path = listingPath(listing.id);
   let refusals = [];
+  const known = new Map();
   const merged = await commitRegistry(gh, {
     message: takenBack
       ? `Take back ${listing.id} (#${pull.number})`
@@ -159,7 +180,7 @@ async function merge(gh, pull, listing, takenBack) {
     parents: [pull.head.sha],
     change: async (at) => {
       const file = await fileAt(gh, path, pull.head.sha);
-      const listings = await listingsAt(gh, at);
+      const listings = await listingsAt(gh, at, known);
       const changed = JSON.parse(file.text);
       // Judged against the branch as it is now: another pull request may have listed this id since.
       refusals = changeRefusals({
@@ -274,10 +295,11 @@ export async function settleReport({ gh, number, checked, review }) {
   }
   if (review.result === "harmful") {
     const id = checked.listing.id;
+    const known = new Map();
     await commitRegistry(gh, {
       message: `Withdraw ${id} as harmful (#${number})`,
       change: async (at) => {
-        const listings = await listingsAt(gh, at);
+        const listings = await listingsAt(gh, at, known);
         const listed = listings.find((each) => each.id === id);
         if (!listed || listed.withdrawn?.reason === "harmful") return null;
         const withdrawn = { ...listed, withdrawn: { reason: "harmful" } };

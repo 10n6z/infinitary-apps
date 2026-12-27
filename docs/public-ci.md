@@ -428,16 +428,16 @@ and `registry-upkeep.yml` started by hand does at once.
   or a fresh clone no longer holds its newest commit,
   and makes `index.json` again from the listing files (`scripts/registry/gone.mjs`).
   It asks GitHub about 50 repositories a request and clones only one whose commit is not in its default branch's history.
-  A question GitHub or git did not answer marks nothing.
+  A question GitHub or git did not answer marks nothing, and neighbors GitHub cannot answer for do not end the night while it answers anything else.
   It sends at most 400 requests, of the 1,000 REST requests and 1,000 GraphQL points an hour GitHub allows all of this repository's workflows, and starts nothing new after 20 minutes;
-  5,000 listings take about 230.
+  5,000 listings take about 200.
   It commits what it found after each 1,000 listings,
   and when it cannot look at the whole list it keeps the day it last looked at each in `checked.json`, so the next night starts with those unchecked longest.
   A night GitHub stops answering keeps what it found and fails its run.
   Past 8 MB of `index.json` it opens one issue labeled `needs maintainer`.
 
-GitHub ends a request after 10 seconds, so listing files are read 250 a request:
-on December 26, 2026 one read of a folder of about 4,000 small files got a 502, one of 522 took 7 seconds, and 400 asked for by their ids took 1.4.
+GitHub ends a request after 10 seconds, so listing files are read 250 a request.
+Past 250 files, `index.json` is read first and gives the text of every file whose git blob id it matches, so a merge or a withdrawal asks only for the files the index does not hold as they are.
 
 ## Release environments
 
