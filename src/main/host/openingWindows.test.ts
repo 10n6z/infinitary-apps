@@ -20,15 +20,17 @@ import {
  *
  * What a page tells of the window it opened, its stop and what becomes of each
  * window reach the host as separate events, so every order of them runs
- * through the host's own page and window wait. The window is a stand-in with Electron's own events; the engine
- * itself is in `tests/e2e/task-browser-opened-window.spec.ts`.
+ * through the host's own page and window wait. The window is a stand-in with
+ * Electron's own events; the engine itself is in
+ * `tests/e2e/task-browser-opened-window.spec.ts`.
  */
 
 const ENDINGS = ["guarded", "closed", "process gone"] as const;
 type Ending = (typeof ENDINGS)[number];
 type Step =
   | { do: "open" | "end"; window: number }
-  | { do: "tell" | "stop"; session: string | undefined };
+  | { do: "tell"; session: string | undefined }
+  | { do: "stop"; session: string | undefined };
 
 function pageOf(windows: OpeningWindows | undefined) {
   const sent: { method: string; session: string | undefined; context: unknown }[] = [];
