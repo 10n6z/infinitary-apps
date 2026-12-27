@@ -98,12 +98,12 @@ it("keeps two frames' asks of the same number apart, each with its own devices",
       .toBe(2);
   };
   await bothAsk();
-  expect(grants.takeCapture(SITE, ["camera"])).toBe(true);
-  expect(grants.takeCapture(SITE, BOTH)).toBe(true);
-  told("done 1", 7);
-  told("done 1", 8);
-  await bothAsk();
   told("done 1", 7);
   await expect.poll(() => grants.takeCapture(SITE, BOTH)).toBe(false);
   expect(grants.takeCapture(SITE, ["camera"])).toBe(true);
+  told("done 1", 8);
+  // The site now holds both permissions, so the first frame's call is let run first.
+  await bothAsk();
+  expect(grants.takeCapture(SITE, ["camera"])).toBe(true);
+  expect(grants.takeCapture(SITE, BOTH)).toBe(true);
 });
