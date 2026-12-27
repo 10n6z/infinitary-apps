@@ -1,5 +1,5 @@
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, rmdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { writePrivate } from "../devices/identity";
 import { pathExists } from "../plainFs";
 import { bringKeptFiles, KEPT_FILES_DIR, readKeptIndex } from "../tasks/keptFilesFolder";
@@ -94,6 +94,10 @@ export async function repairHandedOver(
  *
  * No pass over words from outside read them while they were aside, and it may
  * have settled their tasks since, so `readAgain` hears each task first.
+ *
+ * Their spent index and each folder that leaves empty go: an old copy the
+ * person already removed held these files alone, and Settings would list it
+ * again for what is left.
  */
 export async function bringKeptAside(
   homeData: string,
@@ -101,7 +105,10 @@ export async function bringKeptAside(
   log: (line: string) => void,
 ): Promise<void> {
   for (const move of entries(join(homeData, MOVED_AWAY_DIR))) {
-    const from = join(homeData, MOVED_AWAY_DIR, move, "work", KEPT_FILES_DIR);
+    const old = join(homeData, MOVED_AWAY_DIR, move);
+    const from = join(old, "work", KEPT_FILES_DIR);
+    const handedOver = handedOverDir(homeData, move);
+    const spent = join(handedOver, KEPT_FILES_DIR);
     if (!(await pathExists(from))) continue;
     if ((await joinNeeds(homeData, move)) || (await arriveNeeds(join(homeData, "work"), move)))
       continue;
@@ -110,16 +117,27 @@ export async function bringKeptAside(
       const came = bringKeptFiles(
         from,
         join(homeData, KEPT_FILES_DIR),
-        join(handedOverDir(homeData, move), KEPT_FILES_DIR),
+        spent,
         // Nothing takes these steps back: the next start finishes what a stop or a failure left.
         new HandOverJournal([], () => {}, madeSinceOf(homeData, move)),
       );
       // i18n-exempt: a line of the log, never shown
       if (came) log(`brought ${came} kept folder(s) an earlier hand-over set aside`);
+      rmSync(spent, { recursive: true, force: true });
+      dropEmptied(handedOver, old);
+      dropEmptied(from, old);
     } catch (caught) {
       // i18n-exempt: a line of the log, never shown
-      log(`could not bring the kept files a hand-over set aside: ${String(caught)}`);
+      log(`could not finish bringing the kept files a hand-over set aside: ${String(caught)}`);
     }
+  }
+}
+
+/** Deletes `dir`, then each folder above it up to `top`, for as long as it holds nothing. */
+function dropEmptied(dir: string, top: string): void {
+  for (let at = dir; existsSync(at) && readdirSync(at).length === 0; at = dirname(at)) {
+    rmdirSync(at);
+    if (at === top) return;
   }
 }
 

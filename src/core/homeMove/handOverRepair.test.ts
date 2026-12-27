@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { seedKeptFiles } from "../../../tests/e2e/keptFilesFixtures";
@@ -106,13 +114,15 @@ describe("the repair of an earlier version's hand-over", () => {
 });
 
 describe("the kept working files an earlier version's hand-over set aside", () => {
-  it("come to the folder Settings lists once that hand-over can no longer be taken back, and leave nothing in its old copy", async () => {
+  it("come to the folder Settings lists once that hand-over can no longer be taken back, and leave no old copy that holds nothing else", async () => {
     const homeData = scratchDir("infinitary-kept-aside-");
     const kept = (key: string) => ({ key, closedAt: 100, evidenceBytes: 40, keptAt: 110 });
     const aside = (move: string) => join(homeData, "moved-away", move, "work");
     seedKeptFiles(aside("joined-1"), [kept("INF-1")]);
     seedKeptFiles(aside("move-2"), [kept("INF-2")]);
     seedKeptFiles(aside("move-3"), [kept("INF-3")]);
+    // Only this old copy holds something else; a Remove took the rest of the other two.
+    writeFileSync(join(aside("joined-1"), "helper.json"), "{}");
     // A join not settled yet and an arrive not answered yet still put back what they set aside.
     const joining = join(homeData, JOINING_FILE);
     writeFileSync(joining, JSON.stringify({ id: "joined-1", deviceId: "d", paused: false }));
@@ -150,15 +160,17 @@ describe("the kept working files an earlier version's hand-over set aside", () =
       expect(existsSync(join(homeData, "kept-files", key, "evidence", "after.png"))).toBe(true);
     expect(lines).toHaveLength(3);
 
-    // Its old copy, which a Remove kept for these files alone, can go whole now.
-    await new SetAsideFolders({
+    const oldCopies = await new SetAsideFolders({
       homeData,
       trashDir: join(homeData, "worktree-trash"),
       deleteInBackground: (dir) => rmSync(dir, { recursive: true, force: true }),
       takeOver: () => null,
       homeKey: () => null,
-    }).remove("move-3");
-    expect(existsSync(join(homeData, "moved-away", "move-3"))).toBe(false);
-    expect(listed()).toEqual(["INF-1", "INF-2", "INF-3"]);
+    }).list();
+    expect(oldCopies.map(({ move }) => move)).toEqual(["joined-1"]);
+    expect(readdirSync(join(homeData, "moved-away"))).toEqual(["joined-1"]);
+    expect(
+      readdirSync(join(homeData, "moved-away", "joined-1"), { recursive: true }).sort(),
+    ).toEqual(["work", join("work", "helper.json")]);
   });
 });
