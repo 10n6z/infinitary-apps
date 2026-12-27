@@ -1382,6 +1382,7 @@ Whatever answers a change as saved therefore waits, off the main thread, until t
 - a project added or changed,
   or a setting changed,
   by the work a card's press starts and does not wait for (`pressed` in `src/core/index.ts`),
+  and where a fork's project sends its changes (`note` in `src/core/homeProjects.ts`),
   before the app says it is made;
 - each tool of the first mate and of a crewmate on this computer (`src/core/session/onceOnDisk.ts`), and each task command (`AxiChannel`);
 - a callback from a computer that runs work, before its answer is kept, and the home's place in that computer's events, before it says they are kept (`docs/helper/place-the-home-lost.md`).

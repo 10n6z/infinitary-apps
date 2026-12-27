@@ -11,10 +11,11 @@ import { useShellStore } from "./store";
  * pasted picture was refused. Plain words, no error color - nothing was
  * lost, and this says where it went. Hidden when there is nothing to say.
  *
- * It says too when a change made anywhere in the window, a message, a card's
- * press or a setting, may not outlast a power cut (docs/composer.md, "Recall and
- * a failed send"). Exactly one is mounted at a time, the message box's on Home
- * and in the card overlay and `SettingsSaveNotice` in Settings, so each listens.
+ * It says too when a change may not outlast a power cut (docs/composer.md, "Recall
+ * and a failed send"): one made anywhere in this window, a message, a card's press
+ * or a setting, or work a card's press started in any window or phone. Exactly one
+ * is mounted at a time, the message box's on Home and in the card overlay and
+ * `SettingsSaveNotice` in Settings, so each listens.
  */
 export function ComposerNotice({ width }: { width: string }) {
   const notice = useShellStore((s) => s.composerNotice);
