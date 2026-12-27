@@ -17,7 +17,7 @@ const refused = () => {
 
 function tools() {
   const plan = vi.fn(() => ({ taskId: "ab12cd34", key: "SCR-3", text: "Planned SCR-3" }));
-  const update = vi.fn(() => ({ text: "Updated SCR-3." }));
+  const update = vi.fn(() => ({ text: "Updated SCR-3: computer needs", ok: true }));
   const reviseRequiredAction = vi.fn(() => "Corrected the instructions.");
   const commission = vi.fn(async () => ({ taskId: "ab12cd34", crewmate: "starting" }));
   const tasks: TaskToolsDelegate = {
