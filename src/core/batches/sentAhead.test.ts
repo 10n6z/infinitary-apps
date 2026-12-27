@@ -135,6 +135,8 @@ async function home() {
   const approved = new Set<string>();
   /** The tasks whose pictures went up, in order, each once as its receipt keeps it. */
   const pictures: string[] = [];
+  /** What happens as a story's pictures go up. */
+  const during: { pictures?: () => void } = {};
   const open = () =>
     new Batches({
       repos,
@@ -144,6 +146,7 @@ async function home() {
       live: () => true,
       story: async ({ taskId }) => {
         if (!pictures.includes(taskId)) pictures.push(taskId);
+        during.pictures?.();
         return { region: `The story of ${taskId}.`, projectText: "" };
       },
       settle: () => {},
@@ -163,8 +166,10 @@ async function home() {
   };
   return {
     at,
+    repos,
     forge,
     pictures,
+    during,
     settled,
     record: () => batches.record(REPO),
     approve: async (...changes: BatchChange[]) => {
@@ -243,6 +248,39 @@ describe("what waits for a batch, sent ahead of its start", () => {
     ]);
     expect([timesSent(at, "title", started), timesSent(at, "legend", started)]).toEqual([0, 0]);
     expect(app.files()).toEqual(["src/legend.ts", "src/other.ts", ...BOTH.slice(1)]);
+  });
+
+  it("sends no waiting change's file again after the open batch ahead of it was combined again", async () => {
+    const { at, ...app } = await home();
+    await app.approve(page(at, "title", 1_000), page(at, "legend", 2_000));
+    await app.start();
+    await app.approve(page(at, "rows", 3_000));
+    const before = pushes(at).length;
+    await app.withdraw("task-title");
+
+    const since = pushes(at).slice(before);
+    expect(since.map(({ refs }) => refs.length)).toEqual([2, 1]);
+    expect(timesSent(at, "rows", since)).toBe(0);
+    const [ref] = aheadRefs(at.bare);
+    expect(run(at.bare, "ls-tree", "--name-only", ref as string, "src/").split("\n")).toEqual([
+      "src/legend.ts",
+      "src/parser.ts",
+      "src/report.ts",
+      "src/rows.ts",
+    ]);
+  });
+
+  it("sends no more pictures once the project's address moves", async () => {
+    const { at, repos, during, ...app } = await home();
+    const get = repos.get.bind(repos);
+    during.pictures = () =>
+      vi.spyOn(repos, "get").mockImplementation((id) => {
+        const repo = get(id);
+        return repo && { ...repo, origin: "https://github.com/acme/new-meter.git" };
+      });
+    await app.approve(page(at, "title", 1_000), page(at, "legend", 2_000));
+    expect(app.record().line.map(({ taskId }) => taskId)).toEqual(["task-title", "task-legend"]);
+    expect(app.pictures).toEqual(["task-title"]);
   });
 
   it("goes on from what was sent before the app closed", async () => {

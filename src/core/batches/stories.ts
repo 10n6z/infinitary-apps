@@ -1,4 +1,4 @@
-import type { BatchChange, BatchMember, OpenBatch } from "@shared/batches";
+import type { BatchChange, BatchMember, BatchRecord, OpenBatch } from "@shared/batches";
 import type { Said } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import {
@@ -28,10 +28,10 @@ import { BATCH_WORDS } from "./words";
  * over.
  */
 export type StoriesOwner = {
-  options: Pick<BatchesOptions, "note" | "story">;
+  options: Pick<BatchesOptions, "note" | "story" | "approved">;
+  record: (repoId: string) => BatchRecord;
+  stillAt: (repo: RepoView) => boolean;
   label: (repo: RepoView, open: OpenBatch) => string;
-  /** Whether a change still waits in line at this version, approved. */
-  waits: (repo: RepoView, change: Pick<BatchChange, "taskId" | "head">) => boolean;
 };
 
 /** A host on which the app can read, write and delete its own comments, to keep a batch's stories there. */
@@ -88,8 +88,10 @@ export class BatchStories {
   /**
    * Send the pictures of `changes`' stories while they wait (docs/forge.md, "Sent ahead of a
    * start"): each goes where the project lives once, so the pull request that carries them opens
-   * with none left to send. One that cannot be sent now goes when that pull request opens, or
-   * with the next change that fits.
+   * with none left to send. One the host refused goes when that pull request opens, or with the
+   * next change that fits. One whose answer never came, as when the app closed meanwhile, may be
+   * there already: it is never sent again by itself (`StoryAttachments.upload`), and the batch's
+   * words go without that change's story.
    */
   sendAhead(repo: RepoView, changes: readonly BatchMember[], forge: Forge): void {
     const under = this.sending.get(repo.id);
@@ -102,7 +104,7 @@ export class BatchStories {
     sending.done = (async () => {
       for (let next = sending.changes.shift(); next; next = sending.changes.shift()) {
         const version = `${next.taskId} ${next.head}`;
-        if (this.sent.has(version) || !this.host.waits(repo, next)) continue;
+        if (this.sent.has(version) || !this.waits(repo, next)) continue;
         try {
           await this.host.options.story(next, forge);
           this.sent.add(version);
@@ -113,6 +115,16 @@ export class BatchStories {
       }
       this.sending.delete(repo.id);
     })();
+  }
+
+  /** Whether a change still waits in line at this version, approved, for this same address. */
+  private waits(repo: RepoView, { taskId, head }: BatchMember): boolean {
+    const { line } = this.host.record(repo.id);
+    return (
+      this.host.stillAt(repo) &&
+      line.some((entry) => entry.taskId === taskId && entry.head === head) &&
+      this.host.options.approved(taskId, head, repo) === true
+    );
   }
 
   /** A waiting change's story was confirmed again and may hold other pictures. */

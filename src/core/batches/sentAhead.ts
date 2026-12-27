@@ -30,7 +30,7 @@ const AHEAD_TIMEOUT_MS = 5 * 60_000;
 
 /**
  * The most replaced commits a kept commit names. A batch and the line behind it hold fewer; past
- * them stands history the default branch dropped, which no start has a use for.
+ * them stand versions written again since, and history the default branch dropped.
  */
 const REPLACED_NAMED = 400;
 
@@ -204,14 +204,24 @@ function heldAt(repoDir: string, ref: string): Promise<string | undefined> {
   );
 }
 
-/** The commits of the version `held` was kept for that `head` does not hold, newest first. */
+/**
+ * The commits `held` keeps that `head` does not hold: those of the version it was kept for, then
+ * those it names behind that. A start's version holds none of the changes still waiting after it,
+ * so their files stand only behind it. Its own come first, since the cap would else drop by date,
+ * and a change that fitted long ago has the oldest commit of all.
+ */
 async function replacedBy(repoDir: string, held: string, head: string): Promise<string[]> {
-  const listed = await git(repoDir, [
-    "rev-list",
-    "--first-parent",
-    `--max-count=${REPLACED_NAMED}`,
-    `${held}^1`,
-    `^${head}`,
-  ]);
-  return listed.split("\n").filter(Boolean);
+  const listed = await Promise.all(
+    [`${held}^1`, `${held}^@`].map((from) =>
+      git(repoDir, [
+        "rev-list",
+        "--first-parent",
+        `--max-count=${REPLACED_NAMED}`,
+        from,
+        `^${head}`,
+      ]),
+    ),
+  );
+  const commits = listed.flatMap((some) => some.split("\n")).filter(Boolean);
+  return [...new Set(commits)].slice(0, REPLACED_NAMED);
 }

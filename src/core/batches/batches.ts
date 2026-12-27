@@ -473,11 +473,9 @@ export class Batches {
       kept: (repo) => this.ahead.kept(repo),
     });
     this.stories = new BatchStories({
+      ...besideThePass,
       options,
       label: (repo, open) => this.label(repo, open),
-      waits: (repo, { taskId, head }) =>
-        this.record(repo.id).line.some((entry) => entry.taskId === taskId && entry.head === head) &&
-        options.approved(taskId, head, repo) === true,
     });
     this.merges = new BatchMerges({
       options,
