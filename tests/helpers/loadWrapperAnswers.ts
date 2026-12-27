@@ -76,19 +76,34 @@ const RECEIPT_ANSWERS = {
 /**
  * The system's own refusal to start a process, by the limit on this account's processes that
  * `ulimit -u` sets for one shell and its children alone, so nothing outside the run is refused.
- * F and P set it in the waiting shell, where nothing outside can: F before its next claim and P
- * before the pause that comes first. A shell that takes the waiting one's place reads this file
- * afresh and may start processes again, as when a shortage ends, until the next letter.
+ * F, P and S set it in the waiting shell, where nothing outside can: F before the next process it
+ * starts, P before the pause that comes first, and S only as the supervisor takes over. A shell
+ * that takes the waiting one's place reads this file afresh and may start processes again, as
+ * when a shortage ends, until the next letter.
+ * Letters left when the outer wrapper hears of the start mean a refusal at the run's turn: it then
+ * answers late, so the waiting shell always comes to the short pause it makes meanwhile.
  */
 const REFUSALS = `
 if [ -z "\${STAND_IN_OUTER:-}" ]; then
   export STAND_IN_OUTER=$$ STAND_IN_LIMIT=$(ulimit -S -u)
+  kill() {
+    if [ "$1" = -WINCH ]; then
+      IFS= read -r left < "$STAND_IN_ANSWERS"
+      [ -z "$left" ] || command sleep 0.5
+    fi
+    command kill "$@"
+  }
 elif [ "$STAND_IN_OUTER" != $$ ]; then
   ulimit -S -u "$STAND_IN_LIMIT"
   refuse_next() {
     [ -z "$refusing" ] || return 0
     IFS= read -r left < "$STAND_IN_ANSWERS"
-    case $left in F*) ;; P*) pausing=1 ;; *) return 0 ;; esac
+    case $left in
+      F*) ;;
+      P*) pausing=1 ;;
+      S*) [ -n "\${INFINITARY_LOAD_HOLD:-}" ] || return 0 ;;
+      *) return 0 ;;
+    esac
     refusing=1
     printf '%s\\n' "\${left#?}" > "$STAND_IN_ANSWERS"
     ulimit -S -u 1
@@ -97,9 +112,12 @@ elif [ "$STAND_IN_OUTER" != $$ ]; then
 fi
 `;
 
-/** The claim letters the launcher takes by doing something rather than printing an answer. */
+/**
+ * The claim letters the launcher takes by doing something rather than printing an answer. Dash,
+ * a Linux computer's usual /bin/sh, names the limit on processes -p.
+ */
 const CLAIM_ACTS = `
-U) ulimit -S -u 1; exec /bin/sh "\${0%/*}/real/infinitary-load-axi" "$@" ;;
+U) ulimit -S -u 1 2>/dev/null || ulimit -S -p 1; exec /bin/sh "\${0%/*}/real/infinitary-load-axi" "$@" ;;
 H) while kill -0 "$PPID" 2>/dev/null; do sleep 0.1; done; exit 1 ;;
 `;
 
@@ -114,9 +132,9 @@ export type AnsweredRun = {
 /**
  * Fixture: the real wrapper and native supervisor behind a launcher that gives the answers a
  * case lists, and a `sleep` that skips only the two-second cadence between claims. For claims
- * three more letters have the system refuse a process start (`REFUSALS`): F for a claim's, P for
- * the pause's, and U for the request's in the real launcher. H holds a claim unanswered for as
- * long as the shell that made it lives.
+ * four more letters have the system refuse a process start (`REFUSALS`): F for a claim's or, after
+ * R, the wait's last steps, P for the pause's, S for the program's own, and U for the request's in
+ * the real launcher. H holds a claim unanswered for as long as the shell that made it lives.
  */
 export function startAnswering(
   operation: "claim" | "receipt" = "claim",

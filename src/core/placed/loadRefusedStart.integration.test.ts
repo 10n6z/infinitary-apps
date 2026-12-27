@@ -42,9 +42,8 @@ describe("a waiting run whose computer refuses to start a process", () => {
       orders.flatMap((order) => [`${first}${order}R`, `${first}${order}K`]),
     );
     expect(cases).toHaveLength(2 * 2 * (mac ? 1 + 6 + 36 : 1 + 6));
-    cases.push(`W${SPELL}R`);
-    // On a Mac the wait's last step before its program starts one process more, to read its parent.
-    if (mac) cases.push("RFR", "WRFFR");
+    // The last two are refused at their turn, before the program: the run asks for its start again.
+    cases.push(`W${SPELL}R`, "RFR", "WRFFR");
     const wrong: unknown[] = [];
     let next = 0;
     await Promise.all(
@@ -117,32 +116,36 @@ describe("a waiting run whose computer refuses to start a process", () => {
   );
 });
 
-/**
- * Linux alone lets another program raise a running program's process limit, which is how the
- * refusal ends here. The supervisor is the same C on both.
- */
-describe.runIf(process.platform === "linux")("a run refused a process at its turn", () => {
-  /** A run told to start whose every start since is refused, once it has said so. */
-  const refusedAtItsTurn = async () => {
-    const { run, asked } = startAnswering()("WRFR");
-    await expect.poll(run.errors, { timeout: 60_000 }).toContain("has not started");
+describe("a run whose program is refused its process", () => {
+  /** A run told to start whose supervisor is refused, once it has said so. */
+  const refusedItsProgram = async () => {
+    const { run, asked } = startAnswering()("WRS");
+    await expect.poll(run.errors, { timeout: 60_000 }).toContain("so the program has not started");
     return { run, leader: Number(/--pid (\d+)/.exec(asked()[0] ?? "")?.[1]) };
   };
 
-  /** Failure: the refused start ends the run, or the program starts more than once. */
-  it("starts its program once when the computer can, saying once that it waits", async () => {
-    const { run, leader } = await refusedAtItsTurn();
-    // Long enough that another try is refused too, and says nothing new.
-    await new Promise((settle) => setTimeout(settle, 2_500));
-    await promisify(execFile)("prlimit", ["--pid", String(leader), "--nproc=4096:"]);
-    expect(await run.ended).toBe(0);
-    expect(run.output()).toBe("ran\n");
-    expect(run.errors().match(/has not started/g)).toHaveLength(1);
-  });
+  /**
+   * Linux alone lets another program raise a running program's process limit, which is how the
+   * refusal ends here. The supervisor is the same C on both.
+   * Failure: the refused start ends the run, or the program starts more than once.
+   */
+  it.runIf(process.platform === "linux")(
+    "starts it once when the computer can, saying once that it waits",
+    async () => {
+      const { run, leader } = await refusedItsProgram();
+      // Long enough that another try is refused too, and says nothing new.
+      await new Promise((settle) => setTimeout(settle, 2_500));
+      expect(run.output()).toBe("");
+      await promisify(execFile)("prlimit", ["--pid", String(leader), "--nproc=4096:"]);
+      expect(await run.ended).toBe(0);
+      expect(run.output()).toBe("ran\n");
+      expect(run.errors().match(/has not started/g)).toHaveLength(1);
+    },
+  );
 
   /** Failure: a cancel cannot end a run that waits for its program's process. */
-  it("ends on a signal before its program starts", async () => {
-    const { run, leader } = await refusedAtItsTurn();
+  it("ends on a signal before it starts", async () => {
+    const { run, leader } = await refusedItsProgram();
     process.kill(-leader, "SIGTERM");
     expect(await run.ended).toBe(143);
     expect(run.output()).toBe("");

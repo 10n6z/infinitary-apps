@@ -1015,7 +1015,7 @@ before a start or a refused key,
 keeps one process number and starts the program once and only when told;
 a row of refusals longer than the two spells seen does too;
 a termination signal at each tenth of a second of a refusal's cadence, and one to the waiting shell alone while its claim is held, ends the run;
-and on Linux, where a running program's limit can be raised, a run refused at its turn starts its program once when it can, or ends on a signal before that.
+and a run whose program itself is refused ends on a signal before it starts, or, on Linux, where a running program's limit can be raised, starts it once when it can.
 `src/core/axi/channel.test.ts` checks the launcher's transport-timeout and lost-connection classification and that an interrupted non-load action remains terminal rather than gaining retry permission.
 `src/core/placed/loadEnded.test.ts` covers a run that ended: what the line keeps of each way it leaves, the lengths it answers on its own clock, the home placing them on its own, the file's bound, and a restart that cut a running run's count marked in its release entry, its record and the home's copy.
 `src/core/tasks/keptLoadRuns.bounded.test.ts` checks on the real line, home receiver and task writer that every run that ends is kept on its task exactly once, in every order of answers, lost answers, lost orders and restarts up to its bound.

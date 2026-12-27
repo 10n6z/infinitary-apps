@@ -8,5 +8,5 @@ since Linux never holds root to that limit.
 Its cases are the bounded orders of answers and refused starts,
 24 runs each sent a termination signal at its own moment,
 a hangup and a termination while a claim is held,
-and on Linux a run refused at its turn.
+and a run whose program itself is refused, which only Linux can then let start.
 A Mac's bash 3.2 ends at once at a refused start and Linux's bash first tries again for 15 seconds, so the file is on the Mac lane's list too, which runs more orders than Linux.
