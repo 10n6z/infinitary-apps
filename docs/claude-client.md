@@ -703,11 +703,19 @@ since `cmd.exe` expands variables once,
 so those a command names would stay as written if it came out of another.
 The client's own configuration file (`.claude.json`) can hold environment variables too,
 which it lays over the environment it was started with and under its flag settings.
-So where that file sets another address, or cannot be read,
-the address is a flag setting as well (`accessForClient`),
-and requests keep going where the person's settings send them.
-`claudeAccess.test.ts` holds this for the read that lists an account's models, over what that file can hold and where the client keeps it,
-and `claudeAccess.integration.test.ts` for a crewmate's session and a question on the client the product would run.
+So where that file sets another address or other headers than the person did,
+or cannot be read,
+their address and headers are flag settings as well (`accessForClient`),
+and requests keep going where the person's settings send them, with their headers.
+That client takes its flag settings from a file named by its path (`handedSettings`, `src/core/claude/claudeSettingsFile.ts`):
+mode 0600 in a folder of its own in the temporary folder,
+written just before the client starts and removed once it has ended;
+one that an app left when it stopped first is removed at the next such start.
+The client reads the file once, at its start:
+on 2.1.234 and 2.1.358, a session whose file was removed or rewritten after its first turn kept its address and headers, renewed its token and took a live settings change.
+`claudeAccess.test.ts` holds when a client gets the file, over what the configuration file can hold and where the client keeps it,
+`claudeSettingsFile.test.ts` how long the file stands,
+and `claudeAccess.integration.test.ts` what reaches the gateway from a crewmate's session, a question and the read that lists an account's models, on the client the product would run.
 Three other parts of that file are read:
 the proxy and certificate authority ([below](#a-proxy-and-certificate-authority));
 a company's usage reporting setup,

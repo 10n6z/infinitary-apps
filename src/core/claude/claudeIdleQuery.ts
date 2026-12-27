@@ -17,6 +17,7 @@ import {
   withClaudeNetwork,
   withoutProxyAddresses,
 } from "./claudeNetwork";
+import { handedSettings } from "./claudeSettingsFile";
 
 /**
  * One idle session of the installed Claude client: opened over an input
@@ -118,10 +119,29 @@ export async function withIdleClaudeQuery<Q extends Pick<Query, "close">, T>(
     ...options.env,
   };
   const access = carriedAccess(await accessForClient(options.settings, env));
-  // Stopped before its client spawned: start none while a sign-in waits.
-  if (options.stop?.aborted) throw new IdleClaudeQueryStopped();
+  const flags = await handedSettings(access.settings);
+  try {
+    // Stopped before its client spawned: start none while a sign-in waits.
+    if (options.stop?.aborted) throw new IdleClaudeQueryStopped();
+    return await askIdleClient(options, ask, factory, {
+      env: { ...env, ...access.env, ...options.env },
+      ...(Object.keys(access.settings).length > 0 ? { settings: flags.settings } : {}),
+      ...(executable ? { pathToClaudeCodeExecutable: executable } : {}),
+    });
+  } finally {
+    await flags.remove();
+  }
+}
+
+/** The session itself, on a client started with `start`: closed on every path. */
+async function askIdleClient<Q extends Pick<Query, "close">, T>(
+  options: IdleClaudeQueryOptions<Q>,
+  ask: (query: Q) => Promise<T>,
+  factory: IdleClaudeQueryFactory<Q>,
+  start: Pick<Options, "env" | "settings" | "pathToClaudeCodeExecutable">,
+): Promise<T> {
   const input = idleInput();
-  const shown = withoutProxyAddresses(env);
+  const shown = withoutProxyAddresses(start.env ?? {});
   const write = options.output;
   const output = write ? stderrReader((text) => write(shown(text))) : undefined;
   const exits = options.stop
@@ -130,16 +150,14 @@ export async function withIdleClaudeQuery<Q extends Pick<Query, "close">, T>(
   const query = factory({
     prompt: input,
     options: {
+      ...start,
       cwd: options.cwd ?? process.cwd(),
-      env: { ...env, ...access.env, ...options.env },
       // The user's own machine-wide Claude configuration is theirs: the
       // client answers as a crewmate run would see it.
       settingSources: [],
-      ...(Object.keys(access.settings).length > 0 ? { settings: access.settings } : {}),
       // Only the app's own tool servers, here none: the person's
       // connectors, plugins and project `.mcp.json` never mount.
       strictMcpConfig: true,
-      ...(executable ? { pathToClaudeCodeExecutable: executable } : {}),
       ...(options.output ? { extraArgs: { "debug-to-stderr": null } } : {}),
       ...(options.utilityQos || output || exits
         ? {
