@@ -53,9 +53,11 @@ export function NotificationsPage({
     <div className="phone-group" data-phone-notify={here}>
       <Note tone={here === "failed" ? "warn" : undefined}>{say}</Note>
       {press && (
-        <Button variant="secondary" disabled={busy} onClick={turnOn}>
-          {press}
-        </Button>
+        <div className="phone-window-part">
+          <Button variant="secondary" disabled={busy} onClick={turnOn}>
+            {press}
+          </Button>
+        </div>
       )}
     </div>
   );
