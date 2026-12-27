@@ -541,7 +541,9 @@ The user sees cards and their threads, never a chat of your own. Follow ${appToo
     ...(search !== undefined ? [crewmateSearchLine(search, browser === true)] : []),
     ...(browser ? [CREWMATE_BROWSER_LINE] : []),
     ...(integrations ? [CREWMATE_INTEGRATIONS_LINE] : []),
-    ...(load === true ? [CREWMATE_LOAD_LINE] : []),
+    ...(load === true
+      ? [backend === "antigravity" ? ANTIGRAVITY_LOAD_LINE : CREWMATE_LOAD_LINE]
+      : []),
     ...(stops ? [CREWMATE_STOPS_LINE] : []),
     ...(secrets === "use" ? [crewmateSecretsLine(load !== "off")] : []),
     ...(secrets === "use-there" ? [crewmateSecretsThereLine(load !== "off")] : []),
@@ -596,8 +598,29 @@ export function crewmateSearchLine(search: CrewSearch | null, browser: boolean):
  * The peak a run's end line names is a report for the crewmate's next
  * declaration; the app never resizes, warns about or refuses one by it.
  */
-export const CREWMATE_LOAD_LINE =
-  "Run directly only when you know before launch that the whole run needs little CPU and memory. Else reserve capacity, even for one process (installs, cold or large checks, chained builds, test suites, commands that may choose heavy work later). Use `infinitary-load-axi run --processors <number> --memory-mib <number> -- <program> [arguments]`; `infinitary-load-axi --help` says how a run waits and what stays reserved. Declare the whole run's processor and memory needs, including work outside its process tree; the app does not guess. Give a heavy run your shell's longest time limit (its line wait counts), and keep external work inside its lifetime. An app restart ends a waiting run but keeps its place: run the same command with the same processors and memory again, and it rejoins where it was. Stop a run only with `infinitary-load-axi cancel <id>` (the bare command lists this task's runs); never by command text (such as pkill -f) or a guessed/read PID, which can stop other tasks.";
+function loadLine(start: string): string {
+  // i18n-exempt: served to a crewmate model, never shown to a person
+  return `Run directly only when you know before launch that the whole run needs little CPU and memory. Else reserve capacity, even for one process (installs, cold or large checks, chained builds, test suites, commands that may choose heavy work later). Use \`infinitary-load-axi run --processors <number> --memory-mib <number> -- <program> [arguments]\`; \`infinitary-load-axi --help\` says how a run waits and what stays reserved. Declare the whole run's processor and memory needs, including work outside its process tree; the app does not guess. ${start} An app restart ends a waiting run but keeps its place: run the same command with the same processors and memory again, and it rejoins where it was. Stop a run only with \`infinitary-load-axi cancel <id>\` (the bare command lists this task's runs); never by command text (such as pkill -f) or a guessed/read PID, which can stop other tasks.`;
+}
+
+/**
+ * The background start is said before the run, since nothing a waiting run
+ * prints is read until its command ends.
+ */
+export const CREWMATE_LOAD_LINE = loadLine(
+  // i18n-exempt: served to a crewmate model, never shown to a person
+  "Start a heavy run as a background command with your shell's longest time limit (its line wait counts), so messages reach you while it waits and runs; its end wakes you. Keep external work inside its lifetime.",
+);
+
+/**
+ * Antigravity keeps its own words: the captain wants no harness change there,
+ * since one can get a person's account banned (docs/heavy-runs.md, "Asking and
+ * running").
+ */
+export const ANTIGRAVITY_LOAD_LINE = loadLine(
+  // i18n-exempt: served to a crewmate model, never shown to a person
+  "Give a heavy run your shell's longest time limit (its line wait counts), and keep external work inside its lifetime.",
+);
 
 /**
  * The served words on what a task leaves running (docs/leftover-programs.md,
