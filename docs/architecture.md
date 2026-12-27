@@ -430,6 +430,35 @@ A Pi-served session - the seat, a crewmate or a question - is a Pi `AgentSession
   The Claude backend implements the same contract (§16.1).
 - **Auth failure UX**: dead refresh token → credential cleared → re-connect decision card.
 
+### Pictures in an open conversation
+
+A made or read picture is megabytes of base64, and a conversation carries every one until its next summary.
+Once a session file holds an entry,
+each of its pictures of 16 KB or more is left there:
+the block's `data` becomes a property that reads those bytes back whenever something asks for them,
+and a symbol names the file,
+offset and length (`src/core/storage/savedPictures.ts`).
+The entry stays the same object and still serializes to the line that was saved.
+Loading a session does the same line by line, so opening long conversations after a restart holds none of their pictures.
+A picture whose place no longer holds it, since its file was written again, throws when read and never answers other bytes.
+
+Three readers hold a conversation, and each passes a picture along unread:
+
+- **The open Pi session** hears of each saved entry through `onSavedEntry`,
+  which `patches/@earendil-works__pi-coding-agent@1.10.0.patch` adds;
+  the same patch keeps the copy of the messages that Pi's extensions take before every request from reading the pictures.
+- **The last Codex request**,
+  which the socket keeps so the next one sends only what is new:
+  `patches/@earendil-works__pi-ai@1.10.0.patch` makes the request's picture part read its bytes only when the request is written,
+  and compares two requests part by part without writing either out.
+- **The session reader** (`SessionFollower`), for a task's page: it takes a file in 8 MB slices, and `CrewTranscripts.picture` reads the one picture a page asks for.
+
+A new connection sends the whole conversation as one text, and the engine's longest text holds about 160 made pictures.
+A conversation past it fails worded as an overflow, so Pi summarizes it and sends it again.
+A session of an older format version is written again when it opens, so its pictures stay in memory until it is opened next.
+Spreading or cloning a picture block copies its bytes into memory; pass the block itself, or `withPictureOf` for a new one.
+`src/core/pi/openPictures.test.ts` holds that memory at rest does not grow by a picture's size.
+
 ## 6. Quota and routing
 
 - **Sensor**: in-process fetches against first-party usage/quota endpoints using Infinitary's app-scoped keys, once per enabled vault account through that account's own runtime (`AccountVault.resolveForQuota`; Pi's `getAuth` refreshes OAuth in-store).
