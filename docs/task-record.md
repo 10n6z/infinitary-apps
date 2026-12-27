@@ -557,6 +557,9 @@ A start from such a source puts the task back in line with a saved wait, never a
 While that computer is out of reach nothing is saved, so it keeps waiting.
 Once the work is saved here, `retire` runs the ready sweep, which starts the task at the saved commit.
 On this Mac the working copy is created at that commit at dispatch (`WorkspaceService.baseAt`) instead of the dispatch base, and the brief says so in one line (`renderBranchFromLine`).
+To another computer that work crosses at the commit the read found,
+not by its branch's name,
+since the close can delete the branch while that computer is asked what it holds (`PlacedCopies.sourceRef`).
 On a computer that runs work the working copy is created at the default branch instead: the source's work kept on this Mac crosses into its repository there as a replacement's saved work does, and the brief tells the crewmate to reset its branch to that commit before anything else, only while its working copy has no edits and no commit of its own, and to stop and report rather than reset otherwise (`renderBranchFromCarriedLine`; `docs/helper.md`, "Starting from a source task").
 A task that starts on an approved version (`built_on`) or a review's version starts there, as on this Mac: its source is not checked at the start, and its brief says nothing of the source.
 Both fields change only on open work that has not started, like `basis`, and both are the first mate's own, so no host stamp writes them (`CAPTAIN_OWNED_SHAPE_FIELDS`); `branch_from` is recorded as a `branch-source` reference ("Relationships").
