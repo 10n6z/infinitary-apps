@@ -402,6 +402,9 @@ the browser's fact carries it as `reach` (`browser-reach` in `src/shared/contrac
   So a page of the allowed site that sends a `no-cors` read,
   which names no sender,
   has to stay open until the call is on its way.
+  The second pause takes a millisecond or two,
+  and more than a tenth of a second on a busy computer,
+  so a call that ends with its page, as one without `keepalive` does, needs the page open that much longer.
   Two kinds of call are no page's,
   and only the guard judges them:
   an organization's extension's,
