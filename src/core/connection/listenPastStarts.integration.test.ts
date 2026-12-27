@@ -1,5 +1,6 @@
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { setImmediate as turn } from "node:timers/promises";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
 import { home } from "../../../tests/helpers/connectionHome";
@@ -51,6 +52,8 @@ describe("a port the home closes and listens on again while programs start", () 
       const { id } = at.pairing.invite({ kind: "view", at: at.at });
       await at.connection.settled();
       if (at.connection.listening().includes(at.at)) listened += 1;
+      // Listening and closing alone never end this turn, so no program's end would be heard and the loop would never end.
+      await turn();
       at.pairing.stop(id);
       await at.connection.settled();
       expect(at.connection.listening()).toEqual([]);
@@ -85,6 +88,7 @@ describe("a port the home closes and listens on again while programs start", () 
       const { handle } = browsers.invite();
       await door.reconcile();
       if (door.listening().includes(`127.0.0.1:${port}`)) listened += 1;
+      await turn();
       browsers.stop(handle);
       await door.reconcile();
       expect(door.listening()).toEqual([]);
