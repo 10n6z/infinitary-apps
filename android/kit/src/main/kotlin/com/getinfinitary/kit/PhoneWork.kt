@@ -312,6 +312,8 @@ data class PhoneTask(
         val critique: Critique? = null,
         /** Advice on its review's findings runs while the finding card waits off the stack for it (the Mac's `advice`). */
         val advice: Critique? = null,
+        /** Its timed wait is the first mate's hold, so it reads as idle (the Mac's `held`). */
+        val held: Boolean? = null,
     ) {
         data class Hold(val `class`: String?)
         data class Review(val state: String, val who: String?)
@@ -325,7 +327,7 @@ data class PhoneTask(
                     f.objOr("hold") { Hold(PhoneFields.of(it).stringOr("class")) }, f.boolOr("maintainers"), f.stringOr("putOff"),
                     f.stringOr("outside"), f.objOr("review") { val r = PhoneFields.of(it); Review(r.string("state"), r.stringOr("who")) },
                     f.objOr("critique") { Critique(PhoneFields.of(it).stringOr("model")) },
-                    f.objOr("advice") { Critique(PhoneFields.of(it).stringOr("model")) },
+                    f.objOr("advice") { Critique(PhoneFields.of(it).stringOr("model")) }, f.boolOr("held"),
                 )
             }
         }
