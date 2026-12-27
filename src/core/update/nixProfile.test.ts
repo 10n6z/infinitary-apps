@@ -81,23 +81,31 @@ const shown = async (HOME: string) => {
 };
 
 describe("the command that updates a Nix copy", () => {
-  it("installs the new version at another priority, then removes the old, in a profile nix profile manages", async () => {
+  it("installs the new version at a priority no package holds, then removes the old, in a profile nix profile manages", async () => {
     const { HOME, profile } = home({ name: "manifest.json", text: newStyle(5) });
     expect(await shown(HOME)).toBe(
       `${NIX} install --profile '${profile}' --priority 4 --impure --expr '${BUILD}' && ${NIX} remove --profile '${profile}' '${STORE_PATH}'`,
     );
   });
 
-  it("takes a priority the installed version does not hold on the update after that", async () => {
+  it("takes the next free priority on the update after that", async () => {
     const { HOME } = home({ name: "manifest.json", text: newStyle(4) });
-    expect(await shown(HOME)).toContain(" --priority 5 ");
+    expect(await shown(HOME)).toContain(" --priority 3 ");
+  });
+
+  it("takes a priority neither copy holds where the profile holds two", async () => {
+    // Nix's own conflict message suggests `--priority 4`, which leaves the older copy at 5.
+    const older = STORE_PATH.replace("alpha.275", "alpha.244");
+    const text = `{"elements":{"infinitary-alpha":{"active":true,"priority":5,"storePaths":["${older}"]},"infinitary-alpha-1":{"active":true,"priority":4,"storePaths":["${STORE_PATH}"]}},"version":3}`;
+    const { HOME } = home({ name: "manifest.json", text });
+    expect(await shown(HOME)).toContain(" --priority 3 ");
   });
 
   it("reads the manifest an older Nix wrote, and a profile kept in the state folder", async () => {
     // What Nix 2.18 wrote: a list, with no names.
     const text = `{"elements":[{"active":true,"priority":4,"storePaths":["${STORE_PATH}"]}],"version":2}`;
     const { HOME, profile } = home({ name: "manifest.json", text }, ".local/state/nix/profile");
-    expect(await shown(HOME)).toContain(` install --profile '${profile}' --priority 5 `);
+    expect(await shown(HOME)).toContain(` install --profile '${profile}' --priority 3 `);
   });
 
   it("replaces the version through nix-env in a profile nix-env manages", async () => {

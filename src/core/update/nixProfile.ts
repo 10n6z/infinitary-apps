@@ -12,7 +12,7 @@ import type { BuildDownload } from "./releaseBuilds";
  */
 export type NixProfile = { path: string } & (
   | { tool: "nix-env" }
-  | { tool: "nix-profile"; storePath: string; priority: number }
+  | { tool: "nix-profile"; storePath: string; freePriority: number }
 );
 
 /** What `nix profile` gives an element unless told otherwise. */
@@ -43,6 +43,18 @@ function elementsOf(manifest: string) {
 const textAt = (path: string): Promise<string | null> => readFile(path, "utf8").catch(() => null);
 
 /**
+ * The first priority from 4, one ahead of Nix's own, that no package in the
+ * profile holds. The running copy's alone is not enough: another copy left in
+ * the profile would conflict with the new one at the priority it holds.
+ */
+function freePriorityIn(elements: readonly { priority: number }[]): number {
+  const held = new Set(elements.map(({ priority }) => priority));
+  let free = DEFAULT_PRIORITY - 1;
+  while (held.has(free)) free -= 1;
+  return free;
+}
+
+/**
  * The person's profile whose own manifest lists the store path this copy runs
  * from; null when none does, as for a copy the system's configuration or Home
  * Manager installs.
@@ -67,10 +79,10 @@ export async function readNixProfile(
     const path = resolve(dirname(link), target);
     const manifest = await textAt(join(path, "manifest.json"));
     if (manifest !== null) {
-      const element = elementsOf(manifest).find(
-        ({ active, storePaths }) => active && storePaths.includes(storePath),
-      );
-      if (element) return { path, tool: "nix-profile", storePath, priority: element.priority };
+      const elements = elementsOf(manifest);
+      if (elements.some(({ active, storePaths }) => active && storePaths.includes(storePath))) {
+        return { path, tool: "nix-profile", storePath, freePriority: freePriorityIn(elements) };
+      }
     } else if ((await textAt(join(path, "manifest.nix")))?.includes(`"${storePath}"`)) {
       return { path, tool: "nix-env" };
     }
@@ -86,7 +98,7 @@ export async function readNixProfile(
  *
  * `nix profile` never replaces a package: two that share a file conflict
  * unless their priorities differ. So the new one goes in beside the old at
- * another priority and the old one leaves only once that worked, which keeps
+ * a priority none holds and the old one leaves only once that worked, which keeps
  * a copy installed when the build fails. `install` is the spelling every Nix
  * knows; `add` came with 2.30.
  */
@@ -106,7 +118,6 @@ export function nixUpdateCommand(
   if (profile.tool === "nix-env") return `nix-env -p ${at} -iE '_: ${build}'`;
   // i18n-exempt: a shell command a person runs, the same in every language
   const nix = "nix --extra-experimental-features 'nix-command flakes' profile";
-  const priority = profile.priority === DEFAULT_PRIORITY ? DEFAULT_PRIORITY - 1 : DEFAULT_PRIORITY;
   // i18n-exempt: a shell command a person runs, the same in every language
-  return `${nix} install --profile ${at} --priority ${priority} --impure --expr '${build}' && ${nix} remove --profile ${at} ${shellWord(profile.storePath)}`;
+  return `${nix} install --profile ${at} --priority ${profile.freePriority} --impure --expr '${build}' && ${nix} remove --profile ${at} ${shellWord(profile.storePath)}`;
 }

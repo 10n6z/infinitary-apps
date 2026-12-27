@@ -87,8 +87,9 @@ The update notice's command depends on where the running copy is installed,
 which `readNixProfile` (`src/core/update/nixProfile.ts`) reads with each offer from the manifest of the person's own profile,
 `~/.nix-profile` or `nix/profile` in the state folder.
 
-- **A profile `nix profile` manages** (it holds `manifest.json`): the command installs the new version beside the old one at another priority, then removes the old one by its store path.
-  `nix profile` replaces nothing itself, and two packages that share a file conflict at one priority, so the priority alternates between 5, Nix's own, and 4.
+- **A profile `nix profile` manages** (it holds `manifest.json`): the command installs the new version beside the old one, then removes the old one by its store path.
+  `nix profile` replaces nothing itself, and two packages that share a file conflict at one priority.
+  So the new one takes the first priority from 4 down that no package in the profile holds, which also works where the profile already keeps two copies.
   The old version leaves only once the new one is installed, so a failed build or a refused checksum keeps it.
 - **A profile `nix-env` manages** (it holds `manifest.nix`): `nix-env -iE` replaces the package of the same name.
 - **No profile of the person's holds it**, as when the system's configuration or Home Manager installs it: the notice names no command, since any would install a second copy.

@@ -22,7 +22,8 @@ import { downloadChecked, rememberUpdateChannel, UpdateInstallProblem } from "./
  * rpm through the system's installer after the system asks for the
  * person's password, an AppImage in place with no password. An Arch or
  * NixOS installation updates through its own package manager, so the
- * notice names the command instead and nothing here runs for it.
+ * notice names the command instead, where it has one (./nixProfile.ts), and
+ * nothing here runs for it.
  */
 
 /**
