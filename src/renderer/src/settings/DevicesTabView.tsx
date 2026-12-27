@@ -117,8 +117,8 @@ export function DevicesTabView(
   const devices = props.devices;
   const firewall = homeFirewallOf(addresses);
   const browserFirewall = addresses?.browserFirewall;
-  // The open browser link to other devices, whose panel then holds what may keep a browser out.
-  const [browserLinkElsewhere, setBrowserLinkElsewhere] = useState(false);
+  // An open browser link at the door's port, whose panel then holds what may keep a browser out.
+  const [browserLinkAtPort, setBrowserLinkAtPort] = useState(false);
   const homeMove = useHomeMove(devices, canMove);
   const reveal = usePanelReveal(props);
   const standbyViews = useStandbyViews();
@@ -416,7 +416,7 @@ export function DevicesTabView(
               <WaysSection {...props} />
               <FirewallLine
                 firewall={panelForAnotherComputer(props.panel) ? undefined : firewall}
-                browsers={browserLinkElsewhere ? undefined : browserFirewall}
+                browsers={browserLinkAtPort ? undefined : browserFirewall}
                 under="address"
               />
               <AddedAddresses addresses={addresses} />
@@ -594,7 +594,7 @@ export function DevicesTabView(
       <BrowsersSection
         fromAView={fromAView}
         firewall={browserFirewall}
-        onLinkElsewhere={setBrowserLinkElsewhere}
+        onLinkAtPort={setBrowserLinkAtPort}
       />
     </div>
   );

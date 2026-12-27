@@ -1,7 +1,7 @@
 import * as m from "@shared/i18n/messages.generated";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { invite, NAME, openedBrowsers, view } from "./browsersTab";
+import { CODE, invite, NAME, openedBrowsers, view } from "./browsersTab";
 import { ADDRESSES, button, gone, shown, unansweredOf } from "./devicesTab";
 
 /**
@@ -9,7 +9,9 @@ import { ADDRESSES, button, gone, shown, unansweredOf } from "./devicesTab";
  * (design skill components/devices/DevicesTab, "A home's firewall"): a paired
  * browser's link timed out with nothing said, a gap found while the browser
  * door was built. The line stands beside the link it is about while + A
- * browser's is open, and each port is named in one place.
+ * browser's is open, and each port is named in one place. A link at the
+ * built-in Tailscale device (docs/browser-door.md) names no port here, so the
+ * line is not about it.
  */
 
 const BOTH =
@@ -50,5 +52,24 @@ test("names the browser door's port under the address, and beside a browser's li
   button(panel, m.settingsDevicesStopIt()).click();
   await gone("[data-browser-panel]");
   expect(lines()).toEqual([["under the address", BOTH]]);
+  expect(unansweredOf(bridge)).toEqual([]);
+});
+
+test("keeps the firewall line out of the panel of a link at the built-in Tailscale device", async () => {
+  const name = "infinitary-harbour.tail4f2a9c.ts.net";
+  const { bridge, devices } = await openedBrowsers(view({ tailscale: { state: "ready", name } }));
+  bridge.push("inf:devices:addresses", {
+    ...ADDRESSES,
+    browserFirewall: { name: "firewalld", port: 47624 },
+  });
+  await expect.poll(lines).toEqual([["under the address", DOOR]]);
+
+  bridge.answer("inf:browsers:invite", {
+    ...invite(false),
+    tailscale: `https://${name}/pair#${CODE}`,
+  });
+  await userEvent.click(devices.querySelector('[data-device-add="browser"]') as HTMLElement);
+  await shown("[data-browser-panel] [data-browser-link]");
+  expect(lines()).toEqual([["under the address", DOOR]]);
   expect(unansweredOf(bridge)).toEqual([]);
 });

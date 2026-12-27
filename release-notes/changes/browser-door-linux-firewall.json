@@ -5,7 +5,7 @@
       "kind": "fix",
       "area": "devices",
       "title": "Linux says when its firewall may keep a paired browser out",
-      "body": "Control from a web browser reaches your first mate from another device through a port of its own. When the firewall on a Linux computer may keep that port closed, Settings -> Devices now says so, with the one command that opens it, so the link no longer times out with nothing said. If your other computers may be kept out too, one command opens both.",
+      "body": "At the Tailscale app's address, Control from a web browser uses a port of its own. When the firewall on a Linux computer may keep that port closed, Settings -> Devices now says so, with the one command that opens it, so the link no longer times out with nothing said. If your other computers may be kept out too, one command opens both.",
       "picture": {
         "dark": "browser-door-linux-firewall-dark.webp",
         "light": "browser-door-linux-firewall-light.webp",

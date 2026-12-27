@@ -2484,13 +2484,14 @@ Pairing looks again at most once every ten seconds - each time Settings -> Devic
 
 A browser on another device dials the browser door's port instead (`docs/browser-door.md`), which a firewall that lets the connection's in may still keep out.
 So a Linux home looks at that port the same way (`ownBrowserFirewallLook`) and says what it found beside the first as `browserFirewall`,
-but only while the door serves its Tailscale name (`HomeBrowserDoor.portElsewhere`).
+but only while the door serves the Tailscale app's name (`HomeBrowserDoor.portElsewhere`).
 A door that serves this computer alone is reached over loopback, which no firewall stops, so nobody is asked to open a port nothing dials.
-Pairing follows the door (`offerBrowserDoor`) and looks again at once when it starts or stops serving other devices, whatever the ten seconds say;
+One that serves only the built-in Tailscale device's name takes its connections from that device, which come to no port of this computer's (`docs/browser-door.md`, "At the built-in Tailscale device").
+Pairing follows the door (`offerBrowserDoor`) and looks again at once when browsers on other devices start or stop dialing its port, whatever the ten seconds say;
 a change during a look is looked at once that look ends.
 Once every look has ended, what the home says of the door's port is what it found with the door as it now is.
 
-Browsers on other devices dial the door at the computer's Tailscale addresses alone.
+Browsers on other devices dial that port at the computer's Tailscale addresses alone.
 Tailscale's own packet rules, on by default on Linux, take that traffic in at the head of the kernel's `INPUT` chain,
 which ufw's rules and NixOS's iptables rules come last in,
 so while Tailscale's are on neither firewall is asked about it.
@@ -2512,7 +2513,8 @@ A profile keeps devices out while it is on and blocks every incoming connection,
 Windows asks its person when this app first listens and writes a rule from their answer, so the warning names the profiles the answer left closed.
 Settings -> Devices then says "To let them in, run this once in PowerShell as an administrator:" over one line that lets the profile's rules apply where it blocked every incoming connection, removes the rule that blocks this app where one does, and adds one that allows this app's program at the port on those profiles (`windowsFirewallWay`, `src/shared/homeAddresses.ts`).
 It stands in the open link or command panel while one for another computer is open, and otherwise under the ways box; the command for another user on this computer never takes it, since that user dials loopback.
-What it says of browsers stands in the panel of Control from a web browser while its link at the Tailscale name is open, and otherwise under the ways box, so the tab names each port once.
+What it says of browsers stands in the panel of Control from a web browser while its link at the Tailscale app's name is open, and otherwise under the ways box, so the tab names each port once.
+A link at the built-in device's name carries no such line, since it names no port here.
 A server with no window says it from `<app> link`: under a link it prints the same two lines and the way, read the same way on Linux and Windows (`docs/run.md`, "A link by command").
 A Mac never looks: macOS asks its person before its firewall keeps Infinitary out.
 The new field keeps older windows reading the addresses: one that knows only `firewall` shows no warning for a Windows home.

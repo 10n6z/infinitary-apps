@@ -601,14 +601,15 @@ A Linux or Windows home looks at its own firewall, reading only what any user ma
 - Windows Defender Firewall keeping the port closed on a network profile in use, as it does where its person did not let Infinitary in when Windows asked: "The firewall on this computer may keep your other computers out.
   To let them in, run this once in PowerShell as an administrator:" over one line that adds a rule letting Infinitary's program in at the port on those profiles, first removing a rule that blocks it, or letting rules apply where the profile blocks every incoming connection.
 
-A Linux home says the same of the browser door's port while the door serves its Tailscale name, so a paired browser's link does not time out with nothing said; under ufw, and NixOS's iptables rules, only where Tailscale's own packet rules are turned off, since they otherwise let browsers in ahead of the firewall:
+A Linux home says the same of the browser door's port while the door serves the Tailscale app's name, so a paired browser's link does not time out with nothing said; under ufw, and NixOS's iptables rules, only where Tailscale's own packet rules are turned off, since they otherwise let browsers in ahead of the firewall:
 - The door's port alone may be closed: "The firewall on this computer may keep out browsers on your other devices.
   To let them in, run this once in a terminal:" over the same command for 47624.
 - Both may be: "The firewall on this computer may keep out your other computers, and browsers on your other devices.
   To let them in, run this once in a terminal:" over one command that opens both, such as `sudo ufw allow 47623,47624/tcp` or `sudo firewall-cmd --permanent --add-port=47623/tcp --add-port=47624/tcp && sudo firewall-cmd --reload`; NixOS's line lists both ports, `[ 47623 47624 ]`.
 
 It stands in the open link or command panel while one for another computer is open, under the panel's line, since that is when the person adds one; otherwise under the Address row.
-While the link Control from a web browser makes at the Tailscale name is open, what it says of browsers stands in that panel, between the code and the link, and the line under the Address row keeps to the connection's port, so each port is named once.
+While the link Control from a web browser makes at the Tailscale app's name is open, what it says of browsers stands in that panel, between the code and the link, and the line under the Address row keeps to the connection's port, so each port is named once.
+A link at the built-in Tailscale device names no port here, so its panel carries no such line.
 A command for another user on this computer never takes it: that user dials this computer itself, which no firewall stops.
 Once the firewall lets devices in, or is turned off, the line goes the next time the tab reads where devices find this computer.
 A Mac never shows it: macOS asks its person before a firewall keeps Infinitary out.

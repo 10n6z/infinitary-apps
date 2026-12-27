@@ -256,7 +256,11 @@ export class HomeBrowserDoor {
     return this.options.allows() && this.pairing.any();
   }
 
-  /** The port browsers on other devices dial: the door's, while it serves this computer's Tailscale name. */
+  /**
+   * The port browsers on other devices dial: the door's, while it serves the
+   * Tailscale app's name, which a browser paired there keeps dialing once links
+   * name the built-in device. That device's connections come to no port here.
+   */
   portElsewhere(): number | null {
     return this.options.allows() && this.doorTailscale() ? this.port : null;
   }

@@ -49,7 +49,7 @@ export type BrowserFirewallLook = (
 
 /** The browser door, as the look at the firewall reads it (`HomeBrowserDoor`). */
 export interface BrowserDoorPort {
-  /** The port browsers on other devices dial, or null while the door serves this computer alone. */
+  /** The port browsers on other devices dial, or null while none dials a port here. */
   portElsewhere(): number | null;
   /** Whether Tailscale's own packet rules are known to be turned off here. */
   tailscaleRulesOff(): Promise<boolean>;

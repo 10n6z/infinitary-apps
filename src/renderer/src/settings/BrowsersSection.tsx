@@ -22,19 +22,20 @@ const browsersApi = () => window.infinitary.devices.browsers;
  * this computer and, at the computer's Tailscale name, with its code. A home
  * without the browser door refuses the list, and then nothing is drawn.
  *
- * While a link at the Tailscale name is open, its panel holds the line about
- * the home's firewall at the door's port, and `onLinkElsewhere` says so, so
- * the tab says it in one place.
+ * While a link that names the door's port is open, its panel holds the line
+ * about the home's firewall there, and `onLinkAtPort` says so, so the tab says
+ * it in one place. A link at the built-in Tailscale device names no port here,
+ * so no firewall on this computer stands in its way.
  */
 export function BrowsersSection({
   fromAView,
   firewall,
-  onLinkElsewhere,
+  onLinkAtPort,
 }: {
   fromAView: boolean;
   /** The home's firewall that may keep browsers on other devices out. */
   firewall: DeviceFirewall | undefined;
-  onLinkElsewhere: (open: boolean) => void;
+  onLinkAtPort: (open: boolean) => void;
 }) {
   const [view, setView] = useState<BrowsersView | null>(null);
   const [invite, setInvite] = useState<BrowserInvite | null>(null);
@@ -87,9 +88,9 @@ export function BrowsersSection({
     }
   }, [invite, linked, now]);
 
-  const elsewhere = invite?.tailscale !== undefined;
+  const atPort = invite?.tailscale !== undefined && new URL(invite.tailscale).port !== "";
   // Before the paint, so the line never shows in both places.
-  useLayoutEffect(() => onLinkElsewhere(elsewhere), [elsewhere, onLinkElsewhere]);
+  useLayoutEffect(() => onLinkAtPort(atPort), [atPort, onLinkAtPort]);
 
   // A certificate, or built-in Tailscale, that came after the link was made: the link at the name
   // Settings now says replaces it.
@@ -238,7 +239,7 @@ export function BrowsersSection({
                 <>
                   <div className="fm-devices-panel-say">{m.devicesBrowserPanelTailscale()}</div>
                   <PhoneCode link={invite.tailscale} label={m.devicesBrowserCodeLabel()} />
-                  <FirewallLine browsers={firewall} />
+                  {atPort && <FirewallLine browsers={firewall} />}
                   <BrowserLink link={invite.tailscale} />
                 </>
               ) : (

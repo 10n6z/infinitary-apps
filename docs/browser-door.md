@@ -20,7 +20,7 @@ A browser keeps its key for one origin, so the port never moves.
   on connections that device passes the door ("At the built-in Tailscale device").
 
 It never listens on a wildcard, a public or another private address.
-While it serves the Tailscale name,
+While it serves the Tailscale app's name,
 a Linux home looks whether its own firewall may keep the port closed,
 which under ufw it may only where Tailscale's own packet rules are turned off,
 and Settings -> Devices then shows the one command that opens it (`docs/devices.md`,

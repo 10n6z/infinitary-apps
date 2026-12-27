@@ -558,7 +558,7 @@ async function buildServices(
   });
   startTimings.mark("devices");
   const paired = startPairedBrowsers(
-    { paths, app: host.app, standIns, policy, emit },
+    { paths, app: host.app, standIns, policy, emit, pairing: homeDevices.pairing },
     { localYes: yesAtHome.localYes, computer: homeDevices.computer },
   );
   const {
@@ -570,8 +570,6 @@ async function buildServices(
     reachOf,
     signIns: deviceSignIns,
   } = homeDevices;
-  // The look at a Linux home's firewall reads the browser door's port too (docs/devices.md, "A home's firewall").
-  devices.offerBrowserDoor(paired.pairedBrowsers);
   budgetCopies = () => deviceSignIns.view().flatMap((computer) => budgetCopiesOf(computer.signIns));
   const deviceById = (id: string) => devices.list().find((device) => device.id === id);
   // A phone that left the list drops its Diagnostics install ID
