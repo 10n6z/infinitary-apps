@@ -572,17 +572,21 @@ describe("a task that runs on a computer that runs work", () => {
     const { repo } = await adoptHere(home.repos, project.home);
     model([{ text: "Started on the footer." }]);
     await at.start("t-footer", "Finish the footer.", repo.id);
-    await expect.poll(() => home.tasks.get("t-footer")?.activity).toBe("idle");
+    // The turn's end copies the branch home, asking for this same status; the case is about the transfer's.
+    const started = await git(at.folders("t-footer").work, ["rev-parse", "HEAD"]);
+    await expect.poll(() => home.tasks.get("t-footer")?.shape?.home_copy?.sha).toBe(started);
 
     const ask = home.devices.ask.bind(home.devices);
-    const asked: string[] = [];
+    let gone = false;
     vi.spyOn(home.devices, "ask").mockImplementation(async (deviceId, channel, args, options) => {
-      if (asked.push(channel) === 1) await git(project.home, ["branch", "-D", "inf/blue-footer"]);
+      if (channel === "inf:working-copy:status" && !gone) {
+        gone = true;
+        await git(project.home, ["branch", "-D", "inf/blue-footer"]);
+      }
       return ask(deviceId, channel, args, options);
     });
     const to = await home.placed.sourceRef(at.deviceId, "t-footer", repo.id, "t-old", tip);
 
-    expect(asked[0]).toBe("inf:working-copy:status");
     expect(await git(project.home, ["branch", "--list", "inf/blue-footer"])).toBe("");
     expect(await git(at.folders("t-footer").work, ["rev-parse", to])).toBe(tip);
     expect(await git(project.home, ["for-each-ref", "refs/infinitary/kept/"])).toBe("");
