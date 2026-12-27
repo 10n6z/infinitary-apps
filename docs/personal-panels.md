@@ -765,7 +765,11 @@ The page says the runbook runs nothing, or that its panels do, in its consent ca
 
 A panel's page shows what it reads, uses, moves, changes and keeps, in its consent card's words.
 
-The iPhone, iPad and Android apps have the same page without an item's details; their Runbooks page updates and removes an added runbook, and an added panel's Update and Remove stay in a window (`docs/ios.md`, "Community").
+The iPhone,
+iPad and Android apps have the same page without an item's details;
+their Runbooks page updates and removes an added runbook,
+and an added panel's Update and Remove stay in a window (`docs/ios.md`,
+"Community").
 
 ### What is checked across cases
 
