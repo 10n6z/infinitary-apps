@@ -1,5 +1,6 @@
 import { COMPLETION_CARD_HEADINGS } from "@shared/cardHeadings";
 import { describe, expect, it } from "vitest";
+import { fakeBinding } from "../../../tests/helpers/fakeSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { withAppToolWords } from "../axi/appToolWords";
 import { type CrewmateSpec, crewmateSessionSpec } from "../orchestrator/crewSession";
@@ -10,6 +11,7 @@ import {
   CREWMATE_EMIT_CARD_DESCRIPTION,
 } from "../prompts/cardContract";
 import { PUBLIC_WRITING } from "../prompts/publicWriting";
+import { LOCAL_MACHINE_ID } from "../session/session";
 import { CLAUDE_SEAT_TOOL_PREFIX, CLAUDE_SEAT_TOOL_SERVER } from "../storage/sessionReader";
 import { CREWMATE_TOOLS } from "./crewmateTaskTools";
 import { createCrewTools } from "./crewTools";
@@ -836,6 +838,41 @@ describe("the crew's approval mode in a crewmate's instructions", () => {
       expect(plain).not.toContain(crewApprovalNote(mode));
       expect(served({ approvalMode: mode, fenced: true })).not.toContain(crewApprovalNote(mode));
     }
+  });
+});
+
+// Outside issue #1246 and the plan the captain approved for it (INF-19803, part 3): a Claude or Pi
+// crewmate starts a heavy run in the background, so a message reaches it meanwhile, and "for
+// antigravity, let's be extremely careful to not do any harness modification".
+describe("how a crewmate is told to start a heavy run", () => {
+  const BACKGROUND =
+    "Start a heavy run as a background command with your shell's longest time limit (its line wait counts), so messages reach you while it waits and runs; its end wakes you. Keep external work inside its lifetime.";
+  const ANTIGRAVITY =
+    "the app does not guess. Give a heavy run your shell's longest time limit (its line wait counts), and keep external work inside its lifetime. An app restart ends";
+  const told = (backend: "pi" | "claude" | "antigravity", schedulerOff?: true) =>
+    crewmateSessionSpec(
+      appPathsFor(scratchDir("crew-heavy-run-words-")),
+      {
+        machineId: LOCAL_MACHINE_ID,
+        taskId: "heavy-run-words",
+        cwd: "/work",
+        load: true,
+        ...(schedulerOff ? { schedulerOff } : {}),
+      },
+      backend === "pi" ? fakeBinding("test-account") : { backend, accountId: "test-account" },
+    ).instructions.base;
+
+  it("starts it in the background on Claude and Pi, only where the scheduler is on", () => {
+    for (const backend of ["pi", "claude"] as const) {
+      expect(told(backend).split(BACKGROUND), backend).toHaveLength(2);
+      expect(told(backend), backend).not.toContain("Give a heavy run");
+      expect(told(backend, true), backend).not.toContain("Start a heavy run");
+    }
+  });
+
+  it("keeps Antigravity's words as they were", () => {
+    expect(told("antigravity").split(ANTIGRAVITY)).toHaveLength(2);
+    expect(told("antigravity")).not.toContain("Start a heavy run");
   });
 });
 
