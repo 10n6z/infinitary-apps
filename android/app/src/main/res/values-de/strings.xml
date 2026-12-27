@@ -6237,6 +6237,7 @@
     <string name="recordNoteCrewDependenciesFailed">konnte die Abhängigkeiten des Projekts nicht installieren – %1$s; das Crewmitglied kann das selbst tun</string>
     <string name="recordNoteCrewDependenciesFetched">Abhängigkeiten installiert; im gemeinsamen pnpm-Store fehlten Pakete, deshalb wurden sie heruntergeladen (%1$s)</string>
     <string name="recordNoteCrewDependenciesInstalled">die Abhängigkeiten des Projekts sind installiert (%1$s)</string>
+    <string name="recordNoteCrewDependenciesLeadOut">hat die Abhängigkeiten des Projekts nicht installiert: node_modules verweist auf einen Ordner außerhalb dieser Arbeitskopie, den die Installation ändern würde</string>
     <string name="recordNoteCrewEarlierConversationUnopenable">ihre frühere Unterhaltung ließ sich nicht wieder öffnen, deshalb beginnt sie eine neue</string>
     <string name="recordNoteCrewGuidanceDropped">Der erste Offizier hat wartende Hinweise für ihr Crewmitglied verworfen: %1$s</string>
     <string name="recordNoteCrewGuidanceNeverDelivered">Hinweise nie zugestellt – %2$s: %1$s</string>

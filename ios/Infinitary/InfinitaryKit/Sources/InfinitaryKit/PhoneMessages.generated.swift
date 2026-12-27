@@ -5612,6 +5612,7 @@ public enum PhoneMessages {
     public static func `recordNoteCrewDependenciesFailed`(`error`: String) -> String { PhoneWords.format("recordNoteCrewDependenciesFailed", [`error`]) }
     public static func `recordNoteCrewDependenciesFetched`(`seconds`: String) -> String { PhoneWords.format("recordNoteCrewDependenciesFetched", [`seconds`]) }
     public static func `recordNoteCrewDependenciesInstalled`(`seconds`: String) -> String { PhoneWords.format("recordNoteCrewDependenciesInstalled", [`seconds`]) }
+    public static func `recordNoteCrewDependenciesLeadOut`() -> String { PhoneWords.format("recordNoteCrewDependenciesLeadOut", []) }
     public static func `recordNoteCrewEarlierConversationUnopenable`() -> String { PhoneWords.format("recordNoteCrewEarlierConversationUnopenable", []) }
     public static func `recordNoteCrewGuidanceDropped`(`messages`: String) -> String { PhoneWords.format("recordNoteCrewGuidanceDropped", [`messages`]) }
     public static func `recordNoteCrewGuidanceNeverDelivered`(`guidance`: String, `why`: String) -> String { PhoneWords.format("recordNoteCrewGuidanceNeverDelivered", [`guidance`, `why`]) }
@@ -16466,6 +16467,7 @@ extension PhoneWords {
         "recordNoteCrewDependenciesFailed": ["error"],
         "recordNoteCrewDependenciesFetched": ["seconds"],
         "recordNoteCrewDependenciesInstalled": ["seconds"],
+        "recordNoteCrewDependenciesLeadOut": [],
         "recordNoteCrewEarlierConversationUnopenable": [],
         "recordNoteCrewGuidanceDropped": ["messages"],
         "recordNoteCrewGuidanceNeverDelivered": ["guidance", "why"],
