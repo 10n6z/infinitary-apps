@@ -618,6 +618,8 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/orchestrator/holdRules.ts": 6,
   "src/core/orchestrator/holds.ts": 8,
   "src/core/orchestrator/homeCrew.ts": 1,
+  // Split out of services.ts with the words it held.
+  "src/core/orchestrator/homeRestoredCards.ts": 1,
   "src/core/orchestrator/hostCards.ts": 36,
   "src/core/orchestrator/hostOps.ts": 28,
   "src/core/orchestrator/idleAccountHolds.ts": 2,
@@ -848,7 +850,6 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   // Split out of settings.ts with the words it held.
   "src/core/secrets/useOffers.ts": 1,
   "src/core/selfSource/resolve.ts": 3,
-  "src/core/services.ts": 2,
   "src/core/session/answerFiles.ts": 1,
   "src/core/session/bounds.ts": 6,
   "src/core/session/homePersonalSet.ts": 1,
