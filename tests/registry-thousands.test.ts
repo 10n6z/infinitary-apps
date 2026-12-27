@@ -17,7 +17,7 @@ import { type Listing, readListingIndex } from "../src/shared/listings";
 import { manyListings, newestOf, publish, repositoryOf } from "./helpers/manyListings";
 import { FakeRegistry } from "./helpers/registryGitHub";
 
-/** What the captain approved: most of GitHub's 1,000 requests an hour stay for other workflows. */
+/** What the captain approved: most of GitHub's standard 1,000 requests an hour stay for other workflows. */
 const MOST_OF_THE_HOUR = 500;
 const DAY_MS = 86_400_000;
 const NOW = Date.parse("2026-12-26T18:00:00Z");
@@ -289,7 +289,7 @@ describe("one listing's change beside 5,000 others", () => {
   const indexReads = (hub: FakeRegistry) =>
     hub.requests.filter((each) => each.startsWith("GET /git/blobs/"));
 
-  // GitHub allows the repository 1,000 GraphQL points an hour and a day lists up to 60 (INF-19780).
+  // GitHub's standard allowance is 1,000 GraphQL points an hour and a day lists up to 60 (INF-19780).
   it("merges after lost races by asking only for the files that changed", async () => {
     const hub = new FakeRegistry();
     const listings = manyListings(5_000);

@@ -26,8 +26,8 @@ import {
 import { commitRegistry, registryAt } from "./settle.mjs";
 
 /**
- * The most one night sends. GitHub allows this repository's workflows 1,000 REST requests and 1,000
- * GraphQL points an hour together, so the others keep most of each.
+ * The most one night sends. A repository's workflows share an hourly allowance, and even GitHub's
+ * standard one, 1,000 REST requests and 1,000 GraphQL points, leaves the others most of each.
  */
 export const NIGHT_REQUESTS = 400;
 /** What the last commit and the size notice may still need of it. */
