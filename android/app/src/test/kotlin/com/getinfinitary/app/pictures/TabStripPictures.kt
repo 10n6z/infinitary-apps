@@ -29,7 +29,7 @@ import dev.chrisbanes.haze.HazeState
 
 /**
  * The top bar's tab strip with all four tabs, Panels lit, between the bar's 48 dp Settings and filter buttons on
- * phones 320, 360 and 411 dp wide, and on a 320 dp phone that also shows the Fold panels button beside Settings.
+ * phones 320, 360 and 411 dp wide. A phone this narrow is one column, so the bar never adds Fold panels there.
  */
 @Composable
 fun TabStripPicture() = PhoneLook {
@@ -37,22 +37,18 @@ fun TabStripPicture() = PhoneLook {
         Modifier.fillMaxSize().background(LocalPalette.current.background).padding(vertical = PhoneTheme.space4),
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4),
     ) {
-        for (width in listOf(320.dp, 360.dp, 411.dp)) PhoneBar(width, foldButton = false)
-        PhoneBar(320.dp, foldButton = true)
+        for (width in listOf(320.dp, 360.dp, 411.dp)) PhoneBar(width)
     }
 }
 
 @Composable
-private fun PhoneBar(width: Dp, foldButton: Boolean) {
+private fun PhoneBar(width: Dp) {
     val palette = LocalPalette.current
     val haze = remember { HazeState() }
     Column(Modifier.padding(horizontal = PhoneTheme.space2)) {
         Text("${width.value.toInt()} dp", color = palette.secondary)
         Row(Modifier.width(width).padding(horizontal = PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
             SideButton(haze) { Icon(PhoneIcons.settings, contentDescription = null, tint = palette.text, modifier = Modifier.size(20.dp)) }
-            if (foldButton) Box(Modifier.padding(start = PhoneTheme.space2)) {
-                SideButton(haze) { Icon(PhoneIcons.panelClose, contentDescription = null, tint = palette.text, modifier = Modifier.size(20.dp)) }
-            }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 TabStrip(PhoneTab.entries, PhoneTab.Panels, haze, frosted = false, over = null) {}
             }
