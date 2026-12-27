@@ -24,7 +24,7 @@ vi.setConfig({ testTimeout: 10_000 });
 
 // A change its crewmate built on a waiting batch's version, without being
 // told to rebuild there, counted that version's other changes as its own on
-// the review round: +61,580 -9,440 for a 9-file, +96 -11 change. The round
+// the review round once the batch moved on to a newer version: +61,580 -9,440 for a 9-file, +96 -11 change. The round
 // counts from the versions the merge card counts from (`changeCountFrom`).
 describe("a review round on a change built on a waiting batch version", () => {
   it("counts only the change's own lines", async () => {
@@ -63,30 +63,38 @@ describe("a review round on a change built on a waiting batch version", () => {
       git(repo.dir, "add", "readings.ts");
       git(repo.dir, "commit", "-q", "-m", "feat: add the readings");
       const version = git(repo.dir, "rev-parse", "HEAD");
+      // The batch then moves on to a newer version that the change does not hold.
+      writeFileSync(join(repo.dir, "units.ts"), "export const unit = 'kWh';\n");
+      git(repo.dir, "add", "units.ts");
+      git(repo.dir, "commit", "-q", "-m", "feat: add the units");
+      const newer = git(repo.dir, "rev-parse", "HEAD");
       git(repo.dir, "checkout", "-q", "main");
       git(worktree, "reset", "-q", "--hard", version);
       writeFileSync(join(worktree, "meter.ts"), "export const meter = 'short';\n");
       git(worktree, "add", "meter.ts");
       git(worktree, "commit", "-q", "-m", "fix: trim the meter words");
       const head = git(worktree, "rev-parse", "HEAD");
+      const member = (taskId: string, commit: string, title: string) => ({
+        taskId,
+        branch: `inf/${taskId}`,
+        head: commit,
+        commit,
+        title,
+        body: `${title}.`,
+        at: 1,
+      });
       harness.repos.recordBatch(view.id, {
         ...EMPTY_BATCH_RECORD,
         open: {
           branch: "infinitary/batch/one",
-          head: version,
+          head: newer,
           base: main,
           since: 1,
           members: [
-            {
-              taskId: "readings",
-              branch: "inf/readings",
-              head: version,
-              commit: version,
-              title: "Add the readings",
-              body: "Adds the readings.",
-              at: 1,
-            },
+            member("readings", version, "Add the readings"),
+            member("units", newer, "Add the units"),
           ],
+          earlier: [{ head: version, members: [{ taskId: "readings", head: version }] }],
         },
       });
 
