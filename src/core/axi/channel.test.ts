@@ -980,11 +980,14 @@ describe("the infinitary-files-axi command", () => {
     expect(onDisk).not.toHaveBeenCalled();
   });
 
-  // INF-19703's ask, "without a freeze people would notice": in a staged power cut's run, two of
-  // 36 commands started so late in their shell that the wait for the disk had them put by, and
-  // the next command read that answer back instead of running.
-  it("answers a command that starts in its shell's last moments, wait for the disk included", async () => {
-    const onDisk = vi.fn(() => new Promise<void>((done) => setTimeout(done, 20)));
+  // INF-19703's ask, "without a freeze people would notice": in its staged power cuts, commands that
+  // started in their shell's last 650 ms were put by for the wait for the disk, 60 to 80 ms there,
+  // and the next command read that answer back instead of running.
+  it.each([
+    ["past the deadline", 2_350],
+    ["50 ms before the shell's limit", 2_950],
+  ])("answers a command that starts %s, wait for the disk included", async (_when, age) => {
+    const onDisk = vi.fn(() => new Promise<void>((done) => setTimeout(done, 80)));
     const channel = await openChannel(undefined, undefined, onDisk);
     const files = filesStandIn();
     const granted = channel.grant("task-a", { files });
@@ -994,7 +997,7 @@ describe("the infinitary-files-axi command", () => {
     try {
       const late = await run(granted, ["get", "home:~/clips.csv"], {
         [SHELL_CAP_ENV]: "3000",
-        [SHELL_STARTED_ENV]: String(now - 2_350),
+        [SHELL_STARTED_ENV]: String(now - age),
       });
       expect(late.exitCode).toBe(0);
       expect(late.stdout).toContain("copied: /handover/0123456789abcdef-clips.csv");

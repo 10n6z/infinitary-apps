@@ -72,6 +72,7 @@ Its output goes to the app alone, never to the app's log.
 
 Pi's shell answers within 3 seconds and turns anything longer into a background job (`SYNC_CAP_MS`); it tells every command it runs that limit in `INFINITARY_SHELL_CAP_MS`, when the shell started in `INFINITARY_SHELL_STARTED_MS` and the shell's own id in `INFINITARY_SHELL_ID`, and the launcher passes all three on.
 The app keeps a command within it, counting from when the shell started while that shell can still answer, not from when the request arrives, so a slow launcher still answers before the shell gives up: an operation still running 750 milliseconds before the limit goes on in the browser, and the command prints `running: <command>` with how to read its answer.
+An operation that starts later than that is still given a quarter of a second (`LATE_ANSWER_MS`), since an answer waits for the disk ([architecture](architecture.md), "An answer waits for the disk") and the shell waits for it, as below.
 A request that arrives once that limit has already run out counts from when it arrives, as before, and a finished answer kept for the next command is given even then.
 A computer that runs work uses this same channel and this same shell, so its commands keep the same limit.
 That answer is kept for the task's next command: if it has finished by then, that command prints it under `earlier:` and does not run, saying so; if not, it refuses with `BUSY` and does not run either.

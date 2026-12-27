@@ -260,10 +260,11 @@ const KEY_HEADER = AXI_KEY_HEADER;
 /** Time a command needs around its operation: the launcher, the process, the answer's way back. */
 const CAP_MARGIN_MS = 750;
 /**
- * How long a command that starts after its shell's deadline is still given: its
- * answer waits for the disk (`onDisk`), 13 ms at the middle and 129 at most when
- * measured, and one put by for that would have the shell's next command read it
- * back instead of running.
+ * How long an operation is given at the least, however late in its shell it
+ * starts: its answer waits for the disk (`onDisk`), 13 ms at the middle and 129 at
+ * most when measured, and one put by for that would have the shell's next command
+ * read it back instead of running. Past the shell's limit is safe, since a shell
+ * told its command reached the app waits up to one limit more (`answering`).
  */
 const LATE_ANSWER_MS = 250;
 /** A command process that has not answered by now is stopped. */
@@ -353,16 +354,9 @@ async function within<T>(
   }
 }
 
-/**
- * When an operation that starts now is put by: at its shell's deadline, or past
- * it a moment later (`LATE_ANSWER_MS`), never beyond half of what the shell still
- * waits, so the other half is left for the answer's way back.
- */
+/** When an operation that starts now is put by: at its shell's deadline, or `LATE_ANSWER_MS` from now if that is later. */
 function startedDeadline(deadline: number | undefined): number | undefined {
-  if (deadline === undefined) return undefined;
-  const now = Date.now();
-  const stillWaits = deadline + CAP_MARGIN_MS - now;
-  return Math.max(deadline, now + Math.min(LATE_ANSWER_MS, stillWaits / 2));
+  return deadline === undefined ? undefined : Math.max(deadline, Date.now() + LATE_ANSWER_MS);
 }
 
 /**
