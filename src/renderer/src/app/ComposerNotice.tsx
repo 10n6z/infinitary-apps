@@ -13,9 +13,10 @@ import { useShellStore } from "./store";
  *
  * It says too when a change may not outlast a power cut (docs/composer.md, "Recall
  * and a failed send"): one made anywhere in this window, a message, a card's press
- * or a setting, or work a card's press started in any window or phone. Exactly one
- * is mounted at a time, the message box's on Home and in the card overlay and
- * `SettingsSaveNotice` in Settings, so each listens.
+ * or a setting, or work a card's press started in any window or phone. One is
+ * in front at a time, the message box's on Home and in the card overlay and
+ * `SettingsSaveNotice` where no message box shows, so each listens; the phone
+ * layout keeps the message box's mounted behind its pages.
  */
 export function ComposerNotice({ width }: { width: string }) {
   const notice = useShellStore((s) => s.composerNotice);
