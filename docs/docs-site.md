@@ -51,10 +51,13 @@ Such a page says so in a line under its title, naming each change by its release
 Nobody writes that line or a version into a page by hand.
 
 - **Which pages.**
-  A page shows the line for each `feature` and `improvement` entry that names it in `docsSite` (`docs/release-notes.md`, "The docs site declaration") while no stable release holds that entry, newest first.
+  A page shows the line for each `feature` and `improvement` entry that names it in `docsSite` (`docs/release-notes.md`,
+  "The docs site declaration") while no stable release holds that entry,
+  newest first.
   The first stable that holds the entry publishes the site again ("Publish"), and the line goes.
 - **Where the facts come from.**
-  `scripts/docs-site-whats-new.ts` writes `docs-site/src/not-in-stable.json` at each build (`notInStable`), from the same tags and records What's new reads and the alphas outside the newest stable's history (`alphasOutsideStable`).
+  `scripts/docs-site-whats-new.ts` writes `docs-site/src/not-in-stable.json` at each build (`notInStable`),
+  from the same tags and records What's new reads and the alphas outside the newest stable's history (`alphasOutsideStable`).
   The file is not committed.
 - **Its words.**
   The `notInStable.*` words in each shipped language's `docs-site/words/<tag>.json` make the line (`docs-site/not-in-stable.ts`), and `docs-site/src/components/PageTitle.astro` draws it.
@@ -100,7 +103,10 @@ The language menu and the theme menu show each name whole in every language, nev
 
 ### Words
 
-`docs-site/words/<tag>.json` holds the site's own words in each language: the sidebar's group names and its home link for every catalog language, and the share image alt text, the Keyboard page's own sentences and the line on a change no stable holds for each shipped one.
+`docs-site/words/<tag>.json` holds the site's own words in each language:
+the sidebar's group names and its home link for every catalog language,
+and the share image alt text,
+the Keyboard page's own sentences and the line on a change no stable holds for each shipped one.
 Starlight brings its menus', search's and notices' words for most languages; `docs-site/src/content/i18n/` adds them for the ones it lacks (`zh-Hans`, `zh-Hant`) and the words it leaves in English for a language, such as a heading link's label in Arabic and Japanese.
 The search window's own words (its result count, clear button and the rest, Starlight's `pagefind.*` words) come from that folder too: Starlight brings none, and Pagefind's search window does not pick its own by the page's language, so a shipped language adds them there.
 Text in Chinese, Japanese, Korean, Arabic and Russian takes the visitor's own typeface for its script from the design skill's `tokens/typography.css`, imported in Starlight's lowest layer so only its custom properties reach the site, with tracking at zero except in Russian; no font file is added and nothing loads from another host.
@@ -178,7 +184,33 @@ The build writes plain files to `docs-site/dist/`, search index included.
 ### The check
 
 `docs-site/scripts/check-site.mjs` serves `dist/` on this computer and opens every built page in Chromium through Playwright, in a browser that may reach only that server.
-It opens pages side by side, and fails on a page that does not answer or draws no title, a page whose line on a change no stable holds is missing, stale or in another language's words, a page that does not name its language, direction, canonical address and alternates or labels its heading links in another language's words ("Languages"), a shipped language's home page whose language menu cuts its name short or whose theme menu cuts any of its choices short, a request to any other host, a cookie, a link between pages or to a heading that leads nowhere, a picture that does not draw, a video whose file does not answer as an MP4 or whose poster does not draw, a space drawn after a full-width full stop (。), an unknown address that does not draw the site's own not-found page, search that draws no search box on a shipped language's home page, or finds nothing in English or, from each shipped language's home page, for a word of its Install page's title, finding that language's pages, or whose result count or clear button reads as English's on a translated home page, a sitemap entry whose alternates differ from its page's, a translated What's new that does not show the English notes, marked English, under Starlight's notice in its language and marked so, and a wordmark drawn in anything but the text color at weight 500, or leading anywhere but `getinfinitary.com`'s landing page in the page's language.
+It opens pages side by side,
+and fails on a page that does not answer or draws no title,
+a page whose line on a change no stable holds is missing,
+stale or in another language's words,
+a page that does not name its language,
+direction,
+canonical address and alternates or labels its heading links in another language's words ("Languages"),
+a shipped language's home page whose language menu cuts its name short or whose theme menu cuts any of its choices short,
+a request to any other host,
+a cookie,
+a link between pages or to a heading that leads nowhere,
+a picture that does not draw,
+a video whose file does not answer as an MP4 or whose poster does not draw,
+a space drawn after a full-width full stop (。),
+an unknown address that does not draw the site's own not-found page,
+search that draws no search box on a shipped language's home page,
+or finds nothing in English or,
+from each shipped language's home page,
+for a word of its Install page's title,
+finding that language's pages,
+or whose result count or clear button reads as English's on a translated home page,
+a sitemap entry whose alternates differ from its page's,
+a translated What's new that does not show the English notes,
+marked English,
+under Starlight's notice in its language and marked so,
+and a wordmark drawn in anything but the text color at weight 500,
+or leading anywhere but `getinfinitary.com`'s landing page in the page's language.
 Starlight builds the search box only when the browser next has idle time, and headless Chromium on a busy computer can stop drawing without ever having it, so the check waits for the box while asking the page for animation frames, as a visitor's pointer would.
 Each search opens in a fresh tab, because a tab that walked page after page keeps those pages in its browser's memory, and on a busy computer such a tab sometimes never gets that idle time.
 It also opens the home page with the system asking for dark and then for light, and fails unless the site follows.
