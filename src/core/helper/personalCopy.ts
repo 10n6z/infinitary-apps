@@ -10,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { basename, dirname, join, posix } from "node:path";
 import { HOOK_SET_ROOT } from "@shared/hooks";
 import type { WorkOrderRequest, WorkOrderResponse } from "@shared/work";
@@ -194,9 +195,9 @@ export class PersonalCopy {
    * included: under this computer's own `disablePersonalResources` none of
    * the home's set stays on its disk (docs/managed-policy.md).
    */
-  clear(): void {
+  async clear(): Promise<void> {
     this.readers.clear();
-    rmSync(this.dir, { recursive: true, force: true });
+    await rm(this.dir, { recursive: true, force: true });
   }
 
   /** Every version but the one kept now and those an open conversation reads, and anything an interrupted keep left. */
@@ -232,24 +233,32 @@ export class PersonalCopy {
 export function followPersonalPolicy(
   copy: PersonalCopy,
   policy: Pick<ManagedPolicyOwner, "current" | "subscribe">,
-): () => void {
+  log: (line: string) => void,
+): { stop: () => void; cleared: () => Promise<void> } {
+  let last = Promise.resolve();
   const follow = () => {
-    if (policy.current().effective.disablePersonalResources) copy.clear();
+    if (!policy.current().effective.disablePersonalResources) return;
+    last = last.then(() =>
+      copy.clear().catch((error: unknown) =>
+        // i18n-exempt: a line in this computer's own log, read in English like its others
+        log(`could not remove the personal set kept here: ${String(error)}`),
+      ),
+    );
   };
   follow();
-  return policy.subscribe(follow);
+  return { stop: policy.subscribe(follow), cleared: () => last };
 }
 
-export function keepOrdered(
+export async function keepOrdered(
   copy: PersonalCopy | undefined,
   request: WorkOrderRequest<"inf:session:personal">,
   personalOff = false,
-): WorkOrderResponse<"inf:session:personal"> {
+): Promise<WorkOrderResponse<"inf:session:personal">> {
   if (!copy) throw new Error("This computer keeps no personal instructions.");
   // The home may send before it has heard this computer's policy, or be too
   // old to read it: this computer's own key refuses the set either way.
   if (personalOff) {
-    copy.clear();
+    await copy.clear();
     throw new Error("This computer's administrator turned off personal instructions and skills.");
   }
   const [set] = request;

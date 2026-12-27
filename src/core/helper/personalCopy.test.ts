@@ -217,9 +217,11 @@ describe("the personal set under the computer's own disablePersonalResources", (
     const policy = await createManagedPolicy({ standIns: { policyDir } });
     const dir = scratchDir("infinitary-personal-copy-");
     const copy = new PersonalCopy(dir);
-    const stop = followPersonalPolicy(copy, policy);
+    const following = followPersonalPolicy(copy, policy, (line) => {
+      throw new Error(line);
+    });
     try {
-      expect(keepOrdered(copy, [set(skill("First."))]).personal.files).toBe(3);
+      expect((await keepOrdered(copy, [set(skill("First."))])).personal.files).toBe(3);
       expect(readFileSync(join(copy.root(), "AGENTS.md"), "utf8")).toBe("First.");
 
       writeFileSync(
@@ -227,15 +229,16 @@ describe("the personal set under the computer's own disablePersonalResources", (
         JSON.stringify({ disablePersonalResources: true }),
       );
       await policy.refresh();
+      await following.cleared();
       expect(existsSync(dir)).toBe(false);
       expect(copy.held()).toBeUndefined();
 
-      expect(() => keepOrdered(copy, [set(skill("Second."))], true)).toThrow(
+      await expect(keepOrdered(copy, [set(skill("Second."))], true)).rejects.toThrow(
         "This computer's administrator turned off personal instructions and skills.",
       );
       expect(existsSync(dir)).toBe(false);
     } finally {
-      stop();
+      following.stop();
       policy.stop();
     }
   });
@@ -249,8 +252,11 @@ describe("the personal set under the computer's own disablePersonalResources", (
     const dir = scratchDir("infinitary-personal-copy-");
     new PersonalCopy(dir).keep(set(skill("Kept before.")));
     const policy = await createManagedPolicy({ standIns: { policyDir } });
-    const stop = followPersonalPolicy(new PersonalCopy(dir), policy);
-    stop();
+    const following = followPersonalPolicy(new PersonalCopy(dir), policy, (line) => {
+      throw new Error(line);
+    });
+    await following.cleared();
+    following.stop();
     policy.stop();
     expect(existsSync(dir)).toBe(false);
   });
