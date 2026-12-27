@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "still-after-its-picture",
+      "reason": "Internal: a small view of a task's browser no longer gets the same sharp still twice when a page loads slowly; no phone app asks for these pictures yet, and desktop windows get the same pictures as before."
+    }
+  ]
+}

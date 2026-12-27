@@ -304,6 +304,8 @@ export type ProtocolState = {
   still?: Promise<void>;
   /** The page's size as the last still began. */
   stillOf?: HostBrowserViewport;
+  /** Called at the first picture of the stream asked for after a still. */
+  shown?: () => void;
   /** The crewmate's pictures and the inputs not yet answered, which a still waits for. */
   besideStill: Set<Promise<void>>;
   /** A picture's stream (`streamPicture`): every frame goes to it, none to the watcher. */
@@ -537,6 +539,8 @@ export function protocolMessage(
       width: Math.round(metadata?.deviceWidth ?? state.size.width),
       height: Math.round(metadata?.deviceHeight ?? state.size.height),
     });
+    state.shown?.();
+    state.shown = undefined;
     return true;
   }
   if (method === "Network.requestWillBeSent") {
@@ -782,12 +786,22 @@ export function screencast(send: ProtocolSend, state: ProtocolState): void {
  * resize needs. Chrome refuses a second stream while one runs and goes on
  * drawing at the old size, so the running one stops first. A picture being
  * taken holds the stream until it is taken, then starts the watcher's again
- * at the size of that moment.
+ * at the size of that moment. `shown` is called at the first picture the
+ * watcher gets once the old stream has stopped, or at once when nobody
+ * watches.
  */
-export async function restream(send: ProtocolSend, state: ProtocolState): Promise<void> {
+export async function restream(
+  send: ProtocolSend,
+  state: ProtocolState,
+  shown?: () => void,
+): Promise<void> {
   const watcher = state.watcher;
-  if (!watcher || state.picture) return;
-  await send("Page.stopScreencast").catch(() => undefined);
+  if (watcher && !state.picture) await send("Page.stopScreencast").catch(() => undefined);
+  if (!state.watcher) {
+    shown?.();
+    return;
+  }
+  if (shown) state.shown = shown;
   // A watcher that left or came anew during the stop, or a picture begun in
   // it, already has the stream it needs.
   if (state.watcher === watcher && !state.picture) screencast(send, state);
@@ -1497,9 +1511,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       takeStill(send, state, {
         layOut: () => layOut(send, state),
         drawn: () => pageDrawn(send),
-        restream: async () => {
-          if (state.watcher) await restream(send, state);
-        },
+        restream: (shown) => restream(send, state, shown),
       }),
     field: () => focusedField(page, state, (target) => boxOf(target, false)),
     allowCopies: () => {
