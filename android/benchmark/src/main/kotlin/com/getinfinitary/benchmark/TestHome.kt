@@ -51,7 +51,7 @@ object TestHome {
     fun MacrobenchmarkScope.join() {
         if (joined) {
             startActivityAndWait()
-            check(device.wait(Until.hasObject(By.res("settings-button")), 15_000)) { "Home never showed after starting" }
+            awaitHome("Home never showed after starting", askMillis = 2_000)
             return
         }
         // Opened as a browser opens it, in a new task only: startActivityAndWait also clears the task, and the app then
@@ -63,18 +63,25 @@ object TestHome {
         val question = device.wait(Until.findObject(By.text(Pattern.compile("Join [^?]+"))), 30_000)
         checkNotNull(question) { "The app never asked to join this test home" }.click()
         joined = true
-        // A first join asks once about card alerts where Play services are there. Its dialog can come before Home's
-        // settings button is in reach or a few seconds after it; it would take the journeys' taps, and an alert ask
-        // belongs to no timed screen.
+        awaitHome("Home never showed after joining", askMillis = 15_000)
+    }
+
+    /**
+     * Waits up to 30 seconds for Home, answering the card alert ask with Not now. Where Play services are there the app
+     * asks once after a join, until answered, on every start; the ask can come before Home's settings button is in reach
+     * or over 10 seconds after it, its dialog would take the journeys' taps, and an alert ask belongs to no timed screen.
+     * [askMillis] is how long Home waits for a late ask.
+     */
+    private fun MacrobenchmarkScope.awaitHome(failure: String, askMillis: Long) {
         val home = By.res("settings-button")
         val notNow = By.res("push-not-now")
         val until = System.currentTimeMillis() + 30_000
-        var asked = false
         while (System.currentTimeMillis() < until && !device.hasObject(home)) {
-            device.wait(Until.findObject(notNow), 1_000)?.let { it.click(); asked = true }
+            device.wait(Until.findObject(notNow), 1_000)?.click()
         }
-        check(device.hasObject(home)) { "Home never showed after joining" }
-        if (!asked) device.wait(Until.findObject(notNow), 5_000)?.click()
+        check(device.hasObject(home)) { failure }
+        device.wait(Until.findObject(notNow), askMillis)?.click()
+        device.waitForIdle()
     }
 
     private var swipes = false
