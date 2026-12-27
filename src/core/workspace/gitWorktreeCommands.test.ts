@@ -97,8 +97,9 @@ it("orders worktree commands across checkout aliases until the first process exi
   expect(calls).toEqual([["worktree", "add", "first"], ...commands]);
 });
 
-// Git writes `.git/config` for both and fails the second writer at once. A
-// refused mark fails its task's start, which nothing tries again by itself.
+// Git writes `.git/config` for both and fails the second writer, at once
+// before git 2.56. A refused mark fails its task's start, which nothing tries
+// again by itself.
 it.each([
   {
     first: "a deletion",

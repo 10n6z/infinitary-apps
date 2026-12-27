@@ -482,7 +482,7 @@ A task's own branch or a working branch that is not a branch where the project l
 Each task branch carries the git setting `branch.<name>.infinitaryTask=<task id>`, which git moves with a renamed branch and removes with a deleted one, so cleanup tells the app's branches from the person's own whatever their names; a `fm/task-<id>` branch from before the setting is the task's by its name (`src/core/workspace/taskBranches.ts`).
 Marking,
 unmarking and deleting a branch take their turn in the repository's queue for its shared git files (`withWorktreeFiles` in `src/core/workspace/git.ts`),
-since git refuses a second writer of `.git/config` at once instead of waiting:
+since git refuses a second writer of `.git/config`, at once before git 2.56 and after a second's wait since:
 several tasks arriving at one computer together mark their branches together,
 and a finished task's branch is deleted,
 its settings with it,
