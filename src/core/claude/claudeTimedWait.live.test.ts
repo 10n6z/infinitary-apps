@@ -1120,7 +1120,7 @@ describe.runIf(REVIEWER_LOOK_LIVE)(
           expect(afterLook).toEqual(before);
           expect(wake()?.endedAt).toBeDefined();
           expect((wake()?.at ?? 0) - start).toBeGreaterThan(60 * 60_000);
-          expect(review()?.delivery?.headSha ?? finished).toBe(finished);
+          expect(review()?.delivery?.headSha).toBe(finished);
           expect(share).toBeGreaterThanOrEqual(0.5);
         } finally {
           await h.cleanup();

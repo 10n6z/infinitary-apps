@@ -73,6 +73,9 @@ so the handoff that ends the wait reads this same conversation from the cache.
 A look's turn reads no assignment and moves none:
 the reviewer's working copy and `heldReview` stay at the version its verdict read,
 and the handoff serves the difference from there.
+A look that opens a new conversation is the exception:
+that conversation has read no assignment,
+so its turn takes the builder's newest version.
 
 ## On another computer
 

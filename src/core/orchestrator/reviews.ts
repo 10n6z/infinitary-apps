@@ -1226,9 +1226,9 @@ export class Reviews {
   /**
    * Whether the review's assignment is what its last verdict read: the head
    * that verdict recorded and the evidence and state revisions its kept
-   * review entry judged. Every reviewer turn moves the assignment
+   * review entry judged. A reviewer turn moves the assignment
    * (`refreshReview`), so a card or reply turn takes newer facts without
-   * reading them.
+   * reading them; a quiet turn moves none unless it opens a new conversation.
    */
   private assignedAsRead(review: TaskRecord, builder: TaskRecord): boolean {
     const assigned = review.delivery?.validationAssignment;
