@@ -700,6 +700,8 @@ describe("the declared heavy-run line through its native command", () => {
         ["A", "running", 0],
         ["B", "waiting", 0],
       ]);
+      // The line lists B before its first claim is answered, which waits for the disk.
+      await expect.poll(b.errors).toContain("reason: capacity");
       // A busier reading changes the room B waits for: 5.6 processors, 1.6 beside A.
       // Under warning pressure within the 5-minute window, C still waits behind B.
       now = 4 * 60_000;
@@ -1194,6 +1196,8 @@ describe("the declared heavy-run line through its native command", () => {
     ]);
     try {
       await expect.poll(() => line.snapshot().runs.map((run) => run.state)).toEqual(["waiting"]);
+      // The line lists the run before the save that makes its file, which the disk may still be taking.
+      await line.written();
       const before = reader.read(null);
       renameSync(stateFile, join(dir, "before.json"));
       mkdirSync(stateFile); // A real failed atomic replacement, confined to this disposable store.
