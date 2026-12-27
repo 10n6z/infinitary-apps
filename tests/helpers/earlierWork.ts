@@ -117,6 +117,10 @@ export function seedEarlierWork(
   const message = start("captain's message");
   tasks.capture.openAsk({ id: "earlier-ask", text: message.words });
   tasks.capture.attachAsk("earlier-ask", message.id, "tool:spawn_crewmate");
+  // Left open, it wakes the first mate at launch to answer it, and with no
+  // signed-in model that raises a sign-in card too (see LIVE_WORK's row below).
+  tasks.capture.closeAsk("earlier-ask", "closed");
+  tasks.capture.markAnswered("earlier-ask", null);
   const reply = start("thread reply");
   const asked = raise(reply.id, "How large it may grow", "Is a tenth more room enough?");
   cards.addMessage(asked.id, "captain", reply.words);
