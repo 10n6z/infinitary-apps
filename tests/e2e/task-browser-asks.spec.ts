@@ -236,6 +236,8 @@ test("a site's asks reach the captain as Allow once or Not now, and a passkey en
       await clickOnPage(app, page, task.id, url, "call");
       await ask.getByRole("button", { name: ALLOW_ONCE_LABEL }).click();
       await expect.poll(() => pageSays(app, url, "called")).toBe("In a call");
+      // The ask's row takes room from the page's picture, so it moves once the row goes.
+      await expect(ask).toHaveCount(0);
       await clickOnPage(app, page, task.id, url, "windowCopy");
       const live = "held.filter((track) => track.readyState === 'live').length";
       // The call's four, and a copy of each track held before, the ended ones ended.
