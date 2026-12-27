@@ -84,18 +84,20 @@ const NO_EARLY_RUN = "No early run starts with it while the batch is held as it 
 // i18n-exempt: a tool answer served to the agent, not shown to a person
 const MERGES_ELSE =
   "at that version once they passed, the batch merges as it is. Otherwise the batch";
-// i18n-exempt: a tool answer served to the agent, not shown to a person
 const fixBesideSentBack = (
   run: DeclaredRun | undefined,
   blocked: boolean,
   others: readonly string[],
 ) => {
   const runs = run ? !run.noRun : !blocked;
+  // i18n-exempt: a tool answer served to the agent, not shown to a person
   const told = run
     ? `${confirmedRunWords(run, ", without the changes sent back,")} Show its merge card as usual.`
     : `Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual, unless its approved version already waits in line: then it joins at once. ${blocked ? NO_EARLY_RUN : "Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back."}`;
+  // i18n-exempt: a tool answer served to the agent, not shown to a person
   const then =
     runs && !others.length ? `Approved ${MERGES_ELSE}` : "Once it is approved, the batch";
+  // i18n-exempt: a tool answer served to the agent, not shown to a person
   return `${told} ${then} is combined again with the fix${others.map((name) => `, ${name}'s approved fix`).join("")} and the remaining changes alone, and its checks run again; changes waiting in line go up in the next batch.`;
 };
 
