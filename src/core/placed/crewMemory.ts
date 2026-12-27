@@ -56,7 +56,8 @@ export const HELD_QUIET_MS = 120_000;
  */
 export const SLOWING_FAILED_MS = 30_000;
 /**
- * The least share of that time every program of the crew stalled at once (`full`).
+ * The least share of that time all of the crew's non-idle work stalled at once
+ * (`full`). Idle programs do not count, so they protect no heavy task from a limit.
  * On a stalled 8 GiB computer it read 19 to 31%; a crew that still pages out
  * stayed under 5%.
  */
@@ -109,7 +110,10 @@ export function memoryEvent(text: string | undefined, name: string): number {
   return match ? Number(match[1]) : 0;
 }
 
-/** A stall total, in microseconds, from a `memory.pressure` file: `some` program's, or every one's at once. */
+/**
+ * A stall total, in microseconds, from a `memory.pressure` file: `some` program's,
+ * or that of all non-idle work at once (`full`).
+ */
 export function stalledUs(text: string | undefined, whose: "some" | "full" = "some"): number {
   const match = text?.match(new RegExp(`^${whose} .*total=(\\d+)$`, "m"));
   return match ? Number(match[1]) : 0;
@@ -352,10 +356,11 @@ export class CrewMemory {
    * less than the task holds already. Where slowing fails at the ceiling even
    * so, the task that then holds the most gives up as much again.
    *
-   * Two signs tell, since each misses a crew the other sees. Every program
-   * stalled at once shows also where there is no swap, but reads near zero
-   * while a busy program runs beside the stuck ones, or while they wait for
-   * the disk to read code the kernel dropped before it was used twice, and is
+   * Two signs tell, since each misses a crew the other sees. All non-idle work
+   * stalled at once shows also where there is no swap, and where one heavy task
+   * stalls while its neighbours sleep. It can read near zero while another
+   * program keeps running beside the stuck ones, or while they wait for the
+   * disk to read code the kernel dropped before it was used twice, and is
    * absent where the kernel keeps no `memory.pressure`. The second sign is
    * sustained rereading of evicted files with little cache and swap nearly full.
    * After a lift, pages can come back from swap and fill the new room while

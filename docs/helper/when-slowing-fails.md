@@ -9,13 +9,15 @@ every task's program code dropped and read again.
   The watch that reads every task's group each five seconds judges it (`easeCrew`, `src/core/placed/crewMemory.ts`).
   Only new `high` or `max` events in `memory.events.local` count toward relief: reclaim inside a task is not pressure at the crew limit.
   The watch looks for 30 seconds of continuous pressure with own memory (`anon` and `shmem` in `memory.stat`) above 80% of the ceiling and either of two signs.
-  One is every program of the crew stalled at once for at least a tenth of that time (`full` in `memory.pressure`).
+  One is all of the crew's non-idle work stalled on memory at once for at least a tenth of that time (`full` in `memory.pressure`).
+  The kernel does not count idle programs,
+  so a heavy task that keeps stalling can meet this sign, and be limited, while every other task sleeps.
   The other is sustained rereading of evicted files (`workingset_refault_file` in `memory.stat`, at least 1,000 pages per second between each pair of readings).
   This counts only with less than 5% of the ceiling in droppable files and kernel caches at every look and at most a fifth of swap free.
   After a lift, pages coming back from swap can leave programs competing for the last few pages at the ceiling.
   Then less than 5% of the ceiling free also counts in place of tight swap.
   Each sees what the other misses.
-  The stall reads near zero while a busy program runs beside the stuck ones, and swap says nothing where a container's limit keeps programs from it.
+  The stall can read near zero while another program keeps running beside the stuck ones, and swap says nothing where a container's limit keeps programs from it.
   Low file cache and tight swap alone do not establish a stall.
 - **What it does.**
   It sets `MemoryMax` on the one task slice that holds the most, then moves the crew's `MemoryHigh` up to the ceiling (`liftCrew`, `src/core/crewGroups.ts`).
