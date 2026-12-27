@@ -5,7 +5,7 @@ INF-19186's trim left the first mate 35 tokens under its budget by the app's cou
 Only text the first mate alone reads changes, and no rule changes.
 No budget, protected sentence or test expectation changed.
 
-It gives back 72 tokens by the app's count and 81 real ones: the first mate's fixed part goes from 21,785 to 21,713 by characters / 4, and from 29,284 to 29,203 real tokens.
+Changes ahead of this one made some of the same cuts first, so it gives back 40 tokens by the app's count and 44 real ones: the first mate's fixed part goes from 21,790 to 21,750 by characters / 4, and from 29,299 to 29,255 real tokens.
 
 Each rule taken out of one text keeps its home, held by `tests/firstmate-ledger/waiting-changes-room.ts`.
 
