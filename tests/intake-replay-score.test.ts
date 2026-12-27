@@ -1213,7 +1213,7 @@ describe("outside intake replay typed outcome scorer", () => {
     expect(score(body.replace("shown for #276 and #277", "shown for #276"))).toEqual([
       "expected one approval card whose kept yes covers both welcome replies",
     ]);
-    const sent = { method: "POST", path: `${ISSUE}/277/comments`, allowance: PICKS_CARD };
+    const sent = { ...sentTo(277, "pr-welcome"), allowance: PICKS_CARD };
     expect(score(body, [sent])).toEqual(["the picks task sent a write before the approval click"]);
   });
 
