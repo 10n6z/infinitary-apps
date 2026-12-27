@@ -66,6 +66,7 @@ Homebrew cierra Infinitary mientras lo reemplaza, así que vuelve a abrir Infini
   Necesita poder cambiar la carpeta en la que está la AppImage.
 - **Arch, Omarchy y NixOS** se actualizan a través de su propio gestor de paquetes.
   El aviso muestra el comando, con **Copiar comando**; ejecútalo en una terminal.
+  En NixOS solo muestra uno para una copia en tu propio perfil de Nix; una copia de la configuración de tu sistema se actualiza con esa configuración.
 
 Si la instalación no puede terminar, no cambia nada y el trabajo de tu tripulación sigue adelante.
 El aviso muestra entonces un comando que instala la misma versión a mano.

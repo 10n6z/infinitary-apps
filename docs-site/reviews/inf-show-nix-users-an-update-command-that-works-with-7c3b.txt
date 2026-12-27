@@ -1,0 +1,11 @@
+reviewed ar/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed de/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed es/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed fr/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed ja/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed ko/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed pt-br/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed ru/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed vi/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed zh-hans/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65
+reviewed zh-hant/update-and-remove.md #linux read=2a899a08281d922f lines=956d1c65

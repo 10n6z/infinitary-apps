@@ -66,6 +66,7 @@ O Homebrew fecha o Infinitary enquanto o substitui, então abra o Infinitary de 
   Ele precisa poder alterar a pasta em que o AppImage está.
 - **Arch, Omarchy e NixOS** são atualizados pelo próprio gerenciador de pacotes.
   O aviso mostra o comando, com **Copiar comando**; execute-o em um terminal.
+  No NixOS, ele só mostra um para uma cópia no seu próprio perfil do Nix; uma cópia da configuração do seu sistema é atualizada com essa configuração.
 
 Se a instalação não puder terminar, nada muda e o trabalho da sua tripulação continua.
 O aviso então mostra um comando que instala a mesma versão manualmente.

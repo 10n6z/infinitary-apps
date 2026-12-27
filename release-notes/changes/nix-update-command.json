@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "nix-update-command",
+      "kind": "fix",
+      "title": "The update command works on every Nix profile",
+      "body": "On NixOS and other systems with Nix, the update notice's command now suits the profile Infinitary is installed in. On a profile that nix profile manages, where the old command was refused, it installs the new version and only then removes the old one, so a failed build keeps your copy. A profile that nix-env manages updates as before. A copy that your system configuration installs shows no command, because one would install a second copy.",
+      "area": "updates",
+      "noPicture": "Only the text of the command in the update notice changes.",
+      "docsSite": [
+        "update-and-remove"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -8,6 +8,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { cutTextEnd } from "@shared/textCut";
 import type { UpdateChannel } from "@shared/update";
 import { onSearchPath } from "../userBin";
+import { type NixProfile, nixUpdateCommand } from "./nixProfile";
 import { type BuildDownload, isLinuxPackage, type LinuxPackage } from "./releaseBuilds";
 import { ROOT_INSTALL_MISMATCH, rootInstallScript } from "./rootInstall";
 import type { RootUpdater } from "./rootUpdater";
@@ -44,6 +45,12 @@ export type LinuxInstallation = {
   appImage?: string;
   /** For an rpm, the installer on the search path: zypper on openSUSE, which has no dnf. */
   rpmInstaller?: RpmInstaller;
+  /**
+   * For a Nix package, the person's profile holding this copy, or null when
+   * none does. Absent for another computer's package, whose profile this one
+   * cannot read.
+   */
+  nixProfile?: NixProfile | null;
 };
 
 /** dnf where it is, else zypper where it is, as the root install chooses. */
@@ -117,7 +124,8 @@ export function shellWord(word: string): string {
  * when installing from the app could not finish. Every command checks the
  * build's published checksum before anything installs it. An rpm names
  * zypper where this system has it and no dnf; the published rpm carries no
- * signature, which zypper refuses from a local file unless told.
+ * signature, which zypper refuses from a local file unless told. A Nix copy
+ * outside the person's profile has none (./nixProfile.ts).
  */
 export function linuxUpdateCommand(
   installation: LinuxInstallation,
@@ -142,7 +150,7 @@ export function linuxUpdateCommand(
     case "arch":
       return `cd "$(mktemp -d)" && curl -fL -o PKGBUILD ${url} && ${check("PKGBUILD")} && makepkg -si`;
     case "nix":
-      return `nix-env -iE '_: (import <nixpkgs> {}).callPackage (builtins.fetchurl { url = "${download.url}"; sha256 = "${download.sha256}"; }) {}'`;
+      return nixUpdateCommand(installation.nixProfile, download);
     default:
       return null;
   }

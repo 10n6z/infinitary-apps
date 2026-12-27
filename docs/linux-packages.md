@@ -81,6 +81,21 @@ Its recipe takes only nixpkgs' own names as arguments and fixes its download ins
 A package file on the computer replaces the download through `overrideAttrs`, as the recipe's header shows.
 Never edit a rendered copy by hand.
 
+### Updating a Nix copy
+
+The update notice's command depends on where the running copy is installed,
+which `readNixProfile` (`src/core/update/nixProfile.ts`) reads with each offer from the manifest of the person's own profile,
+`~/.nix-profile` or `nix/profile` in the state folder.
+
+- **A profile `nix profile` manages** (it holds `manifest.json`): the command installs the new version beside the old one at another priority, then removes the old one by its store path.
+  `nix profile` replaces nothing itself, and two packages that share a file conflict at one priority, so the priority alternates between 5, Nix's own, and 4.
+  The old version leaves only once the new one is installed, so a failed build or a refused checksum keeps it.
+- **A profile `nix-env` manages** (it holds `manifest.nix`): `nix-env -iE` replaces the package of the same name.
+- **No profile of the person's holds it**, as when the system's configuration or Home Manager installs it: the notice names no command, since any would install a second copy.
+
+The line for another computer (`docs/devices.md`, "Updating a package over the connection") cannot read that computer's profile.
+It runs `nix-env -q` first, so it updates a copy `nix-env` manages and changes nothing where `nix-env` manages none; on a profile `nix profile` manages, Nix refuses it.
+
 ## Git
 
 Linux ships no git of its own (`src/core/workspace/bundledGit.ts`): the crew works through the system's.
