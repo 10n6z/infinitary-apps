@@ -75,8 +75,8 @@ const USAGE = {
 /** What a session's messages say, with every picture read. */
 const read = (messages: unknown[]) => JSON.parse(JSON.stringify(messages)) as unknown[];
 
-const messagesOf = (entries: unknown[]) =>
-  (entries as { type: string; message?: unknown }[])
+const messagesOf = (entries: readonly unknown[]) =>
+  (entries as readonly { type: string; message?: unknown }[])
     .filter((entry) => entry.type === "message")
     .map((entry) => entry.message);
 

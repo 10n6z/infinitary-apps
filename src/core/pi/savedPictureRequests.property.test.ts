@@ -35,7 +35,7 @@ const step = (next: () => number): Step => ({
 });
 
 const conversation = (steps: Step[]) =>
-  steps.flatMap(({ picture, type, words }, at) => {
+  steps.flatMap(({ picture, type, words }, at): object[] => {
     const content = [
       { type: "text", text: words },
       { type: "image", data: PICTURES[picture], mimeType: type },
