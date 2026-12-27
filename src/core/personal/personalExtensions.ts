@@ -1322,7 +1322,13 @@ export class PersonalExtensions {
     const installed = this.options.installed;
     if (!installed) return;
     await this.loadFramed(
-      { id: plugin.id, dir: join(installed.dir, plugin.id), by: plugin.name, runbook: null },
+      {
+        id: plugin.id,
+        dir: join(installed.dir, plugin.id),
+        by: plugin.name,
+        runbook: null,
+        fromFolder: plugin.fromFolder,
+      },
       plugin.capabilities,
       generation,
     );
@@ -1339,10 +1345,11 @@ export class PersonalExtensions {
       id: string;
       slice?: string;
       dir: string;
-      by: string;
+      by: string | null;
       runbook: string | null;
       project?: { id: string; name: string };
       asksMore?: true;
+      fromFolder?: boolean;
     },
     grants: FramedGrants,
     generation: number,
@@ -1352,7 +1359,7 @@ export class PersonalExtensions {
     const next: Loaded = {
       id: panel.id,
       source: "installed",
-      by: panel.by.slice(0, 40),
+      by: panel.by?.slice(0, 40) ?? null,
       runbook: panel.runbook,
       ...(panel.project ? { project: panel.project } : {}),
       ...(panel.asksMore ? { asksMore: true as const } : {}),
@@ -1372,7 +1379,13 @@ export class PersonalExtensions {
     Object.assign(
       next,
       await checkFramed(
-        { id: panel.id, dir: panel.dir, runbook: panel.runbook, project: Boolean(panel.project) },
+        {
+          id: panel.id,
+          dir: panel.dir,
+          runbook: panel.runbook,
+          project: Boolean(panel.project),
+          fromFolder: panel.fromFolder === true,
+        },
         grants,
         installed.cacheRoot,
       ),
