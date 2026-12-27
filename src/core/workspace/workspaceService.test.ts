@@ -6,6 +6,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,6 +21,7 @@ import { appPathsFor } from "../paths";
 import { removeAll } from "../removeWhole";
 import * as gitCommands from "./git";
 import { git } from "./git";
+import { installSaid } from "./installText";
 import { checkLocalMergeTree, LocalMergeConflict } from "./localLand";
 import { branchNameRefusal, nameTaskBranch, taskBranchStem } from "./taskBranches";
 import { keptRefFor, WorkspaceService } from "./workspaceService";
@@ -186,6 +188,23 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     expect(await workspace.installDependencies(cwd)).toEqual({ outcome: "skipped" });
     expect(stub.calls()).toEqual([]);
   });
+
+  // The ask: no install the app runs in a working copy writes to or deletes
+  // from another folder. A copy a task brings along can hold its own link.
+  it.each(["node_modules", "packages/web/node_modules", "node_modules/.pnpm"])(
+    "runs nothing through a %s that links outside the working copy, and says why",
+    async (place) => {
+      const stub = stubPnpm(scratchDir("infinitary-pnpm-"), 0, 0);
+      const { workspace, cwd } = directoryWithLockfile(stub.bin);
+      mkdirSync(dirname(join(cwd, place)), { recursive: true });
+      symlinkSync(scratchDir("infinitary-others-modules-"), join(cwd, place));
+      const install = await workspace.installDependencies(cwd);
+      expect(stub.calls()).toEqual([]);
+      if (install.outcome === "skipped") throw new Error("the refusal left no line to read");
+      // Not the failed install's line, which tells the crewmate to run it itself.
+      expect(installSaid(install)).toEqual({ key: "recordNoteCrewDependenciesLeadOut" });
+    },
+  );
 
   it("lists every fm/task-* branch with the task id it names, and nothing else", async () => {
     const { paths, workspace } = await service();
