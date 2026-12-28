@@ -250,12 +250,14 @@ export class KeptMerge {
           authorization.review?.id,
           authorization.approvedHead,
         );
-        const asks = now && now !== "checking" && answerAsks(now) ? now.direction : undefined;
+        const asks = now && now !== "checking" && answerAsks(now) ? now : undefined;
+        const { start } = asks ?? {};
+        const id = asks?.direction?.id ?? (start?.hold === "unpermitted" ? start.id : undefined);
         this.approvals.endAuthorization(
           taskId,
           "revoked",
-          asks
-            ? saidPart("mergeDirectionHolds", { id: `d:${asks.id}` })
+          id
+            ? saidPart("mergeDirectionHolds", { id: `d:${id}` })
             : saidPart("recordNoteMergeWhyNotOwnMerge"),
         );
         this.reportEnded(taskId, title);

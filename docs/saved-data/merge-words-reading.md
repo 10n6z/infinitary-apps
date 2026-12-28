@@ -5,7 +5,8 @@ What a standing direction's own words say about merging is a `decisions` row of 
 `rule` a hash of its words and the question's version, such as `words1`,
 and `verdict` one of `permits`, `permits-bans-some`, `asks`, `bans-some`, `bans-all`, `nothing` and `unsure`.
 It uses columns the table already has, so no migration adds it and the format revision stays 1.
-A direction recorded before this question existed has no such row, so the app reads it at its next start, and no merge under that direction stands until then.
+A direction recorded before this question existed has no such row, so the app reads it at its next start, and merges nothing under that direction until then:
+an approval kept from before the update waits for that read in its place in line.
 An older build looks rows up by its own question's version, so it never takes one of these for a risk radar reading.
 
 A merge answer's `digest` may carry `account`, a short hash of the host and account the merge would show, beside its other parts.
