@@ -1360,3 +1360,35 @@ describe("a first mate saved on Antigravity", () => {
     expect(signIn?.body).toBe(FIRSTMATE_NO_PROVIDER_SIGN_IN_WORDS);
   });
 });
+
+// The ask: the first mate's automatic pick holds only models of providers the
+// person signed in to or defined in models.json. An earlier version could save
+// a model that only a key set on the computer served.
+describe("a first mate saved on a model only a key set on the computer served", () => {
+  const ROUTER = { provider: "openrouter", id: "z-ai/glm-5" };
+  const accounts = [
+    { id: "acct_router", providerId: "openrouter", label: "OpenRouter", enabled: true },
+  ];
+
+  it("moves to the Auto pick at the next start, saved", async () => {
+    const t = setupWithFlagship({ accounts, availableModels: [ROUTER] });
+    t.settings.setFirstmateModel({ provider: "openai", id: "chat-latest" });
+    expect(t.agent.preflightModel()).toEqual(ROUTER);
+    await t.agent.converse("are you there?");
+    expect(t.specs[0]?.model).toEqual(ROUTER);
+    expect(t.specs[0]?.binding).toMatchObject({ backend: "pi", accountId: "acct_router" });
+    expect(t.settings.getFirstmateModel()).toEqual(ROUTER);
+  });
+
+  it.each([
+    ["models.json defines its provider", { provider: "openai", id: "chat-latest" }, true],
+    // A definition Infinitary cannot read right now is still the person's own.
+    ["its provider is one Pi does not know", { provider: "team-proxy", id: "team-model" }, false],
+  ])("stays when %s", async (_when, saved, served) => {
+    const t = setupWithFlagship({ accounts, availableModels: served ? [ROUTER, saved] : [ROUTER] });
+    t.settings.setFirstmateModel(saved);
+    await t.agent.converse("are you there?");
+    expect(t.specs[0]?.model).toEqual(saved);
+    expect(t.settings.getFirstmateModel()).toEqual(saved);
+  });
+});
