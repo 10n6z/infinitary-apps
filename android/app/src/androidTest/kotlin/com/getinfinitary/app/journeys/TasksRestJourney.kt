@@ -68,7 +68,10 @@ class TasksRestJourney : Journey() {
         requireVisible(header, "the message in Your asks", 20_000)
         requireVisible(By.text(ask.getString("words")), "the message's words")
         requireVisible(By.text("1 of 4 done"), "how many of its tasks are done")
-        for (name in listOf("counted", "others", "you")) requireVisible(By.res("ask-task-${fixture.getString(name)}"), "$name keeps a line")
+        for ((name, level) in listOf("counted" to "high", "others" to "low", "you" to "urgent")) {
+            val label = spoken(requireVisible(By.res("ask-task-${fixture.getString(name)}"), "$name keeps a line")).orEmpty()
+            if (!label.endsWith(", " + fixture.getJSONObject("words").getString(level))) fail("\"$label\" names $level\n${dump()}")
+        }
         val done = By.res("ask-task-${fixture.getString("done")}")
         requireAbsent(done, "Done work starts folded")
         picture("tasks-asks")

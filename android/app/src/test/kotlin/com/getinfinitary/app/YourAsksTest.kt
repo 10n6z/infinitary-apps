@@ -1,8 +1,10 @@
 package com.getinfinitary.app
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -39,13 +41,22 @@ class YourAsksTest : PhoneScreenFixture() {
     private fun taskId(key: String) =
         (fixture["board"]["tasks"].list + fixture["asks"]["tasks"].list).first { it["key"].text == key }["id"].text!!
 
-    private fun yourAsks(dark: Boolean = false) {
+    private fun yourAsks(dark: Boolean = false, tab: String = "tab-tasks") {
         val computer = computer()
         val session = inReach(computer, dark = dark, changes = listOf(PhoneContract.taskAsksRead))
-        compose.onNodeWithTag("tab-tasks").performClick()
+        compose.onNodeWithTag(tab).performClick()
         compose.onNodeWithTag("tasks-show-asks").performClick()
         until { computer.answer(); session.asks.answer.value != null }
         compose.waitForIdle()
+    }
+
+    /** docs/ios.md, "Your asks": a task's line draws the priority its Tasks row draws and speaks its word last. */
+    private fun drawsPriority(key: String, level: String, word: String) {
+        val row = hasTestTag("ask-task-${taskId(key)}")
+        compose.onNodeWithTag("asks-list").performScrollToNode(row)
+        compose.onNode(hasTestTag("task-priority-$level") and hasAnyAncestor(row), useUnmergedTree = true).assertIsDisplayed()
+        val spoken = compose.onNode(row).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertTrue("\"$spoken\" ends naming $word", spoken.endsWith(", $word"))
     }
 
     private fun newestIsFirst() {
@@ -104,6 +115,26 @@ class YourAsksTest : PhoneScreenFixture() {
         yourAsks()
         compose.onNodeWithTag("asks-list").performScrollToNode(hasTestTag("ask-ask-rows"))
         compose.onNodeWithText("INF-3104 Free room", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aTaskDrawsItsPriority() {
+        yourAsks()
+        drawsPriority("INF-3105", "urgent", "Urgent")
+        drawsPriority("INF-3106", "high", "High")
+        drawsPriority("INF-3107", "low", "Low")
+        // A normal task draws no mark, as on Tasks.
+        val normal = hasTestTag("ask-task-${taskId("INF-3104")}")
+        compose.onNodeWithTag("asks-list").performScrollToNode(normal)
+        compose.onNode(hasTestTag("task-priority-low") and hasAnyAncestor(normal), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** The sidebar's own picker stands over the switch on a wide window, and both show. */
+    @Test @Config(qualifiers = WIDE) fun yourAsksOnAWideTablet() {
+        yourAsks(tab = "sidebar-tab-tasks")
+        newestIsFirst()
+        val (rail, show) = listOf("sidebar-tab-tasks", "tasks-show").map { compose.onNodeWithTag(it).assertIsDisplayed().getUnclippedBoundsInRoot() }
+        assertTrue("The switch sits under the sidebar's picker: $rail, then $show", rail.bottom <= show.top)
+        picture("your-asks-wide")
     }
 
     @Test fun aComputerWithoutTheReadShowsNoSwitch() {

@@ -41,6 +41,7 @@ import com.getinfinitary.kit.PhoneFormats
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneTask
 import com.getinfinitary.kit.PhoneTaskGroup
+import com.getinfinitary.kit.PhoneTaskList
 import com.getinfinitary.kit.PhoneWords
 
 /** The Tasks tab's switch, Tasks and Your asks, the iPhone's `PhoneTasksSwitch` (docs/ios.md, "Your asks"). */
@@ -119,6 +120,7 @@ fun AsksList(list: PhoneAskList?, narrowed: Boolean, toggle: (String) -> Unit, o
 private fun AskTask(line: PhoneAskList.TaskLine, open: (PhoneTask) -> Unit) {
     val palette = LocalPalette.current
     val task = line.task
+    val priority = PhoneTaskList.priority(task)
     val title = buildAnnotatedString {
         val said = PhoneWords.led(task.key, task.shortTitle ?: task.title)
         val end = said.indexOf(' ', said.indexOf(task.key) + task.key.length) + 1
@@ -127,14 +129,20 @@ private fun AskTask(line: PhoneAskList.TaskLine, open: (PhoneTask) -> Unit) {
     }
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button) { open(task) }
-            .semantics { contentDescription = listOf(task.key, task.title, line.note).joinToString(", ") }
+            .semantics { contentDescription = listOfNotNull(task.key, task.title, line.note, priority?.word).joinToString(", ") }
             .heightIn(min = 44.dp).padding(vertical = PhoneTheme.space2).testTag("ask-task-${task.id}"),
         verticalAlignment = Alignment.Top,
     ) {
         Box(Modifier.width(20.dp).padding(top = 5.dp), contentAlignment = Alignment.Center) { TaskMark(line.status) }
         Spacer(Modifier.width(PhoneTheme.space3))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = PhoneFonts.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.Top) {
+                priority?.let {
+                    TaskPriorityMark(it, named = false, modifier = Modifier.padding(top = 5.dp))
+                    Spacer(Modifier.width(PhoneTheme.space2))
+                }
+                Text(title, style = PhoneFonts.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
             Text(line.note, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.muted)
         }
     }

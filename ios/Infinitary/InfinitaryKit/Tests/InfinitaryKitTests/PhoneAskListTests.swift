@@ -25,7 +25,7 @@ struct PhoneAskListTests {
     }
     /// A task's line, or the fold's, which has `fold`, its count.
     private struct Line: Decodable, Equatable {
-        var key: String?; var mark: String?; var note: String?; var folded: Bool?
+        var key: String?; var mark: String?; var priority: String?; var note: String?; var folded: Bool?
         var fold: Int?; var open: Bool?; var keys: String?
     }
 
@@ -42,7 +42,7 @@ struct PhoneAskListTests {
                 #expect(row.done == want.done, "\(reading.name) \(want.id): its done count")
                 #expect(row.total == want.total, "\(reading.name) \(want.id): its count of tasks")
                 func line(_ line: PhoneAskList.TaskLine) -> Line {
-                    Line(key: line.task.key, mark: line.status.mark, note: line.note, folded: line.folded)
+                    Line(key: line.task.key, mark: line.status.mark, priority: PhoneTaskList.priority(line.task)?.rawValue, note: line.note, folded: line.folded)
                 }
                 let fold = row.fold.map { [Line(fold: $0.count, open: $0.open, keys: $0.keys)] } ?? []
                 #expect(row.own.map(line) + fold + row.folded.map(line) == want.lines, "\(reading.name) \(want.id): its lines")

@@ -766,9 +766,9 @@ try {
       row(3102, "Read the clock once", { ...waitsOn("INF-3101", { on: "INF-3101" }), ...flags(true, false) }),
       row(3103, "Plan the working hours", { ...done(50), tags: [tag("hours")] }),
       row(3104, "Show disk space on each row", { shortTitle: "Free room", startPolicy: "on-request", projectId: "p-har" }),
-      row(3105, "Pick the row's height", { ...started(20), ...idle("captain"), waitingCardId: "card-3105" }),
-      row(3106, "Draw the compact row", { ...started(90), ...running }),
-      row(3107, "Move the clock to one owner", { ...started(30), ...idle("inactive"), waitChain: { on: "INF-3108", update: true } }),
+      row(3105, "Pick the row's height", { priority: 0, ...started(20), ...idle("captain"), waitingCardId: "card-3105" }),
+      row(3106, "Draw the compact row", { priority: 1, ...started(90), ...running }),
+      row(3107, "Move the clock to one owner", { priority: 3, ...started(30), ...idle("inactive"), waitChain: { on: "INF-3108", update: true } }),
       row(3108, "Ship the clock", { ...done(5), closedReason: "merged" }),
       row(3109, "Keep secrets across restarts", { ...done(40), closedReason: "merged" }),
       row(3110, "Name the approving computer", { ...done(30), closedReason: "merged" }),
@@ -800,7 +800,7 @@ try {
           lines: shown.lines.map((line) => {
             if (line.kind === "done") return { fold: line.count, open: line.open, keys: line.keys };
             const status = taskStatusOf(line.task as never, now);
-            return { key: line.task.key, mark: status.mark, folded: line.folded,
+            return { key: line.task.key, mark: status.mark, priority: taskPriorityMarkOf(line.task) ?? undefined, folded: line.folded,
               note: [taskStatusLabel(status), line.release].filter(Boolean).join(" · ") };
           }) })),
     });

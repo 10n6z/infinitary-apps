@@ -40,11 +40,11 @@ class PhoneAskListTest {
                 val ask = "$name ${row.id}"
                 assertEquals("$ask: its words", want["words"].text, row.words)
                 assertEquals("$ask: its done count", listOf(want["done"].whole, want["total"].whole), listOf(row.done, row.total))
-                fun line(line: PhoneAskList.TaskLine) = listOf(line.task.key, line.status.mark, line.note, line.folded)
+                fun line(line: PhoneAskList.TaskLine) = listOf(line.task.key, line.status.mark, PhoneTaskList.priority(line.task)?.raw, line.note, line.folded)
                 val fold = row.fold?.let { listOf(listOf(it.count, it.open, it.keys)) }.orEmpty()
                 val expected = want["lines"].list.map { line ->
                     if (line["fold"] != null) listOf(line["fold"].whole, line["open"].bool, line["keys"].text)
-                    else listOf(line["key"].text, line["mark"].text, line["note"].text, line["folded"].bool)
+                    else listOf(line["key"].text, line["mark"].text, line["priority"].text, line["note"].text, line["folded"].bool)
                 }
                 assertEquals("$ask: its lines", expected, row.own.map(::line) + fold + row.folded.map(::line))
             }

@@ -1661,7 +1661,13 @@ with You asked and the time,
 how many of its tasks are done,
 its words on up to three lines,
 then its tasks.
-Each task's line has its status mark, key and short name, or its title without one, and under them its state, what it waits for and where that stops, then its release.
+Each task's line has its status mark,
+its priority mark as its Tasks row draws it,
+its key and short name,
+or its title without one,
+and under them its state,
+what it waits for and where that stops,
+then its release.
 Done work folds into one "N done" line naming its keys, which a tap opens and closes; a merged task whose change is not in the captain's app yet keeps a line of its own.
 A tap on a task opens its record, never its card, and a line has no long press.
 The project filter,
