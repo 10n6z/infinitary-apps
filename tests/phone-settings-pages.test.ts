@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
+import { computeNextFire } from "@core/orchestrator/scheduleTimes";
 import type { AutomationList } from "@shared/automation";
 import type { RunbookView } from "@shared/runbooks";
 import { expect, test, vi } from "vitest";
 import { startPhoneHome } from "./helpers/phoneHome";
 import {
+  morningSpec,
   PHONE_PROJECT_RUNBOOKS,
   PHONE_SETTINGS_ACCOUNTS,
   PHONE_SETTINGS_PROJECTS,
@@ -324,3 +326,17 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
     vi.unstubAllEnvs();
   }
 }, 20_000);
+
+test("the Morning summary's next run is at least three hours off, whenever the home starts", () => {
+  const HOUR = 3_600_000;
+  // A winter and a summer day, so Los Angeles' daylight saving time is covered, every five minutes.
+  for (const day of [Date.UTC(2026, 11, 26), Date.UTC(2027, 6, 1)]) {
+    for (let now = day; now < day + 24 * HOUR; now += 5 * 60_000) {
+      const spec = morningSpec(now);
+      expect(spec).toMatchObject({ hour: 8, minute: 0 });
+      expect(computeNextFire(spec, now) - now, new Date(now).toISOString()).toBeGreaterThanOrEqual(
+        3 * HOUR,
+      );
+    }
+  }
+});
