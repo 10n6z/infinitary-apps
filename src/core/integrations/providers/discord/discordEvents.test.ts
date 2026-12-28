@@ -1069,10 +1069,16 @@ describe("each message and thread by someone else after a rule starts listening 
  * messages are deleted unread; at some looks Discord refuses one post's
  * messages. A look's cursor carries to the next, as the Scheduler keeps it.
  *
- * The rule's one exception is a look that finds more archived since its place
- * than ten pages hold: it starts again from now and says so (`resynced`), and
- * what was written before it is not told. These runs never archive that much;
- * "starts again, saying so" above holds it.
+ * The rule leaves out what was written before a look that finds more archived
+ * since its place than ten pages hold: it starts again from now and says so
+ * (`resynced`). These runs never archive that much; "starts again, saying so"
+ * above holds it.
+ *
+ * It holds under two conditions, without which a message can be missed
+ * (docs/integrations.md, "Discord's events"): Discord's lag and the look's
+ * reading of its lists take less than ten minutes together, and no post is
+ * both reopened and archived during that reading. These runs do not hold the
+ * second back, so another seed may reach it.
  *
  * The orders themselves are checked by a spec check outside the repository;
  * the orders it failed on are replayed above on this code: a list behind what
