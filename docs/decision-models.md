@@ -387,6 +387,9 @@ The listed uses are:
   as after it is recorded or after an update,
   holds such a merge until that read ends,
   also after an offer that ran out of time (`MergeDirections.unheard`);
+  an approval kept before then stands meanwhile and keeps its place in line,
+  one kept for a merge set at a task's start under that direction included,
+  while a new offer that runs out of time before the task's own direction was read shows its card to the person;
   a card that goes up meanwhile keeps its merge button, and once that read ended the app merges from it unless a ban holds it (`MergeDirections.heard`);
   a read that failed holds nothing in a project that merges by itself, and permits nothing anywhere.
   A ban recorded, reworded or first read after an answer holds the setting's merge too, as a new question would (`MergeDirections.settingHeld`, `KeptMerge.directionsChanged`).
