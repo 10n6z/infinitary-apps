@@ -65,6 +65,7 @@ export function CommunityLists({
       alone={kind !== undefined}
       searched={words !== ""}
       order={order}
+      reading={find.readings}
       onOpen={onOpen}
       onChanged={community.changed}
       onAll={() => choose(one)}
@@ -226,6 +227,7 @@ function SharedList({
   alone,
   searched,
   order,
+  reading,
   onOpen,
   onChanged,
   onAll,
@@ -240,6 +242,7 @@ function SharedList({
   alone: boolean;
   searched: boolean;
   order: Question["order"];
+  reading: number;
   onOpen: (item: ListedRow) => void;
   onChanged: () => Promise<unknown>;
   onAll: () => void;
@@ -267,7 +270,13 @@ function SharedList({
           {rows.map((row) => {
             const Item = kind === "panel" ? SharedTile : SharedRow;
             return (
-              <Item key={row.id} listing={row} onOpen={() => onOpen(row)} onChanged={onChanged} />
+              <Item
+                key={row.id}
+                listing={row}
+                reading={reading}
+                onOpen={() => onOpen(row)}
+                onChanged={onChanged}
+              />
             );
           })}
         </ul>
@@ -347,10 +356,12 @@ function SharedRow({
 /** A panel as its picture, with who made it, its line and Add under it. */
 function SharedTile({
   listing,
+  reading,
   onOpen,
   onChanged,
 }: {
   listing: ListedRow;
+  reading: number;
   onOpen: () => void;
   onChanged: () => Promise<unknown>;
 }) {
@@ -358,7 +369,7 @@ function SharedTile({
   return (
     <li ref={box} data-setting-row="" data-shared-item={listing.id} className="fm-shared-tile">
       <button type="button" className="fm-shared-open" data-shared-open="" onClick={onOpen}>
-        <PanelPicture row={listing} />
+        <PanelPicture row={listing} reading={reading} />
         <span className="fm-shared-who">
           <bdi className="fm-shared-name">{listing.name}</bdi>{" "}
           <span className="fm-shared-by">
