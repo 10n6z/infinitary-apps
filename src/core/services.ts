@@ -702,6 +702,7 @@ async function buildServices(
     panelAsks,
     outsideReads,
     moveKeys: moveIntegrationKeys,
+    offerPanels,
   } = startHomeIntegrations({
     host,
     paths,
@@ -749,6 +750,7 @@ async function buildServices(
     preferences,
     sql,
     integrations,
+    offerPanels,
     panelAsks,
     crew: () => supervisor,
     pluginRecords,
