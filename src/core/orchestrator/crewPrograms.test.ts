@@ -1160,7 +1160,11 @@ describe("programs (INF-799 piece 2)", () => {
     expect(h.tasks.get(h.program.id)?.startedAt).toBeNull();
     const part = await h.part(0);
     // The part reports, and the app quits before the program reads it.
-    h.tasks.turns.recordReport(part.id, { text: "Capped the meter." });
+    const close = vi
+      .spyOn(h.supervisor["crewPrograms"], "closeProgramPart")
+      .mockResolvedValue(undefined);
+    await h.report(0, "Capped the meter.");
+    await vi.waitFor(() => expect(close).toHaveBeenCalledWith(part.id), PROGRAM_WAIT);
     await h.supervisor.disposeAll();
 
     const restartedTasks = new TaskService({ db: h.db, strict: true });
