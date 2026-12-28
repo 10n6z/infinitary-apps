@@ -1163,6 +1163,23 @@ describe("local direct unit reach", () => {
     expect(directUnitReach(["src/shared/voice.ts"], readers, root)).toEqual([]);
   });
 
+  // docs/testing.md, "What a task branch requests": the release handoff and fetch-back tests run
+  // the fetch-back and patience scripts from copies they place, never naming them in their text.
+  it("selects the release handoff and fetch-back tests for the release scripts they run", () => {
+    const fetchBack = "tests/release-workflows-fetch-back.test.ts";
+    const handoff = "tests/release-workflows-handoff.test.ts";
+    const readers = [fetchBack, handoff];
+    const selections: Array<[string, string[]]> = [
+      ["scripts/fetch-back-copies.sh", [fetchBack, handoff]],
+      ["scripts/fetch-without-credential.sh", [fetchBack, handoff]],
+      ["scripts/gh-patience.sh", [handoff]],
+    ];
+    for (const [owner, selected] of selections) {
+      expect(directUnitReach([owner], readers, root)).toEqual(selected);
+      expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(selected));
+    }
+  });
+
   // docs/testing.md, "What a task branch requests": the owners the protected Secrets owner keeps
   // behind its own methods select the tests that drive them, which reach them only through that hub.
   it("keeps the protected Secrets owner's readers selected for the owners behind its methods", () => {
