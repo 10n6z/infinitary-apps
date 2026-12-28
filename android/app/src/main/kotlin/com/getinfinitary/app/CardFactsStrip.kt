@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -77,7 +78,7 @@ fun CardFactsStrip(card: PhoneCard, slot: CardFactsSlot, draws: Boolean, session
     val facts = slot.html
     if (!draws) return
     if (facts != null) CardFactsStrip(card, facts, slot, session, front, faceUp)
-    else Spacer(Modifier.fillMaxWidth().onSizeChanged { slot.place.laid = it.height }.padding(bottom = PhoneTheme.space2).height(slot.height.dp))
+    else Spacer(Modifier.fillMaxWidth().onSizeChanged { slot.place.laid = it.height }.padding(bottom = PhoneTheme.space2).height(pageHeight(slot.height, LocalDensity.current.density)))
 }
 
 @Composable
@@ -86,6 +87,7 @@ private fun CardFactsStrip(card: PhoneCard, facts: String, slot: CardFactsSlot, 
     val colorTheme = LocalColorTheme.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current.density
     val stripCard = remember(card, facts) { card.factsStrip(facts) }
     var height by remember(stripCard, dark, colorTheme) { mutableIntStateOf(0) }
     var stopped by remember(stripCard, dark, colorTheme) { mutableStateOf(false) }
@@ -96,7 +98,8 @@ private fun CardFactsStrip(card: PhoneCard, facts: String, slot: CardFactsSlot, 
             // The gap under it is the iPhone foot's spacing; the reply field below sets no margin of its own.
             // Its place stands at the height the line last drew meanwhile, so the card never shortens under the scroller.
             modifier = Modifier.fillMaxWidth().onSizeChanged { slot.place.laid = it.height }.padding(bottom = PhoneTheme.space2)
-                .heightIn(min = if (height > 0) 0.dp else slot.height.dp).wrapContentHeight(Alignment.Top).height(if (height > 0) height.dp else 48.dp).padding(horizontal = PhoneTheme.space4).testTag("card-facts"),
+                .heightIn(min = if (height > 0) 0.dp else pageHeight(slot.height, density)).wrapContentHeight(Alignment.Top)
+                .height(if (height > 0) pageHeight(height, density) else 48.dp).padding(horizontal = PhoneTheme.space4).testTag("card-facts"),
             factory = { viewContext ->
                 val drew: (Int) -> Unit = { height = it; slot.height = it }
                 val events = object : CardBody.Events {
