@@ -12,6 +12,7 @@ import {
   type MainCheckEvidence,
   noCheckRan,
   waitsInQueue,
+  waitsOnlyForRuns,
   waitsToStart,
 } from "@shared/checkSnapshot";
 import { checksTimes } from "@shared/checksSpan";
@@ -324,13 +325,15 @@ export class ChangeChecks {
       // A reading where no check started reads the pull request too on the
       // same paced reads as the draft: a conflict there is why none will
       // start (#1757), so the watch wakes for it rather than waiting out its
-      // bound, without a full pull request read in every round.
+      // bound, without a full pull request read in every round. One whose checks
+      // all finished but for a run not created yet reads it as finished checks do.
       const reviewed =
         !checks.problem &&
         change.number !== undefined &&
         forge.pull &&
         (readDraft ||
           (refresh && noneStarted(checks)) ||
+          waitsOnlyForRuns(checks.items) ||
           !this.checksPending(record, { change, forge, ...project }, checks))
           ? await inTurn(forge.pull(change.number).catch(() => undefined))
           : undefined;
@@ -781,11 +784,12 @@ export class ChangeChecks {
         ...(mergeability?.review ? { review: mergeability.review } : {}),
         ...(conflict ? { conflict: true as const } : {}),
       };
-      // A conflict where no check ran arms no watch: GitHub starts no
+      // A conflict where nothing runs arms no watch: GitHub starts no
       // pull_request workflow until the branch is brought up to date, and
       // these words already tell the reader (#1757).
       const stillRunning =
-        this.checksPending(record, checked, checks) && !(conflict && noCheckRan(checks.items));
+        this.checksPending(record, checked, checks) &&
+        !(conflict && (noCheckRan(checks.items) || waitsOnlyForRuns(checks.items)));
       this.record(
         record.id,
         "pending",
@@ -1099,7 +1103,7 @@ export class ChangeChecks {
           headSha: checked.change.headSha,
           ...(checked.change.number !== undefined ? { prNumber: checked.change.number } : {}),
           items: checks.map(
-            ({ name, state, manual, expected, failureAllowed, queued, queuedAt }) => ({
+            ({ name, state, manual, expected, failureAllowed, queued, queuedAt, awaited }) => ({
               name,
               state,
               ...(manual ? { manual } : {}),
@@ -1107,6 +1111,7 @@ export class ChangeChecks {
               ...(failureAllowed ? { failureAllowed } : {}),
               ...(queued && state === "pending" ? { queued } : {}),
               ...(queued && state === "pending" && queuedAt !== undefined ? { queuedAt } : {}),
+              ...(awaited ? { awaited } : {}),
             }),
           ),
           absenceDeclared: this.absenceDeclared(task, checked),
