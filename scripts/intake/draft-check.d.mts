@@ -25,8 +25,8 @@ export function renderWelcomeRelease(options: { author: string | null; release: 
 export function renderBugWelcome(options: { author: string | null; reproducedOn?: string; seen?: string; repo?: string; pagePath?: string }): string;
 /** The reply with the page's `@author` placeholder replaced by the item author's login. */
 export function fillAuthor<T>(body: T, author: string | null | undefined): T;
-/** The reply with the page's `@author` taken out, for a person on Discord. */
-export function dropAuthor<T>(body: T): T;
+/** The reply as a person on Discord gets it: with no `@author`, and asked to answer in their thread. */
+export function forDiscord<T>(body: T): T;
 export function mayWelcomeBug(labels: readonly string[]): boolean;
 export interface DraftProblem {
   check: string;

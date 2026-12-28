@@ -118,20 +118,22 @@ export function fillAuthor(body, author) {
 }
 
 /**
- * The reply with the page's `@author` taken out, for a person on Discord, who has no account to
- * mention ("Filed from Discord"). It takes out only the ways the page's replies and a drafter's
- * thanks address someone; any other `@author` stays, and the check's mention rule then refuses the draft.
+ * The reply as a person on Discord gets it, who may have no account here ("Filed from Discord"):
+ * the page's `@author` is taken out, and its "please say here" names their thread. It takes out only
+ * the ways the page's replies and a drafter's thanks address someone; any other `@author` stays, and
+ * the check's mention rule then refuses the draft.
  */
-export function dropAuthor(body) {
+export function forDiscord(body) {
   if (typeof body !== "string") return body;
   return body
     .replace(/, @author, (?=for\b)/g, " ")
     .replace(/(^|\n|[.!?] )@author, (\S)/g, (_, before, next) => `${before}${next.toUpperCase()}`)
-    .replace(/\b(thank you|thanks|hello|hi),? @author(?=[,.!]|\s+for\b)/gi, "$1");
+    .replace(/\b(thank you|thanks|hello|hi),? @author(?=[,.!]|\s+for\b)/gi, "$1")
+    .replace(/\bplease\s+say\s+here(?=\s+what\s+happened\b)/g, "please say in your Discord thread");
 }
 
 /** The page's words said to `author`, or to nobody when it is null, a person on Discord. */
-const addressed = (template, author) => (author === null ? dropAuthor(template) : template.replace("@author", () => `@${author}`));
+const addressed = (template, author) => (author === null ? forDiscord(template) : template.replace("@author", () => `@${author}`));
 
 function fillRelease(template, author, release, releaseUrl) {
   return addressed(template, author)
@@ -619,10 +621,11 @@ export function checkDraft({
   }
 
   // 10. A reply that turns an idea down can be wrong, so it asks its author what it missed
-  if (!bug && !stopped && itemKind !== "pull" && disposition === "declined" && !normalized.replace(/\s+/g, " ").includes(templates.invitation))
+  const invitation = to === null ? forDiscord(templates.invitation) : templates.invitation;
+  if (!bug && !stopped && itemKind !== "pull" && disposition === "declined" && !normalized.replace(/\s+/g, " ").includes(invitation))
     problems.push({
       check: "idea-invitation",
-      message: `A reply that turns an idea down ends, before its mark, with: ${templates.invitation} Pass --bug for a bug, or --stopped when the maintainer stopped work the crew had promised.`,
+      message: `A reply that turns an idea down ends, before its mark, with: ${invitation} Pass --bug for a bug, or --stopped when the maintainer stopped work the crew had promised.`,
     });
 
   // 11. Quoted STRATEGY.md lines present verbatim on main

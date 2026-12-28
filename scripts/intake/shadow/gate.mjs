@@ -14,7 +14,7 @@ import { parseArgs } from "node:util";
 import { ACCEPTED, HANDOFF_LABELS, isRegistryItem, NEEDS_MAINTAINER, NEEDS_REPRODUCE, PR_WELCOME, RELEASED, WAITING } from "../../intake-labels.mjs";
 import { DISPOSITIONS } from "../../triage-mark.mjs";
 import { discordAuthor, relayedFor } from "../discord-mark.mjs";
-import { checkDraft, dropAuthor, fillAuthor, readMethodTemplates } from "../draft-check.mjs";
+import { checkDraft, fillAuthor, forDiscord, readMethodTemplates } from "../draft-check.mjs";
 import { isBotCrewReply } from "../outside.mjs";
 import { gitHubReader } from "./github.mjs";
 import { ideaOf } from "./idea.mjs";
@@ -254,11 +254,11 @@ const saidOf = (draft, judged, verdict) => ({
 /**
  * The draft with the page's `@author` placeholder filled in its reply and each idea choice's reply,
  * from GitHub's own author fact, never the drafter's or the reader's word; for a person on Discord,
- * who has no account to mention, it is taken out.
+ * who has no account to mention, the reply is worded as `forDiscord` says.
  */
 function withAuthor(draft, meta) {
   if (!draft || !meta?.author) return draft;
-  const fill = (reply) => (meta.fromDiscord ? dropAuthor(typeof reply === "string" ? reply.replaceAll(`@${meta.author}`, "@author") : reply) : fillAuthor(reply, meta.author));
+  const fill = (reply) => (meta.fromDiscord ? forDiscord(typeof reply === "string" ? reply.replaceAll(`@${meta.author}`, "@author") : reply) : fillAuthor(reply, meta.author));
   const replies = draft.idea?.replies;
   const idea = replies && typeof replies === "object"
     ? { idea: { ...draft.idea, replies: Object.fromEntries(Object.entries(replies).map(([name, reply]) => [name, fill(reply)])) } }

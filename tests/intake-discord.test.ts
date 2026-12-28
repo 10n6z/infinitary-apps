@@ -85,6 +85,21 @@ describe("a reply to a person on Discord", () => {
       "\n\nThank you for this report. The maintainer's crew has not reproduced it.",
     );
     expect(posted[0]).not.toContain("@");
+    expect(posted[0]).toContain(
+      "cost you work, please say in your Discord thread what happened, and the crew will judge it again.",
+    );
+  });
+
+  it("asks what the crew missed about a turned-down idea in the thread, and refuses to ask on GitHub", () => {
+    const refused = (where: string, fromDiscord: boolean) =>
+      checkDraft({
+        draft: `${CREWMATE}\n\nThank you for the idea. The crew can be wrong about this, since it judged only what is written here. If it missed something, please say ${where} what happened and what it cost you, and the crew will judge the idea again.\n\n<!-- infinitary-triage v1 disposition=declined -->`,
+        ...(fromDiscord ? { fromDiscord } : { author: "octo-reporter" }),
+      }).problems.map((each) => each.check);
+    expect(refused("in your Discord thread", true)).toEqual([]);
+    expect(refused("here", true)).toEqual(["idea-invitation"]);
+    expect(refused("here", false)).toEqual([]);
+    expect(refused("in your Discord thread", false)).toEqual(["idea-invitation"]);
   });
 
   it("leaves a GitHub author's reply addressed to them", async () => {

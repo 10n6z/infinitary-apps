@@ -948,6 +948,7 @@ On an issue from Discord:
   It is checked with `--from-discord` in place of `--author`.
 - **A detail the issue already holds**, under the headings its form asks for, is not asked for again.
 - **A question** asks for an answer in the Discord thread, which the crew carries over.
+  Where this page's words ask the author to say something here, they say "in your Discord thread" instead.
 
 A step that reads no words, such as the send task, takes from its entry that the issue is from Discord, and checks that the account and the label are as above.
 It reads that account's newest comments there alone, by id, and keeps of each only whether it holds a Discord mark.
