@@ -127,7 +127,7 @@ describe("the first mate's computers read", () => {
   it("answers a line for each computer and each task on it, and says how to read one whole", async () => {
     const [first, ...lines] = (await read()).split("\n");
     expect(first).toMatch(
-      /^Computers: 2\. .*args \{"computer": "<name or id>"\} answers one whole/,
+      /^Computers: 2\. .* infinitary-app-axi state --read computers\.resources --args '\{"computer": "<name or id>"\}' answers one whole/,
     );
     expect(lines).toEqual([
       "Studio (this-mac, the first mate's own): read 1s ago; processors 75% busy of 14; memory 38.3 GB used of 64.0 GB, pressure normal, 4.7 GB swapped; disk Startup disk 89.3 GB free of 926.4 GB; nobody at it; outside tasks 3.3p 12.7 GB; heavy-run line 1 let in, 3 waiting",
