@@ -603,6 +603,18 @@ describe("draft-check.mjs (incidents 7, 20, 21 and INF-8353 recorded drafts)", (
       { input: firstReply, encoding: "utf8" },
     );
     expect(JSON.parse(cliOk).ok).toBe(true);
+    // INF-20737's approved plan, part 3: a person on Discord has no account to give or mention.
+    const discord = spawnSync(
+      process.execPath,
+      [DRAFT_CHECK_CLI, "--from-discord", "--author", "reporter-1", "--no-mark"],
+      {
+        input: firstReply,
+        encoding: "utf8",
+      },
+    );
+    expect(JSON.parse(discord.stdout).problems).toEqual([
+      expect.objectContaining({ check: "mentions" }),
+    ]);
   });
 
   // docs/outside-intake.md, "Which bugs the crew takes": that reply goes out with no click, so

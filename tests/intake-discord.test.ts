@@ -1,0 +1,123 @@
+/**
+ * What GitHub's side answers a person on Discord (docs/outside-intake.md, "Filed from Discord"),
+ * through the real reading, gate and posting code. The intent is INF-20737's approved plan, part 3:
+ * their issue is read, answered and asked about like any other, and no reply mentions an account,
+ * the maintainer's least of all.
+ */
+
+import { describe, expect, it } from "vitest";
+import { FILING_ACCOUNT, writeDiscordMark } from "../scripts/intake/discord-mark.mjs";
+import { checkDraft, renderBugWelcome } from "../scripts/intake/draft-check.mjs";
+import {
+  body,
+  CREWMATE,
+  FILED,
+  fakeGitHub,
+  gated,
+  type Issue,
+  judgedAs,
+  type Kind,
+  MINUTE,
+  post,
+  readItems,
+  untouched,
+} from "./helpers/intakeGitHub";
+
+const PERSON = "discord-thread-1452000000000000001";
+const mark = writeDiscordMark({
+  thread: "1452000000000000001",
+  message: "1452000000000000009",
+  matter: 1,
+});
+const fromDiscord = (): Issue => ({
+  ...untouched(["needs triage", "from-discord"]),
+  author: FILING_ACCOUNT,
+  body: `The board stays empty after an update.\n\n### Infinitary version\n\n0.8.21\n\n${mark}`,
+});
+/** GitHub's side answers `issue` with a draft of `kind` that says `said`. */
+async function answers(issue: Issue, kind: Kind, said?: string) {
+  const api = fakeGitHub(issue);
+  const decisions = await gated(kind, api.gh, undefined, judgedAs(kind), said);
+  await post(api, decisions);
+  return {
+    decision: decisions[0]!,
+    draft: decisions[0]!.body,
+    posted: issue.comments.map((each) => each.body),
+  };
+}
+
+describe("a reply to a person on Discord", () => {
+  const thanks = (greeting: string) =>
+    `${CREWMATE}\n\n${greeting} The task list filters by project from its filter menu.\n\n<!-- infinitary-triage v1 disposition=answered -->`;
+
+  it("takes out whoever the draft addresses, by the page's placeholder or the reader's name for them", async () => {
+    for (const greeting of [
+      "Thank you, @author, for the report.",
+      `Thank you, @${PERSON}, for the report.`,
+      `Thank you @${PERSON} for the report.`,
+    ])
+      expect((await answers(fromDiscord(), "answered", thanks(greeting))).draft, greeting).toBe(
+        thanks("Thank you for the report."),
+      );
+    expect((await answers(fromDiscord(), "answered", thanks("@author, thank you."))).draft).toBe(
+      thanks("Thank you."),
+    );
+  });
+
+  it("is held when it still mentions anyone", async () => {
+    for (const login of [FILING_ACCOUNT, "octo-reporter"]) {
+      const { decision, posted } = await answers(
+        fromDiscord(),
+        "answered",
+        thanks(`Thank you, @${login}, for the report.`),
+      );
+      expect(decision.reasons.join(" "), login).toContain(`Mention @${login}`);
+      expect(posted).toEqual([]);
+    }
+  });
+
+  it("carries the page's own words to a bug a pull request is welcome for", async () => {
+    const { posted } = await answers(
+      fromDiscord(),
+      "welcome",
+      renderBugWelcome({ author: PERSON }),
+    );
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toContain(
+      "\n\nThank you for this report. The maintainer's crew has not reproduced it.",
+    );
+    expect(posted[0]).not.toContain("@");
+  });
+
+  it("leaves a GitHub author's reply addressed to them", async () => {
+    expect((await answers(untouched(), "answered")).draft).toBe(
+      body("The task list filters by project from its filter menu.", "answered"),
+    );
+  });
+});
+
+it("gives the reader one name for one person's issues, with the fields they already gave", async () => {
+  const issue = fromDiscord();
+  issue.comments.push({
+    login: FILING_ACCOUNT,
+    type: "User",
+    body: `It happens after every update.\n\n${mark}`,
+    at: FILED + MINUTE,
+  });
+  const read = await readItems(fakeGitHub(issue).gh);
+  const [item] = read.items;
+  expect([item.author, item.comments[0].author]).toEqual([PERSON, PERSON]);
+  expect(item.body).toContain("### Infinitary version\n\n0.8.21");
+});
+
+it("refuses any mention in a sender's draft for one, whatever author is given", () => {
+  const check = (words: string, author?: string) =>
+    checkDraft({
+      draft: `${CREWMATE}\n\n${words}\n\n<!-- infinitary-triage v1 disposition=answered -->`,
+      fromDiscord: true,
+      author,
+    }).problems.map((each) => each.check);
+  expect(check("Thank you for this report.")).toEqual([]);
+  expect(check(`Thank you, @${FILING_ACCOUNT}.`)).toEqual(["mentions"]);
+  expect(check(`Thank you, @${FILING_ACCOUNT}.`, FILING_ACCOUNT)).toEqual(["mentions"]);
+});
