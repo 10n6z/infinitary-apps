@@ -22,7 +22,10 @@ export function answerDigest(valueText: string): string {
   return createHash("sha256").update(valueText).digest("base64url");
 }
 
-export type Outcome = { ok: true; value: unknown } | { ok: false; error: string };
+/** `unconfirmed`: the change is made, but the disk did not confirm its save (`SaveUnconfirmed`). */
+export type Outcome =
+  | { ok: true; value: unknown; unconfirmed?: boolean }
+  | { ok: false; error: string };
 
 /** How many of a list's items are written between two rests. */
 const JSON_BATCH = 50;
@@ -90,10 +93,12 @@ export function* resultParts(
   id: string | number,
   pieces: readonly string[],
   held: string | undefined,
+  unconfirmed = false,
 ): Parts<{ text: string; wholeBytes: number }> {
-  if (pieces.length === 0) return bareFrame({ t: "result", id, ok: true });
+  const said = unconfirmed ? { unconfirmed } : {};
+  if (pieces.length === 0) return bareFrame({ t: "result", id, ok: true, ...said });
   // The whole frame is built around the value's text, so an answer is written once.
-  const head = `{"t":"result","id":${JSON.stringify(id)},"ok":true,"value":`;
+  const head = `${JSON.stringify({ t: "result", id, ok: true, ...said }).slice(0, -1)},"value":`;
   let wholeBytes = Buffer.byteLength(head) + 1;
   // `answerDigest`, a piece at a time.
   const digest = held === undefined ? undefined : createHash("sha256");
