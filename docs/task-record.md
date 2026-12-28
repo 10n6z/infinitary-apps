@@ -265,12 +265,15 @@ It also covers each edited file's state, staged version, size, write time and ch
 It keeps no contents.
 A cancelled or discarded repair holds for its digest while it is the project's latest closed one.
 A later merge or app start with that digest files nothing and gives that repair the newer facts.
-A repair that failed holds nothing back: the next merge or app start files another.
+An app start keeps the version and the task of the last merge on it.
+A repair that failed does not hold for its digest, so the next merge files another.
+An app start does too when both that repair and the folder have a digest; otherwise it goes by origin's version, below.
 The merged task's note then says the folder was not brought up to date and names no repair.
 A new edit or another branch changes the digest, so the next merge files a repair.
 Edits inside another repository in the folder cannot be seen, so while git status lists one the folder gets no digest, and each merge files a repair unless one is open or active.
 Start again on a dropped repair with a digest keeps its `in_place` facts, so the new task works in the folder.
-Start again on any folder repair is refused while another stands for the project, naming that one, so two never work in the folder at once.
+It is refused while another folder repair stands for the project, naming that one, so two never work in the folder at once.
+A repair with no digest starts again as ordinary work.
 Once a minute the host reads each such folder without changing it (`WorkspaceService.folderCurrent`), and a task whose folder is clean, on its default branch and at or past the merged version closes as finished with a line saying so, unless its crewmate is mid-turn or one of its cards is up (`InPlaceWork.closeCurrentFolders`).
 That pass goes over every live task, and it reads the project only of work in place.
 A refusal for `no-origin` or `no-default-branch` read no default branch, so the minute's read takes it from the folder's own `origin/HEAD`, as the next merge's update does (INF-583).

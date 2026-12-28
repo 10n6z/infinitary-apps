@@ -182,9 +182,15 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
 
     it("is not filed again at an app start for the same edits once the project moved on", async () => {
       const h = await cancelledRepair("main");
-      await h.mergeNext();
+      const remote = await h.mergeNext();
       await h.supervisor.inPlaceWork.checkFoldersAtStart();
       expect(h.others()).toEqual([]);
+      // Start again still names the last merge, which an app start knows nothing of.
+      expect(h.tasks.get(h.repair.id)?.shape?.in_place).toMatchObject({
+        reach: h.merged,
+        after: h.tasks.get("shipped1")?.key,
+        remote,
+      });
       await h.supervisor.disposeAll();
     });
 
@@ -220,6 +226,26 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
         text: `${newer?.key} already replaces ${h.repair.key}. Open that task instead.`,
       });
       expect(h.others()).toHaveLength(1);
+      await h.supervisor.disposeAll();
+    });
+
+    it("starts again as ordinary work beside a newer repair when it names no blocker, as before", async () => {
+      const h = await behindAfterMerge();
+      vi.spyOn(h.supervisor.watch, "sweepGates").mockResolvedValue(undefined);
+      const older = seedTask(h.tasks, {
+        id: "older",
+        title: FOLDER_REPAIR_TITLE,
+        status: "cancelled",
+        repoId: h.repo.id,
+        shape: { kind: "chore", in_place: { cause: "diverged", branch: "main" } },
+      });
+      h.ship("shipped1", "Ship the shop");
+      await h.supervisor.settling.settle.settleTask("shipped1", "merge-pr");
+      expect(repairOf(h.tasks, h.repo.id).filter((row) => row.status === "open")).toHaveLength(1);
+      const again = h.supervisor.starts.startAgain(older.id, "captain");
+      if (!again.ok) throw new Error(again.text);
+      expect(again.task.shape?.in_place).toBeUndefined();
+      await again.started;
       await h.supervisor.disposeAll();
     });
 

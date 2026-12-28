@@ -562,6 +562,15 @@ export function isFolderRepair(facts: InPlaceWork | undefined): facts is InPlace
   return facts !== undefined && "cause" in facts;
 }
 
+/**
+ * Whether starting a dropped task again works in the project's folder: one
+ * whose repair names its blocker, which no later merge files again while it
+ * holds (#3276). Any other starts again as ordinary work.
+ */
+export function startsAgainInFolder(facts: InPlaceWork | undefined): facts is InPlaceFacts {
+  return isFolderRepair(facts) && facts.blocker !== undefined;
+}
+
 /** Work the first mate declared works in the project's folder (`WorkShape.in_place`). */
 export function isFolderWork(
   facts: InPlaceWork | undefined,

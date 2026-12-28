@@ -194,7 +194,8 @@ export class InPlaceWork {
    * where the project lives stood at `remote` (INF-572, the captain's answer 4): the
    * start check files it again only once that has moved on. Where both name
    * what held the folder back, that decides instead (`fileRepairFor`), since
-   * the edits can change while the version stands (#3276).
+   * the edits can change while the version stands (#3276). By version, a
+   * repair that failed counts as closed too.
    */
   private repairClosedAt(
     repoId: string,
@@ -212,8 +213,9 @@ export class InPlaceWork {
    * saves the fact. A folder found missing again while its repair already
    * knows tells nobody anything new. A project's latest repair, cancelled
    * while the same edits or branch held the folder back, stays cancelled and
-   * takes the newer facts, and nothing is filed (#3276). One that failed was
-   * nobody's choice, so it is filed again.
+   * takes the newer facts, and nothing is filed (#3276); an app start names
+   * no merge, so the last merge's version and task stay. A repair that failed
+   * was nobody's choice, so its blocker holds nothing back.
    */
   private fileRepairFor(
     repo: RepoView,
@@ -250,7 +252,10 @@ export class InPlaceWork {
       isFolderRepair(held) &&
       held.blocker === facts.blocker
     ) {
-      this.options.tasks.placement.recordShape(last.id, { in_place: facts }, last.difficulty);
+      const newer = facts.noticed
+        ? { ...held, ...(facts.remote ? { remote: facts.remote } : {}) }
+        : facts;
+      this.options.tasks.placement.recordShape(last.id, { in_place: newer }, last.difficulty);
       return undefined;
     }
     const shape: WorkShape = {

@@ -10,7 +10,7 @@ import {
   dropReviewKeys,
   sameDropReview,
 } from "@shared/recordDrop";
-import { isFolderRepair, type WorkShape } from "@shared/routingPolicy";
+import { startsAgainInFolder, type WorkShape } from "@shared/routingPolicy";
 import {
   type BacklogStart,
   backlogActivitySaid,
@@ -143,10 +143,10 @@ export class TaskStarts {
     const key = keyOrId(record);
     if (record.kind !== "work" || record.status !== "dropped")
       return `${key} is not dropped work. Only dropped work starts again.`;
-    // A project's standing folder repair stands in for each of its older ones:
-    // a second would work in the same folder at once (#3276).
+    // The project's standing folder repair stands in for one that would work in
+    // the same folder beside it (#3276).
     const standing =
-      record.repoId && isFolderRepair(record.shape?.in_place)
+      record.repoId && startsAgainInFolder(record.shape?.in_place)
         ? this.tasks.standingFolderRepair(record.repoId)
         : undefined;
     const replacement = this.tasks.graph.replacementOf(id) ?? (standing && keyOrId(standing));
