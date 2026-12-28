@@ -12,6 +12,7 @@ import { forgeSignInStateSchema, isForgeHostName } from "./forges";
 import { inLanguage } from "./i18n/current.ts";
 import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { integrationActionNameSchema } from "./integrationActionName";
 import { placeOf } from "./placeFacts.ts";
 import type { KeptOutsideData } from "./savedOutsideData";
 import {
@@ -98,10 +99,6 @@ export type IntegrationRule = z.infer<typeof integrationRuleSchema>;
 export function integrationRule(allowed: boolean, enabled: boolean): IntegrationRule {
   return !enabled ? "never" : allowed ? "allow" : "ask";
 }
-
-export const integrationActionNameSchema = z
-  .string()
-  .regex(/^[a-z][a-z0-9_]{0,47}$/, "an action is named in lowercase words joined by underscores");
 
 /**
  * Google's choice values with a fixed meaning (Google's approval guide,

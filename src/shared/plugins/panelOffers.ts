@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { integrationActionNameSchema } from "../integrations";
+import { integrationActionNameSchema } from "../integrationActionName";
 import type { PanelOffer, StoreValue } from "../personal/contracts";
 
 /**
