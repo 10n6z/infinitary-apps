@@ -692,9 +692,10 @@ export async function startApp(
     // The stop and force stop a run reads once its folder and saved data are accepted, before its
     // first mate finishes starting (`read`, below).
     const readers: (() => void)[] = [];
-    // Start it here over a run that did not answer ended that run alone and asked its service
-    // manager nothing (`stopRunAgent`'s force), and over a background start that did not last its
-    // service manager may have refused to let the job go: either job may start a run again. Now that this
+    // Start it here over a run that did not answer ended that run by force (`stopRunAgent`'s
+    // force), and asked its service manager nothing unless that run was stuck on a startup step,
+    // and over a background start that did not last its service manager may have refused to let
+    // the job go: either job may start a run again. Now that this
     // window holds the folder, whatever that job runs is a start the folder refuses, so the job is
     // let go and stops starting one; the agent stays in place for the next login.
     // Only after that force stop or that refusal, and only on the folder's own lock: never during
