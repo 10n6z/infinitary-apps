@@ -104,7 +104,7 @@ describe("the model list's off models", () => {
     slots.setSlotMembership("openai-codex/gpt-6.1-sol", "medium", true);
     const list = await listOver(slots, [custom]);
     expect(list).toContain(
-      "off, run only when named: 1 on fm-mock - app_state read models.offered lists their keys and names; no model in the captain's levels is available, so work that names none waits until one is",
+      "off, run only when named: 1 on fm-mock - infinitary-app-axi state --read models.offered lists their keys and names; no model in the captain's levels is available, so work that names none waits until one is",
     );
   });
 
