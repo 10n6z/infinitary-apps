@@ -44,16 +44,29 @@ vi.mock("electron", async () => {
     autoUpdater: Object.assign(native, {
       checkForUpdates: () => native.emit("update-downloaded"),
     }),
+    session: { fromPartition: () => ({ fetch: () => Promise.reject(new Error("offline")) }) },
   };
 });
 vi.mock("electron-updater", async () => {
   const { EventEmitter } = await import("node:events");
   return {
     Provider: class {},
+    CancellationToken: class {
+      cancel() {}
+    },
     MacUpdater: class extends EventEmitter {
+      httpExecutor = { createRequest: () => {} };
       checkForUpdates = async () => ({
         isUpdateAvailable: true,
-        updateInfo: { version: "0.9.0" },
+        updateInfo: {
+          version: "0.9.0",
+          files: [
+            {
+              url: "https://downloads.getinfinitary.com/releases/v0.9.0/Infinitary-0.9.0-universal.zip",
+              sha512: "published",
+            },
+          ],
+        },
       });
       downloadUpdate = async () => [];
       quitAndInstall = () => quit.run();
