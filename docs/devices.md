@@ -387,7 +387,9 @@ The row of a Mac whose window is connected and whose work is not in reach carrie
 - after that moment a run that has not reached this Mac is `blocked` with this Mac's own reading:
   `local-network` when its work's dial is held on the local network (below,
   "Held on the local network"),
-  never of a Windows PC,
+  read only of a Mac or of an entry from before devices said their system,
+  never of a Linux computer, whose reading is `not-reached`,
+  nor of a Windows PC,
   whose reading is `not-running` when its window found no run,
   since a slow start may still come up and only that window can read that Windows holds it back,
   and `not-reached` otherwise;
@@ -2395,7 +2397,7 @@ Its one dial to another computer's address, a move's reach check, goes through n
 
 A Mac a command added joins, since the command runs under Terminal or SSH, and then its background work dials this Mac from a launchd agent.
 On a local-network address macOS holds that dial until someone at that Mac allows Infinitary there, so with nobody at its screen it never comes into reach (captain's pick on FI3-1001).
-This Mac cannot see a dial macOS holds on another Mac, so it says what it knows (`DevicePairing.heldOnLocalNetwork`, `heldOnLocalNetwork` on the list):
+This Mac cannot see a dial macOS holds on another Mac, so it says what it knows (`DevicePairing.heldOnLocalNetwork`, `heldOnLocalNetwork` on the list), and only of a Mac or of an entry that never said its system, since neither Linux nor Windows holds such a dial:
 
 - a computer that runs work, joined from another Mac, out of reach now,
 - not reached through this Mac's own SSH connection (above, "Through the home's SSH"),
