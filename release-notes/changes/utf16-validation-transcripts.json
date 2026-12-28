@@ -6,7 +6,11 @@
       "area": "crewmates",
       "title": "A crewmate on Windows keeps its proof transcripts exactly as written",
       "body": "A crewmate on a Windows computer can now report a validation transcript saved as UTF-16 or as UTF-8 with a byte order mark. Before, the report was refused and the proof had to be converted, which changed its digest. The kept file and its digest stay exactly as written. A merge card's log reader shows a UTF-16 transcript as readable text, on the computer and on a phone.",
-      "noPicture": "The log reader looks as before; this changes which proof files a report accepts and the reader can show.",
+      "picture": {
+        "dark": "utf16-validation-transcripts-dark.webp",
+        "light": "utf16-validation-transcripts-light.webp",
+        "alt": "The log reader showing a PowerShell UTF-16 LE log as readable lines, with check results, curly quotes and accented letters."
+      },
       "provenance": { "origin": "change" }
     }
   ],
