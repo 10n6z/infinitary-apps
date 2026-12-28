@@ -1297,21 +1297,24 @@ function refuseActionFields(
     Object.keys(action)
       .filter((field) => !Object.hasOwn(taken, field))
       .map((field) => ({
+        // i18n-exempt: a refusal served only to the model that emits the card
         said: `action "${action.id}" holds ${field}`,
         cardField: Object.hasOwn(schema.properties, field),
       })),
   );
   if (strays.length === 0) return;
-  const why = [
-    ...strays.map(({ said, cardField }) =>
-      cardField
-        ? `${said}, a field of the card itself: pass it beside actions, not inside one.`
-        : `${said}, which no action takes.`,
-    ),
-    ...(strays.some(({ cardField }) => !cardField)
-      ? [`An action takes only ${Object.keys(taken).join(", ")}.`]
-      : []),
-  ].join(" ");
+  const where = strays.map(({ said, cardField }) =>
+    cardField
+      ? // i18n-exempt: a refusal served only to the model that emits the card
+        `${said}, a field of the card itself: pass it beside actions, not inside one.`
+      : // i18n-exempt: a refusal served only to the model that emits the card
+        `${said}, which no action takes.`,
+  );
+  const list = strays.some(({ cardField }) => !cardField)
+    ? // i18n-exempt: a refusal served only to the model that emits the card
+      [`An action takes only ${Object.keys(taken).join(", ")}.`]
+    : [];
+  const why = [...where, ...list].join(" ");
   throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
 }
 
