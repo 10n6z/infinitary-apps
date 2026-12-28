@@ -49,7 +49,7 @@ function home(signIns: ComputerSignIns) {
   const tools = openHomeCrewTools({
     host: { app: { packaged: true }, mediaProbe: playsClip } as never,
     paths,
-    standIns: {},
+    standIns: { joinsFromAnotherMac: false },
     integrationKeys: { registerBroker: () => {} } as never,
     settings: new SettingsStore(openInMemoryDatabase()),
     vault: { list: () => [] },

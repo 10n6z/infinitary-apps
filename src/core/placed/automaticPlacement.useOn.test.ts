@@ -7,8 +7,7 @@ import {
   orderPolicyOnlyRoute,
   preparePolicyOnlyRoute,
 } from "../../../tests/helpers/policyOnlyRouting";
-import type { RoutingPool } from "../routing/computerPool";
-import type { RoutePreview, Router } from "../routing/router";
+import type { RoutePreview, Router, RoutingPool } from "../routing/router";
 import type { WorkDevices } from "./workDevices";
 
 /**
