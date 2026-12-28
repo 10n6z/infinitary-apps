@@ -458,6 +458,44 @@ class PhoneSessionTest {
     }
 
     /**
+     * INF-19703's ask, "Once the app answers a write as saved ... that write is on disk", and its review: a close that is
+     * made while the computer's disk refuses came back as a refusal, so a person did it again. iOS's
+     * `PhoneUnconfirmedSaveTests` holds the same.
+     */
+    @Test fun aCloseTheDiskDidNotConfirmStaysMadeAndSaysAPowerCutCouldUndoIt() = runTest {
+        val h = harness()
+        val computer = h.computer()
+        h.session.start()
+        runCurrent()
+        h.welcome(computer, 0, "reload")
+        h.answer(computer)
+        val tap = backgroundScope.async {
+            runCatching {
+                h.session.change(
+                    PhoneIntent.Kind.Close("c-chart", "life-chart-1", "offer-chart-1"),
+                    PhoneCardRequest.`close`, listOf(JsonPrimitive("c-chart")),
+                )
+            }
+        }
+        runCurrent()
+        val sent = computer.invokes.last()
+        assertEquals(PhoneCardRequest.`close`.raw, sent["channel"].text)
+        computer.frame("t" to "result", "id" to sent["id"].whole, "ok" to true, "unconfirmed" to true, "value" to emptyMap<String, Any>())
+        runCurrent()
+        assertTrue(tap.await().isSuccess)
+        assertEquals("The card stays closed", listOf("c-buoys", "c-tide"), h.session.cards.value.map { it.id })
+        val undone = "This change is made, but the disk did not confirm it was saved. A power cut could undo it."
+        assertEquals(undone, h.session.changeNotice.value?.words)
+
+        // A press answers before the work it starts is saved, so the computer pushes that work's refusal by itself.
+        h.session.noticeShown(h.session.changeNotice.value!!)
+        assertNull(h.session.changeNotice.value)
+        computer.frame("t" to "push", "seq" to 1, "channel" to "inf:save:unconfirmed", "payload" to emptyMap<String, Any>())
+        runCurrent()
+        assertEquals(undone, h.session.changeNotice.value?.words)
+    }
+
+    /**
      * #426, "Critique on plan cards", and the captain's choice to send a critiqued plan away until its critique is in:
      * a Critique action sent through `change` goes as the card's `act`, leaves the stage at once and a refusal brings it
      * back with why. That the tap takes this route is `PhoneSwipeToDecideTest.critiqueIsNeverThrownAndItsTapFliesTheCardDown`'s.

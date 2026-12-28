@@ -399,7 +399,21 @@ Design every captain control to work from a view without waiting for a prompt or
   Its computers and phones, the addresses they find it at, and its Knowledge are asked there (`reach: "views"`, the `devices-from-a-view` contract change), as the captain at another computer, and so is Settings → Secrets (`secrets-from-a-view`, "Settings on a view", below), answered only to a computer's window whose hello lists that change, never to a phone.
   Whatever started the first mate, a view asks every other request (`docs/connection.md`, "Requests").
 
-Only the pushes a view shows reach the window (`VIEW_PUSHES`): the feed's events, the cards and their threads, quota, model names, the task board, a sign-in's steps, the sign-ins where projects live, integrations, Diagnostics, and the first mate's computers and phones with their addresses, nearby computers, sign-ins, presence and resources.
+Only the pushes a view shows reach the window (`VIEW_PUSHES`):
+the feed's events,
+the cards and their threads,
+quota,
+model names,
+the task board,
+a sign-in's steps,
+the sign-ins where projects live,
+integrations,
+Diagnostics,
+a save the disk did not confirm,
+and the first mate's computers and phones with their addresses,
+nearby computers,
+sign-ins,
+presence and resources.
 Streamed reply pieces and tool starts and ends arrive as `live` frames, outside the numbering, and reach the window as events as they did numbered (docs/connection.md, "Live pushes").
 The captain's panels and their data reach it too (`inf:plugins:personal`, `inf:plugins:db`).
 The other Mac's look and voice are its own; of its look the view hears only the panels switch.

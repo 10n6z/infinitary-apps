@@ -437,6 +437,8 @@ const resultFrameSchemas = [
     value: z.unknown().optional(),
     /** The answer the read named by its digest stands, and no value crosses (`held-answers`). */
     held: z.literal(true).optional(),
+    /** The change is made, but the home's disk did not confirm its save (`save-unconfirmed`). */
+    unconfirmed: z.literal(true).optional(),
   }),
   z.object({
     t: z.literal("result"),

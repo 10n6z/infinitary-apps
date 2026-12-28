@@ -1361,6 +1361,55 @@ Without it the file stays at the longest the log ever was, through a crash and a
 The cut is at the limit, not at 1,000 pages: an ordinary log passes 1,000 before its fold, and a file cut there grows again under the next saves, which then wait for the disk.
 A truncating checkpoint is not used: it holds saves off while it waits for every reader, and a standby copy's reading takes the emptied log for changes lost.
 While copies are kept on other computers, their stream decides when each log is folded, on the same thread (`docs/devices.md`, "One numbered stream").
+Every fold empties the drive's own cache on a Mac too (`syncFoldsFully`,
+SQLite's `checkpoint_fullfsync`),
+since the log then starts over and is written over:
+with the plain sync,
+a power cut left a record whose newest pages were in neither file,
+and it no longer opened.
+SQLite uses the setting for each new log's header as well,
+so the first save after a whole fold waits for one full sync:
+6 ms at the middle on a Mac at rest,
+and on a busy one 10 ms at the middle and 59 at most.
+
+**An answer waits for the disk** (`src/core/storage/onDisk.ts`):
+SQLite answers a commit once its pages are with the system,
+which can keep them in memory for many seconds,
+so a crash of the app loses none of them and a power cut all of them.
+Whatever answers a change as saved therefore waits, off the main thread, until the logs of the record and of Knowledge are synced:
+
+- the window's and the phones' changes (`src/core/dispatcher/onceOnDisk.ts`),
+  where a disk that refuses leaves the change made and answered,
+  and the window or the phone says that a power cut could undo it (`docs/composer.md`,
+  "Recall and a failed send");
+- a project added or changed,
+  or a setting changed,
+  by the work a card's press starts and does not wait for (`pressed` in `src/core/index.ts`),
+  and where a fork's project sends its changes (`note` in `src/core/homeProjects.ts`),
+  before the app says it is made;
+- each tool of the first mate and of a crewmate on this computer (`src/core/session/onceOnDisk.ts`), and each task command (`AxiChannel`);
+- a callback from a computer that runs work, before its answer is kept, and the home's place in that computer's events, before it says they are kept (`docs/helper/place-the-home-lost.md`).
+
+One sync of a log runs at a time, and every answer waiting when it begins shares it, so an answer waits for two at most.
+A read, a refusal and a running turn's events wait for none,
+except a read by a task command that is no app tool: it waits with the rest, since `AxiChannel` does not know which of those commands save.
+A refused use of a secret waits too, since the notice that the use ended goes to its task through the record;
+the refusal itself is kept in the journal of Secrets, which syncs on its own (`src/core/secrets/journal.ts`).
+A save that begins while a sync writes the log's pages out waits for that part,
+as it does under a fold,
+though not for the longer part that empties the drive's cache.
+On a disk that kept up,
+where no replayed save was held 50 ms without the syncs,
+1 of 4,845 was with them, for 58 ms.
+The slowest hundredth of the main thread's turns there went from 10 to 18 ms at rest,
+and from 13 to 32 ms while two other programs saved heavily.
+On an overloaded one,
+128 of about 31,000 saves were held 50 ms,
+against 68 without the syncs,
+and holds of a second or longer were as rare as without them.
+Syncing each commit in SQLite instead (`synchronous = FULL` with `fullfsync`) was measured and refused: it held the main thread 8 ms at a middling turn and 45 ms at the slowest hundredth.
+Work nothing was answered about, such as a turn's own words as they stream, is on the disk with the next answer or fold.
+Files beside the databases keep their own rules (`src/core/storage/appendLog.ts`, `awayFile.ts`).
 
 **The rest clock** (`src/core/restClock.ts`): the background repeats a few looks every few seconds whatever else runs, and each wake of the process costs about the same however little runs on it, so those looks share one interval of five seconds instead of a timer each.
 A look repeats every whole number of its steps and runs on every such step,
