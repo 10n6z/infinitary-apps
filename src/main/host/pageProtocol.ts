@@ -30,7 +30,6 @@ import {
   type HostPageStorage,
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
-import { CHOOSE_OPTION } from "./pageChoose";
 import { CHOOSE_OPTION, chosenWords } from "./pageChoose";
 import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument";
 import { focusedField } from "./pageField";

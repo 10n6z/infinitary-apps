@@ -122,6 +122,8 @@ export class PageActions {
         );
       let lead: string;
       const before = { url: page.url(), title: page.title() };
+      const moved = () =>
+        browser.current !== actedPage || browser.current.refs !== refs || page.url() !== before.url;
       switch (input.action) {
         case "hover": {
           const target = entry as RefEntry;
@@ -167,11 +169,7 @@ export class PageActions {
           browser.did = `filled ${fields.length} fields`;
           let filled = 0;
           for (const field of fields) {
-            if (
-              browser.current !== actedPage ||
-              browser.current.refs !== refs ||
-              page.url() !== before.url
-            )
+            if (moved())
               return answer(
                 browser,
                 `Stopped after filling ${filled} fields: the page moved. Read it before filling more.`,
@@ -222,7 +220,7 @@ export class PageActions {
             return refused(`${labelOf(target)} is a list of options, which cannot be cleared.`);
           // A list takes the option of that label; anything else is typed into.
           if (input.action === "set" && text) {
-            const picked = await this.pick(browser, page, target, text, { orType: true });
+            const picked = await this.pick(browser, page, target, text, moved, { orType: true });
             if (picked.kind === "refused") return refused(picked.words);
             if (picked.kind === "chosen") {
               lead = `Chose ${quoted(text)} in ${labelOf(target)}.`;
@@ -254,7 +252,7 @@ export class PageActions {
           const target = entry as RefEntry;
           if (!input.option)
             return invalid("select needs option: the label of the option to choose.");
-          const picked = await this.pick(browser, page, target, input.option);
+          const picked = await this.pick(browser, page, target, input.option, moved);
           if (picked.kind === "refused") return refused(picked.words);
           if (picked.kind === "not-a-list") {
             return refused(
@@ -314,6 +312,7 @@ export class PageActions {
     page: HostBrowserPage,
     target: RefEntry,
     option: string,
+    moved: () => boolean,
     options?: { orType?: boolean },
   ): Promise<{ kind: "chosen" | "not-a-list" } | { kind: "refused"; words: string }> {
     const refuse = (words: string) => ({ kind: "refused" as const, words });
@@ -331,9 +330,17 @@ export class PageActions {
         browser.did = `opened ${nameOf(target)}`;
       });
       if (!clicked) return gone();
+      // The press may have moved the page, and the element number belongs to the old one.
+      const stopped = () =>
+        // i18n-exempt: served to a crewmate model, not shown to a person
+        refuse(
+          `${labelOf(target)} was opened and the page moved, so nothing was picked. Read the page with ${browserCommand("snapshot")}.`,
+        );
+      if (moved()) return stopped();
       // The list may draw, or fetch its options, some moments after the press.
       for (let poll = 0; poll < OPEN_POLLS; poll += 1) {
         await this.core.commands.sleep(WAIT_POLL_MS);
+        if (moved()) return stopped();
         chosen = await page.choose(target.target, option, options);
         if (chosen.kind !== "closed" && chosen.kind !== "not-a-list") break;
       }
@@ -344,6 +351,10 @@ export class PageActions {
         chose();
         return { kind: "chosen" };
       case "option":
+        if (moved())
+          return refuse(
+            `${labelOf(target)} changed before the option was pressed, so nothing was picked. Read the page with ${browserCommand("snapshot")}.`,
+          );
         return (await this.clickAt(browser, page, chosen.target, chose))
           ? { kind: "chosen" }
           : gone();

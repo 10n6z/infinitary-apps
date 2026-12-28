@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import { AskGrants, type ProtocolPage, protocolCommands, protocolState } from "./pageProtocol";
 
 /**
- * A pick from a page's own list (docs/task-browser.md, "A list's option"),
- * asked for as "Fix inf gaps?". The script that reads the list runs in the
- * page's world, where a page, or a frame from another site on it, may replace
- * what the script calls, so the page's words never name a node for the host to
- * press. The answers below are the protocol's own shapes for
- * `Runtime.callFunctionOn`.
+ * A pick from a page's own list (docs/task-browser.md, "A list's option").
+ * The script that reads the list runs in the page's world, where a page, or a
+ * frame from another site on it, may replace what the script calls, so the
+ * page's words never name a node for the host to press. The answers below are
+ * the protocol's own shapes for `Runtime.callFunctionOn`.
  */
 async function choose(answer: unknown) {
   const sent: string[] = [];

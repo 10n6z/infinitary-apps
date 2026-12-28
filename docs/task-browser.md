@@ -641,11 +641,17 @@ is picked with real input,
 since it may listen for nothing but the pointer (`CHOOSE_OPTION`,
 `src/main/host/pageChoose.ts`):
 
-- The options are the element's own and those of each list it reaches: what it, or an element inside it or inside a list already reached, names in `aria-controls` or `aria-owns`.
+- The options are the element's own and those of each list it reaches: what it, or an element inside it or inside a list already reached, names in `aria-owns`.
+  A combobox, or the field inside it, also names its popup in `aria-controls`; a listbox or an option does not, since its `aria-controls` names what its choice changes, which can be a second list.
   A list drawn elsewhere in the page is found this way, and only the options the page shows count.
 - An option answers to its accessible name, which the outline shows, and to the words drawn on it, such as "Hours 17" or "17".
 - A closed combobox is clicked open first.
+  If that press moved the page,
+  nothing is picked,
+  and the answer says the list was opened and the page moved;
+  the page is checked again before each new look at the list and before the press on the option.
 - The option is scrolled into view, in its list and on the page, and clicked at its middle.
+  In a list with `aria-multiselectable="true"`, an option already marked `aria-selected="true"` or `aria-checked="true"` is not pressed, which would take it away, and the answer says it is chosen.
 - A field that takes typed words, such as a combobox that completes as one types, is typed into by `fill`.
   A hidden input, a checkbox or a button inside a list takes none.
 - A `listbox` whose options cannot be read, because they lack the `option` role, sit in a shadow root or are not drawn yet, is refused rather than pressed at its middle.

@@ -61,6 +61,10 @@ const PICKERS = `<!doctype html><title>Schedule picker</title>
 <div role="listbox" aria-label="Unmarked"><div data-pick="Alpha">Alpha</div><div data-pick="Beta">Beta</div><div data-pick="Gamma">Gamma</div></div>
 <div role="combobox" tabindex="0" aria-label="Pairs" aria-expanded="true" aria-controls="left right">Both sides</div>
 <div id="left" role="listbox" aria-label="Left"><div role="option">Twin</div></div><div id="right" role="listbox" aria-label="Right"><div role="option">Twin</div></div>
+<div role="listbox" aria-label="Country" aria-controls="regions"><div role="option" data-pick="Country Both">Both</div></div>
+<div id="regions" role="listbox" aria-label="Regions"><div role="option" data-pick="Region Texas">Texas</div><div role="option" data-pick="Region Both">Both</div></div>
+<div role="listbox" aria-label="Toppings" aria-multiselectable="true"><div role="option" aria-selected="false" id="cheese">Cheese</div></div>
+<p>Toppings <span id="toppings">none</span></p>
 <p>Picked <span id="picked">nothing</span></p>
 <script>const framed=document.createElement('iframe');framed.title='Cabin';framed.src=location.href.replace('127.0.0.1','localhost')+'cabin';document.body.append(framed);const two=n=>String(n).padStart(2,'0');let hh='--',mm='--';
 const option=(list,text,pick,off)=>{const o=document.createElement('div');o.setAttribute('role','option');o.textContent=text;if(off)o.setAttribute('aria-disabled','true');o.onmousedown=e=>{if(e.isTrusted&&!off)pick(text)};list.append(o)};
@@ -68,6 +72,7 @@ for(let n=0;n<24;n++){option(hours,two(n),v=>{hh=v;time.textContent=hh+':'+mm});
 for(let n=0;n<60;n+=5){option(minutes,two(n),v=>{mm=v;time.textContent=hh+':'+mm},n===55);const o=minutes.lastChild;o.id='m'+two(n);o.setAttribute('aria-labelledby','minute '+o.id)}
 for(const name of ['Lisbon','Addis Ababa','Los Angeles'])option(zones,name,v=>{zone.textContent=v;zones.hidden=true;zone.setAttribute('aria-expanded','false')});
 zone.onclick=()=>{zones.hidden=false;zone.setAttribute('aria-expanded','true')};
+cheese.onmousedown=e=>{if(!e.isTrusted)return;const on=cheese.getAttribute('aria-selected')!=='true';cheese.setAttribute('aria-selected',String(on));toppings.textContent=on?'Cheese':'none'};
 for(const o of document.querySelectorAll('[data-pick]'))o.onmousedown=e=>{if(e.isTrusted)picked.textContent=o.dataset.pick};</script>`;
 
 /**
@@ -334,6 +339,20 @@ test("one option of an ARIA list is picked by its label with a real click", asyn
     expect((await call("act", { action: "set", ref: ref("Pairs"), text: "Twin" })).text).toContain(
       "Name the one list",
     );
+    // A list's own aria-controls names what its choice changes, never where its options are.
+    expect(
+      (await call("act", { action: "set", ref: ref("Country"), text: "Texas" })).text,
+    ).toContain('has no option "Texas"');
+    expect(await pageSays(app, url, "picked")).toBe("nothing");
+    await call("act", { action: "set", ref: ref("Country"), text: "Both" });
+    expect(await pageSays(app, url, "picked")).toBe("Country Both");
+    // A picked option of a list that takes several stays picked.
+    for (let round = 0; round < 2; round += 1) {
+      expect(
+        (await call("act", { action: "set", ref: ref("Toppings"), text: "Cheese" })).text,
+      ).toContain('Chose "Cheese"');
+      expect(await pageSays(app, url, "toppings")).toBe("Cheese");
+    }
     // A hidden form value, or an option's checkbox, does not make a list a field to type into.
     await call("act", { action: "set", ref: ref("Meal"), text: "Soup" });
     expect(await pageSays(app, url, "picked")).toBe("Soup");

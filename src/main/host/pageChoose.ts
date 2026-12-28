@@ -36,12 +36,14 @@ export const CHOOSE_OPTION = `function (wanted, orType) {
     this.isContentEditable ||
     (role === "combobox" && Array.from(this.querySelectorAll("textarea, input")).some(takesText));
   if (orType && typed) return say({ kind: "not-a-list" });
-  // The options are the element's own, and those of whatever it says it
-  // controls or owns, such as a list drawn at the end of the page.
+  // The options are the element's own, and those of whatever it says it owns
+  // or, for a combobox, controls: its popup, such as a list drawn at the end of
+  // the page. A list's own aria-controls names something its choice changes,
+  // which may be a second list.
   const root = this.getRootNode();
   const holders = [this];
-  const named = (element) => {
-    for (const attribute of ["aria-controls", "aria-owns"]) {
+  const named = (element, popup) => {
+    for (const attribute of popup ? ["aria-controls", "aria-owns"] : ["aria-owns"]) {
       for (const id of (element.getAttribute(attribute) || "").split(/\\s+/)) {
         const found = id && root.getElementById(id);
         if (found && !holders.includes(found)) holders.push(found);
@@ -52,7 +54,7 @@ export const CHOOSE_OPTION = `function (wanted, orType) {
   for (let at = 0; at < holders.length; at += 1) {
     const holder = holders[at];
     for (const element of [holder, ...holder.querySelectorAll("[aria-controls], [aria-owns]")]) {
-      named(element);
+      named(element, holder === this && role === "combobox");
     }
     if (holder.matches('[role="option"]')) options.add(holder);
     for (const option of holder.querySelectorAll('[role="option"]')) options.add(option);
@@ -90,6 +92,14 @@ export const CHOOSE_OPTION = `function (wanted, orType) {
   }
   const match = matches[0];
   if (match.closest('[aria-disabled="true"]') || match.matches(":disabled")) return say({ kind: "disabled" });
+  // A press on a picked option of a list that takes several takes it away, as a
+  // native list keeps what is picked.
+  const several = match.closest('[role="listbox"]');
+  if (
+    several?.getAttribute("aria-multiselectable") === "true" &&
+    (match.getAttribute("aria-selected") === "true" || match.getAttribute("aria-checked") === "true")
+  )
+    return say({ kind: "chosen" });
   // What a press at the option's middle would land on: a list's own scroll or
   // a bar stuck over it can hide an option that has a place on the page.
   const reached = () => {
