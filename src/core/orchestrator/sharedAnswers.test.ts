@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fencedAnswer, fencedSpans } from "@shared/outsideData";
 import { beforeEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { appTool } from "../axi/appToolWords";
 import { initOverflowDir } from "../overflow";
 import type { WriteAskSent } from "./githubGateway";
 import { writeAnsweredOf } from "./integrationAsks";
@@ -138,7 +139,7 @@ describe("the answers of one press on 250 calls", () => {
       asker: "reader",
       most: UNFILED,
       of: Array.from({ length: 9 }, (_, n) => page(n, UNFILED / 8)),
-      way: "web_read, which opens it at once now",
+      way: `${appTool("web_read")}, which opens it at once now`,
       files: 0,
     },
     {
