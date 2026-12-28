@@ -937,7 +937,10 @@ Read the named job's log on a failure wake; a release run outcome is not a pull 
    `gh workflow run release.yml --ref main -f channel=stable -f promote=<alpha version> -f highlights=<lead>,<second>,<third>` (for example `0.1.31-alpha.40`, and the picked changes' entry ids).
    The resolver refuses unless the alpha has a source tag `v<alpha>`, its numeric core is newer than the latest stable, and it carries a feat, fix or breaking change since that stable.
    It also refuses a live stable without highlights, and highlights that are not one to three different entry ids.
-   When `scripts/workflow-files-moved.sh <alpha's commit>` lists any file, it refuses the stable until the tag `vX.Y.Z` is on the alpha's commit ("When main's workflow files changed"), so the highlights card names that tag as part of the start, and the crewmate makes it just before the dispatch.
+   When `scripts/workflow-files-moved.sh <alpha's commit>` lists any file,
+   it refuses the stable until the tag `vX.Y.Z` is on the alpha's commit ("When main's workflow files changed"),
+   so the highlights card names that tag as part of the start,
+   and the crewmate makes it just before the dispatch.
    The resolve job then refuses unless the alpha's release run has every lane's latest execution passed, its journeys part passed beside validated exact-source main proof, it ran only some journey lanes, each passed, and main's proof names no journey lane it did not pass, or it ran no lane beside proof that carried every journey ("Full alpha checks, inherited stable checks").
 3. **Release.**
    The run builds the alpha tag's own commit as the alpha's numeric core, `X.Y.Z`, signs and publishes it, and tags `vX.Y.Z` on that same commit unless the tag is already there.
