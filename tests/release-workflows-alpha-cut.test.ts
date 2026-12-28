@@ -551,7 +551,10 @@ describe("an alpha with nothing new to build", () => {
       expect(jobs[511][0]?.name).toBe("Requested alpha rehearsal · Select source and version");
       expect(result.skip).toBe("false");
       expect(result.reads).toEqual(["release.yml"]);
-      expect(result.commands).toHaveLength(1);
+      expect(result.commands.map(([script]) => script)).toEqual([
+        `${root}/scripts/release-notes.ts`,
+        `${root}/scripts/workflow-files-moved.sh`,
+      ]);
     });
   });
 
