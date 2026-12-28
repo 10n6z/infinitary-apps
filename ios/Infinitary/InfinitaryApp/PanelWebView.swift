@@ -300,8 +300,11 @@ import SwiftUI
         guard collapsed != self.collapsed || shown != self.shown || active != self.active else { return }
         // Its view stays in the column out of view: no keyboard stays up for a field nobody sees.
         if collapsed, !self.collapsed { view?.endEditing(true) }
+        let opened = !collapsed && self.collapsed
         self.collapsed = collapsed; self.shown = shown; self.active = active
         view?.isHidden = collapsed
+        // WebKit tells VoiceOver where a page's words stood at the page's last frame, and the column may have moved since.
+        if opened { view?.evaluateJavaScript("requestAnimationFrame(() => {}); 0", completionHandler: nil) }
         look()
         // Told on the app's return too: the page's answer says its process is still running.
         tellState()

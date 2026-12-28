@@ -63,19 +63,17 @@ extension PhoneJourney {
             XCTAssertTrue(foldedWords(panel).waitForAbsence(timeout: 60), "Out of reach, \(panel) still says \(foldedWords(panel).label)")
         }
         picture("panels-folded-out-of-reach")
+        let line = app.otherElements["reach-line"]
+        XCTAssertTrue(line.waitForPresence(timeout: 10), app.debugDescription)
+        opensSurvey("under the out-of-reach line")
+        tapOnPhone(foldedTitle("phone-survey"), repeatDiscarded: false)
         _ = try await home("panel-folded-later")
         _ = try await home("online")
         reads("phone-survey", "3 to review, 15 answers, NPS 58")
         reads("phone-runners", "CPU 9/12, RAM 52/64, 4 queued, mini resting")
 
-        // Opened again, a header gives its words back to the panel's body.
-        tapOnPhone(foldedTitle("phone-survey"), repeatDiscarded: false)
-        let body = app.webViews.staticTexts["The survey has 15 answers so far"]
-        XCTAssertTrue(body.waitForPresence(timeout: 30), app.debugDescription)
-        XCTAssertTrue(foldedWords("phone-survey").waitForAbsence(timeout: 5), "An open panel's header is its title alone")
-        // The room between the two headers, which UIKit places: WebKit can report the body where it stood before the
-        // out-of-reach line last moved the column.
-        waitForPanelDrawing(true, in: self.bodyRoom, "Opened again, the panel's body is drawn")
+        XCTAssertTrue(line.waitForAbsence(timeout: 20), app.debugDescription)
+        opensSurvey("after the line left")
     }
 
     private func foldedTitle(_ panel: String) -> XCUIElement { app.buttons["panel-header-\(panel)"] }
@@ -125,6 +123,24 @@ extension PhoneJourney {
             said.append(next)
         }
         return said
+    }
+
+    /// Opened after the out-of-reach line moved the column over a collapsed panel, its header gives its words back to the
+    /// body, which is drawn where the page tells VoiceOver it is. WebKit gave the place from before the move until
+    /// something drew the page again.
+    private func opensSurvey(_ when: String) {
+        tapOnPhone(foldedTitle("phone-survey"), repeatDiscarded: false)
+        let body = app.webViews.staticTexts["The survey has 15 answers so far"]
+        XCTAssertTrue(body.waitForPresence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(foldedWords("phone-survey").waitForAbsence(timeout: 5), "An open panel's header is its title alone")
+        waitForPanelDrawing(true, in: self.bodyRoom, "Opened \(when), the panel's body is drawn")
+        // The words' box begins at the title's foot; the line's own height, about 23 points, is how far off a stale place is.
+        var (said, room) = (CGRect.null, CGRect.null)
+        _ = waitForPhonePredicate(NSPredicate { _, _ in
+            (said, room) = (body.frame, self.bodyRoom)
+            return abs(said.minY - room.minY) < 10
+        }, object: nil, timeout: 5)
+        XCTAssertLessThan(abs(said.minY - room.minY), 10, "Opened \(when), the body says it is at \(said) and is drawn in \(room)")
     }
 
     /// Where the first panel's body shows, from its title's foot to the next panel's title.

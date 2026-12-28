@@ -1330,11 +1330,12 @@ The parts stand before the panel's own buttons;
 where the first of them does not fit there, as at a large text size, the parts take a line of their own under the title, and only a part wider than that whole line is cut (`PhonePanelPartsFit`).
 VoiceOver reads the row by the panel's name and then every part as one element, those left out and those said on rest included.
 A folded panel's page runs on in a view that UIKit hides, so VoiceOver, touches and the keyboard's focus pass from one header to the next.
+As the panel opens, its page draws one frame: WebKit gives VoiceOver the place a page's words had at the page's last frame, and the out-of-reach line can move the column while the view is hidden.
 A change of words is a cut: the phone draws none of the desktop's moves between lines.
 A folded header never shows words more than 45 seconds older than what the computer has (`PhonePanelSaid`, which Android keeps too).
 Words show only once the page has answered that it drew everything it was handed (`window.phonePanel.settle`,
 `ios/Infinitary/CardRuntime/panelSettling.ts`),
-asked each time a turn catches the page up,
+asked each time a turn catches the page up and behind the updates still being written for it (`PhonePanelHandover.then`),
 and stay for 45 seconds after the last word from the computer that answer covers;
 so with the computer in reach they lag it by at most about 15 seconds, and out of reach, or once a page stops answering, the header is its title alone until a page answers again.
 A content panel is as tall as it draws; a fill panel takes most of the column's height and scrolls inside itself.
