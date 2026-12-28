@@ -20,7 +20,10 @@ every task's program code dropped and read again.
   The stall can read near zero while another program keeps running beside the stuck ones, and swap says nothing where a container's limit keeps programs from it.
   Low file cache and tight swap alone do not establish a stall.
 - **What it does.**
-  It sets `MemoryMax` for the one task that holds the most, on the `infinitary-crew-<task>-relief.slice` its programs run in, then moves the crew's `MemoryHigh` up to the ceiling (`liftCrew`, `src/core/crewGroups.ts`).
+  It sets `MemoryMax` for the one task that holds the most,
+  on the `infinitary-crew-<task>-relief.slice` its programs run in,
+  then moves the crew's `MemoryHigh` up to the ceiling (`liftCrew`,
+  `src/core/crewGroups.ts`).
   If the task limit command times out, the watch can resume the lift once it sees that cap in `memory.max` during the same sustained pressure.
   The other tasks get half of the ceiling's last tenth to run in.
   That task gets what is left, which can be less than it holds already.

@@ -981,13 +981,12 @@ infinitary.slice                          CPUWeight=20
   Page cache from git and file reads in the app's group is left out: the kernel reclaims it, so it would lower the ceiling for nothing, and the half keeps a growing app from bringing the ceiling down far enough to stop every task program.
   The app reads its memory again every minute and lowers the ceiling when the reserve grows by 64 MiB or more, and never raises it while it runs.
   `MemoryHigh` is 90% of the ceiling,
-  where the kernel slows the crew's programs by reclaiming their memory rather than stopping one;
+  where the kernel slows the crew's programs by reclaiming their memory rather than stopping one,
+  and the heavy-run line normally gives out memory only up to there (`crewLineBytes`);
   `MemoryMax` is the ceiling;
   `MemorySwapMax` is an eighth of the ceiling,
-  so a runaway cannot fill swap and stall the computer for minutes first.
-  The heavy-run line normally caps reservations at 90% of the ceiling,
-  where that slowing starts (`crewLineBytes`),
-  and the app watches for signs that slowing has failed ([When slowing the crew fails](helper/when-slowing-fails.md)).
+  so a runaway cannot fill swap and stall the computer for minutes first;
+  the app watches for signs that the slowing has failed ([When slowing the crew fails](helper/when-slowing-fails.md)).
 - **Telling the crewmate.**
   The computer reads every task's group every five seconds (`CrewMemory`, `src/core/placed/crewMemory.ts`) and the load reading carries what it saw to the home (`load.crew`).
   When a task's slice counts a new `oom_kill` in `memory.events`, or systemd-oomd stopped one of its scopes (one line in the person's journal, `MESSAGE_ID=d989611b15e44c9dbf31e3c81256e4ed`, since that stop counts nothing in `memory.events`), the task's crewmate hears that the system stopped a program, naming it, its memory and the ceiling.
