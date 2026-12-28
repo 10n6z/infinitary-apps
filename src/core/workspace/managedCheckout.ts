@@ -174,9 +174,11 @@ export class ManagedCheckout {
 
   /**
    * A digest of what holds a folder back: the branch it has checked out, the
-   * version `branch` stands at in it, and its uncommitted edits (#3276). An
-   * edited file counts by its size and write time, since git status prints
-   * the same line for a second edit, and the contents are never read or kept.
+   * branch work goes into and the version it stands at there, and the
+   * uncommitted edits (#3276). An edited file counts by git's ids of its
+   * staged version, for a hunk staged later, and by its size, write time and
+   * change time: status prints the same line for a second edit, and an editor
+   * can put the write time back. This keeps no contents.
    * Undefined when an edit could go unseen: a read that failed, or a
    * repository inside the folder, whose own edits its directory does not show.
    */
@@ -184,22 +186,25 @@ export class ManagedCheckout {
     try {
       const status = await git(
         repoDir,
-        ["status", "--porcelain", "--no-renames", "--untracked-files=all", "-z"],
+        ["status", "--porcelain=v2", "--no-renames", "--untracked-files=all", "-z"],
         { trim: false },
       );
       const edits: unknown[] = [];
       for (const entry of status.split("\0").filter(Boolean)) {
-        const stat = await lstat(join(repoDir, entry.slice(3))).catch((caught: unknown) => {
-          if (entry.slice(0, 2).includes("D")) return null;
+        // `? path`, `1 XY` and six more fields, or `u XY` and eight; a path may hold spaces.
+        const fields = entry.split(" ");
+        const path = fields.slice(entry[0] === "?" ? 1 : entry[0] === "u" ? 10 : 8).join(" ");
+        const stat = await lstat(join(repoDir, path)).catch((caught: unknown) => {
+          if (entry[0] !== "?" && fields[1]?.includes("D")) return null;
           throw caught;
         });
         if (stat?.isDirectory()) return undefined;
-        edits.push([entry, stat?.size, stat?.mtimeMs]);
+        edits.push([entry, stat?.size, stat?.mtimeMs, stat?.ctimeMs]);
       }
       const checkedOut = await this.folderCheckedOut(repoDir);
       const tip = await resolveCommit(repoDir, `refs/heads/${branch}`);
       return createHash("sha256")
-        .update(JSON.stringify([repoDir, checkedOut, tip, edits]))
+        .update(JSON.stringify([repoDir, checkedOut, branch, tip, edits]))
         .digest("hex");
     } catch {
       return undefined;

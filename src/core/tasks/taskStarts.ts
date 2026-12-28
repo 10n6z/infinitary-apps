@@ -10,7 +10,7 @@ import {
   dropReviewKeys,
   sameDropReview,
 } from "@shared/recordDrop";
-import type { WorkShape } from "@shared/routingPolicy";
+import { isFolderRepair, type WorkShape } from "@shared/routingPolicy";
 import {
   type BacklogStart,
   backlogActivitySaid,
@@ -147,6 +147,13 @@ export class TaskStarts {
     if (replacement) return `${replacement} already replaces ${key}. Open that task instead.`;
     if (this.tasks.graph.children(id).length)
       return `${key} has parts. Start a part again instead.`;
+    // Two repairs would work in the same folder at once (#3276).
+    const standing =
+      record.repoId && isFolderRepair(record.shape?.in_place)
+        ? this.tasks.standingFolderRepair(record.repoId)
+        : undefined;
+    if (standing)
+      return `${keyOrId(standing)} is the project's folder repair now. Open that task instead.`;
     return undefined;
   }
 

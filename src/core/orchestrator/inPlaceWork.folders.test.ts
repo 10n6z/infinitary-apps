@@ -132,7 +132,7 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
    * change, or a person asks for a retry.
    */
   describe("a cancelled repair whose folder is still held back (#3276)", () => {
-    async function cancelledRepair(branch: string) {
+    async function cancelledRepair(branch: string, failed = false) {
       const h = await behindAfterMerge();
       // Only the schedule is held, so the repair is cancelled before it starts, as reported.
       vi.spyOn(h.supervisor.watch, "sweepGates").mockResolvedValue(undefined);
@@ -144,7 +144,18 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
       await merge("shipped1");
       const [repair] = repairOf(h.tasks, h.repo.id);
       if (!repair) throw new Error("no repair task was filed");
-      await h.supervisor.settling.drops.drop(repair.id, { actor: "captain", reason: "cancelled" });
+      if (failed)
+        await h.supervisor.settling.closing.closeRecord(
+          repair.id,
+          "failed",
+          "It could not finish.",
+          "host",
+        );
+      else
+        await h.supervisor.settling.drops.drop(repair.id, {
+          actor: "captain",
+          reason: "cancelled",
+        });
       const others = () => repairOf(h.tasks, h.repo.id).filter((row) => row.id !== repair.id);
       return { ...h, repair, merge, others };
     }
@@ -174,6 +185,41 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
       await h.mergeNext();
       await h.supervisor.inPlaceWork.checkFoldersAtStart();
       expect(h.others()).toEqual([]);
+      await h.supervisor.disposeAll();
+    });
+
+    it("is filed at the next app start after a new edit, though the project stands where it stood", async () => {
+      const h = await cancelledRepair("main");
+      await h.supervisor.inPlaceWork.checkFoldersAtStart();
+      expect(h.others()).toEqual([]);
+      writeFileSync(join(h.folder, "draft.txt"), "the captain's other\n");
+      await h.supervisor.inPlaceWork.checkFoldersAtStart();
+      expect(h.others()).toMatchObject([
+        { status: "open", shape: { in_place: { cause: "dirty" } } },
+      ]);
+      await h.supervisor.disposeAll();
+    });
+
+    it("a repair that failed is filed again by the next merge, since nobody cancelled it", async () => {
+      const h = await cancelledRepair("spike", true);
+      expect(h.tasks.get(h.repair.id)).toMatchObject({ status: "dropped", closedReason: "failed" });
+      await h.mergeNext();
+      await h.merge("shipped2");
+      expect(h.others()).toMatchObject([{ status: "open" }]);
+      await h.supervisor.disposeAll();
+    });
+
+    it("cannot start again beside a newer repair, and names that one", async () => {
+      const h = await cancelledRepair("spike");
+      writeFileSync(join(h.folder, "draft.txt"), "the captain's other\n");
+      await h.mergeNext();
+      await h.merge("shipped2");
+      const [newer] = h.others();
+      expect(h.supervisor.starts.startAgain(h.repair.id, "captain")).toEqual({
+        ok: false,
+        text: `${newer?.key} is the project's folder repair now. Open that task instead.`,
+      });
+      expect(h.others()).toHaveLength(1);
       await h.supervisor.disposeAll();
     });
 

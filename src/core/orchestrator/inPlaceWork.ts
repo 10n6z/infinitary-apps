@@ -154,7 +154,7 @@ export class InPlaceWork {
    * is behind and clean on the branch work goes into is brought up to date, with
    * one Activity line; one behind with edits or its own commits gets the
    * repair, unless the captain closed one for that same version of where
-   * the project lives. A read that fails changes nothing.
+   * the project lives or cancelled one for those same edits. A read that fails changes nothing.
    */
   async checkFoldersAtStart(): Promise<void> {
     if (typeof this.options.workspace.refreshAtStart !== "function") return;
@@ -171,7 +171,7 @@ export class InPlaceWork {
         }
         if (reading.outcome !== "refused") continue;
         const { refusal } = reading;
-        if (this.repairClosedAt(repo.id, refusal.remote)) continue;
+        if (this.repairClosedAt(repo.id, refusal)) continue;
         this.fileRepairFor(
           repo,
           {
@@ -192,34 +192,35 @@ export class InPlaceWork {
   /**
    * Whether the captain closed this project's latest folder repair while
    * where the project lives stood at `remote` (INF-572, the captain's answer 4): the
-   * start check files it again only once that has moved on.
+   * start check files it again only once that has moved on. Where both name
+   * what held the folder back, that decides instead (`fileRepairFor`), since
+   * the edits can change while the version stands (#3276).
    */
-  private repairClosedAt(repoId: string, remote: string | undefined): boolean {
+  private repairClosedAt(
+    repoId: string,
+    { remote, blocker }: Pick<FolderRefreshRefusal, "remote" | "blocker">,
+  ): boolean {
     if (!remote) return false;
-    const last = this.options.tasks
-      .list()
-      .filter((row) => row.repoId === repoId && isFolderRepair(row.shape?.in_place))
-      .filter((row) => row.status === "dropped")
-      .sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0))[0]?.shape?.in_place;
-    return isFolderRepair(last) && (last.remote === remote || last.reach === remote);
+    const last = this.options.tasks.lastClosedFolderRepair(repoId, ["dropped"])?.shape?.in_place;
+    if (!isFolderRepair(last) || (blocker && last.blocker)) return false;
+    return last.remote === remote || last.reach === remote;
   }
 
   /**
    * Files a project's folder repair, or updates the one standing with the
    * newer facts and tells its crewmate `update`, in English, while its record
    * saves the fact. A folder found missing again while its repair already
-   * knows tells nobody anything new. A project's latest repair, dropped while
-   * the same edits or branch held the folder back, stays dropped and takes
-   * the newer facts, and nothing is filed (#3276).
+   * knows tells nobody anything new. A project's latest repair, cancelled
+   * while the same edits or branch held the folder back, stays cancelled and
+   * takes the newer facts, and nothing is filed (#3276). One that failed was
+   * nobody's choice, so it is filed again.
    */
   private fileRepairFor(
     repo: RepoView,
     facts: InPlaceFacts,
     update: Said,
   ): { record: TaskRecord; filed: boolean } | undefined {
-    const standing = [...this.options.tasks.listOpen(), ...this.options.tasks.listActive()].find(
-      (row) => row.repoId === repo.id && isFolderRepair(row.shape?.in_place),
-    );
+    const standing = this.options.tasks.standingFolderRepair(repo.id);
     if (standing) {
       const prior = standing.shape?.in_place;
       if (isFolderRepair(prior) && prior.cause === "missing" && facts.cause === "missing") {
@@ -239,15 +240,14 @@ export class InPlaceWork {
       const record = this.options.tasks.get(standing.id);
       return record ? { record, filed: false } : undefined;
     }
-    const last = this.options.tasks
-      .list()
-      .filter((row) => row.repoId === repo.id && isFolderRepair(row.shape?.in_place))
-      .sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0))[0];
+    const last = facts.blocker
+      ? this.options.tasks.lastClosedFolderRepair(repo.id, ["done", "dropped"])
+      : undefined;
     const held = last?.shape?.in_place;
     if (
       last?.status === "dropped" &&
+      last.closedReason !== "failed" &&
       isFolderRepair(held) &&
-      facts.blocker &&
       held.blocker === facts.blocker
     ) {
       this.options.tasks.placement.recordShape(last.id, { in_place: facts }, last.difficulty);

@@ -189,6 +189,29 @@ export class TaskOwnedShapeStore {
       .all(since, limit) as string[];
   }
 
+  /**
+   * The project's folder repair that closed last among these statuses, by id,
+   * composing no record: a merge or an app start asks it on the main thread.
+   */
+  lastClosedFolderRepair(
+    repoId: string,
+    statuses: readonly ("done" | "dropped")[],
+  ): string | undefined {
+    if (!this.exists()) return undefined;
+    return prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT t.id FROM tasks AS t ${indexedBy(this.db, "tasks_closed_at")}
+       CROSS JOIN task_workspace_facts AS f ON f.task_id = t.id
+       WHERE t.closed_at IS NOT NULL AND t.repo_id = ?
+         AND t.status IN (SELECT value FROM json_each(?))
+         AND json_type(f.value_json, '$.in_place.cause') = 'text'
+       ORDER BY t.closed_at DESC LIMIT 1`,
+    )
+      .pluck()
+      .get(repoId, JSON.stringify(statuses)) as string | undefined;
+  }
+
   private set(
     table: (typeof SHAPE_RECORD_TABLES)[number],
     taskId: string,
