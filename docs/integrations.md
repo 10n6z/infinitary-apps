@@ -969,7 +969,11 @@ while Secrets cannot open, it refuses and keeps the file;
 it reaches only the next account's client,
 never a connected one's,
 whose removal is its row's own.
-A window on another computer offers Remove client file only when its home lists the `integration-forget-client` change (`thisMac.forgetClient`).
+Replacing or removing the file first ends that account's sign-in still waiting for the browser (`signInAttempt`), as cancelled, and leaves every other waiting sign-in alone.
+While the file is being removed, the notice's buttons are off.
+A window on another computer,
+a paired browser and a phone offer Remove client file only when the home lists the `integration-forget-client` change (`thisMac.forgetClient`,
+the phones' `homeForgetsClient`).
 The row's typed client facts (`client` on the row and the addable entry: `kept`, `refused`, `endsAt`, and `runClient` for a run that names its own client) give its states: Set up with no client kept; Sign in with one kept and no sign-in; Connected; Sign in again for a refused sign-in, or one made with Infinitary's retired client, which nothing renews and whose button opens the setup; Your Google client stopped, offering Set up again, when Google refused the client; Stops on a date, offering Set up again, when the sign-in records when it ends, since a client still in Testing ends each sign-in after seven days.
 The contract still lists `retiring`, which only a home from before Infinitary's own client retired sends and no view reads, because a desktop view reads that shape strictly; the contract's next major removes it.
 With an own client, the consent page names its id, and the code exchange and every renewal go through the same broker, which puts the secret in the form's `client_secret` field beside the code or the lasting key, so the binding never holds it.

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NOTICE_ACCEPTED } from "@shared/integrations";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   OWN_CLIENT_ID,
   OWN_CLIENT_SECRET,
@@ -25,6 +25,22 @@ afterEach(async () => {
 /** A released build's Google, which names no client: a new sign-in needs the person's own. */
 const released = (older?: Parameters<typeof googleWorld>[3]) =>
   googleWorld(cleanup, undefined, false, older, undefined, false);
+
+/** The same, with the person's browser left on Google's page until the test follows it with `finish`. */
+const waitingAtGoogle = async () => {
+  const pages: string[] = [];
+  const world = await googleWorld(
+    cleanup,
+    async (url) => void pages.push(url),
+    false,
+    undefined,
+    undefined,
+    false,
+  );
+  const finish = async () => void (await fetch(pages.at(-1) ?? "").catch(() => undefined));
+  const opened = (count: number) => vi.waitFor(() => expect(pages).toHaveLength(count));
+  return { ...world, finish, opened };
+};
 
 /** A sign-in an earlier version made with no client recorded: with Infinitary's own, or a development run's. */
 const signedInEarlier: Parameters<typeof googleWorld>[3] = async (dir, google, keys) => {
@@ -275,6 +291,71 @@ describe("setting up the person's own Google client", () => {
       client_id: OWN_CLIENT_ID,
     });
     expect(integrations.view().integrations[0]?.health).toBe("ok");
+  });
+
+  // The maintainers' review of issue 2439's fix, point 3: "cancel that account's waiting sign-in
+  // before you forget the client", while another window waits on Google.
+  it("ends the sign-in waiting on the client file it removes", async () => {
+    const { integrations, keys, finish, opened } = await waitingAtGoogle();
+    await integrations.keepClient("google", desktopFile());
+    const signIn = integrations.signIn("google", NOTICE_ACCEPTED);
+    const ended = expect(signIn).rejects.toThrow("The sign-in was cancelled.");
+    await opened(1);
+
+    await integrations.forgetClient("google");
+    await finish();
+    await ended;
+    expect(integrations.view().integrations).toEqual([]);
+    expect(await keys.entries()).toEqual([]);
+  });
+
+  it("connects nothing when the client file is removed as Google answers", async () => {
+    const { google, integrations, keys } = await released();
+    await integrations.keepClient("google", desktopFile());
+    let removed: Promise<unknown> | undefined;
+    google.knobs.onExchange = () => {
+      removed = integrations.forgetClient("google");
+    };
+
+    await expect(integrations.signIn("google", NOTICE_ACCEPTED)).rejects.toThrow(
+      "The sign-in was cancelled.",
+    );
+    await removed;
+    expect(integrations.view().integrations).toEqual([]);
+    expect(await keys.entries()).toEqual([]);
+  });
+
+  it("leaves a connected account's own waiting sign-in alone", async () => {
+    const { integrations, finish, opened } = await waitingAtGoogle();
+    await integrations.keepClient("google", desktopFile());
+    const first = integrations.signIn("google", NOTICE_ACCEPTED);
+    await opened(1);
+    await finish();
+    await first;
+    await integrations.keepClient("google", desktopFile(SECOND_CLIENT_ID, SECOND_CLIENT_SECRET), {
+      add: true,
+    });
+    const again = integrations.signIn("google", NOTICE_ACCEPTED, { connection: "google" });
+    await opened(2);
+
+    await integrations.forgetClient("google");
+    await finish();
+    expect((await again).id).toBe("google");
+    expect(integrations.view().integrations[0]?.health).toBe("ok");
+  });
+
+  // The same fault from the other button: the file a sign-in waits with is replaced.
+  it("ends the sign-in waiting on the client file it replaces", async () => {
+    const { integrations, finish, opened } = await waitingAtGoogle();
+    await integrations.keepClient("google", desktopFile());
+    const signIn = integrations.signIn("google", NOTICE_ACCEPTED);
+    const ended = expect(signIn).rejects.toThrow("The sign-in was cancelled.");
+    await opened(1);
+
+    await integrations.keepClient("google", desktopFile(SECOND_CLIENT_ID, SECOND_CLIENT_SECRET));
+    await finish();
+    await ended;
+    expect(integrations.view().integrations).toEqual([]);
   });
 
   // Issue 2439's Remove deletes the secret too, so a store locked as the app starts, as on Linux, refuses it.

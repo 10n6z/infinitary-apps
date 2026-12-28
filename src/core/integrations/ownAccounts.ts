@@ -106,3 +106,8 @@ export function signInRow<
   if (!row) throw new IntegrationRefusal(m.integrationsGoogleAccountGone());
   return row;
 }
+
+/** The browser wait of one account's sign-in: a row's, or the kind's next account's with none. */
+export function signInAttempt(kind: IntegrationKind, row?: string): string {
+  return `${kind}:${row ?? "next"}`;
+}

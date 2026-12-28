@@ -95,6 +95,7 @@ import {
   forgetClient,
   keepClientFile,
   otherAccountOf,
+  signInAttempt,
   signInRow,
 } from "./ownAccounts";
 import { PanelGrants } from "./panelGrants";
@@ -1358,7 +1359,7 @@ Do not repeat this call; read ${name} to check what happened first.`
             ? `${name} names the app's own ${holder.app} events, so ${kindName} cannot be added under it.`
             : `${name} belongs to your ${holder.reserved} connection, so ${kindName} cannot be added under it.`,
       );
-    const waiting = this.browserSignIn.start(name);
+    const waiting = this.browserSignIn.start(name, signInAttempt(kind, own?.connection.id));
     // The name is held while the browser is open; a sign-in this one ends lets go of its own.
     const by = Symbol(kind);
     this.names.claim(name, kind, by);
@@ -1378,18 +1379,28 @@ Do not repeat this call; read ${name} to check what happened first.`
     }
   }
 
-  /** Keep one account's own client from its file (`keepClientFile`, `ownAccounts.ts`). */
+  /**
+   * Keep one account's own client from its file (`keepClientFile`,
+   * `ownAccounts.ts`), ending that account's sign-in still waiting with the
+   * client it replaces.
+   */
   async keepClient(
     kind: IntegrationKind,
     file: string,
     target?: IntegrationSignInTarget,
   ): Promise<IntegrationsView> {
+    const row = signInRow(this.rows(), kind, target)?.connection.id;
     await keepClientFile(this.options.bindings, kind, file, target);
+    this.browserSignIn.cancel(signInAttempt(kind, row));
     return this.changed();
   }
 
-  /** Forget the client file kept for the next account (`forgetClient`, `ownAccounts.ts`). */
+  /**
+   * Forget the client file kept for the next account (`forgetClient`,
+   * `ownAccounts.ts`), first ending that account's sign-in waiting with it.
+   */
   async forgetClient(kind: IntegrationKind): Promise<IntegrationsView> {
+    this.browserSignIn.cancel(signInAttempt(kind));
     await forgetClient(this.options.bindings, kind);
     return this.changed();
   }
