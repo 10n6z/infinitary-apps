@@ -39,6 +39,7 @@ import { DecisionStore } from "../storage/decisionStore";
 import { InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { queueWaitOf } from "../tasks/queueWait";
+import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { NO_WORDS_FOR_THIS_TASK } from "./intentBrief";
@@ -1211,6 +1212,8 @@ describe("programs (INF-799 piece 2)", () => {
       card?: true;
       report: Record<string, unknown> | ((left: OpenPart) => Record<string, unknown>);
       before?: (left: OpenPart) => void;
+      /** What reaches the part while its reporting turn still runs. */
+      during?: (left: OpenPart) => Promise<unknown>;
       after?: (left: OpenPart) => Promise<unknown>;
     };
     const ASK = { needs_firstmate: "Ask which limit applies." };
@@ -1231,6 +1234,19 @@ describe("programs (INF-799 piece 2)", () => {
         }).key,
       ],
     });
+    const careful = ({ h, part }: OpenPart) => {
+      h.tasks.updateFields(part.id, { policies: { rigor: "reviewed" } }, "firstmate");
+      vi.spyOn(h.workspace, "taskWorkStatus").mockResolvedValue({
+        dirty: false,
+        unlandedCommits: 1,
+      });
+      vi.spyOn(h.workspace, "branchHead").mockResolvedValue(HEAD);
+    };
+    const withdraws = async ({ h, part }: OpenPart) => {
+      const card = h.supervisor.cards.snapshot().find((up) => up.taskId === part.id);
+      if (!card) throw new Error("no card is up");
+      h.supervisor.cards.close(card.id, { kind: "crewmate", taskId: part.id });
+    };
     const LEFT_OPEN: Record<string, Left> = {
       "a result and a question on its card": { shaped: true, card: true, report: {} },
       "a plain report and a question on its card": { shaped: false, card: true, report: {} },
@@ -1246,14 +1262,39 @@ describe("programs (INF-799 piece 2)", () => {
       "a result of Careful work nobody reviewed": {
         shaped: true,
         report: {},
-        before: ({ h, part }) => {
-          h.tasks.updateFields(part.id, { policies: { rigor: "reviewed" } }, "firstmate");
-          vi.spyOn(h.workspace, "taskWorkStatus").mockResolvedValue({
-            dirty: false,
-            unlandedCommits: 1,
+        before: careful,
+      },
+      "a result of Careful work whose review has started since": {
+        shaped: true,
+        report: {},
+        before: careful,
+        after: async ({ h, part }) =>
+          seedTask(h.tasks, {
+            id: "review-of-part",
+            parentId: part.id,
+            title: "Review: Find the renderers",
+            status: "running",
+            shape: { kind: "review", kind_source: "host:review" },
+          }),
+      },
+      "a result and a wait on work that has started since": {
+        shaped: true,
+        report: unstarted,
+        after: async ({ h }) => {
+          const work = h.tasks.list().find((task) => task.title === "Pick the limit");
+          h.tasks.starts.dispatch(work?.id ?? "", {
+            workspace: { repoDir: "", worktreeDir: "", branch: "" },
+            accountId: null,
+            assignee: "crewmate",
           });
-          vi.spyOn(h.workspace, "branchHead").mockResolvedValue(HEAD);
         },
+      },
+      "a result and a question it withdrew, with a message sent as it reported": {
+        shaped: true,
+        card: true,
+        report: {},
+        during: async ({ h, part }) => h.inbox.enqueue(part.id, "The limit is 4 KiB; carry on."),
+        after: withdraws,
       },
       "a result, then an answer it was working on": {
         shaped: true,
@@ -1297,6 +1338,7 @@ describe("programs (INF-799 piece 2)", () => {
         ...(left.shaped ? { result: { files: ["meter.ts"] } } : {}),
         ...(typeof left.report === "function" ? left.report({ h, part }) : left.report),
       } as never);
+      await left.during?.({ h, part });
       h.sessions[0]?.emit({ type: "turn_end", taskId: part.id });
       h.sessions[0]?.finishPrompt();
       await vi.waitFor(
@@ -1310,7 +1352,12 @@ describe("programs (INF-799 piece 2)", () => {
         store.listOpen().flatMap((card) => (card.taskId === part.id ? [card.title] : []));
       const asked = cardsUp(h.cardStore);
       expect(asked).toEqual(left.card && !left.after ? [LIMIT_CARD.title] : []);
-      h.tasks.turns.recordReport(answered.id, { text: "Listed the gauges." });
+      // The quit cuts off the close its report brings.
+      const close = vi
+        .spyOn(h.supervisor["crewPrograms"], "closeProgramPart")
+        .mockResolvedValue(undefined);
+      await h.report(1, "Listed the gauges.");
+      await vi.waitFor(() => expect(close).toHaveBeenCalledWith(answered.id), PROGRAM_WAIT);
       await h.supervisor.disposeAll();
 
       const tasks = new TaskService({ db: h.db, strict: true });

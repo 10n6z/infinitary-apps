@@ -143,7 +143,12 @@ The task record is the journal: each part's `program_part`, each ask's answer on
 After a quit the script replays from the top, and a call whose digest (`callDigest`: its host function and every argument, with only the label the script wrote, never the default) equals an unconsumed recorded one takes that call's answer instead of running again; only the lines past those the record holds are written again.
 A part whose last report settled it before the quit is closed on replay, by the same sort of that report as in the running app (`ReportSorting.replayProgramPart`, `docs/report-sort.md` row 2b).
 Any other part stays open with its card, and the script waits for it.
-So does one that a message, an answer or a cut turn reached after its last report: that report is no longer its last word.
+So does one with a message still on its lane, or one an answer or a cut turn reached after its last report: that report is no longer its last word.
+A part the running app sorted and held stays held even when what held it has moved on,
+such as awaited work that has started or a review now open:
+the sort's own record says so (`heldPart`,
+`DecisionStore.heldPartSince`),
+and a report the running app never held is sorted on the facts after the quit.
 Timeline compaction never folds the journal: each ask's answer and the program's start carry `journal: true` in their data, which compaction leaves alone (`TaskEventStore`), and its parts' reports are exempt by kind.
 Log and phase lines fold like any other line, so a long or looping script keeps its timeline under the cap; a replay reads the highest line number the record holds (`programLine.n`, or the highest a `compacted` row keeps in `programLines`), not a count, so a folded line is never written again.
 

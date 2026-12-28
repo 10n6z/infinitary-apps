@@ -70,6 +70,13 @@ function stoppedWake(wake: TypedWake): TypedWake {
   return wake.facts.kind === "report" ? { ...wake, facts: { ...wake.facts, stopped: true } } : wake;
 }
 
+/** The report wake of a program's part that answered its call while something else holds it open. */
+function heldPartWake(wake: TypedWake): TypedWake {
+  return wake.facts.kind === "report"
+    ? { ...wake, facts: { ...wake.facts, heldPart: true } }
+    : wake;
+}
+
 /**
  * The filings of a turn that wake the first mate: each one they read
  * unasked, and a program it started. A normal filing alone never does.
@@ -574,26 +581,34 @@ export class ReportSorting {
       return;
     }
     const sort = sortReport(facts);
-    const wake = sort.nothingElse ? stoppedWake(parts.wake) : parts.wake;
+    const reads = programReads(facts, sort);
+    const wake = sort.nothingElse
+      ? stoppedWake(parts.wake)
+      : programPart && !reads
+        ? heldPartWake(parts.wake)
+        : parts.wake;
     this.recordSort(task.id, task.title, wake, sort.verdict, sort.reason, sort.rule, () => {
       if (sort.rule === "answer-up") this.core.options.inbox.recordOnce(task.id, ANSWER_UP_ONCE);
       if (sort.wake) this.core.hooks().notifyOp(wake, "crewmate-report", task.id);
     });
-    if (programReads(facts, sort)) void this.core.crewPrograms.closeProgramPart(task.id);
+    if (reads) void this.core.crewPrograms.closeProgramPart(task.id);
   }
 
   /**
    * Closes a part the program waits on again after a quit when its last
-   * report settled it: the same sort as the running app's, over the facts as
-   * they stand now, and only while nothing reached the part after that
-   * report (docs/programs.md, "The journal and replay"). It wakes nobody: a
-   * part it leaves open is still its crewmate's, its card's or the first mate's.
+   * report settled it (docs/programs.md, "The journal and replay"). A report
+   * the running app sorted and held stays held, whatever became of what held
+   * it; any other takes the running app's own sort, over the facts as they
+   * stand now. Either way nothing may have reached the part since. It wakes
+   * nobody: a part it leaves open is still its crewmate's, its card's or the
+   * first mate's.
    */
   async replayProgramPart(partId: string): Promise<void> {
     const { tasks } = this.core.options;
     const report = tasks.lastReportEntries(partId).at(-1);
     const record = tasks.get(partId);
-    if (!report || !record) return;
+    if (!report || !record || this.movedSince(partId, report)) return;
+    if (this.core.options.heldPartSince?.(partId, report.at)) return;
     const subject: ReportSubject = {
       ...(this.core.tasks.get(partId) ?? {}),
       id: partId,
@@ -619,12 +634,16 @@ export class ReportSorting {
     if (reads) await this.core.crewPrograms.closeProgramPart(partId);
   }
 
-  /** Whether a turn, or words that will start one, came to the task after this report. */
+  /**
+   * Whether a turn, or words that will start one, came to the task after this
+   * report. The reporting turn's own rows leave the lane as its report is
+   * recorded, so a row still there is one no report answers, however old.
+   */
   private movedSince(taskId: string, report: ReportEntry): boolean {
     const { inbox, tasks } = this.core.options;
     return (
       tasks.eventsOfKinds(taskId, MOVES_A_PART).some((event) => event.id > report.eventId) ||
-      inbox.allFor(taskId).some((row) => row.createdAt > report.at && !leavesTaskAsItWas(row))
+      inbox.allFor(taskId).some((row) => !leavesTaskAsItWas(row))
     );
   }
 
