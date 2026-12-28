@@ -47,6 +47,11 @@ const MERGING = 10 * 60_000;
  * order, a run that moves on between two reads is seen by the later one.
  */
 const UNFINISHED = ["requested", "waiting", "pending", "queued", "in_progress"];
+/**
+ * GitHub ends a job queued for 24 hours, yet a run it lost can read `queued` for weeks after, and
+ * would hold every start until someone cancels it.
+ */
+const isLost = (run, now) => run.status === "queued" && Date.parse(run.updated_at) < now - DAY;
 const RERUNNABLE = ["failure", "cancelled", "timed_out"];
 const LOOKS = 12;
 const LOOK_PAUSE_MS = 5_000;
@@ -152,7 +157,7 @@ function reader({ github, owner, repo, now }) {
       for (const status of UNFINISHED)
         for (const run of await github.paginate(actions.listWorkflowRunsForRepo, { ...at, status, per_page: 100 }))
           runs.set(run.id, run);
-      const all = [...runs.values()];
+      const all = [...runs.values()].filter((run) => !isLost(run, now()));
       return {
         busy: all.some((run) => isBatchPullRun(run, project) || OWN_RUNS.includes(run.path)) || (await reads.merging()),
         outside: all.filter((run) => run.event === "pull_request" && isOutside(run.head_repository?.full_name)),

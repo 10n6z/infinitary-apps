@@ -254,6 +254,17 @@ describe("starting a reviewed outside version", () => {
       "waits",
     ],
     [
+      "a batch queued for 23 hours, which GitHub may still start",
+      (world) =>
+        addRun(world, "batch", {
+          head_branch: "infinitary-batch/ab5ade24",
+          status: "queued",
+          conclusion: null,
+          updated_at: iso(NOW - 23 * HOUR),
+        }),
+      "waits",
+    ],
+    [
       "main's run, which queues the alpha last",
       (world) => addRun(world, "main", { event: "push", status: "in_progress", conclusion: null }),
       "waits",
@@ -270,6 +281,23 @@ describe("starting a reviewed outside version", () => {
     const { writes, said } = await run(world);
     expect(writes).toEqual([]);
     expect(said).toContain(words);
+  });
+
+  // INF-20364's approved plan holds a start only while a batch "is queued or running". On Dec 28 GitHub
+  // still listed batch run 47899484611 as queued, untouched since Dec 7, which would hold every start.
+  it("starts beside a batch run GitHub lost three weeks ago", async () => {
+    const { world, pull } = passed((given) =>
+      addRun(given, "batch", {
+        head_branch: "infinitary-batch/63a92651",
+        status: "queued",
+        conclusion: null,
+        created_at: iso(NOW - 20 * 24 * HOUR),
+        run_started_at: iso(NOW - 20 * 24 * HOUR),
+        updated_at: iso(NOW - 20 * 24 * HOUR),
+      }),
+    );
+    await run(world);
+    expect(waiting(world, pull.head.sha)).toEqual([]);
   });
 
   it("starts the 20th version of a day and not the 21st, counting a rerun version by its first start", async () => {

@@ -159,6 +159,7 @@ The conditions it reads again before each start, and its limits, are in `docs/ou
   and runs at most two outside versions at once,
   one an author,
   and starts at most 20 a day.
+  A run GitHub still lists as queued with no change for 24 hours counts for nothing here: GitHub ends a queued job by then, so it lost that run.
 - When GitHub refuses a write, its job fails and names the pull request.
 - A job reads a passed version with no waiting run once, so when a pull request is closed and reopened at that version, its new runs wait for the next job.
 - It looks for a pass among a pull request's last 100 comments; an older one needs a new comment.
