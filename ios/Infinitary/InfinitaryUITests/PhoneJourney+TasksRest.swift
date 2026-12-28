@@ -82,19 +82,19 @@ extension PhoneJourney {
         XCTAssertTrue(search.waitForAbsence(timeout: 10), app.debugDescription)
 
         // A regular window on its side lists Tasks in the sidebar, whose own picker stands over the switch.
-        // The emptied stage draws its moving crew there, so the turn waits on a button of the top bar, which holds still.
+        // Each turn waits on what only the new layout shows: the top bar's buttons keep their place through a turn, and
+        // the window holds the emptied stage's moving crew.
         if phoneTurnedLayout(app) == .wide {
-            turnPhone(to: .landscapeLeft, in: app, moving: app.buttons["phone-settings"])
+            let sidebar = phoneSidebar(app), turned = sidebar.segmentedControls["tasks-show"]
+            turnPhone(to: .landscapeLeft, in: app, moving: turned)
             XCTAssertEqual(phoneShownLayout(app), .wide, "Turned, the app shows the layout read before the turn")
-            let sidebar = phoneSidebar(app)
             XCTAssertTrue(sidebar.waitForPresence(timeout: 10), app.debugDescription)
-            let turned = sidebar.segmentedControls["tasks-show"]
             XCTAssertTrue(turned.waitForPresence(timeout: 10), app.debugDescription)
             tapOnPhone(turned.buttons["Your asks"])
             XCTAssertTrue(header.waitForPresence(timeout: 20), app.debugDescription)
             XCTAssertLessThanOrEqual(sidebar.segmentedControls["sidebar-picker"].frame.maxY, turned.frame.minY, "The switch sits under the sidebar's picker")
             try await appearances("tasks-asks-wide", showing: list)
-            turnPhone(to: .portrait, in: app, moving: app.buttons["phone-settings"])
+            turnPhone(to: .portrait, in: app, moving: app.buttons["tab-home"])
             XCTAssertTrue(sidebar.waitForAbsence(timeout: 10), app.debugDescription)
             tab("Tasks")
             XCTAssertTrue(show.waitForPresence(timeout: 10), app.debugDescription)
