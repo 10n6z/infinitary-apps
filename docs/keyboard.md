@@ -1173,6 +1173,7 @@ A key that works only when not typing reads "when not typing" beside it, as Q do
 `useCommandKeys` marks each control with its command while the command has a key (`data-key-command`), and one listener in the window (`KeyReminder`) hears the click.
 Only a pointer's click shows it: Enter or Space on a button, a command's own key, command search and a script's click show nothing, and neither does a control marked off.
 Any key or another press takes it away at once, and a click on another control with a key shows that one instead.
+It gives way to the line that says the disk did not confirm a change (`docs/composer.md`, "Recall and a failed send"), which the same click can bring to the same place.
 It takes no pointer and no focus, nothing moves for it, and a screen reader skips it, since the control already names its key.
 It shows on home and in Settings alike, and for a control inside a panel's own page, such as the task board's Backlog, Done · 7d, Dropped and a tile's ⋯.
 The window does not hear a click inside a panel's frame, so each of the page's keys (`PanelProps.keys`) carries the same mark under the command's id in its manifest, and the page's runtime (`followKeyClicks`, `src/renderer/src/frameRealm/keyClicks.ts`) tells the window of a mouse click on a marked control by one panel action, `keys.clicked`.
