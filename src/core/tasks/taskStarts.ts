@@ -143,17 +143,16 @@ export class TaskStarts {
     const key = keyOrId(record);
     if (record.kind !== "work" || record.status !== "dropped")
       return `${key} is not dropped work. Only dropped work starts again.`;
-    const replacement = this.tasks.graph.replacementOf(id);
-    if (replacement) return `${replacement} already replaces ${key}. Open that task instead.`;
-    if (this.tasks.graph.children(id).length)
-      return `${key} has parts. Start a part again instead.`;
-    // Two repairs would work in the same folder at once (#3276).
+    // A project's standing folder repair stands in for each of its older ones:
+    // a second would work in the same folder at once (#3276).
     const standing =
       record.repoId && isFolderRepair(record.shape?.in_place)
         ? this.tasks.standingFolderRepair(record.repoId)
         : undefined;
-    if (standing)
-      return `${keyOrId(standing)} is the project's folder repair now. Open that task instead.`;
+    const replacement = this.tasks.graph.replacementOf(id) ?? (standing && keyOrId(standing));
+    if (replacement) return `${replacement} already replaces ${key}. Open that task instead.`;
+    if (this.tasks.graph.children(id).length)
+      return `${key} has parts. Start a part again instead.`;
     return undefined;
   }
 

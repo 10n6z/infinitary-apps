@@ -255,14 +255,16 @@ A refusal is kept on the merged task's record as a note naming the cause, the br
 A failed fetch also keeps how it failed (`fetch`, `fetchFailure` in `src/core/workspace/fetchFailure.ts`): `timeout` when the app's time limit stopped it, `ref-update` when git exited 1, having fetched but not written a ref (a lock, or another fetch moving it), `transport` when git exited 128, having fetched nothing, or `other`, with git's own first error line once any sign-in in an address and any token are taken out (INF-14571).
 The same exit code is what lets a fetch remove a left-over lock and run again (`git` in `src/core/workspace/git.ts`).
 A folder git status cannot read, such as one whose config says `core.bare=true`, is refused as `unreadable`, never as having edits, and keeps git's own line the same way (`status`, `statusFailure` in the same file) (INF-14995).
-The host then files one task under the project, "Bring the folder up to date", unless a cancelled one still stands for the same blocker (below), and starts it the way a when-ready task starts, with no reminder or card of its own (`InPlaceWork.fileFolderRepair`).
+The host then files one task under the project, "Bring the folder up to date", and starts it the way a when-ready task starts, with no reminder or card of its own (`InPlaceWork.fileFolderRepair`).
 Its shape carries the facts as `in_place`, a host stamp: the crewmate's working directory is the folder itself, with no working copy and no branch, and the task ships nothing, so it has no delivery, rigor or autonomy, no delivery tools and no merge card, and it runs on this Mac whatever the project's Runs on says.
 Its brief is filled from those facts at each start (`renderFolderRepairBrief`), how the fetch or git status failed among them: the crewmate judges whether the folder is safe to bring up to date, may set edits aside on a backup branch or a stash, and asks the captain on a card before it discards or overwrites anything, moves the folder off its default branch, pushes or opens a pull request.
 A later refusal on the same project while that task is open or active updates its facts, notes it, and tells its crewmate, with how its fetch or git status failed; it files nothing new.
 A refusal for uncommitted edits or another branch also names what holds the folder back in `in_place.blocker`, where it can be read (#3276).
-That is a digest of the checked-out branch, the branch work goes into, that branch's local version, and each edited file's state, staged version, size, write time and change time (`ManagedCheckout.blockerOf`).
+That is a digest of the checked-out branch, the branch work goes into and that branch's local version (`ManagedCheckout.blockerOf`).
+It also covers each edited file's state, staged version, size, write time and change time.
 It keeps no contents.
-While the project's latest closed folder repair is one a person cancelled or discarded, with the same digest, a later merge or app start files nothing and gives that repair the newer facts.
+A cancelled or discarded repair holds for its digest while it is the project's latest closed one.
+A later merge or app start with that digest files nothing and gives that repair the newer facts.
 A repair that failed holds nothing back: the next merge or app start files another.
 The merged task's note then says the folder was not brought up to date and names no repair.
 A new edit or another branch changes the digest, so the next merge files a repair.
@@ -295,7 +297,8 @@ At each app start, the computer that keeps the record reads every project with a
 A missing folder is left for the work that next needs it; a folder on another branch or on none is left alone without a fetch; one that cannot be read, git status included, or is level with or ahead of origin's default branch, is left as it is.
 A clean folder behind on its default branch is fast-forwarded, as after a merge, with one Activity line.
 One behind with edits or commits of its own gets the repair, with `noticed: "app-start"`, unless the captain dropped the project's latest repair while origin's default branch stood where it stands now; once that moves on, the next start files it again.
-For edits, where both that repair and the folder have a digest, the digest decides instead, as after a merge: the same edits file nothing once origin moves on, and new edits file a repair while it stands.
+For edits, the digest decides instead when both that repair and the folder have one, as after a merge.
+The same edits then file nothing once origin moves on, and new edits file a repair while it stands.
 
 A pull request an abandoned task could not close gets the same kind of task (INF-549's sibling).
 When a discarded, cancelled or superseded task's pull request is refused its close (`TaskClosing.closeOpenPullRequest`), the host files one task under the project, "Close the pull request", with `in_place.pull` naming the pull request, its link and branch, the abandoned task, and what the host answered (`InPlaceWork.filePullRepair`); one stands per pull request.

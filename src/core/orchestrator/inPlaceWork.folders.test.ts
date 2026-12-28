@@ -217,7 +217,7 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
       const [newer] = h.others();
       expect(h.supervisor.starts.startAgain(h.repair.id, "captain")).toEqual({
         ok: false,
-        text: `${newer?.key} is the project's folder repair now. Open that task instead.`,
+        text: `${newer?.key} already replaces ${h.repair.key}. Open that task instead.`,
       });
       expect(h.others()).toHaveLength(1);
       await h.supervisor.disposeAll();
