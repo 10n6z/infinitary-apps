@@ -483,7 +483,10 @@ so a ping sent as the link slows still comes back between two of the computer's 
 and a piece is never less than 16 KiB,
 which keeps the longest frame well under the 16,384 fragments the home's `ws` takes in one message.
 Fragments and pings are the WebSocket protocol's own, so a home from before reads them as it always did.
-A computer that closes the connection itself first writes everything still waiting to its socket (`Outbox.flush`), so an answer given just before, such as that it restarts to update, still arrives (`computerUpdateDownload.test.ts`).
+A computer that closes the connection itself first writes everything still waiting to its socket (`Outbox.flush`),
+so an answer given just before,
+such as that it restarts to update,
+still arrives (`computerUpdateDownload.test.ts`).
 A phone and a browser page write through their own sockets, unpaced.
 
 A device that reads parts and lists `call-between-parts` gets a call's frames ahead of every push and answer waiting, and between the parts of one already begun.
