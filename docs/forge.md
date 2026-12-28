@@ -4064,6 +4064,12 @@ in the same repository so a fork's branch of the same name never counts;
 GitLab's pipelines of one ref and one `source`,
 child pipelines left out;
 and Bitbucket's pipelines of one target and selector.
+A run started by hand on the default branch has no newer run (`mayBeReplaced`): GitHub's dispatch, GitLab's pipelines from the page, the API, a trigger token or chat, and Bitbucket's manual pipelines.
+Every task's requests share that branch,
+and no host's run reading names what each asked for (GitHub leaves a dispatch's inputs out),
+so a newer one there may be another task's run;
+its cancel wakes the crewmate.
+A run started by hand on any other branch, such as a task's own, and a push's run on the default branch still move on.
 Who cancelled the run is not asked, so a run a person cancelled beside such a newer one moves on too, and the newer run's wake names it.
 A cancelled run with no such newer run, or whose newer run the host does not name for any reason, wakes the crewmate once as cancelled.
 Every wake about the newer run, and a quiet look while the app watches it, names the run the crewmate asked about, through any runs between them (`RunWatch.replaced`).

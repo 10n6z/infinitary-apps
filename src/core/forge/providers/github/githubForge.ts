@@ -287,6 +287,7 @@ export class GitHubForge implements Forge {
       (path) => this.request("GET", path),
       (path, maxBytes) => this.downloads.downloadBytes(path, maxBytes),
       (path, size) => this.downloads.archiveRanges(path, size),
+      () => this.defaultBranch(),
     );
   }
 
