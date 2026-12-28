@@ -31,10 +31,19 @@ export function IntegrationNoticeAside({
   onCancel: () => void;
   /** Given while a client file is kept and its account is not connected. */
   onReplaceClient?: (() => void) | undefined;
-  onRemoveClient?: (() => void) | undefined;
+  /** Settles once the file is gone, which closes the notice, or the home refused. */
+  onRemoveClient?: (() => Promise<void>) | undefined;
 }) {
   const ids = useId();
   const box = useRef<HTMLElement>(null);
+  const [removing, setRemoving] = useState(false);
+  const remove = async () => {
+    setRemoving(true);
+    await onRemoveClient?.();
+    setRemoving(false);
+    // The pressed button lost the focus while it was off.
+    box.current?.focus({ preventScroll: true });
+  };
   useEffect(() => {
     box.current?.focus();
   }, []);
@@ -73,19 +82,30 @@ export function IntegrationNoticeAside({
         ))}
         <p className="fm-integrations-notice-closing">{notice.closing}</p>
         <div className="fm-forges-aside-actions">
-          <Button variant="primary" size="sm" onClick={onAccept} disabled={there !== undefined}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onAccept}
+            disabled={there !== undefined || removing}
+          >
             {notice.accept}
           </Button>
-          <Button variant="ghost" size="sm" onClick={onCancel}>
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={removing}>
             {notice.cancel}
           </Button>
           {onReplaceClient && (
-            <Button variant="ghost" size="sm" onClick={onReplaceClient}>
+            <Button variant="ghost" size="sm" onClick={onReplaceClient} disabled={removing}>
               {m.integrationsGoogleClientReplace()}
             </Button>
           )}
           {onRemoveClient && (
-            <Button variant="ghost" size="sm" onClick={onRemoveClient}>
+            <Button
+              variant="ghost"
+              size="sm"
+              pending={removing}
+              pendingLabel={m.integrationsGoogleClientRemoving()}
+              onClick={() => void remove()}
+            >
               {m.integrationsGoogleClientRemove()}
             </Button>
           )}

@@ -270,11 +270,12 @@ test("a client file kept before connecting is replaced and removed by keys", asy
     app.evaluate(() => (globalThis as { googleOpened?: string[] }).googleOpened ?? []);
   const kept = join(userDataDir, "integrations", "google-client.json");
   const secrets = () =>
-    app.evaluate(async () => {
-      const { core } = (globalThis as SecretsJourneyGlobal).secretsJourney;
-      const { entries } = await core.services.secrets.view();
-      return entries.filter((entry) => entry.label === "Google client").length;
-    });
+    app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+        const { entries } = await core.services.secrets.view();
+        return entries.filter((entry) => entry.label === "Google client").length;
+      }),
+    );
   await runFromSearch(app, page, "settings.integrations");
   const tab = settingsSection(page, "integrations");
   const chip = tab.locator('[data-integration-add="google"] button');
@@ -319,7 +320,27 @@ test("a client file kept before connecting is replaced and removed by keys", asy
 
   await test.step("Remove client file forgets the file and its secret and opens the setup", async () => {
     await pressKey(chip, "Enter");
+    // The maintainers' review, point 4: "Hold the notice's buttons while the file is being removed."
+    await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(({ services }) => {
+        const forget = services.integrations.forgetClient.bind(services.integrations);
+        services.integrations.forgetClient = async (kind) => {
+          await new Promise<void>((go) => {
+            (globalThis as { finishRemove?: () => void }).finishRemove = go;
+          });
+          return forget(kind);
+        };
+      }),
+    );
     await press(notice, m.integrationsGoogleClientRemove());
+    for (const words of [
+      NOTICE.accept,
+      NOTICE.cancel,
+      m.integrationsGoogleClientReplace(),
+      m.integrationsGoogleClientRemoving(),
+    ])
+      await expect(notice.getByRole("button", { name: words, exact: true })).toBeDisabled();
+    await app.evaluate(() => (globalThis as { finishRemove?: () => void }).finishRemove?.());
     await expect(setup).toBeFocused();
     await expect(notice).toHaveCount(0);
     expect(existsSync(kept)).toBe(false);

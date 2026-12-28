@@ -133,6 +133,7 @@
   "integrationsGoogleClientFileNotJson": "これは Google のクライアント ファイルではありません。Google のページで Download JSON からクライアントのファイルをダウンロードし、ここにドロップしてください。",
   "integrationsGoogleClientFileWeb": "このファイルはウェブ アプリケーション用のクライアントのものです。Google のページでデスクトップ アプリのクライアントを作成し、そのファイルをここにドロップしてください。",
   "integrationsGoogleClientRemove": "クライアント ファイルを削除",
+  "integrationsGoogleClientRemoving": "削除中…",
   "integrationsGoogleClientReplace": "クライアント ファイルを置き換え",
   "integrationsGoogleExchangeOperation": "自分の Google クライアントで Google へのサインインを完了する",
   "integrationsGoogleExchangeReason": "Infinitary が自分の Google クライアントで Google へのサインインを完了します。",

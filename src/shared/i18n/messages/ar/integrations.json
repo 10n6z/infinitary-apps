@@ -133,6 +133,7 @@
   "integrationsGoogleClientFileNotJson": "هذا ليس ملف عميل Google. نزّل ملف العميل من صفحة Google بزر Download JSON، ثم أفلته هنا.",
   "integrationsGoogleClientFileWeb": "هذا الملف لعميل تطبيق ويب. أنشئ عميل Desktop app في صفحة Google، ثم أفلت ملفه هنا.",
   "integrationsGoogleClientRemove": "إزالة ملف العميل",
+  "integrationsGoogleClientRemoving": "جارٍ الإزالة…",
   "integrationsGoogleClientReplace": "استبدال ملف العميل",
   "integrationsGoogleExchangeOperation": "إكمال تسجيل الدخول إلى Google باستخدام عميل Google الخاص بك",
   "integrationsGoogleExchangeReason": "يكمل Infinitary تسجيل دخولك إلى Google باستخدام عميل Google الخاص بك.",

@@ -133,6 +133,7 @@
   "integrationsGoogleClientFileNotJson": "Ce n’est pas un fichier de client Google. Sur la page de Google, téléchargez le fichier de votre client avec Download JSON, puis déposez-le ici.",
   "integrationsGoogleClientFileWeb": "Ce fichier est celui d’un client d’application Web. Créez un client d’application de bureau sur la page de Google, puis déposez son fichier ici.",
   "integrationsGoogleClientRemove": "Retirer le fichier de client",
+  "integrationsGoogleClientRemoving": "Retrait…",
   "integrationsGoogleClientReplace": "Remplacer le fichier de client",
   "integrationsGoogleExchangeOperation": "Terminer la connexion à Google avec votre propre client Google",
   "integrationsGoogleExchangeReason": "Infinitary termine votre connexion à Google avec votre propre client Google.",

@@ -133,6 +133,7 @@
   "integrationsGoogleClientFileNotJson": "That isn't a Google client file. On Google's page, download your client's file with Download JSON, then drop it here.",
   "integrationsGoogleClientFileWeb": "That file is for a web application client. Make a Desktop app client on Google's page, then drop its file here.",
   "integrationsGoogleClientRemove": "Remove client file",
+  "integrationsGoogleClientRemoving": "Removing…",
   "integrationsGoogleClientReplace": "Replace client file",
   "integrationsGoogleExchangeOperation": "Finish the Google sign-in with your own Google client",
   "integrationsGoogleExchangeReason": "Infinitary finishes your Google sign-in with your own Google client.",

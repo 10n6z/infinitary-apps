@@ -380,7 +380,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   };
   const removeClient = () => {
     setError(null);
-    window.infinitary.integrations
+    return window.infinitary.integrations
       .forgetClient("google")
       .then((next) => {
         setView(next);
