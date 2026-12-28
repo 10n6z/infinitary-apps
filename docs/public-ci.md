@@ -354,6 +354,7 @@ The labels are `needs triage`,
 `needs reproduce`,
 `needs maintainer`,
 `idea` and `question`,
+`from-discord` on an issue the crew filed for a post on Discord (`docs/discord-feedback.md`),
 and the registry's `registry listing` and `listing report`,
 beside GitHub's defaults and the project's own.
 Like the agreement check, the triage mark, the timer and the recheck of whose turn it is check out only their own scripts from the default branch, never a pull request's code.
