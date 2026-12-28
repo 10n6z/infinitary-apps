@@ -161,7 +161,6 @@ function meter() {
           owner: "octo",
           branch: `inf/${id}`,
           prNumber: undefined,
-          delivery: "queue-pr",
         },
         ...(issuer === "direction"
           ? { direction: { ...direction, head: HEAD, row, cardId: "card-done" } }
