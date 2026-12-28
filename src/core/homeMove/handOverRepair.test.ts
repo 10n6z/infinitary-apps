@@ -166,7 +166,10 @@ describe("the kept working files an earlier version's hand-over set aside", () =
     const oldCopies = await new SetAsideFolders({
       homeData,
       trashDir: join(homeData, "worktree-trash"),
-      deleteInBackground: (dir) => rmSync(dir, { recursive: true, force: true }),
+      deleteInBackground: async (dir) => {
+        rmSync(dir, { recursive: true, force: true });
+        return [];
+      },
       takeOver: () => null,
       homeKey: () => null,
     }).list();
