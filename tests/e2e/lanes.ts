@@ -135,6 +135,7 @@ export const APPLICATION_SUITES = [
   "custom-api.spec.ts",
   "custom-context-compaction.spec.ts",
   "custom-usage.spec.ts",
+  "device-custom-api.spec.ts",
   "device-setup.spec.ts",
   "device-sign-ins.spec.ts",
   "devices-reach-after-drop.spec.ts",
