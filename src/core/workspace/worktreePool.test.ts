@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { rm } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gitStops } from "../../../tests/helpers/gitStops";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -204,16 +204,16 @@ describe("warm worktree pool: a closed task's tree is reused, never dirty", () =
 
     expect(existsSync(task.cwd)).toBe(false);
     expect(readdirSync(paths.worktreeTrashDir)).toEqual([]);
-    // git names copies by their real path, and on a Mac the scratch folder
-    // sits behind /var -> /private/var; the list also holds the seed checkout
-    // a Mac keeps, so the check names the returned copy rather than counting.
-    const listed = (await git(repo, ["worktree", "list", "--porcelain"]))
+    // The returned copy is moved into the pool before it is deleted, so git
+    // would keep it under a pool path, not the task's own. Only the main
+    // checkout may stay, beside the seed checkout a Mac clones new copies from.
+    const seeds = join(realpathSync(dirname(paths.worktreeSeedsDir)), "worktree-seeds");
+    const left = (await git(repo, ["worktree", "list", "--porcelain"]))
       .split("\n")
       .filter((line) => line.startsWith("worktree "))
-      .map((line) => line.slice("worktree ".length));
-    const returned = join(realpathSync(paths.userData), relative(paths.userData, task.cwd));
-    expect(listed).toContain(realpathSync(repo));
-    expect(listed).not.toContain(returned);
+      .map((line) => line.slice("worktree ".length))
+      .filter((tree) => !tree.startsWith(seeds));
+    expect(left).toEqual([realpathSync(repo)]);
   });
 
   it("keeps the newest trees within the budget and retires the rest", async () => {
