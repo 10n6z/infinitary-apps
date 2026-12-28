@@ -199,11 +199,11 @@ describe("what moves set aside, over every computer in reach", () => {
         answer: answering(mini.homeData),
       },
     ]);
-    for (const { homeData, aside } of [own, mini]) {
+    for (const { aside } of [own, mini]) {
       put(join(aside, "handed-over", "mod", "cache", "go.sum"), "h1:");
       giveToAnother(join(aside, "handed-over", "mod", "cache"));
-      onTestFinished(() => takeBack(homeData));
     }
+    onTestFinished(() => takeBack(own.homeData, mini.homeData));
 
     const said = async (folder: { deviceId?: string; move: string }) =>
       control.remove(folder).then(
