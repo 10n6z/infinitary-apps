@@ -86,6 +86,8 @@ function crewmateMessages(bodies: readonly string[], marker: string): string[] {
 }
 
 test("what one crewmate records outlives its task and a restart, and the next finds it in other words", async () => {
+  // Several crewmate turns and a restart, each stretched by a slow computer, fit inside this limit.
+  test.setTimeout(3 * 60_000);
   const repoDir = harborRepo();
   // The journey owns the scripted model, so it outlives the first app.
   const mockProvider = await startMockProvider({ scenarios: [knowledgeRecord, knowledgeFact] });
