@@ -599,6 +599,13 @@ On a record of 7,847 tasks with 13 live, every place that reading timed ran 2 to
 Earlier readings add the rest: 33 open messages in 13 chains, INF-3896's closed goals, 6,449 answered cards with the offers that carry their words, the change stories, live validation and CI repair records the board's closed rows keep, the earlier work the open cards name, and a heaviest task record of 248 offers.
 INF-4224's reading adds what makes each task heavier to read: the work shape a started task carries, delivery evidence on 6,030 tasks, 1,727 required-action offers and the 67 tasks the captain's required actions filed, and its column sizes add the words each task holds: every task's brief, the closed tasks' final reports and the words in the delivery evidence.
 Only counts and sizes come from the captain's record; every word is made in the seed, and every row goes through the stores the app writes with.
+Only the progress lines,
+most of the events,
+are written many at once instead,
+as the rows the one writer would leave (`seedProgressLines`,
+held to it by `tests/helpers/taskDelivery.test.ts`):
+one at a time,
+they took most of the journey's ten minutes on a slow hosted Linux machine.
 The seed prints how long each of its parts took.
 
 Before the app opens the record, the journey times the places the app repeats at rest on a copy of it, so the app opens the record as the seed left it, each the app's own code wired as `services.ts` wires it (`tests/e2e/recordPlaces.ts`): machine ties against one machine's 3,471 open files, a board build and push after one write, the first mate's context, the ready sweep, the closed-task pass a close sets off, and a minute pass.
