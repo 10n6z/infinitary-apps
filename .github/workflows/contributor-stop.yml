@@ -2,8 +2,9 @@ name: Stop failed contributor checks
 
 # A fork's token stays read-only. The stop uses Actions' concurrency groups,
 # not a write token, and the observer runs from main even on a failed-jobs rerun.
-# GitHub raises no event for an attempt that a workflow's own token started, so
-# outside-start.yml starts this with that attempt.
+# GitHub documents no event for a rerun that a workflow's own token asked for, so
+# outside-start.yml starts this with that attempt. A run it approves needs no
+# such start: GitHub raises the event.
 on:
   workflow_run:
     workflows: [contributors]

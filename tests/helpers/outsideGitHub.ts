@@ -3,7 +3,8 @@
  * API answers them, for the script that starts and reruns outside checks (scripts/intake/start-checks.mjs).
  * Its unit tests and its bounded check share it. A run nobody allowed reads `completed` with
  * `action_required` at attempt 1, and allowing it makes attempt 2, as GitHub recorded for the
- * project's own outside runs on Dec 27.
+ * project's own outside runs on Dec 27. After a write every read shows the run going with the old
+ * attempt's number until its second read by id, as GitHub showed the run it allowed that day.
  */
 
 import { readFileSync } from "node:fs";
@@ -170,6 +171,12 @@ export function outsideGitHub(
   const writes: string[] = [];
   const woke: { workflow: unknown; ref: unknown; inputs: unknown }[] = [];
   const reads = { count: 0 };
+  /** The reads by id each run just written to still needs before it shows its new attempt's number. */
+  const renumbering = new Map<number, number>();
+  const shown = (run: Run) => ({
+    ...run,
+    run_attempt: run.run_attempt - (renumbering.has(run.id) ? 1 : 0),
+  });
   const runs = (asked: Asked) =>
     world.runs
       .filter(
@@ -181,7 +188,8 @@ export function outsideGitHub(
           (!asked.created || run.created_at >= String(asked.created).slice(2, -1)) &&
           (!asked.workflow_id || run.path.endsWith(`/${asked.workflow_id}`)),
       )
-      .toSorted((a, b) => b.id - a.id);
+      .toSorted((a, b) => b.id - a.id)
+      .map(shown);
   const runOf = (id: unknown) => {
     const run = world.runs.find((each) => each.id === id);
     if (!run) throw Object.assign(new Error("Not Found"), { status: 404 });
@@ -200,6 +208,7 @@ export function outsideGitHub(
     run.run_started_at = run.updated_at = iso(world.now);
     run.triggering_actor = { login: "github-actions[bot]" };
     if (run.run_attempt === 2) run.allowed_at = run.run_started_at;
+    renumbering.set(run.id, 2);
     return { data: {} };
   };
   const pullOf = (number: unknown) => {
@@ -223,7 +232,13 @@ export function outsideGitHub(
             conclusion: "failure",
           })),
         }),
-        getWorkflowRun: async ({ run_id }: Asked) => ({ data: { ...runOf(run_id) } }),
+        getWorkflowRun: async ({ run_id }: Asked) => {
+          const run = runOf(run_id);
+          const left = (renumbering.get(run.id) ?? 1) - 1;
+          if (left > 0) renumbering.set(run.id, left);
+          else renumbering.delete(run.id);
+          return { data: shown(run) };
+        },
         getWorkflowRunAttempt: async ({ run_id }: Asked) => ({
           data: { run_started_at: runOf(run_id).allowed_at },
         }),

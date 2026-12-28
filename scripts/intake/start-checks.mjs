@@ -12,10 +12,13 @@
  * pull request's code, reads everything a contributor wrote as data, and can write nothing but Actions
  * runs: it merges, comments and labels nothing.
  *
- * It keeps looking while a version waits only for room, or a run it started has not ended. Nothing
- * else would wake it then: GitHub raises no event when a run that a workflow's own token started ends,
- * an automatic alpha included, and starts this project's schedules hours late. For the same reason it
- * starts the failed-check note and the stop of a failed contributors run itself.
+ * It keeps looking while a version waits only for room, or a run it started has not ended and may
+ * need a rerun. Nothing else would wake it in time: GitHub raises no event when an automatic alpha
+ * ends, and starts this project's schedules hours late.
+ *
+ * GitHub raises its usual events for a run this approves, as for one a person approves, but documents
+ * none for what a workflow's own token does, a rerun included. So this starts the failed-check note
+ * and the stop of a failed contributors run itself, for reruns only.
  *
  * Started by hand with a pull request's number it is a dry run: it says what it would do and why.
  */
@@ -53,6 +56,8 @@ const UNFINISHED = ["requested", "waiting", "pending", "queued", "in_progress"];
  * state; a day in `queued` with no change is this script's own line for it.
  */
 const isLost = (run, now) => run.status === "queued" && Date.parse(run.updated_at) < now - DAY;
+/** Allowing a run makes its second attempt, so any later one is a rerun. */
+const isRerun = (run) => run.run_attempt > 2;
 const RERUNNABLE = ["failure", "cancelled", "timed_out"];
 const LOOKS = 12;
 const LOOK_PAUSE_MS = 5_000;
@@ -430,7 +435,10 @@ export async function startChecks({
       core.setFailed(`GitHub refused to start ${workflow_id} (${error?.status ?? "no answer"}).`);
     }
   };
-  /** Asks GitHub for one write on each run, then waits until GitHub shows the run going, so the next read counts it. */
+  /**
+   * Asks GitHub for one write on each run, then waits until GitHub shows the new attempt going, so the
+   * next read counts it. GitHub shows the new status before the new attempt's number.
+   */
   const send = async (number, runs, write, word) => {
     const sent = [];
     try {
@@ -446,27 +454,27 @@ export async function startChecks({
     }
     for (const run of sent) {
       going.set(run.id, run);
-      let attempt = run.run_attempt;
+      const next = { ...run, run_attempt: run.run_attempt + 1 };
       for (let look = 0; look < LOOKS; look += 1) {
         const { data } = await actions.getWorkflowRun({ owner, repo, run_id: run.id });
-        attempt = data.run_attempt;
-        if (attempt > run.run_attempt || data.status !== "completed") break;
+        if (data.run_attempt >= next.run_attempt && data.status !== "completed") break;
         await pause(LOOK_PAUSE_MS);
       }
-      if (run.name === FULL_CHECK) await wake("contributor-stop.yml", { run: String(run.id), attempt: String(attempt) });
+      if (run.name === FULL_CHECK && isRerun(next))
+        await wake("contributor-stop.yml", { run: String(run.id), attempt: String(next.run_attempt) });
     }
   };
-  /** Has the failed-check note read each version with a run that ended and did not start again, once a version. */
+  /** Has the failed-check note read each version with a rerun that ended and did not start again, once a version. */
   const tell = async (ended) => {
     const runs = [];
     for (const id of ended) runs.push((await actions.getWorkflowRun({ owner, repo, run_id: id })).data);
     // The note reads the whole version, and nothing at all for a cancelled run without a failed job.
     const rank = (run) => ["success", "cancelled"].indexOf(run.conclusion);
     const told = new Set();
-    for (const run of runs.filter((each) => each.status === "completed").toSorted((a, b) => rank(a) - rank(b))) {
+    for (const run of runs.filter((each) => each.status === "completed" && isRerun(each)).toSorted((a, b) => rank(a) - rank(b))) {
       if (told.has(keyOf(run))) continue;
       told.add(keyOf(run));
-      await wake("failed-checks.yml", { run: String(run.id) });
+      await wake("failed-checks.yml", { run: String(run.id), version: run.head_sha });
     }
   };
   /** Starts and reruns what may go now, and says whether anything waits only for room. */

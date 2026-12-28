@@ -46,7 +46,7 @@ const NEXT_LOOK = new Error("The next look");
 /**
  * Runs the workflow's own step over `world` and gives GitHub's writes, the workflows it started by
  * name, the lines said and any failure. It ends where the script would wait for its next look, unless
- * `meanwhile` says what happens in each wait.
+ * `meanwhile` says what happens in each such wait; the seconds between two reads of one run just pass.
  */
 async function run(
   world: World,
@@ -74,6 +74,12 @@ async function run(
   vi.stubEnv("PULL", pull);
   vi.useFakeTimers({ now: world.now, toFake: ["Date"] });
   vi.stubGlobal("setTimeout", (resume: () => void, ms: number) => {
+    if (ms < MINUTE) {
+      world.now += ms;
+      vi.setSystemTime(world.now);
+      resume();
+      return;
+    }
     const next = waits.shift();
     if (!next) {
       looksAgain = true;
@@ -408,9 +414,10 @@ describe("rerunning an outside version's failed checks", () => {
   });
 });
 
-// GitHub raises no event when an automatic alpha or a run its own token started ends, and fired this
-// project's hourly timers two to seven hours apart on Dec 26 and 27. The captain asked for checks to
-// start "without waiting on me or my local crew", and docs/public-ci.md promises the author a note.
+// GitHub raises no event when an automatic alpha ends, and fired this project's hourly timers two to
+// seven hours apart on Dec 26 and 27. The captain asked for checks to start "without waiting on me or
+// my local crew", and docs/public-ci.md promises the author a note. GitHub raised its own events for a
+// run this workflow's token allowed on Dec 27, and documents none for a rerun that token asks for.
 describe("staying until the work is done", () => {
   const release = (world: World) =>
     addRun(world, "release", {
@@ -431,17 +438,35 @@ describe("staying until the work is done", () => {
     });
     expect(writes).toHaveLength(2);
     expect(looksAgain).toBe(false);
-    const started = world.runs.filter((each) => each.head_sha === pull.head.sha) as [Run, Run];
-    const [ci, contributors] = started.map((each) => String(each.id));
-    // The stop of a failed attempt right after the start, and one note once the version ended.
-    expect(woke.map((each) => each.workflow)).toEqual([
-      "contributor-stop.yml",
-      "failed-checks.yml",
+    // GitHub's own events start the stop and the note for a run it was allowed to start.
+    expect(woke).toEqual([]);
+  });
+
+  it("starts the stop for the attempt a rerun makes, and one note once it ended", async () => {
+    const { world, pull } = passed();
+    const [ci, contributors] = waiting(world, pull.head.sha) as [Run, Run];
+    await run(world);
+    end(world, pull.head.sha, "success");
+    Object.assign(contributors, { conclusion: "failure" });
+    world.jobs[contributors.id] = [LINUX];
+    const { writes, woke } = await run(world, {
+      meanwhile: [() => end(world, pull.head.sha, "success")],
+    });
+    expect(writes).toEqual([`rerun ${contributors.id}`]);
+    expect(ci.run_attempt).toBe(2);
+    const at = { ref: "refs/heads/main" };
+    expect(woke).toEqual([
+      {
+        ...at,
+        workflow: "contributor-stop.yml",
+        inputs: { run: String(contributors.id), attempt: "3" },
+      },
+      {
+        ...at,
+        workflow: "failed-checks.yml",
+        inputs: { run: String(contributors.id), version: pull.head.sha },
+      },
     ]);
-    expect(woke[0]?.inputs).toEqual({ run: contributors, attempt: "2" });
-    expect([ci, contributors]).toContain(
-      (woke.at(-1)?.inputs as { run?: string } | undefined)?.run,
-    );
   });
 
   it.each(["failure", "success"])(
@@ -455,8 +480,9 @@ describe("staying until the work is done", () => {
         meanwhile: [
           () => {
             end(world, pull.head.sha, ended, ended === "failure" ? [LINUX] : []);
-            // Its three reruns are used, so nothing starts again.
+            // Their three reruns are used, so nothing starts again.
             Object.assign(ci, { conclusion: "cancelled", run_attempt: 5 });
+            Object.assign(contributors, { run_attempt: 5 });
           },
         ],
       });
@@ -464,7 +490,7 @@ describe("staying until the work is done", () => {
         {
           workflow: "failed-checks.yml",
           ref: "refs/heads/main",
-          inputs: { run: String(contributors.id) },
+          inputs: { run: String(contributors.id), version: pull.head.sha },
         },
       ]);
     },

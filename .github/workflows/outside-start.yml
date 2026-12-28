@@ -5,11 +5,11 @@ name: outside-start
 # "Check starts"; scripts/intake/start-checks.mjs holds the whole rule). No
 # model runs here. It starts when a review's pass is written, when main's run
 # ends and on a timer, which GitHub often fires hours late. While a version
-# waits only for room, or a run it started has not ended, the job stays and
-# looks every 10 minutes, since the end of an alpha or of a run its own token
-# started raises no event; after five hours it starts itself again. Started
-# by hand with a pull request's number, it is a dry run that writes what it
-# would do, and why, to the job summary and starts nothing.
+# waits only for room, or a run it started has not ended and may need a rerun,
+# the job stays and looks every 10 minutes, since the end of an automatic alpha
+# raises no event; after five hours it starts itself again. Started by hand
+# with a pull request's number, it is a dry run that writes what it would do,
+# and why, to the job summary and starts nothing.
 #
 # It decides when a stranger's code runs, so it runs only from this project's
 # default branch, checks out only its own scripts, never a pull request's

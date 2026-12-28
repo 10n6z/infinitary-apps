@@ -145,10 +145,13 @@ Keep fork workflow write tokens and secrets restricted at the host: an outside p
 The conditions it reads again before each start, and its limits, are in `docs/outside-intake.md`, "Check starts".
 
 - It runs from the default branch on GitHub's hosted Ubuntu, one at a time: when a comment holds a review's pass, when a run of `main.yml` ends, and on a timer.
-  GitHub often fires this project's timers hours late, and raises no event when a run that a workflow's own token started ends, an automatic alpha included.
-  So while a version waits only for room, or a run it started has not ended, the job stays and looks every 10 minutes, and after five hours it starts itself again.
-- For the same reason it starts `contributor-stop.yml` for each `contributors` attempt it starts, and `failed-checks.yml` once a run it started ends and is not rerun at once ("The failed-check note").
-  A run that ends in the minute between two such jobs, or after a refused write ended one, gets no note until the version's next run ends.
+  GitHub often fires this project's timers hours late, and raises no event when an automatic alpha ends.
+  So while a version waits only for room, or a run it started has not ended and may need a rerun, the job stays and looks every 10 minutes, and after five hours it starts itself again.
+- GitHub raises its usual events for a run this workflow approves, so the early stop and the failed-check note follow by themselves, as after a person's click.
+  GitHub documents no event for a rerun that a workflow's own token asks for,
+  so this workflow starts `contributor-stop.yml` for each `contributors` rerun,
+  and `failed-checks.yml` once a rerun ends and is not rerun at once ("The failed-check note").
+  A rerun that ends in the minute between two such jobs, or after a refused write ended one, gets no note until the version's next run ends.
 - It has no model.
   It checks out only its own scripts, never the pull request's code, reads what a contributor wrote as data and uses no secret beyond its own token.
 - Its token's only write is Actions runs, so it cannot merge, push, approve a review, comment or label; the note it starts can comment and label.
@@ -174,9 +177,9 @@ Started by hand with a pull request number, it is a dry run that says what it wo
 It starts when `ci`,
 `contributors` or `docs-site` finishes a run for a pull request from another copy of the project,
 by GitHub's event or,
-for a run `outside-start.yml` started,
+for a rerun `outside-start.yml` asked for,
 by that workflow,
-which names the run;
+which names the run and its version;
 the project's own branches start nothing here.
 
 - It reads every job of that version's newest run of each of the three workflows and keeps the failed and timed-out ones; a run GitHub marked failed without starting a job, such as an unapproved run of a closed pull request, names nothing.

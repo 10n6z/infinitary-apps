@@ -8,7 +8,7 @@ import {
   WORKFLOWS,
 } from "../scripts/failed-checks.mjs";
 import { ACCEPTED, NEEDS_TRIAGE, REQUIRED, WAITING } from "../scripts/intake-labels.mjs";
-import { loadYamlFile } from "./helpers/releaseWorkflows";
+import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
 // Piece H of INF-6057's approved plan (the captain's pick "A job on GitHub,
 // within minutes, naming each failed check"): an outside pull request whose
@@ -1012,6 +1012,7 @@ describe("failed-checks.yml", () => {
   type Step = { uses?: string; with?: Record<string, unknown>; run?: string };
   const workflow = loadYamlFile(".github/workflows/failed-checks.yml") as {
     on: { workflow_run: { workflows: string[]; types: string[] } } & Record<string, unknown>;
+    concurrency: { group: string };
     jobs: Record<
       string,
       { "runs-on"?: string; permissions?: Record<string, string>; steps: Step[] }
@@ -1034,6 +1035,16 @@ describe("failed-checks.yml", () => {
       ["docs-site.yml", "docs-site"],
     ])
       expect((loadYamlFile(`.github/workflows/${file}`) as { name: string }).name).toBe(name);
+  });
+
+  // One comment per version (piece H above), also when GitHub's event for one run and the start by
+  // name for a rerun of another come together.
+  it("keeps every note of one version in one line, however it started", () => {
+    const line = (event: object, inputs: object) =>
+      workflowString(workflow.concurrency.group, { github: { event }, inputs });
+    const byEvent = (head_sha: string) => line({ workflow_run: { head_sha } }, {});
+    expect(line({}, { run: 45095093607, version: forkSha })).toBe(byEvent(forkSha));
+    expect(line({}, { run: 45095093607, version: forkSha })).not.toBe(byEvent("b".repeat(40)));
   });
 
   it("checks out only its scripts from the default branch, on GitHub's machines", () => {

@@ -344,7 +344,6 @@ async function tick(world: World): Promise<{ broken: string[]; writes: string[] 
     now: () => world.now,
     pause: async (ms) => {
       if (ms > MINUTE) throw NEXT_LOOK;
-      throw new Error("The stand-in shows a run going at once.");
     },
   }).catch((error: unknown) => {
     if (error !== NEXT_LOOK) throw error;

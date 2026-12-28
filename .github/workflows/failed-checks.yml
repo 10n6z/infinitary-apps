@@ -12,9 +12,9 @@ name: failed-checks
 # goes back to its author before any review starts. A version whose every
 # failed check also fails on main gets a comment saying so and no label. A
 # passing rerun of the same version edits the comment and takes off the label
-# the note put on. GitHub raises no event when a run that a workflow's own
-# token started ends, so outside-start.yml starts this with that run's id,
-# and it does what the event does. Started by hand with a pull request
+# the note put on. GitHub documents no event for a rerun that a workflow's own
+# token asked for, so outside-start.yml starts this with that run's id once it
+# ends, and it does what the event does. Started by hand with a pull request
 # number, it is a dry run: it writes what it would say to the job summary and
 # nothing on the pull request.
 #
@@ -38,6 +38,10 @@ on:
         description: The ended run to read as its event would, which writes the note
         required: false
         type: number
+      version:
+        description: The commit that run checked, so its note waits for any other of that version
+        required: false
+        type: string
 
 # A read of the project; the job names the writes it needs.
 permissions:
@@ -47,7 +51,7 @@ permissions:
 # edits the first one's comment instead of writing a second. Each run reads
 # the whole version again, so a run that replaces a waiting one loses nothing.
 concurrency:
-  group: failed-checks-${{ github.event.workflow_run.head_sha || inputs.run || inputs.pull }}
+  group: failed-checks-${{ github.event.workflow_run.head_sha || inputs.version || inputs.run || inputs.pull }}
   cancel-in-progress: false
 
 jobs:

@@ -42,8 +42,8 @@
  *   replaced, while that note still named a check, and puts the pull request
  *   back in triage, as the author's own passing push does.
  *
- * GitHub raises no event when a run that a workflow's own token allowed or
- * reran ends, so scripts/intake/start-checks.mjs starts this for such a run
+ * GitHub documents no event for a rerun that a workflow's own token asked
+ * for, so scripts/intake/start-checks.mjs starts this once such a rerun ends,
  * by the run's id, and it does what the event does.
  *
  * Started by hand with a pull request number it is a dry run: it reads the
