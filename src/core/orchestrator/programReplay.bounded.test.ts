@@ -40,7 +40,7 @@ const HOLDS: Record<string, (h: Harness, id: string) => void> = {
     );
   },
   "a stop": (h, id) => {
-    h.tasks.starts.setQueued(id, "queue-task-on-request", { actor: "crewmate" });
+    h.tasks.starts.setQueued(id, "unqueue-task", { actor: "crewmate" });
   },
   "work nobody started": (h, id) => {
     seedTask(h.tasks, {
@@ -117,7 +117,7 @@ it.each(EVERY_ANSWER_AND_HOLD)(
     seedTask(h.tasks, {
       id: "program",
       title: "Cap the meter",
-      status: "open",
+      status: "running",
       shape: { kind: "unclear", program: { script: "return 1;", bound: 1 } } as never,
     });
     vi.spyOn(h.supervisor["programs"], "awaits").mockReturnValue(true);
