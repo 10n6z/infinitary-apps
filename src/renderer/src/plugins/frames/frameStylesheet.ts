@@ -648,6 +648,8 @@ export const FRAME_BASE_STYLE = `
   label > textarea, label > select, label > input:not([type="radio"], [type="checkbox"], [type="range"]) {
     display: block; margin-top: var(--space-1);
   }
+  /* A shared card's page hides a select behind its vote buttons; the rule above would otherwise outrank its hidden. */
+  label > select[hidden] { display: none; }
   label[data-inf-recommended-label]::after, label[data-inf-default-label]::after, [data-inf-recommendation] {
     content: "Recommended"; display: inline-block; color: var(--accent);
     background: var(--accent-dim); border-radius: var(--radius-pill);
