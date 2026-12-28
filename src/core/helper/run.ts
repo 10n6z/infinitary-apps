@@ -26,6 +26,7 @@ import {
   RESOURCE_ORDER,
   resourceOrders,
 } from "@shared/resources";
+import { CONTAINER_APPS_ORDER, containerAppOrders } from "@shared/runsIn";
 import { SET_ASIDE_ORDER } from "@shared/setAside";
 import { isSignInOrderChannel } from "@shared/signIns";
 import {
@@ -68,6 +69,7 @@ import { dialHome } from "../devices/dial";
 import { ownFirewallLook } from "../devices/firewall";
 import { HomeLink, type HomeLinkState } from "../devices/homeLink";
 import { JoinedHome } from "../devices/joinedHome";
+import { runtimeFact } from "../environments/runtimeFacts";
 import { FileReach, protectedPlaces } from "../files/fileReach";
 import { type GitRouteHandle, openGitRoute } from "../forge/gitEndpoint/openGitRoute";
 import { HOME_ARRIVING_DIR, IncomingHomeMove } from "../homeMove/arriving";
@@ -83,6 +85,7 @@ import {
 } from "../homeMove/reach";
 import { setAsideOnWork } from "../homeMove/setAside";
 import { hostEnv } from "../hostEnv";
+import { containerAppsHere } from "../placed/containerApps";
 import { startCrewWatch } from "../placed/crewWatch";
 import { diskPausesAt } from "../placed/diskPauses";
 import { readAutoRestart, withAutomatic } from "../placed/fseventsdAutoRestart";
@@ -743,6 +746,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           policy,
           tasks: placedTasks,
           ...(options.commandFolders ? { commandFolders: options.commandFolders } : {}),
+          ...(options.resourcesDir ? { resourcesDir: options.resourcesDir } : {}),
           ...(placedClaudePolicy ? { placedClaudePolicy } : {}),
           ...(orgTelemetry
             ? {
@@ -751,6 +755,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
               }
             : {}),
           load: loadLine,
+          sample: () => resources.readAgain(),
           leftBehind,
           shellGroups,
           ask: (channel, args, signal) => link.ask(channel, args, signal),
@@ -1084,6 +1089,11 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       if (channel === STOP_WAITING_ORDER) {
         const [taskId, id] = stopWaitingOrders[STOP_WAITING_ORDER].request.parse(args);
         return (await questionWatch?.stopCommand(taskId, id)) ?? false;
+      }
+      // Settings' marks on a project's Runs in (docs/worker-environments.md, "In the app").
+      if (channel === CONTAINER_APPS_ORDER) {
+        containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
+        return containerAppsHere((runtime) => runtimeFact(runtime));
       }
       if (channel === LEFT_BEHIND_ORDER) {
         leftBehindOrders[LEFT_BEHIND_ORDER].request.parse(args);

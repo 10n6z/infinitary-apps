@@ -25,6 +25,7 @@ import { ChangePresentations } from "@core/orchestrator/changePresentations";
 import type { LineageFacts } from "@core/orchestrator/mergeAuthorization";
 import type { SessionSpec } from "@core/session/session";
 import { seedTask } from "@core/tasks/seedTask";
+import { TaskService } from "@core/tasks/taskService";
 import type { Card } from "@shared/cards";
 import type { CheckChangeInput } from "@shared/checkRepair";
 import { expect, vi } from "vitest";
@@ -57,6 +58,27 @@ export function gitRepo(name = "meterlab") {
     "init",
   ]);
   return { dir, name, dispose: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+/**
+ * Waits for every closed task's working copy to be parked in the warm pool. The record reads
+ * closed before the close retires the copy, and the park creates the pool's folder under the
+ * harness's app folder. A case that ends sooner leaves the park running past its file's end,
+ * where it can create that folder again after the file's scratch folders are removed, and the
+ * run's temp check fails on it.
+ */
+export async function closedCopiesParked({
+  tasks,
+  realWorkspace,
+}: Pick<ReturnType<typeof setup>, "tasks" | "realWorkspace">): Promise<void> {
+  if (!realWorkspace) throw new Error("The harness has no real workspace.");
+  const unparked = () =>
+    tasks
+      .list()
+      .filter((task) => TaskService.isClosed(task) && task.workspaceState === "present")
+      .map((task) => task.title);
+  await vi.waitFor(() => expect(unparked()).toEqual([]), { timeout: 4000 });
+  await realWorkspace.poolSettled();
 }
 
 /** The host's refusal of the kept merge for a conflict, as GitHub words it. */

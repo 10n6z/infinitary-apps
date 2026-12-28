@@ -40,7 +40,7 @@ import {
   accessForClient,
   CLAUDE_BYPASS_TURNED_OFF_TEXT,
   CLAUDE_BYPASS_WITHHELD_TEXT,
-  readClaudeWorkSettings,
+  sessionPolicy,
 } from "./claudeAccess";
 import { claudeActionGate } from "./claudeActionGate";
 import { ClaudeBackgroundWork } from "./claudeBackgroundWork";
@@ -966,8 +966,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       if (this.asked === undefined && recorded) this.asked = this.record.swappedFrom(this.id);
       const project = await this.projectResources();
       const folder = recorded ? this.shellFolder() : undefined;
-      const read = await readClaudeWorkSettings(this.deps.resolveWorkSettings, configDir);
-      const policy = this.bypassRefused ? { ...read, bypassOff: true } : read;
+      const policy = await sessionPolicy(this.deps, configDir, this.spec.shell, this.bypassRefused);
       const role: ClaudeModeRole = this.spec.builtins === "coding" ? "crew" : "app-tools";
       const approval = this.spec.approval?.() ?? FULL_ACCESS;
       const requested = claudeRequestedMode(policy, role);

@@ -4,6 +4,7 @@ import type { CutOff } from "@shared/authFailure";
 import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
 import type { FmEvent } from "@shared/events";
 import type { PersistentSelection, persistentAskSchema, Reasoning } from "@shared/reasoning";
+import type { ContainerRuntime } from "@shared/runsIn";
 import type { SourceIdentity } from "@shared/selfSource";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
 import type { ToolObservation } from "@shared/toolCompletion";
@@ -239,7 +240,16 @@ export type SessionBounds = {
 };
 
 /** Variables, and folders to put first on the search path, that a session's shell carries. */
-export type TaskShell = { env: Readonly<Record<string, string>>; path: readonly string[] };
+export type TaskShell = {
+  env: Readonly<Record<string, string>>;
+  path: readonly string[];
+  /**
+   * The program that stands in for `bash` when the task's commands run in an
+   * environment of its own: `enter -c <command>` (`TaskEnvironments`). With
+   * it, no command of the session starts on the computer itself.
+   */
+  enter?: string;
+};
 
 /**
  * `maxContextTokens` is a ceiling; `belowPriceStep` summarizes before a
@@ -303,6 +313,12 @@ export type SessionSpec = {
    * build it; a computer that runs work refuses it.
    */
   fenced?: true;
+  /**
+   * The container runtime the session's commands run in, on the computer that
+   * runs it (docs/worker-environments.md, "In the app"): that computer opens
+   * the container before the session and refuses the open where it cannot.
+   */
+  runsIn?: ContainerRuntime;
   /**
    * The provider's own web search with the coding set (Claude's client
    * WebSearch, the Pi factory's Codex `web_search`): false takes it away, as

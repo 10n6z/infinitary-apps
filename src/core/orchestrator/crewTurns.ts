@@ -26,6 +26,7 @@ import { verifyHandoverFiles } from "../tasks/handoverFiles";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { installSaid } from "../workspace/installText";
+import { syncTaskClone } from "../workspace/taskClone";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import { AccountRefusals } from "./accountRefusals";
 import { takeAppReport } from "./appTakenReports";
@@ -303,7 +304,14 @@ export class CrewTurns {
         task.heldReview.conversation === task.session?.sessionId
           ? task.heldReview.review
           : undefined;
-      const current = await this.core.refreshReview(task, ids, heldReview);
+      // A turn that leaves the task as it was moves no reviewer to its builder's newest
+      // commit, finished or not; only a new conversation, which read no assignment, takes one.
+      const keepsAssignment =
+        isQuietTurn(task) &&
+        !ids.some((id) => this.core.options.inbox.get(id)?.facts?.kind === "conversation-restart");
+      const current = keepsAssignment
+        ? undefined
+        : await this.core.refreshReview(task, ids, heldReview);
       const assignment =
         current?.text &&
         servesDirections(task.heldAssignment, task.session?.sessionId, current.text, foldsHeard)
@@ -921,7 +929,10 @@ export class CrewTurns {
     // A quiet turn that read a row which moves the task moved it.
     const lookRow = task.quietLook;
     const read = task.turn.rows.filter((id) => !unread.has(id));
-    if (!this.movesNothing(read)) this.endQuietTurn(task, read);
+    const onlyRead = this.movesNothing(read);
+    if (!onlyRead) this.endQuietTurn(task, read);
+    const lookOnly =
+      onlyRead && read.some((id) => this.core.options.inbox.get(id)?.facts?.kind === "quiet-look");
     // A turn still quiet leaves nothing: its closing words are no report.
     const quiet = isQuietTurn(task);
     task.quietLook = undefined;
@@ -1454,6 +1465,7 @@ export class CrewTurns {
         result: declared?.result,
         review: turnReview,
         filed,
+        answersLook: lookOnly && !declared?.needsFirstmate,
       })
     ) {
       // Its own owner acts on it, with no sort.
@@ -1480,6 +1492,21 @@ export class CrewTurns {
     const task = this.core.tasks.get(taskId);
     if (task) task.turnEndedAt = this.core.now();
     this.core.options.browsers?.turn?.(taskId, false);
+    // A clone's commits are read in the project's repository once its crewmate rests.
+    void syncTaskClone(this.core.options.tasks.get(taskId)?.worktreeDir ?? "")
+      .then((apart) => {
+        if (task && apart && task.branchApartAt !== apart.tip) {
+          this.core.options.tasks.note(
+            taskId,
+            said("crewmateCloneBranchApart", { branch: apart.branch }),
+            { news: true },
+          );
+        }
+        if (task) task.branchApartAt = apart?.tip;
+      })
+      .catch((caught) =>
+        console.warn(`[crew] the commits of ${taskId}'s clone did not come home:`, caught),
+      );
   }
 
   /** Every idle boundary hands off its deferred work through this one exit. */

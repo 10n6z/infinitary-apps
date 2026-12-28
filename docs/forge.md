@@ -1272,6 +1272,8 @@ The owner's verdict: git is bundled with the app, the GitHub Desktop model, beca
   the ones set in their Git configuration included (`hook.<name>.event`,
   which git reads from 2.54 on),
   so a hook that refuses a push stops a crewmate's push.
+  A task whose commands run in a container has none of the person's hooks or Git configuration there,
+  so no hook of theirs stops its push (`docs/worker-environments.md`).
   The app's own git steps run none of them,
   on every git:
   `core.hooksPath=/dev/null` turns off hook files,
@@ -2411,8 +2413,8 @@ It writes that commit again with the same files, author and words on the version
 Its checks then decide the batch as any version's do, and a failed one holds it.
 A commit that changes any other file, builds on another version, or comes while the batch is held is combined over as any other push, and a batch takes one generated commit per combine.
 After a rebase merge the receipts skip it by its subject, and a squash of a batch of one, where nothing else is allowed, carries it in that change's commit (`landedCommits`).
-This repository's batch runs the phone's generators,
-the app parts list's,
+This repository's batch runs the app parts list's generator,
+the record of the phone card bundles' modules',
 the published contract's,
 the seats' call templates',
 the migration order's and the review fingerprints' this way (`docs/testing.md`,
