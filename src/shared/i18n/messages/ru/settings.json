@@ -1629,6 +1629,7 @@
   "settingsIntegrationsTitle": "Интеграции",
   "settingsIntegrationsUnreachable": "не удалось связаться",
   "settingsIntegrationsUseOnUnread": "Не удалось прочитать. Выберите снова",
+  "settingsIntegrationsYourPanel": "ваша панель",
   "settingsKeepHomeBoth": "И {home}, и {other} сообщают, что у них работает ваш старпом с одним и тем же номером.",
   "settingsKeepHomeFailed": "Ваш старпом не смог выполнить выбор. Попробуйте снова.",
   "settingsKeepHomeHere": "Оставить этот",

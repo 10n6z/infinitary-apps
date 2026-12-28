@@ -1629,6 +1629,7 @@
   "settingsIntegrationsTitle": "Integrace",
   "settingsIntegrationsUnreachable": "nepodařilo se spojit",
   "settingsIntegrationsUseOnUnread": "Nepodařilo se načíst. Vyberte znovu",
+  "settingsIntegrationsYourPanel": "váš panel",
   "settingsKeepHomeBoth": "Počítače {home} a {other} oba tvrdí, že spouštějí vašeho prvního důstojníka se stejným číslem.",
   "settingsKeepHomeFailed": "Váš první důstojník jednoho z nich ponechat nedokázal. Zkuste to znovu.",
   "settingsKeepHomeHere": "Ponechat tento",
