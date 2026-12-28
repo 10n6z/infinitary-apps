@@ -252,6 +252,7 @@ export const DESKTOP_SUITES = [
   "plain-history.spec.ts",
   "plan-part-at-approval.spec.ts",
   "pointer-copy.spec.ts",
+  "preferred-account-gives-way.spec.ts",
   "private-details.spec.ts",
   "private-sites.spec.ts",
   "project-move.spec.ts",

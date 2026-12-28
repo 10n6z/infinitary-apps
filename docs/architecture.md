@@ -991,7 +991,14 @@ Phases 0-8 were implemented: Pi, then Claude Max, then Cursor; Cursor was remove
 - **Per-account quota + usage ledger**: the sensor fetches once per enabled account through that account's own runtime; snapshot rows carry `accountId`; `usage_events` records cost per account from session `turn_end` events, including a turn a close, escalation, purge or quit cut mid-work (`docs/claude-client.md`, the crewmate on Claude).
   A tool whose call runs a model request of its own puts that request's usage on its result, and the call's `tool_end` books it on the task's account and model as a turn is booked: a Codex crewmate's `web_search`, whose search-only one-shot session runs on the crewmate's own Codex runtime (`src/core/pi/codexSearch.ts`; `docs/task-browser.md`, "Finding pages without the browser").
   **No proxy anywhere** - direct injection is the only delivery mechanism.
-- **Selection** (`src/core/routing/accountPolicy.ts` + `accountRouter.ts`): after routing picks the model, a pure policy picks the account - headroom first, uncertainty stays eligible (LRU rotation), pins win while healthy, the flagship is protected by a reserve floor; every decision lands in `account_decisions` with reasons.
+- **Selection** (`src/core/routing/accountPolicy.ts` + `accountRouter.ts`):
+  after routing picks the model,
+  a pure policy picks the account - headroom first,
+  uncertainty stays eligible (LRU rotation),
+  pins win while healthy except that a nearly spent one gives way for crew work (`docs/quota.md`,
+  "Which account serves"),
+  the flagship goes last;
+  every decision lands in `account_decisions` with reasons.
   A `burnGapMultiple` tiebreak seam waits for the sensor to expose it.
 - **Injection**: the crewmate's account; the supervisor's `bind` (a `SessionBinder`, `src/core/session/binding.ts`) resolves it to the account's `ModelRuntime` on Pi, or the account itself on Claude.
   Spawn and resume are the only attachment points; resume re-checks the account and moves to a sibling with a feed line.
