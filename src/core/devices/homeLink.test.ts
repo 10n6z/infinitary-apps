@@ -794,6 +794,24 @@ describe("the device's side of the connection", () => {
       expect(said(at)).toBe(1);
     });
 
+    it("still hears it arrived when the home takes longer over it than the view waits to be back", async () => {
+      const at = await home();
+      const waitMs = 1_000;
+      const air = follow(await at.join(), { outcomeWaitMs: waitMs });
+      air.link.start();
+      await air.until(() => air.link.state().contact === "in-reach");
+      const sent = air.link.invoke("inf:task:steer", ["harbour-task", "Hold the pilot boat."]);
+      const steers = () => at.asked.filter((entry) => entry.channel === "inf:task:steer").length;
+      sent.catch(() => {});
+      await air.until(() => steers() === 1);
+      air.sockets.at(-1)?.terminate();
+      await air.until(() => air.wire.sent.some((frame) => frame.t === "outcome"));
+      await new Promise((resolve) => setTimeout(resolve, waitMs + 100));
+      at.answerWork();
+      await expect(sent).resolves.toEqual({ ok: true });
+      expect(steers()).toBe(1);
+    });
+
     it("is refused once the home says it never arrived, and is not sent by itself", async () => {
       const at = await home();
       const air = follow(await at.join());

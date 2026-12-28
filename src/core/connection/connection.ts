@@ -105,7 +105,7 @@ import {
 import { CONTRACT_CHANGES, changeLists, contractChange, listsChange } from "./contractChanges";
 import * as controlOff from "./controlOff";
 import { bindConnectionListener } from "./deviceListener";
-import { answerRequest, type RequestAnswerSeams } from "./deviceRequest";
+import { answerOutcome, answerRequest, type RequestAnswerSeams } from "./deviceRequest";
 import { readsCallBetweenParts, readsFrameParts } from "./frameParts";
 import { beat, newHeartbeat } from "./heartbeat";
 import { heldAsks } from "./heldAsks";
@@ -1150,12 +1150,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         else if (frame.t === "leave") leave(client);
         else if (frame.t === "shown") client.catchUp?.shown(frame.ms);
         else if (frame.t === "stage") holdStaged(client, client.role === "view", frame);
-        else if (frame.t === "outcome") {
-          if (client.role === "view")
-            outcomes.tell(client.device.id, frame.of, frame.id, (told) =>
-              send(client, told, "result"),
-            );
-        } else if (frame.t === "result") {
+        else if (frame.t === "outcome") answerOutcome(client, frame, requestSeams);
+        else if (frame.t === "result") {
           // The answer to something the home asked; one it did not ask is ignored.
           const waiting = client.asked.get(Number(frame.id));
           if (!waiting) return;

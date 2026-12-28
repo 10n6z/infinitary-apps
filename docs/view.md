@@ -776,7 +776,7 @@ On macOS it dials through macOS's own nc, as every device does (`docs/devices.md
   `heardAt` is the last moment it heard anything, recorded at each change of contact.
 - **Requests** ride only a welcomed connection.
   A change asked while the other Mac is out of reach is refused at once, and a request in flight when the connection drops is refused and never asked again, whether or not the other Mac had done it.
-  One that sends a message waits up to 30 seconds for the next connection to say whether it arrived,
+  One that sends a message waits up to 30 seconds for the next connection, asks there whether it arrived,
   and is refused only when it did not or nobody can say (`docs/connection.md`,
   "A message whose answer was lost").
   Only a read asked while the device is still reaching the other Mac - at its start, or in the one attempt right after a drop - waits for that attempt.

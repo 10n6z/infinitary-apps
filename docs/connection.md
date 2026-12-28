@@ -348,9 +348,10 @@ What became of a message stays unknown,
 and it is refused as any request in flight is,
 when the home started again since,
 which the welcome's `epoch` says,
-when the view is not back within 30 seconds of the drop (`OUTCOME_WAIT_MS`),
+when the view is not back within 30 seconds of a drop (`OUTCOME_WAIT_MS`),
 and with a home that does not list the change,
 which is sent no `once` and asked nothing.
+Once the view is back and has asked, that limit is over: it waits for the home's answer as any request does, however long the message takes to carry out.
 A phone and a browser page name no request, and are answered as before.
 
 ### A read the view already holds
@@ -483,7 +484,7 @@ so a ping sent as the link slows still comes back between two of the computer's 
 and a piece is never less than 16 KiB,
 which keeps the longest frame well under the 16,384 fragments the home's `ws` takes in one message.
 Fragments and pings are the WebSocket protocol's own, so a home from before reads them as it always did.
-A computer that closes the connection itself first writes everything still waiting to its socket (`Outbox.flush`),
+A computer that closes a connection because its link stops, the first mate moved or it was taken off the list first writes everything still waiting to its socket (`HomeLink.finish`),
 so an answer given just before,
 such as that it restarts to update,
 still arrives (`computerUpdateDownload.test.ts`).
@@ -619,10 +620,12 @@ The names are open strings: a client ignores one it does not know, and a newer h
   in every order of five steps - a frame landing on the oldest or the newest connection,
   the first mate finishing,
   an answer read,
-  a drop - a message said to have failed is never carried out and one said to have arrived was carried out once ("A message whose answer was lost");
+  a drop,
+  30 seconds passing on a working connection - a message said to have failed is never carried out and one said to have arrived was carried out once ("A message whose answer was lost");
   `homeLink.test.ts` holds the same against the real connection,
   with a home from before,
-  one that started again and one that stays away.
+  one that started again,
+  one that stays away and one that takes longer over the message than the view waits.
 - `src/core/connection/heldAnswers.test.ts`, "a read the view already holds": the real link against the real home connection, with the real task record behind `inf:tasks:detail` ("A read the view already holds").
 - `tests/helpers/connectionClient.ts`: a device written against the wire alone (`connectClient`), dialing with a real grant through the device's own side of pairing (`src/core/devices/dial.ts`), at any target, and able to change its upgrade for refusal tests; a home that closes before welcoming it fails its dial with the close code.
 - `tests/helpers/connectionHome.ts`: the home's connection with the real event bus, the real pairing over a scratch folder and a stand-in core (`home`), whose heartbeat runs on the time the worker ran (`beatEvery`, `tests/helpers/runningBeat.ts`) rather than the wall clock, since the tests' devices share its process and a stall of the worker holds them too.

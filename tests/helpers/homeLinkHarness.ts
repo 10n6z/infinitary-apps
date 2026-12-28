@@ -50,7 +50,9 @@ export function standInCore() {
     // A change the home reads against its real contract, as its dispatcher does.
     if (channel === "inf:accounts:add" || channel === "inf:task:run")
       return { added: parseInvokeRequest(channel, args) };
+    // Both wait for `answerWork`: a computer's note, and a message the home takes its time over.
     if (channel === "inf:work:progress") return held.then(() => ({ text: "Noted." }));
+    if (channel === "inf:task:steer") return held.then(() => ({ ok: true }));
     // A message the home reads against its real contract, answered by what it read.
     if (channel === "inf:converse") {
       const [said] = parseInvokeRequest(channel, args) as [

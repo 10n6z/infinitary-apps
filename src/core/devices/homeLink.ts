@@ -368,7 +368,7 @@ export type HomeLinkOptions = {
   retryMs?: readonly number[];
   /** How often the device pings the home; nothing arriving from one ping to the next drops it. */
   pingMs?: number;
-  /** How long a message whose connection dropped waits to learn whether it arrived. */
+  /** How long a message whose connection dropped waits for the next connection, to ask whether it arrived. */
   outcomeWaitMs?: number;
   /** How long the WebSocket upgrade and welcome may take after the pinned TLS dial. */
   welcomeTimeoutMs?: number;
@@ -673,11 +673,7 @@ export class HomeLink {
     this.open = null;
     try {
       if (immediately) socket?.terminate();
-      else if (socket) {
-        // An answer given just before, such as that this computer restarts to update, still goes.
-        this.outboxes.get(socket)?.flush();
-        socket.close(1000, "closing");
-      }
+      else if (socket) this.finish(socket, 1000, "closing");
     } catch {
       socket?.terminate();
     }
@@ -897,7 +893,7 @@ export class HomeLink {
         } else if (frame.t === "live" && ownChannel(frame.channel) === HOME_MOVED_LIVE) {
           if (this.moved(frame.payload)) {
             endedHere = "moved";
-            socket.close(CONNECTION_CLOSE.closing);
+            this.finish(socket, CONNECTION_CLOSE.closing);
           }
         } else if (frame.t === "live" && ownChannel(frame.channel) === OWN_ABILITIES_LIVE) {
           const abilities = ownAbilitiesSchema.safeParse(frame.payload);
@@ -922,7 +918,6 @@ export class HomeLink {
           const pending = asked ?? sent;
           if (!pending) return;
           this.pending.delete(id);
-          if (sent?.named) clearTimeout(sent.named.giveUp);
           if (frame.ok) {
             // Said before the answer, so a window that hears both shows the change with it.
             if (frame.unconfirmed) this.options.onSaveUnconfirmed?.();
@@ -934,7 +929,7 @@ export class HomeLink {
         } else if (frame.t === "unpaired") {
           this.toldUnpaired.add(socket);
           endedHere = "unpaired";
-          socket.close();
+          this.finish(socket);
         } else if (frame.t === "control-off") {
           this.toldControlOff.add(socket);
         }
@@ -1335,6 +1330,12 @@ export class HomeLink {
     this.outboxes.get(socket)?.send(text, done);
   }
 
+  /** Closes a connection once what still waits is written, so an answer given just before still goes. */
+  private finish(socket: WebSocket, code?: number, reason?: string): void {
+    this.outboxes.get(socket)?.flush();
+    socket.close(code, reason);
+  }
+
   /**
    * Asks the home what became of each message whose connection dropped before
    * its answer. A home that started again since kept nothing of them, so
@@ -1344,8 +1345,9 @@ export class HomeLink {
     for (const sent of this.unsure) {
       const named = sent.named as Named;
       this.unsure.delete(sent);
+      // Asked, it waits as long as any request does: the home answers once the message is carried out.
+      clearTimeout(named.giveUp);
       if (named.epoch !== epoch) {
-        clearTimeout(named.giveUp);
         sent.reject(wentMidRequest());
         continue;
       }
@@ -1471,19 +1473,17 @@ export class HomeLink {
         this.waitForOutcome(sent, sent.named);
         continue;
       }
-      if (sent.named) clearTimeout(sent.named.giveUp);
       refused += 1;
       sent.reject(wentMidRequest());
     }
     return { refused, unsure: pending.length - refused };
   }
 
-  /** Keeps a message to ask the next connection about, for one wait however many connections drop. */
+  /** Keeps a message to ask the next connection about, until the view has been away for one wait. */
   private waitForOutcome(sent: Sent, named: Named): void {
     this.unsure.add(sent);
-    named.giveUp ??= setTimeout(() => {
+    named.giveUp = setTimeout(() => {
       this.unsure.delete(sent);
-      for (const [id, waiting] of this.pending) if (waiting === sent) this.pending.delete(id);
       sent.reject(wentMidRequest());
     }, this.options.outcomeWaitMs ?? OUTCOME_WAIT_MS);
     named.giveUp.unref?.();

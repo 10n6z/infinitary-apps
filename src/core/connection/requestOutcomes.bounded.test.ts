@@ -5,14 +5,16 @@ import { PROTOCOL_VERSION } from "@shared/ipc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { HomeLink } from "../devices/homeLink";
+import type { Client } from "./connectionState";
 import { CONTRACT_CHANGES, changeLists } from "./contractChanges";
+import { answerOutcome, answerRequest, type RequestAnswerSeams } from "./deviceRequest";
 import { RequestOutcomes } from "./requestOutcomes";
 
 /**
  * Issue #879 (docs/connection.md, "A message whose answer was lost"): a send that failed gave the captain the draft
  * back although the first mate had the message, so sending it again said it twice.
  *
- * The rule, over the real link and the home's real record: a message said to have failed is never carried out, before
+ * The rule, over the real link and the home's real handling of its requests (`answerRequest`, `answerOutcome`): a message said to have failed is never carried out, before
  * or after, and one said to have arrived was carried out once, wherever connections drop and however late bytes land.
  */
 
@@ -25,8 +27,21 @@ const GRANT: DeviceGrant = {
   cert: "unread",
 };
 
-/** One step: the oldest or the newest connection's next frame reaches the home, the first mate finishes, an answer arrives, or the connection drops. */
-const STEPS = ["oldest arrives", "newest arrives", "finishes", "answered", "drops"] as const;
+/** Past the wait a view gives a connection to come back. */
+const PAST_THE_WAIT_MS = 30_001;
+
+/**
+ * One step: the oldest or the newest connection's next frame reaches the home, the first mate finishes, an answer
+ * arrives, the connection drops and the view dials again at once, or the view's wait passes with the connection up.
+ */
+const STEPS = [
+  "oldest arrives",
+  "newest arrives",
+  "finishes",
+  "answered",
+  "drops",
+  "wait passes",
+] as const;
 type Step = (typeof STEPS)[number];
 const LENGTH = 5;
 
@@ -64,9 +79,38 @@ afterEach(() => {
 
 async function world() {
   const wires: Wire[] = [];
-  const outcomes = new RequestOutcomes();
   let carriedOut = 0;
   const unfinished: (() => void)[] = [];
+  /** The home's own request handling, with a first mate that takes until `finishes` over a message. */
+  const seams = {
+    outcomes: new RequestOutcomes(),
+    options: {},
+    homeVersion: PROTOCOL_VERSION,
+    movingNow: () => null,
+    askerOf: () => ({ kind: "captain" }),
+    windowAsked: { stray: () => false },
+    dispatch: () => {
+      carriedOut += 1;
+      return new Promise((resolve) => unfinished.push(() => resolve({ files: [], images: [] })));
+    },
+    viewerOf: () => undefined,
+    terminalReadsOf: () => undefined,
+    homeName: () => undefined,
+    weigh: () => {},
+    settleCatchUp: () => {},
+    send: (client: Client, frame: string) => (client.ws as unknown as Wire).down.push(frame),
+  } as unknown as RequestAnswerSeams;
+  const clientOf = (wire: Wire) =>
+    ({
+      ws: wire,
+      device: { id: GRANT.deviceId },
+      role: "view",
+      access: "full",
+      speaks: PROTOCOL_VERSION,
+      changes: CONTRACT_CHANGES.names,
+      cardReads: { fileKinds: true },
+      unreadLook: [],
+    }) as unknown as Client;
   const link = new HomeLink({
     grant: GRANT,
     dial: async () => {
@@ -82,18 +126,8 @@ async function world() {
     let frame = wire?.up.shift();
     while (frame?.t === "hello") frame = wire?.up.shift();
     if (!wire || !frame) return;
-    const { id } = frame as { id: number };
-    if (frame.t === "outcome")
-      outcomes.tell(GRANT.deviceId, frame.of, id, (told) => wire.down.push(told));
-    if (frame.t !== "invoke") return;
-    const settled = outcomes.take(GRANT.deviceId, frame.once as string);
-    if (!settled) return;
-    carriedOut += 1;
-    unfinished.push(() => {
-      const answer = JSON.stringify({ t: "result", id, ok: true, value: { ok: true } });
-      settled(answer);
-      wire.down.push(answer);
-    });
+    if (frame.t === "outcome") answerOutcome(clientOf(wire), frame, seams);
+    if (frame.t === "invoke") void answerRequest(clientOf(wire), frame, seams);
   };
   const welcomed = async () => {
     await turn();
@@ -122,7 +156,8 @@ async function world() {
     else if (one === "answered") {
       const answer = newest.down.shift();
       if (answer) newest.emit("message", answer, false);
-    } else {
+    } else if (one === "wait passes") await vi.advanceTimersByTimeAsync(PAST_THE_WAIT_MS);
+    else {
       newest.terminate();
       await welcomed();
     }
@@ -169,7 +204,7 @@ describe("a message whose connection drops", () => {
     expect(seen.arrived + seen.failed).toBe(STEPS.length ** LENGTH);
     expect(seen.arrived).toBeGreaterThan(0);
     expect(seen.failed).toBeGreaterThan(0);
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("the home's record of named requests", () => {

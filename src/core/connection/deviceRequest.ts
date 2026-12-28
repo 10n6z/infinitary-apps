@@ -117,6 +117,16 @@ export type RequestAnswerSeams = {
   outcomes: RequestOutcomes;
 };
 
+/** A view asks what became of a message whose answer was lost (docs/connection.md, "A message whose answer was lost"). */
+export function answerOutcome(
+  client: Client,
+  asked: Extract<ClientFrame, { t: "outcome" }>,
+  { outcomes, send }: Pick<RequestAnswerSeams, "outcomes" | "send">,
+): void {
+  if (client.role !== "view") return;
+  outcomes.tell(client.device.id, asked.of, asked.id, (told) => send(client, told, "result"));
+}
+
 /**
  * A device's request (docs/connection.md, "Requests"): read in this home's
  * own spelling, refused or forwarded to the core as the asker its role makes
