@@ -151,6 +151,19 @@ describe.concurrent("a session's commit name on a slow git", () => {
   );
 });
 
+// Outside issue #2707: the app's own thread, held past the limit between two fast reads, ended a start.
+it(
+  "is read when git is fast and the app's own thread is held past the limit",
+  async () => {
+    const name = await sessionCommitName(project({}), { taskId: TASK }, () => {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_500);
+      return { commitsAs: null, account: ACCOUNT };
+    });
+    expect(name).toEqual({ name: "Ada Lovelace", email: "ada@example.invalid" });
+  },
+  CASE_MS,
+);
+
 it(
   "stops at the first read when git does not even say its version",
   async () => {

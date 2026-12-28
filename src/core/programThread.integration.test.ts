@@ -118,22 +118,14 @@ describe("a git or lsof the app runs", () => {
 });
 
 /**
- * Outside issue #2707: with a fast git, a start still ended at git's time
- * limit, because the app's own thread was held past it. Held time is not
- * the program's, whichever thread is the one held.
+ * Outside issue #1770: where programs start slowly, the start of one holds the
+ * thread that runs them all. A program that ended meanwhile did so in time,
+ * however late that thread hears of it.
  */
 describe("a program's own time limit", () => {
   const limitMs = 2_000;
   const hold = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   const version = () => ({ file: "git", args: ["--version"], env: hostEnv(), maxBuffer: 1024 });
-
-  it("counts none of the time the main thread is held", async () => {
-    // The programs' thread is running before the hold.
-    await runGitProcess("git", ["--version"], version());
-    const said = runGitProcess("git", ["--version"], { ...version(), limitMs });
-    hold(limitMs + 500);
-    expect(await said).toMatch(/^git version /);
-  });
 
   it("keeps the answer of a program that ended while the thread it runs on was held", async () => {
     const run = startProgramInline({ ...version(), limitMs });
