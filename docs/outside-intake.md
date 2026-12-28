@@ -372,7 +372,7 @@ Offer `welcome` only where "Which ideas to start, welcome or reject" allows it.
 | --- | --- | --- |
 | `reproduce`, `plan` | `start` | the picks task files one follow-up naming the issue's address and `start`, and asks with a `start` line; the first mate starts it within "A large wave" and files the issue's waiting task ("For the first mate", "When the work ends") |
 | `reproduce`, `plan` | `later` | the picks task files one follow-up with a `later` line; the first mate leaves it on request and files the issue's waiting task |
-| `reproduce`, `plan` | `skip` | file nothing; send the checked `declined` reply unless a waiting task already carries the work ("After the click") |
+| `reproduce`, `plan` | `skip` | file nothing; send the checked `declined` reply unless a waiting task already carries the work, or for an idea beside a part that goes on, the reply for the idea alone ("After the click") |
 | `plan` | `welcome` | file nothing; send the checked `pr-welcome` reply, leaving the issue open ("After the click") |
 
 Because the proposer and the picks task are ordinary read-only crewmates rather than unsafe data readers, their follow-ups are not wrapped in host reader-data marks: whenever a follow-up's goal carries a reporter's steps or measurements, they put them only as quoted text preceded by a line saying a stranger wrote them, never as plain instructions.
@@ -611,6 +611,8 @@ From the digest, the task record and the project's files, the proposer:
   the reply each choice would send:
   `declined` under `skip`,
   unless a waiting task already carries that issue's work,
+  or for an idea beside a part of the issue that goes on,
+  the reply for the idea alone ("After the click"),
   and `pr-welcome` under `welcome`,
   each passing `draft-check.mjs`,
   so the picks task can send the selected draft or show it whole on the card;
@@ -916,8 +918,9 @@ An idea is read as a symptom of a problem: the reply names the problem it found,
 What the project already does rests on its own files and releases, which the send task reads itself, so an idea's first reply, drafted before any plan step exists, needs no task to go out within its round ("The send task").
 A pull request's `accepted` row on the approval card also says whether the change restores behavior the project promised, adds something a person turns on, or changes what happens by default, so the maintainer sees it at the tick.
 Every reply carries a mark, since the mark sets the labels.
-Three replies carry none:
+Four replies carry none:
 a later reply on a bug labeled `pr-welcome` ("Which bugs the crew takes"),
+the one that turns down an idea while another part of its issue goes on ("After the click"),
 a bug's first,
 and the first reply to an idea whose case is a number,
 so `accepted` on a bug always means the maintainer's crew reproduced it ("Reproduce first"),
@@ -1463,6 +1466,29 @@ The picks task acts once on each checked unflagged recommendation under the dire
   An unchecked or stale reply never goes out on either yes;
 - when the maintainer requests new wording for a flagged reply, show that wording on the same card before sending; the earlier choice does not cover it;
 - an issue whose `skip` drew no reply because a waiting task in the task record, open or closed, already carries its work gets none: its waiting task, or the reply its work already got, tells the reporter how that work ends, and the picks task's report names the issue and that waiting task's key;
+- when an idea is one part of an issue and another part goes on,
+  since a waiting task carries that part or the issue is labeled `pr-welcome`,
+  `skip` on the idea sends one reply for the idea alone,
+  so its author hears why:
+  - it names the idea it turns down,
+    says why and asks what would change that,
+    and ends with the invitation word for word,
+    all as "The reply that turns an idea down" says,
+    and it says that the other part goes on and the issue stays open for it;
+  - it carries no mark,
+    since `declined` would close the issue with the other part unfinished,
+    and it changes no label;
+  - it goes out once,
+    though a crew reply came after the author's newest act,
+    while the issue is open and no outside comment came after the crew's last reply;
+    with a newer comment,
+    the next round answers both in one reply;
+  - `draft-check.mjs` checks it with `--no-mark`,
+    and the picks task compares the invitation with that section's words itself;
+  - a comment that answers it has the idea judged again as that section says,
+    and every later reply on the idea carries no mark while the other part goes on;
+  - a `skip` recorded with no such reply still owes it,
+    and a picks task whose goal names that issue drafts it from the reasons in the ask;
 - where an offer had no `welcome`,
   as a bug's and an idea's to consider rejecting have none,
   or its pick was `skip`,
@@ -1740,13 +1766,17 @@ It checks each draft:
 - **Every write**: the item is open, or is the closed item a round listed.
   If the draft's offer is still unsettled, including one open in an asks follow-up, leave the draft to the picks task and name the item in the send report instead of sending.
   This also holds for a recommended `pr-welcome` reply.
-  A reply other than the `declined` or `pr-welcome` one is dropped when the picks report records `skip` or `welcome` for that item under the direction, or a card records either choice.
+  A reply other than the `declined` or `pr-welcome` one,
+  or the one for a skipped part ("After the click"),
+  is dropped when the picks report records `skip` or `welcome` for that item under the direction,
+  or a card records either choice.
   For older card picks:
   the follow-up's parent is its proposer,
   whose asks follow-up names the picks task that replaced it;
   that picks task's `decisions` hold each offer row's pick as the answer named `inf-build-` followed by the row's ask id (never the `inf-build-always-` tick),
   and reading its card with `tasks` `card` shows which issue each row's ask id belongs to.
   Each new outside act gets one crew reply, so a reply passes only when no crew reply came after its author's newest act.
+  Only the exception below, and the bullets that say so, let another pass.
   On an issue,
   a comment by the workflow's bot (`github-actions[bot]`) counts as the crew's,
   and the send task reads its author and time alone:
@@ -1819,7 +1849,9 @@ It checks each draft:
   its report asks the first mate to drop the waiting task and the reproduce step the entry names,
   when that step has not started,
   with one `drop` line each ("For the first mate").
-  The reply to a shipped fix that did not work ("Which bugs the crew takes") carries one more paragraph,
+  The reply to a shipped fix that did not work ("Which bugs the crew takes"),
+  and the one to a bug a release fixes only in part ("A fix the report did not lead to"),
+  carry one more paragraph,
   checked with `--allow-answer-paragraph` too;
   its claims pass the checks above,
   the release it names holds the waiting task's work,
@@ -1835,6 +1867,36 @@ It checks each draft:
   as long as no outside comment came after the crew's last reply and the issue carries no `released`, `answered`, `declined` or `pr-welcome`.
   Once the reply reached GitHub,
   its report asks the first mate to drop the waiting task with a `drop` line ("For the first mate").
+- **A reply the crew's own later work makes owed**:
+  a change of the crew's landed after its last reply and settles an item that nobody outside wrote on since.
+  Two replies pass for that,
+  though a crew reply already came after the author's newest act:
+  the `answered` one to an open pull request,
+  saying that `main` now does what it adds or meets the need it was opened for,
+  and the `pr-welcome` one to an open bug,
+  saying which part of it a published release fixes and what is left ("A fix the report did not lead to").
+  A reply that repeats,
+  rewords or reminds is neither and waits for an outside act.
+  The send task's report says that the reply passed this way,
+  and asks the first mate to drop the waiting task the entry names,
+  when it names one,
+  with a `drop` line ("For the first mate").
+  One passes only when all of these are so:
+  - no outside comment and no new version of the pull request came after the crew's last reply;
+    an edited description is neither;
+  - the item is open,
+    carries no `released`, `declined` or `pr-welcome`,
+    and no send or picks task's report says that a reply on it passed this way before,
+    since each item gets one;
+  - the entry names the crew's task,
+    its `merge_commit` and the file and lines that show the change,
+    and that commit was made after the crew's last reply (`git log -1 --format=%cI`);
+  - the send task's own reading proves it:
+    for a pull request,
+    that `main` holds the commit (`git merge-base --is-ancestor`) and still has those lines;
+    for a bug,
+    that the published release the reply names holds the commit,
+    by `release-holds.mjs` and one `github_read` ("The thank-you send task").
 - **A rerun**: the write is `POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs` on a run of `ci`, `contributors` or `docs-site` for the newest version of a pull request from another copy of the project, labeled `accepted` and not `waiting on author`; that run finished with a failed job; the hidden first line of the failed-check note's comment names that version and `waits=main` (`docs/public-ci.md`, "The failed-check note"); and `main`'s newest finished run of `main.yml` that checked something concluded `success` ("What a round reads").
   A rerun answers no outside act, so the one-reply test under every write applies to replies only.
   A batch or alpha run queued or in progress ("The review") is a wait, not a question: the send task watches that run with `read_workflow`, ends its turn, and checks and sends the rerun once the run ends, asking nothing; a rerun still unsent when the watch ends is named in its report, and the next round drafts it again.
@@ -1877,6 +1939,15 @@ and what GitHub refused,
 which comes back next round ("What a round lists"),
 and puts its `drop` and `priority 1` lines in its `needs_firstmate` ("For the first mate");
 as an internal step it raises no outcome card ("The rule").
+
+A reply held only because this page did not let it pass goes out once `main` holds a rule that does.
+The next send or picks task takes a follow-up that is still open.
+For one that closed,
+the first mate files a fresh send task,
+or a picks task for an ask,
+whose goal names the closed follow-up's key and the item's number.
+Either checks the reply again against the item as it then stands,
+and one that no longer fits goes to the next round.
 
 ### What is odd
 
@@ -1988,6 +2059,25 @@ It reads the record with `tasks`, by key:
    A merged review of an outside pull request ("The review") records no `merge_commit`,
    so for that wait it reads `merged_at` and `merge_commit_sha` from GitHub (`/repos/{owner}/{repo}/pulls/{number}`), with the number from the review's `change`,
    and takes the commit only when `merged_at` is set, since GitHub gives an unmerged pull request a `merge_commit_sha` too.
+   For an issue,
+   count only the merges made for it ("A fix the report did not lead to", "Made for the issue"),
+   in a round that drafts a thank-you too.
+   A commit's `Outside-issue:` lines decide first:
+   a wait whose lines name only other issues does not count,
+   whatever else says it covers this one.
+   For a commit with no such line,
+   read which outside issues the wait's own goal names, and as what;
+   of a reproduce step's,
+   an evaluation's or a plan's goal,
+   which may quote a stranger,
+   print only the number in its `Outside request (#N):` line,
+   or with no such line the numbers in its addresses of this project's issues.
+   The merges that count decide which release the thank-you names,
+   while a wait still open holds it whether or not it would count.
+   When none counts,
+   or it cannot tell,
+   it drafts nothing and leaves the issue to a round,
+   which also reads the plan's card for what was taken from the report.
 3. A reproduce step's typed result, for whether it reproduced and its version, and nothing else from it.
 
 Through `github_read` it reads only the item's state,
@@ -2048,7 +2138,12 @@ For a merged pull request from outside the maintainers:
 > `<!-- infinitary-triage v1 disposition=released -->`
 
 - **author** is the item's author's login, the only account the reply mentions.
-- **release** is, once the tag its goal names has a published release, the earliest published release holding all of the work, usually that one, with its release page from GitHub; a waiting task no published release holds yet is left for a later task.
+- **release** is,
+  once the tag its goal names has a published release,
+  the earliest published release holding every merge that counts (step 2),
+  usually that one,
+  with its release page from GitHub;
+  a waiting task no published release holds yet is left for a later task.
   The task record keeps no release (`docs/task-record.md`, "First tag of merged work"), so check whether a published release holds one or more `merge_commit` values by running `node scripts/intake/release-holds.mjs` with the commits and tag pattern (runs `git fetch --tags` and lists holding tags in version order), then confirming only the earliest holding tag's published (not a draft) and pre-release state with one `github_read` (`/repos/{owner}/{repo}/releases/tags/{tag}`), never `/compare` reads; if that tag is a draft or unpublished, check the next holding tag in version order, and a failing script answer leaves the draft or waiting task unsent.
 - The alpha sentence is there when GitHub marks the release a pre-release.
 - The reproduced sentence is there only when the issue does not carry `accepted`, because the fix shipped before a round replied after the reproduce step ("After the reproduce step"), its step's typed result says it reproduced, and the step tested a published release of this project, running a reproduction against that release's tagged source and seeing it fail; **version** is that release's tag.
@@ -2092,10 +2187,45 @@ A report did not lead to an issue's fix when any of these is so:
 
 - every `merge_commit` the waiting task waits on was committed before the issue was opened (`git log -1 --format=%cI` against the item's `created_at`);
 - a wait's record holds a `merge_commit` and no `change` of its own, since another change did its work, such as a task closed because `main` already did it;
-- its reproduce step's typed result says `next: link-fixes`, since the step found the fix in other work.
+- its reproduce step's typed result says `next: link-fixes`, since the step found the fix in other work;
+- no change on the waiting task's list was made for the issue ("Made for the issue" below).
+  Two such cases are easy to miss:
+  - the work was planned before the issue was opened, though it merged after:
+    each change's task,
+    or the step or plan it was built on,
+    was filed before the item's `created_at` (`time` in its `tasks` read starts when it was filed);
+  - the crew's own reply told the reporter that work planned for something else covers the issue,
+    and neither that plan nor its parts name the issue.
 
-Such an issue gets one reply in place of the thank-you,
-once a published release holds every one of those commits and the release its step reproduced on, when it names one, holds none of them;
+Each of these gets the same reply ("The reply" below), never the thank-you.
+
+**Made for the issue.**
+A change whose commit message on `main` carries `Outside-issue:` lines (`git log -1 --format=%B`),
+such as `Outside-issue: #412`,
+was made for each issue those lines name and for no other.
+With no such line,
+it was made for the issue when either of these is so:
+
+- its goal,
+  or the reproduce step,
+  evaluation or plan it was built on,
+  names the issue as a report it answers:
+  in its `Outside request (#412):` line,
+  by the address it reproduces, plans or fixes,
+  or as the report a part or a case of it was taken from.
+  Naming the issue as related or as judged earlier is not that;
+- the issue is labeled `accepted`,
+  so the crew took it on itself,
+  the change's task was filed after the issue was opened,
+  and neither that task nor what it was built on names any outside issue.
+
+A merge that brings nothing to a person who uses the project,
+such as one to this page alone,
+was made for no issue.
+
+**The reply.**
+The issue gets one reply in place of the thank-you,
+once a published release holds every one of those commits that fixes what the report describes and the release its step reproduced on, when it names one, holds none of them;
 a release the bug was reproduced on that does hold them means they did not fix it.
 The reply names the first stable release holding them all,
 or while none does, the first published release that does, with the alpha sentence.
@@ -2106,6 +2236,23 @@ and never says the report led to the fix.
 Its mark is `answered`, which closes the issue,
 and its entry names the release by its tag, the waiting task, the step and each task on its list by key.
 It is plain, so the send task sends it with no click.
+
+When those commits fix only part of what the report describes,
+the reply never says that the release fixes the whole of it:
+
+- A bug whose rest the crew does not take gets its pull-request-welcome reply instead ("Which bugs the crew takes"),
+  with one more paragraph before the mark,
+  which names the release,
+  says what it changed and says what is left.
+  The issue stays open for that rest,
+  and `draft-check.mjs` takes the paragraph with `--bug --allow-answer-paragraph`.
+- When the maintainer's own choices rule the rest out,
+  the `answered` reply says what the release covers,
+  what it does not,
+  and why.
+  It goes in the asks follow-up,
+  since only the maintainer can reopen that choice.
+
 This covers issues alone:
 a pull request's thank-you thanks its own change.
 
@@ -2118,7 +2265,7 @@ The same holds for every reply that closes an issue, including the one for a fix
 The pick then decides:
 
 - `start` or `later`: the first mate adds the filed step to the open waiting task's waits, so one thank-you follows once all of it shipped;
-- `skip`: no reply follows the pick, and the thank-you goes out as before;
+- `skip`: the only reply to follow the pick is the one that tells an idea's author why ("After the click"), and the thank-you goes out as before;
 - `welcome`:
   the issue stays open,
   so no thank-you goes out;
