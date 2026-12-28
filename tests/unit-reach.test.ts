@@ -1169,11 +1169,12 @@ describe("local direct unit reach", () => {
     const fetchBack = "tests/release-workflows-fetch-back.test.ts";
     const handoff = "tests/release-workflows-handoff.test.ts";
     const readers = [fetchBack, handoff];
-    for (const [owner, selected] of [
+    const selections: Array<[string, string[]]> = [
       ["scripts/fetch-back-copies.sh", [fetchBack, handoff]],
       ["scripts/fetch-without-credential.sh", [fetchBack, handoff]],
       ["scripts/gh-patience.sh", [handoff]],
-    ] as const) {
+    ];
+    for (const [owner, selected] of selections) {
       expect(directUnitReach([owner], readers, root)).toEqual(selected);
       expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(selected));
     }
