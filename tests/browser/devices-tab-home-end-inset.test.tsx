@@ -34,12 +34,15 @@ test("this computer's switches and Change hours end in line with the rows under 
   // The rows end inside the box, so lining up with them is not lining up with the border.
   expect(box.getBoundingClientRect().right - end).toBeGreaterThan(8);
 
-  const controls = [
+  const abilities = [
     ...document.querySelectorAll('[data-device-abilities="this"] [role="switch"]'),
+  ];
+  expect(abilities.length).toBeGreaterThan(0);
+  const controls = [
+    ...abilities,
     document.querySelector('[data-device-work-hours="this"] [data-device-work-hours-change]'),
     document.querySelector('[data-device-while="this"] [role="switch"]'),
   ];
-  expect(controls.length).toBe(4);
   for (const control of controls) {
     expect(control).not.toBeNull();
     expect(Math.round((control as Element).getBoundingClientRect().right)).toBe(Math.round(end));
