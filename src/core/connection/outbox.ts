@@ -544,8 +544,17 @@ export class Outbox {
     return Math.max(this.options.pieceBytes, Math.floor(this.window / 4));
   }
 
-  private pump(): void {
-    while (this.queue.length && this.unanswered < this.window) {
+  /**
+   * Writes everything waiting here to the socket at once, whatever the
+   * window. For a sender about to close its connection itself: a close still
+   * delivers what the socket holds, and drops what waits here.
+   */
+  flush(): void {
+    this.pump(Number.POSITIVE_INFINITY);
+  }
+
+  private pump(window = this.window): void {
+    while (this.queue.length && this.unanswered < window) {
       if (this.ws.readyState !== WebSocket.OPEN) return;
       const frame = this.queue[0] as Frame;
       const piece = frame.pieces.shift() as Piece;

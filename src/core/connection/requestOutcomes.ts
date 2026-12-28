@@ -92,6 +92,7 @@ export class RequestOutcomes {
 }
 
 function missed(id: Result["id"], why: "never" | "forgotten"): string {
+  // i18n-exempt: the view reads `missed` and says its own words; only the wire carries these
   const error =
     why === "never"
       ? "This request never reached the first mate."

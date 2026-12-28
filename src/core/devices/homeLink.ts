@@ -673,7 +673,11 @@ export class HomeLink {
     this.open = null;
     try {
       if (immediately) socket?.terminate();
-      else socket?.close(1000, "closing");
+      else if (socket) {
+        // An answer given just before, such as that this computer restarts to update, still goes.
+        this.outboxes.get(socket)?.flush();
+        socket.close(1000, "closing");
+      }
     } catch {
       socket?.terminate();
     }
