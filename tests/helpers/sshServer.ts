@@ -398,7 +398,9 @@ export async function startSshServer(
     } = {},
   ) => {
     made += 1;
-    const settings = join(dir, `ssh_config-${made}`);
+    // ssh writes the -F path bare into the ssh it starts for a ProxyJump, so a
+    // space in it would reach that ssh as two words.
+    const settings = plainPath(join(dir, `ssh_config-${made}`));
     writeFileSync(
       settings,
       [
