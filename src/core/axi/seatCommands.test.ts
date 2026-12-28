@@ -235,7 +235,7 @@ describe("the first mate's commands", () => {
           template,
         ).toContain(field);
       for (let i = 0; i < 6; i++) {
-        const input = (tool.validationParameters ?? tool.parameters) as typeof schema;
+        const input = (tool.validationParameters ?? tool.parameters) as unknown as typeof schema;
         const call = filledCall(tool, input, named, rng);
         ran.length = 0;
         const written = writeFromTemplate(words, named, call);

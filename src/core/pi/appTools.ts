@@ -342,8 +342,7 @@ function actionIndex(): { areas: { area: string; actions: ActionName[] }[]; next
 }
 
 // i18n-exempt: command help served to the first mate
-const changeAction = Type.Unsafe<ActionName>({
-  type: "string",
+const changeAction = Type.String({
   description: "Catalog action name; list them with app_state, or read one with its --action.",
   examples: [ACTION_NAMES[0]],
 });
