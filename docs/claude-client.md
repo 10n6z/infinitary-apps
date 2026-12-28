@@ -411,7 +411,8 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
     and each entry is held as its ids and its place in the file,
     never its words:
     the chain's hash reads each line back once,
-    so a copy of any length opens and holds little memory.
+    so a copy of any length opens.
+    Each entry's ids and place stay held, so the memory kept grows with the number of entries.
     Passes run on the copy thread (`src/core/storage/sessionCopyThread.ts`), one at a time, so no copy holds the main thread: an ask while a pass of the same copy waits to start joins it, each ask is answered by a pass that started after it, and a copy written again whole or removed since it was measured is measured again.
     The seat's turn close is the one pass the main thread waits for, at most `COPY_WAIT_MS` (`servedState`), since it reads where its prompt landed at once.
     The thread is handed the passes nobody waits for one at a time, in the order asked, so that pass runs behind one other at most, never behind every crewmate's copy asked before it.
