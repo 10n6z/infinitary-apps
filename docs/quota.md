@@ -221,6 +221,7 @@ The first mate offers, once per account, to have a crewmate write an account's a
   The home's own list reads each custom connection's token command and reader from its saved settings (`AccountVault.customCredentialFacts`), building no connection view: a view builds a model catalog, whose cost grows with each Pi sign-in, and the Claude account cards' sync reads the home's sign-ins on every run of task writes (outside issue #2067).
   A computer older than `reported-limit-refusals` sends no refusal times, so its accounts are listed with none.
   The line goes to the first mate again only when an account's state in it changes (`allowanceState`: running out, coming back, credits, a held reading, a refusal time or a reader offer), never when only a percentage moves (`docs/orchestrator-contract.md`, "What decides a change").
+  Where each limit names its models, a limit leaving or joining the current ones is such a change, so a five-hour reading whose cycle ended with room left does not stay in the line.
   The same line says when to offer (`READER_OFFER_WHEN`): once, when it shows a refusal for the limit or the captain asks about limits, allowance or routing, and after that only when asked for a reader.
   It sits on the line because a refusal reaches the first mate as a bare report, in a turn that opens no `app_state`.
 - **The offer.**

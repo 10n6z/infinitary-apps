@@ -605,7 +605,9 @@ export function allowanceLine(
 /**
  * What `allowanceLine` says as typed state, one entry per subject it names:
  * whether it has run out, is held or keeps going on credits, and an unread
- * account's limit refusal and reader offer. A percentage or a reading's age
+ * account's limit refusal and reader offer. An account whose limits each name
+ * their models also says which limits it still has a current reading of, so one
+ * that ends its cycle leaves the held line too. A percentage or a reading's age
  * is not state, so the first mate's context sends the line again only when
  * one of these moves (INF-16819).
  */
@@ -696,7 +698,12 @@ function lineParts(
         });
         const out = limits.filter(({ percent }) => percent <= 0).map(({ id }) => id);
         return words.length > 0
-          ? [{ text: `${subject} ${words.join(", ")}`, state: { subject, out } }]
+          ? [
+              {
+                text: `${subject} ${words.join(", ")}`,
+                state: { subject, limits: limits.map(({ id }) => id), out },
+              },
+            ]
           : [];
       }
       const priority =
