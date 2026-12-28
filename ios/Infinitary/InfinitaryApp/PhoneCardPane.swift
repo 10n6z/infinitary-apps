@@ -17,7 +17,7 @@ extension ScrollGeometry {
 /// A pane's own hold on its open question, kept out of what draws it.
 @MainActor final class PhoneQuestionPlace {
     var hold = PhoneQuestionHold()
-    var offset: Double = 0, content: Double = 0, top: Double = 0, height: Double = 0
+    var offset: Double = 0, content: Double = 0, height: Double = 0
 }
 
 struct PhoneCardPane: View {
@@ -537,7 +537,7 @@ struct PhoneCardPane: View {
     func keepQuestion() {
         guard questionHold.height > 0, questionHold.content > 0 else { return }
         let zone = tucked && messageContext.chromeHidden ? endZone : 0
-        let room = questionHold.height - questionHold.top - zone
+        let room = questionHold.height - zone
         let reading = PhoneQuestionHold.Reading(offset: questionHold.offset, room: room, content: questionHold.content)
         let follows = questionHold.hold.follows(
             reading, slack: PhoneTheme.space3,
@@ -662,7 +662,8 @@ struct PhoneCardPane: View {
                 }
                 .frame(maxHeight: contentHeight > 0 ? contentHeight : nil)
                 // The room comes from the scroller's own height: as a new card's pager took its row, `ScrollGeometry` gave
-                // the first steps of the move and never the last, so a question cut off by that step stayed cut off.
+                // the first steps of the move and never the last, so a question cut off by that step stayed cut off. The
+                // height leaves out what the scroller draws under a bar or past the card's edge, as the readings do.
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     questionHold.height = height
                     keepQuestion()
@@ -721,8 +722,8 @@ struct PhoneCardPane: View {
                 .onChange(of: revealedNote?.seq) {
                     withAnimation(reduceMotion ? nil : PhoneTheme.surfaceMove) { scroller.scrollTo(Self.noteReveal, anchor: .center) }
                 }
-                .onScrollGeometryChange(for: [Double].self) { [$0.fromTop, $0.contentSize.height, $0.contentInsets.top] } action: { _, reading in
-                    questionHold.offset = reading[0]; questionHold.content = reading[1]; questionHold.top = reading[2]
+                .onScrollGeometryChange(for: [Double].self) { [$0.fromTop, $0.contentSize.height] } action: { _, reading in
+                    questionHold.offset = reading[0]; questionHold.content = reading[1]
                     keepQuestion()
                 }
                 .onChange(of: messageContext.chromeEndRoom) { keepQuestion() }

@@ -194,7 +194,9 @@ extension PhoneJourney {
         try await verifyFindingAdviseTap()
         try await verifyReviewCarefullyPick()
         try await verifyNoteWaitsForItsBody()
-        for readFirst in [false, true] { try await verifyQuestionStaysInViewAsACardArrives(readFirst: readFirst) }
+        try await verifyQuestionStaysInViewAsACardArrives(readFirst: false)
+        // Reading steps nothing aside on an iPad.
+        if UIDevice.current.userInterfaceIdiom != .pad { try await verifyQuestionStaysInViewAsACardArrives(readFirst: true) }
     }
 
     /// #1316: a menu pick and a footer tap ask the same question before a merge card can discard.
@@ -642,7 +644,7 @@ extension PhoneJourney {
         waitForShownBodyRevealed()
         let discard = app.buttons["card-action-discard"].firstMatch
         let card = app.scrollViews["card-scroll"].firstMatch
-        if readFirst, !iPad { readDown(to: discard, in: card) } else { reveal(discard) }
+        if readFirst { readDown(to: discard, in: card) } else { reveal(discard) }
         tapOnPhone(discard)
         let cancel = app.buttons["card-discard-cancel"].firstMatch
         XCTAssertTrue(cancel.waitForPresence(timeout: 10), app.debugDescription)
