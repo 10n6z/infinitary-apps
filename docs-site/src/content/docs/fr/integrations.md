@@ -298,6 +298,7 @@ Son invitation ne demande aucun réglage de modération, de rôles, de salons ou
 
 Votre second et votre équipage atteignent ces actions de Discord : lister les serveurs et les salons que le bot voit, lire des messages, un message par son lien, des fils, des épingles et un membre, chercher dans les messages d’un serveur, et enregistrer une pièce jointe comme fichier, qui lisent ; publier un message, une réponse ou un message dans vos propres messages privés, et ouvrir un fil, qui envoient ; et ajouter une réaction, modifier un message du bot lui-même et le supprimer, qui modifient.
 **Autoriser pour cette tâche** et **Toujours autoriser ici** sur une publication couvrent ce seul salon : publier dans un autre salon vous demande encore.
+Quand votre équipage écrit dans une publication de forum, la carte peut demander pour le forum entier : elle nomme le forum, et votre oui couvre alors toutes les publications de ce forum et rien en dehors.
 Supprimer un message vous demande à chaque fois.
 Une publication ne notifie que les membres qu’elle nomme, et jamais @everyone, @here ou un rôle.
 Vos messages privés sont ceux du propriétaire de l’application ; quand une équipe Discord possède l’application, la ligne demande quel membre vous êtes.
@@ -417,7 +418,7 @@ Une ligne ouverte les liste avec la mention **signale**.
 - GitHub, GitLab, Bitbucket, Google et les outils en lecture seule d’un serveur MCP : **Sa réponse change**, pour une lecture que vous nommez, comme un chemin GitHub.
 - X : **Quelqu’un vous mentionne**, de n’importe qui ou d’un identifiant X que vous désignez.
 - Slack : **Quelqu’un répond dans un fil**, dans un fil que vous désignez par son lien ; **Un message est publié dans une conversation**, dans une conversation que vous désignez par son identifiant ou son lien ; et **Quelqu’un vous mentionne**, partout ou dans une conversation, un message direct qui vous est adressé comptant comme une mention.
-- Discord : **Un message est publié dans un salon ou un fil**, que vous désignez par son identifiant ou son lien ; **Un fil ou une publication de forum s’ouvre**, dans un salon textuel, d’annonces ou de forum que vous désignez ; **Quelqu’un vous mentionne ou mentionne le bot**, partout où le bot lit ou dans un serveur, une réponse à un message du bot comptant comme une mention ; et **Vous envoyez un message privé au bot**.
+- Discord : **Un message est publié dans un salon, un fil ou un forum**, que vous désignez par son identifiant ou son lien, un forum couvrant chaque message de ses publications ; **Un fil ou une publication de forum s’ouvre**, dans un salon textuel, d’annonces ou de forum que vous désignez ; **Quelqu’un vous mentionne ou mentionne le bot**, partout où le bot lit ou dans un serveur, une réponse à un message du bot comptant comme une mention ; et **Vous envoyez un message privé au bot**.
 
 Une automatisation Slack regarde toutes les deux minutes pour un fil ou une conversation et toutes les cinq pour les mentions, et vos propres messages ne la déclenchent jamais, pas plus que ceux de votre second et de votre équipage.
 Pour un fil ou une conversation, vous pouvez aussi désigner une personne, pour que seuls ses messages la déclenchent.
