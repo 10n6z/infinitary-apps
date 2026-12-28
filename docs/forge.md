@@ -966,9 +966,9 @@ On a GitLab project the same two tools reach GitLab's API (below); they keep the
   Raw writes that merge a pull request or branch are refused before send, including GitHub's asynchronous merge and merge-upstream calls, with a pointer to `check_change pull` and the merge card.
   A ref update, creation or deletion, branch rename, or file/commit write that moves the default branch is refused too, as is changing which branch is the default.
   The gateway reads the current default branch where the project lives when a write can touch it; an unreadable default branch never grants permission.
-  A GitHub path that names its repository by id (`/repositories/{id}/...`) takes the same limits on every path that sends a write,
+  A path that names its repository by id, GitHub's `/repositories/{id}/...` or GitLab's `/projects/{id}/...` with the project ID, takes the same limits on every path that sends a write,
   whichever project the id is:
-  the default and working branches are those of the repository GitHub answers for that id (`ForgeApi.repositoryById`,
+  the default and working branches are those of the repository the host answers for that id (`ForgeApi.repositoryById`,
   `GithubGatewayService.guardProtected`).
   That repository is read only for a write that names a branch, and one that cannot be read refuses the write.
   Other branches remain available, including their ref updates and deletion; git pushes remain governed by the task's brief, outside this gateway rule.
@@ -1237,6 +1237,7 @@ An outside action that waits on work, such as closing a work item, is its own ta
 - **Writes** go at once only to `/projects/<the task's own URL-encoded path>/...`; one that names a project by its number, or any other project, the key's account or a group, asks like any other write, and the ask names the path to use when it is the task's own.
   Deleting a project itself is refused, as the app's GitHub sign-in cannot delete a repository (it holds no `delete_repo` scope).
   Raw merge-request merges, default-branch deletion, and file/commit writes on the default branch are refused with the same pointer to the merge card; writes on other branches still reach GitLab.
+  A write that names a project by its project ID takes the same limits, whichever project it is ("Merges and the default branch use the merge card", above).
   On every GitLab host, the task's own merge request is opened, and its saved description replaced, only through `open_change` ("Saved change stories").
 - **Reruns**: `POST .../jobs/{id}/retry`, `.../jobs/{id}/play` and `.../pipelines/{id}/retry` are reruns: an accepted one records an existing reservation and arms the check watch as on GitHub.
 - **Its answers** carry GitLab's `x-request-id`, its `RateLimit-Remaining` and `RateLimit-Reset`, `Retry-After`, and `nextPath` whenever the next page stays under the server's own `/api/v4`.
@@ -1303,6 +1304,9 @@ a job retry arming the watch,
 redirects,
 oversize,
 a missing sign-in and calls with no stop where no limit is named).
+`src/core/forge/providers/gitlab/gatewayRepositoryId.bounded.test.ts` sends each merge,
+protected-branch write and ordinary write by project ID through every path that sends one,
+on a project that reads and one that does not.
 
 ## The app's own git (phase 2)
 
