@@ -8,7 +8,7 @@ import { openDatabase } from "../../src/core/storage/db";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { askFirstmate } from "./lastTurn";
-import { launchApp, SHORT_TICK } from "./launch";
+import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import {
   chessItems,
@@ -97,12 +97,7 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
     createdAt: 1000,
   });
   db.close();
-  let launched = await launchApp({
-    scenarios: [lessons],
-    userDataDir,
-    withMockProvider: true,
-    env: SHORT_TICK,
-  });
+  let launched = await launchApp({ scenarios: [lessons], userDataDir, withMockProvider: true });
   const teacherRequests = () =>
     (launched.mockProvider?.requestBodies() ?? []).filter(
       (body) =>
@@ -255,7 +250,6 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
         userDataDir,
         homeDir,
         withMockProvider: true,
-        env: SHORT_TICK,
       });
       const { page } = launched;
       await showCard(page, LESSON_WELCOME_TITLE);

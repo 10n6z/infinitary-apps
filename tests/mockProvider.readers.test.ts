@@ -1207,10 +1207,26 @@ describe("a slow app command's answer reaches the script that made the call", ()
         const asked = conversation([], [question.text]);
         expect(slowCommandStep(asked, false)).toBeUndefined();
         expect(heard(asked)).toEqual([{ role: "tool", text: receipt }, question]);
-        const open = `${PENDING_RESPONSES_OPENING}INF-1 after context loss):\nreq-1: Which base?${PENDING_RESPONSES_END}`;
-        expect(heard(conversation([], [question.text, `${ended(CHECKED)}${open}`]))).toEqual([
+        expect(heard(conversation([], [question.text, ended(CHECKED)]))).toEqual([
           { role: "tool", text: "No checks yet." },
           question,
+        ]);
+      });
+
+      // Intent: the same ask. A reviewer read the assignment under its report's end as a new one,
+      // and sent its first findings again after it had passed the change.
+      it("leaves out what the app adds to a message that only says it ended", () => {
+        const open = `${PENDING_RESPONSES_OPENING}INF-1 after context loss):\nreq-1: Which base?${PENDING_RESPONSES_END}`;
+        const assignment =
+          "\n\nCurrent review assignment (supersedes earlier heads):\nRead the new version.";
+        for (const added of [open, assignment, open + assignment])
+          expect(heard(conversation([], [`${ended(CHECKED)}${added}`]))).toEqual([
+            { role: "tool", text: "No checks yet." },
+          ]);
+        const handed = `Host handoff from INF-2.${assignment}`;
+        expect(heard(conversation([], [`${ended(CHECKED)}\n\n${handed}`]))).toEqual([
+          { role: "tool", text: "No checks yet." },
+          { role: "user", text: handed },
         ]);
       });
 

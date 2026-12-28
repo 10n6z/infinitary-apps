@@ -1,8 +1,5 @@
 import { decode, encode } from "@toon-format/toon";
-import {
-  PENDING_RESPONSES_END,
-  PENDING_RESPONSES_OPENING,
-} from "../../src/core/orchestrator/reportWakes";
+import { PENDING_RESPONSES_OPENING } from "../../src/core/orchestrator/reportWakes";
 import { REVIEW_BRIEF_OPENING } from "../../src/core/orchestrator/reviewBrief";
 import { jobEnd, receiptJob } from "./browserScript";
 import {
@@ -355,10 +352,16 @@ function inBatches(items: WireItem[]): WireItem[] {
   return out;
 }
 
+/** What the app adds after a turn's own messages (`promptContext.ts`): the requests still open, then a review's assignment. */
+const ADDED = [
+  PENDING_RESPONSES_OPENING.trim(),
+  "Current review assignment (supersedes earlier heads):\n",
+];
+
 /**
  * The items without the paragraphs that say these jobs ended. A message that
- * said nothing else is left out, the app's reminder of the requests still open
- * included: a script that read it as the newest message would start over.
+ * said nothing else is left out with what the app added to it: a script that
+ * read those standing words as the newest message would start over.
  */
 function withoutEnds(items: WireItem[], jobs: readonly string[]): WireItem[] {
   if (jobs.length === 0) return items;
@@ -372,11 +375,7 @@ function withoutEnds(items: WireItem[], jobs: readonly string[]): WireItem[] {
         .filter(Boolean)
         .join("\n\n");
     }, said);
-    const reminder =
-      rest !== said &&
-      rest.startsWith(PENDING_RESPONSES_OPENING.trim()) &&
-      rest.endsWith(PENDING_RESPONSES_END.trim());
-    return reminder ? "" : rest;
+    return rest !== said && ADDED.some((opening) => rest.startsWith(opening)) ? "" : rest;
   };
   return items.flatMap((item) => {
     if (item.role !== "user") return item;
