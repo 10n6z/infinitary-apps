@@ -32,6 +32,7 @@ import { redactObserveText } from "../observe/redact";
 import { CAPTAIN_MESSAGE_OPENINGS, CAPTAIN_WORDS_HEAD } from "../orchestrator/captainWakes";
 import { shortCallId } from "../session/shortCallId";
 import { withoutOutsideWords } from "../storage/outsideDataScrub";
+import { holdsPicture } from "../storage/savedPictures";
 import { spanWords, steerFiles, steerTyped } from "../storage/sentFiles";
 import { steerPictures } from "../storage/sentPictureRead";
 import {
@@ -354,11 +355,16 @@ export class CrewTranscripts {
     const image = Array.isArray(content)
       ? (content[Number(ref.slice(last + 1))] as JsonRecord | undefined)
       : undefined;
-    if (image?.type !== "image" || typeof image.data !== "string") return null;
-    return {
-      mimeType: typeof image.mimeType === "string" ? image.mimeType : "image/png",
-      data: image.data,
-    };
+    if (image?.type !== "image" || !holdsPicture(image)) return null;
+    try {
+      return {
+        mimeType: typeof image.mimeType === "string" ? image.mimeType : "image/png",
+        data: String(image.data),
+      };
+    } catch {
+      // Its file was written again or removed since it was read.
+      return null;
+    }
   }
 
   /** The entry a `<file>#<entry id>` ref names in the task's sessions; the file never holds a `#`. */
@@ -1361,7 +1367,7 @@ function resultOf(message: JsonRecord, entryRef: string): CrewResult {
   const text = textOf(content).trimEnd();
   const pictures: CrewPictureRef[] = [];
   content.forEach((part, index) => {
-    if (part?.type === "image" && typeof part.data === "string" && part.data) {
+    if (part?.type === "image" && holdsPicture(part)) {
       pictures.push({
         ref: `${entryRef}#${index}`,
         mimeType: typeof part.mimeType === "string" && part.mimeType ? part.mimeType : "image/png",
