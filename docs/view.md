@@ -439,8 +439,8 @@ An app part a card's body names by reference takes this window's own copy of the
 A proof log a merge card names is asked of the other Mac the same way (`inf:cards:log`,
 a `views` read of a kept log's name answering the text of the home's kept file as base64 of UTF-8),
 and the log reader shows the answer;
-only the kept file matches the digest in its name,
-so a UTF-16 log or one with a byte order mark is answered with other bytes;
+the digest in its name is of the kept file's bytes,
+and the answered bytes differ from those for a UTF-16 log or one with a byte order mark;
 a log the home cannot answer reads as one that could not be read (`docs/card-authoring.md`,
 "Proof logs").
 A card's file for the captain saves into this Mac's Downloads: the window's own process asks the other Mac for it a piece of 1 MB at a time (`inf:cards:file`, a `views` read of the card's file answering that piece as base64 with the whole file's size and sha256) and saves it here once it arrives whole (`docs/card-authoring.md`, "Files for the captain").
