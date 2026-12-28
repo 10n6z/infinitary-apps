@@ -8,8 +8,6 @@ Quem tem o link vê o cartão numa página web, desenhado como o Infinitary o de
 As pessoas podem votar nas opções e nos botões dele e deixar notas nas palavras e imagens, ao vivo com todos os outros que têm o link, e você vê o que disseram no cartão, no Infinitary.
 Não há contas nem permissões: o link é o acesso.
 
-O compartilhamento funciona nas versões alfa e estáveis a partir da 0.8.20.
-
 ## Compartilhar um cartão {#share-a-card}
 
 Abra o menu **⋯** do cartão, no canto superior dele, e escolha **Compartilhar…**, logo depois de **Buscar neste cartão**.
@@ -21,7 +19,7 @@ Nada sai do seu computador até você pressionar **Criar link**.
 O painel mostra a página que as pessoas vão ver, e o que você pode mudar antes que ela saia:
 
 - **Palavras a ocultar**: selecione palavras na página e pressione **Ocultar palavras selecionadas**, ou digite-as. Elas ficam ocultas em todo lugar onde aparecem.
-- **Dados privados encontrados**: caminhos de arquivo, os nomes dos seus computadores, endereços de e-mail e endereços de rede ficam ocultos até você mostrá-los. Chaves e tokens nunca são mostrados.
+- **Dados privados encontrados**: caminhos de arquivo, os nomes dos seus computadores, endereços de e-mail e endereços de rede ficam ocultos até você mostrá-los. O mesmo vale para um valor depois de um nome como `API_KEY=`, `token:` ou `--password`, listado como **Possível senha ou chave**, já que pode ser texto comum. Chaves e tokens em um formato que o Infinitary conhece nunca são mostrados.
 - **Imagens**: o texto dentro de uma imagem não é encontrado, então deixe de fora uma imagem que mostre algo privado. As imagens perdem os metadados ocultos, como o lugar onde foram tiradas.
 - **Seu nome na página**: opcional. Ninguém o verifica.
 - **Duração do link**: por quantos dias o link fica aberto.

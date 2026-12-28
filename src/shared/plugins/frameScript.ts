@@ -1,4 +1,12 @@
-import { CARD_QUESTION_LABEL_MAX, CARD_QUESTIONS_MAX_BYTES, CARD_WRITTEN_MAX } from "../cards";
+import {
+  CARD_ANSWER_NAME_MAX,
+  CARD_MAX_ANSWERS,
+  CARD_QUESTION_LABEL_MAX,
+  CARD_QUESTIONS_MAX_BYTES,
+  CARD_WRITTEN_MAX,
+  LAST_QUESTION_ANSWER,
+  OPENED_TEXT_ANSWER,
+} from "../cards";
 import { OWN_SPELLING, SPELLINGS } from "../codeNames";
 import { TYPING_CONTROL_SELECTOR } from "../keyboardOffer";
 import { KNOWLEDGE_ID_IN_TEXT } from "../knowledge";
@@ -26,6 +34,7 @@ import { FRAME_LINK_SCRIPT } from "./frameLinkScript";
 import { FRAME_PICTURE_SCRIPT } from "./framePictureScript";
 import { FRAME_PRESS_SCRIPT } from "./framePressScript";
 import { FRAME_PRIVATE_SCRIPT } from "./framePrivateScript";
+import { FRAME_SCROLL_BAR_SCRIPT } from "./frameScrollBarScript";
 import { FRAME_SECTION_SCRIPT } from "./frameSectionScript";
 import { FRAME_SOUND_SCRIPT } from "./frameSoundScript";
 import { FRAME_VISUAL_SCRIPT } from "./frameVisualScript";
@@ -229,6 +238,10 @@ import { READ_VALUE_DECODER } from "./readTransfer";
 export const FRAME_BRIDGE_SCRIPT = `${CLASSIC_WEBRTC_GUARD}(function () {
   var VERSION = ${FRAME_BRIDGE_VERSION};
   var LABEL_MAX = ${CARD_QUESTION_LABEL_MAX};
+  var ANSWERS_MAX = ${CARD_MAX_ANSWERS};
+  var NAME_MAX = ${CARD_ANSWER_NAME_MAX};
+  var OPENED = ${JSON.stringify(OPENED_TEXT_ANSWER)};
+  var LAST_QUESTION = ${JSON.stringify(LAST_QUESTION_ANSWER)};
   var QUESTIONS_MAX_BYTES = ${CARD_QUESTIONS_MAX_BYTES};
   var WRITTEN_MAX = ${CARD_WRITTEN_MAX};
   var WRITTEN_COUNT_FROM = ${Math.ceil(COMPOSER_COUNT_FROM * CARD_WRITTEN_MAX)};
@@ -237,6 +250,7 @@ export const FRAME_BRIDGE_SCRIPT = `${CLASSIC_WEBRTC_GUARD}(function () {
   ${FRAME_SECTION_SCRIPT}
   ${FRAME_VISUAL_SCRIPT}
   ${FRAME_PRIVATE_SCRIPT}
+${FRAME_SCROLL_BAR_SCRIPT}
   var nextId = 1;
   var pending = {};
   var subscriptions = {};
@@ -252,7 +266,7 @@ export const FRAME_BRIDGE_SCRIPT = `${CLASSIC_WEBRTC_GUARD}(function () {
   var documentId = Date.now().toString(36) + Math.random().toString(36).slice(2);
   var capped = new WeakSet();
   var theme = document.documentElement.getAttribute("data-theme") || "dark";
-  var form = { on: false, locked: false, fill: null, filling: false, applying: false, staged: {}, appliers: {}, waiting: {}, unshown: {}, touched: {}, first: new WeakMap(), last: "", steps: undefined, fields: new WeakMap(), counts: new WeakMap(), current: null };
+  var form = { on: false, locked: false, fill: null, filling: false, applying: false, staged: {}, appliers: {}, waiting: {}, unshown: {}, touched: {}, opened: {}, first: new WeakMap(), last: "", steps: undefined, fields: new WeakMap(), counts: new WeakMap(), current: null };
   var KEY_IN_TEXT = new RegExp(${JSON.stringify(`${TASK_KEY_IN_TEXT}|${KNOWLEDGE_ID_IN_TEXT}`)}, "g");
   var UNLINKED = "a, button, summary, input, select, option, textarea, script, style, svg, [role=button], [data-inf-action], [data-inf-draft], [contenteditable]";
   var ADDRESS_IN_TEXT = new RegExp(${JSON.stringify(URL_IN_TEXT)}, "gi");
@@ -965,8 +979,12 @@ ${FRAME_FORM_SCRIPT}
   var lastReported = "";
   var resizeQueued = false;
   var liveChange = false;
+  // Whether the page scrolls a list of its own, as it says itself.
+  function scrollsItself() {
+    return document.querySelector("[data-inf-scrolls]") !== null;
+  }
   function reading(height, width, line) {
-    return height + ":" + width + ":" + line + ":" + initialized + ":" + (hold !== null);
+    return height + ":" + width + ":" + line + ":" + initialized + ":" + (hold !== null) + ":" + scrollsItself();
   }
   // The width a card's facts take on one line, their page's own edges with
   // them, so the window can tell whether every fact fits beside the buttons.
@@ -1001,7 +1019,7 @@ ${FRAME_FORM_SCRIPT}
       var read = reading(height, width, line);
       if (read === lastReported) return;
       lastReported = read;
-      var message = { type: "resize", height: height, width: width, initialized: initialized, live: liveChange };
+      var message = { type: "resize", height: height, width: width, initialized: initialized, live: liveChange, scrolls: scrollsItself() };
       if (line !== undefined) message.line = line;
       // A held page's drawing: prepared, its own behavior not started.
       if (hold) message.held = true;
@@ -1025,7 +1043,7 @@ ${FRAME_FORM_SCRIPT}
     var line = factsLine();
     lastReported = reading(height, width, line);
     liveChange = false;
-    var message = { type: "resize", height: height, width: width, initialized: true, live: false };
+    var message = { type: "resize", height: height, width: width, initialized: true, live: false, scrolls: scrollsItself() };
     if (line !== undefined) message.line = line;
     post(message);
   }
@@ -1106,7 +1124,31 @@ ${FRAME_KEYBOARD_SCRIPT}
     host.postMessage({ fm: VERSION, type: "pressed", document: documentId }, "*");
   }
   window.addEventListener("keydown", framePressed, true);
-  post({ type: "ready", reuseReads: true });
+  // The captain's own presses, on a channel no script of the body's can speak on: the page takes the first one, sent
+  // here before the body runs (framePress.ts). A Tab may move focus on to the next frame, unless it is kept here.
+  // In a scope of its own: one more name in this script's could replace a function another part calls.
+  (function () {
+    var presses = new MessageChannel();
+    var say = MessagePort.prototype.postMessage;
+    var later = window.setTimeout;
+    var keyOf = Object.getOwnPropertyDescriptor(KeyboardEvent.prototype, "key").get;
+    var stampOf = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp").get;
+    var wallClock = Date.now;
+    var clock = performance.now.bind(performance);
+    // With the wall-clock time of the event, which a busy frame says late.
+    function tell(word, event) { apply(say, presses.port1, [[word, wallClock() - (clock() - apply(stampOf, event, []))]]); }
+    presses.port1.onmessage = function (event) { tell("said", event); };
+    window.addEventListener("pointerdown", function (event) { if (event.isTrusted) tell("press", event); }, true);
+    window.addEventListener("keydown", function (event) { if (!event.isTrusted) return; if (apply(keyOf, event, []) !== "Tab") tell("key", event); else {
+      tell("tab", event);
+      later(function () { if (event.defaultPrevented) tell("kept", event); });
+    } }, true);
+    window.addEventListener("focusin", function (event) { if (event.isTrusted) tell("kept", event); }, true);
+    ["focus", "blur"].forEach(function (type) {
+      window.addEventListener(type, function (event) { if (event.isTrusted && apply(targetOf, event, []) === window) tell(type, event); }, true);
+    });
+    parent.postMessage({ fm: VERSION, document: documentId, type: "ready", reuseReads: true }, "*", [presses.port2]);
+  })();
 })();`;
 
 /**
@@ -1114,4 +1156,4 @@ ${FRAME_KEYBOARD_SCRIPT}
  * to the script moves it: re-pin it in the same change, or
  * frameBridgeHash.test.ts fails and every frame's CSP blocks the script.
  */
-export const FRAME_BRIDGE_SHA256 = "sha256-icbt3id+EXz8rKtckhvFTtG5+joGtjQsFoaPq6Dvp5U=";
+export const FRAME_BRIDGE_SHA256 = "sha256-UsfAvELyUJjoAAJ7vlZsXPU3NQMtg9Sq+VrGSCarFrE=";

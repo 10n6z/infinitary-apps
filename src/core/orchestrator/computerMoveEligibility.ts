@@ -38,6 +38,7 @@ import { defaultTaskBranch } from "../workspace/taskBranches";
 import { checkedOutHead } from "./checkedOutHead";
 import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { liveAdviceUnder } from "./intakeAdvice";
 import { type MovePath, waitsFor } from "./moveCrossing";
 import { readsBuilder } from "./reviewCopy";
 import { describeStatus } from "./settleService";
@@ -517,7 +518,12 @@ export class ComputerMoveEligibility {
     const hasFindings = this.options.tasks.get(taskId)?.delivery?.reviewVerdict === "findings";
     const waits = this.options.tasks.graph
       .children(taskId)
-      .filter((child) => child.shape?.kind === "review" && !TaskService.isClosed(child))
+      .flatMap((child) =>
+        child.shape?.kind === "review"
+          ? [child, ...liveAdviceUnder(this.options.tasks, child.id)]
+          : [],
+      )
+      .filter((child) => !TaskService.isClosed(child))
       .map((review) => {
         if (!readsBuilder(review)) return REVIEW_FINISHES;
         const runtime = this.host.runtime(review.id);

@@ -8,8 +8,6 @@ Quien tenga el enlace ve la tarjeta en una página web, dibujada como la dibuja 
 Puede votar sus opciones y botones y dejar notas sobre sus palabras e imágenes, en vivo con todos los demás que tienen el enlace, y tú ves lo que dijeron en la tarjeta en Infinitary.
 No hay cuentas ni permisos: el enlace es el acceso.
 
-Compartir funciona en las versiones alfa y estables a partir de 0.8.20.
-
 ## Compartir una tarjeta {#share-a-card}
 
 Abre el menú **⋯** de la tarjeta, en su esquina superior, y elige **Compartir…**, justo después de **Buscar en esta tarjeta**.
@@ -21,7 +19,7 @@ Nada sale de tu computadora hasta que presionas **Crear enlace**.
 El panel muestra la página que verán los demás, y lo que puedes cambiar antes de que salga:
 
 - **Palabras que ocultar**: selecciona palabras en la página y presiona **Ocultar palabras seleccionadas**, o escríbelas. Se ocultan en todos los lugares donde aparecen.
-- **Datos privados encontrados**: las rutas de archivo, los nombres de tus computadoras, las direcciones de correo electrónico y las direcciones de red quedan ocultos hasta que los muestres. Las claves y los tokens nunca se muestran.
+- **Datos privados encontrados**: las rutas de archivo, los nombres de tus computadoras, las direcciones de correo electrónico y las direcciones de red quedan ocultos hasta que los muestres. También queda oculto un valor que sigue a un nombre como `API_KEY=`, `token:` o `--password`: aparece en la lista como **Posible contraseña o clave**, porque puede ser texto normal. Las claves y los tokens en un formato que Infinitary conoce nunca se muestran.
 - **Imágenes**: el texto dentro de una imagen no se detecta, así que excluye una imagen que muestre algo privado. Las imágenes pierden sus metadatos ocultos, como dónde se tomaron.
 - **Tu nombre en la página**: opcional. Nadie lo comprueba.
 - **Duración del enlace**: cuántos días sigue abierto el enlace.
