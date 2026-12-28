@@ -49,6 +49,11 @@ GitHub documents the private address for github.com and GitHub Enterprise Cloud 
 The address is read with who the account is when the sign-in is made, and again on each health read, which also teaches it to a sign-in made by an earlier version and follows a renamed account; it is kept in the sign-in's file and never read when a session starts.
 A sign-in through GitHub CLI, a Bitbucket sign-in, and a sign-in whose host could not say who it is keep none, so their commits fall back to Infinitary.
 The address is each account's own: a project on a host with several accounts commits under the address of the account serving it ("Several accounts on one host"), and each computer that runs work uses its own sign-in for the account its task's working copy was made for (`projectCommitNames` and `accountCommitNames`, `src/core/forge/commitAs.ts`).
+Each git that reads this name as a session opens has 10 seconds of its own to answer,
+counted on the programs' thread from the git's start,
+so slow answers never add up to a stopped start and time the app's main thread is held spends none of it (`limitMs`,
+`src/core/workspace/git.ts`).
+A git that passes its 10 seconds is stopped and the open fails, saying that git took too long; no failed read falls back to another name.
 With nothing saved under Commits as, the row says Git's settings on that computer, else the account's name and private address where it has one.
 The app's own commits and a batch's scratch commits keep the Infinitary name (`APP_GIT_IDENTITY`, `src/core/workspace/git.ts`).
 

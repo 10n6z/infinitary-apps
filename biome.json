@@ -853,6 +853,7 @@
         "!src/core/workspace/tagReader.integration.test.ts",
         "!src/core/workspace/savedWorkRefs.bounded.test.ts",
         "!src/core/workspace/commitName.test.ts",
+        "!src/core/workspace/commitNameSlowGit.integration.test.ts",
         "!src/core/workspace/gitWorktreeCommands.test.ts",
         "!src/core/workspace/gitRouteReads.test.ts",
         "!src/core/workspace/taskBranches.test.ts",
