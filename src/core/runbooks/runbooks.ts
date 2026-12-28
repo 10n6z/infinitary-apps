@@ -46,6 +46,7 @@ import { type FolderWatcher, watchFolder } from "../folderWatch";
 import type { ProjectRunbooks } from "../projectFiles/projectRunbooks";
 import { skillFolders } from "../session/projectResources";
 import type { SettingsStore } from "../storage/settingsStore";
+import { watchTree } from "../treeWatch";
 import { readRunbookPiece, runbookFiles } from "./browse";
 import { type CardSectionDefinition, readCardSections } from "./cardSections";
 import { type ReaderOfferDefinition, readReaderOffers } from "./readerOffers";
@@ -407,7 +408,7 @@ export class Runbooks {
     // A watch starts listening a moment after it returns; an edit in that moment
     // is missed until the next fresh read, such as Settings' list or a crew session's sections.
     try {
-      const watcher = watchFolder(root, { recursive: true }, () => {
+      const watcher = watchTree(root, () => {
         this.scanned = undefined;
       });
       watcher.on("error", dropped);
