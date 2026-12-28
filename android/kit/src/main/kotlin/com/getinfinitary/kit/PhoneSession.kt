@@ -138,6 +138,7 @@ class PhoneSession(
     private val _taskBoard = MutableStateFlow<PhoneBoard?>(null)
     val taskBoard: StateFlow<PhoneBoard?> = _taskBoard.asStateFlow()
     private var syncedBoard: PhoneBoard? = null
+    val asks = PhoneSessionAsks({ read -> follow(PhoneSessionAsks.POLL_MS, read) }, { read(PhoneRequest.`asks`.raw) }, { listOf(reaches, syncedBoard?.seq ?: -1) }, { _mac.value.name })
     private val _intents = MutableStateFlow<List<PhoneIntent>>(emptyList())
     /** The person's changes still waiting on the computer, which the task record draws over its own read. */
     val intents: StateFlow<List<PhoneIntent>> = _intents.asStateFlow()
@@ -914,7 +915,7 @@ class PhoneSession(
         sceneObservations = major >= PhoneContract.sceneObservationsSince || PhoneContract.sceneObservations in changes
         cardNotes = folded || PhoneContract.cardAnnotations in changes
         homeLeavesClosed = folded || PhoneContract.boardWithoutClosed in changes
-        closedRowsWanted = false
+        closedRowsWanted = false; asks.welcomed(changes)
         homeHearsWhileReading = folded || PhoneContract.messagesWhileReading in changes
         homeHoldsTranscripts = PhoneContract.crewmateTranscriptHeld in changes
         homeReadsSkips = PhoneContract.cardAnswerSkipped in changes
@@ -1062,6 +1063,7 @@ class PhoneSession(
 
     private suspend fun event(event: JsonElement, replayed: Boolean, holding: Boolean, socket: PhoneSocket, feedChanged: Boolean) {
         val type = event["type"].text ?: return
+        asks.heard(type)
         if (type == "firstmate_state") event["busy"].bool?.let { busy ->
             if (holding) held?.busy = busy else { _firstmateBusy.value = busy; _firstmateObserved.value = true }
             if (sceneObservations) supersede(PhoneRequest.`conversationState`.raw)
@@ -1527,7 +1529,7 @@ class PhoneSession(
         waitingReads.wake()
         moving.drain()
         syncedCards = emptyList(); syncedThreads = emptyMap(); ledger.clear(); restorers.clear()
-        syncedBoard = null
+        syncedBoard = null; asks.clear()
         attention.clear()
         _cards.value = emptyList(); _threads.value = emptyMap(); _pastCards.value = emptyList(); _taskBoard.value = null; _computers.value = emptyList(); _intents.value = emptyList(); _feed.value = null; _lastTurn.value = null; syncedTurn = null; _firstRun.value = null
         strip.clear()
