@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CrewMemoryEvent } from "@shared/load";
 import {
-  appTaskLimit,
   type CrewGroups,
   type CrewProgram,
   crewGroups,
@@ -14,8 +13,9 @@ import {
   liftCrew,
   ownerWord,
   refreshCrewCeiling,
+  reliefSlice,
   scopeFolder,
-  taskCapBytes,
+  sliceCapBytes,
 } from "../crewGroups";
 import { hostEnv } from "../hostEnv";
 
@@ -387,18 +387,21 @@ export class CrewMemory {
       .filter((name) => name.endsWith(".slice"))
       .map((name) => {
         const folder = join(groups.crewFolder, name);
-        return { name, folder, cap: taskCapBytes(folder, read) };
+        const relief = sliceCapBytes(join(folder, reliefSlice(name)), read);
+        const byHand = sliceCapBytes(folder, read);
+        // The kernel keeps the task to the lower of the app's limit and a person's.
+        const known = relief !== undefined && byHand !== undefined;
+        const cap = known ? Math.min(relief, byHand) : undefined;
+        return { name, folder, relief, cap };
       });
-    const limited = tasks.filter(({ name }) => appTaskLimit(groups, name, read));
+    const limited = tasks.filter(({ relief }) => Number.isFinite(relief));
     const lifted = crewLifted(groups, read);
     if (lifted || hasRoom || !crewHeld) this.pendingLift = undefined;
     const pending = this.pendingLift;
     if (pending) {
-      const applied = limited.find(
-        ({ name, cap }) => name === pending.name && cap > 0 && cap <= pending.max,
-      );
-      if (applied) {
-        this.ease(lift(applied.name, applied.cap));
+      const applied = tasks.find(({ name }) => name === pending.name)?.relief;
+      if (applied && applied <= pending.max) {
+        this.ease(lift(pending.name, applied));
         return;
       }
     }
@@ -441,7 +444,7 @@ export class CrewMemory {
     // Swapped pages count towards the largest holder, but a task already at
     // the floor or with no resident room to give must not block the others.
     const candidates = tasks
-      .filter(({ cap }) => cap > MIB)
+      .filter(({ cap }) => cap === undefined || cap > MIB)
       .map((task) => ({ ...task, holds: wholeNumber(read(join(task.folder, "memory.current"))) }))
       .filter(({ holds }) => holds > MIB);
     const most = largest(
@@ -450,7 +453,9 @@ export class CrewMemory {
         (ownMemory(read(join(folder, "memory.stat"))) ?? 0) +
         wholeNumber(read(join(folder, "memory.swap.current"))),
     );
-    if (!most) return;
+    // A program that an earlier version started runs outside the level the app limits,
+    // and limiting another task instead would stop the wrong one.
+    if (!most || most.cap === undefined) return;
     // systemd refuses a limit of 0. The floor also exceeds a kernel page.
     const target = most.holds + Math.min(others, left - others);
     const next = Math.max(MIB, Math.min(target, most.cap - others));

@@ -1,11 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  type CrewGroups,
-  type CrewProgram,
-  resetCrewGroups,
-  SET_BY_APP_FILE,
-  startCrewGroups,
-} from "../crewGroups";
+import { type CrewGroups, type CrewProgram, resetCrewGroups, startCrewGroups } from "../crewGroups";
 import { CrewMemory, HELD_QUIET_MS, oomdStoppedUnits } from "./crewMemory";
 import { startCrewWatch } from "./crewWatch";
 import slowing from "./fixtures/crewSlowing.json";
@@ -75,7 +69,7 @@ describe("the crew's memory watch", () => {
     };
     const { memory, files, clock, kept } = watch([hog]);
     const task = `${CREW}/infinitary-crew-fxheld.slice`;
-    const scope = `${task}/infinitary-task-fxheld-a1b2c3d4.scope`;
+    const scope = `${task}/infinitary-crew-fxheld-relief.slice/infinitary-task-fxheld-a1b2c3d4.scope`;
     // The runaway's first look: nothing held yet.
     files.set(`${CREW}/memory.events`, events(0));
     files.set(`${task}/memory.events`, events(0));
@@ -138,8 +132,8 @@ describe("the crew's memory watch", () => {
     };
     const { memory, files, clock, kept, asked } = watch([holder, sleeper]);
     const task = `${CREW}/infinitary-crew-fxstop.slice`;
-    const held = `${task}/infinitary-task-fxstop-9a8b7c6d.scope`;
-    const sleeping = `${task}/infinitary-task-fxstop-1f2e3d4c.scope`;
+    const held = `${task}/infinitary-crew-fxstop-relief.slice/infinitary-task-fxstop-9a8b7c6d.scope`;
+    const sleeping = `${task}/infinitary-crew-fxstop-relief.slice/infinitary-task-fxstop-1f2e3d4c.scope`;
     files.set(`${CREW}/memory.events`, events(0));
     files.set(`${task}/memory.events`, events(0));
     files.set(`${task}/memory.pressure`, pressure("0.00", 0));
@@ -185,18 +179,19 @@ describe("the crew's memory watch", () => {
       ["infinitary-task-fxheld-a1b2c3d4.scope"],
     );
     const task = `${CREW}/infinitary-crew-fxheld.slice`;
+    const relief = `${task}/infinitary-crew-fxheld-relief.slice`;
     files.set(`${CREW}/memory.events`, events(1484));
     files.set(`${task}/memory.events`, events(0));
     files.set(`${task}/memory.current`, "600059904\n");
     for (const program of [hog, ended]) {
-      files.set(`${task}/${program.unit}.scope/memory.events`, events(0));
-      files.set(`${task}/${program.unit}.scope/memory.current`, "599797760\n");
+      files.set(`${relief}/${program.unit}.scope/memory.events`, events(0));
+      files.set(`${relief}/${program.unit}.scope/memory.current`, "599797760\n");
     }
     await memory.look();
     clock.now += 5_000;
     for (const program of [hog, ended]) {
-      files.delete(`${task}/${program.unit}.scope/memory.events`);
-      files.delete(`${task}/${program.unit}.scope/memory.current`);
+      files.delete(`${relief}/${program.unit}.scope/memory.events`);
+      files.delete(`${relief}/${program.unit}.scope/memory.current`);
     }
     files.set(`${task}/memory.current`, "20480\n");
     await memory.look();
@@ -235,7 +230,7 @@ describe("the crew's memory watch", () => {
       started: clock.now,
     };
     programs.push(client);
-    const scope = `${task}/infinitary-task-fxagain-0d1e2f3a.scope`;
+    const scope = `${task}/infinitary-crew-fxagain-relief.slice/infinitary-task-fxagain-0d1e2f3a.scope`;
     files.set(`${scope}/memory.events`, events(0));
     files.set(`${scope}/memory.current`, "312475648\n");
     files.set(`${task}/memory.current`, "312475648\n");
@@ -261,7 +256,7 @@ describe("the crew's memory watch", () => {
     };
     const { memory, files, clock, kept } = watch([client]);
     const task = `${CREW}/infinitary-crew-fxfirst.slice`;
-    const scope = `${task}/infinitary-task-fxfirst-4b5c6d7e.scope`;
+    const scope = `${task}/infinitary-crew-fxfirst-relief.slice/infinitary-task-fxfirst-4b5c6d7e.scope`;
     // The slice counts one stop from before the restart; the client is new.
     files.set(`${CREW}/memory.events`, events(0));
     files.set(`${task}/memory.events`, events(0, 1));
@@ -320,21 +315,16 @@ describe("a crew the kernel only slows", () => {
       lifted?: boolean;
       pressureOn?: boolean;
       activeCap?: number;
+      /** A limit a person set on the run's task slice by hand. */
+      personsCap?: number;
       local?: boolean;
-      scenario?: "late task cap" | "crowded";
+      scenario?: "late task cap" | "crowded" | "started by an earlier version";
     } = {},
   ) {
-    const { pressureOn = true, activeCap, local = true, scenario } = options;
+    const { pressureOn = true, activeCap, personsCap, local = true, scenario } = options;
     let lifted = options.lifted ?? false;
     const done: unknown[] = [];
     const files = new Map<string, string>();
-    // The app set every limit in the recordings; an `activeCap` is one it did not note.
-    files.set(
-      `${groups.runtimeDir}/${SET_BY_APP_FILE}`,
-      JSON.stringify({
-        [RUN]: { before: null, asked: readings.flatMap(({ run }) => run.max ?? []) },
-      }),
-    );
     let seconds = 0;
     const memory = new CrewMemory({
       files: {
@@ -389,7 +379,16 @@ describe("a crew the kernel only slows", () => {
         files.set(`${folder}/memory.current`, `${held.current}\n`);
         files.set(`${folder}/memory.swap.current`, `${held.swap}\n`);
       }
-      files.set(`${CREW}/${RUN}/memory.max`, `${activeCap ?? reading.run.max ?? "max"}\n`);
+      for (const task of ["heavyrun", "othertask", "thirdtask"]) {
+        const slice = `${CREW}/infinitary-crew-${task}.slice`;
+        files.set(`${slice}/memory.max`, "max\n");
+        files.set(`${slice}/infinitary-crew-${task}-relief.slice/memory.max`, "max\n");
+      }
+      // Every limit in the recordings is the app's own.
+      const relief = `${CREW}/${RUN}/infinitary-crew-heavyrun-relief.slice/memory.max`;
+      files.set(relief, `${activeCap ?? reading.run.max ?? "max"}\n`);
+      if (scenario === "started by an earlier version") files.delete(relief);
+      files.set(`${CREW}/${RUN}/memory.max`, `${personsCap ?? "max"}\n`);
       if (scenario === "crowded") {
         // Task charges from a three-task hold when the watch picked a victim. Replay
         // that ranking under sustained pressure with the largest already at the floor.
@@ -455,14 +454,17 @@ describe("a crew the kernel only slows", () => {
 
   // The same continued pressure with a cap already applied must take another share from it,
   // even if the task has paged out and the crew appears to have room to raise that cap.
-  it("tightens an existing cap by the neighbours' share on a second relief", async () => {
-    const cap = recorded("in-memory files").find((reading) => reading.run.max !== undefined)?.run
-      .max;
-    if (!cap) throw new Error("Expected a recorded task limit");
-    expect(
-      await replay(recorded("in-memory files, nothing lifted"), { lifted: true, activeCap: cap }),
-    ).toEqual([{ seconds: 42.5, limits: RUN, to: cap - 13_421_773 }]);
-  });
+  it.each(["activeCap", "personsCap"])(
+    "tightens an existing cap by the neighbours' share on a second relief (%s)",
+    async (whose) => {
+      const cap = recorded("in-memory files").find((reading) => reading.run.max !== undefined)?.run
+        .max;
+      if (!cap) throw new Error("Expected a recorded task limit");
+      expect(
+        await replay(recorded("in-memory files, nothing lifted"), { lifted: true, [whose]: cap }),
+      ).toEqual([{ seconds: 42.5, limits: RUN, to: cap - 13_421_773 }]);
+    },
+  );
 
   it("resumes a failed slowing when the requested task cap first appears a look later", async () => {
     const readings = recorded("holding memory beside a wide program").filter(
@@ -505,10 +507,20 @@ describe("a crew the kernel only slows", () => {
     ).toEqual([]);
   });
 
-  // #3173: a person can give one task a limit of their own, and the app must leave it alone.
+  // #3173: a person can limit a task by hand, and the app may take off only its own limit.
   it("leaves a limit a person set on a task alone while nothing is slowed", async () => {
     const calm = recorded("in-memory files").slice(0, 1);
-    expect(await replay(calm, { activeCap: 16 * 1024 ** 3 })).toEqual([]);
+    expect(await replay(calm, { personsCap: 16 * 1024 ** 3 })).toEqual([]);
+  });
+
+  // The relief limits only the task that fills the memory, never another in its place.
+  it("limits no task where the one that holds the most was started by an earlier version", async () => {
+    expect(
+      await replay(recorded("in-memory files, nothing lifted"), {
+        lifted: true,
+        scenario: "started by an earlier version",
+      }),
+    ).toEqual([]);
   });
 
   it("takes off a limit an app that quit during the relief left on a task", async () => {

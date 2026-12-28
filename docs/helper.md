@@ -962,8 +962,9 @@ On Linux where the person's own systemd runs and hands them the memory controlle
 ```
 infinitary.slice                          CPUWeight=20
 └ infinitary-crew.slice                   CPUWeight=20, MemoryHigh, MemoryMax, MemorySwapMax
-  └ infinitary-crew-<task>.slice          one per task
-    └ infinitary-task-<task>-<n>.scope    one per program, OOMPolicy=continue from systemd 253
+  └ infinitary-crew-<task>.slice          one per task, where a person can set a limit
+    └ infinitary-crew-<task>-relief.slice MemoryMax while slowing the crew has failed
+      └ infinitary-task-<task>-<n>.scope  one per program, OOMPolicy=continue from systemd 253
 ```
 
 - **Which programs.**

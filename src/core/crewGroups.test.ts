@@ -50,11 +50,6 @@ function ubuntuVm(
     uid: 1000,
     env: { PATH: "/usr/local/bin:/usr/bin:/bin", XDG_RUNTIME_DIR: "/run/user/1000" },
     read: (path) => files[path],
-    write: async (path, text) => {
-      if (changes.refuse?.includes("write")) return false;
-      files[path] = text;
-      return true;
-    },
     exists: (path) => path === "/usr/bin/systemd-run" && !changes.refuse?.includes("systemd-run"),
     run: async (file, args) => {
       calls.push([file, ...args]);
@@ -345,6 +340,7 @@ describe("starting the groups", () => {
 // relief is the crew's last tenth, and a limit on the one task that holds the most.
 describe("ending a slowing that failed", () => {
   const HEAVY = "infinitary-crew-795ec4ec.slice";
+  const RELIEF = "infinitary-crew-795ec4ec-relief.slice";
   const set = (slice: string, ...properties: string[]) => [
     "systemctl",
     "--user",
@@ -355,12 +351,18 @@ describe("ending a slowing that failed", () => {
   ];
   const crewSlowedFrom = (bytes: number) => set("infinitary-crew.slice", `MemoryHigh=${bytes}`);
   const crew = `/sys/fs/cgroup${MANAGER}/infinitary.slice/infinitary-crew.slice`;
+  const folders: Record<string, string> = {
+    "infinitary-crew.slice": crew,
+    [HEAVY]: `${crew}/${HEAVY}`,
+    [RELIEF]: `${crew}/${HEAVY}/${RELIEF}`,
+  };
   const appStat = `/sys/fs/cgroup${MANAGER}/app.slice/infinitary.service/memory.stat`;
   async function started(
     answers: { refuse?: string; late?: string } = {},
     files: Record<string, string> = {},
   ) {
-    const vm = ubuntuVm({ files, refuse: answers.refuse === "write" ? ["write"] : [] });
+    const unlimited = [HEAVY, RELIEF].map((slice) => [`${folders[slice]}/memory.max`, "max"]);
+    const vm = ubuntuVm({ files: { ...Object.fromEntries(unlimited), ...files } });
     const run = vm.host.run;
     let pending: (() => void) | undefined;
     let starting = true;
@@ -369,16 +371,14 @@ describe("ending a slowing that failed", () => {
       if (!args.includes("set-property")) return answer;
       if (!starting && answers.refuse && args.includes(answers.refuse))
         return { ok: false, out: "" };
-      const folder = args.includes(HEAVY) ? `${crew}/${HEAVY}` : crew;
-      if (folder === crew && !args.includes("infinitary-crew.slice")) return answer;
+      const folder = folders[args.find((arg) => arg.endsWith(".slice")) ?? ""];
+      if (!folder) return answer;
       const apply = () => {
         for (const arg of args) {
           const [key, value] = arg.split("=");
           if (key === "MemoryHigh") vm.files[`${folder}/memory.high`] = value;
-          if (key === "MemoryMax") vm.files[`${folder}/memory.max`] = value;
-          // The kernel answers a limit in whole pages.
-          if (folder !== crew && Number(value))
-            vm.files[`${folder}/memory.max`] = String(Math.floor(Number(value) / 4096) * 4096);
+          if (key === "MemoryMax")
+            vm.files[`${folder}/memory.max`] = value === "infinity" ? "max" : value;
         }
       };
       if (!starting && answers.late && args.includes(answers.late)) {
@@ -405,64 +405,53 @@ describe("ending a slowing that failed", () => {
     const { host, calls } = await started();
     await liftCrew(HEAVY, 900_000_000, host);
     // The other order would let that task take the room meant for the rest.
-    expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000"), crewSlowedFrom(1_421_201_408)]);
+    expect(calls).toEqual([set(RELIEF, "MemoryMax=900000000"), crewSlowedFrom(1_421_201_408)]);
     // What the line gives out stays under the slowing point meanwhile.
     expect(crewLineBytes()).toBe(1_279_081_267);
     calls.length = 0;
     await endLift([HEAVY], host);
     // The other order would let the kernel choose across every task's programs.
-    expect(calls).toEqual([crewSlowedFrom(1_279_081_267), set(HEAVY, "MemoryMax=infinity")]);
+    expect(calls).toEqual([crewSlowedFrom(1_279_081_267), set(RELIEF, "MemoryMax=infinity")]);
   });
 
-  // #3173: a person can give a task a limit of their own, and the app may take off only its own.
-  it("puts back the limit a person had given the heaviest task", async () => {
-    const { host, files, calls } = await started();
-    files[`${crew}/${HEAVY}/memory.max`] = "1073741824";
+  // #3173: a person can limit a task by hand, and the app may take off only its own limit.
+  it("leaves a person's limit on the heaviest task as they set it, one changed meanwhile included", async () => {
+    const { host, files } = await started();
+    const persons = `${folders[HEAVY]}/memory.max`;
+    files[persons] = "1073741824";
     await liftCrew(HEAVY, 900_000_000, host);
+    expect(files[persons]).toBe("1073741824");
+    files[persons] = "536870912";
     await liftCrew(HEAVY, 800_000_000, host);
     await endLift([HEAVY], host);
-    expect(calls.at(-1)).toEqual(set(HEAVY, "MemoryMax=1073741824"));
+    expect(files[persons]).toBe("536870912");
+    expect(files[`${folders[RELIEF]}/memory.max`]).toBe("max");
   });
 
-  it("leaves a limit a person set on the heaviest task during the relief", async () => {
-    const { host, files, calls } = await started();
-    await liftCrew(HEAVY, 900_000_000, host);
-    files[`${crew}/${HEAVY}/memory.max`] = "1073741824";
-    await endLift([HEAVY], host);
-    expect(calls.at(-1)).toEqual(crewSlowedFrom(1_279_081_267));
-  });
-
-  it("takes off an earlier limit of its own that systemd applied late", async () => {
-    const { host, calls, applyLate } = await started({
-      late: "MemoryMax=900000000",
-      refuse: "MemoryMax=800000000",
-    });
-    await liftCrew(HEAVY, 900_000_000, host);
-    await liftCrew(HEAVY, 800_000_000, host);
-    applyLate();
-    await endLift([HEAVY], host);
-    expect(calls.at(-1)).toEqual(set(HEAVY, "MemoryMax=infinity"));
-  });
-
-  it("sets no limit it could not tell from a person's later", async () => {
-    const { host, calls } = await started({ refuse: "write" });
-    await liftCrew(HEAVY, 900_000_000, host);
-    expect(calls).toEqual([]);
-  });
+  // A limit that cannot be read is not the same as none: a blind write could raise the app's own.
+  it.each([undefined, "", "unreadable"])(
+    "changes nothing where the kernel does not say what limit the app has there (%s)",
+    async (shown) => {
+      const { host, files, calls } = await started();
+      files[`${folders[RELIEF]}/memory.max`] = shown;
+      await liftCrew(HEAVY, 900_000_000, host);
+      expect(calls).toEqual([]);
+    },
+  );
 
   it("keeps slowing the whole crew where the heaviest task's limit is refused", async () => {
-    const { host, calls } = await started({ refuse: HEAVY });
+    const { host, calls } = await started({ refuse: RELIEF });
     await liftCrew(HEAVY, 900_000_000, host);
-    expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000")]);
+    expect(calls).toEqual([set(RELIEF, "MemoryMax=900000000")]);
   });
 
   it("resumes after a late task cap without issuing the timed-out write again", async () => {
-    const { host, calls, applyLate } = await started({ late: HEAVY });
+    const { host, calls, applyLate } = await started({ late: RELIEF });
     await liftCrew(HEAVY, 900_000_000, host);
-    expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000")]);
+    expect(calls).toEqual([set(RELIEF, "MemoryMax=900000000")]);
     applyLate();
     await liftCrew(HEAVY, 900_000_000, host);
-    expect(calls).toEqual([set(HEAVY, "MemoryMax=900000000"), crewSlowedFrom(1_421_201_408)]);
+    expect(calls).toEqual([set(RELIEF, "MemoryMax=900000000"), crewSlowedFrom(1_421_201_408)]);
   });
 
   it("keeps the heaviest task's limit until the crew is slowed again", async () => {
@@ -520,10 +509,10 @@ describe("ending a slowing that failed", () => {
     await liftCrew(HEAVY, 7 * GIB, host);
     await endLift([HEAVY], host);
     expect(calls).toEqual([
-      set(HEAVY, `MemoryMax=${7 * GIB}`),
+      set(RELIEF, `MemoryMax=${7 * GIB}`),
       crewSlowedFrom(10 * GIB),
       crewSlowedFrom(9 * GIB),
-      set(HEAVY, "MemoryMax=infinity"),
+      set(RELIEF, "MemoryMax=infinity"),
     ]);
   });
 });
@@ -541,7 +530,7 @@ describe("a task's programs in its group", () => {
         "--scope",
         "--quiet",
         "--collect",
-        "--slice=infinitary-crew-795ec4ec.slice",
+        "--slice=infinitary-crew-795ec4ec-relief.slice",
         `--unit=${unit}`,
         "--property=OOMPolicy=continue",
         "--",

@@ -289,7 +289,7 @@ describe("the local rounds' place in the load line", () => {
       (crew: CrewCeiling, lifted = false) =>
       (path: string): string | undefined =>
         path === "/proc/self/cgroup"
-          ? `0::${crewSlice}/infinitary-crew-INF_16199.slice/infinitary-task-INF_16199-3.scope\n`
+          ? `0::${crewSlice}/infinitary-crew-INF_16199.slice/infinitary-crew-INF_16199-relief.slice/infinitary-task-INF_16199-3.scope\n`
           : path === `/sys/fs/cgroup${crewSlice}/memory.max`
             ? `${crew.ceilingBytes}\n`
             : path === `/sys/fs/cgroup${crewSlice}/memory.high`

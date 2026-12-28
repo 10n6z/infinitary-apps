@@ -20,7 +20,7 @@ every task's program code dropped and read again.
   The stall can read near zero while another program keeps running beside the stuck ones, and swap says nothing where a container's limit keeps programs from it.
   Low file cache and tight swap alone do not establish a stall.
 - **What it does.**
-  It sets `MemoryMax` on the one task slice that holds the most, then moves the crew's `MemoryHigh` up to the ceiling (`liftCrew`, `src/core/crewGroups.ts`).
+  It sets `MemoryMax` for the one task that holds the most, on the `infinitary-crew-<task>-relief.slice` its programs run in, then moves the crew's `MemoryHigh` up to the ceiling (`liftCrew`, `src/core/crewGroups.ts`).
   If the task limit command times out, the watch can resume the lift once it sees that cap in `memory.max` during the same sustained pressure.
   The other tasks get half of the ceiling's last tenth to run in.
   That task gets what is left, which can be less than it holds already.
@@ -32,18 +32,16 @@ every task's program code dropped and read again.
 - **When it ends.**
   Once the crew's own memory is at 80% of the ceiling or less, `MemoryHigh` goes back to 90% and the task's limit comes off.
   A limit that an app that quit meanwhile left goes the same way.
-- **A limit a person set.**
-  A person can give one task a limit with `systemctl --user set-property`, and systemd does not say who set one.
-  So before the app limits a task it notes the limit in force and the one it asks for,
-  in `infinitary-task-limits.json` in the person's runtime folder (`$XDG_RUNTIME_DIR`).
-  It lasts as long as the limits systemd holds there: past the app, until the person logs out.
-  The app takes off only a limit it noted, and puts back the one that was there before.
-  While slowing fails, a task with a person's limit can be held to a lower one like any other.
-  A limit a person changes meanwhile stays as they set it.
-  Where the note cannot be written, the app sets no limit.
   The watch compares `memory.high` with `memory.max` because systemd can apply a change after the command times out.
   Admission and the watch both follow a lower hard ceiling even then.
   Only a ceiling refresh changes the crew’s hard and swap limits after startup.
+- **A limit a person sets.**
+  `systemctl --user set-property infinitary-crew-<task>.slice MemoryMax=…` limits one task by hand.
+  The app never writes to that slice, only to the `-relief` slice inside it, and the kernel keeps the task's programs to the lower of the two limits.
+  So the limit the app takes off is always its own, and a person's stays as they set it, one they change during the relief included.
+  A limit set by hand on the `-relief` slice counts as the app's and comes off.
+  A program that an earlier version of the app started runs beside the `-relief` slice, not in it.
+  Where its task holds the most, the watch limits no task.
 - **What it covers.**
   Every program in the crew slice, whether or not it asked the heavy-run line, a program that fills in-memory files included.
 - **Beside systemd-oomd.**
@@ -69,4 +67,4 @@ every task's program code dropped and read again.
   Left out is a container there whose own limit keeps its programs from the computer's swap, because nothing the app reads tells that swap from free room.
   A crewmate there does not hear that its programs are slowed, only that one was stopped.
 
-`src/core/placed/crewMemory.test.ts` replays a real kernel's readings through the watch, and `src/core/crewGroups.test.ts` holds the order the limits are set in and whose limits come off.
+`src/core/placed/crewMemory.test.ts` replays a real kernel's readings through the watch, and `src/core/crewGroups.test.ts` holds the order the limits are set in.
