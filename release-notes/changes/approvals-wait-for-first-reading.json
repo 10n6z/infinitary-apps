@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "approvals-wait-for-first-reading",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Changes that merge on their own keep their place after an update",
+      "body": "After an update, the app reads again what your directions say about merging. Until that was done, approved changes of tasks your first mate set to merge on their own dropped out of the merge line, and each had to be offered again. They now keep their place while your directions are read, and go in once the direction they were started under still lets them.",
+      "noPicture": "No screen looks different: an approved change stays in line instead of leaving it.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

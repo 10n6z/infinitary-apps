@@ -377,8 +377,11 @@ The listed uses are:
   a project that merges by itself still merges on an unsure or failed answer while no direction whose words were read forbids it (INF-15048, the maintainer's choice).
   A direction still out to be read for the first time,
   as after it is recorded or after an update,
-  holds such a merge until that read ends,
+  holds such a merge,
+  and one set at a task's start,
+  until that read ends,
   also after an offer that ran out of time (`MergeDirections.unheard`);
+  an approval kept before then stands meanwhile and keeps its place in line;
   a card that goes up meanwhile keeps its merge button, and once that read ended the app merges from it unless a ban holds it (`MergeDirections.heard`);
   a read that failed holds nothing in a project that merges by itself, and permits nothing anywhere.
   A ban recorded, reworded or first read after an answer holds the setting's merge too, as a new question would (`MergeDirections.settingHeld`, `KeptMerge.directionsChanged`).

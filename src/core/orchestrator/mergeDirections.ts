@@ -453,10 +453,14 @@ export class MergeDirections {
       const held = this.settingHeld(t.head, facts, receipt);
       if (held) return held;
     }
-    // A failed answer may have read no words of a direction still being read ahead, so it holds
-    // the setting's merge like no answer. Any other answer read every direction's words.
+    // An answer that failed, or that an earlier version of the questions gave, may have read no
+    // words of a direction still being read ahead, so it holds the setting's merge like no
+    // answer. Any other answer read every direction's words.
     if (
-      (!receipt || !fresh || receipt.outcome === "failed") &&
+      (!receipt ||
+        !fresh ||
+        receipt.outcome === "failed" ||
+        !currentMergeVersion(receipt.version)) &&
       (facts.projectMerges || facts.start) &&
       this.stillUnheard(facts.directions)
     )
@@ -483,7 +487,9 @@ export class MergeDirections {
    * the same way after the facts it read change, while the words of the
    * direction it named do. And a merge set at start stands on the cited
    * direction's words, so with no answer at this version of the question it
-   * waits until they were read as permitting merges.
+   * is left to the person unless they were read as permitting merges. While
+   * they are out to be read for the first time nothing is settled yet: an ask
+   * then would end a kept approval that the read may let go on.
    *
    * None of these is the answer an approval under a direction was taken on, so
    * that approval asks again instead (`recheck`).
@@ -492,7 +498,7 @@ export class MergeDirections {
     head: string,
     facts: NonNullable<ReturnType<MergeDirections["facts"]>>,
     receipt: MergeReceipt | undefined,
-  ): MergeReceipt | undefined {
+  ): MergeReceipt | "checking" | undefined {
     const { directions, start } = facts;
     if (!facts.projectMerges && !start) return undefined;
     const words = this.readers.words.kept(directions);
@@ -532,6 +538,7 @@ export class MergeDirections {
     const cited = directions.find((d) => d.id === start.id && d.revision === start.revision);
     const said = cited && words[cited.id];
     if (permitsMerging(said)) return undefined;
+    if (cited && !said && this.stillUnheard([cited])) return "checking";
     const hold = !cited ? "changed" : !said || said === "unsure" ? "unread" : "unpermitted";
     return { ...held, choice: "unsure", start: { ...start, hold } };
   }
