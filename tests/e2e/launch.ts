@@ -164,10 +164,9 @@ export function shippedChromiumEntry(appDir = builtAppDir()): string {
  * The app's one-minute tick shortened to two seconds, for a journey that
  * waits on one of its passes - a redelivery after a restart, a check's
  * reread, a placement sweep (docs/architecture.md, "One clock") - or that
- * reads the wake a crewmate's plain report sends: the tick tells a running
- * turn that its slow report landed, and a report that lands once its turn has
- * ended wakes nobody. A spec spreads it into `env`; a packaged launch ignores
- * it.
+ * reads the wake a crewmate's plain report sends
+ * (docs/testing/slow-scripted-commands.md). A spec spreads it into `env`; a
+ * packaged launch ignores it.
  */
 export const SHORT_TICK = { INFINITARY_TICK_PERIOD_MS: "2000" };
 
