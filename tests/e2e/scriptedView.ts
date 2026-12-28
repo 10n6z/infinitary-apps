@@ -113,7 +113,10 @@ export function newestAnsweredCall(body: string): string | undefined {
   const { followUps } = slowCommands(request);
   return itemsOf(request)
     .flatMap(eventsOf)
-    .findLast((event) => "result" in event && !followUps.has(event.id))?.id;
+    .findLast(
+      (event): event is { id: string; result: string } =>
+        "result" in event && !followUps.has(event.id),
+    )?.id;
 }
 
 /**
