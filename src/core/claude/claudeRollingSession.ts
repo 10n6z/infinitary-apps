@@ -895,7 +895,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
         transcriptPath: () => this.recordPath(),
         project,
         toolGate: this.safeStop.toolGate,
-        shellFolder: folder && shellFolderRestore(folder),
+        shellFolder: folder ? shellFolderRestore(folder) : undefined,
         note: (line) => this.note(line),
       });
       flags = await handedSettings(options.settings);
