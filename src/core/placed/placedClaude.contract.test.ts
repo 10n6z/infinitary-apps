@@ -95,8 +95,9 @@ function homeCopies() {
  * A sync to disk returns at once, written but not flushed. No case here can
  * see a flush, and every call a turn ends waits on some: the home's mark of
  * a begun change (`PlacedLedger.begin`) and its kept answer
- * (`PlacedLedger.keep`, synced in Node's thread pool), and the computer's
- * outbox, whose events are sent only once synced (`PlacedTasks.keepEvents`).
+ * (`PlacedLedger.keep`), both synced through an open file's `sync`, and the
+ * computer's outbox, whose events are sent only once synced
+ * (`PlacedTasks.keepEvents`).
  * On macOS each sync flushes the drive's own cache (libuv's `F_FULLFSYNC`),
  * and a case of 200 calls ran past its time limit waiting on them. The
  * outbox's writer thread loads a `node:fs` this mock never reaches, so the
@@ -159,9 +160,6 @@ vi.mock("node:fs", async (load) => {
     openSync,
     readSync,
     fsyncSync: () => {},
-    fsync: ((_fd: number, done: (error: NodeJS.ErrnoException | null) => void) => {
-      setImmediate(done, null);
-    }) as typeof actual.fsync,
   };
 });
 
