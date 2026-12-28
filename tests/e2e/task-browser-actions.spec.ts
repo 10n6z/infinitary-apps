@@ -44,7 +44,7 @@ const CABIN = `<!doctype html><title>Cabin</title><div role="listbox" aria-label
 // and a field that completes what is typed. Each option answers only a trusted pointer.
 // biome-ignore lint/plugin/e2e-frame-door: the list in a frame from another site is this test's subject, built here and read only by the crewmate's own commands.
 const PICKERS = `<!doctype html><title>Schedule picker</title>
-<style>body{font:16px sans-serif;padding:24px}[role=listbox]{height:96px;width:120px;overflow:auto;border:1px solid;display:inline-block;margin:8px;vertical-align:top}[role=option]{padding:4px 8px;height:24px;box-sizing:border-box}#zones{position:absolute;left:24px;top:320px;background:white}#zones[hidden]{display:none}</style>
+<style>body{font:16px sans-serif;padding:24px}[role=listbox]{height:96px;width:120px;overflow:auto;border:1px solid;display:inline-block;margin:8px;vertical-align:top}[role=option]{padding:4px 8px;height:24px;box-sizing:border-box}#zones{position:absolute;left:24px;top:320px;background:white}#zones[hidden],#movers[hidden]{display:none}</style>
 <h1>Schedule picker</h1><span id="minute" hidden>Minutes</span>
 <div id="hours" role="listbox" aria-label="Hours"></div><div id="minutes" role="listbox" aria-label="Minutes"></div>
 <p>Time <span id="time">--:--</span></p>
@@ -75,7 +75,7 @@ const option=(list,text,pick,off)=>{const o=document.createElement('div');o.setA
 for(let n=0;n<24;n++){option(hours,two(n),v=>{hh=v;time.textContent=hh+':'+mm});hours.lastChild.setAttribute('aria-label','Hours '+two(n))}
 for(let n=0;n<60;n+=5){option(minutes,two(n),v=>{mm=v;time.textContent=hh+':'+mm},n===55);const o=minutes.lastChild;o.id='m'+two(n);o.setAttribute('aria-labelledby','minute '+o.id)}
 for(const name of ['Lisbon','Addis Ababa','Los Angeles'])option(zones,name,v=>{zone.textContent=v;zones.hidden=true;zone.setAttribute('aria-expanded','false')});
-mover.onclick=e=>{if(e.isTrusted)history.pushState({},'','?moved')};
+mover.onclick=e=>{if(e.isTrusted)location.search='?moved'};
 zone.onclick=()=>{zones.hidden=false;zone.setAttribute('aria-expanded','true')};
 cheese.onmousedown=e=>{if(!e.isTrusted)return;const on=cheese.getAttribute('aria-selected')!=='true';cheese.setAttribute('aria-selected',String(on));toppings.textContent=on?'Cheese':'none'};
 for(const o of document.querySelectorAll('[data-pick]'))o.onmousedown=e=>{if(e.isTrusted)picked.textContent=o.dataset.pick};</script>`;
