@@ -1,5 +1,8 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { fencedSpans } from "@shared/outsideData";
+import { ANSWER_CHANGED } from "../../src/core/integrations/answerWatch";
+import { PANEL_FENCE } from "../../src/core/integrations/providers/panelOffers";
 import { YOUR_PANELS_WORDS } from "../../src/renderer/src/settings/generalWords";
 import {
   INTEGRATION_APPROVAL_WORDS,
@@ -8,17 +11,24 @@ import {
 } from "../../src/shared/integrations";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody, panelBody } from "./frames";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { resizeWindow } from "./layout";
+import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { seedPersonalWorkspace } from "./personalFixtures";
 import { heroShot, regionShot } from "./pictures";
 import { promptInput } from "./prompt";
+import { readSavedData } from "./savedData";
+import { type AutomationEventsSeen, automationEvents } from "./scenarios/automationEvents";
 import {
+  CREW_REASON,
   MEAL,
+  MEALS_CREW_MARKER,
   MEALS_REASON,
   type MealsAsk,
+  type MealsCrewSeen,
   type MealsSeen,
   panelOffers,
+  panelOffersCrew,
 } from "./scenarios/panelOffers";
 import { settingRow, settingsSection } from "./settings";
 import { showCard, shownCard } from "./stack";
@@ -35,11 +45,14 @@ import { pressKey, runFromSearch } from "./windowKeys";
  *   redraws; a read set to Always allowed in Settings runs with no card
  *   while the change still asks; an action not offered, an input that does
  *   not fit and a panel that is off are refused, ask nothing and change
- *   nothing.
+ *   nothing. A crewmate finds and calls the same panel from its own shell,
+ *   and an Automation rule on the offered read wakes the first mate with the
+ *   line a change added.
  * - Data: the Meals fixture panel, which offers `add_meal` and `list_meals`
  *   and keeps `clear_week` to itself.
- * - Completion signal: the app's answers to the scripted first mate, the
- *   cards kept, and the day's line drawn in the panel.
+ * - Completion signal: the app's answers to the scripted first mate and
+ *   crewmate, the cards kept, the day's line drawn in the panel, and the
+ *   turn a rule starts.
  * - Platform prerequisites: none beyond the hermetic launcher.
  * - Shared resources: none.
  */
@@ -58,10 +71,13 @@ async function withMeals() {
   const userDataDir = scratchDir("infinitary-panel-offers-");
   seedPersonalWorkspace(userDataDir, FIXTURE, PANEL);
   const seen: MealsSeen = {};
+  const crew: MealsCrewSeen = {};
+  const rule: AutomationEventsSeen = { turns: [] };
   launched = await launchApp({
     userDataDir,
     withMockProvider: true,
-    scenarios: [panelOffers(seen)],
+    scenarios: [panelOffers(seen), panelOffersCrew(crew), automationEvents(rule)],
+    env: SHORT_TICK,
   });
   const { app, page } = launched;
   if (process.env.INFINITARY_TASK_EVIDENCE_DIR)
@@ -77,7 +93,7 @@ async function withMeals() {
     await expect.poll(() => seen[words]?.length ?? 0, { timeout: 60_000 }).toBeGreaterThan(0);
     return seen[words] ?? [];
   };
-  return { app, page, day, ask };
+  return { app, page, day, ask, crew, rule, userDataDir };
 }
 
 const approvals = (page: Page) =>
@@ -184,4 +200,67 @@ test("a call to what is not offered, an unfit input and a panel that is off are 
 
   await page.evaluate(() => window.infinitary.settings.setPanels(true));
   await expect(day).toContainText("Roast", { timeout: 60_000 });
+});
+
+test("a crewmate finds the panel from its own shell, and the click on its card runs the change", async () => {
+  const { page, day, crew } = await withMeals();
+  const input = promptInput(page);
+  await input.click();
+  await input.fill(`${SPAWN_PROMPT_MARKER} ${MEALS_CREW_MARKER}`);
+  await input.press("Enter");
+
+  await expect.poll(() => approvals(page), { timeout: 60_000 }).toBe(1);
+  expect(crew.listed).toContain("Meals");
+  expect(crew.shown).toContain("add_meal");
+  expect(crew.shown).toContain("list_meals");
+  expect(crew.shown).not.toContain("clear_week");
+  await showCard(page, ADD_TITLE);
+  await expect(cardBody(page, ADD_TITLE).locator("body")).toContainText(CREW_REASON);
+  await expect(day).toContainText("–");
+
+  await allowOnce(page);
+  await expect(day).toContainText(MEAL.meal, { timeout: 30_000 });
+  await expect
+    .poll(() => crew.heard ?? "", { timeout: 30_000 })
+    .toContain(`${MEAL.day}: ${MEAL.meal}`);
+});
+
+test("an Automation rule on an offered read wakes the first mate with the line a change added", async () => {
+  const { page, day, ask, rule, userDataDir } = await withMeals();
+  const saved = await page.evaluate(
+    ([integration, event]) =>
+      window.infinitary.automation.save({
+        name: "Shop for a new dinner",
+        spec: { kind: "event", integration, event, filter: { read: "list_meals" } },
+        prompt: "Add what this needs to the shopping list: {{events}}",
+        enable: true,
+      }),
+    [`panel-${PANEL}`, ANSWER_CHANGED] as const,
+  );
+  expect(saved.state).toBe("enabled");
+  // Its first look only finds its place, so what changes after it is what fires.
+  await expect
+    .poll(
+      () =>
+        readSavedData(
+          userDataDir,
+          (db) =>
+            (
+              db.prepare("SELECT event_cursor FROM schedules WHERE id = ?").get(saved.id) as
+                | { event_cursor: string | null }
+                | undefined
+            )?.event_cursor ?? null,
+        ),
+      { timeout: 60_000 },
+    )
+    .not.toBeNull();
+  expect(rule.turns).toEqual([]);
+
+  await ask("swap Tuesday for a roast");
+  await allowOnce(page);
+  await expect(day).toContainText("Roast", { timeout: 30_000 });
+  await expect.poll(() => rule.turns.length, { timeout: 60_000 }).toBe(1);
+  expect(fencedSpans(rule.turns[0] ?? "").map(({ label, words }) => [label, words])).toEqual([
+    [PANEL_FENCE, 'Tuesday: "Roast"'],
+  ]);
 });
