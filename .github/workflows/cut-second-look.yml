@@ -1,8 +1,9 @@
 name: cut-second-look
 
 # A check of an alpha cut that passed only on a second look (docs/alpha.md,
-# "Failed alpha checks"): it failed once, then passed three more rounds, so the
-# cut went on. release.yml starts this run for such a cut and never otherwise.
+# "Failed alpha checks"): it failed once, then passed three more rounds, so
+# it did not stop the cut. release.yml starts this run for every cut with such
+# a check, one another job stopped included, and never otherwise.
 # Its name and summary give the cut, the test file, the job and the first
 # failure's log, for whoever repairs the cause. It reads the cut's own jobs and
 # logs (scripts/cut-second-look.mjs), and nothing waits on it.

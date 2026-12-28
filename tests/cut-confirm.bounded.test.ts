@@ -34,7 +34,7 @@ type Step = {
   env?: Record<string, string>;
   "continue-on-error"?: boolean | string;
 };
-type Job = { steps?: Step[]; with?: Record<string, unknown> };
+type Job = { uses?: string; steps?: Step[]; with?: Record<string, unknown> };
 const jobs = (file: string) =>
   (loadYamlFile(`.github/workflows/${file}`) as { jobs: Record<string, Job> }).jobs;
 const release = jobs("release.yml");
@@ -190,7 +190,12 @@ function laneEnds(lane: Lane, call: Record<string, unknown>, runs: string, finis
 
 describe("a cut's test counts as passed only on a first pass or three clean rounds after a failure", () => {
   it("asks for the confirms in every call of an alpha, and in none of a stable", () => {
-    for (const job of ["verify", "mac-retry"]) {
+    // Read from the workflow, so a call added later is held to the rule too.
+    const verifyCalls = Object.keys(release).filter(
+      (job) => release[job]?.uses === "./.github/workflows/verify.yml",
+    );
+    expect(verifyCalls).toEqual(["verify", "mac-retry", "live-catalog"]);
+    for (const job of verifyCalls) {
       expect(given(job, "alpha")).toEqual({ confirm_in_group: true, confirm_lanes_in_group: true });
       expect(given(job, "stable")).toEqual({
         confirm_in_group: false,

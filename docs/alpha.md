@@ -451,13 +451,17 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   and the Windows-only tests through `windows.yml`'s `confirm_tests`,
   which goes on with the next file;
   a file that fails a round fails its job at once.
-  A run that did not finish or names no failed file gets none, and neither does any other kind of job, such as a package check or the signing, nor a stable release.
+  A run that did not finish or names no failed file gets none,
+  and neither does any other kind of job,
+  such as a package check or the signing,
+  the Mac lane's Claude client step (`claude-client` in `verify.yml`),
+  nor a stable release.
   Each pass on a second look leaves a warning and a summary,
   `Passed on its confirm`,
   on the run,
   and the release record and the publication's summary name the test file and its job (`scripts/cut-second-look.mjs`).
-  The cut's last job,
-  `second-look`,
+  The `second-look` job,
+  which runs after every other job of the cut,
   then starts `cut-second-look.yml`,
   also when another job stopped the cut:
   that run's name and summary give the cut,
@@ -493,9 +497,20 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   with nothing failed (`tests/release-workflows-alpha-cut.test.ts` reads the whole workflow this way,
   and the job order stand-ins ask GitHub itself,
   `docs/testing/job-order.md`).
-  The last job, `<trigger> · Fail a release that skipped its publication`, starts when the gate did not skip the run, nobody cancelled it, no job failed and the publication did not pass, and fails naming the publication's result, so such a run shows as a failed release rather than a green one with no release.
-  It needs every other job of the run, the watch included, and reads their results itself rather than through `failure()`: in the alpha cut of main run 249 a Linux package check failed and the watch stopped the cut, yet `failure()` read false and the last job ran, saying no job failed.
-  A cut the watch stopped therefore never starts it, since the watch fails once it stops the cut, and the watch never stops the cut for the last job.
+  The `published` job,
+  `<trigger> · Fail a release that skipped its publication`,
+  starts when the gate did not skip the run,
+  nobody cancelled it,
+  no job failed and the publication did not pass,
+  and fails naming the publication's result,
+  so such a run shows as a failed release rather than a green one with no release.
+  It needs every other job of the run but `second-look`,
+  the watch included,
+  and reads their results itself rather than through `failure()`:
+  in the alpha cut of main run 249 a Linux package check failed and the watch stopped the cut,
+  yet `failure()` read false and the `published` job ran,
+  saying no job failed.
+  A cut the watch stopped therefore never starts it, since the watch fails once it stops the cut, and the watch never stops the cut for that job.
   Otherwise the watch ends once a reading lists the upload by its name, or once two readings in a row find every other listed job ended, as when the upload skipped and GitHub lists it under its unrendered name, so waiting for the watch adds at most two of its half-minute readings.
 - **Published bytes never change** (`scripts/publish-release-asset.sh`).
   The source release is the record: its tag must name the source commit.

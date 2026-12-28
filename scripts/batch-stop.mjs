@@ -294,9 +294,9 @@ export const STOP_CUT = " · Stop the cut (";
 export const UPLOAD = [" · Upload every download", " · Preview uploads; upload nothing"];
 
 /**
- * How the name of a release's last job ends, which fails a release whose
- * publication did not pass though no job failed (release.yml's
- * `published`). It waits for every other job, the watch included, so its
+ * How the name of release.yml's `published` job ends, which fails a release
+ * whose publication did not pass though no job failed. It waits for every
+ * other job but the second look's report, the watch included, so its
  * failure is never the watch's to stop; a reading that lists it ends the
  * watch, as the upload's does.
  */
@@ -313,8 +313,8 @@ const watched = (job) => !job.name.endsWith(WATCH) && !job.name.includes(STOP_CU
  * source's selection, every stoppable job waits for the phone and release
  * notes checks, the verification request ends in seconds before any lane
  * starts, the publication, a publishing run's or a rehearsal's, starts
- * only once the upload passed, and the second look's report starts after the
- * run's last job.
+ * only once the upload passed, and the second look's report starts after
+ * the `published` job.
  */
 export const CUT_UNSTOPPED = [
   " · Select source and version",
@@ -330,8 +330,7 @@ export const CUT_UNSTOPPED = [
 /**
  * The cut's failed jobs in one reading, the first to end first, by their
  * last name part: every job of the run but the watch, its stops, the
- * upload and the release's last job whose conclusion is a failure or a
- * timeout. A cancelled or skipped job is no failure of its own.
+ * upload and the `published` job whose conclusion is a failure or a timeout. A cancelled or skipped job is no failure of its own.
  */
 export function cutFailures(jobs) {
   return jobs
@@ -342,7 +341,7 @@ export function cutFailures(jobs) {
 
 /**
  * Whether one reading of a cut shows every job before the upload ended:
- * `ended` once the upload job or the release's last job is listed, `quiet`
+ * `ended` once the upload job or the `published` job is listed, `quiet`
  * while every listed job but the watch and its stops ended and a job that
  * waits on them may still be created, `running` otherwise.
  */

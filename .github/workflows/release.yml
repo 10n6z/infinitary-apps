@@ -889,6 +889,9 @@ jobs:
       native_runner: *cut-mac
       lanes: '["mac-unit"]'
       live_catalog: only
+      # As the desktop checks' call.
+      confirm_in_group: ${{ needs.resolve.outputs.channel == 'alpha' }}
+      confirm_lanes_in_group: ${{ needs.resolve.outputs.channel == 'alpha' }}
 
   # The Linux packages of this release (docs/linux-packages.md), for both
   # channels, a stable promotion included: built at the release's version
@@ -2042,10 +2045,10 @@ jobs:
   # mac-installer.yml's build and mac-update.yml's update. The cut never
   # requests reused installer copies, so their separate check needs no stop.
   # The resolve, phone and notes jobs end before any of these start, the
-  # verification request ends in seconds, and the upload, the publication
-  # and the last job never start after a failure, and the second look starts
-  # only once the watch ended, so none has a stop. Each
-  # stop passes, so the stops add no red line of their own.
+  # verification request ends in seconds, the upload, the publication and the
+  # published job never start after a failure, and the second look starts only
+  # once the watch ended, so none has a stop. Each stop passes, so the stops
+  # add no red line of their own.
   stop:
     needs: [resolve, watch]
     if: ${{ !cancelled() && needs.watch.outputs.stop == 'failed' }}
@@ -3323,8 +3326,9 @@ jobs:
   # as the stable-only Play job once skipped every alpha's Linux and Windows
   # jobs, skips the upload and the publication with nothing failed, and the
   # run would end green without a release; this job fails it instead. A run
-  # with a failed job is red already, so this job needs every other job and
-  # skips when any of their results is a failure. It reads those results
+  # with a failed job is red already, so this job needs every other job but
+  # the second look, which comes after it, and skips when any of their results
+  # is a failure. It reads those results
   # rather than failure(): in the alpha cut of main run 249 a Linux package
   # check failed and the watch stopped the cut, yet failure() read false and
   # this job ran, saying no job failed. The watch fails once it stopped the
@@ -3349,10 +3353,10 @@ jobs:
 
   # An alpha cut or rehearsal that needed a second look at a check starts
   # cut-second-look.yml, whose run names the check, its job and the first
-  # failure's log, so its cause can be repaired though the cut went on
+  # failure's log, so its cause can be repaired though it stopped no cut
   # (docs/alpha.md, "Failed alpha checks"). A cut that then stopped at another
   # job starts it too, and one that needed no second look starts nothing. It
-  # comes after the last job, so every job it reads ended and the watch never
+  # comes after the published job, so every job it reads ended and the watch never
   # counts it among the cut's running jobs. What it finds changes nothing of
   # the cut, and neither does its own failure.
   second-look:

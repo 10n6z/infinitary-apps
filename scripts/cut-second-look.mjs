@@ -1,10 +1,11 @@
 /**
  * The checks of an alpha cut that passed only on a second look (docs/alpha.md,
  * "Failed alpha checks"). A test file that fails once in a cut runs three more
- * rounds in the job that failed, and the job passes when every round does. The
- * cut goes on, but the first failure still has a cause to repair, so the
- * release's record names it, and release.yml starts cut-second-look.yml, whose
- * run names the cut, the file, the job and the first failure's log.
+ * rounds in the job that failed, and the job passes when every round does. That
+ * file no longer stops the cut, but its first failure still has a cause to
+ * repair, so the release's record names it, and release.yml starts
+ * cut-second-look.yml, also when another job stopped the cut. That run names
+ * the cut, the file, the job and the first failure's log.
  *
  * Which checks those are is read from the cut's own jobs, never from what the
  * run was told: a job names one by the step it confirmed its files in, and its
