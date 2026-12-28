@@ -1,6 +1,9 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
+import { integrationKeys } from "../../../../../tests/helpers/integrationKeys";
+import { closeOpened, opened, serviceIn } from "../../../../../tests/helpers/mcpIntegrationHome";
+import { scratchDir } from "../../../../../tests/helpers/scratchDirs";
 import {
   guardedMcpFetch,
   guardedSignInFetch,
@@ -19,10 +22,18 @@ import {
 const open: Server[] = [];
 
 afterEach(async () => {
+  await closeOpened();
   await Promise.all(open.splice(0).map((server) => new Promise((done) => server.close(done))));
 });
 
-async function serveFirewalled(): Promise<{ origin: string; seen: (string | undefined)[] }> {
+/**
+ * `signInAt` is the address the 401 names for the server's sign-in document;
+ * a test that adds the server through the service leaves it out, so the
+ * sign-in looks up no address outside this computer.
+ */
+async function serveFirewalled(
+  signInAt?: string,
+): Promise<{ origin: string; seen: (string | undefined)[] }> {
   const seen: (string | undefined)[] = [];
   const server = createServer((request, reply) => {
     seen.push(request.headers["user-agent"]);
@@ -32,7 +43,7 @@ async function serveFirewalled(): Promise<{ origin: string; seen: (string | unde
       return;
     }
     reply.writeHead(401, {
-      "www-authenticate": 'Bearer resource_metadata="https://x.example/doc"',
+      "www-authenticate": signInAt ? `Bearer resource_metadata="${signInAt}"` : "Bearer",
     });
     reply.end();
   });
@@ -43,7 +54,7 @@ async function serveFirewalled(): Promise<{ origin: string; seen: (string | unde
 
 describe("a request to a server behind a firewall that refuses no User-Agent", () => {
   it("reaches the server's sign-in ask when the MCP request is sent", async () => {
-    const { origin, seen } = await serveFirewalled();
+    const { origin, seen } = await serveFirewalled("https://x.example/doc");
     const send = guardedMcpFetch(
       holdMcpDestination(`${origin}/mcp`, "local"),
       undefined,
@@ -81,5 +92,20 @@ describe("a request to a server behind a firewall that refuses no User-Agent", (
     const answer = await heldApiFetch(origin, "local", "Slack")(`${origin}/events`);
     expect(answer.status).toBe(403);
     expect(seen).toEqual([undefined]);
+  });
+
+  it("is named on every request the MCP client makes when the server is added", async () => {
+    const { origin, seen } = await serveFirewalled();
+    const world = serviceIn(scratchDir("mcp-user-agent-"), integrationKeys().keys, {
+      open: async () => {},
+    });
+    opened.push(world);
+    await expect(
+      world.service.add("mcp", { name: "Notes", runs: `${origin}/mcp` }, true),
+    ).rejects.toThrow(
+      /^Notes asks for a sign-in, but its documents do not say where to sign in\.$/,
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((agent) => agent === "infinitary")).toBe(true);
   });
 });
