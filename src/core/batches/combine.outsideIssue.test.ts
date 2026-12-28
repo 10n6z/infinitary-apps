@@ -56,7 +56,11 @@ describe("a change's Outside-issue line in a batch", () => {
     });
 
     expect(result.leftOut).toEqual([]);
-    run(at.home, "merge", "--no-ff", "-m", "merge 3 approved changes", result.head!);
+    run(
+      at.home,
+      ...["-c", "user.name=Ada Crew", "-c", "user.email=ada@example.com"],
+      ...["merge", "--no-ff", "-m", "merge 3 approved changes", result.head!],
+    );
     const read = [...outsideIssueWork({ cwd: at.home, ref: "HEAD" })]
       .map(([number, { lines, broken }]) => ({
         number,

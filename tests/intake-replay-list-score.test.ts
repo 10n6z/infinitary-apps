@@ -7,7 +7,7 @@ describe("outside intake replay scorer: the list step", () => {
   // The approved plan (INF-20515): the day's first round answers what GitHub could not and asks to
   // drop the waiting tasks of thanked items; a later round of the day repeats none of it.
   it("fails a day's first list that skips the sweep or its lines, and a later one that runs it", () => {
-    const failures = (id: string, state: object) =>
+    const failures = (id: string, state: Record<string, unknown>) =>
       scoreIntakeReplayRun(caseById(id), makeRun(state));
     const counts = "Listed 2 (2 with no crew reply) in 1 batches.";
     const keys = { W360: "INF-3", W361: "INF-5" };
