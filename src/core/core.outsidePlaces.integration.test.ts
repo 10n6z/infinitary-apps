@@ -6,7 +6,7 @@ import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import { GOOGLE_DATA_KEPT, mcpOwnAppReturn, NOTICE_ACCEPTED } from "@shared/integrations";
 import { fencedAnswer, GOOGLE_DATA_FENCE } from "@shared/outsideData";
 import { X_DATA_FENCE, X_MCP_ADDRESS } from "@shared/x";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from "vitest";
 import {
   seedAccountAuth,
   seedAccountRegistry,
@@ -229,6 +229,7 @@ describe("the live places that keep Google and X content", () => {
   let google: GoogleStandIn;
   let x: XStandIn;
   let mock: MockProviderServer;
+  let sweeps: MockInstance<Core["services"]["savedOutsideData"]["sweep"]> | undefined;
   const saved = { ...process.env };
 
   beforeAll(async () => {
@@ -342,6 +343,7 @@ describe("the live places that keep Google and X content", () => {
         authentication: { available: async () => true, confirm: async () => true },
       },
     });
+    sweeps = vi.spyOn(core.services.savedOutsideData, "sweep");
   }, 180_000);
 
   afterAll(async () => {
@@ -350,8 +352,9 @@ describe("the live places that keep Google and X content", () => {
     await core?.services.workspace.poolSettled();
     await core?.services.workspace.deletionsSettled();
     await catalogRefreshesSettled();
-    // The core's stop leaves a Claude client to exit by itself (`QUIT_SETTLE_MS`), and what the
-    // client and its session save on the way out would make the removed folder again.
+    // The core's stop waits for neither a sweep under way nor a Claude client's exit
+    // (`QUIT_SETTLE_MS`), and what either saves after it would make the removed folder again.
+    await Promise.allSettled(sweeps?.mock.results.map(({ value }) => value) ?? []);
     await Promise.allSettled(opened.map(async (session) => (await session).closed()));
     await mock?.close();
     await google?.close();
