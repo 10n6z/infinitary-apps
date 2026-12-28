@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -331,15 +329,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
             }
             return@Column
         }
-        val scroll = rememberLazyListState()
-        // A lazy list keeps the item it shows first in place when items arrive before it, so a list resting at its top
-        // would leave new work out of sight above. Asked in composition, the scroll lands in the same measure as the new
-        // items, so a list at rest at its top stays there, as the iPhone's does; a list scrolled away keeps its rows.
-        // Read through derivedStateOf, so a scroll recomposes the pane only when the list reaches or leaves its top.
-        val atRestAtTop by remember(scroll) {
-            derivedStateOf { scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0 && !scroll.isScrollInProgress }
-        }
-        if (atRestAtTop) scroll.requestScrollToItem(0)
+        val scroll = rememberListAtTop()
         PhoneMotion.Scroll(scroll)
         LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("tasks-list"), state = scroll, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2)) {
             for (part in list.parts) {

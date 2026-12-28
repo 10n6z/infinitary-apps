@@ -17,6 +17,11 @@ import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.get
 import com.getinfinitary.kit.list
 import com.getinfinitary.kit.text
+import com.getinfinitary.kit.whole
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -108,6 +113,32 @@ class YourAsksTest : PhoneScreenFixture() {
         compose.onNodeWithTag("ask-ask-rows").assertIsDisplayed()
         compose.onNodeWithTag("ask-ask-secrets").assertDoesNotExist()
         picture("your-asks-search")
+    }
+
+    /**
+     * INF-16976's approved plan: Your asks lists the newest message first. A message that arrives while the list rests at
+     * its top shows there, as a new row does on Tasks. The window is the emulator journeys' phone, which the older
+     * messages overfill.
+     */
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun aNewMessageShowsAtTheTopOfAListAtItsTop() {
+        val asks = fixture["asks"]!!.jsonObject
+        val older = JsonObject(asks + ("asks" to JsonArray(asks["asks"].list.filter { it["id"].text !in setOf("ask-secrets", "ask-gone") })))
+        val served = mutableMapOf(PhoneRequest.`board`.raw to fixture["board"]!!, PhoneRequest.`asks`.raw to older)
+        val computer = StandInComputer(served)
+        val session = inReach(computer, changes = listOf(PhoneContract.taskAsksRead))
+        compose.onNodeWithTag("tab-tasks").performClick()
+        compose.onNodeWithTag("tasks-show-asks").performClick()
+        until { computer.answer(); session.asks.answer.value != null }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ask-ask-secrets").assertDoesNotExist()
+        compose.onNodeWithTag("ask-ask-rows").assertIsDisplayed()
+
+        val first = session.asks.answer.value
+        served[PhoneRequest.`asks`.raw] = JsonObject(asks + ("seq" to JsonPrimitive(asks["seq"].whole!! + 1)))
+        computer.frame("t" to "push", "seq" to 1, "channel" to "inf:event", "payload" to mapOf("type" to "task_asks"))
+        until { computer.answer(); session.asks.answer.value !== first }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ask-ask-secrets").assertIsDisplayed()
     }
 
     /** docs/task-board.md: a task row reads its short name in its title's place, on this list as on Tasks. */
