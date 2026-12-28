@@ -186,7 +186,11 @@ Leaving accounts out never brings in a model under Not in use:
 the levels are read with the left-out models in and those models then taken out (`ModelSlots.routable`),
 so a task whose placed models are all on accounts that leave its project out waits,
 whatever else is signed in where it runs.
-When no model is left, the task waits as on spent allowance, and the feed says no account may run the project and where to allow one (`placementUseOnWait`).
+When no model is left,
+wherever the task may run,
+one whose computer the app picks included,
+the task waits as on spent allowance,
+and the feed says no account may run the project and where to allow one (`placementUseOnWait`).
 A move by hand onto an account whose Use on leaves out the task's project is refused in a sentence (`TaskMoves.switchAccount`).
 A limit saved while a conversation is open takes hold at its next turn: a conversation whose account now leaves its project out takes no turn there and lets go with its words kept; its reopen binds an account the project allows, a sibling included, or waits, and only then says the wait once, so no line asks for a Settings change while the task carries on (`CrewTurns.runTurn`, `CrewSessions.openResumed`, `leftOutUnsaid`).
 A reopen that finds no account at all waits the same way when Use on is why, every account on that serves its model leaving the project out (`ResumeAccount.leftOut`); with no such account it opens as it did before.

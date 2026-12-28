@@ -9,6 +9,7 @@ import type { ComputerLoadReading } from "@shared/load";
 import { namesOffering, offeringKey } from "@shared/modelSlots";
 import {
   directionQuote,
+  MODEL_WAIT,
   ONE_TASK_ROOM_WAIT,
   PLACEMENT_FACT_MAX_AGE_MS,
   PLACEMENT_FACTS_ORDER,
@@ -41,8 +42,10 @@ import { actualComputerPool, type PoolChoice, withLeftOut } from "../routing/com
 import {
   evaluatePlacement,
   floorHold,
+  keptByUseOn,
   type LeftOut,
   leftOutComputers,
+  leftOutHold,
   type PlacementCandidate,
   pickable,
   resolvePlacementRequirements,
@@ -130,6 +133,8 @@ export type AutomaticWait = {
    * as a start refused for it is held. `place` is the host in a person's words.
    */
   signIn?: { computerId: string | null; host: string; place: string };
+  /** Use on alone keeps the task from a model (`leftOutHold`): the start words the wait (`heldForUseOn`). */
+  useOnOnly?: true;
   leftOut?: NamedLeftOut[];
 };
 
@@ -422,6 +427,8 @@ export class AutomaticPlacement {
           !preview.named?.exact &&
           offeringKey(preview.result.choice) !== offeringKey(committed) &&
           namesOffering(preview.named?.model ?? "", committed);
+        if (preview && keptByUseOn(preview))
+          return { wait: MODEL_WAIT, useOnOnly: true } satisfies AutomaticWait;
         if (preview?.named && (!preview.named.served || swapped))
           return {
             wait: placementNamedModelWait(preview.named.model),
@@ -753,8 +760,11 @@ export class AutomaticPlacement {
           );
           // A wait for the level is held on that level's reset alone.
           const signIn = held ? undefined : signInHold(candidates, decision.candidates);
+          const useOnOnly =
+            shown.kind === "model" && !held && !signIn && leftOutHold(decision.candidates);
           wait = {
             wait: shown,
+            ...(useOnOnly ? { useOnOnly } : {}),
             ...(held ? { held } : {}),
             ...(signIn
               ? { signIn: { ...signIn, place: this.forgeWord(origin, signIn.host) } }

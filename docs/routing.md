@@ -366,6 +366,9 @@ It also holds a premium ask that computer cannot serve on the premium reset, and
 Only in-reach, work-enabled computers with matching platform, known tools, project access, a model choice and fresh valid resources qualify.
 A computer whose project host refused its read for want of a sign-in the app makes reads project access unavailable, naming that host; when no computer qualifies, the task waits on that sign-in rather than on the comparison (`signInHold`, `docs/forge.md`).
 A preview with no choice still qualifies a computer whose caller declares a runtime default (`runtimeDefault`); `AutomaticPlacement` declares it for the home only, which starts such a task as a This computer task starts.
+A computer where Use on alone leaves no model (`keptByUseOn`) never qualifies on its runtime default,
+so the comparison ends in the Use on wait (`leftOutHold`) with no computer chosen,
+unless another computer takes the task or a level's reset or a sign-in would.
 No model choice without a runtime default, an absent preview, a premium/escalation downgrade, stale or missing resources, and an unreadable computer identity each carry a typed rejection.
 A wait in which some computer was refused for the downgrade alone (`model-floor`) and none waits only for room is a wait for the task's own tier (`placementFloorHold`).
 `floorHold` returns the route that wait holds on: a computer whose reset can end the wait first, then one whose models at that tier all read text only for a task with pictures (`picturesUnread`), then one with no model placed at that tier (`emptyBucket`), and within each one whose routing names a model, then the strongest preference.
