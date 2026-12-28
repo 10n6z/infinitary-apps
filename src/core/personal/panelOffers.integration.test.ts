@@ -212,7 +212,10 @@ describe("an offered action", () => {
       at.integrations.setRule("panel-meals", "add_meal", true);
       at.integrations.setRule("panel-meals", "list_meals", true);
       const spans = (text: string) => fencedSpans(text).map(({ label, words }) => [label, words]);
-      expect(spans((await at.call("list_meals")).text)).toEqual([[GOOGLE_DATA_FENCE, mail]]);
+      // A whole answer stands on lines of its own between its marks; words inside a refusal do not.
+      expect(spans((await at.call("list_meals")).text)).toEqual([
+        [GOOGLE_DATA_FENCE, `\n${mail}\n`],
+      ]);
       const thrown = await at.call("add_meal", MEAL);
       expect(thrown.refused).toBe("refused");
       expect(thrown.text).toMatch(/^add_meal ended in an error: /);
