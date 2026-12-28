@@ -12,6 +12,7 @@ import {
   DEFAULT_CPUS,
   DEFAULT_MEMORY_MIB,
 } from "../../../worker-environments/drivers/container/driver.ts";
+import { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { carryServices } from "../../../worker-environments/lib/carry.ts";
 import type { Exec, ExecValues } from "../../../worker-environments/lib/client.ts";
 import { type Start, scriptInside } from "../../../worker-environments/lib/files.ts";
@@ -95,6 +96,8 @@ export type TaskEnvironmentsOptions = {
   log?: (line: string) => void;
   /** Keeps every copy inside that can be, though the runtime could share it (`StandIns.copyInside`). */
   copyInside?: boolean;
+  /** Holds the questions to a runtime; one of its own unless given. */
+  questions?: Questions;
   /** Stands in for the driver host in a test. */
   hostOf?: (runtime: ContainerRuntime) => DriverHost;
 };
@@ -137,7 +140,8 @@ type Live = TaskEnvironment & { host: DriverHost; id: string; stopRelay: () => v
  */
 export class TaskEnvironments {
   readonly #options: TaskEnvironmentsOptions;
-  readonly #quit = new AbortController();
+  /** Every question to a runtime here, for one asked beside these to end with them. */
+  readonly questions: Questions;
   readonly #hosts = new Map<ContainerRuntime, DriverHost>();
   readonly #live = new Map<string, Live>();
   readonly #rooms = new Map<string, ContainerRoom>();
@@ -153,6 +157,7 @@ export class TaskEnvironments {
 
   constructor(options: TaskEnvironmentsOptions) {
     this.#options = options;
+    this.questions = options.questions ?? new Questions();
     this.#inside = new RelayInside(join(options.scriptsDir, "helpers"));
     this.#execScript = join(options.scriptsDir, "drivers", "container", "exec.sh");
   }
@@ -167,7 +172,7 @@ export class TaskEnvironments {
         stateDir,
         execScript,
         owner,
-        signal: this.#quit.signal,
+        questions: this.questions,
         ...(log ? { log } : {}),
       })
     );
@@ -593,16 +598,12 @@ export class TaskEnvironments {
     return unanswered;
   }
 
-  /** Aborts once these are let go, for a question asked beside them. */
-  get quitting(): AbortSignal {
-    return this.#quit.signal;
-  }
-
-  /** Lets every relay and every question to a runtime go when the app quits, and no question starts after it. Containers stay, for their tasks to find again. */
-  dispose(): void {
-    this.#quit.abort();
+  /** Lets every relay and every question to a runtime go when the app quits, and no question starts after it. Settles once no question runs (`Questions.end`). Containers stay, for their tasks to find again. */
+  dispose(): Promise<void> {
+    const ended = this.questions.end();
     for (const taskId of new Set([...this.#live.keys(), ...this.#rooms.keys()]))
       this.#letGo(taskId);
+    return ended;
   }
 }
 

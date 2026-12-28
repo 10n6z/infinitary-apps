@@ -1616,8 +1616,9 @@ async function buildServices(
     stopStartReads: startReads.stop,
     stopGitRoute: () => {
       // Each container's relay carries to that endpoint, so it goes first.
-      environments.dispose();
-      return gitRoute.close();
+      const asksEnded = environments.dispose();
+      gitRoute.close();
+      return asksEnded;
     },
     supervisor,
     tasks,
