@@ -117,7 +117,7 @@ it.each(["pi", "claude"] as const)(
       },
       backend === "pi" ? fakeBinding("test-account") : { backend, accountId: "test-account" },
     );
-    const emit = session.tools.find((tool) => tool.name === "emit_card");
+    const emit = heldTools(session).find((tool) => tool.name === "emit_card");
     const showing = emit
       ?.run({ title: "Answer", body: "<p>The answer.</p>" })
       .then(() => steps.push("answered"));

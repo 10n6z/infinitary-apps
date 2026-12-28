@@ -311,10 +311,7 @@ function endsWithShortStory(procedure?: CrewmateProcedureFacts): boolean {
  * written out whole, so no help is read before it. The heredoc keeps an
  * apostrophe in the words from ending the shell's quotes.
  */
-export function shortStoryGuide(
-  guides = false,
-  mode: AppToolWordsMode = appToolWordsMode(),
-): string {
+export function shortStoryGuide(guides = false): string {
   const story = `{"title": "fix(cart): keep the total when a line is removed",
  "why": "One sentence: the need this meets.",
  "changed": ["What people using the project gain, 1-5 lines"],
@@ -322,16 +319,13 @@ export function shortStoryGuide(
  "risk": {${RISK_DIMENSIONS.map((key) => `"${key}": "low"`).join(", ")}},
  "open": []}`;
   // i18n-exempt: served only to crewmate models
-  const call =
-    mode === "commands"
-      ? `Run it as written, with no help read first:\n\n${appTool("show_merge_card", mode)} --id merge-change --short-story "$(cat <<'STORY'\n${story}\nSTORY\n)"`
-      : `Call ${appTool("show_merge_card", mode)} with id merge-change and this short_story:\n\n${story}`;
+  const call = `Run it as written, with no help read first:\n\n${appTool("show_merge_card")} --id merge-change --short-story "$(cat <<'STORY'\n${story}\nSTORY\n)"`;
   // A crewmate that cannot open the guides carries the card rules in this prompt.
   const pictures = guides ? `\`${crewGuideCommand("cards")}\`` : "CARD AUTHORING";
   // i18n-exempt: served only to crewmate models
   return `ENDING A CHANGE Once your change is committed, and pushed where it goes through a pull request, one short story ends it: it is the merge card, the pull request's description and your report, in place of one under five headings. ${call}
 
-The app reads the versions, branch and files itself. Rate each risk yourself: "low", or "medium: why" or "high: why" (${RISK_WHY_MAX} characters). Sending it says you read it once as a stranger would. List in open what is unfinished and each finding outside your change: the first mate files them, so file and report none of those yourself. When the answer says the story is your report, send no other; when it stops at someone else's step, report that as it says. Only a changed screen adds views: ${pictures} says how its pictures are taken, and the call's own shape names their fields. Use ${appTool("prepare_change", mode)}'s full story instead when it needs required actions, after-merge steps, validation rows, sections, files or its own commit text.`;
+The app reads the versions, branch and files itself. Rate each risk yourself: "low", or "medium: why" or "high: why" (${RISK_WHY_MAX} characters). Sending it says you read it once as a stranger would. List in open what is unfinished and each finding outside your change: the first mate files them, so file and report none of those yourself. When the answer says the story is your report, send no other; when it stops at someone else's step, report that as it says. Only a changed screen adds views: ${pictures} says how its pictures are taken, and the call's own shape names their fields. Use ${appTool("prepare_change")}'s full story instead when it needs required actions, after-merge steps, validation rows, sections, files or its own commit text.`;
 }
 
 /**

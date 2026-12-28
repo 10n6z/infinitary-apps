@@ -4497,7 +4497,7 @@ Only a crewmate-authored merge card counts as a replacement for a kept merge app
 #### The short story
 
 An ordinary change ends with one short story,
-given to `show_merge_card` as `short_story` (`--short-story` as a command):
+given to `show_merge_card` as `short_story` (`--short-story`):
 the merge card,
 the pull request's description and the crewmate's report all come from it (INF-18951;
 INF-15990's approved plan,
