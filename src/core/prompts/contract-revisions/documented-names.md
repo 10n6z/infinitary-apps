@@ -8,7 +8,7 @@ What the first mate and every crewmate are now told, in `CARD_AUTHORING` (`src/c
 
 - "Call each thing what its maker or documentation calls it, in titles, goals and code too: a repository's id, never its number. Correct a goal, comment or earlier message that does not."
 
-A crewmate is also told, in `file_followup`'s description (`FOLLOWUP_NAMES_RULE`), its one home, which a crewmate served commands reads under followup's call template:
+A crewmate is also told, in the description of `file_followup`'s `goal` (`FOLLOWUP_NAMES_RULE`), its one home, which a crewmate served commands reads under followup's call template:
 
 - "The code and its comments may misname a thing: in the title and goal write the name its maker's documentation uses."
 
@@ -53,3 +53,6 @@ Served sentences altered:
 10. The short story, "What people using the project gain, 1-5 lines".
     Now: "What people using the project gain, and how it was before, 1-5 lines".
     Mark: kept, with how it was before added.
+11. `file_followup`, "Never file progress, captain questions (emit a card), or work you will do yourself."
+    Now: "Never file progress or captain questions (emit a card)."
+    Mark: a repeat, still said by its opening, "instead of doing it", and by "Not for work your own change needs to be finished"; Antigravity's tool list had no room for both.

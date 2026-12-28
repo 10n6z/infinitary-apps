@@ -194,7 +194,6 @@ export function fileFollowupToolDescription(reader = false): string {
     "Also file deferred coverage when a test your change adds needs unbuilt work and no task owns it; this is not a main-line test failure.",
     "Not for an optional improvement (a refactor, extra assurance, a nicer wording): that is one line in your report, and the first mate decides whether the captain sees it.",
     "Not for work your own change needs to be finished, or documents it makes stale: those are yours.",
-    FOLLOWUP_NAMES_RULE,
     ...(reader
       ? []
       : [`Search ${appTool("tasks")} first (text, project); if matched, report its key instead.`]),
@@ -205,7 +204,7 @@ export function fileFollowupToolDescription(reader = false): string {
     "For a host-record takeover, file Take over: my branch in a fresh task, then needs_firstmate to start it now; no merge prerequisite, never to bypass consent or repeat an unknown effect.",
     `Set blocks_me only for a dependency your task cannot merge without (stops closing${reader ? "" : "; files at high, or urgent when your task is"}).`,
     "For a test failure, pass test_failure true and test_path (missing path refused; duplicates return existing key).",
-    "Never file progress, captain questions (emit a card), or work you will do yourself.",
+    "Never file progress or captain questions (emit a card).",
   ].join(" ");
 }
 
@@ -230,8 +229,9 @@ const FOLLOWUP_FOUND = {
   ),
   goal: Type.String({
     title: "What done looks like, by documented names, not the code's",
-    description:
-      "What done looks like: one sentence, then any lines a procedure you follow puts in the goal",
+    // The rule sits here, not in the tool's description: Antigravity's tool list
+    // is full, and its field descriptions go to the instructions instead.
+    description: `What done looks like: one sentence, then any lines a procedure you follow puts in the goal. ${FOLLOWUP_NAMES_RULE}`,
   }),
   why: Type.String({
     description:
