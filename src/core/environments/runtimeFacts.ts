@@ -11,10 +11,14 @@ import { onSearchPath } from "../userBin";
 /** How long a runtime's own program may take to say how it is before it counts as not answering. */
 export const FACT_MS = 10_000;
 
-/** What a container runtime of this computer says of itself now. Podman's first answer in a home makes its store there. */
+/**
+ * What a container runtime of this computer says of itself now. Podman's first
+ * answer in a home makes its store there, so a late one is left to finish: ended
+ * each time, it would never be ready. Only the signal `ask` holds ends it.
+ */
 export async function runtimeFact(
   runtime: ContainerRuntime,
-  ask: () => Promise<unknown> = () => RUNTIMES[runtime](() => hostEnv()).host(),
+  ask: () => Promise<unknown>,
   env: NodeJS.ProcessEnv = hostEnv(),
 ): Promise<RuntimeFact> {
   if (hostPlatform() === "win32") return { runtime, state: "unsupported" };
@@ -33,6 +37,15 @@ export async function runtimeFact(
   clearTimeout(limit);
   return { runtime, state };
 }
+
+/** How a caller asks a runtime of this computer how it is. */
+export type RuntimeAsk = (runtime: ContainerRuntime) => Promise<RuntimeFact>;
+
+/** Asks the runtimes here with no containers at hand, until `quit` ends every question and lets none start. */
+export const runtimeFactUntil =
+  (quit: AbortSignal): RuntimeAsk =>
+  (runtime) =>
+    runtimeFact(runtime, () => RUNTIMES[runtime](() => hostEnv(), quit).host());
 
 /**
  * Refuses a task a container cannot hold, before anything of it is made: a

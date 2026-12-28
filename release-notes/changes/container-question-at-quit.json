@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "container-question-at-quit",
+      "reason": "Quitting now ends a question to a container app that is still being answered. The program it left behind ran in the background after the app had gone, so no screen or choice a person has changes."
+    }
+  ]
+}

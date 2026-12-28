@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -14,7 +14,7 @@ import { type AddressInfo, connect } from "node:net";
 import { join, relative, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import type { LoadDemand } from "@shared/load";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   containersHere,
   freePort,
@@ -24,14 +24,16 @@ import {
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
 import { carryServices } from "../../../worker-environments/lib/carry.ts";
+import { sweepHomeContainers } from "../homeMove/joinedContainers";
 import { configureGitRoute } from "../hostEnv";
 import { LoadLine } from "../placed/loadLine";
 import { readProcesses } from "../placed/processResources";
-import { computerEnvironments } from "./computerEnvironments";
+import { computerEnvironments, endEveryContainer } from "./computerEnvironments";
 import { inProcess } from "./containerDriver";
 import { DriverHost } from "./driverHost";
 import { gitCarrier } from "./gitCarrier";
 import { RelayInside } from "./relayInside";
+import { runtimeFactUntil } from "./runtimeFacts";
 import { TaskEnvironments, type TaskEnvironmentsOptions } from "./taskEnvironments";
 
 /**
@@ -69,12 +71,19 @@ beforeEach(async () => {
 
 afterEach(async () => {
   for (const one of opened) one.dispose();
+  vi.unstubAllEnvs();
   configureGitRoute(undefined);
   endpoint.closeAllConnections();
   await new Promise((done) => endpoint.close(done));
 });
 
 const RUNTIME = RUNTIME_HERE;
+
+/** Whether a program runs: a zombie has ended, and only waits for its parent to read it. */
+function alive(pid: number): boolean {
+  const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+  return stdout.trim() !== "" && !stdout.trim().startsWith("Z");
+}
 
 const hostOf = (stateDir: string, owner: string) => here.hostOf(stateDir, owner);
 
@@ -425,6 +434,110 @@ const QUIET = {
     memoryPressure: "normal",
   },
 } as const;
+
+describe.skipIf(process.platform === "win32")("a question to a runtime at quit", () => {
+  // One answer for both runtimes' info, one container for `ps`, and an inspect of one the app did not make.
+  const ANSWERS = {
+    info: '{"OSType":"linux","Architecture":"arm64","NCPU":4,"MemTotal":8589934592,"host":{"arch":"arm64","cpus":4,"memTotal":8589934592,"cgroupControllers":[]}}',
+    ps: "4c01db0b339c",
+    inspect:
+      '[{"Id":"4c01db0b339c","Config":{"Labels":{}},"State":{"Running":true,"StartedAt":"2026-12-27T08:00:00Z"}}]',
+  };
+  // As podman does for its version: a stand-in starts another program and waits for it before it
+  // answers. The first `answered` questions, over every runtime, it answers at once.
+  const standIn = (runtime: "docker" | "podman", answered = 0) => {
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    for (const [question, answer] of Object.entries(ANSWERS))
+      writeFileSync(join(bin, `${question}.txt`), answer);
+    const script = `#!/bin/sh
+echo "${runtime} $1" >>"${join(root, "asked")}"
+[ "$(wc -l <"${join(root, "asked")}")" -le ${answered} ] && exec cat "${bin}/$1.txt"
+sleep 60 &
+echo "$$ $!" >>"${join(root, "pids")}"
+wait
+`;
+    writeFileSync(join(bin, runtime), script);
+    chmodSync(join(bin, runtime), 0o755);
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH ?? ""}`);
+  };
+  const asked = () => readFileSync(join(root, "asked"), "utf8").trim().split("\n");
+  const running = () =>
+    existsSync(join(root, "pids"))
+      ? readFileSync(join(root, "pids"), "utf8")
+          .split(/\s+/)
+          .filter((pid) => pid && alive(Number(pid)))
+      : [];
+  const profile = (dataDir: string) =>
+    computerEnvironments({
+      dataDir,
+      resourcesDir: root,
+      folderOf: (taskId) => join(dataDir, taskId),
+      runsInside: () => true,
+      log: () => {},
+    });
+  /** The driver's record of a runtime, which says containers were made in it here. */
+  const used = (dataDir: string, ...runtimes: string[]) => {
+    for (const runtime of runtimes)
+      mkdirSync(join(dataDir, "environments", runtime), { recursive: true });
+  };
+  afterEach(() => {
+    for (const pid of running()) process.kill(Number(pid), "SIGKILL");
+  });
+
+  // Batch check run 52226029920: the app quit and left `podman info`, and the `dpkg-query` it had
+  // started, running.
+  it("ends the runtime's program and what that started, on every way it is asked", async () => {
+    standIn("podman");
+    const own = profile(join(root, "data"));
+    // Settings on the home asks through the containers; a work computer asks beside them.
+    const facts = [own.fact("podman"), runtimeFactUntil(own.quitting)("podman")];
+    await vi.waitFor(() => expect(running()).toHaveLength(4), { timeout: 10_000 });
+    own.dispose();
+    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+    expect((await Promise.all(facts)).map(({ state }) => state)).toEqual(["stopped", "stopped"]);
+  }, 20_000);
+
+  // A question ended at quit reads as a runtime that stopped, which would send the sweep on to the
+  // next one, and then to the containers of the work service this home took over.
+  const SWEEP = ["docker", "podman", "podman"].flatMap((runtime) =>
+    ["info", "info", "ps", "inspect"].map((question) => `${runtime} ${question}`),
+  );
+  it.each(SWEEP.map((question, at) => ({ question, at })))(
+    "leaves none running and starts none when the start's sweep is cut at question $at, $question",
+    async ({ at }) => {
+      standIn("docker", at);
+      standIn("podman", at);
+      const homeData = join(root, "data");
+      used(homeData, "docker", "podman");
+      used(join(homeData, "work"), "podman");
+      const own = profile(homeData);
+      const swept = sweepHomeContainers({
+        environments: own,
+        tasks: { get: () => undefined },
+        homeData,
+      });
+      await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
+      own.dispose();
+      // Before the sweep is awaited: a question left running holds the sweep until it ends by itself.
+      await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+      await swept;
+      expect((await runtimeFactUntil(own.quitting)("podman")).state).toBe("stopped");
+      expect(asked()).toEqual(SWEEP.slice(0, at + 1));
+    },
+    20_000,
+  );
+
+  // A computer removed from its first mate clears its containers after its own work has stopped.
+  it("still asks for a profile's last containers after that profile's quit", async () => {
+    standIn("podman", 4);
+    const dataDir = join(root, "data");
+    used(dataDir, "podman");
+    profile(dataDir).dispose();
+    expect(await endEveryContainer({ dataDir, log: () => {} })).toBe(true);
+    expect(asked()).toEqual(["podman info", "podman info", "podman ps", "podman inspect"]);
+  }, 20_000);
+});
 
 describe.skipIf(process.platform === "win32")("a container's git", () => {
   it("reaches the endpoint with the task's key added outside, whatever a command inside sends", async () => {

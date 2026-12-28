@@ -114,6 +114,7 @@ type Live = TaskEnvironment & { host: DriverHost; id: string; stopRelay: () => v
  */
 export class TaskEnvironments {
   readonly #options: TaskEnvironmentsOptions;
+  readonly #quit = new AbortController();
   readonly #hosts = new Map<ContainerRuntime, DriverHost>();
   readonly #live = new Map<string, Live>();
   readonly #rooms = new Map<string, ContainerRoom>();
@@ -136,7 +137,14 @@ export class TaskEnvironments {
     const execScript = this.#execScript;
     return (
       hostOf?.(runtime) ??
-      containerHost({ runtime, stateDir, execScript, owner, ...(log ? { log } : {}) })
+      containerHost({
+        runtime,
+        stateDir,
+        execScript,
+        owner,
+        signal: this.#quit.signal,
+        ...(log ? { log } : {}),
+      })
     );
   }
 
@@ -446,8 +454,14 @@ export class TaskEnvironments {
     return unanswered;
   }
 
-  /** Lets every relay go when the app quits. Containers stay, for their tasks to find again. */
+  /** Aborts once these are let go, for a question asked beside them. */
+  get quitting(): AbortSignal {
+    return this.#quit.signal;
+  }
+
+  /** Lets every relay and every question to a runtime go when the app quits, and no question starts after it. Containers stay, for their tasks to find again. */
   dispose(): void {
+    this.#quit.abort();
     for (const taskId of new Set([...this.#live.keys(), ...this.#rooms.keys()]))
       this.#letGo(taskId);
   }
