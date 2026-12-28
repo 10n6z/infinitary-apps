@@ -634,7 +634,7 @@ extension PhoneJourney {
     /// The fix's ask: an open question on a card, such as Discard, "keeps its buttons in view while the card changes". At a
     /// large text size the pager fits beside the message box until it counts a new card, then takes a row of its own from
     /// the card. With `readFirst` the question opens while reading has stepped the top bar and the bottom row aside on an
-    /// iPhone, and a tap on the card's head brings them back, which left a blank as tall as the row under the buttons.
+    /// iPhone, and a tap on the card's head brings them back, which could leave a blank as tall as the row under the buttons.
     private func verifyQuestionStaysInViewAsACardArrives(readFirst: Bool) async throws {
         let iPad = UIDevice.current.userInterfaceIdiom == .pad
         try await relaunch(englishPhone + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
