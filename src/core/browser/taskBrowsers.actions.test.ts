@@ -106,7 +106,7 @@ describe("piece 4 browser actions", () => {
   });
 
   it("stops a pick after the press that opens a list moved the page", async () => {
-    // Maintainer's review of the list pick: the press may move the page, and the old element number then names nothing of it.
+    // The press that opens a list may move the page, and the old element number then names nothing of it.
     const { browsers, pages } = harness();
     const browser = browsers.forTask("t1");
     await browser.navigate({ url: "http://localhost:5173" });

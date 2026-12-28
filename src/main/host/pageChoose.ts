@@ -54,7 +54,7 @@ export const CHOOSE_OPTION = `function (wanted, orType) {
   for (let at = 0; at < holders.length; at += 1) {
     const holder = holders[at];
     for (const element of [holder, ...holder.querySelectorAll("[aria-controls], [aria-owns]")]) {
-      named(element, holder === this && role === "combobox");
+      named(element, holder === this && role === "combobox" && (element === this || element.matches("input, textarea")));
     }
     if (holder.matches('[role="option"]')) options.add(holder);
     for (const option of holder.querySelectorAll('[role="option"]')) options.add(option);

@@ -1872,7 +1872,15 @@ over a page recorded from the engine (`tests/fixtures/drawn-keys/reading.json`),
 and that other words there refuse nothing.
 `outline.test.ts` also holds every line of a long page with its words and whether the window shows it, a line the host could not place read as where its parent is.
 `changes.test.ts` holds unchanged outlines, additions and removals with old and current numbers, repeated lines, and bounded work and output for a wholesale replacement.
-`taskBrowsers.actions.test.ts` holds hover, drag, multi-field fill without submitting, edge scrolls, a stale destination or later field refusing before input, stopping a fill on a page move, element captures and whole-page privacy and captain-control guards.
+`taskBrowsers.actions.test.ts` holds hover,
+drag,
+multi-field fill without submitting,
+edge scrolls,
+a stale destination or later field refusing before input,
+stopping a fill,
+or a pick after the press that opens its list,
+on a page move,
+element captures and whole-page privacy and captain-control guards.
 `outline.test.ts` also holds a frame's document read under its site's line with refs to its controls, a frame it could not read, a human check's frame named with its controls' refs carrying its site, and a value the captain typed inside a frame hidden.
 `taskBrowsers.actions.test.ts` also holds every action on a human check's control refused before anything reaches the page, while the rest of the page stays the crewmate's.
 `taskBrowsers.handoff.test.ts` holds `withdraw` keeping the browser and its pages and handing the commands back, refused with nothing waiting and once the captain holds the browser.
@@ -1941,7 +1949,14 @@ and past a `debugger` statement of its own.
 On Linux it also waits until the browser has slowed the hidden page.
 It then drags in a list on the page and in one inside a frame from another site.
 Each item lands, and the drag waits for no frame at each move.
-Its second journey picks options from scrolled, closed, framed and native lists, keeps typing into a field that completes, and checks each refusal leaves the page unchanged.
+Its second journey picks options from scrolled,
+closed,
+framed and native lists,
+keeps typing into a field that completes,
+refuses a label held only by a list that another list controls,
+leaves a picked option of a list that takes several picked,
+stops a pick when the press that opens its list moves the page,
+and checks each refusal leaves the page unchanged.
 `offscreenInput.test.ts` holds the input on a page drawn offscreen, through the host's own routing against a stand-in protocol.
 Every list of up to three inputs reaches the page in the order given, each in the document under it and a drag in the one it began in, whatever order the browser answers in.
 A click in a frame lands at the same place inside it across 1,000 generated moved, turned, slanted, scaled and flipped frames.
