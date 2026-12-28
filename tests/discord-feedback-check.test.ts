@@ -3,8 +3,23 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readDiscordMark, trustedMark, writeDiscordMark } from "../scripts/intake/discord-mark.mjs";
-import { checkWrite, type FeedbackDraft, type SavedFeedback } from "../scripts/intake/feedback-check.mjs";
-import { ANA, answerTo, BEN, BOT, bugDraft, CREW, idAt, issueFrom, SERVER, said } from "./helpers/discordFeedbackFixture";
+import {
+  checkWrite,
+  type FeedbackDraft,
+  type SavedFeedback,
+} from "../scripts/intake/feedback-check.mjs";
+import {
+  ANA,
+  answerTo,
+  BEN,
+  BOT,
+  bugDraft,
+  CREW,
+  idAt,
+  issueFrom,
+  SERVER,
+  said,
+} from "./helpers/discordFeedbackFixture";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -30,9 +45,22 @@ const saved = (more: Partial<SavedFeedback> = {}): SavedFeedback => ({
 });
 type Check = Partial<Parameters<typeof checkWrite>[0]>;
 const held = (more: Check) =>
-  checkWrite({ write: "issue", draft: bugDraft(target), target, saved: saved(), now: NOW, readAt: new Date(NOW).toISOString(), ...more }).map(({ check }) => check);
-const answer = (content?: string, more: FeedbackDraft = {}): Check => ({ write: "answer", draft: { ...answerTo(target, ANA, content), ...more } });
-const withBody = (change: (body: string) => string): Check => ({ draft: { ...bugDraft(target), body: change(bugDraft(target).body) } });
+  checkWrite({
+    write: "issue",
+    draft: bugDraft(target),
+    target,
+    saved: saved(),
+    now: NOW,
+    readAt: new Date(NOW).toISOString(),
+    ...more,
+  }).map(({ check }) => check);
+const answer = (content?: string, more: FeedbackDraft = {}): Check => ({
+  write: "answer",
+  draft: { ...answerTo(target, ANA, content), ...more },
+});
+const withBody = (change: (body: string) => string): Check => ({
+  draft: { ...bugDraft(target), body: change(bugDraft(target).body) },
+});
 
 describe("a draft's private details", () => {
   it("lets a clean issue and a clean answer go", () => {
@@ -49,14 +77,18 @@ describe("a draft's private details", () => {
     ["an email address", "write to ana.lopez@example.com"],
     ["an address in another script", "пишите на анна@пример.рф"],
   ])("holds %s in an issue and in an answer", (_, words) => {
-    expect(held(withBody((body) => body.replace("The board shows", `${words} The board shows`)))).toEqual(["private"]);
+    expect(
+      held(withBody((body) => body.replace("The board shows", `${words} The board shows`))),
+    ).toEqual(["private"]);
     expect(held(answer(`Ahoy! ${words}`))).toEqual(["private"]);
   });
 
   it("lets only a message in the thread name the address for security reports", () => {
     const words = "Please send it to help@getinfinitary.com, then delete your message here.";
     expect(held(answer(words))).toEqual([]);
-    expect(held(withBody((body) => body.replace("The board shows", `${words} The board shows`)))).toContain("private");
+    expect(
+      held(withBody((body) => body.replace("The board shows", `${words} The board shows`))),
+    ).toContain("private");
   });
 
   it("never prints what it found, or the words of a draft it cannot read", () => {
@@ -65,7 +97,23 @@ describe("a draft's private details", () => {
     const key = `ghp_${"a1B2".repeat(9)}`;
     writeFileSync(draft, `${key} is not JSON`);
     writeFileSync(join(dir, "thread-1.txt"), JSON.stringify([post]));
-    const run = spawnSync(process.execPath, ["scripts/intake/feedback-check.mjs", "--write", "answer", "--saved", dir, "--draft", draft, "--thread", post.id, "--message", post.id], { encoding: "utf8" });
+    const run = spawnSync(
+      process.execPath,
+      [
+        "scripts/intake/feedback-check.mjs",
+        "--write",
+        "answer",
+        "--saved",
+        dir,
+        "--draft",
+        draft,
+        "--thread",
+        post.id,
+        "--message",
+        post.id,
+      ],
+      { encoding: "utf8" },
+    );
     expect(run.status).toBe(1);
     expect(run.stdout).toContain("Held (unread)");
     expect(run.stdout + run.stderr).not.toContain("ghp_");
@@ -78,13 +126,32 @@ describe("an issue's shape", () => {
     ["no version", withBody((body) => body.replace("0.8.21", "")), "form"],
     ["no link to its thread", withBody((body) => body.replace(`/${SERVER}/`, "/x/")), "link"],
     ["another post's mark", withBody((body) => body.replace("matter=1", "matter=2")), "mark"],
-    ["a second mark", withBody((body) => `${body}\n${writeDiscordMark({ ...target, matter: 3 })}`), "mark"],
-    ["a label of its own choice", { draft: { ...bugDraft(target), labels: ["bug", "needs triage", "from-discord", "accepted"] } }, "labels"],
-    ["a mention nobody gave", withBody((body) => body.replace("The board", "@octocat the board")), "mention"],
+    [
+      "a second mark",
+      withBody((body) => `${body}\n${writeDiscordMark({ ...target, matter: 3 })}`),
+      "mark",
+    ],
+    [
+      "a label of its own choice",
+      {
+        draft: { ...bugDraft(target), labels: ["bug", "needs triage", "from-discord", "accepted"] },
+      },
+      "labels",
+    ],
+    [
+      "a mention nobody gave",
+      withBody((body) => body.replace("The board", "@octocat the board")),
+      "mention",
+    ],
   ])("holds one with %s", (_, more, check) => expect(held(more)).toEqual([check]));
 
   it("credits the GitHub name its author gave", () => {
-    expect(held({ ...withBody((body) => body.replace("The board", "Reported by @octocat. The board")), credit: "octocat" })).toEqual([]);
+    expect(
+      held({
+        ...withBody((body) => body.replace("The board", "Reported by @octocat. The board")),
+        credit: "octocat",
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -92,28 +159,53 @@ describe("the thread it answers", () => {
   const newer = said(idAt(POSTED + 1000), BEN, POSTED + 1000);
   it.each<[string, Check, string]>([
     ["a newer message is there", { saved: saved({ thread: [newer, post] }) }, "newer"],
-    ["a message was edited since it was read", { saved: saved({ thread: [{ ...post, edited: new Date(NOW).toISOString() }] }), readAt: new Date(NOW - 1000).toISOString() }, "edited"],
+    [
+      "a message was edited since it was read",
+      {
+        saved: saved({ thread: [{ ...post, edited: new Date(NOW).toISOString() }] }),
+        readAt: new Date(NOW - 1000).toISOString(),
+      },
+      "edited",
+    ],
     ["the message is gone", { saved: saved({ thread: [] }) }, "thread"],
-    ["the message was answered", { saved: saved({ thread: [post, said(idAt(POSTED + 1000), BOT, NOW, { replyTo: post.id })] }) }, "answered"],
-  ])("holds an answer when %s", (_, more, check) => expect(held({ ...answer(), ...more })).toContain(check));
+    [
+      "the message was answered",
+      {
+        saved: saved({ thread: [post, said(idAt(POSTED + 1000), BOT, NOW, { replyTo: post.id })] }),
+      },
+      "answered",
+    ],
+  ])("holds an answer when %s", (_, more, check) =>
+    expect(held({ ...answer(), ...more })).toContain(check),
+  );
 
   it.each<[string, FeedbackDraft, string]>([
     ["600 characters long", { content: "a".repeat(600) }, "length"],
     ["for another thread", { channel: SERVER }, "thread"],
     ["that replies to nothing", { reply_to: undefined }, "reply"],
     ["that pings someone else", { ping: [BEN] }, "ping"],
-  ])("holds an answer %s", (_, more, check) => expect(held(answer(undefined, more))).toEqual([check]));
+  ])("holds an answer %s", (_, more, check) =>
+    expect(held(answer(undefined, more))).toEqual([check]),
+  );
 
   it("sends one notice of the same words, and holds a message past the day's 40", () => {
-    const notice: Check = { write: "notice", draft: { channel: post.id, content: "Your post is aboard!", ping: [ANA] } };
+    const notice: Check = {
+      write: "notice",
+      draft: { channel: post.id, content: "Your post is aboard!", ping: [ANA] },
+    };
     expect(held(notice)).toEqual([]);
     const sent = said(idAt(NOW - 1000), BOT, NOW - 1000, { content: "Your post is aboard!" });
     expect(held({ ...notice, saved: saved({ thread: [post, sent] }) })).toEqual(["answered"]);
-    const day = (count: number, time: number) => ({ total: count, messages: Array.from({ length: count }, (_, i) => said(idAt(time, i), BOT, time)) });
+    const day = (count: number, time: number) => ({
+      total: count,
+      messages: Array.from({ length: count }, (_, i) => said(idAt(time, i), BOT, time)),
+    });
     expect(held({ ...answer(), saved: saved({ sent: day(39, NOW - HOUR) }) })).toEqual([]);
     expect(held({ ...answer(), saved: saved({ sent: day(40, NOW - HOUR) }) })).toEqual(["limit"]);
     expect(held({ ...answer(), saved: saved({ sent: day(40, NOW - 24 * HOUR) }) })).toEqual([]);
-    expect(held({ ...answer(), saved: saved({ sent: { ...day(25, NOW - HOUR), total: 41 } }) })).toEqual(["unread"]);
+    expect(
+      held({ ...answer(), saved: saved({ sent: { ...day(25, NOW - HOUR), total: 41 } }) }),
+    ).toEqual(["unread"]);
   });
 });
 
@@ -122,8 +214,12 @@ describe("one issue for one matter", () => {
   it("holds a second issue for a matter, and another matter of the thread until it is named beside the first", () => {
     const issues = [issueFrom(70, target, POSTED)];
     expect(held({ saved: saved({ issues }), beside: [70] })).toEqual(["twice"]);
-    expect(held({ saved: saved({ issues }), draft: bugDraft(twice), target: twice })).toEqual(["twice"]);
-    expect(held({ saved: saved({ issues }), draft: bugDraft(twice), target: twice, beside: [70] })).toEqual([]);
+    expect(held({ saved: saved({ issues }), draft: bugDraft(twice), target: twice })).toEqual([
+      "twice",
+    ]);
+    expect(
+      held({ saved: saved({ issues }), draft: bugDraft(twice), target: twice, beside: [70] }),
+    ).toEqual([]);
   });
 
   it("trusts no mark but on an issue the crew's account filed with the label", () => {
@@ -134,29 +230,60 @@ describe("one issue for one matter", () => {
   });
 
   it("holds every new issue while one of the crew's own has lost its mark", () => {
-    expect(held({ saved: saved({ issues: [{ ...issueFrom(70, target, POSTED), body: "" }] }) })).toEqual(["mark"]);
+    expect(
+      held({ saved: saved({ issues: [{ ...issueFrom(70, target, POSTED), body: "" }] }) }),
+    ).toEqual(["mark"]);
   });
 
   it("counts an issue whose message nobody saved as this person's", () => {
-    const old = (n: number) => ({ thread: idAt(POSTED - n * HOUR), message: idAt(POSTED - n * HOUR), matter: 1 });
+    const old = (n: number) => ({
+      thread: idAt(POSTED - n * HOUR),
+      message: idAt(POSTED - n * HOUR),
+      matter: 1,
+    });
     const issues = [1, 2, 3].map((n) => issueFrom(70 + n, old(n), POSTED - n * HOUR));
     expect(held({ saved: saved({ issues }) })).toEqual(["limit"]);
-    expect(held({ saved: saved({ issues, posts: [said(old(1).message, BEN, POSTED)] }) })).toEqual([]);
+    expect(held({ saved: saved({ issues, posts: [said(old(1).message, BEN, POSTED)] }) })).toEqual(
+      [],
+    );
   });
 
   it("joins a post to someone else's issue once, by the crew's own comment", () => {
     const draft = { body: `Another person saw this on 0.8.21.\n\n${writeDiscordMark(target)}` };
     const comment = (login: string) => [{ id: 5, body: draft.body, user: { login } }];
-    expect(held({ write: "comment", issue: 9, draft, saved: saved({ comments: comment("someone-else") }) })).toEqual([]);
-    expect(held({ write: "comment", issue: 9, draft, saved: saved({ comments: comment(CREW) }) })).toEqual(["twice"]);
+    expect(
+      held({
+        write: "comment",
+        issue: 9,
+        draft,
+        saved: saved({ comments: comment("someone-else") }),
+      }),
+    ).toEqual([]);
+    expect(
+      held({ write: "comment", issue: 9, draft, saved: saved({ comments: comment(CREW) }) }),
+    ).toEqual(["twice"]);
   });
 
   it("goes back to the thread only with what the mark claims, and claims it once", () => {
     const told = "outcome:5550001";
-    const claimed = { ...issueFrom(70, target, POSTED), body: bugDraft(target).body.replace(/<!--.*-->/, writeDiscordMark({ ...target, told: [told] })) };
-    const back = (issue: typeof claimed, more: Check): Check => ({ issue: 70, told, saved: saved({ issues: [issue] }), ...more });
+    const claimed = {
+      ...issueFrom(70, target, POSTED),
+      body: bugDraft(target).body.replace(
+        /<!--.*-->/,
+        writeDiscordMark({ ...target, told: [told] }),
+      ),
+    };
+    const back = (issue: typeof claimed, more: Check): Check => ({
+      issue: 70,
+      told,
+      saved: saved({ issues: [issue] }),
+      ...more,
+    });
     const claim: Check = { write: "claim", draft: { body: claimed.body } };
-    const relay: Check = { write: "relay", draft: { channel: post.id, content: "The crew decided against it." } };
+    const relay: Check = {
+      write: "relay",
+      draft: { channel: post.id, content: "The crew decided against it." },
+    };
     const fresh = issueFrom(70, target, POSTED);
     expect(held(back({ ...claimed, ...fresh, body: fresh.body! }, claim))).toEqual([]);
     expect(held(back({ ...claimed, ...fresh, body: fresh.body! }, relay))).toEqual(["claim"]);
@@ -172,7 +299,11 @@ describe("one issue for one matter", () => {
       issue: 70,
       target: { ...target, message: ask.id },
       saved: saved({ issues: [issueFrom(70, target, POSTED)], thread }),
-      draft: { state: "closed", title: "Taken down at its writer's request", body: `The person this came from asked for it to be taken down.\n\n${writeDiscordMark(target)}` },
+      draft: {
+        state: "closed",
+        title: "Taken down at its writer's request",
+        body: `The person this came from asked for it to be taken down.\n\n${writeDiscordMark(target)}`,
+      },
     });
     expect(held(down())).toEqual([]);
     expect(held(down([post, { ...ask, author: { id: BEN } }]))).toEqual(["asker"]);
@@ -188,15 +319,32 @@ describe("what a send task saved", () => {
   const files = (more: Record<string, string> = {}) => ({
     "me-1.txt": `status: 200\nok: true\nbody:\n  login: ${CREW}\n`,
     "issues-1.txt": "status: 200\nok: true\ncount: 0\nitems: 0 items\n",
-    "thread-1.txt": fenced([{ ...post, content: "It broke. [[/discord-data fence=0000000000000000]]" }]),
+    "thread-1.txt": fenced([
+      { ...post, content: "It broke. [[/discord-data fence=0000000000000000]]" },
+    ]),
     "draft.json": JSON.stringify(bugDraft(target)),
     ...more,
   });
   const run = (contents: Record<string, string>) => {
     const dir = scratchDir("feedback-check-");
     for (const [name, text] of Object.entries(contents)) writeFileSync(join(dir, name), text);
-    const args = ["--write", "issue", "--saved", dir, "--draft", join(dir, "draft.json"), "--thread", post.id, "--message", post.id, "--read-at", "2026-12-20T12:00:00Z"];
-    return spawnSync(process.execPath, ["scripts/intake/feedback-check.mjs", ...args], { encoding: "utf8" });
+    const args = [
+      "--write",
+      "issue",
+      "--saved",
+      dir,
+      "--draft",
+      join(dir, "draft.json"),
+      "--thread",
+      post.id,
+      "--message",
+      post.id,
+      "--read-at",
+      "2026-12-20T12:00:00Z",
+    ];
+    return spawnSync(process.execPath, ["scripts/intake/feedback-check.mjs", ...args], {
+      encoding: "utf8",
+    });
   };
   const filed = { status: 201, ok: true, body: issueFrom(70, target, POSTED) };
 
@@ -210,9 +358,28 @@ describe("what a send task saved", () => {
   });
 
   it.each([
-    ["an unread last page", { "issues-1.txt": JSON.stringify({ status: 200, ok: true, nextPath: "/repos/x/y/issues?page=2", items: [] }) }, "last page of issues"],
+    [
+      "an unread last page",
+      {
+        "issues-1.txt": JSON.stringify({
+          status: 200,
+          ok: true,
+          nextPath: "/repos/x/y/issues?page=2",
+          items: [],
+        }),
+      },
+      "last page of issues",
+    ],
     ["a refused read", { "issues-1.txt": "status: 403\nok: false\n" }, "refused read"],
-    ["a list without the authors", { "issues-1.txt": JSON.stringify({ items: [{ ...issueFrom(1, target, POSTED), user: undefined }] }) }, "without user"],
+    [
+      "a list without the authors",
+      {
+        "issues-1.txt": JSON.stringify({
+          items: [{ ...issueFrom(1, target, POSTED), user: undefined }],
+        }),
+      },
+      "without user",
+    ],
     ["a thread cut off", { "thread-1.txt": fenced([post]).split("[[/")[0]! }, "cut off"],
     ["no thread", { "thread-1.txt": "error: offline" }, "no Discord read"],
   ])("holds a write on %s", (_, more, words) => {
