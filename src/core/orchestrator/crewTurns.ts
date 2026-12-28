@@ -303,7 +303,14 @@ export class CrewTurns {
         task.heldReview.conversation === task.session?.sessionId
           ? task.heldReview.review
           : undefined;
-      const current = await this.core.refreshReview(task, ids, heldReview);
+      // A turn that leaves the task as it was moves no reviewer to its builder's newest
+      // commit, finished or not; only a new conversation, which read no assignment, takes one.
+      const keepsAssignment =
+        isQuietTurn(task) &&
+        !ids.some((id) => this.core.options.inbox.get(id)?.facts?.kind === "conversation-restart");
+      const current = keepsAssignment
+        ? undefined
+        : await this.core.refreshReview(task, ids, heldReview);
       const assignment =
         current?.text &&
         servesDirections(task.heldAssignment, task.session?.sessionId, current.text, foldsHeard)
@@ -921,7 +928,10 @@ export class CrewTurns {
     // A quiet turn that read a row which moves the task moved it.
     const lookRow = task.quietLook;
     const read = task.turn.rows.filter((id) => !unread.has(id));
-    if (!this.movesNothing(read)) this.endQuietTurn(task, read);
+    const onlyRead = this.movesNothing(read);
+    if (!onlyRead) this.endQuietTurn(task, read);
+    const lookOnly =
+      onlyRead && read.some((id) => this.core.options.inbox.get(id)?.facts?.kind === "quiet-look");
     // A turn still quiet leaves nothing: its closing words are no report.
     const quiet = isQuietTurn(task);
     task.quietLook = undefined;
@@ -1454,6 +1464,7 @@ export class CrewTurns {
         result: declared?.result,
         review: turnReview,
         filed,
+        answersLook: lookOnly && !declared?.needsFirstmate,
       })
     ) {
       // Its own owner acts on it, with no sort.
