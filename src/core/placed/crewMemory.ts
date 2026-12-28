@@ -52,20 +52,22 @@ export const HELD_STALL_US = 500_000;
 /** How long a task goes without being held before a new hold is news again. */
 export const HELD_QUIET_MS = 120_000;
 /**
- * How long the crew is held, its programs stalled, before slowing has failed:
- * long enough for a run's short peak to end or its idle memory to page out.
+ * How long the crew is held, its programs stalled, before slowing has failed.
+ * It gives a run's peak time to end and its idle memory time to page out; a
+ * peak that lasts longer can be limited although it would end by itself.
  */
 export const SLOWING_FAILED_MS = 30_000;
 /**
  * The least share of that time all of the crew's non-idle work stalled at once
  * (`full`). Idle programs do not count, so they protect no heavy task from a limit.
- * On a stalled 8 GiB computer it read 19 to 31%; a crew that still pages out
- * stayed under 5%.
+ * A stalled 8 GiB computer read 19 to 31%. A 40-second peak that ended by
+ * itself read 6 to 12%, so this share does not keep every such peak unlimited.
  */
 export const SLOWING_FAILED_STALL = 0.1;
 /**
  * In a crew rereading two programs continuously, free swap fluctuated up to
- * 15% as pages came back in. A peak that paged out kept over a quarter free.
+ * 15% as pages came back in. A 40-second peak that ended by itself had 11 to
+ * 50% free, so one look that finds swap tight proves nothing.
  */
 export const SWAP_FULL_LEFT = 0.2;
 /** File pages faulted back per second. The low-stall freeze reread over
