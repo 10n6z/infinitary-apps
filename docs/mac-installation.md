@@ -64,21 +64,22 @@ A person or crewmate on that computer reads the file to learn why a try failed, 
 
 ## Opened during an install
 
-macOS's installer checks the new app for several seconds, moves the old one into a temporary folder, puts the new one in its place and deletes the old one.
-A window opened in that time,
+macOS's installer checks the new app for several seconds, and cancels when it then finds the app open.
+Otherwise it moves the old one into a temporary folder, puts the new one in its place and deletes the old one.
+A window opened in the last moments before the move,
 such as by a click in the Dock,
-would go on from the old program,
-whose own path already names the new app;
+is too new for the installer to find, and would go on as the old program with the new app's files,
+since its own path already names the new app;
 macOS's updater takes no feed from a program whose files are deleted, an error that comes at the download and is not shown,
 and then answers no request to install, so its next update would never begin.
 So the window asks macOS which file it really runs and compares it with the one installed (`runsReplacedCopy`, `src/main/installedCopy.ts`), and starts the installed copy in its place:
 
 - as it opens, before it takes a lock or opens the data folder (`leftForInstalledCopy`), waiting up to 10 seconds while no app is in place;
-- once a second for its first 2 minutes, for an install that moves the app away only once the window is up (`followInstall`);
+- once a second for 2 minutes once its start is done and a quit stops its first mate in order, for an install that moves the app away only after that first look (`followInstall`);
 - when it installs an update, in place of asking macOS's updater, once the crew's work is saved (`src/main/host/macUpdates.ts`).
   The copy it starts offers the update again.
 
-An app replaced by hand while it is open keeps running until its next update.
+An app replaced by hand after those 2 minutes keeps running until its next update.
 A copy started this way carries `--from-installed-copy` and never does it again, so a Mac that misreads its files cannot start the app in a loop.
 A command with no window compares the same file on its own clock (`docs/run.md`, "After an update").
 The work a computer does for another runs from a kept copy or is started again by its home, and has no such check.

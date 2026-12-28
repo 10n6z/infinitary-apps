@@ -652,11 +652,6 @@ export async function startApp(
       app.quit();
     }
   } else {
-    if (!windowless)
-      followInstall(() => {
-        startInstalledCopy(process.argv.slice(1));
-        app.quit();
-      });
     watchThroughShippedProgram();
     keepThroughShippedProgram();
     // A folder move's profile is thrown away, its crash files with it.
@@ -1612,6 +1607,12 @@ export async function startApp(
       if (desktop.closeToIcon && !quitsWithWindow) showTrayIcon(reopen);
 
       deferCoreDisposal(app, () => shell.dispose());
+      // Only once a quit stops the first mate in order: an earlier restart would read as a crash
+      // to the next start. An install that already moved this copy away is seen just the same.
+      followInstall(() => {
+        startInstalledCopy(process.argv.slice(1));
+        app.quit();
+      });
     });
     // The window's start leaves a failure to the process's own handlers
     // (./processErrors.ts); a run that could not start ends with its reason,

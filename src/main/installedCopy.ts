@@ -25,7 +25,7 @@ export const FROM_INSTALLED_ARG = "--from-installed-copy";
 /** The longest an install seen here had its app out of place was 1 ms; past this the start goes on as it is. */
 const OUT_OF_PLACE_MS = 10_000;
 
-/** The installer checks the new app for about 9 s here before it moves the old one; a slow Mac takes longer. */
+/** Past the end of an install under way as the window opened: one takes about 9 s here, and a slow Mac longer. */
 const INSTALL_MS = 120_000;
 const READ_EVERY_MS = 1_000;
 
@@ -74,7 +74,7 @@ export function runsReplacedCopy(): boolean {
 
 /** Starts the installed copy once this process ended, which the caller does next. */
 export function startInstalledCopy(args: readonly string[]): void {
-  console.warn("[app] this copy was replaced while it opened; starting the installed one");
+  console.warn("[app] another copy is installed in place of this one; starting it");
   app.relaunch({ args: [...args.filter((arg) => arg !== FROM_INSTALLED_ARG), FROM_INSTALLED_ARG] });
 }
 
@@ -93,10 +93,10 @@ export async function leftForInstalledCopy(): Promise<boolean> {
 }
 
 /**
- * Follows a window opened while the installer still checked the new app, whose
- * copy is moved away only once the window is up. Later replacements wait for
- * the next update (`runsReplacedCopy`, ./host/macUpdates.ts), so an app
- * replaced by hand never restarts under the person.
+ * Follows a window whose copy is moved away only after its first look
+ * (`leftForInstalledCopy`), for its first minutes only: a replacement after
+ * them, as by hand, waits for the next update (`runsReplacedCopy`,
+ * ./host/macUpdates.ts) and never restarts the app under the person.
  */
 export function followInstall(replaced: () => void): void {
   const running = runningProgram();
