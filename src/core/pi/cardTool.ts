@@ -663,9 +663,9 @@ export const untilParamSchema = {
 const untilParam = Type.Unsafe<UntilParam>(untilParamSchema);
 
 function actionParam<Effect extends TSchema>(effect: Effect) {
-  // Open to fields it does not declare, so a retired `keeps_open` reaches
-  // `emitCard` on both runtimes and is refused there rather than dropped
-  // (the Claude client would strip an undeclared field).
+  // Open to fields it does not declare, so each reaches `emitCard` on both
+  // runtimes and is refused there by name (`refuseActionFields`) rather than
+  // dropped (the Claude client would strip an undeclared field).
   return Type.Object(
     {
       id: Type.String(),
@@ -1269,6 +1269,52 @@ function cardTitle(params: EmitCardParams): string {
   return params.title;
 }
 
+/** The schema of the tool a call came by, as far as its field names go. */
+type CardFieldsSchema = {
+  properties: { actions: { items: { properties: Record<string, unknown> } } };
+};
+
+/**
+ * Refuses a card whose action holds a field actions do not take, since
+ * `emittedAction` copies only the ones it knows: a consent's `allows` written
+ * inside its button went without a word, so the press kept no yes and Decide
+ * automatically answered the card (INF-20645).
+ */
+function refuseActionFields(
+  actions: NonNullable<EmitCardParams["actions"]>,
+  schema: CardFieldsSchema,
+): void {
+  // keeps_open is retired (contract 4.65, FI3-642): dropping it would turn
+  // a revise button into a closing choice, so a leftover is refused instead.
+  const keptOpen = actions.find((action) => Object.hasOwn(action, "keeps_open"));
+  if (keptOpen) {
+    throw new Error(
+      `Card refused: action "${keptOpen.id}" passes keeps_open, which is retired. Every action closes the card, and the captain asks for changes by reply: drop keeps_open, and drop an action that only asked for a revision.`,
+    );
+  }
+  const taken = schema.properties.actions.items.properties;
+  const strays = actions.flatMap((action) =>
+    Object.keys(action)
+      .filter((field) => !Object.hasOwn(taken, field))
+      .map((field) => ({
+        said: `action "${action.id}" holds ${field}`,
+        cardField: Object.hasOwn(schema.properties, field),
+      })),
+  );
+  if (strays.length === 0) return;
+  const why = [
+    ...strays.map(({ said, cardField }) =>
+      cardField
+        ? `${said}, a field of the card itself: pass it beside actions, not inside one.`
+        : `${said}, which no action takes.`,
+    ),
+    ...(strays.some(({ cardField }) => !cardField)
+      ? [`An action takes only ${Object.keys(taken).join(", ")}.`]
+      : []),
+  ].join(" ");
+  throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
+}
+
 /**
  * One emit_card call, whichever role and runtime made it: the size bound,
  * the stable id, the pictures, then the host, which reads the card as
@@ -1278,6 +1324,8 @@ async function emitCard(
   params: EmitCardParams,
   options: {
     onCard: (card: DeclaredCard) => CardWriteResult | Promise<CardWriteResult>;
+    /** The caller's own emit_card schema, which says what its actions take. */
+    schema: CardFieldsSchema;
     firstmate?: boolean;
     /** The first mate's reply alone: absent, a call without body is refused. */
     onReplyAlone?: OnReplyAlone;
@@ -1295,6 +1343,7 @@ async function emitCard(
     contributionNotes?: boolean;
   },
 ): Promise<string> {
+  refuseActionFields(params.actions ?? [], options.schema);
   if (!options.firstmate && params.presentation !== undefined) {
     const actions = params.actions ?? [];
     const merges =
@@ -1403,14 +1452,6 @@ async function emitCard(
   // Measured as the window will receive it, against the window's own limit (INF-3887).
   const tooLarge = cardSizeRefusal(sourceBody);
   if (tooLarge) throw new Error(tooLarge);
-  // keeps_open is retired (contract 4.65, FI3-642): dropping it would turn
-  // a revise button into a closing choice, so a leftover is refused instead.
-  const keptOpen = (params.actions ?? []).find((action) => Object.hasOwn(action, "keeps_open"));
-  if (keptOpen) {
-    throw new Error(
-      `Card refused: action "${keptOpen.id}" passes keeps_open, which is retired. Every action closes the card, and the captain asks for changes by reply: drop keeps_open, and drop an action that only asked for a revision.`,
-    );
-  }
   const id = parseStableCardId(params.id);
   const firstmate = options.firstmate === true;
   // A crewmate's merge card carries its risk, and no other card does
@@ -1553,6 +1594,7 @@ function crewmateEmitCard(
   delegate: CrewmateToolDelegate,
   onCard: NonNullable<CrewmateToolDelegate["onCard"]>,
   browserButton: boolean,
+  schema: CardFieldsSchema,
 ): (params: EmitCardParams & { title: string }, signal?: AbortSignal) => Promise<ToolOutput> {
   const pictures = cardPictureRoot(delegate);
   const files = cardFileRoot(delegate);
@@ -1562,6 +1604,7 @@ function crewmateEmitCard(
         text: await emitCard(params, {
           ...(files ? { files } : {}),
           onCard: (card) => callWithSignal(onCard, [card], signal),
+          schema,
           cardBodiesDir: delegate.cardBodiesDir,
           contributionNotes: delegate.contributionNotes,
           browserButton,
@@ -1605,16 +1648,17 @@ export const EMIT_CARD_TOOL: CrewmateTool<
     const onCard = delegate.onCard;
     if (!onCard) return undefined;
     const browserButton = delegate.browser !== undefined;
+    // The narrower schema is the same one less its optional field: a
+    // call it validates is one the wider type describes.
+    const parameters = (
+      browserButton ? crewmateBrowserCardParams : crewmateCardParams
+    ) as typeof crewmateBrowserCardParams;
     return boundTool({
       name: EMIT_CARD_TOOL_NAME,
       label: "Emit card",
       description: CREWMATE_EMIT_CARD_DESCRIPTION,
-      // The narrower schema is the same one less its optional field: a
-      // call it validates is one the wider type describes.
-      parameters: (browserButton
-        ? crewmateBrowserCardParams
-        : crewmateCardParams) as typeof crewmateBrowserCardParams,
-      run: crewmateEmitCard(delegate, onCard, browserButton),
+      parameters,
+      run: crewmateEmitCard(delegate, onCard, browserButton, parameters),
       refusalHints: EMIT_CARD_REFUSAL_HINTS,
     });
   },
@@ -1639,13 +1683,14 @@ export function createEmitCardTool(
   } = {},
 ) {
   const firstmate = options.role === "firstmate";
+  const parameters = firstmate
+    ? Type.Object({ ...sharedCardParams, ...firstmateCardParams })
+    : crewmateCardParams;
   return boundTool({
     name: EMIT_CARD_TOOL_NAME,
     label: "Emit card",
     description: firstmate ? FIRSTMATE_EMIT_CARD_TOOL_DESCRIPTION : EMIT_CARD_TOOL_DESCRIPTION,
-    parameters: firstmate
-      ? Type.Object({ ...sharedCardParams, ...firstmateCardParams })
-      : crewmateCardParams,
+    parameters,
     run: async (params) => {
       const text = await emitCard(params as EmitCardParams, {
         // No host words these buttons, so every action carries its own
@@ -1658,6 +1703,7 @@ export function createEmitCardTool(
           }
           return onCard(card);
         },
+        schema: parameters,
         firstmate,
         cardBodiesDir: options.cardBodiesDir,
         ...(firstmate && options.onReplyAlone ? { onReplyAlone: options.onReplyAlone } : {}),
