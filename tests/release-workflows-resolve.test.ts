@@ -588,7 +588,7 @@ describe("resolving a release", () => {
     (channel, tag) => {
       const { clone, commit, alpha13, head } = fixture();
       const source = channel === "alpha" ? head : alpha13;
-      const request =
+      const request: Record<string, string> =
         channel === "alpha"
           ? { CANDIDATE: source }
           : { CHANNEL: "stable", PROMOTE: "0.1.26-alpha.13", HIGHLIGHTS: "lead-change" };
