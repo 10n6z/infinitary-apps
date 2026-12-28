@@ -278,7 +278,10 @@ describe("CrewSupervisor", () => {
   it("refuses the reported card whose answers and Not now both discard, and shows it once neither does", async () => {
     const crewmate = fakeCrewmate();
     const { supervisor, specs, cards } = setup(crewmate);
-    await supervisor.intake.commission({ title: "Chart the harbour", intent: intentOf("chart") });
+    const { taskId } = await supervisor.intake.commission({
+      title: "Chart the harbour",
+      intent: intentOf("chart"),
+    });
     await tick();
     const emitCard = bindTool(EMIT_CARD_TOOL, specs[0] as CrewmateSpec);
     const emit = (send?: typeof SETTLE_DISCARD, notNow?: typeof SETTLE_DISCARD) =>
@@ -301,7 +304,7 @@ describe("CrewSupervisor", () => {
     );
     await expect(emit(SETTLE_DISCARD)).rejects.toThrow(/sending the answers would end the task/);
     await emit();
-    await endTurn(crewmate);
+    await endTurn(crewmate, taskId);
     expect(cards().map((card) => card.title)).toEqual(["The harbour chart needs a depth unit"]);
   });
 
@@ -315,7 +318,10 @@ describe("CrewSupervisor", () => {
   ])("shows an honest discard beside %s, which asks first", async (keep, drop) => {
     const crewmate = fakeCrewmate();
     const { supervisor, specs, cards } = setup(crewmate);
-    await supervisor.intake.commission({ title: "Fix the window", intent: intentOf("fix it") });
+    const { taskId } = await supervisor.intake.commission({
+      title: "Fix the window",
+      intent: intentOf("fix it"),
+    });
     await tick();
     await bindTool(EMIT_CARD_TOOL, specs[0] as CrewmateSpec).run({
       title: "The default branch already has this fix",
@@ -327,7 +333,7 @@ describe("CrewSupervisor", () => {
         { id: "drop", label: drop, default: true, effect: SETTLE_DISCARD },
       ],
     } as never);
-    await endTurn(crewmate);
+    await endTurn(crewmate, taskId);
     const asks = cards()[0]?.actions.map(({ id, confirmDiscard }) => [id, confirmDiscard]);
     expect(asks?.filter(([, marked]) => marked)).toEqual([["drop", true]]);
   });
