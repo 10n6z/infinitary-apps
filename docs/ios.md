@@ -398,7 +398,8 @@ longer than the minute between the turns that hand panels out of sight what they
 It fails when one screen's opening holds the main thread for more than 1 second,
 app start not counted,
 when the updates take more than 35% of one core,
-or when one hold of the idle stretch passes 250 ms.
+or when one hold of the idle stretch passes both 250 ms and three times that stretch's eighth longest hold,
+since a slow runner stretches every hold alike while the freeze is one far above the rest.
 
 It runs on the iPhone and the iPad in the daily run on main and before each TestFlight,
 and on a branch only where the nearby-parts rule reaches it (`docs/testing/nearby-phone-parts.md`);

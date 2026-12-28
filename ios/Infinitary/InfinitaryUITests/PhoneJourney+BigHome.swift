@@ -101,6 +101,7 @@ extension PhoneJourney {
         XCTAssertGreaterThanOrEqual(arrived["lists"] as? Int ?? 0, 5, "The card lists arrived while the phone lay idle")
         let idleHolds = try mainThreadHolds(holds, since: idle).sorted(by: >)
         let idleWorst = idleHolds.first ?? 0
+        let idleLimit = max(Self.idleFloor, 3 * (idleHolds.dropFirst(7).first ?? 0))
         _ = try await home("big-home-reading", body: "idle: longest holds \(idleHolds.prefix(8).map { Int($0) }) ms")
         _ = try await home("big-home-quiet")
 
@@ -113,12 +114,15 @@ extension PhoneJourney {
         // Asserted together, after every reading, so one run names each screen past its limit.
         let slow = opened.filter { $0.held > 1_000 }.map { "\($0.screen) held the main thread for \(Int($0.held)) ms" }
         let hot = resting.filter { $0.percent > 35 }.map { "\($0.screen) used \($0.percent)% of one core under the updates" }
-        let frozen = idleWorst > Self.idleLimit ? ["the idle phone held the main thread for \(Int(idleWorst)) ms"] : []
+        let frozen = idleWorst > idleLimit ? ["the idle phone held the main thread for \(Int(idleWorst)) ms"] : []
         XCTAssertTrue((slow + hot + frozen).isEmpty,
-                      "Past the limit of 1,000 ms, 35% or \(Int(Self.idleLimit)) ms idle: \((slow + hot + frozen).joined(separator: "; "))")
+                      "Past the limit of 1,000 ms, 35% or \(Int(idleLimit)) ms idle: \((slow + hot + frozen).joined(separator: "; "))")
     }
 
-    private static let idleLimit = 250.0
+    /// A hold is the freeze when it passes this and three times the run's own eighth longest, since a slow runner stretches
+    /// every hold and the freeze is one or two far above the rest: without the fix 389 ms over an eighth of 72, with it 240
+    /// over 171 on the slowest run.
+    private static let idleFloor = 250.0
 
     /// The main thread's holds that began at or after `since`, in its own processor milliseconds (`PhoneHoldProbe`).
     private func mainThreadHolds(_ file: String, since: TimeInterval) throws -> [Double] {

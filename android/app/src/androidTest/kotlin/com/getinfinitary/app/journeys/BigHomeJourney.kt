@@ -148,14 +148,15 @@ class BigHomeJourney : TalkJourney() {
         requireThat(arrived.getInt("lists") >= 5, "The card lists arrived while the phone lay idle: $arrived")
         val idleHolds = synchronized(holds) { holds.filter { it.first >= idle }.map { it.second } }.sortedDescending()
         val idleWorst = idleHolds.firstOrNull() ?: 0
+        val idleLimit = maxOf(IDLE_FLOOR, 3 * (idleHolds.getOrNull(7) ?: 0L))
         home("big-home-reading", body = "idle: longest holds ${idleHolds.take(8)} ms")
         home("big-home-quiet")
 
         // Asserted together, after every reading, so one run names each screen past its limit.
         val past = opened.filter { it.second > 1_000 }.map { "${it.first} held the main thread for ${it.second} ms" } +
             resting.filter { it.second > 35 }.map { "${it.first} used ${it.second}% of one core under the updates" } +
-            listOf(idleWorst).filter { it > IDLE_LIMIT }.map { "the idle phone held the main thread for $it ms" }
-        requireThat(past.isEmpty(), "Past the limit of 1,000 ms, 35% or $IDLE_LIMIT ms idle: ${past.joinToString("; ")}\nAll readings: $opened $resting")
+            listOf(idleWorst).filter { it > idleLimit }.map { "the idle phone held the main thread for $it ms" }
+        requireThat(past.isEmpty(), "Past the limit of 1,000 ms, 35% or $idleLimit ms idle: ${past.joinToString("; ")}\nAll readings: $opened $resting")
     }
 
     /** Asks the test home for what takes longer than a control's usual budget. */
@@ -194,7 +195,8 @@ class BigHomeJourney : TalkJourney() {
         const val SETTLE_MS = 10_000L
         const val PAGE_MS = 60_000L
         const val REST_SECONDS = 20
-        const val IDLE_LIMIT = 250L
+        /** The iPhone's rule (`idleFloor`): the freeze passes this and three times the run's own eighth longest hold. */
+        const val IDLE_FLOOR = 250L
         const val MOST_SWIPES = 60
     }
 }
