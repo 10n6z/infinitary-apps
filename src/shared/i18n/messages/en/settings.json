@@ -1211,6 +1211,7 @@
   "settingsForgeSignInAgainState": "sign in again",
   "settingsForgeSignInTo": "Sign in to {host}",
   "settingsForgeSignOut": "Sign out",
+  "settingsForgeSignOutFailed": "Could not sign out. Please try again.",
   "settingsForgeSignedIn": "signed in",
   "settingsForgeSignedInChecking": "signed in · checking",
   "settingsForgeSignedInUnreachable": "signed in · could not reach {host}",

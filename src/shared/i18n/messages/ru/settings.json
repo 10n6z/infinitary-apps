@@ -1255,6 +1255,7 @@
   "settingsForgeSignInAgainState": "нужно войти снова",
   "settingsForgeSignInTo": "Войти в {host}",
   "settingsForgeSignOut": "Выйти",
+  "settingsForgeSignOutFailed": "Не удалось выйти. Попробуйте ещё раз.",
   "settingsForgeSignedIn": "вход выполнен",
   "settingsForgeSignedInChecking": "вход выполнен · проверка",
   "settingsForgeSignedInUnreachable": "вход выполнен · не удалось связаться с {host}",

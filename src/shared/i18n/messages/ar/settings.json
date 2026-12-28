@@ -1299,6 +1299,7 @@
   "settingsForgeSignInAgainState": "سجّل الدخول مجددًا",
   "settingsForgeSignInTo": "تسجيل الدخول إلى {host}",
   "settingsForgeSignOut": "تسجيل الخروج",
+  "settingsForgeSignOutFailed": "تعذّر تسجيل الخروج. يُرجى المحاولة مرة أخرى.",
   "settingsForgeSignedIn": "مسجّل الدخول",
   "settingsForgeSignedInChecking": "مسجّل الدخول · جارٍ التحقق",
   "settingsForgeSignedInUnreachable": "مسجّل الدخول · تعذّر الوصول إلى {host}",

@@ -1189,6 +1189,7 @@
   "settingsForgeSignInAgainState": "đăng nhập lại",
   "settingsForgeSignInTo": "Đăng nhập vào {host}",
   "settingsForgeSignOut": "Đăng xuất",
+  "settingsForgeSignOutFailed": "Không thể đăng xuất. Vui lòng thử lại.",
   "settingsForgeSignedIn": "đã đăng nhập",
   "settingsForgeSignedInChecking": "đã đăng nhập · đang kiểm tra",
   "settingsForgeSignedInUnreachable": "đã đăng nhập · không thể liên lạc với {host}",

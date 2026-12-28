@@ -59,6 +59,7 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/).
 Sair do GitHub interrompe clones privados e solicitações de pull até você fazer login de novo.
 
 Para adicionar outra conta no mesmo host de código, pressione **GitHub** de novo, ou o botão do host, e faça login na página dele com a outra conta.
+Em outro computador que roda trabalho para você, pressione **GitHub** no grupo desse computador depois que ele estiver com login feito, e faça login com a outra conta.
 Cada conta é uma linha própria, com o nome do seu usuário, com seu próprio **Commits como** e suas próprias regras e aprovações.
 Cada projeto usa uma delas; veja [Projetos](/pt-br/projects/#several-accounts-on-one-host).
 Remover uma conta que projetos usam lista esses projetos primeiro: mova-os para outra conta ou deixe as tarefas deles esperando até que essa conta faça login de novo.
