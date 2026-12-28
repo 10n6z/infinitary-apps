@@ -109,7 +109,9 @@ async function fixture() {
   const dir = scratchDir("fm-gitlab-project-id-");
   const db = freshDatabase();
   cleanup.push(
-    () => db.close(),
+    () => {
+      db.close();
+    },
     () => {
       server.closeAllConnections();
       return new Promise<void>((resolve) => server.close(() => resolve()));
