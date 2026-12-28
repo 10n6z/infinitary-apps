@@ -19,10 +19,16 @@ A stable build and an ordinary development run never start it.
 The main thread beats every 10 ms (`HEARTBEAT_MS`), each beat stamped on the process's monotonic clock (`process.hrtime`), which the main thread and the watchdog on its own worker thread read alike.
 It writes each beat's stamp and its speed probe ("The record") to memory the two threads share, and posts the watchdog a message only for a beat that ends a silence near the line, carries a changed window state, or is the run's first.
 That message carries `process.threadCpuUsage()`, the other readings of its own beat and of the beat before it, and the steps that ended between them ("The minute pass's steps"), so the watchdog notes the span before a stall from what the main thread took then, however long it rested before (INF-15537's plan, part quiet-heartbeat: a message every beat woke the watchdog a hundred times a second at rest).
-The watchdog looks the moment the main thread's silence would reach the line, and at least once each line's length, so it notices a stall within a millisecond or two of the line.
-When no heartbeat has come for 50 ms (`FREEZE_THRESHOLD_MS`, INF-2078's plan: the stall a person feels while typing or scrolling), the watchdog asks the main thread once for its call path, through the inspector (`inspector.Session.connectToMainThread()`).
-The watchdog asks first and hands on the incident's start right after,
-before it handles the answer or another heartbeat:
+The line is 50 ms without a heartbeat (`FREEZE_THRESHOLD_MS`, INF-2078's plan: the stall a person feels while typing or scrolling).
+The watchdog looks 5 ms before the main thread's silence would reach it (`ASK_EARLY_MS`) and asks the main thread once for its call path,
+through the inspector (`inspector.Session.connectToMainThread()`).
+It looks again at the line, and only a silence that reaches it is a stall:
+one that ends before it writes nothing, and its answer is dropped.
+Asking early keeps the place of a stall that ends just past the line,
+since the watchdog's own look comes up to a few milliseconds late on a busy computer:
+asked at the line, 36 of an alpha's newest 500 stalls had ended first, 34 of them of 50 to 53 ms (INF-21502).
+One question costs the main thread about a quarter of a millisecond.
+It hands on the incident's start at the line without waiting for the answer:
 a stall just past the line can end within milliseconds (INF-9755,
 which found a third of call paths read after their stall had ended while two rewrites of the record went ahead of the request).
 When the next heartbeat arrives, it completes the same incident with the processor time the main thread spent during it.
@@ -31,11 +37,10 @@ so nothing that happens after the watchdog notices the stall counts in it (INF-7
 which found stalls just past the line recorded 8 to 16 ms too long with a record an alpha user's size and,
 whatever its size,
 many never recorded).
-A gap the watchdog did not see while it lasted,
-such as one just past the line,
+A gap the watchdog did not see reach the line,
+such as one just past it,
 is recorded complete when its ending heartbeat arrives,
-with no start,
-no call path and no capture times;
+with no start and the call path it had asked for by then, if any;
 a long one can still hold a native sample ("The native sample").
 Elapsed times use the monotonic clock; wall time labels the record only.
 A gap through which the watchdog itself did not run for 50 ms past its next look's due time is the whole process or computer pausing,
