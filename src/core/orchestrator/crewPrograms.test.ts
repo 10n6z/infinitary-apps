@@ -29,9 +29,14 @@ import {
 import { closedCopiesParked } from "../../../tests/helpers/crewHarnessGit";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { EMIT_CARD_TOOL } from "../pi/cardTool";
+import { REPORT_TOOL } from "../pi/crewmateTaskTools";
 import { modelReasonOf } from "../routing/modelReason";
+import { bindTool } from "../session/tools";
 import { forkChildProcess } from "../sql/forkChildProcess";
+import { CardStore } from "../storage/cardStore";
 import { DecisionStore } from "../storage/decisionStore";
+import { InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { queueWaitOf } from "../tasks/queueWait";
 import { TaskService } from "../tasks/taskService";
@@ -950,6 +955,34 @@ describe("programs (INF-799 piece 2)", () => {
     expect(h.supervisor.cards.get("ask")).toBeUndefined();
   });
 
+  // The same report's follow-up (#3190): the end drops a part it never waited for, whose
+  // question goes with it.
+  it("names the question of a part its end drops", async () => {
+    const h = await programHarness(
+      `task("Cap the gauge."); await task("Cap the meter."); return 1;`,
+      2,
+    );
+    const gauge = await h.part(0);
+    h.supervisor.cards.put({
+      id: "ask",
+      taskId: gauge.id,
+      author: "crewmate",
+      priority: 50,
+      title: "Cap the gauge too?",
+      meta: "",
+      body: "<p>The gauge renders as much.</p>",
+      actions: [{ id: "yes", label: "Yes", default: true }],
+      status: "ready",
+      createdAt: Date.now(),
+    });
+    await h.report(1, "Capped the meter.");
+    await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+    expect(h.tasks.get(gauge.id)?.status).toBe("dropped");
+    const ended = h.ops.filter((line) => line.includes(`the program on task ${h.program.key}`));
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toContain('"Cap the gauge too?" (card ask; choices: "Yes")');
+  });
+
   it.each([
     ["a null", null],
     ["an empty", ""],
@@ -1152,6 +1185,155 @@ describe("programs (INF-799 piece 2)", () => {
     } finally {
       await restarted.disposeAll();
     }
+  });
+
+  // Outside report #3190: "After a quit and reopen, a program part that is still asking,
+  // waiting or working stays open with its card, and the next part does not start until it is
+  // answered." Each part below was left open by the running app when it reported.
+  describe("a part still open at a quit (#3190)", () => {
+    const HEAD = "9c2e4b1a7d3f5e6c8b0a1d2e3f4a5b6c7d8e9f01";
+    const LIMIT_CARD = {
+      id: "which-limit",
+      title: "Which limit should the meter use?",
+      body: `<p>The meter needs one limit before the rest is capped.</p><fieldset data-inf-options-only><legend>Which limit?</legend><label><input type="radio" name="limit" value="four" required> 4 KiB, shorter lines</label><label><input type="radio" name="limit" value="eight"> 8 KiB, whole lines</label></fieldset>`,
+      actions: [
+        { id: "send", label: "Send my answer", default: true },
+        { id: "not-now", label: "Not now", declines: true as const },
+      ],
+    };
+    type OpenPart = {
+      h: Awaited<ReturnType<typeof programHarness>>;
+      part: TaskRecord;
+    };
+    type Left = {
+      shaped: boolean;
+      /** Its crewmate puts a question up before it reports. */
+      card?: true;
+      report: Record<string, unknown> | ((left: OpenPart) => Record<string, unknown>);
+      before?: (left: OpenPart) => void;
+      after?: (left: OpenPart) => Promise<unknown>;
+    };
+    const ASK = { needs_firstmate: "Ask which limit applies." };
+    const STOP = {
+      stop: {
+        why: "The project says to ask before capping.",
+        until: "The captain says go on.",
+        owner: "captain",
+      },
+    };
+    const unstarted = ({ h, part }: OpenPart) => ({
+      waits_on: [
+        h.supervisor.intake.plan({
+          title: "Pick the limit",
+          intent: intentOf("Pick the limit"),
+          repoId: part.repoId ?? undefined,
+          startPolicy: "on-request",
+        }).key,
+      ],
+    });
+    const LEFT_OPEN: Record<string, Left> = {
+      "a result and a question on its card": { shaped: true, card: true, report: {} },
+      "a plain report and a question on its card": { shaped: false, card: true, report: {} },
+      "a result and a request to the first mate": { shaped: true, report: ASK },
+      "a result and a stop": { shaped: true, report: STOP },
+      "a plain report and a stop": { shaped: false, report: STOP },
+      "a result and a wait on work nobody started": { shaped: true, report: unstarted },
+      "a plain report and a wait on work nobody started": { shaped: false, report: unstarted },
+      "a result of finished work the first mate closes": {
+        shaped: true,
+        report: { finished: true },
+      },
+      "a result of Careful work nobody reviewed": {
+        shaped: true,
+        report: {},
+        before: ({ h, part }) => {
+          h.tasks.updateFields(part.id, { policies: { rigor: "reviewed" } }, "firstmate");
+          vi.spyOn(h.workspace, "taskWorkStatus").mockResolvedValue({
+            dirty: false,
+            unlandedCommits: 1,
+          });
+          vi.spyOn(h.workspace, "branchHead").mockResolvedValue(HEAD);
+        },
+      },
+      "a result, then an answer it was working on": {
+        shaped: true,
+        card: true,
+        report: {},
+        after: async ({ h, part }) => {
+          const card = h.supervisor.cards.snapshot().find((up) => up.taskId === part.id);
+          if (!card) throw new Error("no card is up");
+          h.supervisor.cardActions.act(card.id, "send", "chrome", { limit: "four" });
+        },
+      },
+      "a result, then a message it was working on": {
+        shaped: true,
+        report: ASK,
+        after: ({ h, part }) =>
+          h.supervisor.steer.steerCrewmate(part.id, "The limit is 4 KiB; carry on."),
+      },
+    };
+
+    it.each(Object.entries(LEFT_OPEN))("stays open after %s", async (_name, left) => {
+      const shape = left.shaped ? `, { schema: ${JSON.stringify(FILES)} }` : "";
+      // The second part answered as the app quit, so its close shows the replay read both.
+      const h = await programHarness(
+        `
+        const open = task("Find the renderers."${shape});
+        await task("List the gauges.");
+        await open;
+        return await task("Cap what was found.");
+        `,
+        3,
+      );
+      const part = await h.part(0);
+      const answered = await h.part(1);
+      left.before?.({ h, part });
+      const spec = h.specs[0];
+      if (!spec) throw new Error("the first part has no conversation");
+      if (left.card) await bindTool(EMIT_CARD_TOOL, spec).run(LIMIT_CARD as never);
+      await bindTool(REPORT_TOOL, spec).run({
+        text: "Found one renderer.",
+        summary: "Found one renderer",
+        ...(left.shaped ? { result: { files: ["meter.ts"] } } : {}),
+        ...(typeof left.report === "function" ? left.report({ h, part }) : left.report),
+      } as never);
+      h.sessions[0]?.emit({ type: "turn_end", taskId: part.id });
+      h.sessions[0]?.finishPrompt();
+      await vi.waitFor(
+        () => expect(h.sorts.some((sort) => sort.taskId === part.id)).toBe(true),
+        PROGRAM_WAIT,
+      );
+      await tick();
+      expect(h.tasks.get(part.id)?.status).toBe("active");
+      await left.after?.({ h, part });
+      const cardsUp = (store: CardStore) =>
+        store.listOpen().flatMap((card) => (card.taskId === part.id ? [card.title] : []));
+      const asked = cardsUp(h.cardStore);
+      expect(asked).toEqual(left.card && !left.after ? [LIMIT_CARD.title] : []);
+      h.tasks.turns.recordReport(answered.id, { text: "Listed the gauges." });
+      await h.supervisor.disposeAll();
+
+      const tasks = new TaskService({ db: h.db, strict: true });
+      const cardStore = new CardStore(h.db);
+      const reopened = reboot(
+        { paths: h.paths, db: h.db, workspace: h.workspace },
+        vi.fn(async () => fakeCrewmate()),
+        { tasks, cardStore, inbox: new InboxStore(h.db), programProcess },
+      );
+      reopened.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+      try {
+        reopened.intake.graphChanged();
+        await vi.waitFor(() => expect(tasks.get(answered.id)?.status).toBe("done"), PROGRAM_WAIT);
+        await tick();
+        expect(tasks.get(part.id)?.status).toBe("active");
+        expect(cardsUp(cardStore)).toEqual(asked);
+        expect(
+          tasks.graph.children(h.program.id).filter((row) => row.shape?.program_part),
+        ).toHaveLength(2);
+      } finally {
+        await reopened.disposeAll();
+      }
+    });
   });
 
   // The tests that start a part from other parts' saved work each chain real

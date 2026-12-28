@@ -909,7 +909,7 @@ export class CrewSupervisor {
       tasks: options.tasks,
       spawner: options.programProcess,
       filePart: (program, part) => this.crewPrograms.fileProgramPart(program, part),
-      closePart: (partId) => this.crewPrograms.closeProgramPart(partId),
+      replayPart: (partId) => this.turns.replayProgramPart(partId),
       ask: (program, prompt, schema) => this.crewPrograms.programAsk(program, prompt, schema),
       finish: (program, end) => this.crewPrograms.finishProgram(program, end),
       bounded: (program, calls) => this.crewPrograms.programBounded(program, calls),
