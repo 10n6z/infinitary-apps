@@ -399,6 +399,31 @@ describe("checks GitHub holds a pull request for without a check run or status (
     },
   );
 
+  // Intent: a pull request is not sent to merge while a check its base branch requires has not
+  // reported, a pull request reviewed by its number included. GitHub reads this one clean, as
+  // it does for a sign-in a rule set exempts, so the reading alone can hold it.
+  it.each([
+    ["a rule set", { branchRules: requiresCodeql }],
+    ["classic branch protection", { branchRules: [], protects: ["CodeQL"] }],
+  ])("holds a merge review while a check %s requires has not reported", async (_by, requires) => {
+    const holding = await github({
+      mergeableState: "clean",
+      checkRuns: [lintPassed],
+      statuses: [],
+      workflowRuns: [],
+      ...requires,
+    });
+    const { tasks, delivery } = holding;
+    await delivery.checkTool.checkForCrew("t1", { pull: NUMBER });
+    const review = tasks.get("t1")?.delivery?.mergeReviews?.[0];
+    if (!review) throw new Error("no review stored");
+    expect(await delivery.reviews.reviewGate("t1", review.id)).toMatch(/^Card refused: .*checks/);
+    expect(await delivery.reviews.mergeReview("t1", review.id)).toMatchObject({
+      ok: false,
+      stop: "checks",
+    });
+  });
+
   it("says the reading may be incomplete when GitHub reads blocked for a rule it cannot read", async () => {
     // Such as a rule that asks for signed commits, which no check shows.
     const blocked = await github({

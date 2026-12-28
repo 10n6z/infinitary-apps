@@ -1481,7 +1481,7 @@ export function blockedUnreadWords(forge: Forge, base: string | undefined): stri
   // i18n-exempt: a host's name in words served to the crew
   const place = forge.place ?? "The project's host";
   // i18n-exempt: served to the crew in check_change's answer
-  return `${place} reads this pull request blocked, and nothing in this reading explains it, so the reading may be incomplete: a rule on ${base ?? "its base branch"} may wait for a check, a result or a review the app does not read, such as a check a branch protection rule requires. Open the pull request where the project lives to see what holds it, and say on the merge card that the checks reading may be incomplete.`;
+  return `${place} reads this pull request blocked, and nothing in this reading explains it, so the reading may be incomplete: a rule on ${base ?? "its base branch"} may wait for a check, a result or a review the app does not read, such as signed commits. Open the pull request where the project lives to see what holds it, and say on the merge card that the checks reading may be incomplete.`;
 }
 
 /**

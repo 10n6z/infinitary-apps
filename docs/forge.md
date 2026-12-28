@@ -1568,6 +1568,7 @@ Its `merge` effect says what follows the merge, `after: close` or `after: contin
 `check_change` with `pull` stores a review of that number in the task's project and returns its id.
 Any open pull request there may be named, whoever opened it: naming it makes it one of the task's changes (INF-2490, [changes](../primitives/changes.md)), never one of its own pull requests, so it never holds the task's close as done (docs/task-record.md, "One close as done").
 Preparing the review grants no approval and merges nothing.
+Its gate and its click read the checks with the pull request's base branch, so a check that branch requires and that has not reported holds it as it holds the task's own change; a merge that skips the branch rules reads them without it, since those rules are what it skips.
 The review keeps who opened the pull request,
 by the host's permanent number and handle,
 and on github.com the author's own Infinitary Careful record from its description,
