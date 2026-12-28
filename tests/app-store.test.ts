@@ -1101,6 +1101,83 @@ describe("the App Store workflows", () => {
         ).toEqual([]);
       });
 
+      // INF-20607, the whole rule: a record closes exactly when the bot wrote it, it is open, its
+      // version has a bot journal, and that version's review ended or a newer version replaced it.
+      // Every case of two versions, each with one journal and at most one review issue.
+      it("closes exactly the finished records in every case of two versions", async () => {
+        const writers = ["open", "closed", "person"] as const;
+        const outcomes = ["approved", "resolved_other", "rejected", "unavailable"] as const;
+        const submitted = "2026-12-10T00:00:00Z";
+        const reviewCases = [
+          undefined,
+          ...outcomes.flatMap((outcome) =>
+            ["2026-12-09T00:00:00Z", "2026-12-11T00:00:00Z"].flatMap((at) =>
+              writers.map((writer) => ({ outcome, at, writer })),
+            ),
+          ),
+        ];
+        const cases = writers.flatMap((writer) =>
+          ["prepared", "submission_started", "submission_completed", "submission_failed"].flatMap(
+            (kind) => reviewCases.map((answer) => ({ writer, kind, answer })),
+          ),
+        );
+        const written = <T>(record: T, writer: (typeof writers)[number]) => ({
+          ...record,
+          state: writer === "closed" ? "closed" : "open",
+        });
+        const author = (writer: string) => (writer === "person" ? contributor : bot);
+        const wrong: unknown[] = [];
+        for (const older of cases) {
+          for (const newer of cases) {
+            const pair = [
+              { ...older, version: "0.25.0" as const, journal: 1, review: 3 },
+              { ...newer, version: "0.37.0" as const, journal: 2, review: 4 },
+            ];
+            const page = pair.flatMap(({ version, journal, review, writer, answer }) => [
+              written(issue(journal, author(writer)), writer),
+              ...(answer
+                ? [
+                    written(
+                      reviewed(review, version, answer.outcome, answer.at, author(answer.writer)),
+                      answer.writer,
+                    ),
+                  ]
+                : []),
+            ]);
+            const events = Object.fromEntries(
+              pair.map(({ version, journal, kind }) => [
+                journal,
+                [[event(journal, journal, version, kind, bot, submitted)]],
+              ]),
+            );
+            const watched = pair
+              .filter((each) => each.writer !== "person" && each.kind === "submission_completed")
+              .at(-1)?.version;
+            const expected = pair.flatMap((each) => {
+              if (each.writer === "person") return [];
+              const ended =
+                each.kind === "submission_completed" &&
+                (each.answer?.outcome === "approved" ||
+                  each.answer?.outcome === "resolved_other") &&
+                each.answer.writer !== "person" &&
+                each.answer.at > submitted;
+              const replaced = each.version === "0.25.0" && watched === "0.37.0";
+              if (!ended && !replaced) return [];
+              return [
+                ...(each.writer === "open" ? [each.journal] : []),
+                ...(each.answer?.writer === "open" ? [each.review] : []),
+              ];
+            });
+            const closes = await finished([page], events);
+            if (String(closes) !== String(expected.sort((a, b) => a - b))) {
+              wrong.push({ older, newer, closes, expected });
+            }
+          }
+        }
+        expect(cases).toHaveLength(300);
+        expect(wrong.slice(0, 3)).toEqual([]);
+      }, 120_000);
+
       it("leaves what a person wrote and what is already closed", async () => {
         const lookalike = reviewed(3201, "0.37.0", "approved", "2026-12-29T00:00:00Z", contributor);
         const older = reviewed(344, "0.25.0", "approved", "2026-12-02T21:30:17Z", contributor);
