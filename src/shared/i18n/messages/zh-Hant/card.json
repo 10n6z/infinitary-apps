@@ -600,6 +600,7 @@
   "cardPostSomeone": "有人",
   "cardPostTitle": "{who}{what}",
   "cardPostUntil": "有效至 {date}",
+  "cardPressUnconfirmed": "無法確認這項變更。再次傳送之前，請先查看你的電腦。",
   "cardQuickAnswer": "快速回答",
   "cardReaderAsksTitle": "允許在 {place} 上寫入並開啟網頁嗎？",
   "cardReaderCallChanges": "變更你專案之外的內容。",
@@ -971,6 +972,7 @@
   "cardThreadReplyField": "回覆這張卡片",
   "cardThreadRevisedBy": "由 {label} 修改",
   "cardThreadRevisedByAfterClose": "由 {label} 修改，於卡片關閉後",
+  "cardThreadSending": "正在傳送…",
   "cardThreadSettingAsProposed": "照提議",
   "cardThreadSettingChanged": "已變更",
   "cardThreadSettingsCount": {

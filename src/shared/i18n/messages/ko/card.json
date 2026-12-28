@@ -600,6 +600,7 @@
   "cardPostSomeone": "누군가가",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "{date}까지 열려 있어요",
+  "cardPressUnconfirmed": "변경을 확인할 수 없었어요. 다시 보내기 전에 컴퓨터를 확인하세요.",
   "cardQuickAnswer": "빠른 답변",
   "cardReaderAsksTitle": "{place}에 쓰기와 웹 페이지를 허용할까요?",
   "cardReaderCallChanges": "프로젝트 밖의 무언가를 바꿉니다.",
@@ -971,6 +972,7 @@
   "cardThreadReplyField": "이 카드에 답장",
   "cardThreadRevisedBy": "{label} 수정",
   "cardThreadRevisedByAfterClose": "{label} 수정, 카드가 닫힌 뒤",
+  "cardThreadSending": "보내는 중…",
   "cardThreadSettingAsProposed": "제안대로",
   "cardThreadSettingChanged": "바뀜",
   "cardThreadSettingsCount": {

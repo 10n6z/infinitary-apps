@@ -600,6 +600,7 @@
   "cardPostSomeone": "誰かが",
   "cardPostTitle": "{who}{what}",
   "cardPostUntil": "{date}まで公開",
+  "cardPressUnconfirmed": "変更を確認できませんでした。もう一度送信する前に、コンピューターを確認してください。",
   "cardQuickAnswer": "クイック回答",
   "cardReaderAsksTitle": "{place} への書き込みと Web ページを許可しますか？",
   "cardReaderCallChanges": "プロジェクトの外にあるものを変更します。",
@@ -971,6 +972,7 @@
   "cardThreadReplyField": "このカードに返信",
   "cardThreadRevisedBy": "{label} が改訂",
   "cardThreadRevisedByAfterClose": "{label} が改訂（カードを閉じた後）",
+  "cardThreadSending": "送信中…",
   "cardThreadSettingAsProposed": "提案どおり",
   "cardThreadSettingChanged": "変更",
   "cardThreadSettingsCount": {

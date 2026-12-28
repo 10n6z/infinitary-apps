@@ -696,6 +696,7 @@
   "cardPostSomeone": "Ktoś",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "Otwarte do {date}",
+  "cardPressUnconfirmed": "Nie udało się potwierdzić zmiany. Sprawdź swój komputer, zanim wyślesz ją ponownie.",
   "cardQuickAnswer": "Szybka odpowiedź",
   "cardReaderAsksTitle": "Zezwolić na zapisy w serwisie {place} i na strony internetowe?",
   "cardReaderCallChanges": "Zmienia coś poza twoim projektem.",
@@ -1127,6 +1128,7 @@
   "cardThreadReplyField": "Odpowiedz na tę kartę",
   "cardThreadRevisedBy": "Autor zmian: {label}",
   "cardThreadRevisedByAfterClose": "Autor zmian: {label}, po zamknięciu karty",
+  "cardThreadSending": "Wysyłanie…",
   "cardThreadSettingAsProposed": "zgodnie z propozycją",
   "cardThreadSettingChanged": "zmieniono",
   "cardThreadSettingsCount": {
