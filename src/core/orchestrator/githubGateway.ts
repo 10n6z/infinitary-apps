@@ -980,8 +980,8 @@ export class GithubGatewayService {
 
   /**
    * The merge and protected-branch limits, for every path that sends a write.
-   * A repository named by number is guarded whichever project it is, since its
-   * number does not say; its default and working branches are read from the
+   * A repository named by its id is guarded whichever project it is, since its
+   * id does not say; its default and working branches are read from the
    * repository itself, only when the write names a branch, and an unreadable
    * one refuses.
    */
@@ -991,18 +991,18 @@ export class GithubGatewayService {
     body: unknown,
   ): Promise<void> {
     const kind = apiDialectAt(forge.kind, forge.host);
-    const { repositoryNumber } = route;
-    if (!kind || !(route.own || via === "account" || repositoryNumber !== undefined)) return;
+    const { repositoryId } = route;
+    if (!kind || !(route.own || via === "account" || repositoryId !== undefined)) return;
     const { repos, tasks } = this.options;
-    if (repositoryNumber === undefined) {
+    if (repositoryId === undefined) {
       const working = routeWorkingBranches(repos, route.path, tasks);
       return guardApiWrite(kind, route, body, () => forge.defaultBranch(), working);
     }
-    let read: ReturnType<NonNullable<ForgeApi["repositoryNumbered"]>> | undefined;
+    let read: ReturnType<NonNullable<ForgeApi["repositoryById"]>> | undefined;
     const named = () => {
-      if (!api.repositoryNumbered)
-        throw new ForgeError("unsupported", "This host names no repository by number.");
-      read ??= api.repositoryNumbered(repositoryNumber);
+      if (!api.repositoryById)
+        throw new ForgeError("unsupported", "This host names no repository by id.");
+      read ??= api.repositoryById(repositoryId);
       return read;
     };
     await guardApiWrite(

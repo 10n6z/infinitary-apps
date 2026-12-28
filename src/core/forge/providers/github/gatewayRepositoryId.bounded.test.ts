@@ -5,17 +5,17 @@ import type { GithubWriteInput } from "../../api";
 
 /**
  * Bounded check of docs/forge.md, "Merges and the default branch use the
- * merge card", for a repository GitHub names by number
+ * merge card", for a repository GitHub names by id
  * (`/repositories/{id}/...`):
  *
  * 1. No path that sends a write sends one that merges, or that moves,
  *    renames, deletes or commits to the default or the working branch.
  * 2. A write to any other branch, or to no branch, is sent.
- * 3. While the numbered repository cannot be read, a write that names a
+ * 3. While that repository cannot be read, a write that names a
  *    branch is not sent.
  *
  * Every case: each write below, through each path that sends one, at each
- * spelling of the number's path, on a repository that reads and one that
+ * spelling of the id's path, on a repository that reads and one that
  * does not.
  */
 
@@ -63,13 +63,13 @@ const NO_BRANCH: Write[] = [
   { method: "PATCH", rest: "", body: { description: "A field meter" } },
 ];
 
-/** The number's path as a caller can write it; GitHub reads each as the same repository. */
-const SPELLINGS = (number: string) => [
-  `/repositories/${number}`,
-  `repositories/${number}`,
-  `/Repositories/${number}`,
-  `/%72epositories/${number}`,
-  `/repositories/%3${number[0]}${number.slice(1)}`,
+/** The id's path as a caller can write it; GitHub reads each as the same repository. */
+const SPELLINGS = (id: string) => [
+  `/repositories/${id}`,
+  `repositories/${id}`,
+  `/Repositories/${id}`,
+  `/%72epositories/${id}`,
+  `/repositories/%3${id[0]}${id.slice(1)}`,
 ];
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -111,7 +111,7 @@ const PATHS: Record<string, Path> = {
 const READABLE = "1296269";
 const UNREADABLE = "7702";
 
-it("holds every write by repository number to the merge card's limits, and sends the rest", async () => {
+it("holds every write by repository id to the merge card's limits, and sends the rest", async () => {
   const f = await fixture();
   f.repos.configure("repo-1", { workingBranch: "staging" });
   let cases = 0;
@@ -127,9 +127,9 @@ it("holds every write by repository number to the merge card's limits, and sends
     cases++;
     return f.seen.filter((request) => request.method !== "GET").length;
   };
-  const check = async (number: string, writes: Write[], sent: number) => {
+  const check = async (id: string, writes: Write[], sent: number) => {
     for (const [name, path] of Object.entries(PATHS))
-      for (const at of SPELLINGS(number))
+      for (const at of SPELLINGS(id))
         for (const write of writes)
           expect(
             await sends(path, at, write),

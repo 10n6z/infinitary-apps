@@ -234,7 +234,7 @@ export class GitHubForge implements Forge {
       call: (method, path, body) => this.apiCall(method, path, body),
       releaseUpload: (raw, filename) => this.uploads.releaseUploadRoute(raw, filename),
       upload: (route, file) => this.uploads.uploadRelease(route, file),
-      repositoryNumbered: (number) => this.repositoryNumbered(number),
+      repositoryById: (id) => this.repositoryById(id),
     };
     this.base = (options.apiBaseUrl ?? GITHUB_API_URL).replace(/\/+$/, "");
     this.fetcher = options.fetch ?? fetch;
@@ -416,8 +416,8 @@ export class GitHubForge implements Forge {
     return repo.default_branch;
   }
 
-  private async repositoryNumbered(number: string) {
-    const repo = (await this.request("GET", `/repositories/${encodeURIComponent(number)}`)) as {
+  private async repositoryById(id: string) {
+    const repo = (await this.request("GET", `/repositories/${encodeURIComponent(id)}`)) as {
       full_name?: string;
       default_branch?: string;
     };

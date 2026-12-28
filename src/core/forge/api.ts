@@ -164,8 +164,8 @@ export interface ForgeApi {
   releaseUpload?(rawPath: string, filename: string): ApiRoute;
   /** Stream a release file to the route `releaseUpload` returned. */
   upload?(route: ApiRoute, file: ReleaseUpload): Promise<ForgeApiResponse>;
-  /** The repository a route's `repositoryNumber` names, read fresh; absent where `route` never sets one. */
-  repositoryNumbered?(number: string): Promise<ApiProject & { defaultBranch: string }>;
+  /** The repository a route's `repositoryId` names, read fresh; absent where `route` never sets one. */
+  repositoryById?(id: string): Promise<ApiProject & { defaultBranch: string }>;
   /** What the sign-in has left on this host, which the gateway asks before each call (`HostCalls`); set by the home's wiring. */
   calls?: HostCallShare;
 }
@@ -177,8 +177,8 @@ export type ApiRoute = {
   path: string;
   /** Path under the project, no query: `actions/runs/9/rerun-failed-jobs`; empty when the path names no project. */
   rest: string;
-  /** GitHub's number for the repository, when the path names it so (`/repositories/{id}/...`). Never `own`. */
-  repositoryNumber?: string;
+  /** GitHub's id for the repository, when the path names it so (`/repositories/{id}/...`). Never `own`. */
+  repositoryId?: string;
   /** A rerun of a workflow run or job: an accepted request gets a check reading. */
   rerun: boolean;
   /** The path is the task's own project; any other write waits on the captain's click. */
@@ -674,7 +674,7 @@ export function parseApiRequest(
   // Decoded, as the host reads it, so an escaped letter names the same place.
   const lead = decodeURIComponent(segments[0] ?? "").toLowerCase();
   if (lead === "graphql") refuse("GraphQL is not available: the gateway sends REST calls only.");
-  const repositoryNumber =
+  const repositoryId =
     lead === "repositories" && segments[1] ? decodeURIComponent(segments[1]) : undefined;
   const inRepos = lead === "repos";
   if (inRepos && (segments[1] === undefined || segments[2] === undefined)) {
@@ -691,7 +691,7 @@ export function parseApiRequest(
       name.toLowerCase() === project.name.toLowerCase());
   const rest = inRepos
     ? restSegments.join("/")
-    : repositoryNumber !== undefined
+    : repositoryId !== undefined
       ? segments.slice(2).join("/")
       : "";
   // Decode only to recognize a rerun for its check reading; project operations
@@ -708,7 +708,7 @@ export function parseApiRequest(
     rest,
     rerun: isProject && write && verb === "POST" && GITHUB_RERUN.test(decoded.join("/")),
     own: isProject,
-    ...(repositoryNumber !== undefined ? { repositoryNumber } : {}),
+    ...(repositoryId !== undefined ? { repositoryId } : {}),
   };
 }
 
