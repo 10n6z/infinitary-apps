@@ -1477,14 +1477,7 @@ export class WorkspaceService {
       return { ref, sha: earlier, dirty, unlandedCommits };
     }
     const parents = [...new Set([...tips, earlier].filter(Boolean))].flatMap((sha) => ["-p", sha]);
-    const held =
-      [
-        unlandedCommits > 0 ? `${unlandedCommits} unlanded commit(s)` : "",
-        dirty ? "uncommitted edits" : "",
-      ]
-        .filter(Boolean)
-        .join(" and ") || "nothing unlanded";
-    const sha = await saveKeptCommit(workspace, { tree, parents, ref, held, dirty });
+    const sha = await saveKeptCommit(workspace, { tree, parents, ref, unlandedCommits, dirty });
     return { ref, sha, dirty, unlandedCommits };
   }
 
