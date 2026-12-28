@@ -518,6 +518,8 @@ export const workShapeSchema = z.object({
         fetch: fetchFailureSchema.optional(),
         /** How git status failed, on `unreadable` (INF-14995); absent on a repair filed before it. */
         status: statusFailureSchema.optional(),
+        /** What held the folder back, as a digest (#3276); absent on other causes and a repair filed before it. */
+        blocker: z.string().optional(),
         /** The merged task whose refresh was refused, by key, or the task that found the folder. */
         after: z.string().optional(),
         /** What found the folder so (INF-572); absent on a repair a merge filed before it. */

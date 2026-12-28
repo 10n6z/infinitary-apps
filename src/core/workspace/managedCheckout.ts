@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
 import type { FolderRefreshCause, FolderRefreshRefusal } from "@shared/folderRefresh";
 import { isAncestor, resolveCommit } from "./changeReading";
 import { fetchFailure, statusFailure } from "./fetchFailure";
@@ -73,7 +76,11 @@ export class ManagedCheckout {
     const before = await check();
     if ("cause" in before) {
       const { cause, ...read } = before;
-      return { ...fail(cause, await tracked()), ...read };
+      const blocker =
+        cause === "dirty" || cause === "other-branch"
+          ? await this.blockerOf(repoDir, branch)
+          : undefined;
+      return { ...fail(cause, await tracked()), ...read, ...(blocker ? { blocker } : {}) };
     }
     if (reach && /^[0-9a-f]{40,64}$/.test(reach) && (await isAncestor(repoDir, reach, before.head)))
       return { refreshed: true };
@@ -130,9 +137,9 @@ export class ManagedCheckout {
     const head = await resolveCommit(repoDir, `refs/heads/${branch}`);
     if (!remote || !head) return { outcome: "unread" };
     if (await isAncestor(repoDir, remote, head)) return { outcome: "current" };
-    const refused = (cause: FolderRefreshCause): FolderStartReading => ({
+    const refused = (cause: FolderRefreshCause, blocker?: string): FolderStartReading => ({
       outcome: "refused",
-      refusal: { refreshed: false, cause, branch, remote },
+      refusal: { refreshed: false, cause, branch, remote, ...(blocker ? { blocker } : {}) },
     });
     // Whether the folder has edits, or null when git status could not read
     // it: a folder that cannot be read, never one with edits (INF-14995).
@@ -148,7 +155,7 @@ export class ManagedCheckout {
       );
     const found = await edits();
     if (found === null) return { outcome: "unread" };
-    if (found) return refused("dirty");
+    if (found) return refused("dirty", await this.blockerOf(repoDir, branch));
     if (!(await isAncestor(repoDir, head, remote))) return refused("diverged");
     if (
       !(await onBranch()) ||
@@ -162,6 +169,40 @@ export class ManagedCheckout {
       return { outcome: "refreshed", branch, from: head, to: remote };
     } catch {
       return refused("fast-forward-refused");
+    }
+  }
+
+  /**
+   * A digest of what holds a folder back: the branch it has checked out, the
+   * version `branch` stands at in it, and its uncommitted edits (#3276). An
+   * edited file counts by its size and write time, since git status prints
+   * the same line for a second edit, and the contents are never read or kept.
+   * Undefined when an edit could go unseen: a read that failed, or a
+   * repository inside the folder, whose own edits its directory does not show.
+   */
+  private async blockerOf(repoDir: string, branch: string): Promise<string | undefined> {
+    try {
+      const status = await git(
+        repoDir,
+        ["status", "--porcelain", "--no-renames", "--untracked-files=all", "-z"],
+        { trim: false },
+      );
+      const edits: unknown[] = [];
+      for (const entry of status.split("\0").filter(Boolean)) {
+        const stat = await lstat(join(repoDir, entry.slice(3))).catch((caught: unknown) => {
+          if (entry.slice(0, 2).includes("D")) return null;
+          throw caught;
+        });
+        if (stat?.isDirectory()) return undefined;
+        edits.push([entry, stat?.size, stat?.mtimeMs]);
+      }
+      const checkedOut = await this.folderCheckedOut(repoDir);
+      const tip = await resolveCommit(repoDir, `refs/heads/${branch}`);
+      return createHash("sha256")
+        .update(JSON.stringify([repoDir, checkedOut, tip, edits]))
+        .digest("hex");
+    } catch {
+      return undefined;
     }
   }
 

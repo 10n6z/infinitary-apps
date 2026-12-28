@@ -78,7 +78,8 @@ export class InPlaceWork {
    * started like any queued task whose wait ended, working in place with a
    * brief filled from the facts. One stands per project: a later refusal
    * while it stands updates its facts and files nothing new. Answers the
-   * task, and whether it was filed now.
+   * task, and whether it was filed now, or nothing while the captain's
+   * cancellation of it holds (`fileRepairFor`).
    */
   fileFolderRepair(
     merged: TaskRecord,
@@ -93,6 +94,7 @@ export class InPlaceWork {
       ...(refusal.remote ? { remote: refusal.remote } : {}),
       ...(refusal.fetch ? { fetch: refusal.fetch } : {}),
       ...(refusal.status ? { status: refusal.status } : {}),
+      ...(refusal.blocker ? { blocker: refusal.blocker } : {}),
       ...(merged.key ? { after: merged.key } : {}),
     };
     const key = merged.key || merged.id;
@@ -177,6 +179,7 @@ export class InPlaceWork {
             noticed: "app-start",
             ...(refusal.branch ? { branch: refusal.branch } : {}),
             ...(refusal.remote ? { remote: refusal.remote } : {}),
+            ...(refusal.blocker ? { blocker: refusal.blocker } : {}),
           },
           said("recordNoteMergeFolderBehindAtStart", { why: folderCausePart(refusal.cause) }),
         );
@@ -205,7 +208,9 @@ export class InPlaceWork {
    * Files a project's folder repair, or updates the one standing with the
    * newer facts and tells its crewmate `update`, in English, while its record
    * saves the fact. A folder found missing again while its repair already
-   * knows tells nobody anything new.
+   * knows tells nobody anything new. A project's latest repair, dropped while
+   * the same edits or branch held the folder back, stays dropped and takes
+   * the newer facts, and nothing is filed (#3276).
    */
   private fileRepairFor(
     repo: RepoView,
@@ -233,6 +238,20 @@ export class InPlaceWork {
       }
       const record = this.options.tasks.get(standing.id);
       return record ? { record, filed: false } : undefined;
+    }
+    const last = this.options.tasks
+      .list()
+      .filter((row) => row.repoId === repo.id && isFolderRepair(row.shape?.in_place))
+      .sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0))[0];
+    const held = last?.shape?.in_place;
+    if (
+      last?.status === "dropped" &&
+      isFolderRepair(held) &&
+      facts.blocker &&
+      held.blocker === facts.blocker
+    ) {
+      this.options.tasks.placement.recordShape(last.id, { in_place: facts }, last.difficulty);
+      return undefined;
     }
     const shape: WorkShape = {
       kind: "chore",

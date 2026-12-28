@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { said } from "@shared/i18n/said";
 import { TASK_CARD_VIA } from "@shared/provenance";
-import { assignedToFirstmate } from "@shared/routingPolicy";
+import { assignedToFirstmate, isFolderRepair } from "@shared/routingPolicy";
 import type { BacklogStart } from "@shared/taskQueue";
 import type { TaskRecord } from "../storage/taskRecords";
 import { liveGate } from "../tasks/taskHolds";
@@ -195,6 +195,15 @@ export class RequestedStarts {
       shape.kind_source = old.shape.kind_source;
       if (old.shape.deliverable) shape.deliverable = old.shape.deliverable;
       if (old.shape.result_schema) shape.result_schema = old.shape.result_schema;
+    }
+    // While a repair stays cancelled for its blocker no merge files another, so
+    // starting it again is the way back to one: it works in the folder on the
+    // facts the host filed it with, which no ask restates (#3276).
+    if (old.shape && isFolderRepair(old.shape.in_place) && old.shape.in_place.blocker) {
+      shape.kind = old.shape.kind;
+      shape.kind_source = old.shape.kind_source;
+      shape.deliverable = old.shape.deliverable;
+      shape.in_place = old.shape.in_place;
     }
     const fresh = this.core.options.tasks.starts.startAgain(old.id, {
       id: randomUUID().slice(0, 8),

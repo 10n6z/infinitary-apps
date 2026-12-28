@@ -179,8 +179,19 @@ describe("refreshManagedCheckout", () => {
         cause: "dirty",
         branch: "main",
         remote: merged,
+        blocker: expect.any(String),
       });
       expect(await git(local, ["status", "--porcelain"])).toContain("draft.txt");
+    });
+
+    // #3276: a new edit must bring a new repair, so edits git status does not show name no blocker.
+    it("edits inside a repository of its own, with no blocker to compare", async () => {
+      const { workspace, local } = await behindOrigin();
+      await git(local, ["init", "vendored"]);
+      writeFileSync(join(local, "vendored", "draft.txt"), "the captain's draft\n");
+      const refusal = await workspace.refreshManagedCheckout(local);
+      expect(refusal).toMatchObject({ cause: "dirty" });
+      expect(refusal).not.toHaveProperty("blocker");
     });
 
     it("fast-forwards the working branch and does not treat a folder on it as another branch", async () => {
@@ -361,7 +372,13 @@ describe("refreshManagedCheckout", () => {
       writeFileSync(join(local, "draft.txt"), "the captain's draft\n");
       expect(await workspace.refreshAtStart(local)).toEqual({
         outcome: "refused",
-        refusal: { refreshed: false, cause: "dirty", branch: "main", remote: merged },
+        refusal: {
+          refreshed: false,
+          cause: "dirty",
+          branch: "main",
+          remote: merged,
+          blocker: expect.any(String),
+        },
       });
       expect(await git(local, ["rev-parse", "HEAD"])).toBe(before);
       rmSync(join(local, "draft.txt"));
