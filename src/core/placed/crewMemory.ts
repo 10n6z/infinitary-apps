@@ -66,10 +66,11 @@ export const SLOWING_FAILED_MS = 30_000;
 export const SLOWING_FAILED_STALL = 0.15;
 /**
  * The same share where droppable files and swap are nearly used up at two looks
- * in a row. The kernel has little left to page out there, so a weaker stall is
- * no passing peak: a freeze of three tasks read 11%, and a kernel that does not
- * count rereads shows no other sign of it. One look is not enough, because a
- * peak that ended by itself met it for a second at a time.
+ * in a row. There a weaker stall is taken for a freeze too: one of three tasks
+ * read 11%, and a kernel that does not count rereads shows no other sign of it.
+ * That is a guess, not proof, so a passing peak that meets it twice is limited.
+ * One look is not enough, because a peak that ended by itself met it for a
+ * second at a time.
  */
 export const SLOWING_FAILED_STALL_SPENT = 0.1;
 /**
@@ -380,8 +381,8 @@ export class CrewMemory {
    * program keeps running beside the stuck ones, or while they wait for the
    * disk to read code the kernel dropped before it was used twice, and is
    * absent where the kernel keeps no `memory.pressure`. Where the kernel can
-   * still page out, it must be clearer, or a peak that is about to end would
-   * be limited for nothing. The second sign is
+   * still page out, it must be clearer, since a peak that is about to end can
+   * show a weak one. The second sign is
    * sustained rereading of evicted files with little cache and swap nearly full.
    * After a lift, pages can come back from swap and fill the new room while
    * the same programs still compete for the last few pages at the ceiling.
