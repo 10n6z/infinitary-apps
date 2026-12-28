@@ -1,6 +1,16 @@
 import { decode, encode } from "@toon-format/toon";
+import {
+  PENDING_RESPONSES_END,
+  PENDING_RESPONSES_OPENING,
+} from "../../src/core/orchestrator/reportWakes";
+import { REVIEW_BRIEF_OPENING } from "../../src/core/orchestrator/reviewBrief";
 import { jobEnd, receiptJob } from "./browserScript";
-import { asAppCalls, messageText, type ProviderToolCall } from "./providerRequest";
+import {
+  asAppCalls,
+  messageText,
+  type ProviderToolCall,
+  providerMessages,
+} from "./providerRequest";
 
 /**
  * A request as a stand-in model's script reads it: each app call the script
@@ -12,7 +22,7 @@ import { asAppCalls, messageText, type ProviderToolCall } from "./providerReques
  * journey's script reads facts, never a shape the app is free to change. A line
  * a script writes itself, flags and all, keeps the answer its command printed,
  * a slow one's included.
- * The lines the stand-in ran for a slow command (`slowCommandLine`) are left
+ * The lines the stand-in ran for a slow command (`slowCommandStep`) are left
  * out, and the call they were for carries the answer they brought. So is the
  * message that says a command the shell moved to the background has ended: its
  * call carries what it printed. Calls the script made at once and the stand-in
@@ -61,48 +71,39 @@ export function asScripted(body: string): string {
   return JSON.stringify({ ...request, [request.messages ? "messages" : "input"]: items });
 }
 
-/**
- * The line a model runs next when an app command it ran is not finished with:
- * the command alone, to read an answer kept past the shell's time limit, or the
- * same line again, for one that was not run because an earlier answer was
- * waiting (`renderAppToolReply`). The stand-in runs it before it asks a script,
- * so no script answers a command that has not answered yet. A journey's browser
- * and share scripts read their own slow commands (`browserScript.ts`,
- * `shareItem.ts`), a share's with `status`: that line is the read, not a call
- * to run again.
- */
-export function slowCommandLine(body: string): string | undefined {
-  const request = requestOf(body);
-  return request && slowCommands(request).next;
-}
-
-/**
- * Whether an app command the shell moved to the background has still to end,
- * as far as this conversation was told. Its receipt is no answer, so the
- * stand-in asks no script until then; only a line a script asked to run in the
- * background goes on from its receipt.
- */
-export function commandStillRuns(body: string): boolean {
-  const request = requestOf(body);
-  return request !== undefined && slowCommands(request).running;
-}
-
 /** The line that keeps a turn open while such a command runs, shorter than the shell's own limit. */
 export const WAIT_LINE = "sleep 2 # until the command above has ended";
 
+/** The most such lines for one command: a turn whose task's messages the app holds back hears no end. */
+export const MOST_WAITS = 10;
+
 /**
- * What the stand-in does before it asks a script about a request with a slow
- * command: run this line, or, for "", end the turn without a word.
+ * What the stand-in does before it asks a script about a request whose app
+ * command has not answered yet: run this line, or, for "", end the turn
+ * without a word; undefined asks the script. A journey's browser and share
+ * scripts read their own slow commands (`browserScript.ts`, `shareItem.ts`), a
+ * share's with `status`: that line is the read, not a call to run again.
  *
- * The app tells a running turn of a job's end on its tick, and a crewmate
- * between turns at once, in a turn of its own. So a turn waits for a moved
- * command only where the tick is short (`jobsToldInTurn`): on the usual one it
- * would hold the crewmate's report and cards for up to a minute.
+ * A command past the app's own limit is run alone, to read the answer kept for
+ * it, or, where it was refused because an earlier answer was waiting, run as it
+ * was again (`renderAppToolReply`).
+ *
+ * One the shell moved to the background has no answer until its job ends. The
+ * app tells a running turn of that on its tick, and a crewmate between turns at
+ * once, in a turn of its own. So a turn waits only where the tick is short
+ * (`jobsToldInTurn`): on the usual one it would hold the crewmate's report and
+ * cards for up to a minute. A review's turn never waits, since the app tells it
+ * nothing until it ends. A message that starts another turn meanwhile is the
+ * script's to answer, or it would be lost behind the one that brings the end.
  */
 export function slowCommandStep(body: string, jobsToldInTurn: boolean): string | undefined {
-  const line = slowCommandLine(body);
-  if (line !== undefined || !commandStillRuns(body)) return line;
-  return jobsToldInTurn ? WAIT_LINE : "";
+  const request = requestOf(body);
+  if (!request) return undefined;
+  const slow = slowCommands(request);
+  if (slow.next !== undefined || !slow.running) return slow.next;
+  if (jobsToldInTurn && slow.waits < MOST_WAITS && !body.includes(REVIEW_BRIEF_OPENING))
+    return WAIT_LINE;
+  return providerMessages(asScripted(body)).at(-1)?.role === "user" ? undefined : "";
 }
 
 /** The newest call a script made that has its result: the one a batch sent one by one goes on from. */
@@ -198,8 +199,10 @@ function slowCommands(request: WireRequest): {
   followUps: Set<string>;
   /** The jobs of moved commands whose end was served, with what they printed. */
   ended: string[];
-  /** Whether a moved command's job has still to end. */
+  /** Whether a moved command has still to answer, as far as this conversation was told. */
   running: boolean;
+  /** The lines run to wait for the newest moved command. */
+  waits: number;
   next: string | undefined;
 } {
   const answers = new Map<string, string>();
@@ -208,6 +211,7 @@ function slowCommands(request: WireRequest): {
   /** The call each command the shell moved to the background was, by its job, until its end is served. */
   const moved = new Map<string, string>();
   const ended: string[] = [];
+  let waits = 0;
   /**
    * The call whose answer the app keeps, by command; no call where the app
    * said so only by refusing a later one, and no moved call of that command is
@@ -250,6 +254,11 @@ function slowCommands(request: WireRequest): {
     if (running) kept.set(command, call);
     else if (late || call !== id) answers.set(call, printed);
   };
+  /** Whether the call a moved command was run for has its answer, which another command may have brought. */
+  const answered = (id: string) => {
+    const made = calls.get(id);
+    return answers.has(made?.for ?? made?.reads ?? "");
+  };
   for (const event of itemsOf(request).flatMap(eventsOf)) {
     if ("said" in event) {
       for (const [job, id] of moved) {
@@ -259,9 +268,7 @@ function slowCommands(request: WireRequest): {
         // Cut off by a quit or crash, it has no answer: the script reads why.
         if (end.printed === undefined) continue;
         ended.push(job);
-        const made = calls.get(id);
-        const read = made?.for ?? made?.reads;
-        if (made?.command && !(read && answers.has(read))) answer(id, end.printed, true);
+        if (calls.get(id)?.command && !answered(id)) answer(id, end.printed, true);
       }
       continue;
     }
@@ -271,6 +278,7 @@ function slowCommands(request: WireRequest): {
       if (!command) {
         if (line !== WAIT_LINE) continue;
         followUps.add(id);
+        waits += 1;
         calls.set(id, { command: "", line, for: undefined });
         continue;
       }
@@ -288,14 +296,17 @@ function slowCommands(request: WireRequest): {
     const made = calls.get(event.id);
     if (!made) continue;
     const job = receiptJob(event.result);
-    if (job) moved.set(job, event.id);
-    else if (made.command) answer(event.id, event.result);
+    if (job) {
+      moved.set(job, event.id);
+      if (made.command) waits = 0;
+    } else if (made.command) answer(event.id, event.result);
   }
   return {
     answers,
     followUps,
     ended,
-    running: moved.size > 0,
+    running: [...moved.values()].some((id) => !answered(id)),
+    waits,
     next: kept.keys().next().value ?? unrun[0]?.line,
   };
 }
@@ -341,11 +352,15 @@ function inBatches(items: WireItem[]): WireItem[] {
   return out;
 }
 
-/** The items without the paragraphs that say these jobs ended; a message that said nothing else is left out. */
+/**
+ * The items without the paragraphs that say these jobs ended. A message that
+ * said nothing else is left out, the app's reminder of the requests still open
+ * included: a script that read it as the newest message would start over.
+ */
 function withoutEnds(items: WireItem[], jobs: readonly string[]): WireItem[] {
   if (jobs.length === 0) return items;
-  const left = (said: string) =>
-    jobs.reduce((text, job) => {
+  const left = (said: string) => {
+    const rest = jobs.reduce((text, job) => {
       const end = jobEnd(text, job);
       if (end?.printed === undefined) return text;
       const around = [text.slice(0, end.from), text.slice(end.to)];
@@ -354,6 +369,12 @@ function withoutEnds(items: WireItem[], jobs: readonly string[]): WireItem[] {
         .filter(Boolean)
         .join("\n\n");
     }, said);
+    const reminder =
+      rest !== said &&
+      rest.startsWith(PENDING_RESPONSES_OPENING.trim()) &&
+      rest.endsWith(PENDING_RESPONSES_END.trim());
+    return reminder ? "" : rest;
+  };
   return items.flatMap((item) => {
     if (item.role !== "user") return item;
     if (typeof item.content === "string") {

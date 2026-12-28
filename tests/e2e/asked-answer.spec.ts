@@ -15,7 +15,7 @@ import { FIRSTMATE_RECIPIENT, InboxStore } from "../../src/core/storage/inboxSto
 import { TaskService } from "../../src/core/tasks/taskService";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { REACT_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { latestServedTurn, toolCallCount } from "./providerRequest";
@@ -132,7 +132,12 @@ async function launch(name: string) {
   const tasks = new TaskService({ db });
   const inbox = new InboxStore(db);
   db.pragma("query_only = ON");
-  const app = await launchApp({ withMockProvider: true, userDataDir, scenarios: [askedAnswer] });
+  const app = await launchApp({
+    withMockProvider: true,
+    userDataDir,
+    scenarios: [askedAnswer],
+    env: SHORT_TICK,
+  });
   const reader = () => tasks.list().find((task) => task.title === READER_TITLE);
   const open = () => {
     const task = reader();

@@ -37,11 +37,6 @@ let provider: Awaited<ReturnType<typeof startMockProvider>>;
 let launched: LaunchedApp;
 let userDataDir: string;
 
-/**
- * A report whose command outlasts the shell's limit ends as a job, and the
- * tick is what brings a job's end into the turn that made it. A turn that
- * closed before then would leave its report quiet, since that job still ran.
- */
 const launch = () => launchApp({ reuseMockProvider: provider, userDataDir, env: SHORT_TICK });
 
 test.beforeAll(async () => {

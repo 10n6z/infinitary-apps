@@ -19,6 +19,10 @@ import {
   DELIVERY_COMPLETE,
 } from "../src/core/orchestrator/contextDelivery";
 import { IN_TURN } from "../src/core/orchestrator/openWork";
+import {
+  PENDING_RESPONSES_END,
+  PENDING_RESPONSES_OPENING,
+} from "../src/core/orchestrator/reportWakes";
 import { renderWake } from "../src/core/orchestrator/wakes";
 import { backgroundJobReceipt } from "../src/core/pi/bashWords";
 import { type CrewDelegate, createCrewTools } from "../src/core/pi/crewTools";
@@ -56,9 +60,9 @@ import {
 } from "./e2e/providerRequest";
 import {
   asScripted,
-  commandStillRuns,
+  MOST_WAITS,
   scriptedCallId,
-  slowCommandLine,
+  slowCommandStep,
   WAIT_LINE,
 } from "./e2e/scriptedView";
 import { firstmateTools } from "./helpers/firstmateTools";
@@ -1049,7 +1053,7 @@ describe("a slow app command's answer reaches the script that made the call", ()
       const body = JSON.stringify(request(legs));
       const scripted = asScripted(body);
       return {
-        next: slowCommandLine(body),
+        next: slowCommandStep(body, false),
         calls: providerToolCalls(scripted).map((call) => call.name),
         answers: providerMessages(scripted).flatMap((message) =>
           message.role === "tool" ? [message.text] : [],
@@ -1181,12 +1185,32 @@ describe("a slow app command's answer reaches the script that made the call", ()
         providerMessages(asScripted(body)).filter((message) => message.role !== "assistant");
 
       it("waits for its end, then gives the call what it printed, in the turn that made it", () => {
-        expect(commandStillRuns(conversation(["exit 0\n"], []))).toBe(true);
+        expect(slowCommandStep(conversation(["exit 0\n"], []), true)).toBe(WAIT_LINE);
         const told = conversation(["exit 0\n", "exit 0\n"], [ended(CHECKED)]);
-        expect(commandStillRuns(told)).toBe(false);
+        expect(slowCommandStep(told, true)).toBeUndefined();
         expect(heard(told)).toEqual([{ role: "tool", text: "No checks yet." }]);
         expect(providerToolCalls(asScripted(told)).map((call) => call.name)).toEqual([
           "check_change",
+        ]);
+      });
+
+      it("ends a turn that heard of no end in all its waits", () => {
+        const waits = Array.from({ length: MOST_WAITS }, () => "exit 0\n");
+        expect(slowCommandStep(conversation(waits.slice(1), []), true)).toBe(WAIT_LINE);
+        expect(slowCommandStep(conversation(waits, []), true)).toBe("");
+      });
+
+      // Intent: the same ask. A question that reached a reader while its report still ran was
+      // answered with silence, then hidden behind the message that said the report had landed.
+      it("asks the script about a message that starts another turn meanwhile", () => {
+        const question = { role: "user", text: "Which base?" };
+        const asked = conversation([], [question.text]);
+        expect(slowCommandStep(asked, false)).toBeUndefined();
+        expect(heard(asked)).toEqual([{ role: "tool", text: receipt }, question]);
+        const open = `${PENDING_RESPONSES_OPENING}INF-1 after context loss):\nreq-1: Which base?${PENDING_RESPONSES_END}`;
+        expect(heard(conversation([], [question.text, `${ended(CHECKED)}${open}`]))).toEqual([
+          { role: "tool", text: "No checks yet." },
+          question,
         ]);
       });
 
@@ -1198,9 +1222,7 @@ describe("a slow app command's answer reaches the script that made the call", ()
       });
 
       it("reads the kept answer of one that ended still answering", () => {
-        const body = conversation([], [ended(RUNNING)]);
-        expect(commandStillRuns(body)).toBe(false);
-        expect(slowCommandLine(body)).toBe(CHANGE);
+        expect(slowCommandStep(conversation([], [ended(RUNNING)]), false)).toBe(CHANGE);
       });
 
       it("waits for a wait the shell moved to the background too", () => {
@@ -1208,13 +1230,13 @@ describe("a slow app command's answer reaches the script that made the call", ()
           [backgroundJobReceipt("91c72085", undefined, true)],
           [ended(CHECKED)],
         );
-        expect(commandStillRuns(late)).toBe(true);
+        expect(slowCommandStep(late, true)).toBe(WAIT_LINE);
       });
 
       it("tells the script when a quit cut the command off, and waits no more", () => {
         const cut = ended("", "quit");
         const body = conversation([], [cut]);
-        expect(commandStillRuns(body)).toBe(false);
+        expect(slowCommandStep(body, true)).toBeUndefined();
         expect(heard(body)).toEqual([
           { role: "tool", text: receipt },
           { role: "user", text: cut },
@@ -1223,7 +1245,7 @@ describe("a slow app command's answer reaches the script that made the call", ()
 
       it("goes on from the receipt of a line its script ran in the background", () => {
         const body = conversation([], [], { command: CHECK, background: true });
-        expect(commandStillRuns(body)).toBe(false);
+        expect(slowCommandStep(body, true)).toBeUndefined();
         expect(heard(body)).toEqual([{ role: "tool", text: receipt }]);
       });
     });

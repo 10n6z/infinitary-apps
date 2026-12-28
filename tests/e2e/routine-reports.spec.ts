@@ -46,10 +46,6 @@ let userDataDir: string;
 /** Every request the first mate's model got, with when it came. */
 const requests: Request[] = [];
 
-/**
- * The tick brings a report's command that outlasted the shell's limit into the
- * turn that made it, so the report still wakes; the limits keep their own time.
- */
 const launch = () =>
   launchApp({
     reuseMockProvider: provider,

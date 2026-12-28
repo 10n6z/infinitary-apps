@@ -9,6 +9,7 @@ import {
   PENDING_RESPONSES_END,
   PENDING_RESPONSES_OPENING,
 } from "../src/core/orchestrator/reportWakes";
+import { REVIEW_BRIEF_OPENING } from "../src/core/orchestrator/reviewBrief";
 import { messageBesideSourcesRefusal } from "../src/core/orchestrator/turnSources";
 import { captainTurn, renderWake } from "../src/core/orchestrator/wakes";
 import { createEventBashTool } from "../src/core/pi/bashTool";
@@ -967,13 +968,25 @@ describe("a crewmate's scripted report that the shell moved to the background", 
     { role: "tool", tool_call_id: id, content },
   ];
 
+  const BRIEF = "Count the keel bolts.";
   it.each([
-    ["is waited for in its turn, where the app tells a running turn at once", true],
-    ["ends its turn without a word, where a running turn would hear of it a minute late", false],
-  ])("%s, and its script goes on once it has ended", async (_case, soon) => {
+    ["is waited for in its turn, where the app tells a running turn at once", true, BRIEF, true],
+    [
+      "ends its turn without a word, where a running turn would hear of it a minute late",
+      false,
+      BRIEF,
+      false,
+    ],
+    [
+      "ends a review's turn without a word, which hears of nothing until it ends",
+      true,
+      `${REVIEW_BRIEF_OPENING}. ${BRIEF}`,
+      false,
+    ],
+  ])("%s, and its script goes on once it has ended", async (_case, soon, brief, waits) => {
     server = await startMockProvider({ scenarios: [reporting] });
     server.tellsJobsInTurn(soon);
-    const messages: unknown[] = [{ role: "user", content: "Count the keel bolts." }];
+    const messages: unknown[] = [{ role: "user", content: brief }];
     const [report] = (await step(messages)).calls;
     const command = report?.args.command as string;
     expect(command).toMatch(/^infinitary-task-axi report /);
@@ -981,9 +994,9 @@ describe("a crewmate's scripted report that the shell moved to the background", 
     messages.push(...calling("report", command, backgroundJobReceipt(JOB, undefined, true)));
     const meanwhile = await step(messages);
     expect(meanwhile.text).toBe("");
-    expect(meanwhile.calls.map((call) => call.args.command)).toEqual(soon ? [WAIT_LINE] : []);
+    expect(meanwhile.calls.map((call) => call.args.command)).toEqual(waits ? [WAIT_LINE] : []);
 
-    if (soon) messages.push(...calling("wait", WAIT_LINE, "exit 0\n(no output)"));
+    if (waits) messages.push(...calling("wait", WAIT_LINE, "exit 0\n(no output)"));
     const facts = {
       kind: "job-exit",
       to: "crewmate",
