@@ -434,8 +434,21 @@ describe("a crew the kernel only slows", () => {
     },
   );
 
-  it("leaves a run alone whose peak the kernel can page out while it lasts", async () => {
-    expect(await replay(recorded("a short peak"))).toEqual([]);
+  // On Debian all work was stalled for 11.5% of 30 seconds, with 18 to 44% of swap free, and the
+  // run ended by itself eight seconds later. A limit there helped nobody (#3131).
+  it.each(["a short peak", "a short peak on Debian 13"] as const)(
+    "leaves a run alone whose peak the kernel can page out while it lasts (%s)",
+    async (peak) => {
+      expect(await replay(recorded(peak))).toEqual([]);
+    },
+  );
+
+  // Two tasks beside the run stood at 7% of their pace until it ended, two and a half minutes later.
+  // An older kernel does not count rereads, so there only the stall tells: 11%, with swap full.
+  // The run holds 183,988,224 bytes and gets 13,421,773 of the 27,172,864 left under the ceiling.
+  it("ends a freeze with a weak stall where swap is full and rereads are not counted", async () => {
+    const readings = recorded("three tasks on Debian 13, no reread counter");
+    expect(await replay(readings)).toEqual([{ seconds: 44, limits: RUN, to: 197_409_997 }]);
   });
 
   // A run holding 222 MiB left a neighbour rereading code even after the lift. Its own stall

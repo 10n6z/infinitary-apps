@@ -61,9 +61,16 @@ export const SLOWING_FAILED_MS = 30_000;
  * The least share of that time all of the crew's non-idle work stalled at once
  * (`full`). Idle programs do not count, so they protect no heavy task from a limit.
  * A stalled 8 GiB computer read 19 to 31%. A 40-second peak that ended by
- * itself read 6 to 12%, so this share does not keep every such peak unlimited.
+ * itself read 6 to 12%, and a longer or slower one can read more.
  */
-export const SLOWING_FAILED_STALL = 0.1;
+export const SLOWING_FAILED_STALL = 0.15;
+/**
+ * The same share where droppable files and swap are nearly used up. The kernel
+ * has little left to page out there, so a weaker stall is no passing peak: a
+ * freeze of three tasks read 11%, and a kernel that does not count rereads
+ * shows no other sign of it.
+ */
+export const SLOWING_FAILED_STALL_SPENT = 0.1;
 /**
  * In a crew rereading two programs continuously, free swap fluctuated up to
  * 15% as pages came back in. A 40-second peak that ended by itself had 11 to
@@ -364,7 +371,9 @@ export class CrewMemory {
    * stalls while its neighbours sleep. It can read near zero while another
    * program keeps running beside the stuck ones, or while they wait for the
    * disk to read code the kernel dropped before it was used twice, and is
-   * absent where the kernel keeps no `memory.pressure`. The second sign is
+   * absent where the kernel keeps no `memory.pressure`. Where the kernel can
+   * still page out, it must be clearer, or a peak that is about to end would
+   * be limited for nothing. The second sign is
    * sustained rereading of evicted files with little cache and swap nearly full.
    * After a lift, pages can come back from swap and fill the new room while
    * the same programs still compete for the last few pages at the ceiling.
@@ -445,7 +454,8 @@ export class CrewMemory {
     if (heldMs < SLOWING_FAILED_MS) return;
     this.slowing = sample;
     const stalledShare = (stalled - before.stalled) / (heldMs * 1000);
-    if (!before.rereading && stalledShare < SLOWING_FAILED_STALL) return;
+    const failedShare = spent ? SLOWING_FAILED_STALL_SPENT : SLOWING_FAILED_STALL;
+    if (!before.rereading && stalledShare < failedShare) return;
     // Swapped pages count towards the largest holder, but a task already at
     // the floor or with no resident room to give must not block the others.
     const candidates = tasks
