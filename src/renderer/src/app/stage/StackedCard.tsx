@@ -55,6 +55,7 @@ import { useCardReadingPlace } from "../../cards/cardReadingPlace";
 import { useCardTask } from "../../cards/cardTask";
 import {
   choiceOrder,
+  FOOTER_BUTTON,
   FOOTER_GROUP_ROW,
   footerGroups,
   footerVariant,
@@ -576,11 +577,7 @@ export function StackedCard({
               keys={choiceKey?.keys}
               variant={footerVariant(action)}
               style={{
-                minWidth: choicesIn ? undefined : 0,
-                maxWidth: "100%",
-                flexShrink: 1,
-                whiteSpace: "normal",
-                overflowWrap: choicesIn ? "break-word" : "anywhere",
+                ...FOOTER_BUTTON,
                 ...(unanswered && action.default
                   ? {
                       background: "var(--bg-2)",

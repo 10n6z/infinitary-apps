@@ -18,6 +18,22 @@ export const FOOTER_GROUP_ROW: CSSProperties = {
 };
 
 /**
+ * A footer button's own sizing, shared by live and past cards: it breaks its
+ * label only between words (INF-12433). The flex item's automatic minimum
+ * keeps a short label's longest word whole, so a long label beside it takes
+ * the shrink and wraps between its words; `maxWidth` caps that minimum, so
+ * only a word wider than the row breaks. `minWidth: 0` or
+ * `overflow-wrap: anywhere` would let that minimum fall to one letter and
+ * draw Not now as Not / no / w.
+ */
+export const FOOTER_BUTTON: CSSProperties = {
+  maxWidth: "100%",
+  flexShrink: 1,
+  whiteSpace: "normal",
+  overflowWrap: "break-word",
+};
+
+/**
  * The last group's buttons with its closing ones bound together: wherever the
  * row wraps, the default never sits alone on a line, so it shares the last
  * one, at its trailing edge, with Chat, or with the choice before it where no

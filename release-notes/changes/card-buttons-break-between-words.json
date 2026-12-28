@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "card-buttons-break-between-words",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Card buttons break their labels only between words",
+      "body": "When a card offers one long choice beside short ones, the long label now wraps between its words and short labels such as Not now stay whole. Before, a short label could break letter by letter, as Not / no / w, and with a wider app font even the default choice split mid-word. Cards you answered earlier lay out the same way.",
+      "picture": {
+        "dark": "card-buttons-break-between-words-dark.webp",
+        "light": "card-buttons-break-between-words-light.webp",
+        "alt": "A decision card at the smallest window: a long choice wraps between its words, beside Not now and the default Await the queue, each kept whole"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

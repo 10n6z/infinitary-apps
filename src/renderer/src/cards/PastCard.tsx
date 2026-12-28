@@ -25,7 +25,7 @@ import { CardRefusedLink } from "./CardRefusedLink";
 import { MessageList } from "./CardThread";
 import { pastReadingPlaceId, useCardReadingPlace } from "./cardReadingPlace";
 import { useCardTask } from "./cardTask";
-import { FOOTER_GROUP_ROW, footerGroups, withFooterEnd } from "./footerGroups";
+import { FOOTER_BUTTON, FOOTER_GROUP_ROW, footerGroups, withFooterEnd } from "./footerGroups";
 import { HtmlCardBody } from "./PrototypeBody";
 import { SentFileRow, SentPictureRow } from "./SentRows";
 import { LinkButtonVotes } from "./share/LinkInputPanel";
@@ -343,11 +343,7 @@ export function PastCardColumn({
                     data-past-action={action.id}
                     data-past-chosen={chosen ? "" : undefined}
                     style={{
-                      minWidth: 0,
-                      maxWidth: "100%",
-                      flexShrink: 1,
-                      whiteSpace: "normal",
-                      overflowWrap: "anywhere",
+                      ...FOOTER_BUTTON,
                       opacity: 1,
                       color: chosen ? "var(--fg-1)" : "var(--fg-3)",
                       borderColor: chosen ? "var(--accent)" : "var(--line-1)",
