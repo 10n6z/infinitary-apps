@@ -1297,9 +1297,9 @@ export class Shell {
    * alone (`ViewBackend.listed`): a Mac removed while its app was closed sets
    * nothing up again. Work this Mac's own update stopped was running when it
    * stopped, so it is set up again without waiting for that answer, as a
-   * login would start it, and never while the update is under way. One check at a time; one asked meanwhile runs once
-   * more after it. Nothing for a window that only controls, or on a computer
-   * that runs no work.
+   * login would start it, and never while the update is under way. One check
+   * at a time; one asked meanwhile runs once more after it. Nothing for a
+   * window that only controls, or on a computer that runs no work.
    */
   async checkWork(): Promise<void> {
     const checks = this.workChecks;
