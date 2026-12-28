@@ -82,6 +82,10 @@ const waitsOf = (body) =>
   /^<!-- failed-checks sha=[0-9a-f]{40} labeled=(?:yes|no) waits=(author|main|none) -->/.exec(body)?.[1] ??
   (body.includes(CLEARED) ? "none" : "author");
 
+/** What the note's comment on version `sha` says: whom it waits on, and whether it put the label on; null for any other comment. */
+export const readNote = (body, sha) =>
+  body.startsWith(markOf(sha)) ? { waits: waitsOf(body), labeled: labeledBy(body, sha) } : null;
+
 /** Whether a job finished failed. */
 export const failed = (job) => job.status === "completed" && FAILED.has(job.conclusion);
 

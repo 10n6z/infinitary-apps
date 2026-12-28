@@ -135,7 +135,12 @@ It starts when `ci`, `contributors` or `docs-site` finishes a run for a pull req
 - A run of the same version, such as a maintainer's rerun, reads the version again; once nothing the comment names is left for the pull request to fix, it edits the comment to say so, and when the note put the label on and both required checks pass, it takes the label off and adds `needs triage`, as the author's push does.
   The note's label comes off this way even after a maintainer's reply asking for changes; only a label already on before the note's first comment stays.
   A later failure at that version names the checks again and puts the label back, as it puts it on after a comment that named none.
-- A version the maintainer's crew pushed as an update, the `to` of a crew-update mark from an account that can write ("The Careful review check"), is no event of the author's, so the required checks leave the label on ("Intake").
+- A version the maintainer's crew pushed as an update,
+  the `to` of a crew-update mark from an account that can write ("The Careful review check"),
+  is no event of the author's,
+  so the required checks leave the label on ("Intake");
+  the recheck takes it off within 30 minutes once no required check fails,
+  since the update answers what the author was asked ("Whose turn it is" in `docs/outside-intake.md`).
   Once every run of `ci`, `contributors` and `docs-site` at that version finished passing and both required checks pass, the note takes off the label its comment put on a version the crew's updates lead from, while that comment still names a check, and adds `needs triage`, as the author's push does; it writes no comment, since the crew's update comment already said what changed.
 - A rerun checks the same merge with `main` as the run's first attempt, since GitHub reruns a run at its first commit: it settles a failure main shared by chance, such as a flaky test or a machine fault, but a check that main's own code fix made pass fails again, and the note names it, so the author's next push checks the version against the fixed `main`.
 - A run of an older version, once a newer push replaced it, or of a closed pull request writes nothing.
@@ -180,7 +185,10 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   `check-file-flag.yml` labels a newly opened outside pull request `needs triage` ("Outside contributors").
 - **Waiting on the author.**
   After each required check writes its status, it labels an outside pull request `waiting on author` while either required check fails; once both pass on the author's own event (a push, an edit, a reopening or an acceptance), the label comes off and `needs triage` goes on (`scripts/intake-labels.mjs`).
-  A maintainer's event never takes the label off here, so a reply asking for changes holds although both checks pass.
+  A maintainer's event never takes the label off here,
+  so a reply asking for changes holds although both checks pass,
+  until its author answers it or the crew pushes an update;
+  after an update the recheck takes the label off within 30 minutes once no required check fails ("Whose turn it is" in `docs/outside-intake.md`).
   A failed run of `ci`, `contributors` or `docs-site` also adds the label through the failed-check note, unless every failed check also fails on `main`, and a passing rerun of that version, or the crew's update of it whose every check passes, takes the note's label off again, even after such a reply ("The failed-check note").
 - **The triage mark.**
   `triage-mark.yml` reads each new comment (`scripts/triage-mark.mjs`).
@@ -209,6 +217,12 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   `waiting-on-author.yml` runs each day on hosted Ubuntu and reads only open items labeled `waiting on author` (`scripts/waiting-on-author.mjs`).
   An item starts waiting at the later of the label's newest addition and its author's newest comment, reopening or push.
   After 14 days it gets one reminder; 14 days after that reminder it closes, issues as not planned, with a note inviting a new one that links it.
+  Just before either, it asks whose turn the item is from what happened on it (`docs/outside-intake.md`, "Whose turn it is").
+  It leaves alone an item that no longer waits on its author, or that intake does not answer.
+- **Whose turn it is.**
+  `whose-turn.yml` runs every 30 minutes on hosted Ubuntu and reads every open outside issue and pull request (`docs/outside-intake.md`, "Whose turn it is").
+  It corrects the labels that say whose turn it is where a failed, late or overlapping run of the scripts above left them wrong or missing (`scripts/turn-labels.mjs`).
+  It sets those labels alone, and its page shows how many items wait on each side and which has waited longest.
 - **Intake on GitHub.**
   `intake-shadow.yml` runs outside intake's reading,
   drafting and checking on GitHub,
@@ -272,7 +286,10 @@ The labels are `needs triage`,
 `from-discord` on an issue the crew filed for a post on Discord (`docs/discord-feedback.md`),
 and the registry's `registry listing` and `listing report`,
 beside GitHub's defaults and the project's own.
-Like the agreement check, the triage mark and the timer check out only their own scripts from the default branch, never a pull request's code, read words only as data, use no secret beyond their token, hold only issue and pull request writes and run on GitHub's hosted Ubuntu; neither uses `pull_request_target` (`tests/outside-intake.test.ts`).
+Like the agreement check, the triage mark, the timer and the recheck of whose turn it is check out only their own scripts from the default branch, never a pull request's code.
+The timer and the recheck also check out the intake page, for the crewmate line.
+All three read words only as data, use no secret beyond their token, hold only issue and pull request writes and run on GitHub's hosted Ubuntu.
+None uses `pull_request_target` (`tests/outside-intake.test.ts`).
 
 ### The contributor agreement check
 

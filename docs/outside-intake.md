@@ -50,6 +50,7 @@ and `tests/intake-replay-set.test.ts` fails without one.
 | A draft from GitHub | rounds only | | The round works from what GitHub hands over. |
 | The picks | rounds only | | GitHub asks nothing on a card. |
 | What a round lists | shared | `scripts/intake/shadow/list.mjs` | One script lists for both sides. |
+| Whose turn it is | GitHub only | `.github/workflows/whose-turn.yml` | GitHub keeps the labels both sides read. |
 | What a round reads | shared | `reader` | Both read the same parts of an item. |
 | What a round answers | shared | `drafter`, `judge` | A reply means the same whoever sends it. |
 | Which ideas to start, welcome or reject | shared | `drafter`, `judge` | Both sides judge an idea by the same two readings. |
@@ -274,7 +275,8 @@ is the only part of it the first mate reads ("The read").
 The send task and the picks task need no line: the first mate files each, on any wake or report, for every drafts or asks follow-up open then ("The send task", "The picks").
 A saved rule that differs from `main`'s,
 a direction the page lacks,
-and what the list says of reproduction on GitHub reach the first mate in `needs_firstmate` in plain words instead ("The rule",
+what the list says of reproduction on GitHub,
+and the accepted items the day's first list found no open task for reach the first mate in `needs_firstmate` in plain words instead ("The rule",
 "The list",
 "Reproduced on GitHub").
 
@@ -395,6 +397,7 @@ It reads GitHub only through `infinitary-forge-axi read` in its shell, each read
 | `permission-LOGIN` | `/repos/{owner}/{repo}/collaborators/{login}/permission` for each login whose author association could hold write access, once every item and comment page is saved | `permission` |
 | `botcomment-ID` | `/repos/{owner}/{repo}/issues/comments/{id}` for each comment of the workflow's bot that can change the list, once every permission is saved, since a task's GitHub reads are limited: one on an open issue the list does not leave out anyway ("What a round lists"), newer than the issue's newest reply from an account that can write, and not under `needs reproduce`, `needs maintainer` or `pr-welcome`, where that bot's comments count as replies unread; the script keeps only whether it opens with the crewmate line | `body` |
 | `handoff-run`, `handoff-artifact`, `handoff-index` | while GitHub's side hands over, the successful runs of `intake-handoff.yml` on `main`, the artifacts by its name, and the `index.json` of the newest one those runs made, by creation time, which holds numbers, labels, times and file names alone ("The hand-off") | `workflow_runs.id`; `artifacts.id`, `artifacts.expired`, `artifacts.created_at`, `artifacts.workflow_run.id` |
+| `turns-run`, `turns-artifact`, `turns-index` | the finished timed runs of `whose-turn.yml` on `main` (a failed one included, since a run that passed over an item GitHub refused fails with the rest of its index saved), the artifacts by its name, and the `turns.json` of the newest one those runs made, which holds numbers, turns, versions and times alone ("Whose turn it is") | the same |
 
 SINCE is the brief's "Previous round started:" time; on "none today", the day's first round, it is the oldest open item's `created_at` for comments, so that round sees every open item's comments, and the hour a day before the round for pushes.
 While GitHub's side hands over, SINCE is 6 hours earlier than the previous round's start, since a round then takes up what GitHub left for that long ("What a round lists").
@@ -421,6 +424,8 @@ unless the step merged a change,
 since that item hears of it from a thank-you,
 or was dropped before it found anything.
 While an open issue carries a hand-off label, it asks for the live waiting tasks too, whose titles name the issues they carry.
+On "none today", once every open page is saved, it also asks which open items labeled `accepted`, and not `waiting on author`, no live task names in its title or goal by number or address.
+The record answers with their numbers alone.
 The list step saves each read straight to its file,
 as it saves GitHub's,
 and runs `in-flight` again until it prints how many items are in flight and how many have news.
@@ -440,10 +445,12 @@ which needs no read.
 A hand-off the script cannot read leaves its issues in ordinary batches.
 It also prints when reproduction on GitHub is paused or off,
 and on Mondays' first round how many bugs it reproduced in 7 days against the runs the plan's limit stopped ("Reproduced on GitHub").
+On the day's first round it prints `Accepted items no open task holds` and their numbers, when there are any.
 It also runs `node scripts/intake/rule-text.mjs --check --directions "DIRECTIONS"` with the brief's "Intake directions:" line,
 and its report's `needs_firstmate` repeats each mismatch line,
 a direction the page lacks or holds at an older revision ("The maintainer's directions"),
-and each line on reproduction on GitHub,
+each line on reproduction on GitHub,
+and the line of accepted items no open task holds,
 as printed.
 Its report gives the counts the script printed and the reads it used,
 and its `needs_firstmate` asks for each batch and each digest batch with one line ("For the first mate"):
@@ -803,6 +810,7 @@ An item is listed when the metadata shows one of these:
 
 - it has no crew reply yet: it has no comments, or every comment since it was filed is from an account that cannot write;
 - after the clock, its author or another account that cannot write commented, or a new version was pushed to it;
+- after the clock, its author edited or reopened it in answer to a request, which only GitHub's recheck shows ("Whose turn it is");
 - it is an open outside pull request labeled `accepted`, since a run waiting or finishing moves no time the list reads; its reader finds whether runs wait for approval, every check passed and the crew's review has not yet published its story comment there ("The review"), or its version waits on `main` and `main` now passes ("Once main passes"), and its proposer drafts nothing when none holds;
 - it is a closed item that its author or any other account that cannot write commented on after it closed and after the crew's last reply;
 - it is an open issue labeled `needs reproduce` or `needs maintainer`,
@@ -852,6 +860,7 @@ A reply the maintainer leaves unticked never reached GitHub, so the item comes b
 Never listed:
 
 - an item labeled `waiting on author`: the timer reminds and closes it, and its author's reply or push puts it back in triage;
+- a pull request GitHub's recheck found waiting on its author for a failing check, whatever was said on it up to then ("Whose turn it is");
 - an item whose author can write to the project, except an issue labeled `from-app`, the label of an issue the app's `/feedback` files (`docs/feedback.md`, "Triage"), whoever filed it;
 - an item opened by an automation account, such as `dependabot` or `renovate`.
 
@@ -865,6 +874,47 @@ The listed items take two lanes, in this order, and the batches follow it:
 Each proposer keeps that order in its follow-ups, and the picks card fills its places the same way.
 A drafts follow-up holds every plain reply and rerun its proposer drafted, with no cap.
 A draft only takes a place on the picks card if the item is flagged ("What is odd").
+
+## Whose turn it is
+
+Every open outside issue and pull request is somebody's turn: ours, its author's, or anyone's, when a pull request for it is welcome.
+Its labels say which:
+
+| Turn | Labels |
+| --- | --- |
+| Its author | `waiting on author`, whatever else it carries |
+| Us | `needs triage`, `accepted`, `needs reproduce` or `needs maintainer`, with no `waiting on author` |
+| Anyone | `pr-welcome`, with none of the labels above |
+
+The scripts that set those labels run once for each event (`docs/public-ci.md`, "Intake"), so one that fails, runs late or runs over another leaves a wrong label or none.
+`whose-turn.yml` puts them right (`scripts/turn-labels.mjs`).
+Every 30 minutes it reads every open outside item again and decides its turn with no model.
+It corrects the labels only where they say another turn or none.
+It posts, closes, approves and merges nothing.
+
+`scripts/intake/whose-turn.mjs` decides from what happened on the item, never from a label, and the first line that holds decides:
+
+1. A required check fails on a pull request's newest version: its author's turn, whatever anyone said since, since words cannot make a check pass.
+2. The failed-check note names a check of the newest version that is the pull request's to fix, and the crew gave no answer since that asks for nothing: its author's.
+3. The newest mark asks the author for something (`needs-info` or `changes-requested`): its author's, until something answers it, then ours.
+   The author's comment, push, edit or reopening answers it, and so do an update the crew pushes and a pass of the checks the note had named before the request.
+4. The newest mark is `pr-welcome`: anyone's.
+5. Anything else is ours.
+
+A mark counts from an account that can write to the project or in a reply of GitHub's side that opens with the crewmate line.
+The author's edit of their description or of a comment of theirs counts even when a maintainer edited the same words later; a maintainer's edit is no answer.
+A version arrived when GitHub made its first check suite, since a commit's own date is whatever its author's computer said.
+One GraphQL query reads 50 issues or 25 pull requests with all of that.
+A pass over every open item so takes a small part of the 1,000 points an hour GitHub gives a workflow's token.
+Reading them all each time also finds what no list of changed items shows, such as a check rerun or a run that never started.
+Before it corrects an item it reads that item once more, and it corrects at most 100 in a run, leaving the rest to the next.
+An item GitHub refuses to read or write stops no other: the run's page names it, and the run fails at its end.
+
+The run's page shows how many items wait on each side and which has waited longest, then the numbers it corrected and the query points it spent.
+Started by hand, it only shows what it would correct unless `dry_run` is turned off.
+Two readers ask the same rule: the timer, just before it reminds or closes (`docs/public-ci.md`, "Intake"), and the list, through the run's `turns.json` ("The list").
+The list uses that file while it is at most 3 hours old, for the version it was read at and for words the run had read; otherwise it lists as it would without it.
+`tests/whose-turn.test.ts` checks the rule over every order of up to three events with runs lost and overlapped.
 
 ## What a round reads
 
