@@ -139,6 +139,7 @@ async function forumOfPost(
   const facts = async (channel: string) => {
     const found = await context.request(
       { method: "GET", path: `channels/${channel}` },
+      // i18n-exempt: Discord's own name for the permission
       { permissions: ["View Channels"] },
     );
     return found.ok ? { ok: true as const, data: asRaw(found.data) } : found;

@@ -161,7 +161,7 @@ test("one yes for a Discord forum lets any task answer its posts, and a post els
       const card = shownCard(page, title);
       if (evidenceDir) {
         await regionShot(card, shot("forum-card"));
-        await heroShot(app, page, { region: card, name: "discord-forum-yes" });
+        await heroShot(app, page, { region: card, name: "discord-forum" });
       }
       await expect(cardBody(page, title).locator("[data-inf-ask-reach]")).toContainText(
         forumWords(S.ideas, DISCORD_IDEAS_NAME),
@@ -205,9 +205,7 @@ test("one yes for a Discord forum lets any task answer its posts, and a post els
       await expect(place).toHaveCount(1);
       if (evidenceDir) await regionShot(place, shot("settings-place"));
       await expect(place).toContainText(
-        INTEGRATION_ASK_WORDS.taskFor(
-          forumWords(S.ideas, DISCORD_IDEAS_NAME),
-        ),
+        INTEGRATION_ASK_WORDS.taskFor(forumWords(S.ideas, DISCORD_IDEAS_NAME)),
       );
       await pressKey(
         place.getByRole("button", { name: m.settingsIntegrationsPlaceRemove(), exact: true }),

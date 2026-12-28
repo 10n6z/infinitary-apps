@@ -7,8 +7,8 @@
       "title": "Automations and approvals can cover a whole Discord forum",
       "body": "An automation or waiting work that listens for Discord messages can now name a forum, and hears every message people write in its posts, a new post's first message included. When your crew answers in a forum's post, the card can ask for the whole forum: it names the forum, and Allow for this task or Always allow here then covers that forum's posts and nothing else. Infinitary checks with Discord that the post is in that forum before it sends. Approvals you gave before still cover only the channel they named.",
       "picture": {
-        "dark": "discord-forum-yes-dark.webp",
-        "light": "discord-forum-yes-light.webp",
+        "dark": "discord-forum-dark.webp",
+        "light": "discord-forum-light.webp",
         "alt": "TBD"
       },
       "docsSite": [
