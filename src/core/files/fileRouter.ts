@@ -44,7 +44,8 @@ export type FileComputer = {
   /**
    * It runs as another macOS user on the home's own Mac: a home file its
    * tasks copy is read there, as that user, so they reach only what that
-   * user can read itself, never the captain's private folders (`reader`).
+   * user can read itself, never the captain's private folders (`reader`),
+   * and no file on any other computer (`closedTo`).
    */
   onThisMac: boolean;
 };
@@ -244,11 +245,13 @@ export class FileRouter {
         name: computer.name,
         ...(computer.ownName ? { ownName: computer.ownName } : {}),
         role: "runs work",
-        reach: !computer.inReach
-          ? "out of reach"
-          : computer.answers
-            ? "in reach"
-            : "needs Infinitary updated",
+        reach: this.closedTo(taskId, computer.id)
+          ? "closed to this task"
+          : !computer.inReach
+            ? "out of reach"
+            : computer.answers
+              ? "in reach"
+              : "needs Infinitary updated",
         thisTask: runsOn === computer.id,
       })),
     ];
@@ -339,6 +342,28 @@ export class FileRouter {
     }
   }
 
+  /** Whether the task runs on a computer that is another macOS user on the home's own Mac. */
+  private runsAsAnotherUser(taskId: string): boolean {
+    const runsOn = this.options.machineOf(taskId);
+    return this.options
+      .computers()
+      .some((computer) => computer.id === runsOn && computer.onThisMac);
+  }
+
+  /**
+   * Whether a computer's files are closed to a task: for one that runs as
+   * another user on the home's own Mac, every computer but the home and its
+   * own. The home decides it before it asks a computer for anything, so it
+   * holds whatever version that computer runs.
+   */
+  private closedTo(taskId: string, machine: string): boolean {
+    return (
+      machine !== LOCAL_MACHINE_ID &&
+      machine !== this.options.machineOf(taskId) &&
+      this.runsAsAnotherUser(taskId)
+    );
+  }
+
   /**
    * Which computer reads a file for a task: the one the file is on, except a
    * home file for a task on a computer that runs as another macOS user on
@@ -349,14 +374,15 @@ export class FileRouter {
    * words for adding that user promise. `~` is the home's own home folder.
    */
   private async reader(taskId: string, source: Source, path: string): Promise<Reader> {
-    const runsOn = this.options.machineOf(taskId);
-    const asAnotherUser =
-      source.id === LOCAL_MACHINE_ID &&
-      this.options.computers().some((computer) => computer.id === runsOn && computer.onThisMac);
+    const asAnotherUser = source.id === LOCAL_MACHINE_ID && this.runsAsAnotherUser(taskId);
     if (!asAnotherUser) return { machine: source.id, path, asAnotherUser };
     const closed = await this.options.here.closedToAnotherUser(path);
     if (closed) throw closed;
-    return { machine: runsOn, path: this.options.here.named(path), asAnotherUser };
+    return {
+      machine: this.options.machineOf(taskId),
+      path: this.options.here.named(path),
+      asAnotherUser,
+    };
   }
 
   /** Reads a copy set aside on another computer into the home's own folder, checked against its sha256. */
@@ -398,7 +424,7 @@ export class FileRouter {
       throw new Refused(
         `Name a computer and a path, such as ${HOME_ALIAS}:~/Documents; run ${FILES_COMMAND} for the computers' names.`,
       );
-    const source = this.source(split.computer);
+    const source = this.source(taskId, split.computer);
     if (source.id === this.options.machineOf(taskId))
       throw new Refused(
         `${split.path} is on ${source.name}, where this task runs: read it there with your own tools.`,
@@ -406,8 +432,12 @@ export class FileRouter {
     return { source, path: split.path };
   }
 
-  /** The computer a crewmate named: by its name in any case and spacing, or `home`. */
-  private source(named: string): Source {
+  /**
+   * The computer a crewmate named: by its name in any case and spacing, or
+   * `home`. One closed to its task is refused as closed before its reach is
+   * looked at, so the words never say to ask again later.
+   */
+  private source(taskId: string, named: string): Source {
     const homeName = this.options.homeName();
     const home = { id: LOCAL_MACHINE_ID, name: homeName ?? HOME_ALIAS };
     const computers = this.options.computers();
@@ -435,6 +465,10 @@ export class FileRouter {
         `More than one computer is called ${named}: ${matches.map((one) => one.name).join(", ")}.`,
       );
     const [match] = matches as [Source];
+    if (this.closedTo(taskId, match.id))
+      throw new Refused(
+        `This task runs as another user on ${HOME.the}, so it cannot read files on ${match.name}: report what you need from there with needs_firstmate.`,
+      );
     const computer = computers.find((one) => one.id === match.id);
     if (computer && !computer.inReach)
       throw new Refused(`${computer.name} is out of reach now; ask again once it is back.`);

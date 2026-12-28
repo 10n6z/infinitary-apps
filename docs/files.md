@@ -7,14 +7,14 @@ It only reads: nothing writes onto another computer beyond the copy it sets asid
 The captain chose its reach and its consent on INF-2468.
 It reaches files that computer's user can read outside protected places.
 Inside the app's data and work folders only declared working data is readable.
-A computer that runs as another macOS user on the home's own Mac reaches the home's files only as that user, outside the captain's private folders (below, "Another user on this Mac").
+A computer that runs as another macOS user on the home's own Mac reaches the home's files only as that user, outside the captain's private folders, and no other computer's files (below, "Another user on this Mac").
 A copy needs no click: each one adds one line to its task's record.
 
 ## The command
 
 `infinitary-files-axi` (`src/core/axi/fileCommands.ts`) is a task command (`docs/axi-commands.md`, "The files command").
 
-- The bare command names each computer, with its role, whether it is in reach, and which one this task runs on.
+- The bare command names each computer, with its role, whether it is in reach or closed to this task, and which one this task runs on.
 - `ls <computer>:<folder>` lists one folder, each name with its kind, size and when it changed; closed places show as `protected`.
 - `get <computer>:<path>` copies one file into the task's hand-over folder, checks it by its sha256, and prints its path there, where it came from, its size and its sha256.
 
@@ -120,7 +120,9 @@ A computer that runs work as another macOS user on the home's own Mac (`DevicePa
 So a home file one of its tasks lists or copies is read on that computer, by its own `FileReach`, which runs as that user: the home asks it the same orders it asks any computer that runs work, with `~` named as the captain's home folder, and that user's own permissions decide what it reaches.
 The home refuses it, before asking and again on the path as that user resolved it, anything in the captain's Desktop, Documents, Library and `~/.ssh`, whatever their permissions and by whatever name (`privateFolders`), and the home's closed places (`FileReach.closedToAnotherUser`); a listing shows them as `protected`.
 The copy then travels as any other does, and its record line names the home.
-Every other computer, and every task on the home or on another Mac, keeps the full reach the captain chose.
+Files on every computer but the home and its own are closed to such a task: `ls` and `get` are refused in words that say to report what it needs with `needs_firstmate`, and the bare command shows those computers as `closed to this task`.
+The home decides that before it asks a computer for anything (`FileRouter.closedTo`), so it holds whatever version that computer runs and whether or not it is in reach.
+A task on the home or on another Mac keeps the full reach the captain chose, on every computer.
 
 ## The record
 
@@ -147,7 +149,7 @@ A copy cut off by a lost connection answers that the copy may already be in the 
 - `src/core/files/folderBundle.bounded.test.ts`: a bounded check that every folder shape - on a branch, detached or with no commit, times every set of an edit, a new file, a deleted file and a staged new file, and a folder without git - arrives with the same branches, tags, checkout and files git does not ignore, nothing staged and its ignored file left, and that the folder is not written.
 - `tests/helpers/computerContract.ts`, run on both adapters by `src/core/computers/computerPort.contract.test.ts`: a folder on a computer bundled, read whole at the home and found by name, with nothing written into it.
 - `src/core/workspace/repoRegistry.folderElsewhere.test.ts`: adding a folder on another computer over a link that carries JSON - the copy and the folder there unchanged, an origin kept and a project with that origin answered, and a computer out of reach or on an older Infinitary refused with nothing made.
-- `src/core/files/fileRouter.test.ts`: the home's side over real readers on scratch homes - the computers' rows, a copy from a computer that runs work into a home task's hand-over folder with its record line, the home's database copied for a task elsewhere, every refusal copying nothing, a copy that did not arrive whole delivering nothing, and a computer that runs as another user on this Mac refused a home file only the captain can read and the captain's private folders, while a task on another computer copies the same file.
+- `src/core/files/fileRouter.test.ts`: the home's side over real readers on scratch homes - the computers' rows, a copy from a computer that runs work into a home task's hand-over folder with its record line, the home's database copied for a task elsewhere, every refusal copying nothing, a copy that did not arrive whole delivering nothing, and a computer that runs as another user on this Mac refused a home file only the captain can read and the captain's private folders, while a task on another computer copies the same file; and a bounded check over every pair of a task's computer and a file's, each reach a computer can have and both commands, that a task that runs as another user on this Mac reads files on no other computer but the home and every other task keeps its reach.
 - `src/core/devices/pairingRecords.test.ts`, "finds whether a computer listed before that runs on this Mac from where it dials now".
 - `src/core/axi/channel.test.ts`, "the infinitary-files-axi command": the real launcher and command process reaching only the granted task's files, and a copy kept past the shell's limit and read with the next look.
 - `src/core/pi/piResources.crewmate.test.ts`: the computers paragraph names the command once the shell has it.
