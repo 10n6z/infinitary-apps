@@ -1,0 +1,17 @@
+{
+  "id": "knowledge-on-decisions",
+  "kind": "runbook",
+  "name": "Knowledge on decision cards",
+  "description": "See which saved facts and preferences shaped a recommendation on a decision card, and why.",
+  "author": "ManInBlackie",
+  "repository": "https://github.com/ManInBlackie/knowledge-on-decisions",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "8c8dc784ff86b899326395ccda8e8ede3bcb528f",
+      "listedOn": "2026-12-28"
+    }
+  ],
+  "repositoryId": 1514516104
+}
