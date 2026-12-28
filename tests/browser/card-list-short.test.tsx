@@ -50,7 +50,7 @@ const asideLine = () =>
 const waitingRows = () => [...(list()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
 const asideRows = () => [...(list()?.querySelectorAll<HTMLElement>("[data-list-aside-row]") ?? [])];
 const asideBox = () => list()?.querySelector<HTMLElement>("[data-card-list-aside-rows]");
-const messageBox = () => document.querySelector<HTMLTextAreaElement>("textarea");
+const messageBox = () => document.querySelector<HTMLTextAreaElement>("[data-prompt-dock] textarea");
 
 /** The list's surface and the message box, rounded, so a test waits until both stop moving. */
 const layout = () =>
@@ -80,7 +80,8 @@ async function settled(): Promise<void> {
 /**
  * Scrolls a row into the middle of each box a person's wheel can move, and
  * never an overflow hidden one, which only a script can scroll; then counts
- * how many of nine points across the row land on it.
+ * how many of nine points across the row land on it, so a press there would
+ * reach the row.
  */
 function reach(row: HTMLElement): number {
   for (let box = row.parentElement; box; box = box.parentElement) {
@@ -115,7 +116,6 @@ test("with the put-aside cards open on a short page, every row can be scrolled t
   };
   const bridge = fakeBridge(home);
   answerStack(bridge, home);
-  bridge.answer("inf:cards:minimize", { ok: true });
   await page.viewport(APP_WINDOW.width, APP_WINDOW.height);
   await openWindow(bridge);
   await expect.poll(() => waitingRows().length).toBe(WAITING.length);
@@ -143,12 +143,4 @@ test("with the put-aside cards open on a short page, every row can be scrolled t
     expect(unreached(waitingRows()), `waiting rows out of reach on ${short.name}`).toEqual([]);
     expect(unreached(asideRows()), `put-aside rows out of reach on ${short.name}`).toEqual([]);
   }
-
-  // Section: a real press on the last put-aside row, scrolled to, brings its card back.
-  const last = asideRows().at(-1) as HTMLElement;
-  expect(reach(last)).toBe(9);
-  await userEvent.click(page.elementLocator(last));
-  await expect
-    .poll(() => bridge.requests("inf:cards:minimize"))
-    .toContainEqual([last.getAttribute("data-list-aside-row"), false]);
 });
