@@ -37,6 +37,7 @@ import {
   choiceWhateverUseOn,
 } from "../computers/accountChoice";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import type { RuntimeAsk } from "../environments/runtimeFacts";
 import type { ProjectReading } from "../forge/forge";
 import type { HomeForges } from "../forge/homeForges";
 import { narrowServedThere } from "../models/piAccountLists";
@@ -229,6 +230,8 @@ export class AutomaticPlacement {
       /** Evidence that the conversation is running, including one reconciled after restart. */
       running: (task: TaskRecord) => boolean;
       localFacts?: typeof readPlacementFacts;
+      /** What a container runtime of this computer says of itself (`TaskEnvironments.fact`). */
+      runtimeFact?: RuntimeAsk;
       /**
        * This computer's own sign-ins where projects live, with each one's
        * health, as it lists them for a home (`ForgeSignIns.view`): the same
@@ -1240,6 +1243,7 @@ export class AutomaticPlacement {
             const reading = await this.options.projectReading?.(asked);
             return reading?.reads === "blocked" ? reading.block : undefined;
           },
+          ...(this.options.runtimeFact ? { runtimeFact: this.options.runtimeFact } : {}),
         }).then((facts) => ({
           facts,
           started,
