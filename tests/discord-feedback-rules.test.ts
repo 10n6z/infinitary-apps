@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { checkWrite } from "../scripts/intake/feedback-check.mjs";
+import { checkWrite, FORM_KINDS, issueShape } from "../scripts/intake/feedback-check.mjs";
 import { ANA, answerTo, CREW, idAt, said } from "./helpers/discordFeedbackFixture";
 
 // INF-20737's approved plan: both rules' saved text is printed by rule-text.mjs, and the page quotes it.
@@ -27,4 +27,15 @@ it("lets every message the page gives the bot pass the check before it is sent",
   const saved = { login: CREW, issues: [], comments: null, thread: [post], posts: [], sent: { total: 0, messages: [] } };
   for (const message of messages)
     expect(checkWrite({ write: "answer", draft: answerTo(target, ANA, message), target, saved, now: time, readAt: post.time }), message).toEqual([]);
+});
+
+// The captain's ask is an issue GitHub's own checks handle, so what the page shows a reader must pass the forms' check.
+it("gives a reader issue shapes that pass the check for every form", () => {
+  const section = readFileSync("docs/discord-feedback.md", "utf8").split("\n### The issue it drafts\n")[1]!.split("\n## ")[0]!;
+  const shape = section.match(/```markdown\n([\s\S]*?)```/)![1]!;
+  expect(issueShape(shape, "bug")).toEqual([]);
+  for (const kind of FORM_KINDS) {
+    const headings = [...section.match(new RegExp(`^- an? ${kind}: (.*)$`, "m"))![1]!.matchAll(/`(### [^`]+)`/g)].map(([, heading]) => `${heading}\n\nWords.`);
+    expect(issueShape([shape.split("\n")[0], ...headings].join("\n\n"), kind), kind).toEqual([]);
+  }
 });

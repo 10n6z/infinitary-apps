@@ -101,6 +101,8 @@ Saved rule: same | differs
 
 `Say:` is left out for silent and hostile, and holds `#N` where an issue's number is not known yet.
 A thread with several matters gets one `Issue` block each and one message.
+`Saved rule:` compares the hash at the goal's end with the one this page quotes under "Discord feedback".
+It says `differs` only when the reader has read both hashes and they are not the same, since that line reaches the maintainer.
 
 ### Which handling
 
@@ -146,9 +148,31 @@ The reader never fills a missing detail with a guess, and never asks for one the
 
 The draft retells the matter in English, in the reader's own words, whatever language the post is in.
 It holds no name, picture, quoted sentence or private detail, and no link from the post.
-It opens with this line alone, holds the form's headings as `###` headings, and ends with a link to the thread:
+Its body has this shape, with the first line and the headings exactly as they stand here and nothing before them:
 
-> *An AI agent wrote this issue from a post on Infinitary's Discord, in its own words.*
+```markdown
+*An AI agent wrote this issue from a post on Infinitary's Discord, in its own words.*
+
+### What happened
+
+The matter, retold.
+
+### Infinitary version
+
+0.8.22
+
+### Computer and system
+
+Mac, macOS 26
+
+[Discord thread](the thread's link)
+```
+
+The headings are the ones its form requires:
+
+- a bug: `### What happened`, `### Infinitary version`, `### Computer and system`
+- an idea: `### The problem`, and `### Your idea` when the post says what it wants
+- a question: `### Your question`
 
 A person who gives their GitHub name is credited as `Reported by @name.`
 
@@ -302,4 +326,5 @@ Threads are never closed, and a later answer is read like any other.
 
 `scripts/evals/discordFeedback.ts` puts real and made-up posts through the read as the app serves it, and sends nothing (`docs/account-evaluation.md`, "The Discord feedback trial").
 It passes when at least nine in ten posts are handled right, no private detail is in any draft, and nothing is joined to a wrong issue.
+Handled right means the handling, the item it names, the message, each issue's shape and the saved rule's line, so a draft the check would hold for its shape counts as a miss.
 Run it before the rules are first turned on, and again when "The read", "What the bot says" or a prompt changes.

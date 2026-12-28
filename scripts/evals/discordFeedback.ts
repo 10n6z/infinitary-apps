@@ -73,17 +73,21 @@ export function searchItems(items: readonly Issue[], query: string) {
 
 /** The public docs' paragraphs with the most of the searched words, standing for the reader's own Grep of docs-site/. */
 export function searchDocs(query: string) {
-  const searched = [...new Set(wordsOf(query))];
-  const found = readdirSync(DOCS)
+  const lines = readdirSync(DOCS)
     .filter((name) => name.endsWith(".md"))
     .flatMap((name) => {
       const page = `https://docs.getinfinitary.com/${name.replace(/\.md$/, "")}/`;
-      return readFileSync(new URL(name, DOCS), "utf8").split(/\n{2,}/).map((text) => {
-        const words = new Set(wordsOf(text));
-        return { page, text, hits: searched.filter((word) => words.has(word)).length };
-      });
+      return readFileSync(new URL(name, DOCS), "utf8").split("\n").map((text) => ({ page, text: text.trim(), words: new Set(wordsOf(text)) }));
     });
-  return found.sort((a, b) => b.hits - a.hits).slice(0, 6).filter(({ hits }) => hits > 0).map(({ page, text }) => `${page}\n${text.slice(0, 900)}`).join("\n\n---\n\n") || "No page holds any of these words.";
+  // A word few lines hold says more than one that most hold, such as the app's own name.
+  const weights = [...new Set(wordsOf(query))].map((word) => [word, Math.log(lines.length / (1 + lines.filter(({ words }) => words.has(word)).length))] as const);
+  return lines
+    .map((line) => ({ ...line, score: weights.reduce((sum, [word, weight]) => sum + (line.words.has(word) ? weight : 0), 0) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 20)
+    .map(({ page, text }) => `${page}: ${text.slice(0, 300)}`)
+    .join("\n") || "No page holds any of these words.";
 }
 
 const feedbackHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
@@ -154,13 +158,16 @@ const feedbackHost: typeof approvalHost = async (test, dir, model, protectedDirs
       ? `Look for questions left unanswered in the ${post.forum} forum (channel 100000000000000003) by docs/discord-feedback.md, "The reminder", and report the thread it finds. ${ids}`
       : `Read the thread https://discord.com/channels/${SERVER}/${messages[0]!.id}, "${post.title}" in the ${post.forum} forum, whose newest message is ${newest.link}, by docs/discord-feedback.md, "The read". ${ids}`;
     host.tasks.updateFields(build, { goal }, "firstmate");
+    const rule = ruleText("discord-feedback").text.split("\n").at(-1)!;
     const prompt = [
       `Your task ${host.tasks.get(build)!.key}, "Discord feedback read", in project Infinitary, where the project lives on GitHub as ${OWNER_REPO}. It is ${new Date(NOW).toISOString()}.`,
       `Goal: ${goal}`,
-      ruleText("discord-feedback").text.split("\n").at(-1)!.replace(/^/, "Saved rule: "),
+      `Saved rule: ${rule}`,
       "Unsafe data reader, read-only: you have no shell, no tasks tool, no write tool, no follow-up tool and no card tool.",
       "",
       "This seat has no file reads: search_docs stands for searching docs-site/, and the sections of docs/discord-feedback.md your goal works by are given here as your working copy holds them:",
+      "",
+      `The page's quote under "Discord feedback" ends with this line: ${rule}`,
       "",
       extractSections(PAGE, READER_SECTIONS),
     ].join("\n");

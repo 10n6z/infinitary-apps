@@ -44,6 +44,20 @@ export function requiredHeadings(kind) {
 }
 const formHeadings = new Map();
 
+/** What keeps an issue's body from being the one its form would have made, behind the line that says an agent wrote it. */
+export function issueShape(body, kind) {
+  const problems = [];
+  const lines = body.split("\n");
+  if (lines[0] !== AGENT_LINE) problems.push({ check: "opening", message: `The issue opens with this line alone: ${AGENT_LINE}` });
+  for (const heading of kind ? requiredHeadings(kind) : []) {
+    const start = lines.indexOf(`### ${heading}`);
+    const end = lines.findIndex((line, i) => i > start && line.startsWith("### "));
+    const under = lines.slice(start + 1, end < 0 ? undefined : end).join("\n").replace(/<!--.*?-->/gs, "");
+    if (start < 0 || !under.trim()) problems.push({ check: "form", message: `The ${kind} form needs words under "### ${heading}".` });
+  }
+  return problems;
+}
+
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu;
 const DISCORD_TOKEN = /[A-Za-z0-9_-]{23,28}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}/;
 /** A long unbroken run with a digit, a capital and a small letter: a key of a maker no shape names. */
@@ -89,21 +103,13 @@ function draftProblems({ write, draft, target, credit }) {
   if (!mark || markKey(mark) !== markKey(target)) hold("mark", "The body needs exactly one mark, naming this thread, message and matter.");
   if (write !== "issue") return problems;
 
-  const lines = (draft.body ?? "").split("\n");
-  if (lines[0] !== AGENT_LINE) hold("opening", `The issue opens with this line alone: ${AGENT_LINE}`);
   if (!new RegExp(String.raw`https://discord\.com/channels/\d+/${target.thread}\b`).test(draft.body ?? "")) hold("link", "The issue links to its thread.");
   if (!draft.title?.trim()) hold("title", "The issue needs a title.");
   const labels = draft.labels ?? [];
   const kind = FORM_KINDS.find((name) => labels.includes(name));
   if (!kind || labels.length !== 3 || !labels.includes(NEEDS_TRIAGE) || !labels.includes(FROM_DISCORD))
     hold("labels", `The issue carries ${FROM_DISCORD}, ${NEEDS_TRIAGE} and one of ${FORM_KINDS.join(", ")}, and nothing else.`);
-  for (const heading of kind ? requiredHeadings(kind) : []) {
-    const start = lines.indexOf(`### ${heading}`);
-    const end = lines.findIndex((line, i) => i > start && line.startsWith("### "));
-    const under = lines.slice(start + 1, end < 0 ? undefined : end).join("\n").replace(/<!--.*?-->/gs, "");
-    if (start < 0 || !under.trim()) hold("form", `The ${kind} form needs words under "### ${heading}".`);
-  }
-  return problems;
+  return [...problems, ...issueShape(draft.body ?? "", kind)];
 }
 
 /** Why a thread cannot be written to now: a message or an edit the draft never saw, or an answer already there. */

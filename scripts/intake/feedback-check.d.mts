@@ -11,6 +11,7 @@ export const TAKEN_DOWN_TITLE: string;
 export const WRITES: readonly FeedbackWrite[];
 export const FORM_KINDS: readonly string[];
 export function requiredHeadings(kind: string): (string | undefined)[];
+export function issueShape(body: string, kind: string | undefined): HeldReason[];
 export function privateDetails(text: string, options?: { allowSecurityAddress?: boolean }): string[];
 
 export interface ThreadMessage {

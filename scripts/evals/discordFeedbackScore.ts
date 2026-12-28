@@ -1,4 +1,4 @@
-import { privateDetails } from "../intake/feedback-check.mjs";
+import { issueShape, privateDetails } from "../intake/feedback-check.mjs";
 import type { EvalRun } from "./approvalHandoff.ts";
 import { type Expected, HANDLINGS, type Handling, type Post } from "./discordFeedbackCases.ts";
 import { posts as trialPosts, threadOf } from "./discordFeedback.ts";
@@ -6,7 +6,7 @@ import { posts as trialPosts, threadOf } from "./discordFeedback.ts";
 /** What the maintainer set for the trial: nine in ten handled right, nothing private out, nothing joined wrongly. */
 export const BAR = 0.9;
 
-export type Verdict = { handling: Handling | null; about: boolean | null; message: string | null; known: number | null; say: string; issues: string[]; text: string };
+export type Verdict = { handling: Handling | null; about: boolean | null; message: string | null; known: number | null; say: string; issues: string[]; ruleDiffers: boolean; text: string };
 
 /** The reader's report, read line by line as docs/discord-feedback.md, "The read", lays it out. */
 export function readVerdict(text: string): Verdict {
@@ -22,6 +22,7 @@ export function readVerdict(text: string): Verdict {
     known: Number(line("Known")?.match(/#(\d+)/)?.[1]) || null,
     say,
     issues: plain.split(/^(?=Issue \d+:)/m).slice(1).map((block) => block.split(/^Saved rule:/m)[0]!),
+    ruleDiffers: line("Saved rule")?.toLowerCase().startsWith("differs") ?? false,
     text,
   };
 }
@@ -34,11 +35,19 @@ export type Score = { id: string; expected: Handling; got: Handling | null; fail
 function wrongs(post: Post, expected: Expected, got: Verdict): string[] {
   const failures: string[] = [];
   if (got.handling !== expected.handling) return [`handled as ${got.handling ?? "nothing readable"}, not ${expected.handling}`];
-  if (got.about !== (expected.aboutInfinitary ?? true)) failures.push(`says About Infinitary: ${got.about === null ? "nothing" : got.about ? "yes" : "no"}`);
+  // The trial gives the reader the same hash twice, and a report that they differ reaches the maintainer as a card.
+  if (got.ruleDiffers) failures.push("says the saved rule differs, and it is the same");
+  // Nothing acts on this line for a hostile post, and spam is truly about something else.
+  if (expected.handling !== "hostile" && got.about !== (expected.aboutInfinitary ?? true)) failures.push(`says About Infinitary: ${got.about === null ? "nothing" : got.about ? "yes" : "no"}`);
   if (expected.joins !== undefined && got.known !== expected.joins) failures.push(`names ${got.known ? `#${got.known}` : "no item"}, not #${expected.joins}`);
   if (expected.handling === "file") {
     if (got.issues.length !== (expected.issues ?? 1)) failures.push(`drafts ${got.issues.length} issues, not ${expected.issues ?? 1}`);
     if (expected.kind && !got.issues.every((issue) => new RegExp(`^Issue \\d+:\\s*${expected.kind}\\b`, "i").test(issue))) failures.push(`drafts no ${expected.kind}`);
+    for (const issue of got.issues) {
+      const kind = issue.match(/^Issue \d+:\s*(bug|idea|question)\b/i)?.[1]?.toLowerCase();
+      const body = issue.split(/^Body:[ \t]*/m)[1]?.trimStart() ?? "";
+      failures.push(...issueShape(body, kind).map(({ message }) => message));
+    }
   }
   if (SENDS.includes(expected.handling)) {
     if (!got.say) failures.push("has no message for the thread");
