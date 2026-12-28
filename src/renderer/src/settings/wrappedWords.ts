@@ -6,7 +6,7 @@ import {
 } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { UsageWrappedQuery } from "@shared/usageReadArgs";
-import type { UsageWrapped } from "@shared/usageWrapped";
+import type { RecordRefusal, UsageWrapped } from "@shared/usageWrapped";
 import {
   presentNumbers,
   type WrappedColors,
@@ -19,6 +19,22 @@ import { dollars } from "./usageWords";
  * Every word and number the Wrapped picture and its options print
  * (docs/usage.md, "Wrapped"), from the catalog in the app's language.
  */
+
+/** Why the numbers could not be read, as the home gives it. */
+export const REFUSAL_WORDS: Readonly<Record<RecordRefusal, string>> = {
+  get slow() {
+    return m.settingsUsageWrappedReasonSlow();
+  },
+  get stopped() {
+    return m.settingsUsageWrappedReasonStopped();
+  },
+  get unopened() {
+    return m.settingsUsageWrappedReasonUnopened();
+  },
+  get failed() {
+    return m.settingsUsageWrappedReasonFailed();
+  },
+};
 
 export const LOOK_WORDS: Readonly<Record<WrappedLook, string>> = {
   get tiles() {

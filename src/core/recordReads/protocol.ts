@@ -1,11 +1,5 @@
 import type { UsageSummary, UsageTaskCosts, UsageTasks } from "@shared/usage";
-import type {
-  UsageQuery,
-  UsageTaskCostsQuery,
-  UsageTasksQuery,
-  UsageWrappedQuery,
-} from "@shared/usageReadArgs";
-import type { UsageWrapped } from "@shared/usageWrapped";
+import type { UsageQuery, UsageTaskCostsQuery, UsageTasksQuery } from "@shared/usageReadArgs";
 import type { PlacedWorkAnswer, PlacedWorkRead } from "../routing/placedWork";
 import type { CardSearchSlice, CardSearchSliceAnswer } from "../storage/cardSearch";
 import type { RecentFamilies } from "../storage/costLimitStore";
@@ -21,6 +15,7 @@ import type {
   TaskSelection,
   TaskSelectionInput,
 } from "../storage/taskSelection";
+import type { WrappedStep, WrappedStepAnswer } from "../storage/usageWrapped";
 import type { WindowUsage, WindowUsageInput } from "../storage/windowUsage";
 import type { STARTED_RUN_KEY } from "../tasks/taskOrigin";
 
@@ -65,7 +60,7 @@ export type RecordRead =
   | { kind: "usageSummary"; input: { query: UsageQuery; now: number } }
   | { kind: "usageTasks"; input: { query: UsageTasksQuery; now: number } }
   | { kind: "usageTaskCosts"; input: { query: UsageTaskCostsQuery; now: number } }
-  | { kind: "usageWrapped"; input: { query: UsageWrappedQuery; now: number } }
+  | { kind: "usageWrapped"; input: WrappedStep }
   | { kind: "costLimitRecent"; input: CostLimitRecentInput }
   | { kind: "windowUsage"; input: WindowUsageInput }
   | { kind: "mergeQuestion"; input: MergeQuestionInput }
@@ -85,7 +80,7 @@ export type RecordAnswer =
   | UsageSummary
   | UsageTasks
   | UsageTaskCosts
-  | UsageWrapped
+  | WrappedStepAnswer
   | RecentFamilies
   | WindowUsage
   | MergeQuestionAnswer

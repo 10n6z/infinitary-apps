@@ -26,7 +26,7 @@ import type {
   UsageTasksQuery,
   UsageWrappedQuery,
 } from "@shared/usageReadArgs";
-import type { UsageWrapped } from "@shared/usageWrapped";
+import type { UsageWrapped, UsageWrappedRefusal } from "@shared/usageWrapped";
 import type { AxiChannel } from "./axi/channel";
 import type { Batches } from "./batches/batches";
 import type { HomeBrowserDoor } from "./browsers/homeBrowserDoor";
@@ -248,6 +248,8 @@ export type CoreServices = {
     taskCosts: (query: UsageTaskCostsQuery) => Promise<UsageTaskCosts>;
     /** Usage's Wrapped numbers for a period (docs/usage.md, "Wrapped"). */
     wrapped: (query: UsageWrappedQuery) => Promise<UsageWrapped>;
+    /** Why the last read of a period failed, until one is read. */
+    wrappedRefusal: (query: UsageWrappedQuery) => UsageWrappedRefusal;
     /** Settings → Usage's line naming where usage is reported (docs/usage-report.md). */
     reporting: () => Promise<UsageReporting>;
     /** The reporting connection the person adds in Settings → Intelligence (docs/usage-report.md). */

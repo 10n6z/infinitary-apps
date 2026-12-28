@@ -29,7 +29,7 @@ import {
   usageTasksQuerySchema,
   usageWrappedQuerySchema,
 } from "../usageReadArgs";
-import { usageWrappedSchema } from "../usageWrapped";
+import { usageWrappedRefusalSchema, usageWrappedSchema } from "../usageWrapped";
 import { commitSchema } from "../workIdentity";
 import type { ChannelDeclaration } from "./common";
 
@@ -217,6 +217,14 @@ export const activityChannels = {
     reach: "views",
     request: z.tuple([usageWrappedQuerySchema]),
     response: usageWrappedSchema,
+  },
+  // Why the last Wrapped read of a period failed, for the view that shows it.
+  "inf:usage:wrapped-refusal": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([usageWrappedQuerySchema]),
+    response: usageWrappedRefusalSchema,
   },
   // Usage's reporting line: the host the usage report sends every model's work to, or where only Claude's own records go.
   "inf:usage:reporting": {
