@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { BatchTurns } from "@core/batches/turns";
 import { type Core, startCore } from "@core/index";
 import type { BatchControl } from "@shared/batches";
@@ -5,6 +7,14 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { fakeHost } from "./bootedCore";
 import { PHONE_BATCHED_REPO, phonePanelControls } from "./phonePanels";
 import { scratchDir } from "./scratchDirs";
+
+// The seed builds every panel's library first, about 15 seconds that nothing here reads.
+vi.mock("../../scripts/frame-lib", () => ({
+  buildFrameLib: async (_root: string, dir: string) => {
+    writeFileSync(join(dir, "boot.mjs"), "");
+    return {};
+  },
+}));
 
 let core: Core;
 
@@ -61,4 +71,4 @@ it("reads a Pause and a Resume as set from the press, while the project's turn i
   });
   await vi.waitFor(() => expect(recorded()).toBeNull());
   expect(await paused()).toBeNull();
-}, 60_000);
+});
