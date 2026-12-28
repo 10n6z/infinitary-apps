@@ -19,6 +19,17 @@ test("a Node older than package.json's floor is refused, naming both", () => {
   );
 });
 
+// node:crypto's encapsulate and decapsulate, which
+// src/core/standby/sealedSecrets.ts imports, arrived in Node 24.7.0, so 24.6
+// fails to load the core as Node 22 does.
+test("the floor's minor version counts: 24.6.0 is refused, 24.7.0 and 25.0.0 pass", () => {
+  expect(nodeFloorRefusal("24.6.0")).toBe(
+    `This project needs Node ${needed} or newer (engines.node in package.json); this run has Node 24.6.0.`,
+  );
+  expect(nodeFloorRefusal("24.7.0")).toBeUndefined();
+  expect(nodeFloorRefusal("25.0.0")).toBeUndefined();
+});
+
 test("the Node the checks run on passes", () => {
   expect(nodeFloorRefusal(process.versions.node)).toBeUndefined();
 });
