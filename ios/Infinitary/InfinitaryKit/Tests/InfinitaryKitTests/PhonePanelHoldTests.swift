@@ -147,7 +147,7 @@ struct PhonePanelHoldTests {
                 orders += 1
                 var ending = next
                 var page = Page()
-                if case .pushes(let handed) = ending.take(hears: false, acts: true, inReach: true) { handed.forEach { page.hear($0) } }
+                if case .pushes(let handed) = ending.take(hears: false, takesTurns: true, inReach: true) { handed.forEach { page.hear($0) } }
                 if page != every { wrong.append("\((past + [push]).map(\.channel)): holds \(page), not \(every)") }
                 go(next, every, board, past + [push])
             }
@@ -193,7 +193,7 @@ struct PhonePanelHoldTests {
         }
         var hold = PhonePanelHold()
         for push in minute where panel.hears(push) { hold.miss([push], keep: true) }
-        guard case .pushes(let handed) = hold.take(hears: false, acts: true, inReach: true) else { Issue.record("Nothing was handed over"); return }
+        guard case .pushes(let handed) = hold.take(hears: false, takesTurns: true, inReach: true) else { Issue.record("Nothing was handed over"); return }
         #expect(Dictionary(grouping: handed, by: \.channel).mapValues(\.count) == turn)
         #expect(handed.filter { $0.channel == "inf:cards" }.allSatisfy { $0.payload == .array([.string("list 5")]) })
     }

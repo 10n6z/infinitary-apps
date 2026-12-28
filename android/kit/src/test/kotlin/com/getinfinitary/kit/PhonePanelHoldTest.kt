@@ -168,7 +168,7 @@ class PhonePanelHoldTest {
                 val every = past + push
                 val hold = PhonePanelHold()
                 for (each in every) hold.miss(listOf(each), keep = true)
-                val handed = (hold.take(hears = false, acts = true, inReach = true) as Due.Pushes).list
+                val handed = (hold.take(hears = false, takesTurns = true, inReach = true) as Due.Pushes).list
                 orders += 1
                 assertEquals("${every.map { it.channel }}", held(every), held(handed))
                 go(every, board)
@@ -206,7 +206,7 @@ class PhonePanelHoldTest {
                     send(store(id)); send(store("another"))
                 }
             }
-            val handed = (hold.take(hears = false, acts = true, inReach = true) as Due.Pushes).list
+            val handed = (hold.take(hears = false, takesTurns = true, inReach = true) as Due.Pushes).list
             assertEquals(id, expected, handed.groupingBy { it.channel }.eachCount())
             assertTrue(id, handed.filter { it.channel == "inf:cards" }.all { it.payload == JsonPrimitive("list 5") })
         }
