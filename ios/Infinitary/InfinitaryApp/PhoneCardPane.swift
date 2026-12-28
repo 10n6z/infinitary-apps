@@ -83,7 +83,7 @@ struct PhoneCardPane: View {
     @State var voicePosition = ScrollPosition()
     @State var voiceScroll = PhoneVoiceScroll()
     /// Where the card's last version was being read, until this one's body is tall enough to go back there or a finger
-    /// moves the card (`keepPlace`).
+    /// or a call's voice moves the card (`keepPlace`).
     @State var placeToKeep: PhoneReadPlace?
     /// Where the words under the head begin in the scroller's content, once laid out.
     @State var wordsTop: Double?
@@ -612,6 +612,7 @@ struct PhoneCardPane: View {
         let to = min(max(at.offset + CGFloat(way) * at.room * 0.8, at.top), at.end)
         guard abs(to - at.offset) >= 1 else { return false }
         host.unlight()
+        placeToKeep = nil
         withAnimation(reduceMotion ? nil : PhoneTheme.surfaceMove) { voicePosition.scrollTo(y: to) }
         return true
     }
@@ -629,6 +630,8 @@ struct PhoneCardPane: View {
         if let why = refusal() { return .refused(why) }
         guard host.failure == nil else { return .refused(PhoneVoiceMoves.sectionNotDrawn(section)) }
         guard host.drawn, host.cardReady, host.hasRoom, host.card.version == section.version else { return .refused(PhoneVoiceMoveRefusal.cardStillDrawing) }
+        // A place still owed to this version would take the card there once the section's folds make the body tall enough.
+        placeToKeep = nil
         let shown = await host.section(section, words: move.words)
         if let why = refusal() { host.unlight(); return .refused(why) }
         switch shown {
