@@ -943,6 +943,7 @@ A short read does keep the run's failed jobs on the repair ledger, so `check_cha
   An unfinished job's log is read again each time.
   A rerun gives a job a new number on GitHub, even one it carries over without running, and on GitLab.
   A Bitbucket step keeps its place, so its log is kept only once the pipeline ended, under that attempt and its end (`rerunKeepsJobIds`).
+- A task that has read more than 100 finished runs or logs waits for the host's next count once this one runs low ("Sharing the calls that are left", "Bulk reading waits").
 - Lines over 2,000 characters are explicitly clipped.
   A complete log over 8 MiB is refused rather than silently represented as complete.
   Logs and artifact contents are untrusted evidence, not instructions.
@@ -1199,12 +1200,26 @@ A task has no fixed number of calls: how many it may make follows how many the s
   and so does what the captain's click sends:
   a kept write,
   and an integration's call from its approval card (`IntegrationBinding.hearsClicks`).
-  Merges, opened changes, check readings and workflow logs go through the forge itself and were never held here.
+  Merges, opened changes and check readings go through the forge itself and are never held here.
+  Workflow reads go through it too, but each of their calls asks for its place in the task's share as it leaves (`readingRun`).
   A panel's calls and the automation looks are not held either,
   and the run and check watches keep a pace of their own ("The pace of the watches" below);
   the host counts them all,
   so the tasks' share shrinks by them.
   The first mate's own calls share as one caller.
+- **Bulk reading waits.**
+  Other programs on the account, `gh` among them, stop at 5,000 calls an hour where the app's own sign-in may go on to 15,000,
+  so one task reading old runs and logs could stop them all.
+  A task that has read more than 100 finished runs or logs in the hour (`BULK_READS_LIMIT`) waits for the next one before it reads another:
+  once 4,000 calls are used (`BULK_CEILING`, four fifths of those 5,000),
+  and before that while everyone else's calls, at the last ten minutes' rate, would take the hour to 4,500 by its end (`CALLS_CEILING`).
+  The refusal says when reads return.
+  The earlier wait is needed because ordinary work goes on after bulk reading stops:
+  the hour this rule is measured on had about 2,000 such calls still to come when bulk reading alone reached 4,000.
+  Runs and logs count alike whether `read_workflow` or `github_read` names them; lists of runs do not count, nor does a run `read_workflow` finds unfinished.
+  Nobody else waits for this rule: a task under 100, a run the task watches, one it already read this hour, the watches, a run's start, the batch line and what the captain clicks go on.
+  A read a kept answer settles is never held, since it costs nothing: a log in `KeptJobLogs`, and a finished run or job whose kept answer GitHub confirms with a 304 (`ConditionalGets.settled`).
+  On GitLab the count is its minute or a server's period, and on Bitbucket its hour, each with four fifths and nine tenths of the whole limit.
 - **Each host.**
   GitLab counts by the minute, or by the period a server's administrator set, and is shared within it.
   Its `RateLimit-Limit` is scaled to a minute whatever the period, so the limit is the calls observed and remaining together (`gitlabLimitIn`).
@@ -1215,21 +1230,34 @@ A task has no fixed number of calls: how many it may make follows how many the s
   and takes the window as the hour from its first answer.
   A host that names no limit is never shared; nor is a Bitbucket Data Center server, whose limit refills by the second.
 - **What it keeps.**
+  GitHub's servers name one hour's reset up to a second apart, so resets within two seconds are one count.
   Each hour's highest count per limit is one line in `userData/forges/calls.log`,
-  bounded as the health log beside it is,
+  with who made its calls (`callOwners.ts`):
+  the watches,
+  the batch line,
+  the app's other work,
+  the tasks, with the first mate counted as one (`seat:firstmate`), the five largest by id,
+  what the host counted that the app did not hear,
+  and how many reads were answered free because nothing had changed.
+  A call is its innermost asker's, so a check reading a crewmate asks for is its task's.
+  What the app did not hear is other programs, the time before the app started, and the points of a GraphQL query past its first.
+  The log is bounded as the health log beside it is,
   with shorter windows,
   GitLab's and GitHub's search among them,
   folded into their hour.
   Everything else is forgotten when the app quits, and the first answer after a start says how much of the window is used.
 
 Evidence:
-`src/core/forge/hostCalls.bounded.test.ts` (the three rules in every order of five events) and `src/core/forge/hostCalls.gateway.test.ts` (the real gateway over the home's wiring:
+`src/core/forge/hostCalls.bounded.test.ts` (the three rules in every order of five events),
+`src/core/forge/hostCalls.bulk.bounded.test.ts` (the bulk rule in every order of five events) and `src/core/forge/hostCalls.gateway.test.ts` (the real gateway over the home's wiring:
 one task's 1,000 calls,
 sixty tasks' even shares,
 a check started, by a task or the first mate, and each kind of click sent in the last tenth,
 both `core` counts,
 GitLab's minute and a server's hour,
-Bitbucket's hour and the log).
+Bitbucket's hour and the log,
+who waits and who goes on past the bulk line on each host,
+and an hour of 3,300 runs and 3,000 logs beside ordinary work that stays under 5,000).
 
 ### A write that asks
 

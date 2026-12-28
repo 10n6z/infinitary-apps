@@ -1,6 +1,7 @@
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
 import { underSignal } from "../session/requestLimit";
+import { CallsHeld } from "./hostCalls";
 import type { WorkflowJob } from "./workflows";
 
 const pack = promisify(gzip);
@@ -36,7 +37,12 @@ export class KeptJobLogs {
       return { job: kept.job, text: (await unpack(kept.packed)).toString("utf8") };
     }
     const underway = this.reading.get(key);
-    if (underway) return underway;
+    if (underway)
+      return underway.catch((caught: unknown) => {
+        // What held the task that began this download may not hold this one.
+        if (caught instanceof CallsHeld) return this.of(key, download);
+        throw caught;
+      });
     // Several requests may wait on this download, so the first one's end must
     // not abort it: it runs under a signal of its own, and its fetches keep
     // their own time limits.
@@ -47,6 +53,13 @@ export class KeptJobLogs {
     }).finally(() => this.reading.delete(key));
     this.reading.set(key, read);
     return read;
+  }
+
+  /** Whether a log is kept under `key`, or under it and anything that tells a job's attempts apart. */
+  holds(key: string): boolean {
+    if (this.kept.has(key)) return true;
+    for (const kept of this.kept.keys()) if (kept.startsWith(`${key}\n`)) return true;
+    return false;
   }
 
   private async keep(key: string, { job, text }: JobLog): Promise<void> {

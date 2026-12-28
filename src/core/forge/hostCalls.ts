@@ -1,6 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ChangeRequestKind } from "@shared/forgeKinds";
 import { servedNumber } from "@shared/i18n/format";
+import {
+  addTally,
+  type CallTally,
+  callsByTask,
+  countOwn,
+  emptyTally,
+  tallyWords,
+} from "./callOwners";
 import { ForgeError } from "./forge";
 import { isReplayed } from "./providers/github/conditionalGets";
 
@@ -12,7 +20,9 @@ import { isReplayed } from "./providers/github/conditionalGets";
  * and the gateway asks here before a call (`HostCallShare.admit`). The
  * watches' rounds are paced by it too (`WatchGate.joinsRound`, INF-18530):
  * what a round reads runs in `forRound`, so its calls are told apart from
- * everything else on the account.
+ * everything else on the account. The workflow reader's calls ask here one by
+ * one as they leave (`readingRun`), and a task that reads finished runs and
+ * logs in bulk waits first (`bulkWaits`).
  *
  * A count is kept by sign-in, resource and reset time. GitHub keeps two REST
  * counts and names both `core`, so only their reset times tell them apart,
@@ -26,6 +36,13 @@ import { isReplayed } from "./providers/github/conditionalGets";
 
 /** The share of a host's limit that ordinary calls may reach; the rest is kept for starting checks, merges and clicks. */
 export const CALLS_CEILING = 0.9;
+/**
+ * The share of `Window.most` past which a task that reads in bulk waits: 4,000
+ * calls of GitHub's hour, where the captain set it (INF-18531's plan).
+ */
+export const BULK_CEILING = 0.8;
+/** How many finished runs and logs a task may read in one of the host's counts before its reading is bulk (the same plan). */
+export const BULK_READS_LIMIT = 100;
 /** How far back the rate reaches, and how long a task counts as calling after its last call. */
 const RATE_MS = 10 * 60 * 1000;
 /** The shortest time a rate is read over, so a first burst is not taken for the whole window's pace. */
@@ -33,7 +50,9 @@ const RATE_LEAST_MS = 60 * 1000;
 /** Counts heard closer together than this are one reading. */
 const READING_MS = 5000;
 const HOUR_MS = 60 * 60 * 1000;
-/** The most of a GitHub limit a watch round counts on: `gh` on the same account stops at 5,000 where the app may go on. */
+/** GitHub's servers name one window's reset up to a second apart, and two resets this close are one window. */
+const RESET_DRIFT_MS = 2000;
+/** The most of a GitHub limit a watch round and bulk reading count on: `gh` on the same account stops at 5,000 where the app may go on. */
 const ROUND_LIMIT = 5000;
 /** Path shapes remembered per sign-in; the oldest goes first, and a forgotten one is learned again. */
 const SHAPES_KEPT = 500;
@@ -50,7 +69,7 @@ type Said = {
   near?: boolean;
   /** The host's windows are an hour long, so each is logged as its own hour. */
   hourly: boolean;
-  /** The most of the limit a watch round counts on; absent, all of it. */
+  /** The most of the limit a watch round and bulk reading count on; absent, all of it. */
   most?: number;
 };
 
@@ -152,7 +171,8 @@ const SAID: Record<ChangeRequestKind, (headers: Headers) => Said | undefined> = 
 /** One caller in a window: when it last asked, and what it sent since the sharing began. */
 type Caller = { last: number; sent: number };
 
-type Reading = { at: number; used: number; rounds: number };
+/** `tasks` is what each task had spent by then. */
+type Reading = { at: number; used: number; rounds: number; tasks: Map<string, number> };
 
 type Window = {
   resource: string;
@@ -171,6 +191,9 @@ type Window = {
   /** Calls let go and not answered yet, which no count holds. */
   going: number;
   callers: Map<string, Caller>;
+  tally: CallTally;
+  /** The finished runs and logs each task read in this window, by `RunRead.item`. */
+  runsRead: Map<string, Set<string>>;
   /** The projection passed the ceiling once in this window, so `sent` counts from then. */
   sharing: boolean;
 };
@@ -179,8 +202,11 @@ type SignInCalls = {
   windows: Map<string, Window>;
   /** Which window each path shape's last answer was counted on, by its key in `windows`. */
   shapes: Map<string, string>;
-  /** The highest count of windows shorter than an hour, until their hour ends. */
-  hours: Map<string, { endsAt: number; used: number; limit: number }>;
+  /** The highest count of windows shorter than an hour, and all their calls, until their hour ends. */
+  hours: Map<
+    string,
+    { endsAt: number; used: number; limit: number; rounds: number; tally: CallTally }
+  >;
 };
 
 /** One limit the watches' rounds spend, as `WatchGate` paces them by it. */
@@ -229,6 +255,59 @@ function spentByRound(window: Window, calls: number): void {
   if (latest) latest.rounds = window.rounds;
 }
 
+/** The refusal of a call that was not sent, for what is left of the host's count. */
+export class CallsHeld extends ForgeError {
+  constructor(message: string) {
+    super("refused", message, true);
+    this.name = "CallsHeld";
+  }
+}
+
+/** One task's read of a run or a job's log, for `bulkWaits`. */
+export type RunRead = {
+  /** Names the run or log, so reading it again is no second one. */
+  item: string;
+  /** Its first counted call was let go, so the rest of the same read is not held as bulk. */
+  begun?: boolean;
+  /** The windows this read added its item to. */
+  added?: Window[];
+};
+
+/** A workflow read under way: each of its calls asks before it is sent. */
+type Asking = { caller: string; place: string; run: RunRead | undefined; open: boolean };
+const asking = new AsyncLocalStorage<Asking>();
+
+/**
+ * Runs one task's read of a run, its jobs or a log through a forge: each call
+ * asks for its place in the task's share before it is sent and throws
+ * `CallsHeld` when there is none, except one whose kept answer cannot have
+ * changed (`hearing`'s `settled`). The calls count as the caller's. `item` names a run or log that counts
+ * towards bulk reading once it proves finished; absent, it never does.
+ */
+export async function readingRun<T>(
+  read: { caller: string; place: string; item: string | undefined },
+  run: () => Promise<{ value: T; finished: boolean }>,
+): Promise<T> {
+  const { caller, place, item } = read;
+  const store: Asking = {
+    caller,
+    place,
+    run: item === undefined ? undefined : { item },
+    open: true,
+  };
+  let finished = false;
+  try {
+    // `bulkWaits` tells everyone else's rate by leaving out what bulk readers spent as their own.
+    const answer = await callsByTask(caller, () => asking.run(store, run));
+    finished = answer.finished;
+    return answer.value;
+  } finally {
+    store.open = false;
+    if (!finished && item !== undefined)
+      for (const window of store.run?.added ?? []) window.runsRead.get(caller)?.delete(item);
+  }
+}
+
 /** One sign-in's calls, as the gateway asks for them. */
 export type HostCallShare = {
   /**
@@ -242,6 +321,7 @@ export type HostCallShare = {
     path: string;
     place: string;
     kept?: boolean;
+    run?: RunRead | undefined;
   }): () => void;
   /** Calls left on the window this path is counted on; undefined while no answer named one. */
   left(method: string, path: string): number | undefined;
@@ -261,29 +341,37 @@ export class HostCalls {
    * The fetch a forge sends through, with every answer's headers heard: a
    * 304 and a GraphQL answer like any other. Wrap it outside the store of
    * conditional reads, which replays a kept answer with the 304's own headers.
+   * `settled` says whether that store keeps a finished run's or job's answer to
+   * a request: a workflow read's such call costs nothing and never asks.
    */
   hearing(
     kind: ChangeRequestKind,
     signIn: () => string | undefined,
     base: string,
     fetcher: typeof fetch = fetch,
+    settled?: (input: RequestInfo | URL, init?: RequestInit) => boolean,
   ): typeof fetch {
     const heard = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const response = await fetcher(input, init);
-      const said = SAID[kind](response.headers);
-      const key = said && signIn();
-      if (said && key) {
-        const address = input instanceof Request ? input.url : String(input);
-        const path = address.startsWith(base) ? address.slice(base.length) : pathOf(address);
-        const window = this.note(key, shapeOf(init?.method ?? "GET", path), said);
-        const round = roundCalls.getStore();
+      const address = input instanceof Request ? input.url : String(input);
+      const path = address.startsWith(base) ? address.slice(base.length) : pathOf(address);
+      const method = init?.method ?? "GET";
+      const ask = asking.getStore();
+      // A download's later addresses are the host's storage, which counts nothing.
+      const answered =
+        ask?.open && address.startsWith(base) && !settled?.(input, init)
+          ? this.admit(signIn(), { ...ask, method, path })
+          : undefined;
+      try {
+        const response = await fetcher(input, init);
+        const said = SAID[kind](response.headers);
+        const key = said && signIn();
+        const window = said && key ? this.note(key, shapeOf(method, path), said) : undefined;
         // GitHub names its count on a 304 and spends nothing for it.
-        if (window && round?.open && response.status !== 304 && !isReplayed(response)) {
-          spentByRound(window, 1);
-          if (window.resource === "graphql") round.points = window;
-        }
+        if (window) spend(window, response.status !== 304 && !isReplayed(response));
+        return response;
+      } finally {
+        answered?.();
       }
-      return response;
     };
     return heard as typeof fetch;
   }
@@ -331,7 +419,7 @@ export class HostCalls {
     const calls = this.current(signIn, now);
     // An answer that names a window already over says nothing of the one now.
     if (said.resetAt !== undefined && said.resetAt <= now) return undefined;
-    const key = said.resetAt === undefined ? said.resource : `${said.resource} ${said.resetAt}`;
+    const key = keyOf(calls, said);
     let window = calls.windows.get(key);
     if (!window) {
       window = {
@@ -346,10 +434,13 @@ export class HostCalls {
         readings: [],
         going: 0,
         callers: new Map(),
+        tally: emptyTally(),
+        runsRead: new Map(),
         sharing: false,
       };
       calls.windows.set(key, window);
     }
+    if (said.resetAt !== undefined) window.resetAt = Math.max(window.resetAt, said.resetAt);
     window.limit = said.limit;
     window.most = said.most ?? said.limit;
     const counted = said.used ?? window.used + 1;
@@ -358,7 +449,13 @@ export class HostCalls {
     const latest = window.readings.at(-1);
     if (latest && window.readings.length > 1 && now - latest.at < READING_MS)
       latest.used = window.used;
-    else window.readings.push({ at: now, used: window.used, rounds: window.rounds });
+    else
+      window.readings.push({
+        at: now,
+        used: window.used,
+        rounds: window.rounds,
+        tasks: new Map(window.tally.tasks),
+      });
     // The last reading before the rate's reach stays: the count the rate starts from.
     while ((window.readings[1]?.at ?? now) <= now - RATE_MS) window.readings.shift();
     calls.shapes.delete(shape);
@@ -382,10 +479,13 @@ export class HostCalls {
       const headed = headedPast(window, now);
       window.sharing ||= headed;
       if (!call.kept) {
+        if (call.run && !call.run.begun && bulkWaits(window, call.caller, call.run.item, now))
+          throw new CallsHeld(bulkRefusal(window, call.caller, call.place));
         const caller = callerIn(window, call.caller, now);
         if (headed && caller.sent >= shareOf(window, now))
-          throw new ForgeError("refused", refusal(window, call.place));
+          throw new CallsHeld(refusal(window, call.place));
         if (window.sharing) caller.sent += 1;
+        runIn(window, call.caller, call.run);
       }
       window.going += 1;
     }
@@ -400,6 +500,7 @@ export class HostCalls {
         if (!placed) return;
         const caller = callerIn(placed, call.caller, this.now());
         if (placed.sharing) caller.sent += 1;
+        runIn(placed, call.caller, call.run);
       }
     };
   }
@@ -422,13 +523,17 @@ export class HostCalls {
       calls.windows.delete(key);
       if (window.hourly) this.logHour(signIn, window.resource, window.resetAt, window);
       else {
+        const { used, limit, rounds, tally } = window;
         const hour = calls.hours.get(window.resource);
         if (!hour || window.resetAt > hour.endsAt) {
           if (hour) this.logHour(signIn, window.resource, hour.endsAt, hour);
           const endsAt = Math.ceil(window.resetAt / HOUR_MS) * HOUR_MS;
-          calls.hours.set(window.resource, { endsAt, used: window.used, limit: window.limit });
-        } else if (window.used / window.limit > hour.used / hour.limit)
-          Object.assign(hour, { used: window.used, limit: window.limit });
+          calls.hours.set(window.resource, { endsAt, used, limit, rounds, tally });
+        } else {
+          if (used / limit > hour.used / hour.limit) Object.assign(hour, { used, limit });
+          hour.rounds += rounds;
+          addTally(hour.tally, tally);
+        }
       }
     }
     for (const [resource, hour] of calls.hours) {
@@ -443,13 +548,51 @@ export class HostCalls {
     signIn: string,
     resource: string,
     endedAt: number,
-    { used, limit }: { used: number; limit: number },
+    count: Pick<Window, "used" | "limit" | "rounds" | "tally"> & { hourly?: boolean },
   ): void {
+    const { used, limit, rounds, tally, hourly } = count;
     this.log(
       // i18n-exempt: a line of the calls log, read by no person
-      `${new Date(endedAt).toISOString()} ${signIn} ${resource}: highest ${used} of ${limit} in the hour`,
+      `${new Date(endedAt).toISOString()} ${signIn} ${resource}: highest ${used} of ${limit} in the hour; ${tallyWords(tally, rounds, hourly ? used : undefined)}`,
     );
   }
+}
+
+/** The key of the window an answer names: one already open whose reset is as good as the same, else its own. */
+function keyOf(calls: SignInCalls, { resource, resetAt }: Said): string {
+  if (resetAt === undefined) return resource;
+  for (const [key, window] of calls.windows)
+    if (window.resource === resource && Math.abs(window.resetAt - resetAt) <= RESET_DRIFT_MS)
+      return key;
+  return `${resource} ${resetAt}`;
+}
+
+/** One answer heard on the window, for whoever asked; one the host did not count is told apart. */
+function spend(window: Window, counted: boolean): void {
+  if (!counted) {
+    window.tally.free += 1;
+    return;
+  }
+  const round = roundCalls.getStore();
+  if (round?.open) {
+    spentByRound(window, 1);
+    if (window.resource === "graphql") round.points = window;
+    return;
+  }
+  const task = countOwn(window.tally);
+  if (task !== undefined)
+    window.readings.at(-1)?.tasks.set(task, window.tally.tasks.get(task) ?? 0);
+}
+
+/** Notes that a caller reads this run or log in the window; `readingRun` takes one back that is not finished. */
+function runIn(window: Window, caller: string, run: RunRead | undefined): void {
+  if (!run) return;
+  run.begun = true;
+  const read = window.runsRead.get(caller) ?? new Set();
+  window.runsRead.set(caller, read);
+  if (read.has(run.item)) return;
+  read.add(run.item);
+  run.added = [...(run.added ?? []), window];
 }
 
 /** The caller's place in the window, marked as calling now. */
@@ -467,11 +610,11 @@ function rateBase(window: Window, now: number): { base: Reading; over: number } 
   const from = now - RATE_MS;
   const startedAt = window.resetAt - HOUR_MS;
   const first = window.readings.findLast((reading) => reading.at <= from) ??
-    window.readings[0] ?? { at: now, used: window.used, rounds: window.rounds };
+    window.readings[0] ?? { at: now, used: window.used, rounds: window.rounds, tasks: new Map() };
   // An hour that began within the reach began at no calls, whenever the app first heard of it.
   const base =
     window.hourly && first.at > from && startedAt >= from && startedAt < first.at
-      ? { at: startedAt, used: 0, rounds: 0 }
+      ? { at: startedAt, used: 0, rounds: 0, tasks: new Map() }
       : first;
   return { base, over: Math.min(RATE_MS, Math.max(RATE_LEAST_MS, now - base.at)) };
 }
@@ -482,6 +625,43 @@ function headedPast(window: Window, now: number): boolean {
   const rate = (window.used - base.used) / over;
   const projected = window.used + window.going + rate * (window.resetAt - now);
   return projected >= ceilingOf(window);
+}
+
+const readsInBulk = (window: Window, caller: string) =>
+  (window.runsRead.get(caller)?.size ?? 0) > BULK_READS_LIMIT;
+
+/** Whether bulk reading has had its part of the window: `BULK_CEILING` of what other programs on the account may use. */
+const bulkSpent = (window: Window) =>
+  window.used + window.going >= Math.floor(window.most * BULK_CEILING);
+
+/**
+ * Whether a caller past `BULK_READS_LIMIT` waits for the next window before
+ * it reads one more finished run or log: once `bulkSpent`, and before that
+ * while everyone else's calls, at the last ten minutes' rate, would take the
+ * window to `CALLS_CEILING` of what other programs on the account may use.
+ * The second keeps the rest of the hour's ordinary work under that line: the
+ * hour in INF-18531's plan had about 2,000 such calls left to make when bulk
+ * reading alone reached 4,000.
+ */
+function bulkWaits(window: Window, caller: string, item: string, now: number): boolean {
+  if (!readsInBulk(window, caller) || window.runsRead.get(caller)?.has(item)) return false;
+  if (bulkSpent(window)) return true;
+  const { base, over } = rateBase(window, now);
+  let bulk = 0;
+  for (const [task, calls] of window.tally.tasks)
+    if (readsInBulk(window, task)) bulk += calls - (base.tasks.get(task) ?? 0);
+  const others = Math.max(0, window.used - base.used - bulk) / over;
+  const projected = window.used + window.going + others * (window.resetAt - now);
+  return projected >= Math.floor(window.most * CALLS_CEILING);
+}
+
+/** Why one more finished run or log was not read, and when it can be. */
+function bulkRefusal(window: Window, caller: string, place: string): string {
+  const back = new Date(window.resetAt).toISOString();
+  // i18n-exempt: served to the crewmate as a tool answer
+  const sooner = bulkSpent(window) ? "" : ", or sooner if the others call less";
+  // i18n-exempt: served to the crewmate as a tool answer
+  return `Not sent: you have read ${servedNumber(window.runsRead.get(caller)?.size ?? 0)} finished runs and logs on this count, and ${servedNumber(window.used)} of the ${servedNumber(window.most)} calls to ${place} that every program on this sign-in can share are used, so the rest is kept for other work. More finished runs and logs can be read at ${back}${sooner}. Runs and logs you already read, a run you watch and your other calls do not wait for this.`;
 }
 
 /**
@@ -547,3 +727,30 @@ function shapeOf(method: string, path: string): string {
     );
   return `${method.toUpperCase()} /${shape.join("/")}`;
 }
+
+/**
+ * The run, or the job whose log or record it is, that a raw read's path names
+ * on GitHub, GitLab or Bitbucket Cloud. A path that lists runs names none.
+ */
+export function runReadIn(path: string): { item: string; run?: number } | undefined {
+  const [, kind, id] =
+    /^\/(?:repos\/[^/]+\/[^/]+|repositories\/\d+)\/actions\/(runs|jobs)\/(\d+)(?:\/(?:jobs|attempts|logs)|\?|$)/.exec(
+      path,
+    ) ??
+    /^\/projects\/[^/]+\/(pipelines|jobs)\/(\d+)(?:\/(?:jobs|trace)|\?|$)/.exec(path) ??
+    [];
+  if (kind && id)
+    return kind === "jobs" ? { item: logItem(id) } : { item: runItem(id), run: Number(id) };
+  const [, project, build, step] =
+    /^\/repositories\/([^/]+\/[^/]+)\/pipelines\/([^/?]+)(?:\/steps(?:\/([^/?]+))?|\?|$)/.exec(
+      path,
+    ) ?? [];
+  if (!project || !build) return undefined;
+  return step
+    ? { item: logItem(step, `${project}:${build}`) }
+    : { item: runItem(build, project), run: Number(build) };
+}
+
+/** Names a run for `RunRead.item`; `within` is where its number is its own, if not the whole host. */
+export const runItem = (run: number | string, within = "") => `run:${within}:${run}`;
+export const logItem = (job: number | string, within = "") => `log:${within}:${job}`;
