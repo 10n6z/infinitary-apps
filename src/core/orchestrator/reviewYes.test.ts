@@ -74,7 +74,7 @@ describe("a yes marked on a review's card", () => {
     const h = await reviewed();
     const refused = h.show({ ...CONSENT, allows: { action: "yes", covers: COVERS } });
     await expect(refused).rejects.toThrow(
-      /auto-fix finding on \S+\.validation with kind review; .+ its own check card/,
+      /auto-fix finding on infinitary-task-axi report\.validation with kind review; .+ its own check card/,
     );
     await endTurn(h.reviewer, h.reviewId, "The review is recorded.");
     expect(h.cardsOf(h.reviewId)).toEqual([]);
