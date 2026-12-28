@@ -360,8 +360,6 @@ const changeFields = {
   ),
 };
 const changeParameters = Type.Object(changeFields);
-// A guessed action must still fail preflight, before any earlier command on its line runs.
-const changeValidation = Type.Object({ ...changeFields, action: stringEnum(ACTION_NAMES) });
 
 export function createAppTools(delegate: AppToolsDelegate) {
   /** What a one-action read answers, and every area line carries too. */
@@ -486,7 +484,8 @@ export function createAppTools(delegate: AppToolsDelegate) {
       label: "Change app setting",
       description: `Apply a catalog action (schema: app_state). evidence quotes the captain's ask (their message, card choice or schedule), never your own, except a judgment action's reason; ${OWN_WORDS_ACTIONS.join(", ")} need their typed words. For project-settings, project-runs-on and project-move, on_words true declares the exact change their words named; omit it to propose with its source as evidence, applied only on the app’s card, once. Hands offer a card (project-setup at any wake); yours explain.`,
       parameters: changeParameters,
-      validationParameters: changeValidation,
+      // A guessed action must fail preflight, before any earlier command on its line runs.
+      validationFields: { action: stringEnum(ACTION_NAMES) },
       run: async (params) => {
         try {
           const action = params.action as ActionName;
