@@ -2091,7 +2091,7 @@ declare module "@infinitary/contracts" {
      * joined by underscores, such as \`add_meal\`, at most 48 characters.
      */
     id: string;
-    /** One line of what it does and when to use it, at most 300 characters; the caller reads it. */
+    /** One line of what it does and when to use it; the caller reads it. */
     description: string;
     /** \`reads\` changes nothing; \`changes\` writes the panel's store or anything else. */
     effect: "reads" | "changes";
@@ -2181,8 +2181,8 @@ declare module "@infinitary/contracts" {
     integrations?: PanelIntegrationUse[];
     /**
      * The actions of its own \`server.ts\` it offers the first mate, the crew and
-     * the automation rules, at most 32. They see the panel in the integrations
-     * list with these actions and no other, each asking the captain until
+     * the automation rules. They see the panel in the integrations list with
+     * these actions and no other, each asking the captain until
      * Settings -> Integrations says otherwise. Only the captain's own panel may
      * offer; a panel added from elsewhere, in a runbook or in a project's
      * folder is refused with one.
