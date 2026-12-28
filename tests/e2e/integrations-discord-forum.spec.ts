@@ -3,7 +3,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { forumWords } from "../../src/core/integrations/providers/discord/discordActions";
 import { DISCORD_NAME } from "../../src/shared/discord";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { INTEGRATION_APPROVAL_WORDS, INTEGRATION_ASK_WORDS } from "../../src/shared/integrations";
+import {
+  INTEGRATION_APPROVAL_WORDS,
+  INTEGRATION_ASK_WORDS,
+  integrationApprovalTitle,
+} from "../../src/shared/integrations";
 import {
   DISCORD_FORUM_NAMES,
   DISCORD_STAND_IN as S,
@@ -154,7 +158,7 @@ test("one yes for a Discord forum lets any task answer its posts, and a post in 
       await pressWindowKey(app, "Escape", []);
     });
 
-    const title = INTEGRATION_ASK_WORDS.changeTitle(DISCORD_NAME);
+    const title = integrationApprovalTitle(m.integrationsDiscordActionSend(), DISCORD_NAME);
     await test.step("a send that names its forum asks on a card naming the forum, and Always allow here sends it", async () => {
       await brief(page, FORUM_FIRST_MARKER);
       await expect.poll(() => askTitles(page, title), { timeout: 60_000 }).toBe(1);
