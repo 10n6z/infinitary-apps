@@ -956,8 +956,8 @@ describe("programs (INF-799 piece 2)", () => {
     expect(h.supervisor.cards.get("ask")).toBeUndefined();
   });
 
-  // The same report's follow-up (#3190): the end drops a part it never waited for, whose
-  // question goes with it.
+  // Added with the fix for #3190: the end drops a part it never waited for, whose question
+  // goes with it.
   it("names the question of a part its end drops", async () => {
     const h = await programHarness(
       `task("Cap the gauge."); await task("Cap the meter."); return 1;`,
@@ -1192,9 +1192,9 @@ describe("programs (INF-799 piece 2)", () => {
     }
   });
 
-  // Outside report #3190: "After a quit and reopen, a program part that is still asking,
-  // waiting or working stays open with its card, and the next part does not start until it is
-  // answered." Each part below was left open by the running app when it reported.
+  // Outside report #3190: a restart took down a question nobody had answered, and the program
+  // went on. A part still asking, waiting or working at a quit stays open with its card, and the
+  // next part waits for it. Each part below was left open by the running app when it reported.
   describe("a part still open at a quit (#3190)", () => {
     const HEAD = "9c2e4b1a7d3f5e6c8b0a1d2e3f4a5b6c7d8e9f01";
     const LIMIT_CARD = {

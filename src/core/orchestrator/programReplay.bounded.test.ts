@@ -1,9 +1,10 @@
 /**
- * Formal verification (bounded check). The rule, from outside report #3190
- * and docs/programs.md ("Quits"): "When a program runs again after a quit, a
- * part still open closes only if its last report answered the program's call,
- * that report left nothing for anyone to do, and nothing reached the part
- * after it. Any other part stays open."
+ * Formal verification (bounded check), for the fault outside report #3190
+ * describes. The rule (docs/programs.md, "The journal and replay"): when a
+ * program runs again after a quit, a part still open closes only if its last
+ * report answered the program's call, nothing held the part when the running
+ * app sorted that report or holds it now, and nothing reached the part that
+ * the report does not answer. Any other part stays open.
  *
  * Every way below a part can answer, every set of what its report can
  * declare, everything that can hold the part and everything that can come
