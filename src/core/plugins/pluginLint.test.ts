@@ -124,7 +124,7 @@ export const actions = { list_meals: () => [], "add_meal": addMeal, async tidy()
         rule: "offer",
         severity: "refuse",
         file: "manifest.json",
-        line: 14,
+        line: 15,
         message:
           'offers names "clear_week", which server.ts does not export in actions (it has list_meals, add_meal, tidy)',
       },

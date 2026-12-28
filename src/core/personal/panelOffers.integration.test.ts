@@ -291,14 +291,16 @@ describe("a panel that cannot run refuses with the reason and starts nothing", (
       at.integrations.setRule("panel-meals", "add_meal", true);
       at.integrations.setRule("panel-meals", "list_meals", true);
       at.panels.beginLiveTask("t-build");
-      h.write("meals/server.ts", SERVER.replace("return `", "return `Planned `"));
+      h.write("meals/server.ts", SERVER.replace("return `", "return `Planned "));
       await at.panels.refresh();
       await refuses(at, h, "being changed right now");
       await at.panels.commitTurn("t-build", "Meals says what it planned.");
       at.panels.endLiveTask("t-build");
       h.tasks.close("t-build", { status: "dropped", reason: "failed", actor: "host" });
       await at.panels.refresh();
-      expect((await at.call("add_meal", MEAL)).refused).toBeUndefined();
+      const answer = await at.call("add_meal", MEAL);
+      expect(answer.refused).toBeUndefined();
+      expect(answer.text).toContain("Planned Monday: Leek soup");
     } finally {
       await at.panels.dispose();
     }

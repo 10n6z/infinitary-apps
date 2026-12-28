@@ -80,7 +80,7 @@ describe("where each connection draws in Settings -> Integrations", () => {
         checked += 1;
       }
     }
-    // 1 + 8 + 64 + 512 + 4096 lists.
-    expect(checked).toBe(4681);
+    // 1 + 9 + 81 + 729 + 6561 lists.
+    expect(checked).toBe(7381);
   });
 });

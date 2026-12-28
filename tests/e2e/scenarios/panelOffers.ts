@@ -1,3 +1,4 @@
+import type { ScriptedCall } from "../../helpers/scriptedCalls";
 import type { Scenario, ScenarioAnswer } from "../mockProvider";
 import { sinceLastUser } from "../providerRequest";
 
@@ -10,17 +11,15 @@ import { sinceLastUser } from "../providerRequest";
 export const MEALS_REASON = "You asked me to plan the week's dinners.";
 export const MEAL = { day: "Tuesday", meal: "Leek soup" };
 
-type Step = { tool: "integrations" | "use_integration"; args: Record<string, unknown> };
-
-const use = (action: string, input: Record<string, unknown>): Step => ({
-  tool: "use_integration",
+const use = (action: string, input: Record<string, unknown>): ScriptedCall => ({
+  name: "use_integration",
   args: { name: "Meals", action, input, reason: MEALS_REASON },
 });
 
 const TURNS = {
   "put leek soup on Tuesday in my meals panel": [
-    { tool: "integrations", args: {} },
-    { tool: "integrations", args: { name: "Meals" } },
+    { name: "integrations", args: {} },
+    { name: "integrations", args: { name: "Meals" } },
     use("add_meal", MEAL),
   ],
   "read me this week's meals": [use("list_meals", {})],
@@ -30,7 +29,7 @@ const TURNS = {
     use("add_meal", { meal: "Roast" }),
   ],
   "read the meals while my panels are off": [use("list_meals", {})],
-} satisfies Record<string, readonly Step[]>;
+} satisfies Record<string, readonly ScriptedCall[]>;
 
 export type MealsAsk = keyof typeof TURNS;
 export type MealsSeen = Partial<Record<MealsAsk, string[]>>;
@@ -42,9 +41,9 @@ export function panelOffers(seen: MealsSeen): Scenario {
       const { user, results } = sinceLastUser(body);
       const ask = (Object.keys(TURNS) as MealsAsk[]).find((words) => user.includes(words));
       if (!ask) return undefined;
-      const steps: readonly Step[] = TURNS[ask];
+      const steps: readonly ScriptedCall[] = TURNS[ask];
       const next = steps[results.length];
-      if (next) return { calls: [{ name: next.tool, args: next.args }] };
+      if (next) return { calls: [next] };
       seen[ask] = results;
       return { text: "That is what the panel answered." };
     };
