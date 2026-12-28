@@ -343,11 +343,11 @@
   },
   "tasks-rest": {
     "ipad": {
-      "reads": 120,
+      "reads": 212,
       "launches": 1
     },
     "iphone": {
-      "reads": 120,
+      "reads": 152,
       "launches": 1
     }
   },
