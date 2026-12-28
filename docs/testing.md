@@ -1022,7 +1022,8 @@ never every test either change edited:
 a test file that clashed,
 and the test files of a source file that clashed;
 a clash in a journey,
-phone or generated file runs the check that owns it ("What a task branch requests") or regenerates the file with its script.
+phone or generated file runs the check that owns it ("What a task branch requests"),
+or regenerates the file with its script on `main` and keeps the version's copy on a batch or practice version ([Stale generated files](testing/stale-generated-files.md)).
 Run them together as `pnpm test --focused <test files>` directly, never inside `infinitary-load-axi run`,
 which puts the command in the line the focused run bypasses ([Focused tests beside the heavy-run line](testing/focused-tests.md)).
 Then push, read the branch checks and declare the repair; the batch's own checks run everything else beside the other changes.
@@ -2031,7 +2032,7 @@ The step then names that version as its `batch` output and in a notice,
 `Checked in the batch`,
 and every later step skips except the code checks' setup,
 release notes check (`docs/testing/release-notes-on-a-batch.md`),
-install, `pnpm check` and job order step, with the stand-ins it starts (`docs/testing/job-order.md`),
+install, `pnpm check` (`docs/testing/stale-generated-files.md`) and job order step, with the stand-ins it starts (`docs/testing/job-order.md`),
 which run measured from that version,
 so its ledger checks,
 such as the raw-words count,

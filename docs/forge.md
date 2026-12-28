@@ -2427,6 +2427,11 @@ set by `BatchBranch.takeGenerated` and by a held batch's early run taking one (`
 `src/core/batches/trial.ts`).
 From then on, a change whose merge with the batch clashes only in files that both the batch's version so far and the change's own version mark `linguist-generated`, and that both still hold as files, goes into the batch rather than being left out (`settledTree`, `src/core/batches/stackReplay.ts`).
 Those files keep the batch's whole copy and every other file is git's merge; the batch's generated commit then writes them again from the combined sources.
+A practice version,
+or a batch's version before that commit,
+still holds the stale copy,
+so a project's checks of a change rebuilt there can write the files again before they read them,
+as this repository's do (`docs/testing/stale-generated-files.md`).
 A clashing file marked on one side alone, deleted on either side or not marked at all, and every clash in a project whose batches never took a generated commit, stays a clash as before, since there nothing would write a kept copy again and the batch could merge it stale.
 A change whose only work was those files is left out as changing nothing.
 The same reading answers every clash the combine and the line pass read: the ordinary merge, a held batch's fix carried from its held version, a change rebuilt on an open batch, the change ahead that a left-out change clashes with, the line's try against the open batch (`clashesWithBatch`), for an ordinary change and for one rebuilt on a batch, the try that takes a left-out change back in line (`BatchRebuilds.reconcileExcluded`) and a practice combine's (`versionsClash`).
