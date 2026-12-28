@@ -1101,6 +1101,7 @@ export class CrewToolHooks {
         task.lastTurnContextOverflow = event.contextOverflow;
         task.lastTurnRefused = event.refused;
         task.lastTurnServerReason = event.serverReason;
+        task.lastTurnReplyRefused = event.replyRefused;
         task.lastTurnBypassWithheld = event.bypassWithheld;
         task.lastTurnCut = event.cut;
         task.lastTurnUnexpected = event.unexpected;

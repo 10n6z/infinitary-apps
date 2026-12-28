@@ -290,6 +290,7 @@ export async function seedListFiles(folder: string, page: string): Promise<void>
       [
         ...LIST_SCRIPTS.map((name) => `scripts/intake/${name}`),
         "scripts/intake/reproduce/week.mjs",
+        "scripts/intake/whose-turn.mjs",
         "scripts/intake/shadow/newest-artifact.mjs",
         "scripts/intake/shadow/github.mjs",
         "scripts/triage-mark.mjs",
