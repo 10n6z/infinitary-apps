@@ -20,6 +20,7 @@ export const DESKTOP_SUITES = [
   "automation-run-source.spec.ts",
   "automation-standing.spec.ts",
   "automation-times.spec.ts",
+  "background-start-ended.spec.ts",
   "basis-placement.spec.ts",
   "batch-fit-before-checks.spec.ts",
   "batch-gap.spec.ts",
