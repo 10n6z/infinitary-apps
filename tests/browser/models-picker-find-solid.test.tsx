@@ -75,9 +75,14 @@ test("a level's model picker keeps its find field over the rows scrolling beneat
   await commands.emulateReducedTransparency("no-preference");
   document.documentElement.setAttribute("data-window-material", "translucent");
   try {
-    const laneFill = getComputedStyle(lane).backgroundColor;
+    // The lane eases its background in (models.css), so its computed fill
+    // reaches the see-through value only once that transition ends.
+    await expect
+      .poll(() => alpha(getComputedStyle(lane).backgroundColor), {
+        message: "the lane takes the see-through fill",
+      })
+      .toBeLessThan(1);
     const bandFill = getComputedStyle(band).backgroundColor;
-    expect(alpha(laneFill), `the lane (${laneFill}) takes the see-through fill`).toBeLessThan(1);
     expect(alpha(bandFill), `the find field's band (${bandFill}) is solid`).toBe(1);
   } finally {
     document.documentElement.removeAttribute("data-window-material");
