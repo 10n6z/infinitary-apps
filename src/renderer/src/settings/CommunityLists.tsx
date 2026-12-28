@@ -9,6 +9,7 @@ import { focusWithRing } from "../design/focus";
 import { Chevron } from "./Chevron";
 import { noSharedItems, type SharedKind, sharedKindName, staleListWords } from "./communityWords";
 import { useListedStands } from "./ListedStands";
+import { PanelPicture } from "./PanelPicture";
 import { ROW_GAP, SECTION_GAP, SETTINGS_QUIET_TEXT, SectionLabel } from "./settingRows";
 import type { Community } from "./useCommunity";
 import "./communityLists.css";
@@ -51,6 +52,7 @@ export function CommunityLists({
       total={found?.found[one] ?? 0}
       alone={kind !== undefined}
       searched={words !== ""}
+      reading={find.readings}
       onOpen={onOpen}
       onChanged={community.changed}
       onAll={() => choose(one)}
@@ -185,6 +187,7 @@ function SharedList({
   total,
   alone,
   searched,
+  reading,
   onOpen,
   onChanged,
   onAll,
@@ -198,6 +201,7 @@ function SharedList({
   /** The one kind the person chose, read a page at a time. */
   alone: boolean;
   searched: boolean;
+  reading: number;
   onOpen: (item: ListedRow) => void;
   onChanged: () => Promise<unknown>;
   onAll: () => void;
@@ -221,24 +225,19 @@ function SharedList({
       {rows.length === 0 ? (
         <p style={{ ...LINE, margin: 0 }}>{empty}</p>
       ) : (
-        <ul
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: ROW_GAP,
-          }}
-        >
-          {rows.map((row) => (
-            <SharedRow
-              key={row.id}
-              listing={row}
-              onOpen={() => onOpen(row)}
-              onChanged={onChanged}
-            />
-          ))}
+        <ul className={kind === "panel" ? "fm-shared-tiles" : "fm-shared-rows"}>
+          {rows.map((row) => {
+            const Item = kind === "panel" ? SharedTile : SharedRow;
+            return (
+              <Item
+                key={row.id}
+                listing={row}
+                reading={reading}
+                onOpen={() => onOpen(row)}
+                onChanged={onChanged}
+              />
+            );
+          })}
         </ul>
       )}
       {left > 0 && (
@@ -315,6 +314,39 @@ function SharedRow({
       {error && (
         <div style={{ flex: "0 0 100%", paddingInlineStart: 18, paddingBlockEnd: 14 }}>{error}</div>
       )}
+    </li>
+  );
+}
+
+/** A panel as its picture, with who made it, its line and Add under it. */
+function SharedTile({
+  listing,
+  reading,
+  onOpen,
+  onChanged,
+}: {
+  listing: ListedRow;
+  reading: number;
+  onOpen: () => void;
+  onChanged: () => Promise<unknown>;
+}) {
+  const { control, error, box } = useListedStands(listing, onChanged);
+  return (
+    <li ref={box} data-setting-row="" data-shared-item={listing.id} className="fm-shared-tile">
+      <button type="button" className="fm-shared-open" data-shared-open="" onClick={onOpen}>
+        <PanelPicture row={listing} reading={reading} />
+        <span className="fm-shared-who">
+          <bdi className="fm-shared-name">{listing.name}</bdi>{" "}
+          <span className="fm-shared-by">
+            {m.communityBy({ author: listing.author, version: listing.version })}
+          </span>
+        </span>{" "}
+        <bdi className="fm-shared-line">{listing.description}</bdi>
+      </button>
+      <div className="fm-shared-tile-foot">
+        {control}
+        {error}
+      </div>
     </li>
   );
 }

@@ -214,7 +214,15 @@ A panel no task holds goes to the turn that is ending, else to the one live task
 A folder that is not a panel yet and that no live task's tool wrote goes with whichever turn commits first.
 The stamp writes a whole new manifest and renames it over the old one, and a live task's reconcile reads what changed and stamps in the write queue below, so neither a reader nor the turn's `git add` ever takes the manifest empty or partial.
 The other reads of what changed - the lint and place tools, and a reconcile with no live task - can run while the host commits a turn, so they never take git's index lock, which the turn's `git add` and `git commit` need (`docs/forge.md`, "The app's own git").
-Only a live crewmate holds `lint_panel`, `place_panel` and `capture_panel` (`src/core/pi/panelTools.ts`, entries of the crewmate tool spec both runtimes generate from; `CrewmateSpec.onLintPanel` / `onPlacePanel` / `onCapturePanel`, absent on every other workspace): the lint runs the real `pluginLint` over the extension's files and adds the compiler's verdict on the files as they are now; the place puts the working files on the captain's rail ("Placed on the rail", below); the capture asks the host (`HostCapabilities.capture`, Chromium's own screenshot command on a hidden copy of the panel with that copy's token theme set, which draws a fresh frame for the picture without ever showing the copy) for both themes - the draft while there is one, else the docked panel, and it says which - writes the PNGs under `crewmates/<taskId>/captures/`, and returns them as image content beside the paths.
+Only a live crewmate holds `lint_panel`, `place_panel` and `capture_panel` by a panel's `id`.
+They are entries of the crewmate tool spec both runtimes generate from (`src/core/pi/panelTools.ts`; `CrewmateSpec.onLintPanel` / `onPlacePanel` / `onCapturePanel`, absent on every other workspace).
+The lint runs the real `pluginLint` over the extension's files and adds the compiler's verdict on the files as they are now.
+The place puts the working files on the captain's rail ("Placed on the rail", below).
+The capture asks the host for both themes: the draft while there is one, else the docked panel, and it says which.
+It writes the PNGs under `crewmates/<taskId>/captures/` and returns them as image content beside the paths.
+The host's `HostCapabilities.capture` is Chromium's own screenshot command on a hidden copy of the panel with that copy's token theme set, which draws a fresh frame without ever showing the copy.
+The same crewmate, on the first mate's computer, also draws a copied panel from made-up answers with `capture_panel`'s `folder` and `samples`.
+A task with no project does too (`docs/listing-share.md`, "A panel's pictures").
 On Linux and Windows the hidden copy draws offscreen (`webPreferences.offscreen`, at the scale of the display under the window).
 A Wayland session and Windows give a hidden window no frames, so the screenshot command would never answer (outside issues #1111 and #1507).
 X11 takes the same path so the Linux journeys check it, and a Windows-only test photographs a docked panel in both themes (`src/main/host/panelCapture.windows.integration.test.ts`).
@@ -693,9 +701,10 @@ Settings, Community is four tabs (`src/renderer/src/settings/CommunityTab.tsx`):
   each opening on its six newest.
   Once either holds more than six, All, Runbooks and Panels under the field choose a kind, which stays while words are typed.
   A list's last button says Show all with its total and opens that kind alone, 20 rows at a time, each next page continuing from the last row (`useFound.ts`).
-  A row says the item's name, author, version and one line, with Add.
+  A runbook's row says its name, author, version and one line, with Add.
+  Panels are a grid of their pictures, three across and fewer in a narrow window, each over the same words and Add ("A panel's picture").
   In place of Add, the person's own listed item says Mine, an added one says Added, and an added one with a newer version listed offers Update.
-  The rest of the row opens the item's page ("An item's page").
+  The rest of the row or tile opens the item's page ("An item's page").
 - **Added** (`CommunityAdded.tsx`) is every runbook and panel added from elsewhere,
   with the lines and buttons its row has in Settings,
   Runbooks and Settings,
@@ -712,12 +721,13 @@ A landing on a row or list shows the tab that draws it first, since a hidden row
 Settings, Runbooks and Settings, Panels each hold one row that opens Community at its list in Find (`CommunityDoor.tsx`).
 Find and Mine draw one reading (`useCommunity.ts`), so an item never stands differently in the two.
 
-`communityLists` (`src/core/plugins/communityLists.ts`) answers the window over three channels, at the first mate's computer whichever window asks:
+`communityLists` (`src/core/plugins/communityLists.ts`) answers the window over four channels, at the first mate's computer whichever window asks:
 
 - `inf:settings:listings:find` gives a page of rows ("Finding one").
 - `inf:settings:listings:look` gives what an item's page shows: what its files at the listed commit hold ("What an item holds"),
   and beside it `about`, what the list says of the item: its row, its versions with their days, a withdrawal, and the same author's other items.
   The files are fetched into a folder of their own that goes once they are read, so looking adds, stages and asks nothing.
+- `inf:settings:listings:picture` gives one panel's picture by its fingerprint, or nothing ("A panel's picture").
 - `inf:settings:listings:add` is the install the first mate's `install_plugin` runs,
   so it raises the same consent card, which comes forward in the window that asked.
   When nothing can be added it answers why (`LISTED_REFUSALS`), and the row says it.
@@ -727,6 +737,31 @@ Out of reach, the rows of the last answer stay, with how long ago it was read.
 A window whose first mate's computer is known, from its welcome, to run a version without these answers says to update it there, and draws no list;
 one that has not heard that computer yet says the list is out of reach.
 A computer with these answers and not yet Added's and Mine's keeps Find, and those two tabs say to update it there (`communityTabsNeedUpdateThere`).
+
+### A panel's picture
+
+A shared panel carries a dark and a light picture of itself, drawn from made-up data when it was shared (`docs/listing-share.md`, "A panel's pictures").
+Find's grid shows the top of the one for the window's theme, and the item's page shows it whole, under "Made-up data, as this panel draws it."
+Each picture is named for a screen reader as the panel's picture (`PanelPicture.tsx`).
+
+The registry's `details.json`, beside the public list, records each picture's SHA-256, size and bytes at the listed commit, and which were taken down.
+`ListingPictures` (`src/core/plugins/listingPictures.ts`) reads it when a window opens Find, and a row carries what it records for the listed version.
+As a tile comes near view, the window asks for its picture, and the first mate's computer reads it from the author's repository at the listed commit.
+It hands the bytes over only when their SHA-256 is the recorded one, whether they were kept or just read.
+A picture that is not the recorded one is not asked for again until the list is.
+A window asks again for each picture it could not draw once it has read the list again, as Try again does, and an item's page does on its own Try again too.
+Pictures are kept by their fingerprint in `cache/listing-pictures` in the data folder, 64 MB of them at most, the ones used longest ago going first.
+
+A plain tile with the panel's name stands where there is no picture:
+a panel shared before pictures,
+a file that is gone or is not the recorded one,
+a computer out of reach,
+or a place the organization blocks,
+which is never asked.
+A first mate's computer from before pictures sends none in its rows, so its windows show plain tiles and never ask.
+
+`src/core/plugins/listingPictures.bounded.integration.test.ts` checks the one rule on the real reader over 960 cases:
+a picture is handed over only when its bytes have the fingerprint recorded for the listed version.
 
 ### An item's page
 
