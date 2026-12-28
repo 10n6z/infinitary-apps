@@ -139,7 +139,7 @@ it lists what `OfferingPanels` tells it (`src/core/personal/offeredPanels.ts`) a
 which runs the action in the panel's own process,
 so the panel's code stays the one writer of its store.
 The first mate,
-a crewmate and an Automation rule reach it through the tools and the command every integration has,
+a crewmate and an Automation rule reach it through the commands every integration has,
 under the same rules:
 each action starts at Asks you,
 Always allow is the captain's own press,
