@@ -53,7 +53,7 @@ import { CrewTurns } from "./crewTurns";
 import { CrewUpdates } from "./crewUpdates";
 import { CrewWatch } from "./crewWatch";
 import { secondReadHolds } from "./critiqueHold";
-import { ForgeSignInWaits } from "./forgeSignInWaits";
+import { type ForgeSignInWaits, forgeSignInWaitsOf } from "./forgeSignInWaits";
 import { HoldRules } from "./holdRules";
 import { premiumRetryPossible } from "./holds";
 import { HostOps } from "./hostOps";
@@ -739,19 +739,9 @@ export class CrewSupervisor {
       sweepTaskLane: (taskId, at) => this.watch.sweepTaskLane(taskId, at),
       captainCaption: (cardId, messageId) => options.cardStore.captainCaption(cardId, messageId),
     });
-    this.forgeSignInWaits = new ForgeSignInWaits({
-      tasks: options.tasks,
-      repos: options.repos,
-      cards: {
-        values: () => this.cards.values(),
-        withdraw: (id, reason) => this.cards.hostCards.withdrawHostCard(id, reason),
-      },
-      disposed: () => this.disposed,
-    });
-    this.organizationWaits = organizationWaitsOf(options, this, {
-      now: this.now,
-      disposed: () => this.disposed,
-    });
+    const clock = { now: this.now, disposed: () => this.disposed };
+    this.forgeSignInWaits = forgeSignInWaitsOf(options, this, clock);
+    this.organizationWaits = organizationWaitsOf(options, this, clock);
     this.stopReportsHeard = options.inbox.onHandled((rows) => {
       for (const { recipient, facts } of rows)
         if (
