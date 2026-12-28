@@ -15,12 +15,16 @@ const state = vi.hoisted(() => ({
     allowPrerelease: boolean;
     channel: string;
     disableDifferentialDownload: boolean;
+    httpExecutor: {
+      createRequest: (options: object, answer: (response: object) => void) => unknown;
+    };
   },
   checked: vi.fn(),
   downloaded: vi.fn(),
   quit: vi.fn(),
   cancel: vi.fn(),
   fetched: vi.fn(),
+  requested: vi.fn(),
 }));
 vi.mock("./macInstallation", () => ({ readMacInstallation: vi.fn(() => ({ kind: "direct" })) }));
 vi.mock("node:fs/promises", () => ({ access: vi.fn(async () => {}), rm: vi.fn(async () => {}) }));
@@ -52,6 +56,7 @@ vi.mock("electron-updater", async () => {
       allowDowngrade = false;
       allowPrerelease = false;
       disableDifferentialDownload = false;
+      httpExecutor = { createRequest: state.requested };
       private chosen = "";
       set channel(value: string) {
         this.chosen = value;
@@ -422,5 +427,31 @@ describe("a Mac update's two places", () => {
     expect(asked).toEqual([HOST, GITHUB]);
     const [crawled, moved] = state.downloaded.mock.calls.map(([token]) => token);
     expect(moved).not.toBe(crawled);
+  });
+
+  // The library reopens its temporary file by name when a request answers, so one left waiting
+  // empties the next download's file (the late-answer fault found in review).
+  it("stops a request our host never answered before the next download, and leaves one that answered", async () => {
+    const requests: { answer: (response: object) => void; abort: ReturnType<typeof vi.fn> }[] = [];
+    state.requested.mockImplementation((_options, answer) => {
+      const request = { answer, abort: vi.fn() };
+      requests.push(request);
+      return request;
+    });
+    for (const answers of [false, true]) {
+      requests.length = 0;
+      const answered = vi.fn();
+      const letGo = new AbortController();
+      const { run } = await download(async () => {
+        state.engine.httpExecutor.createRequest({}, answered);
+        if (answers) requests[0]?.answer({ statusCode: 200 });
+        letGo.abort();
+        throw new Error("cancelled");
+      }, letGo.signal);
+      await expect(run).rejects.toThrow("cancelled");
+      expect(requests).toHaveLength(1);
+      expect(answered.mock.calls).toEqual(answers ? [[{ statusCode: 200 }]] : []);
+      expect(requests[0]?.abort).toHaveBeenCalledTimes(answers ? 0 : 1);
+    }
   });
 });

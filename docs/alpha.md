@@ -116,6 +116,8 @@ AppImage and Windows downloads (`downloadUpdate` in `src/core/update/updateDownl
 - **No back and forth.**
   GitHub is held to the same rule, with one way back to the download host, where the file then stays.
   When the download host failed and GitHub fails too, the update says the download host's own failure, unless GitHub's file did not match the published checksum, which it says instead.
+- **A place left behind.**
+  On a Mac, a request the place never answered is stopped before the next download starts, since a late answer would empty the file that download is writing.
 - **What never moves.**
   A file from the download host that does not match its checksum, a disk this computer cannot write and an update the person let go each end the download where it is.
 

@@ -14,7 +14,7 @@ import { versionFeed, versionManifestUrl } from "@core/update/releaseFeeds";
 import { releaseSource } from "@core/update/releaseSource";
 import { type DownloadFailure, downloadFromSources } from "@core/update/updateSource";
 import { UPDATE_PROBLEMS } from "@shared/updateWords";
-import { app, autoUpdater, session } from "electron";
+import { app, autoUpdater, type ClientRequest, session } from "electron";
 import type {
   MacUpdater,
   ProgressInfo,
@@ -23,6 +23,7 @@ import type {
   UpdateCheckResult,
   UpdateInfo,
 } from "electron-updater";
+import type { ElectronHttpExecutor } from "electron-updater/out/electronHttpExecutor";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider";
 import { readMacInstallation } from "./macInstallation";
 
@@ -222,7 +223,32 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
               file.url = url;
               // A cancelled token stays cancelled, so each place's download takes a new one.
               const cancellation = new CancellationToken();
-              const cancel = () => cancellation.cancel();
+              // The library's cancel leaves its request open, and an answer empties the temporary
+              // file by name, which by then is the next download's. Its checksum reads the bytes
+              // as they arrive, so it would pass the broken file. Closing the session's
+              // connections misses HTTP/1.1, so each request is stopped itself. One that
+              // answered is left: the library closes its file at the next bytes, which a
+              // stopped request never gets.
+              const unanswered = new Set<ClientRequest>();
+              // The library's types leave this field out.
+              const { httpExecutor } = current as unknown as { httpExecutor: ElectronHttpExecutor };
+              const createRequest = httpExecutor.createRequest;
+              httpExecutor.createRequest = (options, answer) => {
+                const request: ClientRequest = createRequest.call(
+                  httpExecutor,
+                  options,
+                  (response) => {
+                    unanswered.delete(request);
+                    answer(response);
+                  },
+                );
+                unanswered.add(request);
+                return request;
+              };
+              const cancel = () => {
+                cancellation.cancel();
+                for (const request of unanswered) request.abort();
+              };
               const onProgress = (info: ProgressInfo) => {
                 onReceived({ bytes: info.transferred, total: info.total });
                 progress(info.percent);
@@ -233,6 +259,7 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
               try {
                 await current.downloadUpdate(cancellation);
               } finally {
+                httpExecutor.createRequest = createRequest;
                 stop.removeEventListener("abort", cancel);
                 current.removeListener("download-progress", onProgress);
               }
