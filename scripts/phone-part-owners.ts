@@ -544,6 +544,13 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   { parts: ["join-activity", "cards-merge", "panels", "rest", "big-home"], files: ["ios/Infinitary/InfinitaryApp/PhoneTaskRecord.swift"] },
   { parts: ["join-read", "join-activity", "cards-merge", "cards-media", "project-filter", "sample", "panels", "fold", "sent-rows", "rest",
     "big-home"], files: ["ios/Infinitary/InfinitaryApp/PhoneTasks.swift"] },
+  // The rest part's crew summary checks each fact row against the desktop's words: PhoneTaskFacts words the rows, and
+  // PhoneWork words the lines a task carries as saved facts, such as a waiting task's status. The summary's identifiers
+  // live in PhoneCrewSummary.swift, so the witness check (scripts/phone-owner-witnesses.ts) cannot find these two.
+  { parts: ["rest"], files: [
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneTaskFacts.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneWork.swift",
+  ] },
 ];
 export const PART_OWNERS: Record<string, readonly string[]> = Object.fromEntries(
   ALL.map((part) => [part, GROUPS.filter((group) => group.parts.includes(part)).flatMap((group) => group.files)]),
