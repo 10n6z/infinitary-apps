@@ -244,7 +244,9 @@ It cannot resume the installer, and a new click checks for the client before run
 Codex subscriptions still work without the CLI, which is needed for saved resets.
 An older work computer keeps the installation note and receives no install order.
 The sign-in runs there and is drawn by the same sign-in step under the row or foot that started it, headed "Sign in to Codex on Mac mini": a code to read with Copy code and Copy code and open, and Get a new code once it runs out, a code to paste back, the address the browser ends on, or a key, with "It goes to Mac mini once.
-This computer keeps no copy." under a box that takes typing.
+This computer keeps no copy." under a box that takes one of those three.
+A typed question, such as Amazon Bedrock's AWS region or profile name, shows its own words, example and starting value in a readable box, as on this computer.
+Where that computer's questions, choices or refusals say this computer, the step names it (`hereAs`).
 Claude signs each account in into a folder of its own there, the first included, and on Sign in again after Anthropic refused it, so the step is a code to paste back: Claude Code's sign-in link opens here, and the code its page shows goes there once.
 Wherever that step offers Open the link,
 it shows the link's address with Copy address,
@@ -263,6 +265,7 @@ A newer window connected to a home without that view keeps each computer's accou
 Only provider sign-in starts, including Sign in again and a pending card's start, are disabled, with an update message beside the controls.
 Custom API connection management stays available under its own existing capability checks; Projects likewise keeps each computer's host rows and Sign out while disabling only sign-in starts.
 `settings/DeviceSignIns.test.tsx` owns the step's words there and the Claude row's,
+`accounts/SignInStep.test.tsx` a typed question there and the computer it names,
 `tests/browser/sign-in-address.test.tsx` its address and no-browser alert,
 and `tests/e2e/device-sign-ins.spec.ts` the journey.
 
