@@ -105,7 +105,7 @@ export type ClaudeModeRole = "crew" | "app-tools";
 /**
  * The mode a client was asked for and why, the one it last reported, once
  * it did, and whether the session moved it to auto mode itself
- * (`bypassTurnedOff`, `claudeRollingSession.ts`).
+ * (`bypassTurnedOff`, `claudeSessionMode.ts`).
  */
 export type ClaudePermissionRead = {
   requested: ClaudeRequestedMode;
