@@ -965,7 +965,7 @@ describe("the failed-check note", () => {
     expect(body.split("\n").some((line) => line.startsWith("All checks passed"))).toBe(false);
   });
 
-  // INF-20445: GitHub raises no event when a run that a workflow's own token started ends, so
+  // INF-20445: GitHub documents no event for a rerun that a workflow's own token asked for, so
   // outside-start.yml names the run, and "its author still hears of it".
   it("writes the note for a run named by its id, as that run's own event would", async () => {
     const api = gitHub();

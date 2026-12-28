@@ -436,8 +436,8 @@ export async function startChecks({
     }
   };
   /**
-   * Asks GitHub for one write on each run, then waits until GitHub shows the new attempt going, so the
-   * next read counts it. GitHub shows the new status before the new attempt's number.
+   * Asks GitHub for one write on each run, then waits until GitHub shows the new attempt, so the next
+   * read counts it. GitHub shows the new status before the new attempt's number.
    */
   const send = async (number, runs, write, word) => {
     const sent = [];
@@ -457,7 +457,7 @@ export async function startChecks({
       const next = { ...run, run_attempt: run.run_attempt + 1 };
       for (let look = 0; look < LOOKS; look += 1) {
         const { data } = await actions.getWorkflowRun({ owner, repo, run_id: run.id });
-        if (data.run_attempt >= next.run_attempt && data.status !== "completed") break;
+        if (data.run_attempt >= next.run_attempt) break;
         await pause(LOOK_PAUSE_MS);
       }
       if (run.name === FULL_CHECK && isRerun(next))

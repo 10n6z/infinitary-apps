@@ -38,8 +38,8 @@ const checks = loadYamlFile(".github/workflows/contributors.yml") as {
 const context = {
   repo: { owner: "infinitary-labs", repo: "infinitary-apps" },
 };
-// GitHub's own event, and outside-start.yml's start by name for an attempt its token started, which
-// raises no event (INF-20445: a failing version "still stops early").
+// GitHub's own event, and outside-start.yml's start by name for a rerun its token asked for, for which
+// GitHub documents no event (INF-20445: a failing version "still stops early").
 const event = {
   github: { event_name: "workflow_run", repository, event: { workflow_run: run } },
   inputs: {},

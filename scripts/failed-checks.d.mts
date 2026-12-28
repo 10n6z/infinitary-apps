@@ -38,7 +38,7 @@ export function noteFailedChecks(script: {
   context: unknown;
   core: { setFailed(why: string): void; summary: { addRaw(text: string): unknown; write(): Promise<unknown> } };
   pullNumber?: string;
-  /** The ended run to read as its event would, for a run whose end raises no event. */
+  /** The ended run to read as its event would, for a rerun GitHub may raise no event for. */
   runId?: string;
 }): Promise<string>;
 /** A job as GitHub lists it, read by its name and outcome. */
