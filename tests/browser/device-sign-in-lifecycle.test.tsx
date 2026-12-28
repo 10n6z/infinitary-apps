@@ -225,6 +225,15 @@ const OCTO = {
   state: "ok",
   since: 1,
 } as const;
+/** What a sign-out answers with: the first mate's computer's own sign-ins, none here. */
+const HOME_SIGNED_OUT = {
+  signIns: [],
+  hosts: [],
+  servers: [],
+  flow: null,
+  ended: null,
+  githubCli: false,
+};
 const WORK_KEY = "github.com+96e8e841738464d4";
 const OCTO_WORK = { ...OCTO, key: WORK_KEY, user: "583231", login: "octo-work", since: 2 } as const;
 type GitHubRow = Omit<typeof OCTO | typeof OCTO_WORK, "state"> & { state: "ok" | "needs_reauth" };
@@ -247,7 +256,7 @@ function gitHubAccounts(signIns: GitHubRow[], extra: Partial<DeviceSignIns> = {}
     "inf:devices:shown": { shown: true },
     "inf:devices:sign-ins": [device([])],
     "inf:forges:sign-in": () => ({ signInId: "forge-sign-in" }),
-    "inf:forges:sign-out": { ok: true },
+    "inf:forges:sign-out": HOME_SIGNED_OUT,
   });
   Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
   const mount = document.createElement("div");
@@ -443,14 +452,7 @@ test("an older home keeps accounts, allowance, custom connections and forge mana
     "inf:projects:list": [],
     "inf:devices:sign-ins": listed,
     "inf:accounts:remove": { ok: true },
-    "inf:forges:sign-out": {
-      signIns: [],
-      hosts: [],
-      servers: [],
-      flow: null,
-      ended: null,
-      githubCli: false,
-    },
+    "inf:forges:sign-out": HOME_SIGNED_OUT,
     "inf:accounts:add": () => ({ signInId: "must-not-start" }),
     "inf:accounts:sign-in": () => ({ signInId: "must-not-start" }),
     "inf:forges:sign-in": () => ({ signInId: "must-not-start" }),
