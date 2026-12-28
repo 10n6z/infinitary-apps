@@ -44,7 +44,12 @@ import XCTest
         let path = try XCTUnwrap(PhoneWords.Source.phone.strings.path(forResource: language, ofType: "lproj"), "\(language)'s words")
         let source = PhoneWords.Source(strings: try XCTUnwrap(Bundle(path: path)), language: language)
         let locale = Locale(identifier: language)
-        return { PhoneTaskTime.length($0, locale: locale, from: source) }
+        func say(_ name: String, _ fills: String...) -> String { PhoneWords.format(name, fills, locale: locale, from: source) }
+        // The catalog's names of the four messages `LengthWords.phone` calls.
+        let words = PhoneTaskTime.LengthWords(
+            underMinute: { say("taskTimeUnderMinute") }, minutes: { say("taskTimeMinutes", $0) },
+            hoursMinutes: { say("taskTimeHoursMinutes", $0, $1) }, daysHours: { say("taskTimeDaysHours", $0, $1) })
+        return { PhoneTaskTime.length($0, locale: locale, words: words) }
     }
 }
 

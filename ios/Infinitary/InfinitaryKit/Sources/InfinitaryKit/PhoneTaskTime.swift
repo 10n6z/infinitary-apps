@@ -111,19 +111,30 @@ public struct PhoneTaskTime: Equatable, Sendable {
     }
 
     /// A length of time in whole minutes, rounded down: `0m`, `under 1m`, `35m`, `3h 12m`, `2d 4h` (`timeWords`).
-    public static func length(_ ms: Double, locale: Locale = PhoneFormats.locale) -> String { length(ms, locale: locale, from: .phone) }
+    public static func length(_ ms: Double, locale: Locale = PhoneFormats.locale) -> String { length(ms, locale: locale, words: .phone) }
 
-    /// `length` worded from `source`'s string files, such as another language's.
-    static func length(_ ms: Double, locale: Locale, from source: PhoneWords.Source) -> String {
-        func say(_ name: String, _ fills: Int...) -> String {
-            PhoneWords.format(name, fills.map { PhoneFormats.whole($0, locale: locale) }, locale: locale, from: source)
+    /// The four messages a length is worded in, the phone's own or a test's in another language.
+    struct LengthWords {
+        let underMinute: () -> String
+        let minutes: (_ minutes: String) -> String
+        let hoursMinutes: (_ hours: String, _ minutes: String) -> String
+        let daysHours: (_ days: String, _ hours: String) -> String
+
+        static var phone: LengthWords {
+            LengthWords(underMinute: { PhoneMessages.taskTimeUnderMinute() }, minutes: { PhoneMessages.taskTimeMinutes(minutes: $0) },
+                        hoursMinutes: { PhoneMessages.taskTimeHoursMinutes(hours: $0, minutes: $1) },
+                        daysHours: { PhoneMessages.taskTimeDaysHours(days: $0, hours: $1) })
         }
-        if ms <= 0 { return say("taskTimeMinutes", 0) }
+    }
+
+    static func length(_ ms: Double, locale: Locale, words: LengthWords) -> String {
+        func whole(_ number: Int) -> String { PhoneFormats.whole(number, locale: locale) }
+        if ms <= 0 { return words.minutes(whole(0)) }
         let minutes = Int((ms / 60_000).rounded(.down))
-        if minutes < 1 { return say("taskTimeUnderMinute") }
-        if minutes < 60 { return say("taskTimeMinutes", minutes) }
+        if minutes < 1 { return words.underMinute() }
+        if minutes < 60 { return words.minutes(whole(minutes)) }
         let hours = minutes / 60
-        return hours < 24 ? say("taskTimeHoursMinutes", hours, minutes % 60) : say("taskTimeDaysHours", hours / 24, hours % 24)
+        return hours < 24 ? words.hoursMinutes(whole(hours), whole(minutes % 60)) : words.daysHours(whole(hours / 24), whole(hours % 24))
     }
 
     private static let day = 24.0 * 60 * 60 * 1000
