@@ -681,12 +681,18 @@ describe("the call replay's card lookups", () => {
 });
 
 describe("a call the provider ended early", () => {
-  const requests = [{ say: "Okay, save it." }, { say: "Thanks." }, { say: "Merge it." }, { say: "Yes, go ahead." }];
+  const requests = [
+    { say: "Okay, save it." },
+    { say: "Thanks." },
+    { say: "Merge it." },
+    { say: "Yes, go ahead." },
+  ];
 
   it("names the call, why it ended and each request it never spoke", () => {
     expect(cutShort("Call 9", requests, 2, "provider-closed")).toEqual({
       unspoken: ["Merge it.", "Yes, go ahead."],
-      problem: 'Call 9: ended (provider-closed) before 2 of its 4 requests were spoken: "Merge it.", "Yes, go ahead."',
+      problem:
+        'Call 9: ended (provider-closed) before 2 of its 4 requests were spoken: "Merge it.", "Yes, go ahead."',
     });
   });
 
