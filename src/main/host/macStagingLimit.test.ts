@@ -103,7 +103,11 @@ it("stages the same version again when asked, and any version once that was answ
     return driver.install(wanted, () => nobodyHere.shift() ?? false);
   };
   expect(await downloaded(driver)).toBe(version);
+  vi.useFakeTimers();
   expect(await staged(version)).toBe("staged");
+  // The app stays open past the wait: an answered staging must not count as unanswered.
+  await vi.advanceTimersByTimeAsync(STAGING_ANSWER_MS);
+  vi.useRealTimers();
   state.version = "0.5.0-alpha.11";
   expect(await staged(await downloaded(driver))).toBe("staged");
   expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(3);

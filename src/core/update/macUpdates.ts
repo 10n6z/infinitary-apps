@@ -57,14 +57,16 @@ export type MacUpdateDriver = {
    * After consent, download and the crew's saved work; owns native
    * signature verification and graceful shutdown, and throws
    * `MacUpdateNotStaged` when the native updater could not stage the
-   * archive. It installs `version` alone: the one staged already, or the
+   * archive and `MacUpdateNoAnswer` when it never answered. It installs `version` alone: the one staged already, or the
    * one whose archive it downloaded last, and refuses any other. `stillWanted` is asked
    * before native staging starts and again once staged, before shutdown;
    * false keeps the copy running and nothing quits. The install answers
    * `unstaged` when it was asked before staging, and `staged` once staged:
    * Squirrel applies a staged update at the next start, a later install of
    * that version quits with no staging, and one of another version stages
-   * it in its place. A release that quits never answers.
+   * it in its place. After a staging that got no answer, another version is
+   * refused with `MacUpdateNoAnswer` until a try of that same version is
+   * answered or the app opens again. A release that quits never answers.
    */
   install: (version: string, stillWanted?: () => boolean) => Promise<void | MacInstallKept>;
 };

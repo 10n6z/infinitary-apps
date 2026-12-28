@@ -53,8 +53,8 @@ as seen in an app whose bundle was moved away while it opened,
 so the driver waits for one 5 minutes at most (`STAGING_ANSWER_MS`,
 `src/main/host/macStagingLimit.ts`),
 then throws `MacUpdateNoAnswer`,
-and the words say to quit this copy and open it again.
-Until the app opens again only that same version is staged again, since a late answer names no version and would read as another one's.
+and the words say to quit Infinitary on the computer that was updating and open it again.
+Until a try of that same version is answered or the app opens again, no other version is staged, since a late answer names no version and would read as another one's.
 Anything else says the update could not be installed, with the disk image as the way on.
 A download that fails at the download host goes on from GitHub's copy first (`docs/alpha.md`,
 "An update that crawls");
