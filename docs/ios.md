@@ -2538,11 +2538,17 @@ This checks the journey's fixtures, not the appearance of arbitrary pictures or 
 Its load clock, `PhoneWaitDeadline`, lives in `PhoneLoadClock/`, which both test targets compile, so the app-hosted display samples read the same clock.
 On ordinary runs it samples the same load clock as journeys, with 25 ms ticks, at most two ticks counted across a stall, and a share reduced by one-minute load per active processor above 1.
 Each wait ends by 20 times its budget on the monotonic wall clock, at most ten minutes or its own budget where that is longer; direct predicate evaluation preserves INF-975's short-window fix.
+A wait that pauses between reads,
+`readPhoneUntil`,
+looks at its deadline every tick through each pause,
+so a wait read once a second still counts the whole pause and ends near its budget on an idle Mac,
+and prints its budget and cap when its condition never held.
 The phone launcher starts the Node load clock for its failure timers too, and the disposable control server keeps idle connections for a finite capped interval so a queued POST survives a frozen home.
 A graded run keeps each original wall-clock budget, and the launcher writes that reading into every test target's own test plan.
 XCTest timeouts are enabled in both modes: an ordinary test's default and maximum allowance is its part's deadline (`phonePartBudget`, below), while graded tests use Xcode's own allowances.
 `PhoneWaitsTests` observes a real delayed file across a stalled reader,
 fails a missing file,
+ends a wait read once a second near its budget,
 expires a stalled clock at its wall cap,
 checks direct short-window observation and places the cards-share part's dismissing touch inside the card's Share sheet on the iPad (`phoneShareDismissPoint`).
 Its delayed file is written by a thread of its own, never a Swift task, and the reader's stall ends only after that write, so busy shared task threads cannot hold the write past the wall cap (INF-1396).
