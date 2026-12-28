@@ -20,7 +20,7 @@ every task's program code dropped and read again.
   The stall can read near zero while another program keeps running beside the stuck ones, and swap says nothing where a container's limit keeps programs from it.
   Low file cache and tight swap alone do not establish a stall.
   Neither sign proves a freeze: a program whose peak lasts longer than the 30 seconds can meet either, and be limited, although the peak would have ended by itself.
-  A program that meets neither slows the other tasks until it ends.
+  After 30 seconds that meet neither, the watch sets no new limit and judges the next 30.
 - **What it does.**
   It sets `MemoryMax` for the one task that holds the most,
   on the `infinitary-crew-<task>-relief.slice` its programs run in,
@@ -46,7 +46,7 @@ every task's program code dropped and read again.
   So the limit the app takes off is always its own, and a person's stays as they set it, one they change during the relief included.
   A limit set by hand on the `-relief` slice counts as the app's and comes off.
   A program that an earlier version of the app started runs beside the `-relief` slice, not in it, so the app's limit does not hold it.
-  Where the task that holds the most has such a program, also beside newer ones, the watch limits no task and the crew stays slowed.
+  Where the task that holds the most has such a program, also beside newer ones, the watch limits no task and leaves the crew slowed.
 - **What it covers.**
   Every program in the crew slice, whether or not it asked the heavy-run line, a program that fills in-memory files included.
 - **Beside systemd-oomd.**
@@ -67,7 +67,7 @@ every task's program code dropped and read again.
 - **Missing kernel counters.**
   Without `memory.events.local` the watch cannot separate task pressure from crew pressure, so it does not lift the crew.
   Without `workingset_refault_file` only the stall sign can trigger relief,
-  so a freeze that stalls the crew for less than 15% of the time lasts until its programs end.
+  so the watch does not act on a freeze while it stalls the crew for less than 15% of the time.
   A Linux kernel can run with pressure accounting off (`psi=0`, or built without it), and then has no `memory.pressure`.
   The rereading sign works there too, including on a computer with no swap, if the kernel supplies that counter.
   Left out is a container there whose own limit keeps its programs from the computer's swap, because nothing the app reads tells that swap from free room.

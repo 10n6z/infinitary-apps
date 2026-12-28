@@ -352,7 +352,7 @@ export class CrewMemory {
   /**
    * Ends the kernel's slowing once it has failed, and brings it back once the
    * crew has room. Past `MemoryHigh` the kernel only slows, never stops: with
-   * swap full and the crew's own memory past that point, it drops and rereads
+   * swap full and the crew's own memory past that point, it can drop and reread
    * every task's program code for as long as the programs live, which held a
    * whole computer's crew for over an hour. The other tasks get half of the
    * ceiling's last tenth to run in, and the task that holds the most the rest
