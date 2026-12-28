@@ -1912,6 +1912,7 @@
     <string name="commandNoticeMacLogUnreadable">Your first mate could not start. This account cannot read the macOS log that may say why.</string>
     <string name="commandNoticeMacNeverRan">macOS was asked to start your first mate and never ran it. Start it here to run it in this window.</string>
     <string name="commandNoticeMacReason">macOS could not start your first mate: %1$s</string>
+    <string name="commandNoticeMacSetting">macOS may not be letting Infinitary run in the background. If Infinitary is off in System Settings › General › Login Items, turn it on.</string>
     <string name="commandNoticeNotAnsweringRetry">Your first mate is running but not answering. Wait for it, or start it here to connect to it again.</string>
     <string name="commandNoticePrivacy">Check copied logs for private information before sharing. The public GitHub draft leaves out the log.</string>
     <string name="commandNoticeRepeat">Restarting stopped at the same step. Try Start it here to run your first mate in this window.</string>
@@ -1943,6 +1944,7 @@
     <string name="commandNoticeTitle">Infinitary is not answering</string>
     <string name="commandNoticeUnreachable">Startup finished, but this window can’t connect. Check whether security software allows Infinitary to connect on this computer.</string>
     <string name="commandNoticeWait">Give it time. This window will connect automatically.</string>
+    <string name="commandNoticeWindowBackground">Your first mate could not keep running in the background. Start it here to run it in this window.</string>
     <string name="commandNoticeWindowCrashed">Your first mate stopped without saying why and has not started again. Start it here to start it again.</string>
     <string name="commandNoticeWindowHeld">Something on this computer stopped Infinitary too often within an hour, so it stays stopped. Find what stops it, then start it here to start it again.</string>
     <string name="commandNoticeWindowNotAnswering">Your first mate is running but not answering. Restart it to stop it and start it again, or wait for it.</string>
@@ -2059,19 +2061,42 @@
     <string name="commandViewsRightWords">list, stack, conversation, view, right</string>
     <string name="commandWhatsNewShow">Show what\'s new</string>
     <string name="commandWhatsNewShowWords">release, notes, changes, version</string>
+    <string name="communityAbout">About</string>
     <string name="communityAdd">Add</string>
     <string name="communityAddNamed">Add %1$s</string>
     <string name="communityAdded">Added</string>
     <string name="communityAddedNoPanels">You added no panels yet.</string>
     <string name="communityAddedNoRunbooks">You added no runbooks yet.</string>
+    <string name="communityAllFiles">All files</string>
     <string name="communityAllKinds">All</string>
+    <string name="communityBackTo">Back to %1$s</string>
     <string name="communityBy">by %1$s · v%2$s</string>
+    <string name="communityByAuthor">by %1$s</string>
+    <string name="communityCrewCare">Rigor</string>
+    <string name="communityCrewChanges">Reviews of a change to %1$s</string>
+    <string name="communityCrewCondition">%2$s: %1$s</string>
+    <string name="communityCrewEvery">Every crewmate</string>
+    <string name="communityCrewFiles">Only in a new project, or one with a file named %1$s</string>
+    <string name="communityCrewInProject">Project</string>
+    <string name="communityCrewKind">Kind of task</string>
+    <string name="communityCrewNone">No crewmate</string>
+    <string name="communityCrewPersonal">Your personal workspace</string>
+    <string name="communityCrewPlace">Place</string>
+    <string name="communityCrewProject">A project</string>
+    <string name="communityCrewProjects">Only in these projects: %1$s</string>
+    <string name="communityCrewSkills">Every crewmate can open its skills.</string>
+    <string name="communityCrewWho">Crew who get it</string>
     <string name="communityDoorPanels">Panels people share</string>
     <string name="communityDoorPanelsLine">Find a panel someone made and add it.</string>
     <string name="communityDoorRunbooks">Runbooks people share</string>
     <string name="communityDoorRunbooksLine">Find a runbook someone wrote and add it.</string>
-    <string name="communityFiles">Files</string>
+    <plurals name="communityFileCount">
+        <item quantity="one">%1$s file</item>
+        <item quantity="other">%1$s files</item>
+    </plurals>
     <string name="communityFind">Find a runbook or panel</string>
+    <string name="communityGuideWhen">First mate uses it when</string>
+    <string name="communityInside">What is in it</string>
     <string name="communityLicense">License</string>
     <string name="communityMine">Mine</string>
     <string name="communityMineFailed">Could not read what you made.</string>
@@ -2085,6 +2110,7 @@
     <string name="communityMineSignedOut">Sign in to GitHub in Settings to see whether it is shared.</string>
     <string name="communityMineTakenBack">You took it back. People who added it keep their copy.</string>
     <string name="communityMineTakingBack">Being taken back. A card asks you before anything changes.</string>
+    <string name="communityMoreBy">More by %1$s</string>
     <string name="communityNewestPanels">Newest panels</string>
     <string name="communityNewestRunbooks">Newest runbooks</string>
     <string name="communityNoMatch">Nothing shared matches “%1$s”.</string>
@@ -2093,9 +2119,14 @@
     <string name="communityNoPanels">No panels are shared yet.</string>
     <string name="communityNoRunbooks">No runbooks are shared yet.</string>
     <string name="communityNotRead">Not read yet.</string>
+    <string name="communityNothing">Nothing</string>
     <string name="communityOtherFiles">Not shown as text: %1$s.</string>
     <string name="communityOutOfReach">Could not reach the list. Last read: %1$s.</string>
     <string name="communityOutOfReachNever">Could not reach the list. Check the internet connection, then try again.</string>
+    <plurals name="communityPanelCount">
+        <item quantity="one">%1$s panel</item>
+        <item quantity="other">%1$s panels</item>
+    </plurals>
     <string name="communityPanels">Panels</string>
     <plurals name="communityPanelsBest">
         <item quantity="one">%1$s panel, best match first</item>
@@ -2106,6 +2137,10 @@
         <item quantity="other">%1$s panels, newest first</item>
     </plurals>
     <string name="communityPanelsPlace">Shared panels</string>
+    <plurals name="communityPartCount">
+        <item quantity="one">%1$s card part</item>
+        <item quantity="other">%1$s card parts</item>
+    </plurals>
     <string name="communityPlaceWords">find, add, browse, other people</string>
     <string name="communityReading">Reading the list…</string>
     <string name="communityReadingFiles">Reading its files…</string>
@@ -2124,6 +2159,10 @@
     <string name="communityRunbooksPlace">Shared runbooks</string>
     <string name="communityShareNewVersion">Share new version</string>
     <string name="communityShareNewVersionNamed">Share a new version of %1$s</string>
+    <plurals name="communityShowAllCount">
+        <item quantity="one">Show %1$s</item>
+        <item quantity="other">Show all %1$s</item>
+    </plurals>
     <plurals name="communityShowAllPanels">
         <item quantity="one">Show %1$s panel</item>
         <item quantity="other">Show all %1$s panels</item>
@@ -2132,9 +2171,17 @@
         <item quantity="one">Show %1$s runbook</item>
         <item quantity="other">Show all %1$s runbooks</item>
     </plurals>
+    <plurals name="communityShowAllVersions">
+        <item quantity="one">Show %1$s version</item>
+        <item quantity="other">Show all %1$s versions</item>
+    </plurals>
     <plurals name="communityShowMoreCount">
         <item quantity="one">Show %1$s more</item>
         <item quantity="other">Show %1$s more</item>
+    </plurals>
+    <plurals name="communitySkillCount">
+        <item quantity="one">%1$s skill</item>
+        <item quantity="other">%1$s skills</item>
     </plurals>
     <string name="communityTabFind">Find</string>
     <string name="communityTabMine">Mine</string>
@@ -2145,6 +2192,11 @@
     <string name="communityTryAgain">Try again</string>
     <string name="communityUnreadable">This version of Infinitary cannot read the newest list. Update Infinitary to see it.</string>
     <string name="communityUpdateThere">Update Infinitary on %1$s to see what people share.</string>
+    <string name="communityVersionShared">%2$s, shared %1$s</string>
+    <plurals name="communityVersions">
+        <item quantity="one">Version</item>
+        <item quantity="other">Versions</item>
+    </plurals>
     <string name="communityWhichKind">Which kind</string>
     <string name="communityWhyGone">It is no longer shared.</string>
     <string name="communityWhyMoved">The list now names other files for this version, so it cannot be added.</string>
@@ -4044,13 +4096,15 @@
     <string name="mergeContinues">The task continues after this merge.</string>
     <string name="mergeDirectionAsk">Your direction %1$s leaves this merge to you.</string>
     <string name="mergeDirectionAtVersion">Version %2$s: %1$s</string>
+    <string name="mergeDirectionBanUnclear">The decision model could not tell whether your direction %1$s forbids this merge, so this merge asks you.</string>
+    <string name="mergeDirectionHolds">direction %1$s leaves this merge to you</string>
     <string name="mergeDirectionInvalidated">the direction no longer approves this version</string>
     <string name="mergeDirectionNone">No standing direction covers this merge.</string>
     <string name="mergeDirectionPermit">Your direction %1$s permits this merge.</string>
-    <string name="mergeDirectionReadingStopped">Your direction %1$s would cover this merge, but the decision model could not read its words for a risk rating, so this merge asks you.</string>
+    <string name="mergeDirectionReadingStopped">Your direction %1$s would cover this merge, but the decision model could not read clearly what it says about merging, so this merge asks you.</string>
     <string name="mergeDirectionSource">Under your direction %1$s: “%2$s”</string>
     <string name="mergeDirectionStale">This merge needs a new offer because the version or its approval changed.</string>
-    <string name="mergeDirectionUnread">The decision model could not read your direction %1$s for a risk rating, so this merge asks you.</string>
+    <string name="mergeDirectionUnread">The decision model could not read clearly what your direction %1$s says about merging, so this merge asks you.</string>
     <string name="mergeDirectionUnsure">The decision model could not tell whether a direction covers this merge.</string>
     <string name="mergeDirectionUseOff">Merge under your directions was turned off</string>
     <string name="mergeHeldCommitted">A newer commit was made on this task\'s branch after this card went up. Merge returns when this card shows the newer commit.</string>
@@ -4067,7 +4121,8 @@
     <string name="mergeReadingAskNotAllLow">A direction leaves a change to you unless every risk is rated low.</string>
     <string name="mergeReadingNoHigh">A direction merges a change only when no risk is rated high.</string>
     <string name="mergeReadingNone">A direction names no risk rating.</string>
-    <string name="mergeReadingUnclear">The decision model could not read your direction %1$s (“%2$s”) for a risk rating. Every merge under it asks you first.</string>
+    <string name="mergeReadingUnclear">The decision model could not read clearly what your direction %1$s (“%2$s”) says about merging. Every merge under it asks you first.</string>
+    <string name="mergeRecheckAccount">the account this project merges with changed</string>
     <string name="mergeRecheckAsk">%1$s, and read again at this version, direction %2$s leaves this merge to you</string>
     <string name="mergeRecheckDirectionAdded">direction %1$s was added</string>
     <string name="mergeRecheckDirectionChanged">direction %1$s changed</string>
@@ -4108,10 +4163,17 @@
     <string name="mergeSetInProject">Set in this project\'s settings.</string>
     <string name="mergeStartHoldChanged">Your direction %1$s changed or was retired after this task started, so this merge asks you.</string>
     <string name="mergeStartHoldRisk">This change\'s risk ratings do not meet the risk rule in your direction %1$s, so this merge asks you.</string>
-    <string name="mergeStartHoldUnread">The decision model has no clear risk reading of your direction %1$s, so this merge asks you.</string>
+    <string name="mergeStartHoldUnpermitted">Your direction %1$s does not say that changes may merge without you, so this merge asks you.</string>
+    <string name="mergeStartHoldUnread">The decision model has no clear reading of what your direction %1$s says about merging, so this merge asks you.</string>
     <string name="mergeStartSet">Set by your first mate at the start, from your direction %1$s.</string>
     <string name="mergeStartSetItem">Set by your first mate at the start, from item %2$s of your direction %1$s.</string>
     <string name="mergeWaitsForReview">This merge waits until you answer the review:</string>
+    <string name="mergeWordsAsks">A direction leaves merges to you.</string>
+    <string name="mergeWordsBansAll">A direction forbids the app every merge.</string>
+    <string name="mergeWordsBansSome">A direction forbids the app some merges.</string>
+    <string name="mergeWordsNothing">A direction does not say who merges.</string>
+    <string name="mergeWordsPermits">A direction lets some changes merge without asking you.</string>
+    <string name="mergeWordsPermitsBansSome">A direction lets some changes merge without asking you and forbids others.</string>
     <string name="mergedAt">Merged at %1$s</string>
     <string name="mergedChangeNewerOn">Merged %1$s on %2$s, with a push made after the approved version</string>
     <string name="mergedChangeOn">Merged %1$s on %2$s</string>
@@ -6259,6 +6321,7 @@
     <string name="recordMovedTo">Moved to %1$s.</string>
     <string name="recordMovedToProject">moved to %2$s as %1$s (was %3$s)</string>
     <string name="recordMovedUnder">now under \"%2$s\" (%1$s)</string>
+    <string name="recordNotOnDisk">This change is made, but the disk did not confirm it was saved. A power cut could undo it.</string>
     <string name="recordNoteCrewAnotherComputer">another computer</string>
     <string name="recordNoteCrewAnsweredAskAgain">answered %1$s \"ask again\" for the crewmate: it had no answer for %2$s</string>
     <plurals name="recordNoteCrewAnsweringAgain">
@@ -6406,6 +6469,7 @@
     <string name="recordNoteMergeBatchLeftOut">This change was left out of its batch because %1$s. Bring the branch up to date and show a new version; the other changes went on.</string>
     <string name="recordNoteMergeBatchLeftOutAhead">This change was left out of its batch because %1$s. Nothing can be done yet, since the branch work goes into does not hold that change: its merge goes on once that batch merges or that change leaves it.</string>
     <string name="recordNoteMergeBatchRebuild">This change clashes with the open batch: %2$s. Its crewmate was told to rebuild it on the batch\'s version %1$s now, so it goes in line behind that batch\'s changes and those already waiting.</string>
+    <string name="recordNoteMergeBatchRebuildEarly">This change\'s own checks still run, but %2$s. Its crewmate was told to rebuild it on %1$s now rather than after those checks.</string>
     <string name="recordNoteMergeBatchRebuildMain">This change waits in line for the next batch, but %2$s. Its crewmate was told to bring it up to date with the branch work goes into at %1$s now.</string>
     <string name="recordNoteMergeBatchRebuildWaiting">This change waits in line for the next batch, but %2$s. Its crewmate was told to rebuild it now on %1$s, a practice version of the next batch, so it goes in line behind every change then waiting.</string>
     <plurals name="recordNoteMergeBatchSentBack">
@@ -7803,7 +7867,7 @@
     <string name="settingsDecisionUseKindReads">Each new task runs on a model that fits the work, so easy tasks spend less of your plan\'s allowance. It reads the task\'s title, goal and your words, its project and related work.</string>
     <string name="settingsDecisionUseMergeDoes">Checks a merge against your directions</string>
     <string name="settingsDecisionUseMergeName">Merge under your directions</string>
-    <string name="settingsDecisionUseMergeReads">At a merge request, compare the card, changed file names and counts, task origin, review and your words with your standing directions. No diff is sent.</string>
+    <string name="settingsDecisionUseMergeReads">At a merge request, compare the card, changed file names and counts, task origin, review, the account that would merge and your words with your standing directions. No diff is sent.</string>
     <string name="settingsDecisionUseReplyChecksDoes">Offers to remember how you like things done</string>
     <string name="settingsDecisionUseReplyChecksName">Propose standing direction</string>
     <string name="settingsDecisionUseReplyChecksReads">When you tell your first mate how you like things done, it offers to keep that as a standing direction for the project, so you don\'t have to say it again. It reads your new replies, the conversation around them and the card you answered.</string>

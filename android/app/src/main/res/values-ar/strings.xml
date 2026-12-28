@@ -2256,6 +2256,7 @@
     <string name="commandNoticeMacLogUnreadable">تعذّر بدء نائب القبطان. لا يستطيع هذا الحساب قراءة سجل macOS الذي قد يوضح السبب.</string>
     <string name="commandNoticeMacNeverRan">طُلب من macOS بدء نائب القبطان لكنه لم يشغّله أبدًا. ابدأه هنا لتشغيله في هذه النافذة.</string>
     <string name="commandNoticeMacReason">لم يتمكن macOS من بدء نائب القبطان: %1$s</string>
+    <string name="commandNoticeMacSetting">قد لا يسمح macOS لـInfinitary بالعمل في الخلفية. إذا كان Infinitary متوقفًا في إعدادات النظام › عام › عناصر تسجيل الدخول، ففعّله.</string>
     <string name="commandNoticeNotAnsweringRetry">نائب القبطان يعمل لكنه لا يجيب. انتظره، أو ابدأه هنا لتتصل به من جديد.</string>
     <string name="commandNoticePrivacy">راجع السجل المنسوخ بحثًا عن بيانات خاصة قبل مشاركته. لا تتضمن مسودة البلاغ العام على GitHub السجل.</string>
     <string name="commandNoticeRepeat">توقفت إعادة التشغيل عند الخطوة نفسها. جرّب تشغيل نائب القبطان هنا في هذه النافذة.</string>
@@ -2287,6 +2288,7 @@
     <string name="commandNoticeTitle">لا يستجيب Infinitary</string>
     <string name="commandNoticeUnreachable">اكتمل بدء التشغيل لكن تعذّر اتصال هذه النافذة. تحقق مما إذا كان برنامج الحماية يسمح بالاتصالات المحلية لتطبيق Infinitary.</string>
     <string name="commandNoticeWait">انتظر قليلاً. ستتصل هذه النافذة تلقائيًا.</string>
+    <string name="commandNoticeWindowBackground">تعذّر على نائب القبطان مواصلة العمل في الخلفية. ابدأه هنا لتشغيله في هذه النافذة.</string>
     <string name="commandNoticeWindowCrashed">توقف نائب القبطان دون أن يذكر السبب ولم يبدأ من جديد. ابدأه هنا ليبدأ من جديد.</string>
     <string name="commandNoticeWindowHeld">أوقف شيء ما على هذا الكمبيوتر Infinitary مرات كثيرة خلال ساعة، لذلك بقي متوقفًا. اكتشف ما يوقفه، ثم ابدأه هنا ليبدأ من جديد.</string>
     <string name="commandNoticeWindowNotAnswering">نائب القبطان يعمل لكنه لا يجيب. أعد تشغيله لإيقافه وبدئه من جديد، أو انتظره.</string>
@@ -2403,19 +2405,46 @@
     <string name="commandViewsRightWords">قائمة, كومة, محادثة, عرض, يمين</string>
     <string name="commandWhatsNewShow">عرض ما الجديد</string>
     <string name="commandWhatsNewShowWords">إصدار, ملاحظات, تغييرات, نسخة</string>
+    <string name="communityAbout">حول</string>
     <string name="communityAdd">إضافة</string>
     <string name="communityAddNamed">إضافة %1$s</string>
     <string name="communityAdded">مضاف</string>
     <string name="communityAddedNoPanels">لم تُضف أي لوحات بعد.</string>
     <string name="communityAddedNoRunbooks">لم تُضف أي أدلة تشغيل بعد.</string>
+    <string name="communityAllFiles">كل الملفات</string>
     <string name="communityAllKinds">الكل</string>
+    <string name="communityBackTo">العودة إلى %1$s</string>
     <string name="communityBy">من %1$s · v%2$s</string>
+    <string name="communityByAuthor">من %1$s</string>
+    <string name="communityCrewCare">العناية</string>
+    <string name="communityCrewChanges">مراجعات تغيير يمس %1$s</string>
+    <string name="communityCrewCondition">%2$s: %1$s</string>
+    <string name="communityCrewEvery">كل أفراد الطاقم</string>
+    <string name="communityCrewFiles">فقط في مشروع جديد أو في مشروع فيه ملف باسم %1$s</string>
+    <string name="communityCrewInProject">المشروع</string>
+    <string name="communityCrewKind">نوع المهمة</string>
+    <string name="communityCrewNone">لا أحد من أفراد الطاقم</string>
+    <string name="communityCrewPersonal">مساحة عملك الشخصية</string>
+    <string name="communityCrewPlace">المكان</string>
+    <string name="communityCrewProject">مشروع</string>
+    <string name="communityCrewProjects">فقط في هذه المشاريع: %1$s</string>
+    <string name="communityCrewSkills">يمكن لكل أفراد الطاقم فتح مهاراته.</string>
+    <string name="communityCrewWho">من يحصل عليه من الطاقم</string>
     <string name="communityDoorPanels">لوحات يشاركها الآخرون</string>
     <string name="communityDoorPanelsLine">ابحث عن لوحة صنعها شخص آخر وأضفها.</string>
     <string name="communityDoorRunbooks">أدلة تشغيل يشاركها الآخرون</string>
     <string name="communityDoorRunbooksLine">ابحث عن دليل تشغيل كتبه شخص آخر وأضفه.</string>
-    <string name="communityFiles">الملفات</string>
+    <plurals name="communityFileCount">
+        <item quantity="zero">%1$s ملف</item>
+        <item quantity="one">ملف واحد (%1$s)</item>
+        <item quantity="two">ملفان (%1$s)</item>
+        <item quantity="few">%1$s ملفات</item>
+        <item quantity="many">%1$s ملفًا</item>
+        <item quantity="other">%1$s ملف</item>
+    </plurals>
     <string name="communityFind">البحث عن دليل تشغيل أو لوحة</string>
+    <string name="communityGuideWhen">يستخدمه نائب القبطان عند</string>
+    <string name="communityInside">ما بداخله</string>
     <string name="communityLicense">الترخيص</string>
     <string name="communityMine">من صنعي</string>
     <string name="communityMineFailed">تعذّرت قراءة ما صنعته.</string>
@@ -2429,6 +2458,7 @@
     <string name="communityMineSignedOut">سجّل الدخول إلى GitHub من الإعدادات لمعرفة ما إذا كان مُشارَكًا.</string>
     <string name="communityMineTakenBack">لقد سحبته. يحتفظ من أضافه بنسخته.</string>
     <string name="communityMineTakingBack">يجري سحبه. ستسألك بطاقة قبل تغيير أي شيء.</string>
+    <string name="communityMoreBy">المزيد من %1$s</string>
     <string name="communityNewestPanels">أحدث اللوحات</string>
     <string name="communityNewestRunbooks">أحدث أدلة التشغيل</string>
     <string name="communityNoMatch">لا شيء مما يشاركه الآخرون يطابق «%1$s».</string>
@@ -2437,9 +2467,18 @@
     <string name="communityNoPanels">لم تُشارَك أي لوحات بعد.</string>
     <string name="communityNoRunbooks">لم تُشارَك أي أدلة تشغيل بعد.</string>
     <string name="communityNotRead">لم تُقرأ بعد.</string>
+    <string name="communityNothing">لا شيء</string>
     <string name="communityOtherFiles">لا تُعرض كنص: %1$s.</string>
     <string name="communityOutOfReach">تعذّر الوصول إلى القائمة. آخر قراءة: %1$s.</string>
     <string name="communityOutOfReachNever">تعذّر الوصول إلى القائمة. تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى.</string>
+    <plurals name="communityPanelCount">
+        <item quantity="zero">%1$s لوحة</item>
+        <item quantity="one">لوحة واحدة (%1$s)</item>
+        <item quantity="two">لوحتان (%1$s)</item>
+        <item quantity="few">%1$s لوحات</item>
+        <item quantity="many">%1$s لوحة</item>
+        <item quantity="other">%1$s لوحة</item>
+    </plurals>
     <string name="communityPanels">اللوحات</string>
     <plurals name="communityPanelsBest">
         <item quantity="zero">اللوحات: %1$s، الأكثر تطابقًا أولًا</item>
@@ -2458,6 +2497,14 @@
         <item quantity="other">اللوحات: %1$s، الأحدث أولًا</item>
     </plurals>
     <string name="communityPanelsPlace">اللوحات المشتركة</string>
+    <plurals name="communityPartCount">
+        <item quantity="zero">%1$s جزء بطاقة</item>
+        <item quantity="one">جزء بطاقة واحد (%1$s)</item>
+        <item quantity="two">جزءا بطاقة (%1$s)</item>
+        <item quantity="few">%1$s أجزاء بطاقات</item>
+        <item quantity="many">%1$s جزء بطاقة</item>
+        <item quantity="other">%1$s جزء بطاقة</item>
+    </plurals>
     <string name="communityPlaceWords">بحث, إضافة, تصفح, أشخاص آخرون</string>
     <string name="communityReading">جارٍ قراءة القائمة…</string>
     <string name="communityReadingFiles">جارٍ قراءة ملفاته…</string>
@@ -2484,6 +2531,14 @@
     <string name="communityRunbooksPlace">أدلة التشغيل المشتركة</string>
     <string name="communityShareNewVersion">مشاركة نسخة جديدة</string>
     <string name="communityShareNewVersionNamed">مشاركة نسخة جديدة من %1$s</string>
+    <plurals name="communityShowAllCount">
+        <item quantity="zero">عرض %1$s</item>
+        <item quantity="one">عرض %1$s</item>
+        <item quantity="two">عرض الكل (%1$s)</item>
+        <item quantity="few">عرض الكل (%1$s)</item>
+        <item quantity="many">عرض الكل (%1$s)</item>
+        <item quantity="other">عرض الكل (%1$s)</item>
+    </plurals>
     <plurals name="communityShowAllPanels">
         <item quantity="zero">عرض %1$s لوحة</item>
         <item quantity="one">عرض %1$s لوحة</item>
@@ -2500,6 +2555,14 @@
         <item quantity="many">عرض كل أدلة التشغيل (%1$s)</item>
         <item quantity="other">عرض كل أدلة التشغيل (%1$s)</item>
     </plurals>
+    <plurals name="communityShowAllVersions">
+        <item quantity="zero">عرض %1$s نسخة</item>
+        <item quantity="one">عرض %1$s نسخة</item>
+        <item quantity="two">عرض النسختين (%1$s)</item>
+        <item quantity="few">عرض كل النسخ (%1$s)</item>
+        <item quantity="many">عرض كل النسخ (%1$s)</item>
+        <item quantity="other">عرض كل النسخ (%1$s)</item>
+    </plurals>
     <plurals name="communityShowMoreCount">
         <item quantity="zero">عرض %1$s أخرى</item>
         <item quantity="one">عرض %1$s أخرى</item>
@@ -2507,6 +2570,14 @@
         <item quantity="few">عرض %1$s أخرى</item>
         <item quantity="many">عرض %1$s أخرى</item>
         <item quantity="other">عرض %1$s أخرى</item>
+    </plurals>
+    <plurals name="communitySkillCount">
+        <item quantity="zero">%1$s مهارة</item>
+        <item quantity="one">مهارة واحدة (%1$s)</item>
+        <item quantity="two">مهارتان (%1$s)</item>
+        <item quantity="few">%1$s مهارات</item>
+        <item quantity="many">%1$s مهارة</item>
+        <item quantity="other">%1$s مهارة</item>
     </plurals>
     <string name="communityTabFind">بحث</string>
     <string name="communityTabMine">من صنعي</string>
@@ -2517,6 +2588,15 @@
     <string name="communityTryAgain">المحاولة مجددًا</string>
     <string name="communityUnreadable">لا تستطيع هذه النسخة من Infinitary قراءة أحدث قائمة. حدّث Infinitary لرؤيتها.</string>
     <string name="communityUpdateThere">حدّث Infinitary على %1$s لرؤية ما يشاركه الآخرون.</string>
+    <string name="communityVersionShared">%2$s، شورك في %1$s</string>
+    <plurals name="communityVersions">
+        <item quantity="zero">النسخ</item>
+        <item quantity="one">النسخة</item>
+        <item quantity="two">النسختان</item>
+        <item quantity="few">النسخ</item>
+        <item quantity="many">النسخ</item>
+        <item quantity="other">النسخ</item>
+    </plurals>
     <string name="communityWhichKind">النوع</string>
     <string name="communityWhyGone">لم يعد مشاركًا.</string>
     <string name="communityWhyMoved">تذكر القائمة الآن ملفات أخرى لهذه النسخة، لذا لا يمكن إضافتها.</string>
@@ -4588,13 +4668,15 @@
     <string name="mergeContinues">تستمر المهمة بعد هذا الدمج.</string>
     <string name="mergeDirectionAsk">يترك توجيهك %1$s قرار هذا الدمج لك.</string>
     <string name="mergeDirectionAtVersion">الإصدار %2$s: %1$s</string>
+    <string name="mergeDirectionBanUnclear">لم يتمكن نموذج القرار من تحديد ما إذا كان توجيهك %1$s يمنع هذا الدمج، لذلك يسألك هذا الدمج.</string>
+    <string name="mergeDirectionHolds">يترك توجيهك %1$s قرار هذا الدمج لك</string>
     <string name="mergeDirectionInvalidated">لم يعد التوجيه يسمح بدمج هذا الإصدار</string>
     <string name="mergeDirectionNone">لا ينطبق أي توجيه دائم على هذا الدمج.</string>
     <string name="mergeDirectionPermit">يسمح توجيهك %1$s بهذا الدمج.</string>
-    <string name="mergeDirectionReadingStopped">يغطي توجيهك %1$s هذا الدمج، لكن نموذج القرار لم يتمكن من قراءة تقييم للمخاطر في كلماته، لذلك يسألك هذا الدمج.</string>
+    <string name="mergeDirectionReadingStopped">يغطي توجيهك %1$s هذا الدمج، لكن نموذج القرار لم يتمكن من أن يقرأ بوضوح ما يقوله عن الدمج، لذلك يسألك هذا الدمج.</string>
     <string name="mergeDirectionSource">وفق توجيهك %1$s: «%2$s»</string>
     <string name="mergeDirectionStale">يتطلب هذا الدمج عرضًا جديدًا لأن الإصدار أو الموافقة عليه قد تغير.</string>
-    <string name="mergeDirectionUnread">لم يتمكن نموذج القرار من قراءة تقييم للمخاطر في توجيهك %1$s، لذلك يسألك هذا الدمج.</string>
+    <string name="mergeDirectionUnread">لم يتمكن نموذج القرار من أن يقرأ بوضوح ما يقوله توجيهك %1$s عن الدمج، لذلك يسألك هذا الدمج.</string>
     <string name="mergeDirectionUnsure">لم يتمكن نموذج القرار من تحديد ما إذا كان هناك توجيه ينطبق على هذا الدمج.</string>
     <string name="mergeDirectionUseOff">تم إيقاف «الدمج وفق توجيهاتك»</string>
     <string name="mergeHeldCommitted">أُنشئ إيداع أحدث على فرع هذه المهمة بعد ظهور هذه البطاقة. يعود الدمج عندما تعرض البطاقة الإيداع الأحدث.</string>
@@ -4611,7 +4693,8 @@
     <string name="mergeReadingAskNotAllLow">يترك التوجيه لك قرار التغيير ما لم تكن كل المخاطر منخفضة.</string>
     <string name="mergeReadingNoHigh">يدمج التوجيه التغيير فقط عندما لا يكون أي خطر عاليًا.</string>
     <string name="mergeReadingNone">لا يذكر التوجيه أي تقييم للمخاطر.</string>
-    <string name="mergeReadingUnclear">لم يتمكن نموذج القرار من قراءة تقييم للمخاطر في توجيهك %1$s («%2$s»). كل دمج وفقه يسألك أولًا.</string>
+    <string name="mergeReadingUnclear">لم يتمكن نموذج القرار من أن يقرأ بوضوح ما يقوله توجيهك %1$s («%2$s») عن الدمج. كل دمج وفقه يسألك أولًا.</string>
+    <string name="mergeRecheckAccount">تغيّر الحساب الذي يدمج به هذا المشروع</string>
     <string name="mergeRecheckAsk">%1$s، وعند إعادة قراءتها لهذا الإصدار يترك توجيهك %2$s قرار هذا الدمج لك</string>
     <string name="mergeRecheckDirectionAdded">أُضيف التوجيه %1$s</string>
     <string name="mergeRecheckDirectionChanged">تغيّر التوجيه %1$s</string>
@@ -4652,10 +4735,17 @@
     <string name="mergeSetInProject">مضبوط في إعدادات هذا المشروع.</string>
     <string name="mergeStartHoldChanged">تغيّر توجيهك %1$s أو سُحب بعد بدء هذه المهمة، لذلك يسألك هذا الدمج.</string>
     <string name="mergeStartHoldRisk">لا تستوفي تقييمات مخاطر هذا التغيير قاعدة المخاطر في توجيهك %1$s، لذلك يسألك هذا الدمج.</string>
-    <string name="mergeStartHoldUnread">ليس لدى نموذج القرار قراءة واضحة للمخاطر في توجيهك %1$s، لذلك يسألك هذا الدمج.</string>
+    <string name="mergeStartHoldUnpermitted">لا يقول توجيهك %1$s إن التغييرات يمكن دمجها من دونك، لذلك يسألك هذا الدمج.</string>
+    <string name="mergeStartHoldUnread">ليس لدى نموذج القرار قراءة واضحة لما يقوله توجيهك %1$s عن الدمج، لذلك يسألك هذا الدمج.</string>
     <string name="mergeStartSet">ضبطه نائب القبطان عند بدء هذه المهمة وفق توجيهك %1$s.</string>
     <string name="mergeStartSetItem">ضبطه نائب القبطان عند بدء هذه المهمة وفق البند %2$s من توجيهك %1$s.</string>
     <string name="mergeWaitsForReview">ينتظر هذا الدمج إجابتك عن المراجعة:</string>
+    <string name="mergeWordsAsks">يترك التوجيه قرار الدمج لك.</string>
+    <string name="mergeWordsBansAll">يمنع التوجيه التطبيق من أي دمج.</string>
+    <string name="mergeWordsBansSome">يمنع التوجيه التطبيق من بعض عمليات الدمج.</string>
+    <string name="mergeWordsNothing">لا يذكر التوجيه من يدمج.</string>
+    <string name="mergeWordsPermits">يسمح التوجيه بدمج بعض التغييرات دون سؤالك.</string>
+    <string name="mergeWordsPermitsBansSome">يسمح التوجيه بدمج بعض التغييرات دون سؤالك ويمنع غيرها.</string>
     <string name="mergedAt">دُمج في %1$s</string>
     <string name="mergedChangeNewerOn">دُمج %1$s على %2$s مع دفع أُجري بعد النسخة المعتمدة</string>
     <string name="mergedChangeOn">دُمج %1$s على %2$s</string>
@@ -7119,6 +7209,7 @@
     <string name="recordMovedTo">انتقل إلى %1$s.</string>
     <string name="recordMovedToProject">نُقلت إلى %2$s باسم %1$s (كانت %3$s)</string>
     <string name="recordMovedUnder">أصبحت تحت «%2$s» (%1$s)</string>
+    <string name="recordNotOnDisk">أُجري هذا التغيير، لكن القرص لم يؤكد حفظه. قد يؤدي انقطاع الكهرباء إلى التراجع عنه.</string>
     <string name="recordNoteCrewAnotherComputer">حاسوب آخر</string>
     <string name="recordNoteCrewAnsweredAskAgain">ردّ التطبيق على %1$s بـ «اسأل مجددًا» نيابةً عن فرد الطاقم: بقي بلا إجابة طوال %2$s</string>
     <plurals name="recordNoteCrewAnsweringAgain">
@@ -7286,6 +7377,7 @@
     <string name="recordNoteMergeBatchLeftOut">استُبعد هذا التغيير من دفعته لأن %1$s. المطلوب تحديث الفرع بآخر التغييرات وعرض نسخة جديدة؛ أما التغييرات الأخرى فمضت.</string>
     <string name="recordNoteMergeBatchLeftOutAhead">استُبعد هذا التغيير من دفعته لأن %1$s. لا يمكن فعل شيء بعد، لأن الفرع الهدف لا يحوي ذلك التغيير: يمضي دمجه حالما تُدمج تلك الدفعة أو يغادرها ذلك التغيير.</string>
     <string name="recordNoteMergeBatchRebuild">يتعارض هذا التغيير مع الدفعة المفتوحة: %2$s. طُلب من فرد طاقمه إعادة بنائه الآن على نسخة الدفعة %1$s، ليدخل الصف خلف تغييرات تلك الدفعة والتغييرات المنتظرة بالفعل.</string>
+    <string name="recordNoteMergeBatchRebuildEarly">ما زالت فحوصات هذا التغيير نفسه جارية، لكن %2$s. طُلب من فرد طاقمه إعادة بنائه الآن على %1$s بدل انتظار انتهاء تلك الفحوصات.</string>
     <string name="recordNoteMergeBatchRebuildMain">ينتظر هذا التغيير في الصف الدفعة التالية، لكن %2$s. طُلب من فرد طاقمه تحديثه الآن بآخر التغييرات في الفرع الهدف عند %1$s.</string>
     <string name="recordNoteMergeBatchRebuildWaiting">ينتظر هذا التغيير في الصف الدفعة التالية، لكن %2$s. طُلب من فرد طاقمه إعادة بنائه الآن على %1$s، وهي نسخة تجريبية من الدفعة التالية، ليدخل الصف خلف كل التغييرات المنتظرة حينها.</string>
     <plurals name="recordNoteMergeBatchSentBack">
@@ -8851,7 +8943,7 @@
     <string name="settingsDecisionUseKindReads">تعمل كل مهمة جديدة على نموذج يناسب العمل، فتستهلك المهام السهلة قدرًا أقل من رصيد باقتك. ويقرأ لذلك عنوان المهمة وهدفها وكلماتك ومشروعها والأعمال المرتبطة بها.</string>
     <string name="settingsDecisionUseMergeDoes">يتحقق من الدمج وفق توجيهاتك</string>
     <string name="settingsDecisionUseMergeName">الدمج وفق توجيهاتك</string>
-    <string name="settingsDecisionUseMergeReads">عند طلب الدمج، يقارن نموذج القرار البطاقة وأسماء الملفات المعدّلة وأعداد الأسطر ومصدر المهمة والمراجعة وكلماتك بتوجيهاتك الدائمة. لا يُرسل محتوى الفروق.</string>
+    <string name="settingsDecisionUseMergeReads">عند طلب الدمج، يقارن نموذج القرار البطاقة وأسماء الملفات المعدّلة وأعداد الأسطر ومصدر المهمة والمراجعة والحساب الذي سيُجري الدمج وكلماتك بتوجيهاتك الدائمة. لا يُرسل محتوى الفروق.</string>
     <string name="settingsDecisionUseReplyChecksDoes">يعرض أن يتذكر الطريقة التي تفضّلها</string>
     <string name="settingsDecisionUseReplyChecksName">اقتراح توجيه دائم</string>
     <string name="settingsDecisionUseReplyChecksReads">حين تخبر نائب القبطان كيف تحب أن تُنجز الأمور، يعرض أن يحتفظ بذلك توجيهًا دائمًا للمشروع، فلا تحتاج إلى قوله مرة أخرى. ويقرأ لذلك ردودك الجديدة والمحادثة حولها والبطاقة التي أجبت عنها.</string>

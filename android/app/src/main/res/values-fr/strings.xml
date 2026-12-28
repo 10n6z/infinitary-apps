@@ -1998,6 +1998,7 @@
     <string name="commandNoticeMacLogUnreadable">Votre second n’a pas pu démarrer. Ce compte ne peut pas lire le journal macOS qui pourrait en indiquer la raison.</string>
     <string name="commandNoticeMacNeverRan">macOS a été invité à démarrer votre second, mais ne l’a jamais lancé. Démarrez-le ici pour le lancer dans cette fenêtre.</string>
     <string name="commandNoticeMacReason">macOS n’a pas pu démarrer votre second : %1$s</string>
+    <string name="commandNoticeMacSetting">macOS n’autorise peut-être pas Infinitary à fonctionner en arrière-plan. Si Infinitary est désactivé dans Réglages Système › Général › Ouverture, activez-le.</string>
     <string name="commandNoticeNotAnsweringRetry">Votre second tourne mais ne répond pas. Attendez-le, ou démarrez-le ici pour vous y reconnecter.</string>
     <string name="commandNoticePrivacy">Vérifiez les données privées du journal copié avant de le partager. Le brouillon public sur GitHub ne contient pas le journal.</string>
     <string name="commandNoticeRepeat">Le redémarrage s’est arrêté à la même étape. Essayez de lancer votre second ici, dans cette fenêtre.</string>
@@ -2029,6 +2030,7 @@
     <string name="commandNoticeTitle">Infinitary ne répond pas</string>
     <string name="commandNoticeUnreachable">Le démarrage est terminé, mais cette fenêtre ne peut pas se connecter. Vérifiez si votre logiciel de sécurité autorise les connexions locales d’Infinitary.</string>
     <string name="commandNoticeWait">Laissez-lui le temps. Cette fenêtre se connectera automatiquement.</string>
+    <string name="commandNoticeWindowBackground">Votre second n’a pas pu continuer à fonctionner en arrière-plan. Démarrez-le ici pour le lancer dans cette fenêtre.</string>
     <string name="commandNoticeWindowCrashed">Votre second s’est arrêté sans en dire la raison et n’a pas redémarré. Démarrez-le ici pour le redémarrer.</string>
     <string name="commandNoticeWindowHeld">Quelque chose sur cet ordinateur a arrêté Infinitary trop souvent en une heure, il reste donc arrêté. Trouvez ce qui l’arrête, puis démarrez-le ici pour le redémarrer.</string>
     <string name="commandNoticeWindowNotAnswering">Votre second tourne mais ne répond pas. Redémarrez-le pour l’arrêter et le démarrer à nouveau, ou attendez-le.</string>
@@ -2145,19 +2147,43 @@
     <string name="commandViewsRightWords">liste, pile, conversation, vue, droite</string>
     <string name="commandWhatsNewShow">Afficher les nouveautés</string>
     <string name="commandWhatsNewShowWords">version, notes, nouveautés, modifications</string>
+    <string name="communityAbout">À propos</string>
     <string name="communityAdd">Ajouter</string>
     <string name="communityAddNamed">Ajouter %1$s</string>
     <string name="communityAdded">Ajouté</string>
     <string name="communityAddedNoPanels">Vous n’avez encore ajouté aucun panneau.</string>
     <string name="communityAddedNoRunbooks">Vous n’avez encore ajouté aucune procédure.</string>
+    <string name="communityAllFiles">Tous les fichiers</string>
     <string name="communityAllKinds">Tout</string>
+    <string name="communityBackTo">Retour à %1$s</string>
     <string name="communityBy">par %1$s · v%2$s</string>
+    <string name="communityByAuthor">par %1$s</string>
+    <string name="communityCrewCare">Soin</string>
+    <string name="communityCrewChanges">Revues d’une modification de %1$s</string>
+    <string name="communityCrewCondition">%2$s : %1$s</string>
+    <string name="communityCrewEvery">Tous les équipiers</string>
+    <string name="communityCrewFiles">Seulement dans un nouveau projet, ou dans un projet avec un fichier nommé %1$s</string>
+    <string name="communityCrewInProject">Projet</string>
+    <string name="communityCrewKind">Type de tâche</string>
+    <string name="communityCrewNone">Aucun équipier</string>
+    <string name="communityCrewPersonal">Votre espace de travail personnel</string>
+    <string name="communityCrewPlace">Lieu</string>
+    <string name="communityCrewProject">Un projet</string>
+    <string name="communityCrewProjects">Seulement dans ces projets : %1$s</string>
+    <string name="communityCrewSkills">Tous les équipiers peuvent ouvrir ses compétences.</string>
+    <string name="communityCrewWho">Équipiers qui la reçoivent</string>
     <string name="communityDoorPanels">Panneaux partagés par d’autres</string>
     <string name="communityDoorPanelsLine">Trouvez un panneau créé par quelqu’un et ajoutez-le.</string>
     <string name="communityDoorRunbooks">Procédures partagées par d’autres</string>
     <string name="communityDoorRunbooksLine">Trouvez une procédure rédigée par quelqu’un et ajoutez-la.</string>
-    <string name="communityFiles">Fichiers</string>
+    <plurals name="communityFileCount">
+        <item quantity="one">%1$s fichier</item>
+        <item quantity="many">%1$s fichiers</item>
+        <item quantity="other">%1$s fichiers</item>
+    </plurals>
     <string name="communityFind">Rechercher une procédure ou un panneau</string>
+    <string name="communityGuideWhen">Le second l’utilise quand</string>
+    <string name="communityInside">Ce qu’il contient</string>
     <string name="communityLicense">Licence</string>
     <string name="communityMine">De moi</string>
     <string name="communityMineFailed">Impossible de lire ce que vous avez créé.</string>
@@ -2171,6 +2197,7 @@
     <string name="communityMineSignedOut">Connectez-vous à GitHub dans les réglages pour voir si cet élément est partagé.</string>
     <string name="communityMineTakenBack">Vous l’avez retiré. Ceux qui l’ont ajouté gardent leur copie.</string>
     <string name="communityMineTakingBack">Retrait en cours. Une carte vous demande avant tout changement.</string>
+    <string name="communityMoreBy">Plus de %1$s</string>
     <string name="communityNewestPanels">Panneaux les plus récents</string>
     <string name="communityNewestRunbooks">Procédures les plus récentes</string>
     <string name="communityNoMatch">Aucun élément partagé ne correspond à « %1$s ».</string>
@@ -2179,9 +2206,15 @@
     <string name="communityNoPanels">Aucun panneau n’est encore partagé.</string>
     <string name="communityNoRunbooks">Aucune procédure n’est encore partagée.</string>
     <string name="communityNotRead">Pas encore lu.</string>
+    <string name="communityNothing">Rien</string>
     <string name="communityOtherFiles">Non affichés sous forme de texte : %1$s.</string>
     <string name="communityOutOfReach">Impossible d’accéder à la liste. Dernière lecture : %1$s.</string>
     <string name="communityOutOfReachNever">Impossible d’accéder à la liste. Vérifiez la connexion internet, puis réessayez.</string>
+    <plurals name="communityPanelCount">
+        <item quantity="one">%1$s panneau</item>
+        <item quantity="many">%1$s panneaux</item>
+        <item quantity="other">%1$s panneaux</item>
+    </plurals>
     <string name="communityPanels">Panneaux</string>
     <plurals name="communityPanelsBest">
         <item quantity="one">%1$s panneau, les plus pertinents d’abord</item>
@@ -2194,6 +2227,11 @@
         <item quantity="other">%1$s panneaux, les plus récents d’abord</item>
     </plurals>
     <string name="communityPanelsPlace">Panneaux partagés</string>
+    <plurals name="communityPartCount">
+        <item quantity="one">%1$s partie de carte</item>
+        <item quantity="many">%1$s parties de carte</item>
+        <item quantity="other">%1$s parties de carte</item>
+    </plurals>
     <string name="communityPlaceWords">rechercher, ajouter, parcourir, autres personnes</string>
     <string name="communityReading">Lecture de la liste…</string>
     <string name="communityReadingFiles">Lecture des fichiers…</string>
@@ -2214,6 +2252,11 @@
     <string name="communityRunbooksPlace">Procédures partagées</string>
     <string name="communityShareNewVersion">Partager une nouvelle version</string>
     <string name="communityShareNewVersionNamed">Partager une nouvelle version de %1$s</string>
+    <plurals name="communityShowAllCount">
+        <item quantity="one">Afficher %1$s</item>
+        <item quantity="many">Tout afficher (%1$s)</item>
+        <item quantity="other">Tout afficher (%1$s)</item>
+    </plurals>
     <plurals name="communityShowAllPanels">
         <item quantity="one">Afficher %1$s panneau</item>
         <item quantity="many">Afficher les %1$s panneaux</item>
@@ -2224,10 +2267,20 @@
         <item quantity="many">Afficher les %1$s procédures</item>
         <item quantity="other">Afficher les %1$s procédures</item>
     </plurals>
+    <plurals name="communityShowAllVersions">
+        <item quantity="one">Afficher %1$s version</item>
+        <item quantity="many">Afficher les %1$s versions</item>
+        <item quantity="other">Afficher les %1$s versions</item>
+    </plurals>
     <plurals name="communityShowMoreCount">
         <item quantity="one">Afficher %1$s de plus</item>
         <item quantity="many">Afficher %1$s de plus</item>
         <item quantity="other">Afficher %1$s de plus</item>
+    </plurals>
+    <plurals name="communitySkillCount">
+        <item quantity="one">%1$s compétence</item>
+        <item quantity="many">%1$s compétences</item>
+        <item quantity="other">%1$s compétences</item>
     </plurals>
     <string name="communityTabFind">Rechercher</string>
     <string name="communityTabMine">De moi</string>
@@ -2238,6 +2291,12 @@
     <string name="communityTryAgain">Réessayer</string>
     <string name="communityUnreadable">Cette version d’Infinitary ne peut pas lire la liste la plus récente. Mettez Infinitary à jour pour la voir.</string>
     <string name="communityUpdateThere">Mettez à jour Infinitary sur %1$s pour voir ce que les autres partagent.</string>
+    <string name="communityVersionShared">%2$s, partagée le %1$s</string>
+    <plurals name="communityVersions">
+        <item quantity="one">Version</item>
+        <item quantity="many">Versions</item>
+        <item quantity="other">Versions</item>
+    </plurals>
     <string name="communityWhichKind">Type</string>
     <string name="communityWhyGone">Cet élément n’est plus partagé.</string>
     <string name="communityWhyMoved">La liste indique désormais d’autres fichiers pour cette version ; elle ne peut donc pas être ajoutée.</string>
@@ -4180,13 +4239,15 @@
     <string name="mergeContinues">La tâche se poursuit après cette fusion.</string>
     <string name="mergeDirectionAsk">Votre directive %1$s vous réserve cette fusion.</string>
     <string name="mergeDirectionAtVersion">Version %2$s : %1$s</string>
+    <string name="mergeDirectionBanUnclear">Le modèle de décision n’a pas pu déterminer si votre directive %1$s interdit cette fusion : cette fusion vous est donc demandée.</string>
+    <string name="mergeDirectionHolds">votre directive %1$s vous réserve cette fusion</string>
     <string name="mergeDirectionInvalidated">la directive n’autorise plus la fusion de cette version</string>
     <string name="mergeDirectionNone">Aucune directive permanente ne couvre cette fusion.</string>
     <string name="mergeDirectionPermit">Votre directive %1$s autorise cette fusion.</string>
-    <string name="mergeDirectionReadingStopped">Votre directive %1$s couvrirait cette fusion, mais le modèle de décision n’a pas pu lire dans ses mots une note de risque : cette fusion vous est donc demandée.</string>
+    <string name="mergeDirectionReadingStopped">Votre directive %1$s couvrirait cette fusion, mais le modèle de décision n’a pas pu lire clairement ce qu’elle dit des fusions : cette fusion vous est donc demandée.</string>
     <string name="mergeDirectionSource">Selon votre directive %1$s : « %2$s »</string>
     <string name="mergeDirectionStale">Cette fusion nécessite une nouvelle proposition, car la version ou son approbation a changé.</string>
-    <string name="mergeDirectionUnread">Le modèle de décision n’a pas pu lire dans votre directive %1$s une note de risque : cette fusion vous est donc demandée.</string>
+    <string name="mergeDirectionUnread">Le modèle de décision n’a pas pu lire clairement ce que votre directive %1$s dit des fusions : cette fusion vous est donc demandée.</string>
     <string name="mergeDirectionUnsure">Le modèle de décision n’a pas pu déterminer si une directive couvre cette fusion.</string>
     <string name="mergeDirectionUseOff">« Fusionner selon vos directives » a été désactivé</string>
     <string name="mergeHeldCommitted">Un commit plus récent a été fait sur la branche de cette tâche après l’apparition de cette carte. Fusionner revient quand la carte affiche le commit plus récent.</string>
@@ -4203,7 +4264,8 @@
     <string name="mergeReadingAskNotAllLow">Une directive vous réserve une modification sauf si chaque risque est faible.</string>
     <string name="mergeReadingNoHigh">Une directive fusionne une modification seulement si aucun risque n\'est élevé.</string>
     <string name="mergeReadingNone">Une directive ne nomme aucune évaluation de risque.</string>
-    <string name="mergeReadingUnclear">Le modèle de décision n’a pas pu lire dans votre directive %1$s (« %2$s ») une note de risque. Chaque fusion selon elle vous est d’abord demandée.</string>
+    <string name="mergeReadingUnclear">Le modèle de décision n’a pas pu lire clairement ce que votre directive %1$s (« %2$s ») dit des fusions. Chaque fusion selon elle vous est d’abord demandée.</string>
+    <string name="mergeRecheckAccount">le compte avec lequel ce projet fusionne a changé</string>
     <string name="mergeRecheckAsk">%1$s, et à la relecture de cette version, votre directive %2$s vous réserve cette fusion</string>
     <string name="mergeRecheckDirectionAdded">la directive %1$s a été ajoutée</string>
     <string name="mergeRecheckDirectionChanged">la directive %1$s a changé</string>
@@ -4244,10 +4306,17 @@
     <string name="mergeSetInProject">Défini dans les réglages de ce projet.</string>
     <string name="mergeStartHoldChanged">Votre directive %1$s a été modifiée ou retirée après le démarrage de cette tâche : cette fusion vous est donc demandée.</string>
     <string name="mergeStartHoldRisk">Les notes de risque de ce changement ne respectent pas la règle de risque de votre directive %1$s : cette fusion vous est donc demandée.</string>
-    <string name="mergeStartHoldUnread">Le modèle de décision n’a pas de lecture claire du risque dans votre directive %1$s : cette fusion vous est donc demandée.</string>
+    <string name="mergeStartHoldUnpermitted">Votre directive %1$s ne dit pas que des modifications peuvent être fusionnées sans vous : cette fusion vous est donc demandée.</string>
+    <string name="mergeStartHoldUnread">Le modèle de décision n’a pas de lecture claire de ce que votre directive %1$s dit des fusions : cette fusion vous est donc demandée.</string>
     <string name="mergeStartSet">Défini par votre second au démarrage de cette tâche, selon votre directive %1$s.</string>
     <string name="mergeStartSetItem">Défini par votre second au démarrage de cette tâche, selon le point %2$s de votre directive %1$s.</string>
     <string name="mergeWaitsForReview">Cette fusion attend que vous répondiez à la revue :</string>
+    <string name="mergeWordsAsks">Une directive vous réserve les fusions.</string>
+    <string name="mergeWordsBansAll">Une directive interdit à l’app toute fusion.</string>
+    <string name="mergeWordsBansSome">Une directive interdit à l’app certaines fusions.</string>
+    <string name="mergeWordsNothing">Une directive ne dit pas qui fusionne.</string>
+    <string name="mergeWordsPermits">Une directive laisse fusionner certaines modifications sans vous demander.</string>
+    <string name="mergeWordsPermitsBansSome">Une directive laisse fusionner certaines modifications sans vous demander et en interdit d’autres.</string>
     <string name="mergedAt">Fusionnée à %1$s</string>
     <string name="mergedChangeNewerOn">%1$s fusionnée sur %2$s, avec un envoi fait après la version approuvée</string>
     <string name="mergedChangeOn">%1$s fusionnée sur %2$s</string>
@@ -6474,6 +6543,7 @@
     <string name="recordMovedTo">Passage à %1$s.</string>
     <string name="recordMovedToProject">déplacée vers %2$s sous %1$s (auparavant %3$s)</string>
     <string name="recordMovedUnder">fait désormais partie de « %2$s » (%1$s)</string>
+    <string name="recordNotOnDisk">Cette modification est faite, mais le disque n’a pas confirmé son enregistrement. Une coupure de courant pourrait l’annuler.</string>
     <string name="recordNoteCrewAnotherComputer">un autre ordinateur</string>
     <string name="recordNoteCrewAnsweredAskAgain">a répondu « redemander » à %1$s pour l’équipier : l’appel restait sans réponse depuis %2$s</string>
     <plurals name="recordNoteCrewAnsweringAgain">
@@ -6626,6 +6696,7 @@
     <string name="recordNoteMergeBatchLeftOut">Cette modification a été écartée de son lot, car %1$s. Mettez la branche à jour et présentez une nouvelle version ; les autres modifications ont continué.</string>
     <string name="recordNoteMergeBatchLeftOutAhead">Cette modification a été écartée de son lot, car %1$s. Rien n’est encore possible, puisque la branche cible ne contient pas cette modification : sa fusion reprend dès que ce lot fusionne ou que cette modification le quitte.</string>
     <string name="recordNoteMergeBatchRebuild">Cette modification ne s’accorde pas avec le lot ouvert : %2$s. Son équipier a reçu l’instruction de la reconstruire maintenant sur la version %1$s du lot, pour qu’elle se place dans la file derrière les modifications de ce lot et celles qui attendent déjà.</string>
+    <string name="recordNoteMergeBatchRebuildEarly">Les vérifications propres à cette modification sont encore en cours, mais %2$s. Son équipier a reçu l’instruction de la reconstruire maintenant sur %1$s, sans attendre ces vérifications.</string>
     <string name="recordNoteMergeBatchRebuildMain">Cette modification attend dans la file le prochain lot, mais %2$s. Son équipier a reçu l’instruction de la mettre à jour maintenant avec la branche cible, à %1$s.</string>
     <string name="recordNoteMergeBatchRebuildWaiting">Cette modification attend dans la file le prochain lot, mais %2$s. Son équipier a reçu l’instruction de la reconstruire maintenant sur %1$s, une version d’essai du prochain lot, pour qu’elle se place dans la file derrière toutes les modifications qui attendront alors.</string>
     <plurals name="recordNoteMergeBatchSentBack">
@@ -8065,7 +8136,7 @@
     <string name="settingsDecisionUseKindReads">Chaque nouvelle tâche s’exécute sur un modèle adapté au travail, pour que les tâches simples consomment moins de l’allocation de votre forfait. Pour cela, elle lit le titre et l’objectif de la tâche, vos mots, son projet et le travail lié.</string>
     <string name="settingsDecisionUseMergeDoes">Vérifie une fusion selon vos directives</string>
     <string name="settingsDecisionUseMergeName">Fusionner selon vos directives</string>
-    <string name="settingsDecisionUseMergeReads">À la demande de fusion, le modèle compare la carte, les noms des fichiers modifiés et les nombres de lignes, l’origine de la tâche, la revue et vos mots avec vos directives permanentes. Il ne reçoit aucun diff.</string>
+    <string name="settingsDecisionUseMergeReads">À la demande de fusion, le modèle compare la carte, les noms des fichiers modifiés et les nombres de lignes, l’origine de la tâche, la revue, le compte qui fusionnerait et vos mots avec vos directives permanentes. Il ne reçoit aucun diff.</string>
     <string name="settingsDecisionUseReplyChecksDoes">Propose de retenir comment vous aimez les choses</string>
     <string name="settingsDecisionUseReplyChecksName">Proposer des consignes permanentes</string>
     <string name="settingsDecisionUseReplyChecksReads">Quand vous dites à votre second comment vous aimez que les choses soient faites, il propose de le garder comme consigne permanente du projet, pour que vous n’ayez pas à le répéter. Pour cela, il lit vos nouvelles réponses, la conversation autour et la carte à laquelle vous avez répondu.</string>

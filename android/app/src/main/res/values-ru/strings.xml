@@ -2084,6 +2084,7 @@
     <string name="commandNoticeMacLogUnreadable">Ваш старпом не смог запуститься. Этот аккаунт не может прочитать журнал macOS, где может быть указана причина.</string>
     <string name="commandNoticeMacNeverRan">macOS получила запрос на запуск старпома, но так и не запустила его. Запустите его здесь, чтобы он работал в этом окне.</string>
     <string name="commandNoticeMacReason">macOS не удалось запустить старпома: %1$s</string>
+    <string name="commandNoticeMacSetting">Возможно, macOS не разрешает Infinitary работать в фоновом режиме. Если Infinitary отключено в Системных настройках › Основные › Объекты входа, включите его.</string>
     <string name="commandNoticeNotAnsweringRetry">Ваш старпом работает, но не отвечает. Подождите или запустите его здесь, чтобы снова к нему подключиться.</string>
     <string name="commandNoticePrivacy">Перед отправкой проверьте, нет ли личных данных в копии журнала. В публичном черновике на GitHub журнала нет.</string>
     <string name="commandNoticeRepeat">После перезапуска всё остановилось на том же шаге. Попробуйте запустить старпома в этом окне.</string>
@@ -2115,6 +2116,7 @@
     <string name="commandNoticeTitle">Infinitary не отвечает</string>
     <string name="commandNoticeUnreachable">Запуск завершён, но окно не может подключиться. Проверьте, разрешает ли защитная программа локальные подключения Infinitary.</string>
     <string name="commandNoticeWait">Подождите. Это окно подключится автоматически.</string>
+    <string name="commandNoticeWindowBackground">Ваш старпом не смог продолжить работу в фоновом режиме. Запустите его здесь, чтобы он работал в этом окне.</string>
     <string name="commandNoticeWindowCrashed">Ваш старпом остановился без объяснения причин и не запустился снова. Запустите его здесь, чтобы он снова заработал.</string>
     <string name="commandNoticeWindowHeld">Что-то на этом компьютере слишком часто останавливало Infinitary в течение часа, поэтому приложение остаётся остановленным. Выясните, что его останавливает, а затем запустите его здесь снова.</string>
     <string name="commandNoticeWindowNotAnswering">Ваш старпом работает, но не отвечает. Перезапустите его, чтобы остановить и запустить снова, или подождите.</string>
@@ -2231,19 +2233,44 @@
     <string name="commandViewsRightWords">список, стопка, разговор, вид, справа</string>
     <string name="commandWhatsNewShow">Показать, что нового</string>
     <string name="commandWhatsNewShowWords">выпуск, заметки, изменения, версия</string>
+    <string name="communityAbout">Сведения</string>
     <string name="communityAdd">Добавить</string>
     <string name="communityAddNamed">Добавить %1$s</string>
     <string name="communityAdded">Добавлено</string>
     <string name="communityAddedNoPanels">Вы пока не добавили ни одной панели.</string>
     <string name="communityAddedNoRunbooks">Вы пока не добавили ни одного руководства.</string>
+    <string name="communityAllFiles">Все файлы</string>
     <string name="communityAllKinds">Все</string>
+    <string name="communityBackTo">Назад: %1$s</string>
     <string name="communityBy">автор %1$s · v%2$s</string>
+    <string name="communityByAuthor">автор %1$s</string>
+    <string name="communityCrewCare">Тщательность</string>
+    <string name="communityCrewChanges">Ревью изменения в %1$s</string>
+    <string name="communityCrewCondition">%2$s: %1$s</string>
+    <string name="communityCrewEvery">Все члены экипажа</string>
+    <string name="communityCrewFiles">Только в новом проекте или в проекте с файлом %1$s</string>
+    <string name="communityCrewInProject">Проект</string>
+    <string name="communityCrewKind">Вид задачи</string>
+    <string name="communityCrewNone">Никто из экипажа</string>
+    <string name="communityCrewPersonal">Ваше личное рабочее пространство</string>
+    <string name="communityCrewPlace">Место</string>
+    <string name="communityCrewProject">Проект</string>
+    <string name="communityCrewProjects">Только в этих проектах: %1$s</string>
+    <string name="communityCrewSkills">Все члены экипажа могут открывать его навыки.</string>
+    <string name="communityCrewWho">Кто из экипажа его получает</string>
     <string name="communityDoorPanels">Панели, которыми делятся люди</string>
     <string name="communityDoorPanelsLine">Найдите панель, которую кто-то сделал, и добавьте её.</string>
     <string name="communityDoorRunbooks">Руководства, которыми делятся люди</string>
     <string name="communityDoorRunbooksLine">Найдите руководство, которое кто-то написал, и добавьте его.</string>
-    <string name="communityFiles">Файлы</string>
+    <plurals name="communityFileCount">
+        <item quantity="one">%1$s файл</item>
+        <item quantity="few">%1$s файла</item>
+        <item quantity="many">%1$s файлов</item>
+        <item quantity="other">%1$s файла</item>
+    </plurals>
     <string name="communityFind">Найти руководство или панель</string>
+    <string name="communityGuideWhen">Старпом использует его, когда</string>
+    <string name="communityInside">Что внутри</string>
     <string name="communityLicense">Лицензия</string>
     <string name="communityMine">Моё</string>
     <string name="communityMineFailed">Не удалось прочитать, что вы создали.</string>
@@ -2257,6 +2284,7 @@
     <string name="communityMineSignedOut">Войдите в GitHub в настройках, чтобы узнать, опубликовано ли это.</string>
     <string name="communityMineTakenBack">Вы отозвали публикацию. У тех, кто добавил это, копия остаётся.</string>
     <string name="communityMineTakingBack">Отзывается. Прежде чем что-либо изменится, вас спросит карточка.</string>
+    <string name="communityMoreBy">Ещё от автора %1$s</string>
     <string name="communityNewestPanels">Новейшие панели</string>
     <string name="communityNewestRunbooks">Новейшие руководства</string>
     <string name="communityNoMatch">Среди общего ничего не найдено по запросу «%1$s».</string>
@@ -2265,9 +2293,16 @@
     <string name="communityNoPanels">Панелями пока никто не поделился.</string>
     <string name="communityNoRunbooks">Руководствами пока никто не поделился.</string>
     <string name="communityNotRead">Ещё не прочитано.</string>
+    <string name="communityNothing">Ничего</string>
     <string name="communityOtherFiles">Не показаны как текст: %1$s.</string>
     <string name="communityOutOfReach">Список недоступен. Последнее чтение: %1$s.</string>
     <string name="communityOutOfReachNever">Список недоступен. Проверьте подключение к интернету и повторите попытку.</string>
+    <plurals name="communityPanelCount">
+        <item quantity="one">%1$s панель</item>
+        <item quantity="few">%1$s панели</item>
+        <item quantity="many">%1$s панелей</item>
+        <item quantity="other">%1$s панели</item>
+    </plurals>
     <string name="communityPanels">Панели</string>
     <plurals name="communityPanelsBest">
         <item quantity="one">%1$s панель, сначала самые подходящие</item>
@@ -2282,6 +2317,12 @@
         <item quantity="other">%1$s панели, сначала новые</item>
     </plurals>
     <string name="communityPanelsPlace">Общие панели</string>
+    <plurals name="communityPartCount">
+        <item quantity="one">%1$s часть карточки</item>
+        <item quantity="few">%1$s части карточек</item>
+        <item quantity="many">%1$s частей карточек</item>
+        <item quantity="other">%1$s части карточки</item>
+    </plurals>
     <string name="communityPlaceWords">найти, добавить, обзор, другие люди</string>
     <string name="communityReading">Чтение списка…</string>
     <string name="communityReadingFiles">Чтение файлов…</string>
@@ -2304,6 +2345,12 @@
     <string name="communityRunbooksPlace">Общие руководства</string>
     <string name="communityShareNewVersion">Опубликовать новую версию</string>
     <string name="communityShareNewVersionNamed">Опубликовать новую версию: %1$s</string>
+    <plurals name="communityShowAllCount">
+        <item quantity="one">Показать все (%1$s)</item>
+        <item quantity="few">Показать все (%1$s)</item>
+        <item quantity="many">Показать все (%1$s)</item>
+        <item quantity="other">Показать все (%1$s)</item>
+    </plurals>
     <plurals name="communityShowAllPanels">
         <item quantity="one">Показать %1$s панель</item>
         <item quantity="few">Показать все %1$s панели</item>
@@ -2316,11 +2363,23 @@
         <item quantity="many">Показать все %1$s руководств</item>
         <item quantity="other">Показать все %1$s руководства</item>
     </plurals>
+    <plurals name="communityShowAllVersions">
+        <item quantity="one">Показать %1$s версию</item>
+        <item quantity="few">Показать все версии (%1$s)</item>
+        <item quantity="many">Показать все версии (%1$s)</item>
+        <item quantity="other">Показать все версии (%1$s)</item>
+    </plurals>
     <plurals name="communityShowMoreCount">
         <item quantity="one">Показать ещё %1$s</item>
         <item quantity="few">Показать ещё %1$s</item>
         <item quantity="many">Показать ещё %1$s</item>
         <item quantity="other">Показать ещё %1$s</item>
+    </plurals>
+    <plurals name="communitySkillCount">
+        <item quantity="one">%1$s навык</item>
+        <item quantity="few">%1$s навыка</item>
+        <item quantity="many">%1$s навыков</item>
+        <item quantity="other">%1$s навыка</item>
     </plurals>
     <string name="communityTabFind">Найти</string>
     <string name="communityTabMine">Мои</string>
@@ -2331,6 +2390,13 @@
     <string name="communityTryAgain">Повторить</string>
     <string name="communityUnreadable">Эта версия Infinitary не может прочитать новейший список. Обновите Infinitary, чтобы увидеть его.</string>
     <string name="communityUpdateThere">Обновите Infinitary на компьютере %1$s, чтобы увидеть, чем делятся люди.</string>
+    <string name="communityVersionShared">%2$s, опубликована %1$s</string>
+    <plurals name="communityVersions">
+        <item quantity="one">Версия</item>
+        <item quantity="few">Версии</item>
+        <item quantity="many">Версии</item>
+        <item quantity="other">Версии</item>
+    </plurals>
     <string name="communityWhichKind">Тип</string>
     <string name="communityWhyGone">Этим больше не делятся.</string>
     <string name="communityWhyMoved">Теперь в списке для этой версии указаны другие файлы, поэтому её нельзя добавить.</string>
@@ -4316,13 +4382,15 @@
     <string name="mergeContinues">После этого слияния задача продолжится.</string>
     <string name="mergeDirectionAsk">Согласно вашему указанию %1$s, решение об этом слиянии принимаете вы.</string>
     <string name="mergeDirectionAtVersion">Версия %2$s: %1$s</string>
+    <string name="mergeDirectionBanUnclear">Модель принятия решений не смогла определить, запрещает ли ваше указание %1$s это слияние, поэтому это слияние спрашивает вас.</string>
+    <string name="mergeDirectionHolds">согласно указанию %1$s, решение об этом слиянии принимаете вы</string>
     <string name="mergeDirectionInvalidated">указание больше не разрешает слияние этой версии</string>
     <string name="mergeDirectionNone">Ни одно постоянное указание не охватывает это слияние.</string>
     <string name="mergeDirectionPermit">Ваше указание %1$s разрешает это слияние.</string>
-    <string name="mergeDirectionReadingStopped">Ваше указание %1$s охватывало бы это слияние, но модель принятия решений не смогла прочитать в его словах оценку риска, поэтому это слияние спрашивает вас.</string>
+    <string name="mergeDirectionReadingStopped">Ваше указание %1$s охватывало бы это слияние, но модель принятия решений не смогла ясно прочитать, что в нём сказано о слияниях, поэтому это слияние спрашивает вас.</string>
     <string name="mergeDirectionSource">По вашему указанию %1$s: «%2$s»</string>
     <string name="mergeDirectionStale">Для этого слияния нужно новое предложение: версия или её одобрение изменились.</string>
-    <string name="mergeDirectionUnread">Модель принятия решений не смогла прочитать в вашем указании %1$s оценку риска, поэтому это слияние спрашивает вас.</string>
+    <string name="mergeDirectionUnread">Модель принятия решений не смогла ясно прочитать, что в вашем указании %1$s сказано о слияниях, поэтому это слияние спрашивает вас.</string>
     <string name="mergeDirectionUnsure">Модель принятия решений не смогла определить, применимо ли какое-либо указание к этому слиянию.</string>
     <string name="mergeDirectionUseOff">«Слияние по вашим указаниям» выключено</string>
     <string name="mergeHeldCommitted">После появления этой карточки в ветке этой задачи появился более новый коммит. Слияние снова станет доступно, когда карточка покажет более новый коммит.</string>
@@ -4339,7 +4407,8 @@
     <string name="mergeReadingAskNotAllLow">По указанию решение об изменении принимаете вы, если не каждый риск низкий.</string>
     <string name="mergeReadingNoHigh">Указание сливает изменение, только когда ни один риск не высокий.</string>
     <string name="mergeReadingNone">Указание не называет оценку риска.</string>
-    <string name="mergeReadingUnclear">Модель принятия решений не смогла прочитать в вашем указании %1$s («%2$s») оценку риска. Каждое слияние по нему сначала спрашивает вас.</string>
+    <string name="mergeReadingUnclear">Модель принятия решений не смогла ясно прочитать, что в вашем указании %1$s («%2$s») сказано о слияниях. Каждое слияние по нему сначала спрашивает вас.</string>
+    <string name="mergeRecheckAccount">изменился аккаунт, с которым этот проект выполняет слияния</string>
     <string name="mergeRecheckAsk">%1$s, и при повторном прочтении для этой версии, согласно указанию %2$s, решение об этом слиянии принимаете вы</string>
     <string name="mergeRecheckDirectionAdded">добавлено указание %1$s</string>
     <string name="mergeRecheckDirectionChanged">указание %1$s изменилось</string>
@@ -4380,10 +4449,17 @@
     <string name="mergeSetInProject">Задано в настройках этого проекта.</string>
     <string name="mergeStartHoldChanged">Ваше указание %1$s изменилось или было отозвано после запуска этой задачи, поэтому это слияние спрашивает вас.</string>
     <string name="mergeStartHoldRisk">Оценки риска этого изменения не соответствуют правилу риска в вашем указании %1$s, поэтому это слияние спрашивает вас.</string>
-    <string name="mergeStartHoldUnread">У модели принятия решений нет ясной оценки риска в вашем указании %1$s, поэтому это слияние спрашивает вас.</string>
+    <string name="mergeStartHoldUnpermitted">В вашем указании %1$s не сказано, что изменения можно сливать без вас, поэтому это слияние спрашивает вас.</string>
+    <string name="mergeStartHoldUnread">У модели принятия решений нет ясного понимания того, что в вашем указании %1$s сказано о слияниях, поэтому это слияние спрашивает вас.</string>
     <string name="mergeStartSet">Задано вашим старпомом при запуске этой задачи по вашему указанию %1$s.</string>
     <string name="mergeStartSetItem">Задано вашим старпомом при запуске этой задачи по пункту %2$s вашего указания %1$s.</string>
     <string name="mergeWaitsForReview">Это слияние ждёт, пока вы ответите на ревью:</string>
+    <string name="mergeWordsAsks">Указание оставляет слияния за вами.</string>
+    <string name="mergeWordsBansAll">Указание запрещает приложению любое слияние.</string>
+    <string name="mergeWordsBansSome">Указание запрещает приложению некоторые слияния.</string>
+    <string name="mergeWordsNothing">В указании не сказано, кто выполняет слияние.</string>
+    <string name="mergeWordsPermits">Указание разрешает сливать некоторые изменения, не спрашивая вас.</string>
+    <string name="mergeWordsPermitsBansSome">Указание разрешает сливать некоторые изменения, не спрашивая вас, и запрещает другие.</string>
     <string name="mergedAt">Слито в %1$s</string>
     <string name="mergedChangeNewerOn">Слит %1$s на %2$s, вместе с отправкой, сделанной после одобренной версии</string>
     <string name="mergedChangeOn">Слит %1$s на %2$s</string>
@@ -6689,6 +6765,7 @@
     <string name="recordMovedTo">Переход на модель %1$s.</string>
     <string name="recordMovedToProject">перенесена в проект %2$s как задача %1$s (была %3$s)</string>
     <string name="recordMovedUnder">теперь входит в задачу «%2$s» (%1$s)</string>
+    <string name="recordNotOnDisk">Это изменение внесено, но диск не подтвердил его сохранение. Сбой питания может его отменить.</string>
     <string name="recordNoteCrewAnotherComputer">другой компьютер</string>
     <string name="recordNoteCrewAnsweredAskAgain">приложение ответило на вызов %1$s члена экипажа: «спросите ещё раз», потому что ответа не было %2$s</string>
     <plurals name="recordNoteCrewAnsweringAgain">
@@ -6846,6 +6923,7 @@
     <string name="recordNoteMergeBatchLeftOut">Это изменение исключено из своего пакета. Причина: %1$s. Нужно обновить ветку и показать новую версию; остальные изменения пошли дальше.</string>
     <string name="recordNoteMergeBatchLeftOutAhead">Это изменение исключено из своего пакета. Причина: %1$s. Пока ничего сделать нельзя, так как в ветке, в которую идёт работа, нет того изменения: слияние этого изменения продолжится, когда тот пакет будет слит или то изменение выйдет из него.</string>
     <string name="recordNoteMergeBatchRebuild">Это изменение конфликтует с открытым пакетом. Причина: %2$s. Члену экипажа сказано сейчас пересобрать его на версии пакета %1$s, чтобы оно встало в очередь за изменениями этого пакета и теми, что уже ждут.</string>
+    <string name="recordNoteMergeBatchRebuildEarly">Собственные проверки этого изменения ещё идут, но его нужно пересобрать. Причина: %2$s. Члену экипажа сказано пересобрать его на %1$s сейчас, не дожидаясь этих проверок.</string>
     <string name="recordNoteMergeBatchRebuildMain">Это изменение ждёт в очереди следующего пакета, но его нужно обновить. Причина: %2$s. Члену экипажа сказано сейчас обновить его по ветке, в которую идёт работа, на версии %1$s.</string>
     <string name="recordNoteMergeBatchRebuildWaiting">Это изменение ждёт в очереди следующего пакета, но его нужно пересобрать. Причина: %2$s. Члену экипажа сказано сейчас пересобрать его на %1$s, пробной версии следующего пакета, чтобы оно встало в очередь за всеми изменениями, которые будут ждать к тому моменту.</string>
     <plurals name="recordNoteMergeBatchSentBack">
@@ -8327,7 +8405,7 @@
     <string name="settingsDecisionUseKindReads">Каждая новая задача выполняется на модели, подходящей для этой работы, поэтому простые задачи расходуют меньше лимита вашего тарифа. Читает название и цель задачи, ваши слова, её проект и связанную работу.</string>
     <string name="settingsDecisionUseMergeDoes">Сверяет слияние с вашими указаниями</string>
     <string name="settingsDecisionUseMergeName">Слияние по вашим указаниям</string>
-    <string name="settingsDecisionUseMergeReads">При запросе слияния модель сопоставляет карточку, имена изменённых файлов и число строк, источник задачи, результат проверки и ваши слова с постоянными указаниями. Текст изменений не отправляется.</string>
+    <string name="settingsDecisionUseMergeReads">При запросе слияния модель сопоставляет карточку, имена изменённых файлов и число строк, источник задачи, результат проверки, аккаунт, который выполнит слияние, и ваши слова с постоянными указаниями. Текст изменений не отправляется.</string>
     <string name="settingsDecisionUseReplyChecksDoes">Предлагает запомнить, как вам нравится</string>
     <string name="settingsDecisionUseReplyChecksName">Предлагать постоянное указание</string>
     <string name="settingsDecisionUseReplyChecksReads">Когда вы говорите старпому, как вам нравится, чтобы всё делалось, он предлагает сохранить это как постоянное указание для проекта, чтобы вам не пришлось повторять. Читает ваши новые ответы, разговор вокруг них и карточку, на которую вы ответили.</string>

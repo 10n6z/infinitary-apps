@@ -2084,6 +2084,7 @@
     <string name="commandNoticeMacLogUnreadable">Váš první důstojník se nemohl spustit. Tento účet nemůže číst log macOS, který by mohl uvádět důvod.</string>
     <string name="commandNoticeMacNeverRan">macOS byl požádán o spuštění vašeho prvního důstojníka, ale nikdy ho nespustil. Spusťte ho tady a poběží v tomto okně.</string>
     <string name="commandNoticeMacReason">macOS nemohl spustit vašeho prvního důstojníka: %1$s</string>
+    <string name="commandNoticeMacSetting">macOS možná aplikaci Infinitary nedovoluje běžet na pozadí. Pokud je Infinitary v Nastavení systému › Obecné › Položky po přihlášení vypnutá, zapněte ji.</string>
     <string name="commandNoticeNotAnsweringRetry">Váš první důstojník běží, ale neodpovídá. Počkejte na něj, nebo ho spusťte tady a znovu se k němu připojte.</string>
     <string name="commandNoticePrivacy">Než zkopírovaný log nasdílíte, zkontrolujte, zda neobsahuje soukromé údaje. Návrh veřejného hlášení na GitHubu log neobsahuje.</string>
     <string name="commandNoticeRepeat">Spouštění se po restartu zastavilo ve stejném kroku. Zkuste volbu „Spustit tady“. První důstojník pak poběží v tomto okně.</string>
@@ -2115,6 +2116,7 @@
     <string name="commandNoticeTitle">Infinitary neodpovídá</string>
     <string name="commandNoticeUnreachable">Spouštění skončilo, ale toto okno se nemůže připojit. Zkontrolujte, zda bezpečnostní software na tomto počítači povoluje aplikaci Infinitary navázat spojení.</string>
     <string name="commandNoticeWait">Ještě chvíli počkejte. Toto okno se připojí automaticky.</string>
+    <string name="commandNoticeWindowBackground">Váš první důstojník se nemohl udržet v běhu na pozadí. Spusťte ho tady a poběží v tomto okně.</string>
     <string name="commandNoticeWindowCrashed">Váš první důstojník se bez udání důvodu zastavil a znovu se nespustil. Spusťte ho znovu tady.</string>
     <string name="commandNoticeWindowHeld">Něco na tomto počítači zastavilo Infinitary během hodiny příliš často, proto aplikace zůstává zastavená. Zjistěte, co ji zastavuje, a pak ji tady znovu spusťte.</string>
     <string name="commandNoticeWindowNotAnswering">Váš první důstojník běží, ale neodpovídá. Restartujte ho, tím se zastaví a znovu spustí, nebo na něj počkejte.</string>
@@ -2231,19 +2233,44 @@
     <string name="commandViewsRightWords">seznam, stoh, konverzace, zobrazení, vpravo</string>
     <string name="commandWhatsNewShow">Zobrazit novinky</string>
     <string name="commandWhatsNewShowWords">vydání, poznámky, změny, verze</string>
+    <string name="communityAbout">O položce</string>
     <string name="communityAdd">Přidat</string>
     <string name="communityAddNamed">Přidat %1$s</string>
     <string name="communityAdded">Přidáno</string>
     <string name="communityAddedNoPanels">Zatím jste nepřidali žádné panely.</string>
     <string name="communityAddedNoRunbooks">Zatím jste nepřidali žádné postupy.</string>
+    <string name="communityAllFiles">Všechny soubory</string>
     <string name="communityAllKinds">Vše</string>
+    <string name="communityBackTo">Zpět na %1$s</string>
     <string name="communityBy">od %1$s · v%2$s</string>
+    <string name="communityByAuthor">od %1$s</string>
+    <string name="communityCrewCare">Důkladnost</string>
+    <string name="communityCrewChanges">Posouzení změny v %1$s</string>
+    <string name="communityCrewCondition">%2$s: %1$s</string>
+    <string name="communityCrewEvery">Všichni členové posádky</string>
+    <string name="communityCrewFiles">Jen v novém projektu nebo v projektu se souborem s názvem %1$s</string>
+    <string name="communityCrewInProject">Projekt</string>
+    <string name="communityCrewKind">Druh úkolu</string>
+    <string name="communityCrewNone">Žádný člen posádky</string>
+    <string name="communityCrewPersonal">Váš osobní pracovní prostor</string>
+    <string name="communityCrewPlace">Místo</string>
+    <string name="communityCrewProject">Projekt</string>
+    <string name="communityCrewProjects">Jen v těchto projektech: %1$s</string>
+    <string name="communityCrewSkills">Jeho dovednosti může otevřít každý člen posádky.</string>
+    <string name="communityCrewWho">Kdo z posádky jej dostane</string>
     <string name="communityDoorPanels">Panely, které lidé sdílejí</string>
     <string name="communityDoorPanelsLine">Najděte panel, který někdo vytvořil, a přidejte si ho.</string>
     <string name="communityDoorRunbooks">Postupy, které lidé sdílejí</string>
     <string name="communityDoorRunbooksLine">Najděte postup, který někdo napsal, a přidejte si ho.</string>
-    <string name="communityFiles">Soubory</string>
+    <plurals name="communityFileCount">
+        <item quantity="one">%1$s soubor</item>
+        <item quantity="few">%1$s soubory</item>
+        <item quantity="many">%1$s souboru</item>
+        <item quantity="other">%1$s souborů</item>
+    </plurals>
     <string name="communityFind">Najít postup nebo panel</string>
+    <string name="communityGuideWhen">První důstojník jej použije, když</string>
+    <string name="communityInside">Co obsahuje</string>
     <string name="communityLicense">Licence</string>
     <string name="communityMine">Moje</string>
     <string name="communityMineFailed">Nepodařilo se načíst, co jste vytvořili.</string>
@@ -2257,6 +2284,7 @@
     <string name="communityMineSignedOut">Přihlaste se v Nastavení ke GitHubu, abyste viděli, zda se položka sdílí.</string>
     <string name="communityMineTakenBack">Stáhli jste to. Kdo si to přidal, má svou kopii dál.</string>
     <string name="communityMineTakingBack">Stahuje se. Než se cokoli změní, zeptá se vás karta.</string>
+    <string name="communityMoreBy">Další od %1$s</string>
     <string name="communityNewestPanels">Nejnovější panely</string>
     <string name="communityNewestRunbooks">Nejnovější postupy</string>
     <string name="communityNoMatch">Nic sdíleného neodpovídá hledání „%1$s“.</string>
@@ -2265,9 +2293,16 @@
     <string name="communityNoPanels">Zatím nejsou sdíleny žádné panely.</string>
     <string name="communityNoRunbooks">Zatím nejsou sdíleny žádné postupy.</string>
     <string name="communityNotRead">Zatím nenačteno.</string>
+    <string name="communityNothing">Nic</string>
     <string name="communityOtherFiles">Nezobrazeno jako text: %1$s.</string>
     <string name="communityOutOfReach">Seznam není dostupný. Naposledy načteno: %1$s.</string>
     <string name="communityOutOfReachNever">Seznam není dostupný. Zkontrolujte připojení k internetu a zkuste to znovu.</string>
+    <plurals name="communityPanelCount">
+        <item quantity="one">%1$s panel</item>
+        <item quantity="few">%1$s panely</item>
+        <item quantity="many">%1$s panelu</item>
+        <item quantity="other">%1$s panelů</item>
+    </plurals>
     <string name="communityPanels">Panely</string>
     <plurals name="communityPanelsBest">
         <item quantity="one">%1$s panel, od nejlepší shody</item>
@@ -2282,6 +2317,12 @@
         <item quantity="other">%1$s panelů, od nejnovějších</item>
     </plurals>
     <string name="communityPanelsPlace">Sdílené panely</string>
+    <plurals name="communityPartCount">
+        <item quantity="one">%1$s část karty</item>
+        <item quantity="few">%1$s části karet</item>
+        <item quantity="many">%1$s části karty</item>
+        <item quantity="other">%1$s částí karet</item>
+    </plurals>
     <string name="communityPlaceWords">najít, přidat, procházet, ostatní lidé</string>
     <string name="communityReading">Načítání seznamu…</string>
     <string name="communityReadingFiles">Načítání souborů…</string>
@@ -2304,6 +2345,12 @@
     <string name="communityRunbooksPlace">Sdílené postupy</string>
     <string name="communityShareNewVersion">Sdílet novou verzi</string>
     <string name="communityShareNewVersionNamed">Sdílet novou verzi: %1$s</string>
+    <plurals name="communityShowAllCount">
+        <item quantity="one">Zobrazit vše (%1$s)</item>
+        <item quantity="few">Zobrazit vše (%1$s)</item>
+        <item quantity="many">Zobrazit vše (%1$s)</item>
+        <item quantity="other">Zobrazit vše (%1$s)</item>
+    </plurals>
     <plurals name="communityShowAllPanels">
         <item quantity="one">Zobrazit %1$s panel</item>
         <item quantity="few">Zobrazit všechny %1$s panely</item>
@@ -2316,11 +2363,23 @@
         <item quantity="many">Zobrazit všech %1$s postupu</item>
         <item quantity="other">Zobrazit všech %1$s postupů</item>
     </plurals>
+    <plurals name="communityShowAllVersions">
+        <item quantity="one">Zobrazit %1$s verzi</item>
+        <item quantity="few">Zobrazit všechny verze (%1$s)</item>
+        <item quantity="many">Zobrazit všechny verze (%1$s)</item>
+        <item quantity="other">Zobrazit všechny verze (%1$s)</item>
+    </plurals>
     <plurals name="communityShowMoreCount">
         <item quantity="one">Zobrazit %1$s další</item>
         <item quantity="few">Zobrazit %1$s další</item>
         <item quantity="many">Zobrazit %1$s dalšího</item>
         <item quantity="other">Zobrazit %1$s dalších</item>
+    </plurals>
+    <plurals name="communitySkillCount">
+        <item quantity="one">%1$s dovednost</item>
+        <item quantity="few">%1$s dovednosti</item>
+        <item quantity="many">%1$s dovednosti</item>
+        <item quantity="other">%1$s dovedností</item>
     </plurals>
     <string name="communityTabFind">Najít</string>
     <string name="communityTabMine">Moje</string>
@@ -2331,6 +2390,13 @@
     <string name="communityTryAgain">Zkusit znovu</string>
     <string name="communityUnreadable">Tato verze Infinitary neumí načíst nejnovější seznam. Aktualizujte Infinitary, abyste ho viděli.</string>
     <string name="communityUpdateThere">Aktualizujte Infinitary na počítači %1$s, abyste viděli, co lidé sdílejí.</string>
+    <string name="communityVersionShared">%2$s, sdíleno %1$s</string>
+    <plurals name="communityVersions">
+        <item quantity="one">Verze</item>
+        <item quantity="few">Verze</item>
+        <item quantity="many">Verze</item>
+        <item quantity="other">Verze</item>
+    </plurals>
     <string name="communityWhichKind">Druh</string>
     <string name="communityWhyGone">Už se nesdílí.</string>
     <string name="communityWhyMoved">Seznam teď pro tuto verzi uvádí jiné soubory, takže ji nelze přidat.</string>
@@ -4316,13 +4382,15 @@
     <string name="mergeContinues">Úkol po tomto sloučení pokračuje.</string>
     <string name="mergeDirectionAsk">Vaše zásada %1$s nechává toto sloučení na vás.</string>
     <string name="mergeDirectionAtVersion">Verze %2$s: %1$s</string>
+    <string name="mergeDirectionBanUnclear">Model pro rozhodování nedokázal určit, zda vaše zásada %1$s toto sloučení zakazuje, takže se vás toto sloučení zeptá.</string>
+    <string name="mergeDirectionHolds">zásada %1$s vám toto sloučení ponechává</string>
     <string name="mergeDirectionInvalidated">zásada už tuto verzi neschvaluje</string>
     <string name="mergeDirectionNone">Na toto sloučení se nevztahuje žádná trvalá zásada.</string>
     <string name="mergeDirectionPermit">Vaše zásada %1$s toto sloučení povoluje.</string>
-    <string name="mergeDirectionReadingStopped">Vaše zásada %1$s by se na toto sloučení vztahovala, ale model pro rozhodování nemohl přečíst její znění pro hodnocení rizika, takže se vás toto sloučení zeptá.</string>
+    <string name="mergeDirectionReadingStopped">Vaše zásada %1$s by se na toto sloučení vztahovala, ale model pro rozhodování nedokázal jasně přečíst, co říká o slučování, takže se vás toto sloučení zeptá.</string>
     <string name="mergeDirectionSource">Podle vaší zásady %1$s: „%2$s“</string>
     <string name="mergeDirectionStale">Toto sloučení potřebuje novou nabídku, protože se změnila verze nebo její schválení.</string>
-    <string name="mergeDirectionUnread">Model pro rozhodování nemohl přečíst vaši zásadu %1$s pro hodnocení rizika, takže se vás toto sloučení zeptá.</string>
+    <string name="mergeDirectionUnread">Model pro rozhodování nedokázal jasně přečíst, co vaše zásada %1$s říká o slučování, takže se vás toto sloučení zeptá.</string>
     <string name="mergeDirectionUnsure">Model pro rozhodování nedokázal určit, zda se na toto sloučení vztahuje některá zásada.</string>
     <string name="mergeDirectionUseOff">Volba „Slučovat podle vašich zásad“ byla vypnuta</string>
     <string name="mergeHeldCommitted">Po zobrazení této karty vznikl ve větvi tohoto úkolu novější commit. Sloučení bude znovu možné, až karta zobrazí novější commit.</string>
@@ -4339,7 +4407,8 @@
     <string name="mergeReadingAskNotAllLow">Zásada vám ponechá změnu, pokud nejsou všechna rizika hodnocena jako nízká.</string>
     <string name="mergeReadingNoHigh">Zásada sloučí změnu jen tehdy, když žádné riziko není hodnoceno jako vysoké.</string>
     <string name="mergeReadingNone">Zásada neuvádí žádné hodnocení rizik.</string>
-    <string name="mergeReadingUnclear">Model pro rozhodování nedokázal z vaší zásady %1$s („%2$s“) vyčíst hodnocení rizik. Každé sloučení podle ní se vás nejdřív zeptá.</string>
+    <string name="mergeReadingUnclear">Model pro rozhodování nedokázal jasně přečíst, co vaše zásada %1$s („%2$s“) říká o slučování. Každé sloučení podle ní se vás nejdřív zeptá.</string>
+    <string name="mergeRecheckAccount">změnil se účet, kterým tento projekt slučuje</string>
     <string name="mergeRecheckAsk">%1$s a po novém přečtení v této verzi vám zásada %2$s toto sloučení ponechává</string>
     <string name="mergeRecheckDirectionAdded">přibyla zásada %1$s</string>
     <string name="mergeRecheckDirectionChanged">zásada %1$s se změnila</string>
@@ -4380,10 +4449,17 @@
     <string name="mergeSetInProject">Určeno nastavením tohoto projektu.</string>
     <string name="mergeStartHoldChanged">Vaše zásada %1$s se po spuštění tohoto úkolu změnila nebo byla vyřazena, takže se vás toto sloučení zeptá.</string>
     <string name="mergeStartHoldRisk">Hodnocení rizik této změny nesplňuje pravidlo pro rizika ve vaší zásadě %1$s, takže se vás toto sloučení zeptá.</string>
-    <string name="mergeStartHoldUnread">Model pro rozhodování nemá z vaší zásady %1$s jasné hodnocení rizik, takže se vás toto sloučení zeptá.</string>
+    <string name="mergeStartHoldUnpermitted">Vaše zásada %1$s neříká, že se změny smí slučovat bez vás, takže se vás toto sloučení zeptá.</string>
+    <string name="mergeStartHoldUnread">Model pro rozhodování nemá jasno v tom, co vaše zásada %1$s říká o slučování, takže se vás toto sloučení zeptá.</string>
     <string name="mergeStartSet">Nastavil váš první důstojník na začátku podle vaší zásady %1$s.</string>
     <string name="mergeStartSetItem">Nastavil váš první důstojník na začátku podle bodu %2$s vaší zásady %1$s.</string>
     <string name="mergeWaitsForReview">Toto sloučení čeká na vaše odpovědi k posouzení:</string>
+    <string name="mergeWordsAsks">Zásada nechává slučování na vás.</string>
+    <string name="mergeWordsBansAll">Zásada zakazuje aplikaci každé sloučení.</string>
+    <string name="mergeWordsBansSome">Zásada zakazuje aplikaci některá sloučení.</string>
+    <string name="mergeWordsNothing">Zásada neříká, kdo slučuje.</string>
+    <string name="mergeWordsPermits">Zásada dovoluje sloučit některé změny, aniž by se vás ptala.</string>
+    <string name="mergeWordsPermitsBansSome">Zásada dovoluje sloučit některé změny, aniž by se vás ptala, a jiné zakazuje.</string>
     <string name="mergedAt">Sloučeno v %1$s</string>
     <string name="mergedChangeNewerOn">Sloučeno %1$s ve službě %2$s, včetně pushe provedeného po schválené verzi</string>
     <string name="mergedChangeOn">Sloučeno %1$s ve službě %2$s</string>
@@ -6689,6 +6765,7 @@
     <string name="recordMovedTo">Přesunuto na model %1$s.</string>
     <string name="recordMovedToProject">přesunut do projektu %2$s jako %1$s (dříve %3$s)</string>
     <string name="recordMovedUnder">nyní pod úkolem „%2$s“ (%1$s)</string>
+    <string name="recordNotOnDisk">Tato změna je provedena, ale disk nepotvrdil její uložení. Výpadek proudu ji může vrátit zpět.</string>
     <string name="recordNoteCrewAnotherComputer">jiný počítač</string>
     <string name="recordNoteCrewAnsweredAskAgain">za člena posádky odpověděl na %1$s „zeptat se znovu“: po dobu %2$s neměl žádnou odpověď</string>
     <plurals name="recordNoteCrewAnsweringAgain">
@@ -6846,6 +6923,7 @@
     <string name="recordNoteMergeBatchLeftOut">Tato změna byla vynechána ze své dávky, protože %1$s. Aktualizujte větev a ukažte novou verzi; ostatní změny pokračovaly.</string>
     <string name="recordNoteMergeBatchLeftOutAhead">Tato změna byla vynechána ze své dávky, protože %1$s. Zatím nelze nic udělat, protože větev, do které míří práce, tuto změnu neobsahuje: její sloučení pokračuje, jakmile se ta dávka sloučí nebo ji ta změna opustí.</string>
     <string name="recordNoteMergeBatchRebuild">Tato změna se střetává s otevřenou dávkou: %2$s. Její člen posádky dostal pokyn, aby ji teď znovu sestavil na verzi dávky %1$s, takže se zařadí do fronty za změny té dávky a za ty, které už čekají.</string>
+    <string name="recordNoteMergeBatchRebuildEarly">Vlastní kontroly této změny ještě běží, ale %2$s. Její člen posádky dostal pokyn, aby ji znovu sestavil na %1$s už teď, a ne až po těchto kontrolách.</string>
     <string name="recordNoteMergeBatchRebuildMain">Tato změna čeká ve frontě na další dávku, ale %2$s. Její člen posádky dostal pokyn, aby ji teď aktualizoval podle větve, do které míří práce, ve verzi %1$s.</string>
     <string name="recordNoteMergeBatchRebuildWaiting">Tato změna čeká ve frontě na další dávku, ale %2$s. Její člen posádky dostal pokyn, aby ji teď znovu sestavil na %1$s, zkušební verzi další dávky, takže se zařadí do fronty za všechny změny, které v tu chvíli čekají.</string>
     <plurals name="recordNoteMergeBatchSentBack">
@@ -8327,7 +8405,7 @@
     <string name="settingsDecisionUseKindReads">Každý nový úkol běží na modelu, který se k dané práci hodí, takže snadné úkoly spotřebují méně z limitu vašeho tarifu. Čte název, cíl a vaše slova k úkolu, jeho projekt a související práci.</string>
     <string name="settingsDecisionUseMergeDoes">Zkontroluje sloučení podle vašich pokynů</string>
     <string name="settingsDecisionUseMergeName">Slučovat podle vašich zásad</string>
-    <string name="settingsDecisionUseMergeReads">Při žádosti o sloučení porovná kartu, názvy a počty změněných souborů, původ úkolu, posouzení a vaše slova s vašimi trvalými zásadami. Žádný diff se neodesílá.</string>
+    <string name="settingsDecisionUseMergeReads">Při žádosti o sloučení porovná kartu, názvy a počty změněných souborů, původ úkolu, posouzení, účet, který by slučoval, a vaše slova s vašimi trvalými zásadami. Žádný diff se neodesílá.</string>
     <string name="settingsDecisionUseReplyChecksDoes">Nabídne zapamatovat si, jak to máte rádi</string>
     <string name="settingsDecisionUseReplyChecksName">Navrhovat trvalé zásady</string>
     <string name="settingsDecisionUseReplyChecksReads">Když svému prvnímu důstojníkovi řeknete, jak chcete mít věci udělané, nabídne, že si to uloží jako trvalou zásadu pro projekt, aby to nebylo nutné říkat znovu. Čte vaše nové odpovědi, konverzaci kolem nich a kartu, na kterou odpovídáte.</string>

@@ -2084,6 +2084,7 @@
     <string name="commandNoticeMacLogUnreadable">Nie udało się uruchomić twojego pierwszego oficera. To konto nie może odczytać logu macOS, w którym może być podana przyczyna.</string>
     <string name="commandNoticeMacNeverRan">System macOS dostał polecenie uruchomienia twojego pierwszego oficera, ale go nie uruchomił. Uruchom go tutaj, aby działał w tym oknie.</string>
     <string name="commandNoticeMacReason">System macOS nie mógł uruchomić twojego pierwszego oficera: %1$s</string>
+    <string name="commandNoticeMacSetting">Możliwe, że macOS nie pozwala Infinitary działać w tle. Jeśli Infinitary jest wyłączone w Ustawieniach systemowych › Ogólne › Rzeczy otwierane podczas logowania, włącz je.</string>
     <string name="commandNoticeNotAnsweringRetry">Twój pierwszy oficer działa, ale nie odpowiada. Poczekaj na niego albo uruchom go tutaj, aby połączyć się z nim ponownie.</string>
     <string name="commandNoticePrivacy">Przed udostępnieniem sprawdź, czy skopiowany dziennik zawiera dane prywatne. Publiczna wersja robocza na GitHubie nie zawiera dziennika.</string>
     <string name="commandNoticeRepeat">Po ponownym uruchomieniu proces zatrzymał się na tym samym etapie. Spróbuj uruchomić pierwszego oficera w tym oknie.</string>
@@ -2115,6 +2116,7 @@
     <string name="commandNoticeTitle">Infinitary nie odpowiada</string>
     <string name="commandNoticeUnreachable">Uruchamianie zakończone, ale to okno nie może się połączyć. Sprawdź, czy oprogramowanie zabezpieczające zezwala Infinitary na połączenia lokalne.</string>
     <string name="commandNoticeWait">Daj mu czas. To okno połączy się automatycznie.</string>
+    <string name="commandNoticeWindowBackground">Twój pierwszy oficer nie mógł dalej działać w tle. Uruchom go tutaj, aby działał w tym oknie.</string>
     <string name="commandNoticeWindowCrashed">Twój pierwszy oficer zatrzymał się bez podania przyczyny i nie uruchomił się ponownie. Uruchom go tutaj, aby znów działał.</string>
     <string name="commandNoticeWindowHeld">Coś na tym komputerze zatrzymywało Infinitary zbyt często w ciągu godziny, dlatego aplikacja pozostaje zatrzymana. Ustal, co ją zatrzymuje, a potem uruchom ją tutaj ponownie.</string>
     <string name="commandNoticeWindowNotAnswering">Twój pierwszy oficer działa, ale nie odpowiada. Uruchom go ponownie, aby go zatrzymać i uruchomić od nowa, albo poczekaj na niego.</string>
@@ -2231,19 +2233,44 @@
     <string name="commandViewsRightWords">lista, stos, rozmowa, widok, w prawo</string>
     <string name="commandWhatsNewShow">Pokaż nowości</string>
     <string name="commandWhatsNewShowWords">wydanie, informacje, zmiany, wersja, nowości</string>
+    <string name="communityAbout">Informacje</string>
     <string name="communityAdd">Dodaj</string>
     <string name="communityAddNamed">Dodaj %1$s</string>
     <string name="communityAdded">Dodano</string>
     <string name="communityAddedNoPanels">Nie masz jeszcze dodanych paneli.</string>
     <string name="communityAddedNoRunbooks">Nie masz jeszcze dodanych procedur.</string>
+    <string name="communityAllFiles">Wszystkie pliki</string>
     <string name="communityAllKinds">Wszystko</string>
+    <string name="communityBackTo">Wróć do: %1$s</string>
     <string name="communityBy">od %1$s · v%2$s</string>
+    <string name="communityByAuthor">od %1$s</string>
+    <string name="communityCrewCare">Staranność</string>
+    <string name="communityCrewChanges">Recenzje zmiany w %1$s</string>
+    <string name="communityCrewCondition">%2$s: %1$s</string>
+    <string name="communityCrewEvery">Każdy członek załogi</string>
+    <string name="communityCrewFiles">Tylko w nowym projekcie lub w projekcie z plikiem o nazwie %1$s</string>
+    <string name="communityCrewInProject">Projekt</string>
+    <string name="communityCrewKind">Rodzaj zadania</string>
+    <string name="communityCrewNone">Żaden członek załogi</string>
+    <string name="communityCrewPersonal">Twoja osobista przestrzeń robocza</string>
+    <string name="communityCrewPlace">Miejsce</string>
+    <string name="communityCrewProject">Projekt</string>
+    <string name="communityCrewProjects">Tylko w tych projektach: %1$s</string>
+    <string name="communityCrewSkills">Każdy członek załogi może otworzyć jej umiejętności.</string>
+    <string name="communityCrewWho">Kto z załogi ją dostaje</string>
     <string name="communityDoorPanels">Panele udostępniane przez innych</string>
     <string name="communityDoorPanelsLine">Znajdź panel, który ktoś przygotował, i dodaj go.</string>
     <string name="communityDoorRunbooks">Procedury udostępniane przez innych</string>
     <string name="communityDoorRunbooksLine">Znajdź procedurę, którą ktoś napisał, i dodaj ją.</string>
-    <string name="communityFiles">Pliki</string>
+    <plurals name="communityFileCount">
+        <item quantity="one">%1$s plik</item>
+        <item quantity="few">%1$s pliki</item>
+        <item quantity="many">%1$s plików</item>
+        <item quantity="other">%1$s pliku</item>
+    </plurals>
     <string name="communityFind">Znajdź procedurę lub panel</string>
+    <string name="communityGuideWhen">Pierwszy oficer używa jej, gdy</string>
+    <string name="communityInside">Co zawiera</string>
     <string name="communityLicense">Licencja</string>
     <string name="communityMine">Moje</string>
     <string name="communityMineFailed">Nie udało się odczytać tego, co masz utworzone.</string>
@@ -2257,6 +2284,7 @@
     <string name="communityMineSignedOut">Zaloguj się do GitHuba w Ustawieniach, aby zobaczyć, czy jest udostępnione.</string>
     <string name="communityMineTakenBack">Wycofano na twoje polecenie. Kto to dodał, zachowuje swoją kopię.</string>
     <string name="communityMineTakingBack">Trwa wycofywanie. Zanim cokolwiek się zmieni, zapyta cię karta.</string>
+    <string name="communityMoreBy">Więcej od %1$s</string>
     <string name="communityNewestPanels">Najnowsze panele</string>
     <string name="communityNewestRunbooks">Najnowsze procedury</string>
     <string name="communityNoMatch">Nic z udostępnionych nie pasuje do „%1$s”.</string>
@@ -2265,9 +2293,16 @@
     <string name="communityNoPanels">Nie udostępniono jeszcze żadnych paneli.</string>
     <string name="communityNoRunbooks">Nie udostępniono jeszcze żadnych procedur.</string>
     <string name="communityNotRead">Jeszcze nie odczytano.</string>
+    <string name="communityNothing">Nic</string>
     <string name="communityOtherFiles">Niepokazywane jako tekst: %1$s.</string>
     <string name="communityOutOfReach">Nie można połączyć się z listą. Ostatni odczyt: %1$s.</string>
     <string name="communityOutOfReachNever">Nie można połączyć się z listą. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
+    <plurals name="communityPanelCount">
+        <item quantity="one">%1$s panel</item>
+        <item quantity="few">%1$s panele</item>
+        <item quantity="many">%1$s paneli</item>
+        <item quantity="other">%1$s panelu</item>
+    </plurals>
     <string name="communityPanels">Panele</string>
     <plurals name="communityPanelsBest">
         <item quantity="one">%1$s panel, od najlepiej pasujących</item>
@@ -2282,6 +2317,12 @@
         <item quantity="other">%1$s panelu, od najnowszych</item>
     </plurals>
     <string name="communityPanelsPlace">Udostępnione panele</string>
+    <plurals name="communityPartCount">
+        <item quantity="one">%1$s część karty</item>
+        <item quantity="few">%1$s części kart</item>
+        <item quantity="many">%1$s części kart</item>
+        <item quantity="other">%1$s części karty</item>
+    </plurals>
     <string name="communityPlaceWords">znajdź, dodaj, przeglądaj, inni</string>
     <string name="communityReading">Odczytywanie listy…</string>
     <string name="communityReadingFiles">Odczytywanie plików…</string>
@@ -2304,6 +2345,12 @@
     <string name="communityRunbooksPlace">Udostępnione procedury</string>
     <string name="communityShareNewVersion">Udostępnij nową wersję</string>
     <string name="communityShareNewVersionNamed">Udostępnij nową wersję: %1$s</string>
+    <plurals name="communityShowAllCount">
+        <item quantity="one">Pokaż wszystkie (%1$s)</item>
+        <item quantity="few">Pokaż wszystkie (%1$s)</item>
+        <item quantity="many">Pokaż wszystkie (%1$s)</item>
+        <item quantity="other">Pokaż wszystkie (%1$s)</item>
+    </plurals>
     <plurals name="communityShowAllPanels">
         <item quantity="one">Pokaż %1$s panel</item>
         <item quantity="few">Pokaż wszystkie %1$s panele</item>
@@ -2316,11 +2363,23 @@
         <item quantity="many">Pokaż wszystkie %1$s procedur</item>
         <item quantity="other">Pokaż wszystkie %1$s procedury</item>
     </plurals>
+    <plurals name="communityShowAllVersions">
+        <item quantity="one">Pokaż %1$s wersję</item>
+        <item quantity="few">Pokaż wszystkie wersje (%1$s)</item>
+        <item quantity="many">Pokaż wszystkie wersje (%1$s)</item>
+        <item quantity="other">Pokaż wszystkie wersje (%1$s)</item>
+    </plurals>
     <plurals name="communityShowMoreCount">
         <item quantity="one">Pokaż jeszcze %1$s</item>
         <item quantity="few">Pokaż jeszcze %1$s</item>
         <item quantity="many">Pokaż jeszcze %1$s</item>
         <item quantity="other">Pokaż jeszcze %1$s</item>
+    </plurals>
+    <plurals name="communitySkillCount">
+        <item quantity="one">%1$s umiejętność</item>
+        <item quantity="few">%1$s umiejętności</item>
+        <item quantity="many">%1$s umiejętności</item>
+        <item quantity="other">%1$s umiejętności</item>
     </plurals>
     <string name="communityTabFind">Znajdź</string>
     <string name="communityTabMine">Moje</string>
@@ -2331,6 +2390,13 @@
     <string name="communityTryAgain">Spróbuj ponownie</string>
     <string name="communityUnreadable">Ta wersja Infinitary nie może odczytać najnowszej listy. Zaktualizuj Infinitary, aby ją zobaczyć.</string>
     <string name="communityUpdateThere">Zaktualizuj Infinitary na komputerze %1$s, aby zobaczyć, co udostępniają inni.</string>
+    <string name="communityVersionShared">%2$s, udostępniono %1$s</string>
+    <plurals name="communityVersions">
+        <item quantity="one">Wersja</item>
+        <item quantity="few">Wersje</item>
+        <item quantity="many">Wersje</item>
+        <item quantity="other">Wersje</item>
+    </plurals>
     <string name="communityWhichKind">Rodzaj</string>
     <string name="communityWhyGone">Nie jest już udostępniane.</string>
     <string name="communityWhyMoved">Lista wskazuje teraz inne pliki dla tej wersji, więc nie można jej dodać.</string>
@@ -4316,13 +4382,15 @@
     <string name="mergeContinues">Po tym scaleniu zadanie trwa dalej.</string>
     <string name="mergeDirectionAsk">Twoja wytyczna %1$s zostawia decyzję o tym scaleniu tobie.</string>
     <string name="mergeDirectionAtVersion">Wersja %2$s: %1$s</string>
+    <string name="mergeDirectionBanUnclear">Modelowi decyzji nie udało się ustalić, czy twoja wytyczna %1$s zabrania tego scalenia, więc to scalenie pyta ciebie.</string>
+    <string name="mergeDirectionHolds">wytyczna %1$s zostawia to scalenie tobie</string>
     <string name="mergeDirectionInvalidated">wytyczna nie zatwierdza już tej wersji</string>
     <string name="mergeDirectionNone">Żadna stała wytyczna nie obejmuje tego scalenia.</string>
     <string name="mergeDirectionPermit">Twoja wytyczna %1$s pozwala na to scalenie.</string>
-    <string name="mergeDirectionReadingStopped">Twoja wytyczna %1$s obejmowałaby to scalenie, ale model decyzji nie odczytał z jej słów oceny ryzyka, więc to scalenie pyta ciebie.</string>
+    <string name="mergeDirectionReadingStopped">Twoja wytyczna %1$s obejmowałaby to scalenie, ale model decyzji nie odczytał jasno, co mówi ona o scalaniu, więc to scalenie pyta ciebie.</string>
     <string name="mergeDirectionSource">Zgodnie z twoją wytyczną %1$s: „%2$s”</string>
     <string name="mergeDirectionStale">To scalenie wymaga nowej propozycji, bo zmieniła się wersja albo jej zatwierdzenie.</string>
-    <string name="mergeDirectionUnread">Model decyzji nie odczytał z twojej wytycznej %1$s oceny ryzyka, więc to scalenie pyta ciebie.</string>
+    <string name="mergeDirectionUnread">Model decyzji nie odczytał jasno, co twoja wytyczna %1$s mówi o scalaniu, więc to scalenie pyta ciebie.</string>
     <string name="mergeDirectionUnsure">Modelowi decyzji nie udało się ustalić, czy jakaś wytyczna obejmuje to scalenie.</string>
     <string name="mergeDirectionUseOff">Wyłączono „Scalanie według twoich wytycznych”</string>
     <string name="mergeHeldCommitted">Po pojawieniu się tej karty na gałęzi tego zadania powstał nowszy commit. Przycisk scalenia wróci, gdy ta karta pokaże nowszy commit.</string>
@@ -4339,7 +4407,8 @@
     <string name="mergeReadingAskNotAllLow">Wytyczna zostawia tobie zmianę, chyba że każde ryzyko jest niskie.</string>
     <string name="mergeReadingNoHigh">Wytyczna scala zmianę tylko wtedy, gdy żadne ryzyko nie jest wysokie.</string>
     <string name="mergeReadingNone">Wytyczna nie wymienia żadnej oceny ryzyka.</string>
-    <string name="mergeReadingUnclear">Model decyzji nie odczytał z twojej wytycznej %1$s („%2$s”) oceny ryzyka. Każde scalenie według niej najpierw pyta ciebie.</string>
+    <string name="mergeReadingUnclear">Model decyzji nie odczytał jasno, co twoja wytyczna %1$s („%2$s”) mówi o scalaniu. Każde scalenie według niej najpierw pyta ciebie.</string>
+    <string name="mergeRecheckAccount">zmieniło się konto, z którego scala ten projekt</string>
     <string name="mergeRecheckAsk">%1$s, a po ponownym odczytaniu tej wersji wytyczna %2$s zostawia to scalenie tobie</string>
     <string name="mergeRecheckDirectionAdded">dodano wytyczną %1$s</string>
     <string name="mergeRecheckDirectionChanged">zmieniła się wytyczna %1$s</string>
@@ -4380,10 +4449,17 @@
     <string name="mergeSetInProject">Ustawione w ustawieniach tego projektu.</string>
     <string name="mergeStartHoldChanged">Twoja wytyczna %1$s zmieniła się lub została wycofana po starcie tego zadania, więc to scalenie pyta ciebie.</string>
     <string name="mergeStartHoldRisk">Oceny ryzyka tej zmiany nie spełniają reguły ryzyka z twojej wytycznej %1$s, więc to scalenie pyta ciebie.</string>
-    <string name="mergeStartHoldUnread">Model decyzji nie ma jasnego odczytu ryzyka z twojej wytycznej %1$s, więc to scalenie pyta ciebie.</string>
+    <string name="mergeStartHoldUnpermitted">Twoja wytyczna %1$s nie mówi, że zmiany można scalać bez ciebie, więc to scalenie pyta ciebie.</string>
+    <string name="mergeStartHoldUnread">Model decyzji nie ma jasnego odczytu tego, co twoja wytyczna %1$s mówi o scalaniu, więc to scalenie pyta ciebie.</string>
     <string name="mergeStartSet">Ustawione przez twojego pierwszego oficera przy starcie tego zadania, zgodnie z twoją wytyczną %1$s.</string>
     <string name="mergeStartSetItem">Ustawione przez twojego pierwszego oficera przy starcie tego zadania, zgodnie z punktem %2$s twojej wytycznej %1$s.</string>
     <string name="mergeWaitsForReview">To scalenie czeka, aż odpowiesz na recenzję:</string>
+    <string name="mergeWordsAsks">Wytyczna zostawia scalanie tobie.</string>
+    <string name="mergeWordsBansAll">Wytyczna zabrania aplikacji wszystkich scaleń.</string>
+    <string name="mergeWordsBansSome">Wytyczna zabrania aplikacji niektórych scaleń.</string>
+    <string name="mergeWordsNothing">Wytyczna nie mówi, kto scala.</string>
+    <string name="mergeWordsPermits">Wytyczna pozwala scalać niektóre zmiany bez pytania ciebie.</string>
+    <string name="mergeWordsPermitsBansSome">Wytyczna pozwala scalać niektóre zmiany bez pytania ciebie, a innych zabrania.</string>
     <string name="mergedAt">Scalono o %1$s</string>
     <string name="mergedChangeNewerOn">Scalono %1$s w serwisie %2$s, razem z wypchnięciem wykonanym po zatwierdzonej wersji</string>
     <string name="mergedChangeOn">Scalono %1$s w serwisie %2$s</string>
@@ -6689,6 +6765,7 @@
     <string name="recordMovedTo">Zmiana na model %1$s.</string>
     <string name="recordMovedToProject">przeniesione do projektu %2$s jako zadanie %1$s (wcześniej %3$s)</string>
     <string name="recordMovedUnder">teraz jest częścią zadania „%2$s” (%1$s)</string>
+    <string name="recordNotOnDisk">Ta zmiana jest wprowadzona, ale dysk nie potwierdził jej zapisania. Przerwa w zasilaniu może ją cofnąć.</string>
     <string name="recordNoteCrewAnotherComputer">inny komputer</string>
     <string name="recordNoteCrewAnsweredAskAgain">na wywołanie %1$s odpowiedziano członkowi załogi „zapytaj ponownie”: przez %2$s nie było odpowiedzi</string>
     <plurals name="recordNoteCrewAnsweringAgain">
@@ -6846,6 +6923,7 @@
     <string name="recordNoteMergeBatchLeftOut">Tę zmianę wyłączono z jej pakietu. Powód: %1$s. Zaktualizuj gałąź i pokaż nową wersję; pozostałe zmiany poszły dalej.</string>
     <string name="recordNoteMergeBatchLeftOutAhead">Tę zmianę wyłączono z jej pakietu. Powód: %1$s. Na razie nic nie da się zrobić, bo gałąź, do której trafia praca, nie zawiera tamtej zmiany: scalenie tej zmiany pójdzie dalej, gdy tamten pakiet zostanie scalony albo tamta zmiana go opuści.</string>
     <string name="recordNoteMergeBatchRebuild">Ta zmiana koliduje z otwartym pakietem: %2$s. Jej członek załogi dostał polecenie, aby teraz przebudować ją na wersji pakietu %1$s, więc trafi do kolejki za zmianami tego pakietu i tymi, które już czekają.</string>
+    <string name="recordNoteMergeBatchRebuildEarly">Własne kontrole tej zmiany jeszcze trwają. Przeszkoda: %2$s. Jej członek załogi dostał polecenie, aby przebudować ją na wersji %1$s teraz, a nie dopiero po tych kontrolach.</string>
     <string name="recordNoteMergeBatchRebuildMain">Ta zmiana czeka w kolejce na następny pakiet. Przeszkoda: %2$s. Jej członek załogi dostał polecenie, aby teraz zaktualizować ją względem gałęzi, do której trafia praca, w wersji %1$s.</string>
     <string name="recordNoteMergeBatchRebuildWaiting">Ta zmiana czeka w kolejce na następny pakiet. Przeszkoda: %2$s. Jej członek załogi dostał polecenie, aby teraz przebudować ją na wersji %1$s, próbnej wersji następnego pakietu, więc trafi do kolejki za wszystkimi zmianami, które będą wtedy czekać.</string>
     <plurals name="recordNoteMergeBatchSentBack">
@@ -8327,7 +8405,7 @@
     <string name="settingsDecisionUseKindReads">Każde nowe zadanie działa na modelu dopasowanym do pracy, więc łatwe zadania zużywają mniej limitu twojego planu. Odczytuje tytuł i cel zadania, twoje słowa, jego projekt i powiązaną pracę.</string>
     <string name="settingsDecisionUseMergeDoes">Sprawdza scalenie pod kątem twoich wytycznych</string>
     <string name="settingsDecisionUseMergeName">Scalanie według twoich wytycznych</string>
-    <string name="settingsDecisionUseMergeReads">Gdy pojawia się prośba o scalenie, porównuje kartę, nazwy zmienionych plików i liczby zmienionych wierszy, pochodzenie zadania, recenzję i twoje słowa z twoimi stałymi wytycznymi. Treść zmian nie jest wysyłana.</string>
+    <string name="settingsDecisionUseMergeReads">Gdy pojawia się prośba o scalenie, porównuje kartę, nazwy zmienionych plików i liczby zmienionych wierszy, pochodzenie zadania, recenzję, konto, które by scalało, i twoje słowa z twoimi stałymi wytycznymi. Treść zmian nie jest wysyłana.</string>
     <string name="settingsDecisionUseReplyChecksDoes">Proponuje zapamiętać, jak lubisz pracować</string>
     <string name="settingsDecisionUseReplyChecksName">Proponowanie stałych wytycznych</string>
     <string name="settingsDecisionUseReplyChecksReads">Gdy mówisz pierwszemu oficerowi, jak lubisz, żeby coś było robione, proponuje zachowanie tego jako stałej wytycznej dla projektu, żeby nie trzeba było tego powtarzać. Odczytuje twoje nowe odpowiedzi, rozmowę wokół nich i kartę, na którą odpowiadasz.</string>
