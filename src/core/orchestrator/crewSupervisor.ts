@@ -798,8 +798,7 @@ export class CrewSupervisor {
       steer: (taskId, wake) => this.steer.steerInternal(taskId, wake, SUPERVISOR_STEER),
       takeBack: (taskId, ids) => this.steer.takeBack(taskId, ids),
       unheardRows: (taskId) => this.facts.unheardRows(taskId),
-      stopped: (taskId) =>
-        this.tasks.get(taskId)?.turn.stage === "stopped" || this.stoppedSinceRequest(taskId),
+      stopped: (taskId) => this.facts.stopped(taskId),
       startTask: (spec) => this.starts.startTask(spec),
       reviewBuilderOf: (record) => this.reviewReads.reviewBuilderOf(record),
       heldModel: (deviceId, bucket) => this.starts.spent.held(deviceId, bucket),
@@ -1002,19 +1001,6 @@ export class CrewSupervisor {
     this.starts.spent.withdrawLeftovers();
     endReadsCutOff(options.tasks, this.cards, [PLAN_CRITIQUE, REVIEW_ADVICE]);
     this.cards.recheckHeld("restart");
-  }
-
-  /**
-   * A stop reached the task's running turn and it has made no model request since. Such a turn
-   * rests as idle, so only its timeline tells the stop from an ordinary end.
-   */
-  private stoppedSinceRequest(taskId: string): boolean {
-    const last = this.options.cacheReadings?.(taskId, 1)[0];
-    // A row saved before the app kept request starts, or whose start it did not hear, holds none.
-    const since = last ? (last.requestStartedAt ?? last.at) : 0;
-    return this.options.tasks
-      .eventsOfKindBetween(taskId, "interrupted", since, this.now())
-      .some((event) => event.data?.effect === "aborted-turn");
   }
 
   /**
