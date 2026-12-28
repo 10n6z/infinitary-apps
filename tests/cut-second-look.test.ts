@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { JOB_CONFIRM_STEPS } from "../scripts/batch-stop.mjs";
 import {
@@ -10,6 +12,7 @@ import {
   WINDOWS_CONFIRM_STEP,
 } from "../scripts/cut-second-look.mjs";
 import { groupConfirmFiles } from "../scripts/group-confirm.mjs";
+import { hostEnv } from "../src/core/hostEnv";
 import {
   githubScript,
   hookedClient,
@@ -19,6 +22,7 @@ import {
   workflowString,
   workflowValue,
 } from "./helpers/releaseWorkflows";
+import { scratchDir } from "./helpers/scratchDirs";
 import { runWindowsTests } from "./helpers/windowsTestsStep";
 
 // The approved plan for the captain's "how can we get these flakes fixed for
@@ -378,18 +382,55 @@ describe("the release record's line", () => {
   });
 
   it("reaches the record's notes and the publication's summary, for an alpha only", () => {
-    const steps = { "second-looks": { outputs: { record: LINE } } };
     const record = release.upload?.steps?.find((step) => step.id === "private");
-    expect(workflowString(record?.env?.SECOND_LOOKS ?? "", { steps })).toBe(LINE);
-    const output = workflowString(release.upload?.outputs?.second_looks ?? "", { steps });
     const summary = release.publish?.steps?.find(
       (step) => step.name === "Summarize the publication",
     );
-    expect(
-      workflowString(summary?.env?.SECOND_LOOKS ?? "", {
-        needs: { upload: { outputs: { second_looks: output } } },
-      }),
-    ).toBe(LINE);
+    /** The file each step's own script wrote when the reading gave `line`, uploads stood in for. */
+    const written = (line: string) => {
+      const temp = scratchDir("infinitary-second-look-record-");
+      mkdirSync(join(temp, "packaging"));
+      mkdirSync(join(temp, "scripts"));
+      writeFileSync(join(temp, "packaging/alpha-notice.txt"), "The alpha notice.\n");
+      writeFileSync(
+        join(temp, "scripts/publish-release-asset.sh"),
+        '#!/bin/sh\necho sha256=abc >> "$GITHUB_OUTPUT"\n',
+        { mode: 0o755 },
+      );
+      const run = (step: Step | undefined, SECOND_LOOKS: string) => {
+        const result = spawnSync("bash", ["-eo", "pipefail", "-c", step?.run ?? "exit 1"], {
+          cwd: temp,
+          env: {
+            ...hostEnv(),
+            ...Object.fromEntries(Object.keys(step?.env ?? {}).map((name) => [name, ""])),
+            ...{ RUNNER_TEMP: temp, GITHUB_OUTPUT: join(temp, "output") },
+            ...{ GITHUB_STEP_SUMMARY: join(temp, "summary"), GITHUB_REPOSITORY: "a/b" },
+            ...{ CHANNEL: "alpha", VERSION: "0.8.23-alpha.289", DRY_RUN: "false" },
+            ...{ TAG_NAME: "v0.8.23-alpha.289", ZIP_NAME: "a.zip", ARTIFACT: "a.zip" },
+            ...{ ARTIFACT_SHA256: "abc", SOURCE_COMMIT: "c0ffee", WINDOWS_NAME: "a.exe" },
+            ...{ HIGHLIGHTS: "", PROMOTED_FROM: "", ALPHA_RUN: "" },
+            SECOND_LOOKS,
+          },
+          encoding: "utf8",
+        });
+        expect(result.status, result.stderr).toBe(0);
+      };
+      const steps = { "second-looks": { outputs: { record: line } } };
+      run(record, workflowString(record?.env?.SECOND_LOOKS ?? "", { steps }));
+      const second_looks = workflowString(release.upload?.outputs?.second_looks ?? "", { steps });
+      const needs = { upload: { outputs: { second_looks } } };
+      run(summary, workflowString(summary?.env?.SECOND_LOOKS ?? "", { needs }));
+      return [join(temp, "private-release/notes.md"), join(temp, "summary")].map((file) =>
+        readFileSync(file, "utf8"),
+      );
+    };
+    const [notes, page] = written(LINE);
+    const [plainNotes, plainPage] = written("");
+    // The line is all a second look adds to either.
+    expect(notes!.replace(`\n${LINE}\n`, "")).toBe(plainNotes);
+    expect(notes).toContain(`\n${LINE}\n`);
+    expect(page!.replace(`${LINE}\n`, "")).toBe(plainPage);
+    expect(page).toContain(`${LINE}\n`);
     const reads = (channel: string) =>
       workflowValue(readStep?.if ?? "", { needs: { resolve: { outputs: { channel } } } });
     expect([reads("alpha"), reads("stable")]).toEqual([true, false]);
