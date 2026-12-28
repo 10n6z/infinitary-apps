@@ -890,6 +890,7 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
       new DecisionStore(db).recordSort(row);
       effect?.();
     },
+    heldPartSince: (taskId, since) => new DecisionStore(db).heldPartSince(taskId, since),
     broadcastEvent: (event: FmEvent) => events.push(event),
     broadcastCards: (snapshot: Card[]) => {
       cards = snapshot;
