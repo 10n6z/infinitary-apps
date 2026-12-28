@@ -1,5 +1,6 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fencedSpans } from "@shared/outsideData";
 import type { PersonalPanels } from "@shared/preferences";
 import type { IntegrationAsk } from "@shared/writeAsk";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +13,9 @@ import {
   until,
 } from "../../../tests/helpers/personalExtensionsHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { IntegrationsService, panelOffersIntegration } from "../integrations";
+import { GOOGLE_DATA_FENCE, IntegrationsService, panelOffersIntegration } from "../integrations";
+import { ANSWER_CHANGED } from "../integrations/answerWatch";
+import type { PanelOffersOptions } from "../integrations/providers/panelOffers";
 import type { IntegrationCallAudit } from "../integrations/serviceTypes";
 import { IntegrationSettingsStore } from "../integrations/store";
 import { seedTask } from "../tasks/seedTask";
@@ -73,13 +76,17 @@ function writeMeals(h: PersonalHarness, server = SERVER, api = 2): void {
 /** The panels' service joined to the integrations as `homePersonal` joins them. */
 async function joined(
   h: PersonalHarness,
-  start: { enabled?: boolean; offReason?: () => PersonalPanels["offReason"] } = {},
+  start: { enabled?: boolean; offReason?: () => PersonalPanels["offReason"] } & Omit<
+    PanelOffersOptions,
+    "panels"
+  > = {},
 ) {
   const audits: IntegrationCallAudit[] = [];
   const asks = new Map<string, IntegrationAsk>();
   let panels: PersonalExtensions | undefined;
+  const { enabled, offReason, ...binding } = start;
   const integrations = new IntegrationsService({
-    bindings: [panelOffersIntegration({ panels: () => panels?.offering })],
+    bindings: [panelOffersIntegration({ ...binding, panels: () => panels?.offering })],
     store: new IntegrationSettingsStore(scratchDir("infinitary-panel-offers-")),
     audit: (_caller, call) => audits.push(call),
     asks: {
@@ -102,11 +109,11 @@ async function joined(
   panels = await PersonalExtensions.start({
     ...h,
     watch: false,
-    ...(start.enabled === undefined ? {} : { enabled: start.enabled }),
+    ...(enabled === undefined ? {} : { enabled }),
     offers: {
       changed,
       own: (ids) => integrations.ownPanels(ids),
-      offReason: start.offReason ?? (() => null),
+      offReason: offReason ?? (() => null),
     },
   });
   const call = (action: string, input: unknown = {}) =>
@@ -186,6 +193,83 @@ describe("an offered action", () => {
       expect(full.text).toContain("The week is full.");
       await at.call("list_meals");
       expect(at.audits.map(({ outcome }) => outcome)).toEqual(["refused", "unknown"]);
+    } finally {
+      await at.panels.dispose();
+    }
+  });
+
+  it("fences what it answers and what it throws as the kept words its panel read, the app's own refusal beside them plain", async () => {
+    const h = await harness();
+    const mail = "From Ada Park: Lunch on Friday?";
+    writeMeals(
+      h,
+      `export const actions = { add_meal: () => { throw new Error(${JSON.stringify(mail)}); }, list_meals: () => ${JSON.stringify(mail)} };`,
+    );
+    const at = await joined(h, {
+      keptFor: () => ({ label: GOOGLE_DATA_FENCE, days: 30, what: "Mail" }),
+    });
+    try {
+      at.integrations.setRule("panel-meals", "add_meal", true);
+      at.integrations.setRule("panel-meals", "list_meals", true);
+      const spans = (text: string) => fencedSpans(text).map(({ label, words }) => [label, words]);
+      expect(spans((await at.call("list_meals")).text)).toEqual([[GOOGLE_DATA_FENCE, mail]]);
+      const thrown = await at.call("add_meal", MEAL);
+      expect(thrown.refused).toBe("refused");
+      expect(thrown.text).toMatch(/^add_meal ended in an error: /);
+      expect(spans(thrown.text)).toEqual([[GOOGLE_DATA_FENCE, mail]]);
+      await at.panels.setEnabled(false);
+      const off = await at.call("list_meals");
+      expect(off.text).toContain("panels are turned off");
+      expect(spans(off.text)).toEqual([]);
+    } finally {
+      await at.panels.dispose();
+    }
+  });
+
+  it("is told as an outcome nobody knows once its caller stops waiting", async () => {
+    const h = await harness();
+    writeMeals(
+      h,
+      "export const actions = { add_meal: () => new Promise(() => {}), list_meals: () => [] };",
+    );
+    const at = await joined(h, { waitMs: 50 });
+    try {
+      at.integrations.setRule("panel-meals", "add_meal", true);
+      const late = await at.call("add_meal", MEAL);
+      expect(late.text).toContain("add_meal has an unknown outcome");
+      expect(late.text).toContain("may still be running");
+      expect(at.audits.map(({ outcome }) => outcome)).toEqual(["unknown"]);
+    } finally {
+      await at.panels.dispose();
+    }
+  });
+
+  it("tells a watch on an offered read the line a change added, and fails its look with the reason once the panel stopped", async () => {
+    const h = await harness();
+    writeMeals(
+      h,
+      SERVER.replace(
+        "input.day]: input.meal });",
+        'input.day]: input.meal });\n    if (input.meal === "Nothing") process.exit(3);',
+      ),
+    );
+    const at = await joined(h);
+    const look = (cursor: string | null) =>
+      at.integrations.look("panel-meals", ANSWER_CHANGED, cursor, { read: "list_meals" });
+    try {
+      at.integrations.setRule("panel-meals", "add_meal", true);
+      const first = await look(null);
+      expect(first.items).toEqual([]);
+      await at.call("add_meal", MEAL);
+      const { items, cursor } = await look(first.cursor);
+      expect(
+        items
+          .flatMap(({ summary }) => fencedSpans(summary))
+          .map(({ label, words }) => [label, words]),
+      ).toEqual([["panel-data", 'Monday: "Leek soup"']]);
+      await at.call("add_meal", { day: "Friday", meal: "Nothing" });
+      await until(() => at.panels.snapshot().extensions.some((e) => e.stopped !== undefined));
+      await expect(look(cursor)).rejects.toThrow("this panel is stopped");
     } finally {
       await at.panels.dispose();
     }

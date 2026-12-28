@@ -38,10 +38,15 @@ export type OfferingPanels = {
 };
 
 /**
- * How a run ended: `refused` ran nothing or the action itself failed;
- * `lost` is a process that ended under it, so what it wrote is not known.
+ * How a run ended: `refused` ran nothing or the action itself failed, whose
+ * own words are then `said` and end `refused` after the app's
+ * (`IntegrationAnswer.said`); `lost` is a process that ended under it, so
+ * what it wrote is not known.
  */
-export type OfferRun = { value: unknown } | { refused: string; invalid?: true } | { lost: string };
+export type OfferRun =
+  | { value: unknown }
+  | { refused: string; invalid?: true; said?: string }
+  | { lost: string };
 
 /** Words a panel holds, which its code may have read from anywhere: fenced, and kept no days. */
 export const PANEL_FENCE = "panel-data";
@@ -148,7 +153,11 @@ export function panelOffersIntegration(options: PanelOffersOptions): Integration
     );
     if ("lost" in ended) throw new IntegrationOutcomeUnknown(ended.lost);
     if ("refused" in ended)
-      return { text: ended.refused, refused: ended.invalid ? "invalid" : "refused" };
+      return {
+        text: ended.refused,
+        refused: ended.invalid ? "invalid" : "refused",
+        ...(ended.said ? { said: ended.said } : {}),
+      };
     return { text: answerText(ended.value) };
   };
 

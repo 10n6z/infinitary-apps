@@ -4,7 +4,7 @@ import type { PanelOffer, PersonalManifest } from "@shared/personal/contracts";
 import { personalManifestSchema } from "@shared/personal/manifest";
 import type { PersonalPanels } from "@shared/preferences";
 import type { OfferingPanel, OfferRun } from "../integrations";
-import { type PanelRuntime, stoppedLine } from "../panels/panelRuntimes";
+import { PanelActionError, type PanelRuntime, stoppedLine } from "../panels/panelRuntimes";
 import type { PanelStop } from "../panels/panelStops";
 import { errorText } from "./errorText";
 import { hasOwnPanelFolder } from "./offPanelInventory";
@@ -107,6 +107,12 @@ export class OfferedPanels {
     try {
       return { value: await runtime.invoke(action, input) };
     } catch (error) {
+      if (error instanceof PanelActionError)
+        return {
+          // i18n-exempt: words served to the first mate and the crew, which stay English
+          refused: `${action} ended in an error: ${error.message}`,
+          said: error.message,
+        };
       // A process that ended under the call may have written before it did.
       if (runtime.state !== "running") return { lost: errorText(error) };
       return { refused: errorText(error) };
@@ -118,11 +124,15 @@ export class OfferedPanels {
     this.resting = [...this.host.loaded()].flatMap((entry) => offeringOf(entry) ?? []);
   }
 
-  /** Every panel loaded again: the list is the loaded ones' alone. */
-  loadedAll(): void {
+  /**
+   * Every panel loaded again: the list is the loaded ones' alone. Awaited by
+   * the scan, so a deleted panel's rules are gone before the scan that could
+   * find a new panel under its id.
+   */
+  async loadedAll(): Promise<void> {
     this.resting = [];
     this.tell();
-    void this.sweep();
+    await this.sweep();
   }
 
   /** While the panels are off: what their manifests offer, read without running any of their code. */

@@ -1164,7 +1164,7 @@ export class PersonalExtensions {
     this.refusedRunbookPanels = refused;
     this.workspaceWatch.lastFingerprint = fingerprint;
     this.pushIfChanged();
-    this.offered.loadedAll();
+    await this.offered.loadedAll();
   }
 
   /** The panel on the rails: the working files, or the last commit of one being built. */
