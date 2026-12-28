@@ -808,6 +808,50 @@ describe("the crewmate tool spec", () => {
     expect(claudeDelegate.calls).toEqual(piDelegate.calls);
   });
 
+  it("refuses a consent mark written inside an action on both runtimes rather than dropping it (#2786)", async () => {
+    // Dropped, the card went up as an ordinary choice: the press kept no yes, and Decide
+    // automatically answered a consent that waits for the person (INF-20645).
+    const allows = { action: "yes", covers: "One sign-in with your meter account" };
+    const card = {
+      title: "Use your meter account for one check",
+      body: "<p>The check signs in once and reads one page.</p>",
+    };
+    const yes = { id: "yes", label: "Allow", default: true };
+    const no = { id: "no", label: "Not now" };
+    const misplaced = { ...card, actions: [{ ...yes, allows }, no] };
+    const placed = { ...card, actions: [yes, no], allows };
+    const refusal = /action "yes" holds allows, .*beside actions, not inside one/;
+
+    const piDelegate = crewmateToolDelegate();
+    const piTool = createCrewmateTools(piDelegate).find(
+      (tool) => tool.name === "emit_card",
+    ) as PiTool;
+    // What Pi's agent loop hands the tool after checking the call against its schema.
+    const piArgs = (args: object) =>
+      validateToolArguments(
+        piTool as never,
+        { type: "toolCall", id: "call-1", name: "emit_card", arguments: args } as never,
+      );
+    await expect(runPi(piTool, piArgs(misplaced))).rejects.toThrow(refusal);
+    expect(piDelegate.calls).toEqual([]);
+
+    const claudeDelegate = crewmateToolDelegate();
+    const claudeTool = claudeCrewmateTools(claudeDelegate).find(
+      (tool) => tool.name === "emit_card",
+    ) as ClaudeTool;
+    // What the Claude client hands the tool after parsing the call with the served schema.
+    const claudeArgs = (args: object) =>
+      z.object(claudeTool.inputSchema as Record<string, z.ZodType>).parse(args);
+    await expect(runClaude(claudeTool, claudeArgs(misplaced))).rejects.toThrow(refusal);
+    expect(claudeDelegate.calls).toEqual([]);
+
+    // Moved where the refusal says, the mark reaches the host on both.
+    await runPi(piTool, piArgs(placed));
+    await runClaude(claudeTool, claudeArgs(placed));
+    for (const { calls } of [piDelegate, claudeDelegate])
+      expect(calls).toEqual([{ callback: "onCard", input: expect.objectContaining({ allows }) }]);
+  });
+
   it("takes a completion decision that declares the merge without a label on both runtimes (FI3-249)", async () => {
     // The crewmate is told the host attaches the completion buttons and to
     // declare no labels, so its schema must let the merge go unlabeled; the
