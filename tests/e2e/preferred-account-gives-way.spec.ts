@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import * as m from "../../src/shared/i18n/messages.generated";
+import type { CatalogModelView } from "../../src/shared/quota";
 import { scratchDir } from "../helpers/scratchDirs";
 import {
   CLAUDE_CREW_ACCOUNT,
@@ -13,6 +14,7 @@ import { MOCK_KEY_PROVIDER_ID } from "./mockModels";
 import { type MockProviderServer, SPAWN_PROMPT_MARKER, startMockProvider } from "./mockProvider";
 import { feedLine } from "./rails";
 import { readSavedData } from "./savedData";
+import { claudeStarter } from "./starters";
 
 /**
  * #921: with the Claude account set to Prefer for crew work nearly spent and
@@ -29,6 +31,28 @@ const LINE = m.crewmatePreferredPassedOver({
   provider: "Claude",
   floor: "10",
 });
+
+/**
+ * The catalog a reading carries: Claude's models as the preferred account
+ * reads, and OpenRouter's with room beside them. A catalog that names no
+ * Claude model leaves Claude out of what routing may pick.
+ */
+const CATALOG: CatalogModelView[] = [
+  ...[claudeStarter("high"), claudeStarter("medium")].map((model) => ({
+    provider: "claude",
+    id: model.id,
+    label: model.name,
+    effectivePercentRemaining: 5,
+  })),
+  {
+    provider: MOCK_KEY_PROVIDER_ID,
+    id: FIRSTMATE_MODEL_KEY.slice(MOCK_KEY_PROVIDER_ID.length + 1),
+    label: "OpenAI: GPT Luna Latest",
+    effectivePercentRemaining: 50,
+    spendPriority: -0.3,
+    lastsThroughReset: false,
+  },
+];
 
 let launched: LaunchedApp | undefined;
 let mockProvider: MockProviderServer | undefined;
@@ -75,15 +99,7 @@ test("crew work leaves a nearly spent preferred Claude account for the fuller on
       reuseMockProvider: mockProvider as MockProviderServer,
       allowance: { percentRemaining: 5 },
       otherClaude: FULLER,
-      // The other provider the work left for: OpenRouter's model, with room.
-      catalog: [
-        {
-          provider: MOCK_KEY_PROVIDER_ID,
-          id: FIRSTMATE_MODEL_KEY.slice(MOCK_KEY_PROVIDER_ID.length + 1),
-          label: "OpenAI: GPT Luna Latest",
-          effectivePercentRemaining: 50,
-        },
-      ],
+      catalog: CATALOG,
     });
   const onFuller = {
     accountId: FULLER.id,
@@ -92,6 +108,11 @@ test("crew work leaves a nearly spent preferred Claude account for the fuller on
 
   launched = await launch();
   const { userDataDir } = launched;
+  // OpenRouter's model serves hard tasks too, so nearly spent Claude would lose the work to it.
+  await launched.page.evaluate(
+    (key) => window.infinitary.models.setSlotMembership(key, "high", true),
+    FIRSTMATE_MODEL_KEY,
+  );
   expect(await startTask(launched, "Oil the capstan")).toEqual(onFuller);
   // The start's own account decision says why the preferred account was passed over.
   const reasons = readSavedData(userDataDir, (db) =>
