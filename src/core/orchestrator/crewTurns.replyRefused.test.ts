@@ -97,7 +97,7 @@ describe("a crewmate whose custom connection's reply the app refuses", () => {
       "the app itself refused its model's reply by one rule, 3 times in a row",
     );
     expect(wake).toContain("a tool by a name over 64 characters, the most Infinitary accepts");
-    expect(wake).toContain("steer_crewmate with new words");
+    expect(wake).toContain("infinitary-crew-axi steer with new words");
     expect(wake).not.toContain("the provider refused");
     expect(record(harness).attention).toMatchObject({
       title: "Stuck at its provider",
@@ -117,9 +117,11 @@ describe("a crewmate whose custom connection's reply the app refuses", () => {
     const [wake] = stuckWakes(ops);
     expect(wake).toContain("a tool call id it had already used in this conversation");
     expect(wake).toContain("No later try in that conversation can pass");
-    expect(wake).toContain(`update_task task ${tasks.get(taskId)?.key} unstick restart`);
+    expect(wake).toContain(
+      `infinitary-task-axi update task ${tasks.get(taskId)?.key} unstick restart`,
+    );
     // New words would join the conversation no request can carry.
-    expect(wake).not.toContain("steer_crewmate");
+    expect(wake).not.toContain("infinitary-crew-axi steer");
     expect(await supervisor.turns.unstick(taskId, "restart")).toMatchObject({ ok: true });
     await settle();
     const reopened = crewmate.promptCalls.at(-1);

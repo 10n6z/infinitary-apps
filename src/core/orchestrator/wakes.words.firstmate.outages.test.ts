@@ -220,7 +220,7 @@ const CASES: WordsCases<FirstmateOutageWakeKind> = {
         },
       },
       words:
-        '[fm-op] crewmate 61 on task 479823ee "Restructure the wakes file" is stuck on its custom connection: the app itself refused its model\'s reply by one rule, 3 times in a row since 2026-11-11T00:55:00.000Z: The model called a tool by a name over 64 characters, the most Infinitary accepts. The host stopped retrying and keeps its guidance; nothing is lost. Answer it one way: steer_crewmate with new words; update_task task INF-3570 unstick restart, to continue in a fresh conversation from its brief and record. If the answer meets the same refusal, you hear at once. Until you answer it counts as idle.',
+        '[fm-op] crewmate 61 on task 479823ee "Restructure the wakes file" is stuck on its custom connection: the app itself refused its model\'s reply by one rule, 3 times in a row since 2026-11-11T00:55:00.000Z: The model called a tool by a name over 64 characters, the most Infinitary accepts. The host stopped retrying and keeps its guidance; nothing is lost. Answer it one way: infinitary-crew-axi steer with new words; infinitary-task-axi update task INF-3570 unstick restart, to continue in a fresh conversation from its brief and record. If the answer meets the same refusal, you hear at once. Until you answer it counts as idle.',
     },
     {
       name: "when the app cannot send the conversation at all",
@@ -239,7 +239,7 @@ const CASES: WordsCases<FirstmateOutageWakeKind> = {
         },
       },
       words:
-        '[fm-op] crewmate 61 on task 479823ee "Restructure the wakes file" is stuck on its custom connection: the app itself refuses to send its conversation, since 2026-11-11T00:55:00.000Z: The model sent a tool call id it had already used in this conversation. No later try in that conversation can pass, so new words would meet it too. The host stopped retrying and keeps its guidance; nothing is lost. Answer it one way: update_task task INF-3570 unstick restart, to continue in a fresh conversation from its brief and record; or update_task task INF-3570 unstick move, to move it to Claude Opus 5.5 off Work proxy. If the answer meets the same refusal, you hear at once. Until you answer it counts as idle.',
+        '[fm-op] crewmate 61 on task 479823ee "Restructure the wakes file" is stuck on its custom connection: the app itself refuses to send its conversation, since 2026-11-11T00:55:00.000Z: The model sent a tool call id it had already used in this conversation. No later try in that conversation can pass, so new words would meet it too. The host stopped retrying and keeps its guidance; nothing is lost. Answer it one way: infinitary-task-axi update task INF-3570 unstick restart, to continue in a fresh conversation from its brief and record; or infinitary-task-axi update task INF-3570 unstick move, to move it to Claude Opus 5.5 off Work proxy. If the answer meets the same refusal, you hear at once. Until you answer it counts as idle.',
     },
   ],
   "crash-held": [
