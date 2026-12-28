@@ -71,6 +71,10 @@
   function show() {
     var item = items[index];
     misses = 0; hints = 0; locked = false;
+    // Another window's shorter round can resume over the finish screen.
+    el("prompt").hidden = false;
+    el("main").hidden = false;
+    el("finish").hidden = true;
     L.drawProgress(el("dots"), el("count"), results, index, items.length);
     el("prompt").textContent = item.q;
     el("feedback").textContent = "";

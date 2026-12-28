@@ -75,6 +75,33 @@ function tasksOf(userDataDir: string): TaskRow[] {
   ) as TaskRow[];
 }
 
+/** The card's saved draft and the round staged in it, as any window reads them. */
+const roundDraft = (page: Page, title: string) =>
+  page.evaluate(async (title) => {
+    const { cards } = window.infinitary;
+    const card = (await cards.list()).find((entry) => entry.title === title);
+    const draft = (await cards.drafts?.())?.find((entry) => entry.cardId === card?.id);
+    const round = draft?.answers.find((answer) => answer.name === "round");
+    if (!draft || !round?.values[0]) throw new Error("No saved round");
+    return { draft, round, value: round.values[0] };
+  }, title);
+
+const savedRound = async (page: Page, title: string) => (await roundDraft(page, title)).value;
+
+/** Saves a round the way another window of the card would. */
+async function saveRound(page: Page, title: string, summary: unknown) {
+  const { draft, round } = await roundDraft(page, title);
+  await page.evaluate(
+    ({ draft, answer }) =>
+      window.infinitary.cards.draft?.(draft.cardId, {
+        since: draft.revision,
+        lifecycle: draft.lifecycle,
+        answers: [answer],
+      }),
+    { draft, answer: { ...round, values: [JSON.stringify(summary)] } },
+  );
+}
+
 /** A footer choice, pressed by keyboard the way the journeys of the card stack do. */
 const choose = (page: Page, name: string) =>
   pressKey(page.getByRole("button", { name, exact: true }), "Enter");
@@ -211,6 +238,30 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
       if (evidence) await regionShot(shownEntry(page), join(evidence, "finish-restored.png"));
       await expect(body.locator("#finish")).toContainText(/\b5 of 8\b/);
       await expect(body.locator("#count")).toHaveText("8 of 8");
+      // Another window that fell behind saves a shorter round. The finish screen gives way to
+      // its next question, or the learner has no way on.
+      // The draft follows the card's staging after a pause.
+      await expect
+        .poll(() => savedRound(page, LESSON_ROUND_ONE_TITLE).catch(() => ""))
+        .not.toBe("");
+      const finished = JSON.parse(await savedRound(page, LESSON_ROUND_ONE_TITLE));
+      const behind = finished.items.slice(0, 6);
+      // Counted as the card counts it: a total it would correct is saved back over later writes.
+      await saveRound(page, LESSON_ROUND_ONE_TITLE, {
+        ...finished,
+        done: behind.length,
+        firstTry: behind.filter((item: number[]) => item[1] === 1).length,
+        items: behind,
+      });
+      await expect(body.locator("#finish")).toBeHidden();
+      await expect(body.locator("#prompt")).toHaveText(items[6]?.q ?? "");
+      await expect(body.locator("#choices button", { hasText: items[6]?.correct })).toBeVisible();
+      await expect(body.locator("#count")).toHaveText("7 of 8");
+      if (evidence) await regionShot(shownEntry(page), join(evidence, "finish-left.png"));
+      // The whole round saved again brings the finish screen back for the steps below.
+      await saveRound(page, LESSON_ROUND_ONE_TITLE, finished);
+      await expect(body.locator("#finish")).toBeVisible();
+      await expect(body.locator("#finish")).toContainText(/\b5 of 8\b/);
     });
 
     await test.step("a reply keeps the lesson card shown, and the teacher answers in its thread", async () => {
