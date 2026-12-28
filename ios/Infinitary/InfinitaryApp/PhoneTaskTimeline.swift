@@ -26,10 +26,13 @@ struct PhoneTaskTimelineView: View {
                 .font(PhoneFont.summary).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("task-time-whole")
             HStack(spacing: PhoneTheme.space2) {
-                HStack {
-                    Text(time.moment(time.from))
+                // A task longer than a day names each end's date too, more than half the track holds at large sizes,
+                // so each end wraps rather than end in an ellipsis.
+                HStack(alignment: .top) {
+                    Text(time.moment(time.from)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: PhoneTheme.space2)
-                    Text(time.end()).accessibilityIdentifier("task-time-clock-end")
+                    Text(time.end()).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("task-time-clock-end")
                 }.font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
                 // The clock's ends sit over the track, so they stop where the totals' column starts.
                 if !stacked { totals(nil).frame(height: 0) }

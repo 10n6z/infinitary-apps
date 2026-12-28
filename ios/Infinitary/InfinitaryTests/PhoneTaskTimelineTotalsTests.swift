@@ -5,7 +5,8 @@ import XCTest
 
 /// INF-20150: a lane's total sat in a 64-point column on one line, so a total of an hour or more ended in an ellipsis in
 /// the longer languages, French's `1 h 0 min` among them. In every language the catalog has, at every text size, on the
-/// narrowest iPhone, every total of the Timeline tab stands whole: under a minute, minutes, hours and days.
+/// narrowest iPhone, every total of the Timeline tab stands whole: under a minute, minutes, hours and days. The wider
+/// column leaves the clock's ends less room, and a ten-day task names their dates, so they stand whole too.
 @MainActor final class PhoneTaskTimelineTotalsTests: XCTestCase {
     /// A 375-point iPhone, the narrowest the app runs on, less the record's side padding.
     private static let recordRow: CGFloat = 375 - 32
