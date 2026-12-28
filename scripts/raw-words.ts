@@ -370,6 +370,8 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/browser/window.ts": 24,
   "src/core/claude/claudeAuth.ts": 18,
   "src/core/claude/claudeCli.ts": 1,
+  // Split out of claudeRollingSession.ts with the note it held.
+  "src/core/claude/claudeClientStart.ts": 1,
   "src/core/claude/claudeCostReports.ts": 1,
   "src/core/claude/claudeEvents.ts": 2,
   "src/core/claude/claudeModelCatalog.ts": 2,
@@ -378,7 +380,7 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/claude/claudeProjectResources.ts": 5,
   "src/core/claude/claudeQueryCore.ts": 1,
   "src/core/claude/claudeQuota.ts": 1,
-  "src/core/claude/claudeRollingSession.ts": 8,
+  "src/core/claude/claudeRollingSession.ts": 7,
   "src/core/claude/claudeSessionRecord.ts": 5,
   "src/core/claude/session.ts": 1,
   // Split out of taskClose.ts and placedCopies.ts: the close notes both wrote.
