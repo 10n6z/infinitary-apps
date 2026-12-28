@@ -668,6 +668,23 @@ The row's actions are a fixed table (`DISCORD_ACTIONS`):
 - Changes: add a reaction; edit the bot's own message; and delete the bot's own message, which is destructive.
 
 A send's yes covers the one channel it names (`discordChannelScope`), the person's direct messages being one place; a delete's yes covers only that exact call, so nothing lasts beyond it.
+A send to a forum's post may name its `forum` beside `channel`:
+its yes then covers messages in that forum's posts and nothing else,
+under a place of its own (`forum <id>`),
+so a yes for the forum never covers a channel,
+and a yes for one post,
+or one kept before sends could name a forum,
+never covers the forum.
+Before the card goes up and again before each send,
+the binding reads the post and the forum from Discord (`forumOfPost`) and refuses a post that is not in that forum,
+so a wrong pair raises no card and sends nothing.
+The card names the forum as Discord does,
+with its ID,
+through the binding's optional `scopeWords`,
+which gives the words of a scope only the place itself can name;
+the scope's key,
+which alone decides what a yes covers,
+never comes from it.
 Every post sends `allowed_mentions` with `parse: []`, so it pings only the members its `ping` names, and never @everyone, @here or a role, and a reply never pings its author.
 Answers are fenced as `discord-data`; Discord's Developer Policy sets no number of days, so they are kept for no days as Slack's are, with no sweep.
 A 429 holds that route on that row for Discord's `retry_after`, or a minute, and a global 429 the whole row; a call in the hold fails without reaching Discord.
@@ -684,11 +701,13 @@ The phone gets nothing new: both phone apps read a row's kind as a string and li
 
 A Discord row tells four events (`src/core/integrations/providers/discord/discordEvents.ts`), which Automation rules, task holds and plan parts wait on as they wait on any event:
 
-- "A message is posted in a channel or thread" (`message_posted`),
+- "A message is posted in a channel, thread or forum" (`message_posted`),
   every two minutes:
-  a message by anyone but the bot in the one channel or thread its required `channel` names,
+  a message by anyone but the bot in the one channel, thread or forum its required `channel` names,
   by ID or by a link;
-  a thread's messages come only by naming the thread,
+  a forum tells every message in its posts,
+  a new post's first one included,
+  a text channel's thread is heard only by naming the thread,
   and joins,
   pins and other notices are left out.
   Its optional `from`, a member's ID or a mention such as `<@123456789012345678>`, tells only that member's.
@@ -728,6 +747,25 @@ Each rule keeps its own cursor, made of Discord's own IDs and times:
 
 - Messages: the ID of the newest message read.
   A look reads the messages after it, up to ten pages of 100, and the next look goes on from there.
+- A forum's messages: a floor every post is read from,
+  and the newest message read in each post past it (`ForumPlace`).
+  A look lists the forum's active posts,
+  its archived ones back to the floor,
+  then the active ones again,
+  so a post reopened between the two lists is not missed,
+  and reads only the posts whose newest message is past their place,
+  up to 50 pages of 100;
+  the next look goes on from there.
+  The floor stays ten minutes before the newest moment Discord gave,
+  so a post the lists missed,
+  or whose newest message they gave late,
+  is still read by a later look,
+  and the messages already told after the floor are not told again.
+  That holds while Discord's lag and the look's reading of its lists take less than ten minutes together,
+  and while no post is both reopened and archived during that reading.
+  When ten pages of 100 archived posts do not reach the floor,
+  the look starts again from now and says so,
+  never behind what it already told.
 - Threads: Discord's creation time of the newest opening, with the threads opened at that same moment, since a thread started from a message takes that message's ID, however old the message is.
   A look reads the server's active threads and the channel's archived public ones,
   newest archived first,
@@ -738,6 +776,10 @@ Each rule keeps its own cursor, made of Discord's own IDs and times:
   A look asks each server's search twice, for mentions and for replies to the bot, oldest first, 25 at a time, up to ten pages with something new.
   A mention the search finds more than ten minutes after a newer one is missed.
 - When Discord refuses a later page of messages or of the search, such as with a 429, the look tells what it read and the next goes on from there; a refused first page fails the look.
+  In a forum,
+  a post whose first page is refused waits for the next look while the other posts are told;
+  the look fails when every post it had to read is refused,
+  or when one of its lists is.
   A mention look refused before it reaches anything new goes on from the last one read,
   not ten minutes before it,
   so a busy ten minutes cannot hold it in place;
@@ -1202,6 +1244,12 @@ Transport tests explicitly choose Always allowed for their read fixtures; they d
 `tests/e2e/integration-ask-ahead.spec.ts` asks ahead with three rows on the GitHub stand-in, unticks one, and sees the calls inside the two kept rows run with no card while the call inside the unticked row raises an ordinary ask.
 `tests/e2e/integration-place-always.spec.ts` chooses Always allow here on one task's change on the GitHub stand-in, sees a second task's change there run with no card while its change in another project and its removal ask, the removal's card offering no Always allow, then removes the place in Settings by keys and sees the next change ask.
 Its INF-946 cases hold a name and id while an addition or a sign-in waits and let them go when it ends, check a reset to a default name like a rename, repair a shared name or another's id the same way whatever order the rows come in, and reach a connection by its reference but never a removed one by its name.
+`tests/e2e/integrations-discord-forum.spec.ts` chooses Always allow here on a send to one forum's post on the Discord stand-in,
+sees another task answer another post there with no card,
+a post in another forum refused under that forum's name and asked about under its own,
+and removes the forum's place in Settings.
+`src/core/integrations/providers/discord/discordEvents.test.ts` checks over seeded orders of posts, messages, archives and looks that each message in a forum's posts is told once,
+and `discordIntegration.test.ts` beside it checks over every pair of its stand-in's channels and forums that a yes for one forum covers only that forum's posts.
 The Google case in `googleIntegration.test.ts` renames a server an older version saved as Google, refuses the name while signed out, signs in beside it, and refuses restoring the server's name once Google is renamed Mail (INF-938); the MCP case of INF-948 starts three additions together against stand-in servers and finds two distinct ids and a refusal.
 The GitHub naming journey in `tests/e2e/older-profile.spec.ts` upgrades a real MCP discovery saved under GitHub, checks the explanation and the signed-out name refusal by keys, signs in through the GitHub stand-in, reads projects, restarts, and has a crewmate read both connections by their distinct names.
 The kept-request case in `mcpIntegration.test.ts` approves an ask saved before the repair and observes exactly one change on the original server, with no GitHub write; the event's id stays the same too.
