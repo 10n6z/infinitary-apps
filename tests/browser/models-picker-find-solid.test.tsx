@@ -11,7 +11,8 @@ import { openSize, openWindow } from "./window";
 // field in place while the rows scroll beneath it. On the see-through Mac
 // window Settings paints its boxes at 55%, the picker's lane among them, and
 // the field took that fill too, so the rows scrolling under it showed
-// through. The field paints the theme's solid fill there.
+// through. The field paints the theme's solid fill there, and in either
+// window no row shows in a gap above it.
 
 /** A computed color's alpha: `rgb()` is whole, `rgba()` and `color()` name theirs last. */
 function alpha(color: string): number {
@@ -27,7 +28,7 @@ const model = (n: number): SlotModelView => ({
   slots: n === 0 ? ["high"] : [],
 });
 
-test("a level's model picker keeps its find field solid over the rows scrolling beneath it on the see-through window", async () => {
+test("a level's model picker keeps its find field over the rows scrolling beneath it, solid on the see-through window", async () => {
   const slots: ModelSlotsView = {
     usingDefaults: false,
     byName: [],
@@ -51,15 +52,22 @@ test("a level's model picker keeps its find field solid over the rows scrolling 
   const add = lane.querySelector<HTMLButtonElement>('button[aria-controls="fm-slot-picker-high"]');
   if (!add) throw new Error("The High lane drew no Add model button");
   await userEvent.click(add);
-  const find = page.getByRole("textbox", {
-    name: m.settingsLevelsPickerFindLabel({ level: "High" }),
-  });
-  await expect.element(find).toBeVisible();
+  await expect.poll(() => document.getElementById("fm-slot-picker-high")).not.toBeNull();
   const picker = document.getElementById("fm-slot-picker-high");
-  const band = find.element().parentElement;
+  const find = picker?.querySelector<HTMLInputElement>(
+    `input[placeholder="${m.settingsLevelsPickerFind()}"]`,
+  );
+  const band = find?.parentElement;
   if (!picker || !band) throw new Error("The High lane's picker drew no find field");
+  await expect.element(find).toBeVisible();
   // The rows really do pass beneath the field: the list scrolls.
   expect(picker.scrollHeight).toBeGreaterThan(picker.clientHeight);
+  // Scrolled, the field's band starts at the list's top edge, so no row
+  // shows in a gap above it.
+  picker.scrollTop = 70;
+  await expect
+    .poll(() => band.getBoundingClientRect().top)
+    .toBe(picker.getBoundingClientRect().top + picker.clientTop);
 
   // Those fills hold only while Reduce transparency is off, which a Mac
   // running the test may have on.
