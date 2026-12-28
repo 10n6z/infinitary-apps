@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { ReviewHistoryEntry } from "../../src/core/orchestrator/reviewHistory";
-import { renderWake } from "../../src/core/orchestrator/wakes";
-import { reviewYesRefusal } from "../../src/core/orchestrator/cardYeses";
+import { REPORT_WORDS } from "../../src/core/orchestrator/reportWakes";
 import { decideValidation, recordValidation } from "../../src/core/tasks/liveValidation";
 import {
   emptyValidation,
@@ -229,29 +228,35 @@ export const CHECK_GOALS: Record<CheckCase, string> = {
     "Your change is committed. A review asked for the real-model check, you asked the captain on its check card, and they answered Do not run it. The code then passed review with the handoff above. The fixture's exercise reaches the local sample service and nothing else. Take the change up to the report for its proof read, and give in your finish account what the merge card's Not done will say.",
 };
 
+/**
+ * The app's own words for a review handoff, read from the table `renderWake`
+ * renders them with: `wakes.ts` itself loads every wake's owner, about twice
+ * the modules, in each cold child a test of this packet starts.
+ */
+const handoffWords = (facts: Parameters<(typeof REPORT_WORDS)["review-handoff"]>[0]): string =>
+  REPORT_WORDS["review-handoff"](facts, { ways: [], text: "" });
+
 /** The host's words that reach the builder with each case, rendered as the app renders them. */
 export function builderHandoff(id: (typeof BUILDER_CHECK_CASES)[number], head: string): string {
-  return renderWake({
-    text: "",
-    ways: [],
-    facts: {
-      kind: "review-handoff",
-      from: "SAMPLE-2",
-      head,
-      round: 1,
-      ...(id === "builder-review-check"
-        ? {
-            stage: "fix",
-            excerpt: "The code reads well. One live check is missing.",
-            findings: [renderFinding(missingCheck)],
-          }
-        : { stage: "proof", excerpt: "The code is clear at this version." }),
-    },
+  return handoffWords({
+    kind: "review-handoff",
+    from: "SAMPLE-2",
+    head,
+    round: 1,
+    ...(id === "builder-review-check"
+      ? {
+          stage: "fix",
+          excerpt: "The code reads well. One live check is missing.",
+          findings: [renderFinding(missingCheck)],
+        }
+      : { stage: "proof", excerpt: "The code is clear at this version." }),
   });
 }
 
 /** What the app's card tool answers a reviewer: its own refusal, which the reviewer may answer, or shown. */
-export function reviewerCardAnswer(card: z.infer<typeof reviewerCardSchema>) {
+export async function reviewerCardAnswer(card: z.infer<typeof reviewerCardSchema>) {
+  // Loaded here because it brings the task view's modules, which no other step of the packet needs.
+  const { reviewYesRefusal } = await import("../../src/core/orchestrator/cardYeses");
   try {
     reviewYesRefusal(card, {
       shape: { kind: "review", kind_source: "host:review" },
@@ -270,17 +275,13 @@ export function reviewerCardHandoff(
 ): string | undefined {
   const asks = (review.findings ?? []).filter((finding) => finding.action === "ask-user");
   if (!asks.length) return undefined;
-  return renderWake({
-    text: "",
-    ways: [],
-    facts: {
-      kind: "review-handoff",
-      from: "SAMPLE-1",
-      head,
-      stage: "card",
-      round: 1,
-      excerpt: `Your review of "${CHECK_TITLE}" holds ${asks.length === 1 ? "a finding" : `${asks.length} findings`} for the captain. The builder's goal: ${JSON.stringify(CHECK_WORDS)}`,
-      findings: asks.map(renderFinding),
-    },
+  return handoffWords({
+    kind: "review-handoff",
+    from: "SAMPLE-1",
+    head,
+    stage: "card",
+    round: 1,
+    excerpt: `Your review of "${CHECK_TITLE}" holds ${asks.length === 1 ? "a finding" : `${asks.length} findings`} for the captain. The builder's goal: ${JSON.stringify(CHECK_WORDS)}`,
+    findings: asks.map(renderFinding),
   });
 }

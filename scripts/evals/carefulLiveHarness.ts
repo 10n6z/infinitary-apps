@@ -658,7 +658,7 @@ export async function callCarefulRun(
       } else if (call.tool === "card") {
         if (!isReviewerCheckCase(state.case))
           throw new Error("This case has no reviewer's card to show.");
-        answer = reviewerCardAnswer(call);
+        answer = await reviewerCardAnswer(call);
       } else if (call.tool === "reconcile") {
         answer = {
           outcome: "unknown",
