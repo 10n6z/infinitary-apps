@@ -90,6 +90,7 @@ const requests = {
   // A card shared as a link (docs/card-links.md, "Sharing from a phone"): the first mate's computer builds, seals and
   // sends the copy; the phone only names the card and the author's choices, then reads what came in from the link.
   cardLinks: "inf:card-links:get", cardLinkCard: "inf:card-links:card", cardLinkPreview: "inf:card-links:preview",
+  cardLinkPost: "inf:card-links:post", cardLinkPostSwitch: "inf:card-links:post-switch",
   cardLinkCreate: "inf:card-links:create", cardLinkUpdate: "inf:card-links:update", cardLinkEnd: "inf:card-links:end",
   cardLinkDecision: "inf:card-links:show-decision", cardLinkCounts: "inf:card-link-input:counts",
   cardLinkInput: "inf:card-link-input:card", cardLinkRemove: "inf:card-link-input:remove",
@@ -286,11 +287,13 @@ try {
   // The phone's Report sheet reads and sends a report only through a home that lists this change.
   const outputReportChange = "output-report";
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${outputReportChange}.md`))) throw new Error(`No contract change ${outputReportChange}`);
-  const { CARD_LINK_ALLOWANCE, HIDDEN_WORDS_MAX, HIDDEN_WORD_MAX } = await runner.import<typeof import("../src/shared/cardLinks.ts")>(join(REPO_ROOT, "src/shared/cardLinks.ts"));
+  const { CARD_LINK_ALLOWANCE, HIDDEN_WORDS_MAX, HIDDEN_WORD_MAX, LINK_PREVIEW_WAIT_MS } = await runner.import<typeof import("../src/shared/cardLinks.ts")>(join(REPO_ROOT, "src/shared/cardLinks.ts"));
   const { SHARED_NAME_MAX } = await runner.import<typeof import("../src/shared/share/sharedCard.ts")>(join(REPO_ROOT, "src/shared/share/sharedCard.ts"));
   const cardLinksChange = "card-links";
   const cardLinkInputChange = "card-link-input";
-  for (const change of [cardLinksChange, cardLinkInputChange])
+  // The Share sheet asks what posts and chats would show only of a home that lists this change.
+  const cardLinkPreviewsChange = "card-link-previews";
+  for (const change of [cardLinksChange, cardLinkInputChange, cardLinkPreviewsChange])
     if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${change}.md`))) throw new Error(`No contract change ${change}`);
   // The phone asks the own themes' read only of a home that lists this change, and keeps the last list it read.
   const ownThemesChange = "own-themes-worked";
@@ -481,11 +484,13 @@ public enum PhoneContract {
     public static let outputReport = ${JSON.stringify(outputReportChange)}
     public static let cardLinks = ${JSON.stringify(cardLinksChange)}
     public static let cardLinkInput = ${JSON.stringify(cardLinkInputChange)}
+    public static let cardLinkPreviews = ${JSON.stringify(cardLinkPreviewsChange)}
     public static let shareLinks = ${CARD_LINK_ALLOWANCE.links}
     public static let shareDays = ${CARD_LINK_ALLOWANCE.days}
     public static let shareHiddenWords = ${HIDDEN_WORDS_MAX}
     public static let shareHiddenWord = ${HIDDEN_WORD_MAX}
     public static let shareName = ${SHARED_NAME_MAX}
+    public static let sharePreviewWaitMs = ${LINK_PREVIEW_WAIT_MS}
     public static let takeBackWindowMs: Double = ${TAKE_BACK_WINDOW_MS}
     public static let cards = ${JSON.stringify(reads.cards)}
     public static let feed = ${JSON.stringify(reads.feed)}
@@ -758,7 +763,7 @@ public enum PhoneContract {
       pastCardFiles: pastCardFilesChange,
       planStepsInBody: planStepsInBodyChange,
       androidSystem: androidSystemChange, phoneSceneLevel: phoneSceneLevelChange, taskAsksRead: taskAsksReadChange, outputReport: outputReportChange,
-      cardLinks: cardLinksChange, cardLinkInput: cardLinkInputChange,
+      cardLinks: cardLinksChange, cardLinkInput: cardLinkInputChange, cardLinkPreviews: cardLinkPreviewsChange,
     }).map(([name, value]) => ktConst(name, value)),
     `    val voiceCardActs = ${ktStrings(voiceMoves.VOICE_CARD_ACTS)}.toSet()`,
     `    const val shareLinks = ${CARD_LINK_ALLOWANCE.links}`,
@@ -766,6 +771,7 @@ public enum PhoneContract {
     `    const val shareHiddenWords = ${HIDDEN_WORDS_MAX}`,
     `    const val shareHiddenWord = ${HIDDEN_WORD_MAX}`,
     `    const val shareName = ${SHARED_NAME_MAX}`,
+    `    const val sharePreviewWaitMs: Long = ${LINK_PREVIEW_WAIT_MS}`,
     `    const val takeBackWindowMs: Double = ${ktDouble(TAKE_BACK_WINDOW_MS)}`,
     ktConst("cards", reads.cards),
     ktConst("feed", reads.feed),
