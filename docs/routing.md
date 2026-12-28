@@ -133,6 +133,7 @@ What each use does while it waits:
 | The first mate | Answers still, on the fallback above (`ModelSlots.firstmateRoutable`), since without a model it could not say why the work waits. |
 
 Automatic placement says `LEVELS_WAIT` when every computer it asked was refused for its model and each for this reason, and otherwise the model wait.
+A task it already chose a computer for waits there with the same words.
 
 ## A model that left every level
 
