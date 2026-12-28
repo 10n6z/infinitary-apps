@@ -57,11 +57,15 @@ import type { StartingCommit } from "./changePresentations";
 import type { DraftReadiness } from "./draftReadiness";
 import { mergedAheadWords, mergedStory } from "./mergedStory";
 import { asSentence, openLimitWords, refusedOpenWords } from "./openRefusalWords";
-import { type PriorPublishedStory, priorPublishedStory } from "./priorStory";
+import {
+  isMaintainerForkReview,
+  lookupPriorStory,
+  resolvePlacedBranchRead,
+  resolveRangeHead,
+} from "./priorStory";
 import { publicationRepo } from "./publicationRepo";
 import { carryPassedReview, sameFilesOf, taskChangeReader } from "./reviewCarry";
 import { batchSquash } from "./storySquash";
-import { taskContributesUpstream } from "./workShape";
 
 /**
  * The branch the task's working copy has checked out, read where the task
@@ -252,15 +256,13 @@ export class ChangePublication {
         const current = currentChange(located.record.delivery, located.branch);
         const branch = (await this.presentationBranch(taskId)) ?? current.branch;
         const ledger = this.options.tasks.delivery.changePresentation(taskId, branch);
-        // A selected fork pull request on an upstream contribution is the author's own pull
-        // request, not a maintainer review comment, so prior-story checks still apply to it.
-        const maintainerForkReview = Boolean(
-          fork &&
-            isForkReview(fork) &&
-            !(!located.elsewhere && taskContributesUpstream(located.record, located.repo)),
+        const maintainerForkReview = isMaintainerForkReview(
+          fork,
+          located.elsewhere,
+          located.record,
+          located.repo,
         );
-        // Only a pull request still open for the branch with no closed-task saved story
-        // predates saved stories; a recorded one that has closed is forgotten, as for any new task.
+        // Only an open pull request with no closed-task saved story predates saved stories.
         const open =
           !ledger && !maintainerForkReview && hasChangeRequests(located.forge.kind)
             ? await located.forge.changeFor(
@@ -761,12 +763,11 @@ export class ChangePublication {
     const located = this.context.locate(taskId, "open", "own");
     if ("said" in located) return located.said;
     const { record, forge } = located;
-    // A selected fork pull request on an upstream contribution is the author's own pull request,
-    // not a maintainer review comment, so prior-story adoption and carry stay allowed on it.
-    const maintainerForkReview = Boolean(
-      selected &&
-        isForkReview(selected) &&
-        !(!located.elsewhere && taskContributesUpstream(record, located.repo)),
+    const maintainerForkReview = isMaintainerForkReview(
+      selected,
+      located.elsewhere,
+      record,
+      located.repo,
     );
     if (input.repository !== undefined) {
       const named = this.projectNamed(record, input.repository);
@@ -817,37 +818,22 @@ export class ChangePublication {
       if (selectedRequest !== undefined && existing?.number !== selectedRequest)
         // i18n-exempt: a tool refusal served to the crewmate
         return `The selected ${numberLabel(forge, selectedRequest)} is not the open request for ${branch}. No replacement will be opened.`;
-      // Where this Mac's git reads the branch: by its name, or another branch from the computer
-      // that runs the task at the task's own ref for it (INF-2490). When a placed task carries a
-      // story from its own branch onto an open pull request whose local branch was pruned, bring
-      // the task's own branch home instead so the open pull request's commit is readable here.
-      let read = branch;
-      if (!own && record.deviceId) {
-        try {
-          read = await this.otherBranchHome(record, branch);
-        } catch (caught) {
-          const carryPath =
-            Boolean(existing) &&
-            Boolean(input.branch?.trim()) &&
-            input.presentation !== undefined &&
-            input.body === undefined &&
-            !maintainerForkReview;
-          if (!carryPath || !existing) throw caught;
-          await this.options.bringBranchHome?.(record.id, true);
-          const hasCommit =
-            Boolean(this.options.validateRange) ||
-            Boolean(
-              await git(dir, [
-                "rev-parse",
-                "--verify",
-                "--quiet",
-                `${existing.headSha}^{commit}`,
-              ]).catch(() => ""),
-            );
-          if (!hasCommit) throw caught;
-          read = existing.headSha;
-        }
-      }
+      const read =
+        !own && record.deviceId
+          ? await resolvePlacedBranchRead(
+              dir,
+              existing,
+              Boolean(existing && input.branch?.trim()) &&
+                input.presentation !== undefined &&
+                input.body === undefined &&
+                !maintainerForkReview,
+              Boolean(this.options.validateRange),
+              () => this.otherBranchHome(record, branch),
+              async () => {
+                await this.options.bringBranchHome?.(record.id, true);
+              },
+            )
+          : branch;
       const onto = base ? { base } : await this.openRequestBase(record, forge, branch, existing);
       if ("said" in onto) return onto.said;
 
@@ -1051,16 +1037,13 @@ export class ChangePublication {
       // publishes a draft for its validation keeps its own.
       const batchRoute = batched && !existing && usesStory && !prerequisite;
       noteStep(OPEN_STEPS.branch);
-      // A closed task's local branch may have been pruned after close while the follow-up task
-      // pushed its commit from its own branch, so fall back to the open pull request's commit
-      // when that commit is present in the project's object store.
-      const rangeHead =
-        !this.options.validateRange &&
-        !own &&
-        existing &&
-        !(await git(dir, ["rev-parse", "--verify", "--quiet", `${read}^{commit}`]).catch(() => ""))
-          ? existing.headSha
-          : read;
+      const rangeHead = await resolveRangeHead(
+        dir,
+        read,
+        own,
+        existing,
+        Boolean(this.options.validateRange),
+      );
       // The route determines which commit range this change carries:
       // a held batch's fix from its held version only where its batch carries it as its own
       // difference; any other route opens a pull request that merges the branch whole.
@@ -1374,51 +1357,11 @@ export class ChangePublication {
     return answered;
   }
 
-  /**
-   * Whether an open pull request without a story ledger on `taskId` carries
-   * a saved story from a closed task on the same hosted project, or is still
-   * owned by another open or active task.
-   */
-  async priorStoryFor(
-    taskId: string,
-    forge: Forge,
-    branch: string,
-    existing: ForgeChange,
-  ): Promise<
-    | { kind: "prior"; prior: PriorPublishedStory }
-    | { kind: "active"; said: string }
-    | { kind: "none" }
-  > {
-    if (existing.number === undefined || !hasChangeRequests(forge.kind)) return { kind: "none" };
-    if (!forge.storyDestination && !forge.attachments) return { kind: "none" };
-    const record = this.options.tasks.get(taskId);
-    if (!record) return { kind: "none" };
-    const destination = forge.storyDestination
-      ? await forge.storyDestination()
-      : forge.attachments
-        ? await forge.attachments.destination()
-        : undefined;
-    if (!destination) return { kind: "none" };
-    const candidates = this.options.tasks.delivery.storyCandidatesForPull(
-      record.repoId,
-      branch,
-      existing.number,
+  priorStoryFor(taskId: string, forge: Forge, branch: string, existing: ForgeChange) {
+    const { tasks } = this.options;
+    return lookupPriorStory(taskId, forge, branch, existing, tasks.get(taskId), (repoId, b, n) =>
+      tasks.delivery.storyCandidatesForPull(repoId, b, n),
     );
-    const found = priorPublishedStory({
-      currentTaskId: taskId,
-      branch,
-      number: existing.number,
-      destination,
-      body: existing.body,
-      tasks: candidates,
-    });
-    if (found.kind === "active")
-      return {
-        kind: "active",
-        // i18n-exempt: a tool refusal served to the crewmate
-        said: `${numberLabel(forge, existing.number)} already has an active saved story on task ${found.owner}. Close that task before publishing another story to this pull request.`,
-      };
-    return found;
   }
 
   /**

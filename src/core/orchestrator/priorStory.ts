@@ -1,12 +1,18 @@
 import type { ChangePresentationRecord } from "@shared/changePresentation";
+import { hasChangeRequests } from "@shared/forge";
+import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import {
   hostedPresentation,
   type PresentationDestination,
   sameProjectAnyAudience,
 } from "@shared/presentationDestination";
-import { presentationLines, readPresentationRegion } from "../forge";
+import type { RepoView } from "@shared/repos";
+import { type Forge, type ForgeChange, presentationLines, readPresentationRegion } from "../forge";
 import { storyLedgers } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
+import { git } from "../workspace/git";
+import { numberLabel } from "./changeContext";
+import { taskContributesUpstream } from "./workShape";
 
 /**
  * The published story a closed task left on an already-open pull request,
@@ -234,4 +240,94 @@ export function reconcilePriorContext(
           : []),
     ],
   };
+}
+
+/** A selected fork PR on an upstream contribution is the author's own PR, not a review comment. */
+export function isMaintainerForkReview(
+  review: MergeReview | undefined,
+  elsewhere: boolean | undefined,
+  record: TaskRecord,
+  repo: RepoView | undefined,
+): boolean {
+  return Boolean(
+    review && isForkReview(review) && !(!elsewhere && taskContributesUpstream(record, repo)),
+  );
+}
+
+/** Whether an open PR without a ledger on `taskId` has a closed-task story or an active owner. */
+export async function lookupPriorStory(
+  taskId: string,
+  forge: Forge,
+  branch: string,
+  existing: ForgeChange,
+  record: TaskRecord | undefined,
+  candidates: (
+    repoId: string | null | undefined,
+    branch: string,
+    number: number,
+  ) => readonly PriorStoryTask[],
+): Promise<
+  | { kind: "prior"; prior: PriorPublishedStory }
+  | { kind: "active"; said: string }
+  | { kind: "none" }
+> {
+  if (existing.number === undefined || !hasChangeRequests(forge.kind) || !record)
+    return { kind: "none" };
+  const destination = forge.storyDestination
+    ? await forge.storyDestination()
+    : forge.attachments
+      ? await forge.attachments.destination()
+      : undefined;
+  if (!destination) return { kind: "none" };
+  const found = priorPublishedStory({
+    currentTaskId: taskId,
+    branch,
+    number: existing.number,
+    destination,
+    body: existing.body,
+    tasks: candidates(record.repoId, branch, existing.number),
+  });
+  if (found.kind !== "active") return found;
+  return {
+    kind: "active",
+    // i18n-exempt: a tool refusal served to the crewmate
+    said: `${numberLabel(forge, existing.number)} already has an active saved story on task ${found.owner}. Close that task before publishing another story to this pull request.`,
+  };
+}
+
+const hasLocalCommit = (dir: string, rev: string) =>
+  git(dir, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).then(
+    (out) => Boolean(out),
+    () => false,
+  );
+
+/** Falls back to the open PR's commit on a placed carry when the closed task's branch was pruned. */
+export async function resolvePlacedBranchRead(
+  dir: string,
+  existing: ForgeChange | null,
+  carryPath: boolean,
+  hasValidateRange: boolean,
+  otherBranchHome: () => Promise<string>,
+  bringOwnHome: () => Promise<void>,
+): Promise<string> {
+  try {
+    return await otherBranchHome();
+  } catch (caught) {
+    if (!carryPath || !existing) throw caught;
+    await bringOwnHome();
+    if (!hasValidateRange && !(await hasLocalCommit(dir, existing.headSha))) throw caught;
+    return existing.headSha;
+  }
+}
+
+/** Falls back to the open PR's commit for range/credit reads when a closed branch was pruned. */
+export async function resolveRangeHead(
+  dir: string,
+  read: string,
+  own: boolean,
+  existing: ForgeChange | null,
+  hasValidateRange: boolean,
+): Promise<string> {
+  if (hasValidateRange || own || !existing) return read;
+  return (await hasLocalCommit(dir, read)) ? read : existing.headSha;
 }
