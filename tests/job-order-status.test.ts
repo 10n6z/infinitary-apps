@@ -156,7 +156,7 @@ describe("which versions run the stand-ins (scripts/job-order-status.ts)", () =>
       const project = branch("a need");
       if (later === "a need") project.write({ "docs/meter.md": "# Meter\n" });
       else if (later === "a condition" || later === "an output")
-        project.write({ [RELEASE]: EDITS[later].edit(read(RELEASE)) });
+        project.write({ [RELEASE]: EDITS[later].edit() });
       else apply(project, later);
       const runs = later !== "a need" && EDITS[later].runs;
       expect(await outputs(project, [{ sha: project.version }]), later).toBe(runs ? RUNS : "");
