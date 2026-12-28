@@ -1315,7 +1315,12 @@ describe("a provider key in the environment at first launch", () => {
     process.env.PI_OFFLINE = "1";
     process.env.OPENAI_API_KEY = "not-a-real-key";
     process.env.GEMINI_API_KEY = "not-a-real-key";
-    const account = { id: "acct_router", providerId: "openrouter", label: "OpenRouter" };
+    const account = {
+      id: "acct_router",
+      providerId: "openrouter",
+      kind: "api_key",
+      label: "OpenRouter",
+    };
     seedAccountStore(userDataDir, account.providerId, account.id);
     seedAccountRegistry(userDataDir, [{ ...account, enabled: true, createdAt: 1 }]);
     seedAccountAuth(userDataDir, account.providerId, account.id, {
