@@ -751,8 +751,15 @@ Each rule keeps its own cursor, made of Discord's own IDs and times:
   up to 50 pages of 100;
   the next look goes on from there.
   The floor stays ten minutes before the newest moment Discord gave,
-  so a message Discord lists late is still told,
-  and the messages already told after it are not told again.
+  so a post the lists missed,
+  or whose newest message they gave late,
+  is still read by a later look,
+  and the messages already told after the floor are not told again.
+  That holds while Discord's lag and the look's reading of its lists take less than ten minutes together,
+  and while no post is both reopened and archived during that reading.
+  When ten pages of 100 archived posts do not reach the floor,
+  the look starts again from now and says so,
+  never behind what it already told.
 - Threads: Discord's creation time of the newest opening, with the threads opened at that same moment, since a thread started from a message takes that message's ID, however old the message is.
   A look reads the server's active threads and the channel's archived public ones,
   newest archived first,
@@ -763,6 +770,10 @@ Each rule keeps its own cursor, made of Discord's own IDs and times:
   A look asks each server's search twice, for mentions and for replies to the bot, oldest first, 25 at a time, up to ten pages with something new.
   A mention the search finds more than ten minutes after a newer one is missed.
 - When Discord refuses a later page of messages or of the search, such as with a 429, the look tells what it read and the next goes on from there; a refused first page fails the look.
+  In a forum,
+  a post whose first page is refused waits for the next look while the other posts are told;
+  the look fails when every post it had to read is refused,
+  or when one of its lists is.
   A mention look refused before it reaches anything new goes on from the last one read,
   not ten minutes before it,
   so a busy ten minutes cannot hold it in place;

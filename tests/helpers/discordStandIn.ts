@@ -154,6 +154,8 @@ export type DiscordStandIn = {
   messageContent: (on: boolean) => void;
   /** A Discord team owns the application, with the owner and a teammate as its members. */
   teamOwned: (on: boolean) => void;
+  /** The lists keep giving a thread's `last_message_id` as it stands now, until turned off: Discord's lists may lag. */
+  listsBehind: (id: string, on: boolean) => void;
   /** Someone renames the forum `ideas`. */
   nameForum: (name: string) => void;
   /** The bot joins or leaves the server. */
@@ -319,10 +321,11 @@ export async function serveDiscord(
    */
   const newestOf = (id: string) => newest.get(id) ?? listed(id).at(-1)?.id ?? null;
   const newest = new Map<string, string>();
+  const behind = new Map<string, string | null>();
   /** A thread as Discord's lists give it. */
   const threadOut = (each: (typeof threads)[number]) => ({
     ...each,
-    last_message_id: newestOf(each.id),
+    last_message_id: behind.has(each.id) ? behind.get(each.id) : newestOf(each.id),
   });
   /** A message lands in its channel; one in an archived thread opens the thread again, as Discord does. */
   const land = (made: DiscordStandInMessage) => {
@@ -804,6 +807,10 @@ export async function serveDiscord(
     },
     messageContent: (on) => {
       content = on;
+    },
+    listsBehind: (id, on) => {
+      if (on) behind.set(id, newestOf(id));
+      else behind.delete(id);
     },
     nameForum: (name) => {
       ideasName = name;

@@ -28,11 +28,11 @@ import {
 /**
  * Discord's four events (the approved plan for a built-in Discord
  * integration, part 2; docs/integrations.md, "Discord's events"): a
- * message in a channel or thread, a thread or forum post opened, a mention
- * of the person or the bot, and the person's direct message to the bot,
- * which Automation rules, task holds and plan parts wait on. These drive a
- * rule through the real Scheduler, the integrations service and the
- * Discord binding against the stand-in Discord
+ * message in a channel, a thread or a forum's posts, a thread or forum post
+ * opened, a mention of the person or the bot, and the person's direct
+ * message to the bot, which Automation rules, task holds and plan parts wait
+ * on. These drive a rule through the real Scheduler, the integrations
+ * service and the Discord binding against the stand-in Discord
  * (`tests/helpers/discordStandIn.ts`), which answers in the shapes and
  * orders Discord's API reference gives for each request.
  */
@@ -439,6 +439,63 @@ describe("a message posted in a forum's posts", () => {
     expect([again.items, again.resynced]).toEqual([[], true]);
     const unread = await h.look("message_posted", "not a place", IDEAS);
     expect([unread.items, unread.resynced]).toEqual([[], true]);
+  });
+
+  it("is told by the next look when Discord's list gives it late, after a newer one elsewhere was told", async () => {
+    const h = await discordLooks();
+    const [quiet, busy] = ["Quiet", "Busy"].map((name) =>
+      h.discord.openThread({ channel: S.ideas, by: JO, name, words: WORDS, at: h.at() - 60_000 }),
+    ) as [string, string];
+    const { cursor } = await h.look("message_posted", null, IDEAS);
+    h.discord.listsBehind(quiet, true);
+    const late = h.discord.post({ channel: quiet, by: SAM, words: WORDS, at: h.at() + 1000 });
+    const newer = h.discord.post({ channel: busy, by: SAM, words: WORDS, at: h.at() + 60_000 });
+    h.pass(2);
+    const first = await h.look("message_posted", cursor, IDEAS);
+    expect(items(first)).toEqual([newer]);
+    h.discord.listsBehind(quiet, false);
+    h.pass(2);
+    expect(items(await h.look("message_posted", first.cursor, IDEAS))).toEqual([late]);
+    await h.discord.close();
+  });
+
+  it("is not told twice when a look starts again while Discord's list is behind what was told", async () => {
+    const h = await discordLooks();
+    const old = Array.from({ length: 1010 }, (_, n) =>
+      h.discord.openThread({
+        channel: S.ideas,
+        by: JO,
+        name: "Old",
+        words: WORDS,
+        at: h.at() - 86_400_000 + n,
+      }),
+    );
+    const post = h.discord.openThread({
+      channel: S.ideas,
+      by: JO,
+      name: "P",
+      words: WORDS,
+      at: h.at() - 1000,
+    });
+    const { cursor } = await h.look("message_posted", null, IDEAS);
+    // Old posts close over three minutes: no message is in them, but a look must list them.
+    for (const [n, id] of old.slice(0, 950).entries())
+      h.discord.archiveThread(id, h.at() + n * 200);
+    const listed = h.discord.post({ channel: post, by: SAM, words: WORDS, at: h.at() + 195_000 });
+    h.discord.listsBehind(post, true);
+    const after = h.discord.post({ channel: post, by: SAM, words: WORDS, at: h.at() + 196_000 });
+    h.pass(4);
+    const told = await h.look("message_posted", cursor, IDEAS);
+    expect(items(told)).toEqual([listed, after]);
+    for (const [n, id] of old.slice(950).entries()) h.discord.archiveThread(id, h.at() + 1000 + n);
+    h.pass(1);
+    const again = await h.look("message_posted", told.cursor, IDEAS);
+    expect([again.items, again.resynced]).toEqual([[], true]);
+    h.discord.listsBehind(post, false);
+    h.pass(1);
+    const last = await h.look("message_posted", again.cursor, IDEAS);
+    expect([last.items, last.resynced]).toEqual([[], undefined]);
+    await h.discord.close();
   });
 
   it("is told when its post is reopened between a look's requests, long after it was written", async () => {
@@ -1011,6 +1068,15 @@ describe("each message and thread by someone else after a rule starts listening 
  * old and archived ones, posts are archived and reopened, and some newest
  * messages are deleted unread; at some looks Discord refuses one post's
  * messages. A look's cursor carries to the next, as the Scheduler keeps it.
+ *
+ * The rule's one exception is a look that finds more archived since its place
+ * than ten pages hold: it starts again from now and says so (`resynced`), and
+ * what was written before it is not told. These runs never archive that much;
+ * "starts again, saying so" above holds it.
+ *
+ * The orders themselves are checked by a spec check outside the repository;
+ * the orders it failed on are replayed above on this code: a list behind what
+ * was told, a message listed late, a post reopened between a look's lists.
  */
 describe("each message by someone else in a forum's posts after a rule starts listening is told exactly once", () => {
   const SEED = 20760;

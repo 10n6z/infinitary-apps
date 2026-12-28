@@ -16,8 +16,8 @@ import { discordIntegration } from "./discordIntegration";
 /**
  * Discord through a bot of the person's own (docs/integrations.md,
  * "Discord"; part 1 of the approved plan for a built-in Discord
- * integration): the fixed action table, a send's yes covering one channel,
- * Discord's links, its 429, 401 and 403 answers, the ping rule, and the
+ * integration): the fixed action table, a send's yes covering one channel
+ * or the one forum it names, Discord's links, its 429, 401 and 403 answers, the ping rule, and the
  * token kept in Secrets alone and forgotten with the row. The stand-in
  * Discord (`tests/helpers/discordStandIn.ts`) stands at Discord's address,
  * as `INFINITARY_DISCORD_URL` puts it in a run.

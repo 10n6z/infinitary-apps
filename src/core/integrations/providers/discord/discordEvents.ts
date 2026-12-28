@@ -47,9 +47,10 @@ const PAGES = 10;
 /** Message pages one look reads across a forum's posts; the next look goes on from there. */
 const FORUM_PAGES = 50;
 /**
- * How far before the newest thing seen in a forum its floor stays, so a
- * message Discord lists late, or in a post the look's lists missed, is still
- * read by a later look.
+ * How far before the newest thing seen in a forum its floor stays, so a post
+ * the look's lists missed, or whose newest message they gave late, is still
+ * read by a later look. Discord's lag and the time a look takes to read its
+ * lists fit in it together.
  */
 export const FORUM_LATE_MS = 10 * 60_000;
 /** The most messages Discord's search answers at once. */
@@ -473,19 +474,25 @@ export function discordEventLooks(now: () => number) {
       );
       return later(from, idAt(newest - FORUM_LATE_MS));
     };
-    /** The first look's place: past every message there, telling none. */
+    const place = forumPlace(cursor);
+    /**
+     * The first look's place: past every message there, telling none. One that
+     * starts again keeps what its old place had read past, since a list that
+     * lags would put it behind messages already told.
+     */
     const start = async (): Promise<IntegrationLook> => {
       const { posts, archivedBefore } = await forumPosts(context, id, server, undefined);
       const newest = posts.map(newestIn).reduce(later, "0");
       if (newest !== "0") await checkRead(newest);
       // Posts on further pages were archived, so last written in, before the last one listed.
-      const from = later(floor(id, posts), idAt(archivedBefore ?? msOf(id)));
-      return placed(
-        forumPlaceAt(from, new Map(posts.map((post) => [idOf(post), newestIn(post)]))),
-        cursor,
-      );
+      const from = later(floor(place?.from ?? id, posts), idAt(archivedBefore ?? msOf(id)));
+      const readTo = new Map(Object.entries(place?.posts ?? {}));
+      for (const post of posts) {
+        const own = idOf(post) as string;
+        readTo.set(own, later(readTo.get(own) ?? "0", newestIn(post)));
+      }
+      return placed(forumPlaceAt(from, readTo), cursor);
     };
-    const place = forumPlace(cursor);
     if (!place) return start();
     // A post archived before the floor holds nothing newer than it.
     const since = msOf(place.from) - CLOCK_SLACK_MS;
