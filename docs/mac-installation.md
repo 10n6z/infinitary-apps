@@ -48,6 +48,13 @@ A copy running from the disk image, a translocated copy, or an installation that
 A try at a direct copy's own update, or at the version of the computer it controls (`docs/view.md`, "Following the home's version"), that fails says what its error's own typed facts name, never its prose, in the words an AppImage's download says for the same failure (`macUpdateFailure`, `src/core/update/macUpdateFailures.ts`).
 A Chromium network error (`net::ERR_…`) or one of Node's network codes says Infinitary could not reach the download when none of it had arrived, and that the download stopped before it finished once some had.
 An HTTP error from the release server says the status it answered, a checksum mismatch says the download did not match its published checksum, and a failure of Squirrel's staging, which the driver throws as `MacUpdateNotStaged` since Squirrel's errors carry no code, says the update could not be prepared to replace this copy.
+Squirrel can also give no answer at all,
+as seen in an app whose bundle was moved away while it opened,
+so the driver waits for one 5 minutes at most (`STAGING_ANSWER_MS`,
+`src/main/host/macStagingLimit.ts`),
+then throws `MacUpdateNoAnswer`,
+and the words say to quit Infinitary on the computer that was updating and open it again.
+Until a try of that same version is answered or the app opens again, no other version is staged, since a late answer names no version and would read as another one's.
 Anything else says the update could not be installed, with the disk image as the way on.
 A download that fails at the download host goes on from GitHub's copy first (`docs/alpha.md`,
 "An update that crawls");
