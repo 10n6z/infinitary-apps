@@ -600,7 +600,6 @@
   "cardPostSomeone": "Ai đó",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "Mở đến {date}",
-  "cardPressUnconfirmed": "Không thể xác nhận thay đổi. Hãy kiểm tra trên máy tính trước khi gửi lại.",
   "cardQuickAnswer": "Trả lời nhanh",
   "cardReaderAsksTitle": "Cho phép ghi lên {place} và mở trang web?",
   "cardReaderCallChanges": "Thay đổi nội dung bên ngoài dự án của bạn.",
@@ -972,7 +971,6 @@
   "cardThreadReplyField": "Trả lời thẻ này",
   "cardThreadRevisedBy": "Sửa lại bởi {label}",
   "cardThreadRevisedByAfterClose": "Sửa lại bởi {label}, sau khi thẻ đã đóng",
-  "cardThreadSending": "Đang gửi…",
   "cardThreadSettingAsProposed": "như đề xuất",
   "cardThreadSettingChanged": "đã thay đổi",
   "cardThreadSettingsCount": {

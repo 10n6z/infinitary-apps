@@ -696,7 +696,6 @@
   "cardPostSomeone": "Кто-то",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "Открыто до {date}",
-  "cardPressUnconfirmed": "Не удалось подтвердить изменение. Проверьте компьютер, прежде чем отправлять снова.",
   "cardQuickAnswer": "Быстрый ответ",
   "cardReaderAsksTitle": "Разрешить запись на {place} и открытие веб-страниц?",
   "cardReaderCallChanges": "Меняет что-то за пределами вашего проекта.",
@@ -1128,7 +1127,6 @@
   "cardThreadReplyField": "Ответить на эту карточку",
   "cardThreadRevisedBy": "Изменено: {label}",
   "cardThreadRevisedByAfterClose": "Изменено: {label}, после закрытия карточки",
-  "cardThreadSending": "Отправка…",
   "cardThreadSettingAsProposed": "как предложено",
   "cardThreadSettingChanged": "изменено",
   "cardThreadSettingsCount": {

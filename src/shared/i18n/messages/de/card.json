@@ -632,7 +632,6 @@
   "cardPostSomeone": "Jemand",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "Offen bis zum {date}",
-  "cardPressUnconfirmed": "Die Änderung konnte nicht bestätigt werden. Sieh auf deinem Computer nach, bevor du sie erneut sendest.",
   "cardQuickAnswer": "Schnelle Antwort",
   "cardReaderAsksTitle": "Schreibzugriffe auf {place} und Webseiten erlauben?",
   "cardReaderCallChanges": "Ändert etwas außerhalb deines Projekts.",
@@ -1024,7 +1023,6 @@
   "cardThreadReplyField": "Auf diese Karte antworten",
   "cardThreadRevisedBy": "Überarbeitet von {label}",
   "cardThreadRevisedByAfterClose": "Überarbeitet von {label}, nachdem die Karte geschlossen wurde",
-  "cardThreadSending": "Wird gesendet …",
   "cardThreadSettingAsProposed": "wie vorgeschlagen",
   "cardThreadSettingChanged": "geändert",
   "cardThreadSettingsCount": {
