@@ -22,6 +22,8 @@ export const PR_WELCOME = "pr-welcome";
 export const NEEDS_REPRODUCE = "needs reproduce";
 /** On an issue GitHub's side of intake left to the local round, for a decision or a reply it will not send. */
 export const NEEDS_MAINTAINER = "needs maintainer";
+/** On an issue the maintainer's crew filed for a post on Discord, whose hidden mark names the post (docs/discord-feedback.md). */
+export const FROM_DISCORD = "from-discord";
 /** The labels that hand an issue to the local round: GitHub's side posts nothing on an issue that carries one. */
 export const HANDOFF_LABELS = Object.freeze([NEEDS_REPRODUCE, NEEDS_MAINTAINER]);
 
