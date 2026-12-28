@@ -15,6 +15,7 @@ export function isRegistryItem(labels: readonly string[]): boolean;
 export const NEEDS_REPRODUCE: string;
 /** On an issue GitHub's side of intake left to the local round. */
 export const NEEDS_MAINTAINER: string;
+export const FROM_DISCORD: string;
 /** Both of them. */
 export const HANDOFF_LABELS: readonly string[];
 /** The commit statuses main's branch rule requires of an outside pull request. */
