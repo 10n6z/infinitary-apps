@@ -796,6 +796,7 @@ the crew `.cmd` launchers and the absence of `.cmd` launchers for `infinitary-ax
 argument round-tripping across PowerShell 5.1 and PowerShell 7 command-line shapes,
 and `infinitary-crew-shell --exec` without shell interpolation,
 on every system and on Windows in Git Bash,
+and, on Windows, that the launcher sends a non-ASCII argument whole,
 in the Windows check's tests job;
 `windowsProcesses.integration.test.ts` runs the real `.cmd` launchers from PowerShell on Windows against `AxiChannel`,
 `LoadLine` and `ShellGroups`,

@@ -409,7 +409,7 @@ describe("Windows task command launchers (INF-9314 part 2)", () => {
   it.skipIf(!windows)(
     "saves a non-ASCII command argument as the whole string (#2312)",
     async () => {
-      const phrase = "Zażółć gęślą jaźń. Привет. 你好.";
+      const phrase = "Zażółć gęślą jaźń. Привет. 你好. ’ “ ” —";
       const dir = scratchDir("axi-letters-");
       const keyFile = join(dir, "key");
       writeFileSync(keyFile, "x-infinitary-axi-key: abc\n");
