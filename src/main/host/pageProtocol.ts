@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type BrowserKey, type KeyStroke, strokeOf } from "@core/browser/keys";
+import type { BrowserKey, KeyStroke } from "@core/browser/keys";
 import {
   applyDrawn,
   applyMarks,
@@ -34,6 +34,7 @@ import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument"
 import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
 import { inputsBesideStill, takeStill, WATCH_QUALITY } from "./pageStill";
+import { keyInputs, typeKeys } from "./pageTyping";
 import { cropPng } from "./pngCrop";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 import { type ProtocolSend, wheelScroll } from "./wheelScroll";
@@ -66,9 +67,6 @@ const KEYS: Record<BrowserKey, KeyStroke> = {
   End: { key: "End", code: "End", keyCode: 35 },
 };
 
-/** Shift, in the protocol's bit field of the modifier keys held. */
-const SHIFT = 8;
-
 /** Select what a field holds, so the text typed next replaces it. */
 const SELECT_ALL = `function () {
   if (typeof this.select === "function") { this.select(); return; }
@@ -77,25 +75,6 @@ const SELECT_ALL = `function () {
   const selection = getSelection();
   selection.removeAllRanges();
   selection.addRange(range);
-}`;
-
-/**
- * Whether a key sent now lands in this field. A page may move the focus
- * while it is typed into, and a space on a focused button presses it.
- */
-// i18n-exempt: code the page runs
-const TAKES_KEYS = `function () {
-  return this.getRootNode().activeElement === this && this.ownerDocument.hasFocus();
-}`;
-
-// i18n-exempt: code the page runs
-const IS_PASSWORD = `function () { return this.type === "password"; }`;
-
-/** Put the cursor after what is selected, so the first key adds to it rather than replacing it. */
-// i18n-exempt: code the page runs
-const KEEP_SELECTED = `function () {
-  const selection = getSelection();
-  if (selection.type === "Range") selection.modify("move", "forward", "character");
 }`;
 
 /** Choose a list's option by label (or value), as a person's pick would announce it. */
@@ -1232,20 +1211,6 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     }
   };
 
-  /** One key down and up, wherever the page's focus is. */
-  const strike = async ({ key, code, keyCode, shift, text }: KeyStroke): Promise<void> => {
-    const base = {
-      key,
-      code,
-      windowsVirtualKeyCode: keyCode,
-      ...(shift ? { modifiers: SHIFT } : {}),
-    };
-    await act("Input.dispatchKeyEvent", [
-      { ...base, type: text ? "keyDown" : "rawKeyDown", ...(text ? { text } : {}) },
-      { ...base, type: "keyUp" },
-    ]);
-  };
-
   return {
     nodes: async () => {
       if (!page.alive()) return [];
@@ -1352,29 +1317,20 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       const until = Date.now() + withinMs;
       const { sessionId, node } = placed(target);
       const objectId = await objectOf(target);
-      const ask = async (functionDeclaration: string): Promise<unknown> => {
-        const answered = await sendTo<{ result?: { value?: unknown } }>(
-          "Runtime.callFunctionOn",
-          { objectId, functionDeclaration, returnByValue: true },
-          sessionId,
-        );
-        return answered.result?.value;
-      };
-      if (await ask(IS_PASSWORD)) return { typed: 0, stopped: "password" };
-      await sendTo("DOM.focus", { backendNodeId: node }, sessionId);
-      await ask(KEEP_SELECTED);
-      let typed = 0;
-      for (const character of text) {
-        if (Date.now() > until) return { typed, stopped: "time" };
-        // A key that made the page move on took the field with it: asking it fails.
-        if (!(await ask(TAKES_KEYS).catch(() => false))) return { typed, stopped: "focus" };
-        await strike(strokeOf(character));
-        typed += 1;
-      }
-      return { typed };
+      return typeKeys(
+        {
+          sendTo: (method, params) => sendTo(method, params, sessionId),
+          // Keys go to the page's own session, which sends them to the focused frame.
+          strike: (stroke) => act("Input.dispatchKeyEvent", keyInputs(stroke)),
+          alive: page.alive,
+        },
+        { node, objectId },
+        text,
+        until,
+      );
     },
     press: async (key) => {
-      await strike(KEYS[key]);
+      await act("Input.dispatchKeyEvent", keyInputs(KEYS[key]));
     },
     scroll: async (direction) => {
       if (direction === "top" || direction === "bottom") {

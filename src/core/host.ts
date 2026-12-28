@@ -5,7 +5,7 @@ import type { SecretsDesktop } from "@shared/secrets";
 import type { TaskBrowserField, TaskBrowserInput } from "@shared/taskBrowser";
 import type { BuildFlavor } from "@shared/userDataFolders";
 import type { VoiceDownloadProgress } from "@shared/voice";
-import type { BrowserKey } from "./browser/keys";
+import type { BrowserKey, HostTyped } from "./browser/keys";
 import type { BrowserNode } from "./browser/outline";
 import type { MediaProbe, TypefaceProbe } from "./pi/cardImages";
 import type { FreshAuthentication } from "./secrets/approvals";
@@ -508,9 +508,10 @@ export type HostBrowserPage = {
   /**
    * Type at a field's own cursor, each character a key down and a key up,
    * so a page that answers keys hears them. What the field holds stays, text
-   * the page selected too. It stops before the next key once the field has
-   * lost the focus or `withinMs` has passed, and answers how many characters
-   * went in. A password field gets none.
+   * the page selects as the field gets the focus too. A key that arrives once
+   * the field has lost the focus does nothing, and none follows it or comes
+   * after `withinMs`. Answers how many characters' keys reached the field. A
+   * password field gets none.
    */
   typeKeys: (target: number, text: string, withinMs: number) => Promise<HostTyped>;
   press: (key: BrowserKey) => Promise<void>;
@@ -612,9 +613,6 @@ export type HostBrowserPage = {
    */
   engine?: HostBrowserEngine;
 };
-
-/** How many characters `HostBrowserPage.typeKeys` typed, and what stopped it short of all of them. */
-export type HostTyped = { typed: number; stopped?: "focus" | "password" | "time" };
 
 /**
  * Why an installed engine could not be used for a task browser:

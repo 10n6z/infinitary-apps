@@ -3,6 +3,7 @@ import { englishOf } from "@shared/i18n/said";
 import type { TaskBrowserField } from "@shared/taskBrowser";
 import { taskBrowserLimit } from "../../src/core/browser/browserLimit";
 import type { ConnectionGuardOptions } from "../../src/core/browser/connectionGuard";
+import type { HostTyped } from "../../src/core/browser/keys";
 import type { BrowserNode } from "../../src/core/browser/outline";
 import {
   type BrowserReturned,
@@ -27,7 +28,6 @@ import type {
   HostOriginStorage,
   HostPageStorage,
   HostTaskBrowser,
-  HostTyped,
 } from "../../src/core/host";
 import { MAC_16GB } from "./computerSizes";
 import { scratchDir } from "./scratchDirs";
@@ -282,7 +282,10 @@ export class FakePage implements HostBrowserPage {
   };
   /** What stops the next typing at the cursor short, and after how many characters. */
   typingStops: HostTyped | undefined;
-  typeKeys = async (target: number, text: string): Promise<HostTyped> => {
+  /** The time each typing at the cursor was given, in milliseconds. */
+  typingWithin: number[] = [];
+  typeKeys = async (target: number, text: string, withinMs: number): Promise<HostTyped> => {
+    this.typingWithin.push(withinMs);
     const stops = this.typingStops ?? { typed: Array.from(text).length };
     const typed = Array.from(text).slice(0, stops.typed).join("");
     if (typed) this.effects.push(`type ${target} ${typed}`);

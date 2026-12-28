@@ -37,14 +37,17 @@ onmouseup=()=>{if(from<0)return;cancelAnimationFrame(next);put.textContent='${na
 
 /**
  * A message box that lists people after @, as a chat page does (issue #2335):
- * the list follows real key presses, never text put in. The draft selects
- * all it holds when it gets the focus, and the note moves the focus to Pay
- * once it holds three characters.
+ * the list follows real key presses, never text put in. The draft selects all
+ * it holds as it gets the focus, the reply from a timer and the memo on the
+ * next frame; the pin turns into a password field then. The note moves the
+ * focus to Pay in its own input event, and the slip from a timer its first
+ * character starts, after the milliseconds its address names.
  */
 const MESSAGE = `<!doctype html><meta charset="utf-8"><title>Team chat</title>
 <style>body{font:20px sans-serif;padding:24px}input,button{font:inherit}label{display:block;margin:12px 0}#message{border:2px solid #888;padding:10px;min-height:28px;white-space:pre-wrap}#people{border:1px solid #888;margin:4px 0;padding:0;list-style:none;width:320px}#people:empty{display:none}#people li{padding:6px 10px}#people [aria-selected=true]{background:#cfe3ff}#message span{background:#cfe3ff;border-radius:4px}</style>
 <h1>Write to the team</h1><form id="form"><div id="message" contenteditable="true" role="textbox" aria-label="Message"></div><ul id="people" role="listbox" aria-label="People"></ul>
-<label>Draft <input id="draft" value="Kept draft"></label><label>Password <input id="password" type="password"></label><label>Note <input id="note"></label>
+<label>Draft <input id="draft" value="Kept draft"></label><label>Reply <input id="reply" value="Kept reply"></label><label>Memo <input id="memo" value="Kept memo"></label>
+<label>Password <input id="password" type="password"></label><label>Pin <input id="pin"></label><label>Note <input id="note"></label><label>Slip <input id="slip"></label>
 <button id="pay">Pay</button></form><p id="paid">0 paid</p><p id="keys">0 down, 0 up</p>
 <script>
 const names = ['Amara Ekhator', 'Amina Rao', 'Ben Okafor'];
@@ -74,7 +77,11 @@ message.addEventListener('keydown', (e) => {
 });
 message.addEventListener('keyup', (e) => { if (typed(e)) up += 1; keys.textContent = down + ' down, ' + up + ' up'; });
 draft.addEventListener('focus', () => draft.select());
+reply.addEventListener('focus', () => setTimeout(() => reply.select()));
+memo.addEventListener('focus', () => requestAnimationFrame(() => memo.select()));
+pin.addEventListener('focus', () => { pin.type = 'password'; });
 note.addEventListener('input', () => { if (note.value.length === 3) pay.focus(); });
+slip.addEventListener('input', () => { if (slip.value.length === 1) setTimeout(() => pay.focus(), Number(location.search.slice(1))); });
 form.addEventListener('submit', (e) => { e.preventDefault(); paid += 1; document.getElementById('paid').textContent = paid + ' paid'; });
 </script>`;
 
@@ -107,7 +114,7 @@ test("guarded browser actions use real input and photograph one element", async 
   let port = 0;
   const server = createServer((req, res) => {
     if (req.url === "/frame-list") return res.end(slowList("Frame"));
-    if (req.url === "/message") return res.end(MESSAGE);
+    if (req.url?.startsWith("/message")) return res.end(MESSAGE);
     if (req.url !== "/list") return res.end(SITE);
     res.end(
       slowList(
@@ -264,16 +271,29 @@ test("guarded browser actions use real input and photograph one element", async 
     expect(await says("keys")).toBe("29 down, 29 up");
     await call("capture", { name: "mention-message" });
 
-    // What a field holds stays, though the page selected all of it.
-    await typeAt("Draft", "!");
-    expect(await says("draft", "value")).toBe("Kept draft!");
-    outline = (await call("act", { action: "press", key: "Home", ref: ref("Draft") })).text;
+    // What a field holds stays, though the page selected all of it, as the
+    // field got the focus or a moment later (the review of #2728).
+    for (const [name, id] of [
+      ["Draft", "draft"],
+      ["Reply", "reply"],
+      ["Memo", "memo"],
+    ] as const) {
+      await typeAt(name, "!");
+      expect(await says(id, "value")).toBe(`Kept ${id}!`);
+    }
+    outline = (await call("inspect")).text;
+    await call("act", { action: "press", key: "Home", ref: ref("Draft") });
     await typeAt("Draft", "My ");
     expect(await says("draft", "value")).toBe("My Kept draft!");
 
-    await typeAt("Password", "secret");
-    expect(outline).toContain("is a password field, so nothing was typed");
-    expect(await says("password", "value")).toBe("");
+    for (const [name, id] of [
+      ["Password", "password"],
+      ["Pin", "pin"],
+    ] as const) {
+      await typeAt(name, "secret");
+      expect(outline).toContain("is a password field, so nothing was typed");
+      expect(await says(id, "value")).toBe("");
+    }
 
     // A space on Pay would press it, and a line break in a field would send its form.
     await typeAt("Note", "a line\nbreak");
@@ -282,6 +302,18 @@ test("guarded browser actions use real input and photograph one element", async 
     expect(outline).toContain("Stopped after 3 of 7 characters");
     expect(await says("note", "value")).toBe("a b");
     expect(await says("paid")).toBe("0 paid");
+    // A timer moves the focus between any two steps of the typing: no key
+    // lands on Pay, and the answer counts what the field took. Each round is a
+    // new page, since a timer waits longer the longer a page takes keys.
+    for (let round = 1; round <= 20; round += 1) {
+      const page = `${url}message?${4 + ((round * 5) % 23)}`;
+      await call("navigate", { url: page });
+      await typeAt("Slip", " ".repeat(60));
+      const [, typed = "60"] = outline.match(/Stopped after (\d+) of 60 characters/) ?? [];
+      const holds = await pageSays(launched.app, page, "slip", "value");
+      expect(holds, outline).toBe(" ".repeat(Number(typed)));
+      expect(await pageSays(launched.app, page, "paid")).toBe("0 paid");
+    }
     await call("close");
   } finally {
     writeFileSync(info.outputPath("actions-transcript.txt"), transcript.join("\n\n"));

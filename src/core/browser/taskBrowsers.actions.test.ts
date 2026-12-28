@@ -272,8 +272,9 @@ describe("typing at a field's cursor", () => {
 
   it.for([
     ["focus", 3, "the page took the cursor out of it"],
-    ["time", 3, "the page is slow to answer each key"],
+    ["time", 3, "the page is slow to answer"],
     ["focus", 0, "the page took the cursor out of it"],
+    ["password", 3, "it became a password field"],
   ] as const)("says how far it got when %s stops it after %i", async ([stopped, typed, why]) => {
     const { browsers, browser, page } = await opened();
     page.typingStops = { typed, stopped };
@@ -289,6 +290,24 @@ describe("typing at a field's cursor", () => {
     expect(fact?.state === "open" && fact.did === 'typed into "Name"').toBe(typed > 0);
   });
 
+  // The review of #2728: the command's own bound is thirty seconds from its start.
+  it("stops twenty seconds after the command began, however long the page took to be read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { browser, page } = await opened();
+      const slow = async () => {
+        vi.setSystemTime(Date.now() + 6_000);
+      };
+      const { box, nodes } = page;
+      page.box = async (target) => slow().then(() => box(target));
+      page.nodes = async () => slow().then(() => nodes());
+      await browser.act({ action: "type", ref: "g1:e1", text: "Hi", at: "cursor" });
+      expect(page.typingWithin).toEqual([8_000]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads back a field after a handback only while the crewmate typed all of it", async () => {
     const { browsers, browser, page } = await opened();
     const handle = { session: browsers.session, generation: 1 };
@@ -299,9 +318,9 @@ describe("typing at a field's cursor", () => {
       await browser.inspect({});
       const act = browser.act({ action: "type", ref: "g2:e1", text, at: "cursor" });
       const typeKeys = page.typeKeys;
-      page.typeKeys = async (target, typed) => {
+      page.typeKeys = async (...typed) => {
         page.nodeList = holding(holds);
-        return typeKeys(target, typed);
+        return typeKeys(...typed);
       };
       const answer = await act;
       page.typeKeys = typeKeys;

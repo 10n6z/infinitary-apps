@@ -5,23 +5,26 @@ import { type ProtocolPage, protocolCommands, protocolState } from "./pageProtoc
  * Typing at a field's cursor (docs/task-browser.md, "Typing at the cursor";
  * issue #2335, part 1): the key events sent for each character, and what ends
  * the typing early. The engine is a stand-in that writes down each key and
- * answers whether the field still takes one; what a real page does with the
- * keys, the focus and a password field is the journey's
- * (tests/e2e/task-browser-actions.spec.ts).
+ * answers what the page's guard would; the guard itself is read in a real
+ * page (tests/browser/page-typing.test.ts).
  */
 
-/** A page with one field, numbered 7, which `takesKeys` says still has the cursor before each key. */
-function field(takesKeys: () => boolean | Error) {
+type Standing = { landed: boolean; stops?: "focus" | "password" };
+
+/** A page with one field, numbered 7; `standing` is its guard's word before the first key and after each. */
+function field(standing: (asked: number) => Standing | Error) {
   const keys: Record<string, unknown>[] = [];
+  let asked = 0;
   const page = {
     alive: () => true,
     sendTo: async (method: string, params: Record<string, unknown> = {}) => {
       if (method === "Input.dispatchKeyEvent") keys.push(params);
       if (method === "DOM.resolveNode") return { object: { objectId: "field" } };
       if (method !== "Runtime.callFunctionOn") return {};
-      const asked = String(params.functionDeclaration);
-      if (!asked.includes("activeElement")) return { result: { value: false } };
-      const value = takesKeys();
+      if (params.objectId === "field") return { result: { objectId: "guard" } };
+      if (!String(params.functionDeclaration).includes("next")) return { result: {} };
+      const value = standing(asked);
+      asked += 1;
       if (value instanceof Error) throw value;
       return { result: { value } };
     },
@@ -39,7 +42,7 @@ describe("typing at a field's cursor", () => {
   });
 
   it("presses and lets go of the key each character is on, in order", async () => {
-    const { keys, type } = field(() => true);
+    const { keys, type } = field(() => ({ landed: true }));
     expect(await type(7, "@a.É", 1_000)).toEqual({ typed: 4 });
     const at = { key: "@", code: "Digit2", windowsVirtualKeyCode: 50, modifiers: 8 };
     const a = { key: "a", code: "KeyA", windowsVirtualKeyCode: 65 };
@@ -58,24 +61,26 @@ describe("typing at a field's cursor", () => {
   });
 
   it.for([
-    ["lost the cursor", false],
-    ["went with its page", new Error("Cannot find context with specified id")],
-  ] as const)("sends no key once the field %s", async ([, after]) => {
-    let asked = 0;
-    const { keys, type } = field(() => {
-      asked += 1;
-      return asked <= 2 ? true : after;
-    });
-    expect(await type(7, "ab c", 1_000)).toEqual({ typed: 2, stopped: "focus" });
+    // The field took "b", then lost the cursor before "c".
+    ["lost the cursor after its key", { landed: true, stops: "focus" }, 2, "focus"],
+    // "b" came after the field lost the cursor, so it did nothing.
+    ["lost the cursor before its key", { landed: false, stops: "focus" }, 1, "focus"],
+    ["lost the cursor and got it back", { landed: false }, 1, "focus"],
+    ["became a password field", { landed: true, stops: "password" }, 2, "password"],
+    ["went with its page", new Error("Cannot find context with specified id"), 1, "focus"],
+  ] as const)("sends no key once the field %s", async ([, after, typed, stopped]) => {
+    const { keys, type } = field((asked) => (asked < 2 ? { landed: true } : after));
+    expect(await type(7, "abcd", 1_000)).toEqual({ typed, stopped });
     expect(keys.map((key) => key.key)).toEqual(["a", "a", "b", "b"]);
   });
 
   it("sends no key past its time", async () => {
     const { keys, type } = field(() => {
       vi.advanceTimersByTime(400);
-      return true;
+      return { landed: true };
     });
-    expect(await type(7, "abcdef", 1_000)).toEqual({ typed: 3, stopped: "time" });
-    expect(keys).toHaveLength(6);
+    // The page answers at 400 ms, 800 ms and 1,200 ms.
+    expect(await type(7, "abcdef", 1_000)).toEqual({ typed: 2, stopped: "time" });
+    expect(keys).toHaveLength(4);
   });
 });

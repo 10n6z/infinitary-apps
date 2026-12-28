@@ -30,6 +30,9 @@ export type KeyStroke = {
   text?: string;
 };
 
+/** How many characters `HostBrowserPage.typeKeys` typed, and what stopped it short of all of them. */
+export type HostTyped = { typed: number; stopped?: "focus" | "password" | "time" };
+
 /** The US layout's keys that type a character: the key, its legacy number, then what it types alone and with Shift. */
 // i18n-exempt: the key events' own code names, the same in every language
 const US_LAYOUT: readonly (readonly [code: string, keyCode: number, types: string])[] = [

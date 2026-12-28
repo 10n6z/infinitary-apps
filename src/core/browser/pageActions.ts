@@ -50,7 +50,7 @@ const SOFT_NAV_POLLS = 16;
 const CLICK_NAV_POLLS = 8;
 /** Polls after the address or title changes, for the page to finish drawing. */
 const POST_NAV_POLLS = 2;
-/** How long typing at the cursor may go on: the command's bound, less the time its answer takes. */
+/** How long after its command began typing at the cursor may go on: the command's bound, less the time its answer takes. */
 const TYPE_KEYS_MS = TASK_BROWSER_COMMAND_MS - 10_000;
 /** Characters that are keys of their own: a line break is Enter, which can send a form, and a tab moves on. */
 const CONTROL_KEYS = /[\p{Cc}\u2028\u2029]/u;
@@ -58,6 +58,13 @@ const CONTROL_KEYS = /[\p{Cc}\u2028\u2029]/u;
 /** The captain's line says where the crewmate typed, never what. */
 const typedWords = (field: RefEntry, text: string): string =>
   `${text ? "typed into" : "cleared"} ${nameOf(field)}`;
+
+// i18n-exempt: command answers served to the crewmate, not shown to a person
+const STOPPED_BY = {
+  focus: "the page took the cursor out of it. Read the page before typing more",
+  password: "it became a password field, which typeat never types into",
+  time: "the page is slow to answer. Type the rest with another command",
+};
 
 /** What the crewmate reads after typing at a field's cursor, or why nothing was typed. */
 // i18n-exempt: command answers served to the crewmate, not shown to a person
@@ -69,12 +76,8 @@ const TYPE_ANSWERS = {
   password: (label: string) =>
     `${label} is a password field, so nothing was typed. ${browserCommand("fill @ref <text>")} fills one on a page of your own project; any other sign-in is the captain's: ask on a card with ${appTool("emit_card")} browser_handoff.`,
   typed: (label: string) => `Typed at the cursor of ${label}.`,
-  stopped: (label: string, typed: number, all: number, by: "focus" | "time") =>
-    `Stopped after ${typed} of ${all} characters in ${label}: ${
-      by === "focus"
-        ? "the page took the cursor out of it. Read the page before typing more"
-        : "the page is slow to answer each key. Type the rest with another command"
-    }.`,
+  stopped: (label: string, typed: number, all: number, by: keyof typeof STOPPED_BY) =>
+    `Stopped after ${typed} of ${all} characters in ${label}: ${STOPPED_BY[by]}.`,
 };
 
 export class PageActions {
@@ -146,6 +149,7 @@ export class PageActions {
       );
     }
     return commands.guarded(taskId, browser, `${input.action} on the page`, async () => {
+      const began = Date.now();
       const gone = (): BrowserAnswer =>
         refused(
           `${entry ? labelOf(entry) : "That element"} is not on the page now (hidden or removed); run ${browserCommand("snapshot")} to see the page as it is.`,
@@ -242,7 +246,7 @@ export class PageActions {
           const text = input.text;
           if (input.at === "cursor") {
             if (!(await page.box(target.target))) return gone();
-            const typed = await this.typeAtCursor(browser, page, refs, target, text);
+            const typed = await this.typeAtCursor(browser, page, refs, target, text, began);
             if (typeof typed !== "string") return typed;
             lead = typed;
             break;
@@ -345,14 +349,16 @@ export class PageActions {
     refs: RefBook,
     field: RefEntry,
     text: string,
+    began: number,
   ): Promise<string | BrowserAnswer> {
     const label = labelOf(field);
     if (!text) return invalid(TYPE_ANSWERS.empty);
     if (CONTROL_KEYS.test(text)) return invalid(TYPE_ANSWERS.controlKeys);
     const node = (await page.nodes()).find((node) => node.target === field.target);
     if (!node || !typedInto(node)) return refused(TYPE_ANSWERS.notAField(label));
-    const { typed, stopped } = await page.typeKeys(field.target, text, TYPE_KEYS_MS);
-    if (stopped === "password") return refused(TYPE_ANSWERS.password(label));
+    const left = began + TYPE_KEYS_MS - Date.now();
+    const { typed, stopped } = await page.typeKeys(field.target, text, left);
+    if (stopped === "password" && !typed) return refused(TYPE_ANSWERS.password(label));
     const characters = Array.from(text);
     refs.noteAdded(
       field.target,
