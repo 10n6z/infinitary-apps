@@ -22,6 +22,10 @@ The service counts digests and relays sealed notes; it reads neither.
 
 The card is a stranger's page.
 It runs in an `<iframe sandbox="allow-scripts">` loaded from a second address, `https://share-frame.getinfinitary.com/frame.html`, whose only job is to write the document the page hands it (`src/share-page/frame.html`).
+It asks for that document only once it has loaded itself:
+a document written while Firefox still reads `frame.html` hears `DOMContentLoaded` twice,
+so the card's vote script would start twice and list a select's options twice.
+A late end of `frame.html` therefore delays the card instead.
 The page builds that document with the app's own `buildFrameDocument` and bridge, so the card draws exactly as in the app, under the policy `shareFrameCsp` (`src/shared/share/shareFrame.ts`): nothing loads from anywhere, typefaces and pictures ride inside the document as `data:` addresses, and only the scripts it names by hash run.
 The frame's own policy (`_headers`, written by `scripts/build-share-page.ts`) is the outer bound, and the page's policy lets the frame show only `frame.html`, so a card that navigates its frame anywhere else is refused.
 The sandbox gives the card no storage, forms, popups or downloads, and the `allow` attribute refuses every browser feature it could ask for.
