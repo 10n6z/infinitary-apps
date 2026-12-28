@@ -538,6 +538,24 @@ Esc drops the mark and keeps the draft, so Enter sends it as a new message; a se
 The mark stays while the draft is edited, even once the minute ends, and goes with a send or an emptied field; Up marks nothing past the minute, for a send the core refused, or on a view whose changes are off.
 A send the core did not take puts everything back in an empty composer; if the captain has started a new draft, that draft is never overwritten, and the unsent turn waits in `lastSent` for Up.
 
+A send that is made while the disk does not confirm the save is no failed send:
+the first mate acts on it,
+so the field stays empty and the line under the input says "This change is made,
+but the disk did not confirm it was saved.
+A power cut could undo it."
+The same line says so for any other change the window asked,
+such as a card's press,
+a panel's or a setting's (`inf:save:unconfirmed`,
+`asMade` in `src/core/dispatcher/onceOnDisk.ts`):
+the change stays shown,
+and nothing asks for it again.
+A press answers before the work it starts is saved,
+such as adding a project,
+so every window and phone is told when that work's save is not confirmed.
+Settings has no message box, so there the line stands at the foot of the window (`SettingsSaveNotice`),
+as it does on each page of the phone layout that covers the message box (`PhoneSaveNotice`).
+It stays until it is dismissed or another line takes its place, and a phone says it in its change notice.
+
 ## At launch
 
 The window opens with the main message enabled and focused in its first frame, unless a card is in front (`docs/keyboard.md`, "Where focus lands"), so a person can type at once, in every preset.
