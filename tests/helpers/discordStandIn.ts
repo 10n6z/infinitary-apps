@@ -22,8 +22,8 @@ import type { AddressInfo } from "node:net";
  * channels, or has the server's search not ready (`searchReady`, 202).
  */
 
-/** The name of the stand-in's first forum, `DISCORD_STAND_IN.ideas`, until a test renames it. */
-export const DISCORD_IDEAS_NAME = "ideas";
+/** The names of the stand-in's two forums, by their `DISCORD_STAND_IN` key; a test may rename ideas. */
+export const DISCORD_FORUM_NAMES = { ideas: "ideas", crashes: "crash-reports" } as const;
 
 /** The ids of the stand-in's bot, application, owner, server and channels, Discord snowflakes as Discord gives them. */
 export const DISCORD_STAND_IN = {
@@ -190,7 +190,7 @@ export async function serveDiscord(
   let channelReadsFail = false;
   let ready = true;
   let history = true;
-  let ideasName: string = DISCORD_IDEAS_NAME;
+  let ideasName: string = DISCORD_FORUM_NAMES.ideas;
   const unindexed = new Set<string>();
   const next: NextAnswer[] = [];
   const allowed = new Map<string, number>();
@@ -297,7 +297,13 @@ export async function serveDiscord(
         ],
       },
       { id: S.ideas, type: 15, name: ideasName, position: 4, permission_overwrites: [] },
-      { id: S.crashes, type: 15, name: "crash-reports", position: 5, permission_overwrites: [] },
+      {
+        id: S.crashes,
+        type: 15,
+        name: DISCORD_FORUM_NAMES.crashes,
+        position: 5,
+        permission_overwrites: [],
+      },
     ].map((each) => ({ ...each, guild_id: S.server.id }));
   const channel = (id: string) => {
     const found =

@@ -1,13 +1,14 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import {
-  discordChannelScope,
-  forumWords,
-} from "../../src/core/integrations/providers/discord/discordActions";
+import { forumWords } from "../../src/core/integrations/providers/discord/discordActions";
 import { DISCORD_NAME } from "../../src/shared/discord";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { INTEGRATION_APPROVAL_WORDS, INTEGRATION_ASK_WORDS } from "../../src/shared/integrations";
-import { DISCORD_IDEAS_NAME, DISCORD_STAND_IN as S, serveDiscord } from "../helpers/discordStandIn";
+import {
+  DISCORD_FORUM_NAMES,
+  DISCORD_STAND_IN as S,
+  serveDiscord,
+} from "../helpers/discordStandIn";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import type { LaunchedApp } from "./launch";
@@ -18,12 +19,12 @@ import { promptInput } from "./prompt";
 import {
   discordForumFirst,
   discordForumLater,
-  FORUM_CHANNEL_WORDS,
   FORUM_FIRST_MARKER,
   FORUM_FIRST_WORDS,
   FORUM_LATER_MARKER,
   FORUM_LATER_POST,
   FORUM_LATER_WORDS,
+  FORUM_OTHER_WORDS,
   FORUM_OUTSIDE_WORDS,
   FORUM_POST,
   OTHER_FORUM_POST,
@@ -48,7 +49,7 @@ import {
  * - Promised result: a send that names its forum asks once, on a card naming
  *   that forum; Always allow here then lets another task answer another post
  *   there with no card; a send naming that forum for a post in another one
- *   posts nothing and raises no card; a send to a channel still asks; and
+ *   posts nothing and raises no card; one naming that post's own forum asks; and
  *   Settings lists the forum by name with its Remove. The When picker says
  *   the event takes a forum.
  * - Data: the stand-in Discord (`tests/helpers/discordStandIn.ts`) reached in
@@ -78,7 +79,7 @@ const askTitles = (page: Page, title: string) =>
     title,
   );
 
-test("one yes for a Discord forum lets any task answer its posts, and a post elsewhere still asks or is refused", async () => {
+test("one yes for a Discord forum lets any task answer its posts, and a post in another forum asks or is refused", async () => {
   test.setTimeout(300_000);
   const discord = await serveDiscord();
   const evidenceDir = process.env.INFINITARY_TASK_EVIDENCE_DIR;
@@ -164,7 +165,7 @@ test("one yes for a Discord forum lets any task answer its posts, and a post els
         await heroShot(app, page, { region: card, name: "discord-forum" });
       }
       await expect(cardBody(page, title).locator("[data-inf-ask-reach]")).toContainText(
-        forumWords(S.ideas, DISCORD_IDEAS_NAME),
+        forumWords(S.ideas, DISCORD_FORUM_NAMES.ideas),
       );
       expect(posted()).toEqual([]);
       await pressKey(
@@ -174,14 +175,14 @@ test("one yes for a Discord forum lets any task answer its posts, and a post els
       await expect.poll(posted, { timeout: 60_000 }).toEqual([[FORUM_POST, FORUM_FIRST_WORDS]]);
     });
 
-    await test.step("another task answers another post there with no card; a post in another forum is refused; a channel asks", async () => {
+    await test.step("another task answers another post there with no card; a post in another forum is refused under that name and asks under its own", async () => {
       await brief(page, FORUM_LATER_MARKER);
       // The task's third call is its first to ask, so its card is the one up.
       await expect.poll(() => askTitles(page, title), { timeout: 60_000 }).toBe(1);
       await showCard(page, title);
       const card = shownCard(page, title);
       await expect(cardBody(page, title).locator("[data-inf-ask-reach]")).toContainText(
-        discordChannelScope({ channel: S.general }).words,
+        forumWords(S.crashes, DISCORD_FORUM_NAMES.crashes),
       );
       expect(posted()).toEqual([
         [FORUM_POST, FORUM_FIRST_WORDS],
@@ -194,7 +195,7 @@ test("one yes for a Discord forum lets any task answer its posts, and a post els
       await expect.poll(() => askTitles(page, title), { timeout: 60_000 }).toBe(0);
       const said = JSON.stringify(discord.messages);
       expect(said).not.toContain(FORUM_OUTSIDE_WORDS);
-      expect(said).not.toContain(FORUM_CHANNEL_WORDS);
+      expect(said).not.toContain(FORUM_OTHER_WORDS);
     });
 
     await test.step("Settings lists the forum by name, and Remove takes it back", async () => {
@@ -205,7 +206,7 @@ test("one yes for a Discord forum lets any task answer its posts, and a post els
       await expect(place).toHaveCount(1);
       if (evidenceDir) await regionShot(place, shot("settings-place"));
       await expect(place).toContainText(
-        INTEGRATION_ASK_WORDS.taskFor(forumWords(S.ideas, DISCORD_IDEAS_NAME)),
+        INTEGRATION_ASK_WORDS.taskFor(forumWords(S.ideas, DISCORD_FORUM_NAMES.ideas)),
       );
       await pressKey(
         place.getByRole("button", { name: m.settingsIntegrationsPlaceRemove(), exact: true }),

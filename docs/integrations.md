@@ -1227,7 +1227,7 @@ Transport tests explicitly choose Always allowed for their read fixtures; they d
 Its INF-946 cases hold a name and id while an addition or a sign-in waits and let them go when it ends, check a reset to a default name like a rename, repair a shared name or another's id the same way whatever order the rows come in, and reach a connection by its reference but never a removed one by its name.
 `tests/e2e/integrations-discord-forum.spec.ts` chooses Always allow here on a send to one forum's post on the Discord stand-in,
 sees another task answer another post there with no card,
-a post in another forum refused under that forum's name and a channel still asked about,
+a post in another forum refused under that forum's name and asked about under its own,
 and removes the forum's place in Settings.
 `src/core/integrations/providers/discord/discordEvents.test.ts` checks over seeded orders of posts, messages, archives and looks that each message in a forum's posts is told once,
 and `discordIntegration.test.ts` beside it checks over every pair of its stand-in's channels and forums that a yes for one forum covers only that forum's posts.
