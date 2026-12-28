@@ -73,7 +73,9 @@ extension PhoneJourney {
         let body = app.webViews.staticTexts["The survey has 15 answers so far"]
         XCTAssertTrue(body.waitForPresence(timeout: 30), app.debugDescription)
         XCTAssertTrue(foldedWords("phone-survey").waitForAbsence(timeout: 5), "An open panel's header is its title alone")
-        waitForPanelDrawing(true, in: body.frame, "Opened again, the panel's body is drawn")
+        // The room between the two headers, which UIKit places: WebKit can report the body where it stood before the
+        // out-of-reach line last moved the column.
+        waitForPanelDrawing(true, in: self.bodyRoom, "Opened again, the panel's body is drawn")
     }
 
     private func foldedTitle(_ panel: String) -> XCUIElement { app.buttons["panel-header-\(panel)"] }
@@ -123,6 +125,12 @@ extension PhoneJourney {
             said.append(next)
         }
         return said
+    }
+
+    /// Where the first panel's body shows, from its title's foot to the next panel's title.
+    private var bodyRoom: CGRect {
+        let title = foldedTitle("phone-survey").frame, next = foldedTitle("phone-runners").frame
+        return CGRect(x: title.minX, y: title.maxY, width: 200, height: max(0, next.minY - title.maxY))
     }
 
     /// No header's words stand over its title or its buttons, over the other header or past the screen's edge.

@@ -230,16 +230,19 @@ extension PhoneJourney {
 
     /// Waits until the screen draws something inside `place`, or nothing there but the column's one background color.
     /// XCTest's tree cannot answer this: a collapsed panel's page runs on in a hidden view, whose words it lists as present.
-    func waitForPanelDrawing(_ drawing: Bool, in place: CGRect, _ message: String) {
-        XCTAssertTrue(!place.isEmpty && app.frame.contains(place), "\(place) is on the screen")
+    /// `place` is read again at each look, since the out-of-reach line moves the column as it comes and goes.
+    func waitForPanelDrawing(_ drawing: Bool, in place: @autoclosure @escaping () -> CGRect, _ message: String) {
+        var looked = CGRect.null
         var flat: Bool?
         _ = waitForPhonePredicate(NSPredicate { _, _ in
-            guard let image = XCUIScreen.main.screenshot().image.cgImage, let raster = SRGBRaster(image) else { return false }
+            (looked, flat) = (place(), nil)
+            guard !looked.isEmpty, self.app.frame.contains(looked),
+                  let image = XCUIScreen.main.screenshot().image.cgImage, let raster = SRGBRaster(image) else { return false }
             let scale = CGFloat(image.width) / self.app.frame.width
-            flat = raster.isFlat(in: place.applying(CGAffineTransform(scaleX: scale, y: scale)))
+            flat = raster.isFlat(in: looked.applying(CGAffineTransform(scaleX: scale, y: scale)))
             return flat == !drawing
         }, object: nil, timeout: 10)
-        XCTAssertEqual(flat, !drawing, message)
+        XCTAssertEqual(flat, !drawing, "\(message), in \(looked) of \(app.frame)")
     }
 
     /// Leaves Panels for Home, does something on the computer there and comes back.
