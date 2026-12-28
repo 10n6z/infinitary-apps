@@ -41,7 +41,7 @@ const hasByteOrderMark = (bytes: Buffer) =>
  * exact bytes by their byte order mark: UTF-16 LE (FF FE), UTF-16 BE (FE FF),
  * UTF-8 with or without EF BB BF. The bytes stay as selected.
  */
-function transcriptText(bytes: Buffer): string {
+export function transcriptText(bytes: Buffer): string {
   const utf16 =
     bytes[0] === 0xff && bytes[1] === 0xfe
       ? "utf-16le"

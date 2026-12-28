@@ -432,7 +432,7 @@ describe("a crewmate tool on a computer that runs work", () => {
     expect(asked).toEqual(["inf:work:followup"]);
   });
 
-  // INA-3: an older home reads only BOM-less UTF-8, so it must hear nothing of a transcript with a mark.
+  // Issue #2231: an older home reads only BOM-less UTF-8, so it must hear nothing of a transcript with a mark.
   describe("a kept transcript with a byte order mark", () => {
     const text = "guest proof: exit 0\r\n";
     const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);

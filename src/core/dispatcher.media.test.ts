@@ -48,6 +48,18 @@ it("answers a kept proof log's text by its name, and refuses a name it never kee
       data: text.toString("base64"),
     });
     await expect(core.dispatch("inf:cards:log", ["task-log-session.jsonl"])).rejects.toThrow();
+    // Issue #2231: Windows PowerShell 5.1 writes UTF-16 LE, and every log reader takes UTF-8 only.
+    const utf16le = Buffer.from("\ufeffHarmless PowerShell sample\r\n", "utf16le");
+    const utf16be = Buffer.from(utf16le).swap16();
+    for (const kept of [utf16le, utf16be]) {
+      const keptName = `task-log-${createHash("sha256").update(kept).digest("hex")}.txt`;
+      writeFileSync(join(directory, keptName), kept);
+      expect(await core.dispatch("inf:cards:log", [keptName])).toEqual({
+        contentType: CARD_LOG_TYPES.txt,
+        data: Buffer.from("Harmless PowerShell sample\r\n").toString("base64"),
+      });
+      expect(readFileSync(join(directory, keptName))).toEqual(kept);
+    }
   } finally {
     await core.dispose();
     await catalogRefreshesSettled();

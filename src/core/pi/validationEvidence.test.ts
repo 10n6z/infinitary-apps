@@ -300,7 +300,7 @@ describe("INF-125 selected proof custody", () => {
     ).toThrow("Kept transcripts exceed 1 MB in this report.");
   });
 
-  // The INA-3 report: Windows PowerShell 5.1 writes UTF-16 LE or UTF-8 with a BOM, and intake must keep those bytes.
+  // Issue #2231: Windows PowerShell 5.1 writes UTF-16 LE or UTF-8 with a BOM, and intake must keep those bytes.
   // The custody rule: whatever bytes a report selects are kept and verified exactly, and the display text is what those bytes decode to.
   // Payloads vary the characters, since a decoder that is right for ASCII can still drop a non-ASCII or surrogate-pair unit.
   const text = "isolated build: ok\r\nguest proof: exit 0\r\n";
