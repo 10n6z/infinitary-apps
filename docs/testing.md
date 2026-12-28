@@ -1062,7 +1062,9 @@ The phone gate and a journey run still hold their place with a group that keeps 
 Repo rule: `.infinitary/settings.json` lists these self-placing commands as `ownPlaceCommands`, in the forms this page names them, so `infinitary-load-axi run` starts a listed one at once with no hold of its own, and the command asks the line for its own size (`docs/heavy-runs.md`, "A listed command"): run it bare or wrapped.
 The list also names `pnpm check:quick`, which asks the line for nothing: it is light, and unlisted, a wrapped run of it would wait in the line for no reason.
 Run it bare and on its own; wrapped it starts at once too, but a chain such as `bash -c "... && pnpm check:quick"` matches no listed command and waits (`docs/testing/check-quick.md`).
-A command that comes to take its own place joins that list in the same change; `tests/own-place-commands.test.ts` holds the list to the commands `scripts/heavy-run-place.ts` names, and to the quick check.
+A command that comes to take its own place joins that list in the same change;
+`tests/own-place-commands.test.ts` holds the list to the commands `scripts/heavy-run-place.ts` names,
+and to the quick check.
 Run a self-placing command in a form the list does not name, such as `node scripts/check-changed.ts`, bare: wrapped, it rides the outer declaration, which is usually larger than its own, and waits longer for it (INF-9787 fix 2).
 The rule above to reserve for a chained or selecting command applies to a command that takes no place of its own.
 Inside CI the job already holds its runner's place and asks for none.
