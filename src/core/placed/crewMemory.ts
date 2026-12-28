@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CrewMemoryEvent } from "@shared/load";
 import {
+  appTaskLimit,
   type CrewGroups,
   type CrewProgram,
   crewGroups,
@@ -388,7 +389,7 @@ export class CrewMemory {
         const folder = join(groups.crewFolder, name);
         return { name, folder, cap: taskCapBytes(folder, read) };
       });
-    const limited = tasks.filter(({ cap }) => Number.isFinite(cap));
+    const limited = tasks.filter(({ name }) => appTaskLimit(groups, name, read));
     const lifted = crewLifted(groups, read);
     if (lifted || hasRoom || !crewHeld) this.pendingLift = undefined;
     const pending = this.pendingLift;

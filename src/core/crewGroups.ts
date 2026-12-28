@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { rename, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { hostEnv } from "./hostEnv";
 import { HIGH_SHARE } from "./placed/resourceCapacity";
@@ -179,6 +180,8 @@ export type CrewHost = {
   uid: number;
   env: NodeJS.ProcessEnv;
   read: (path: string) => string | undefined;
+  /** Replaces a whole file, and answers whether it did. */
+  write: (path: string, text: string) => Promise<boolean>;
   exists: (path: string) => boolean;
   run: (
     file: string,
@@ -198,6 +201,15 @@ const localHost = (): CrewHost => ({
       return readFileSync(path, "utf8");
     } catch {
       return undefined;
+    }
+  },
+  write: async (path, text) => {
+    try {
+      await writeFile(`${path}.writing`, text, { mode: 0o600 });
+      await rename(`${path}.writing`, path);
+      return true;
+    } catch {
+      return false;
     }
   },
   exists: existsSync,
@@ -462,6 +474,68 @@ export function taskCapBytes(folder: string, read: CrewHost["read"]): number {
   return Number.isFinite(cap) ? cap : Number.POSITIVE_INFINITY;
 }
 
+/**
+ * What the app limited, by task slice. A person can give a slice a limit too,
+ * and systemd does not say who set one. It sits in the person's runtime folder
+ * because systemd keeps what `set-property --runtime` set there: both outlive
+ * the app, and both go when the person logs out.
+ */
+export const SET_BY_APP_FILE = "infinitary-task-limits.json";
+
+/**
+ * The limit in force before the app's first (null for none), and each one the
+ * app asked for since: systemd can apply any of them after its command timed out.
+ */
+export type TaskLimit = { before: number | null; asked: number[] };
+
+function taskLimits(groups: CrewGroupsOn, read: CrewHost["read"]): Record<string, TaskLimit> {
+  try {
+    const saved: unknown = JSON.parse(read(join(groups.runtimeDir, SET_BY_APP_FILE)) ?? "{}");
+    const limits = Object.entries(saved ?? {}).filter(([, limit]) => Array.isArray(limit?.asked));
+    return Object.fromEntries(limits);
+  } catch {
+    return {};
+  }
+}
+
+/** The kernel rounds a limit down to whole pages, which are 64 KiB at the largest. */
+const LARGEST_PAGE_BYTES = 64 * 1024;
+
+/** What the app changed on a task slice, where the limit in force there is one it asked for. */
+export function appTaskLimit(
+  groups: CrewGroupsOn,
+  slice: string,
+  read: CrewHost["read"],
+): TaskLimit | undefined {
+  const cap = taskCapBytes(join(groups.crewFolder, slice), read);
+  const limit = taskLimits(groups, read)[slice];
+  return limit?.asked.some((asked) => asked >= cap && asked - cap < LARGEST_PAGE_BYTES)
+    ? limit
+    : undefined;
+}
+
+/**
+ * Notes a limit before it is set, so one set just before the app quits is still
+ * known as the app's. Where the note cannot be written no limit is set, since
+ * nothing would take it off again.
+ */
+function noteTaskLimit(
+  groups: CrewGroupsOn,
+  slice: string,
+  taskMaxBytes: number,
+  host: CrewHost,
+): Promise<boolean> {
+  const limits = taskLimits(groups, host.read);
+  const cap = taskCapBytes(join(groups.crewFolder, slice), host.read);
+  const before = Number.isFinite(cap) ? cap : null;
+  const last = limits[slice];
+  const same = last && (last.before === before || appTaskLimit(groups, slice, host.read));
+  limits[slice] = same
+    ? { before: last.before, asked: [...last.asked, taskMaxBytes] }
+    : { before, asked: [taskMaxBytes] };
+  return host.write(join(groups.runtimeDir, SET_BY_APP_FILE), JSON.stringify(limits));
+}
+
 let setting: Promise<void> = Promise.resolve();
 
 /**
@@ -520,7 +594,10 @@ export async function liftCrew(
     // A timed-out task write can land before the watch asks again. Never
     // loosen a cap or wait for the same write when the kernel confirms it.
     const cap = taskCapBytes(join(groups.crewFolder, slice), host.read);
-    if (cap > taskMaxBytes && !(await set(slice, [`MemoryMax=${taskMaxBytes}`]))) return;
+    if (cap > taskMaxBytes) {
+      if (!(await noteTaskLimit(groups, slice, taskMaxBytes, host))) return;
+      if (!(await set(slice, [`MemoryMax=${taskMaxBytes}`]))) return;
+    }
     // Only a refresh owns the hard and swap limits. One may have landed while
     // systemd was applying the task cap.
     const ceiling = crewCeilingBytes();
@@ -532,16 +609,22 @@ export async function liftCrew(
 }
 
 /**
- * Slows the crew from 90% of its ceiling again, then takes the limits off
+ * Slows the crew from 90% of its ceiling again, then takes the app's limits off
  * `slices`: the ones a lift set, or an app that quit during one left, since
- * systemd keeps them past the app. The crew first, always: systemd applies
+ * systemd keeps them past the app. A limit a person had set there goes back, and
+ * one they set meanwhile stays. The crew first, always: systemd applies
  * sets in the order they came, so this undoes a lift it has yet to apply.
  */
 export async function endLift(slices: string[], host: CrewHost = localHost()): Promise<void> {
   await setSlices(host, async (groups, set) => {
     if (!(await set(CREW_SLICE, [`MemoryHigh=${groups.highBytes}`]))) return;
     if (crewLifted(groups, host.read)) return;
-    for (const slice of slices) await set(slice, ["MemoryMax=infinity"]);
+    for (const slice of slices) {
+      const limit = appTaskLimit(groups, slice, host.read);
+      if (!limit || !(await set(slice, [`MemoryMax=${limit.before ?? "infinity"}`]))) continue;
+      const { [slice]: _ended, ...rest } = taskLimits(groups, host.read);
+      await host.write(join(groups.runtimeDir, SET_BY_APP_FILE), JSON.stringify(rest));
+    }
     console.info(`[crew-groups] slowing again from ${Math.round(groups.highBytes / MIB)} MiB`);
   });
 }

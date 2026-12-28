@@ -50,6 +50,11 @@ function ubuntuVm(
     uid: 1000,
     env: { PATH: "/usr/local/bin:/usr/bin:/bin", XDG_RUNTIME_DIR: "/run/user/1000" },
     read: (path) => files[path],
+    write: async (path, text) => {
+      if (changes.refuse?.includes("write")) return false;
+      files[path] = text;
+      return true;
+    },
     exists: (path) => path === "/usr/bin/systemd-run" && !changes.refuse?.includes("systemd-run"),
     run: async (file, args) => {
       calls.push([file, ...args]);
@@ -355,7 +360,7 @@ describe("ending a slowing that failed", () => {
     answers: { refuse?: string; late?: string } = {},
     files: Record<string, string> = {},
   ) {
-    const vm = ubuntuVm({ files });
+    const vm = ubuntuVm({ files, refuse: answers.refuse === "write" ? ["write"] : [] });
     const run = vm.host.run;
     let pending: (() => void) | undefined;
     let starting = true;
@@ -371,6 +376,9 @@ describe("ending a slowing that failed", () => {
           const [key, value] = arg.split("=");
           if (key === "MemoryHigh") vm.files[`${folder}/memory.high`] = value;
           if (key === "MemoryMax") vm.files[`${folder}/memory.max`] = value;
+          // The kernel answers a limit in whole pages.
+          if (folder !== crew && Number(value))
+            vm.files[`${folder}/memory.max`] = String(Math.floor(Number(value) / 4096) * 4096);
         }
       };
       if (!starting && answers.late && args.includes(answers.late)) {
@@ -404,6 +412,42 @@ describe("ending a slowing that failed", () => {
     await endLift([HEAVY], host);
     // The other order would let the kernel choose across every task's programs.
     expect(calls).toEqual([crewSlowedFrom(1_279_081_267), set(HEAVY, "MemoryMax=infinity")]);
+  });
+
+  // #3173: a person can give a task a limit of their own, and the app may take off only its own.
+  it("puts back the limit a person had given the heaviest task", async () => {
+    const { host, files, calls } = await started();
+    files[`${crew}/${HEAVY}/memory.max`] = "1073741824";
+    await liftCrew(HEAVY, 900_000_000, host);
+    await liftCrew(HEAVY, 800_000_000, host);
+    await endLift([HEAVY], host);
+    expect(calls.at(-1)).toEqual(set(HEAVY, "MemoryMax=1073741824"));
+  });
+
+  it("leaves a limit a person set on the heaviest task during the relief", async () => {
+    const { host, files, calls } = await started();
+    await liftCrew(HEAVY, 900_000_000, host);
+    files[`${crew}/${HEAVY}/memory.max`] = "1073741824";
+    await endLift([HEAVY], host);
+    expect(calls.at(-1)).toEqual(crewSlowedFrom(1_279_081_267));
+  });
+
+  it("takes off an earlier limit of its own that systemd applied late", async () => {
+    const { host, calls, applyLate } = await started({
+      late: "MemoryMax=900000000",
+      refuse: "MemoryMax=800000000",
+    });
+    await liftCrew(HEAVY, 900_000_000, host);
+    await liftCrew(HEAVY, 800_000_000, host);
+    applyLate();
+    await endLift([HEAVY], host);
+    expect(calls.at(-1)).toEqual(set(HEAVY, "MemoryMax=infinity"));
+  });
+
+  it("sets no limit it could not tell from a person's later", async () => {
+    const { host, calls } = await started({ refuse: "write" });
+    await liftCrew(HEAVY, 900_000_000, host);
+    expect(calls).toEqual([]);
   });
 
   it("keeps slowing the whole crew where the heaviest task's limit is refused", async () => {

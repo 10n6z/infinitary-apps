@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { type CrewGroups, type CrewProgram, resetCrewGroups, startCrewGroups } from "../crewGroups";
+import {
+  type CrewGroups,
+  type CrewProgram,
+  resetCrewGroups,
+  SET_BY_APP_FILE,
+  startCrewGroups,
+} from "../crewGroups";
 import { CrewMemory, HELD_QUIET_MS, oomdStoppedUnits } from "./crewMemory";
 import { startCrewWatch } from "./crewWatch";
 import slowing from "./fixtures/crewSlowing.json";
@@ -322,6 +328,13 @@ describe("a crew the kernel only slows", () => {
     let lifted = options.lifted ?? false;
     const done: unknown[] = [];
     const files = new Map<string, string>();
+    // The app set every limit in the recordings; an `activeCap` is one it did not note.
+    files.set(
+      `${groups.runtimeDir}/${SET_BY_APP_FILE}`,
+      JSON.stringify({
+        [RUN]: { before: null, asked: readings.flatMap(({ run }) => run.max ?? []) },
+      }),
+    );
     let seconds = 0;
     const memory = new CrewMemory({
       files: {
@@ -490,6 +503,12 @@ describe("a crew the kernel only slows", () => {
         { pressureOn: false },
       ),
     ).toEqual([]);
+  });
+
+  // #3173: a person can give one task a limit of their own, and the app must leave it alone.
+  it("leaves a limit a person set on a task alone while nothing is slowed", async () => {
+    const calm = recorded("in-memory files").slice(0, 1);
+    expect(await replay(calm, { activeCap: 16 * 1024 ** 3 })).toEqual([]);
   });
 
   it("takes off a limit an app that quit during the relief left on a task", async () => {
