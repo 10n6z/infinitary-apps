@@ -645,7 +645,10 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   all but the older asks' welcome replies,
   and each proposer case's own items.
   The seats copy the intake scripts by name (`scripts/evals/intakeScripts.ts`), so a branch check selects it for a change to any file under `scripts/intake/` or any module those scripts import (`scripts/unit-reach-links.ts`): an import a script gained that the lists left out held a batch 61.2 minutes (INF-16142's fix 3).
-  `tests/intake-replay-score.test.ts`, with `tests/intake-replay-list-score.test.ts` for the list step, checks the typed scorer with no model; no token-spending run starts without the run sheet and the captain's go.
+  `tests/intake-replay-score.test.ts`,
+  with `tests/intake-replay-list-score.test.ts` for the list step,
+  checks the typed scorer with no model;
+  no token-spending run starts without the run sheet and the captain's go.
 
 Each case's recorded `state` carries what the step expects (`expects`), the records' goals, waits, moments and states, each open side-effect task's queue line, `blocked_by` and `waits` before the turn (`queueLines`, `readsBefore`), the starts, every card the turn showed with its words, closed ones included (`shownCards`), and for a crewmate seat the stand-in's reads, writes, each closed-check script it ran (`intakeScripts`) and each report it made with what it asked (`reports`), since an evaluated turn never reaches the turn end where the app counts a report.
 A crewmate seat that made no report keeps its turn's closing words there instead,
