@@ -1566,12 +1566,10 @@ describe("the crew's pull request in a project whose merges need a review", () =
     const harness = setup({ forge });
     const { repo } = await harness.repos.setup({ kind: "init", name: "review-renamed-local" });
     harness.repos.configure(repo.id, { delivery: "direct-pr" });
-    const dir = repo.path;
-    const run = (...args: string[]) => execFileSync("git", ["-C", dir, ...args]);
-    run("checkout", "-q", "-b", own);
-    run("branch", "-m", renamed);
-    insertTask(harness.tasks, { repoId: repo.id, repoDir: dir, worktreeDir: dir, branch: own });
-
+    const { id: repoId, path } = repo;
+    execFileSync("git", ["-C", path, "checkout", "-q", "-b", own]);
+    execFileSync("git", ["-C", path, "branch", "-m", renamed]);
+    insertTask(harness.tasks, { repoId, repoDir: path, worktreeDir: path, branch: own });
     const opened = await harness.service.publication.open("ab12cd34", {
       title: "fix: ship the meter",
       body: "b",
@@ -1740,10 +1738,8 @@ describe("the crew's review draft keeps its record whatever its story's first wr
     await open();
     // The crewmate's next infinitary-change-axi open reconciles the write whose outcome was lost.
     if (lose !== "nothing") await open();
-    const reviewDraftBefore = tasks.get("ab12cd34")?.delivery?.reviewDraft;
     forge.states = ["success"];
     await service.checks.run("ab12cd34");
-    const before = forge.calls.length;
     const click = await service.merges.merge("ab12cd34", {
       head,
       prNumber: 42,
@@ -1754,10 +1750,9 @@ describe("the crew's review draft keeps its record whatever its story's first wr
     return {
       published: tasks.delivery.changePresentation("ab12cd34")?.published?.state,
       delivery: tasks.get("ab12cd34")?.delivery,
-      reviewDraftBefore,
       opened: [...forge.drafts],
       click,
-      sent: forge.calls.slice(before).filter((call) => /^(markReady|putIn)/.test(call)),
+      sent: forge.calls.filter((call) => /^(markReady|putIn)/.test(call)),
     };
   }
 
@@ -1794,7 +1789,7 @@ describe("the crew's review draft keeps its record whatever its story's first wr
     const seen = await run("the review rule", "answer", true);
 
     expect(seen.opened).toEqual([true]);
-    expect(seen.reviewDraftBefore).toMatchObject({ number: 42, draft: true });
+    expect(seen.delivery?.reviewDraft).toMatchObject({ number: 42, draft: false });
     expect(seen.click).toMatchObject({ ok: true });
     expect(seen.sent).toEqual([
       `markReady ${head}`,

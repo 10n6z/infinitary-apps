@@ -27,17 +27,17 @@ function selectedRenamedDraft() {
   const tasks = fixture();
   seedDelivery(tasks, "invite", {
     checkTarget: {
-      id: "other-request",
+      id: "renamed-draft",
       kind: "github",
       host: "github.com",
       owner: "octo",
       name: "invites",
-      number: 31,
-      headSha: NEWER,
+      number: 12,
+      headSha: HEAD,
       base: "main",
-      branch: "fm/other-request",
+      branch: "bugfix/abo/renamed-draft",
       method: "squash",
-      title: "Other request",
+      title: "Renamed task draft",
       at: 4_000,
     },
     reviewDraft: { number: 12, draft: true },

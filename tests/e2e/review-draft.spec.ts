@@ -299,6 +299,14 @@ test("github: a renamed task branch shows merge wording when the sign-in may ski
   seedGitHubSignIn(userDataDir);
   const github = await startGitHubStub();
   github.headOf(project.head);
+  github.setRulesets([
+    {
+      id: 7,
+      name: "main",
+      bypass: "never",
+      rules: [{ type: "pull_request", parameters: { required_approving_review_count: 1 } }],
+    },
+  ]);
   const review = {
     decision: "REVIEW_REQUIRED" as const,
     requested: [{ login: "alice" }],
