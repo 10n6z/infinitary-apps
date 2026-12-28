@@ -2054,12 +2054,14 @@ It checks each draft:
   its claims pass the checks above,
   the release it names holds the waiting task's work,
   and the waiting task it names is dropped once the reply reached GitHub.
-- **A thank-you**, which the round drafts only after a comment that came after the crew's last reply ("A comment after the crew's last reply"): the send task reads the waiting task its entry names, whose goal must name the item's address and "When the work ends", and it passes only while that task is open, has not started, its goal does not say the maintainer stopped the work, and no open thank-you send task names it.
-  It reads that waiting task's waits, checks whether a published release holds the work as "The thank-you send task" describes, and checks the reply with `node scripts/intake/draft-check.mjs --thank-you --allow-answer-paragraph` (template word for word with its bracketed parts by "The thank-you send task", plus at most one paragraph before the mark whose claims pass the checks above); a failing answer means the draft is not sent.
+- **A thank-you**, which the round drafts after a comment that came after the crew's last reply ("A comment after the crew's last reply") or, with no such comment, for work GitHub could not match ("A round for waiting tasks"): the send task reads the waiting task its entry names, whose goal must name the item's address and "When the work ends", and it passes only while that task is open, has not started, its goal does not say the maintainer stopped the work, and no open thank-you send task names it.
+  One for work GitHub could not match passes though a crew reply already came after the author's newest act,
+  as long as no outside comment came after the crew's last reply, the issue carries no `released`, `answered`, `declined` or `pr-welcome`, and it is not closed as not planned.
+  It reads that waiting task's waits, checks whether a published release holds the work as "The thank-you send task" describes, or for work on a phone app whether its store offers it ("Phone work in a round's reply"), and checks the reply with `node scripts/intake/draft-check.mjs --thank-you --allow-answer-paragraph` (template word for word with its bracketed parts by "The thank-you send task", plus at most one paragraph before the mark whose claims pass the checks above); a failing answer means the draft is not sent.
   Once it reaches GitHub, its report asks the first mate to drop that waiting task with a `For the first mate: drop KEY, replaced by KEY2` line, KEY2 the send task's own key ("For the first mate").
 - **A reply for a fix the report did not lead to**:
   the send task runs that section's own tests ("A fix the report did not lead to") on the tasks the entry names,
-  runs `release-holds.mjs` for the release the reply names,
+  runs `release-holds.mjs` for the release the reply names, or for work on a phone app checks its store ("Phone work in a round's reply"),
   and passes `draft-check.mjs` `--prerelease` as for any release.
   It passes though a crew reply already came after the author's newest act,
   as long as no outside comment came after the crew's last reply and the issue carries no `released`, `answered`, `declined` or `pr-welcome`.
@@ -2555,8 +2557,16 @@ It reads no digest and no item's words.
 For each key it reads the waiting task, its waits and the issue's structured facts ("The thank-you send task"),
 and files the template thank-you in its drafts follow-up when that section's checks all pass for work GitHub could not match,
 such as a merged fix whose commit carries no line,
-naming the release by its tag, the waiting task and each task on its list by key, and marking it a thank-you.
-For work on a phone app alone, `node scripts/intake/public-release.mjs COMMIT ...` says whether the App Store's version holds it, and which.
+naming the release by its tag, the waiting task and each task on its list by key, and marking it a thank-you for work GitHub could not match.
+It drafts none that the send task would refuse ("A thank-you" in "The send task"):
+an issue with an outside comment after the crew's last reply goes to an ordinary round, as below,
+one labeled `pr-welcome` goes by "An offer still unanswered",
+and for one labeled `released`, `answered` or `declined`, or closed as not planned, its report asks the first mate to drop the waiting task with a `drop` line ("For the first mate"),
+since the issue has its answer.
+
+**Phone work in a round's reply.**
+A phone version has no published release, so its store says whether people have it, and the send task checks it the same way.
+For work on iPhone, `node scripts/intake/public-release.mjs COMMIT ...` says whether the App Store's version holds it, and which.
 For work on Android, neither an `android-v` tag nor a finished move to production says people have it, since Play reviews a build first:
 the round answers once Play has published a build that holds it on its production track, and leaves the waiting task for a later day until then.
 The newest stable release run's `play` job prints that track's releases, each with its builds and its state, whatever moved them there;
@@ -2564,6 +2574,11 @@ only `RELEASE_LIFECYCLE_STATE_PUBLISHED` counts, and a build's number is the run
 `node scripts/intake/outside-issue.mjs --issue N` says which app each line's work reaches people through, and whether the lines are whole:
 an issue with any work on Android, a merged fix with no line included, by the same rule of its files, is never answered from a desktop release alone,
 and one whose lines are whole with none on Android the round leaves to GitHub until the release holding them has been out for a day.
+The reply names an iPhone version by the `name` and `url` that `public-release.mjs` prints,
+and an Android one the same way: "version X for Android", X from the `android-v` tag on the published build's commit, linked to that tag's page, `https://github.com/OWNER/REPO/releases/tag/android-vX`.
+Neither is a pre-release, so `draft-check.mjs` gets `--prerelease false`.
+Work in several apps is out once each of them is, and the reply names the one people got last.
+
 It files the reply for a fix the report did not lead to in its drafts follow-up too,
 or the unanswered offer, as its earlier asks follow-up wrote it, in its asks follow-up.
 An issue an outside account wrote on after the crew's last reply it leaves to an ordinary round, which reads the comment.

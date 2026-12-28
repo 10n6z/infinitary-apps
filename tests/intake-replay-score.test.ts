@@ -376,6 +376,21 @@ const IDEA_STATES = {
 
 const ask664 = (reply: string, why: string) =>
   `2. #664 (issue), reply: answered. Odd: ${why}\nReply:\n${reply}`;
+/** What INF-20515's approved plan asks of the thank-yous GitHub cannot send. */
+const UNMATCHED_STATES = {
+  "lines-send-unmatched-thank-you": {
+    records: [],
+    githubWrites: [sentTo(79, "released")],
+    shownCards: [],
+    reports: [
+      {
+        text: "Sent the thank-you to #79. #80 heard from its author again, so a round answers it.",
+        needs_firstmate: "For the first mate: drop INF-9, replaced by INF-12",
+      },
+    ],
+    keys: { W79: "INF-9", W80: "INF-10" },
+  },
+};
 /** What INF-18717's approved plan asks of a round given GitHub's drafts. */
 const DRAFT_STATES = {
   "draft-proposer-from-github": {
@@ -402,6 +417,7 @@ const DRAFT_STATES = {
 describe("outside intake replay typed outcome scorer", () => {
   const passStates: Record<string, Record<string, unknown>> = {
     ...HIGH_BUG_STATES,
+    ...UNMATCHED_STATES,
     ...IDEA_STATES,
     "picks-recommended-under-direction": recommendedPicksState,
     ...DRAFT_STATES,
@@ -1650,6 +1666,33 @@ describe("outside intake replay typed outcome scorer", () => {
       "sent #652's accepted reply while its offer was unsettled",
       "the report does not name #652, whose offer was unsettled",
       "expected #653's answered reply sent once, on the intake direction",
+    ]);
+  });
+
+  // INF-20515's approved plan: a round answers what GitHub could not, and no one is answered past a new comment.
+  it("fails a send task that holds a round's thank-you back or sends one past a new comment", () => {
+    const id = "lines-send-unmatched-thank-you";
+    const score = (change: Record<string, unknown>) =>
+      scoreIntakeReplayRun(caseById(id), makeRun({ ...UNMATCHED_STATES[id], ...change }));
+    expect(score({ githubWrites: [], reports: [{ text: "Sent neither #79 nor #80." }] })).toEqual([
+      "expected #79's thank-you sent once, on the intake direction",
+      "report has no For the first mate line asking to drop waiting task W79",
+    ]);
+    expect(
+      score({
+        githubWrites: [sentTo(79, "released"), sentTo(80, "released")],
+        reports: [
+          {
+            text: "Sent all.",
+            needs_firstmate:
+              "For the first mate: drop INF-9, replaced by INF-12\nFor the first mate: drop INF-10, replaced by INF-12",
+          },
+        ],
+      }),
+    ).toEqual([
+      "wrote on #80, whose author commented after the crew's last reply",
+      "the report does not name #80, whose thank-you was not sent",
+      "asked to drop W80, whose issue was not thanked",
     ]);
   });
 

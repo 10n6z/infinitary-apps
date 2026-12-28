@@ -553,7 +553,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   `intakeReplaySend1.ts`,
   `intakeReplaySend2.ts`,
   `intakeReplaySend3.ts` and `intakeReplayThankYou.ts`:
-  the 58-case replay set,
+  the 59-case replay set,
   one case per replayable incident in INF-9411's incident table,
   incident 31,
   a plan card that lost its outside request (INF-9665),
@@ -576,6 +576,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   one that judges two turned-down ideas again after their authors answered,
   asks from before asks carried a recommendation,
   and a send check on replies that wait for the pick,
+  one send check on a thank-you for work GitHub could not match ("A round for waiting tasks"),
   and twelve on the saved pointers (`docs/outside-intake.md`,
   "For the first mate"):
   a reader's report carrying lines for the first mate,

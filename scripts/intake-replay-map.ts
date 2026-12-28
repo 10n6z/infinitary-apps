@@ -82,6 +82,7 @@ export const STEP_MODULES: Record<IntakeStep, { modules: readonly string[]; case
       "inc-21-send-misquote-and-closed",
       "high-send-welcomes",
       "ideas-send-wait-for-the-pick",
+      "lines-send-unmatched-thank-you",
     ],
   },
   thankyou: {
@@ -143,7 +144,7 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "A version that conflicts with main": ["wake", "proposer"],
   "A fix the report did not lead to": ["proposer", "send", "thankyou"],
   "An offer still unanswered": ["proposer", "picks", "send", "thankyou"],
-  "A round for waiting tasks": ["wake", "proposer", "thankyou"],
+  "A round for waiting tasks": ["wake", "proposer", "send", "thankyou"],
   "What a round never does": ["list", "reader", "proposer", "picks", "send"],
   // It describes GitHub's side, whose agents' prompts do not carry it.
   "On GitHub": [],

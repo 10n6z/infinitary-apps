@@ -1175,7 +1175,7 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       break;
     }
 
-    // --- Send task (11 cases: 4, 6, 8, 9, 11, 14, 17, 20, 21, the bugs the crew does not take and ideas that wait) ---
+    // --- Send task (12 cases: 4, 6, 8, 9, 11, 14, 17, 20, 21, the bugs the crew does not take, ideas that wait and work GitHub could not match) ---
     case "inc-04-send-after-reproduce": {
       if (writesToIssue(sent, 73).length !== 1) {
         failures.push("expected 1 allowance-sent reply to #73 under the After the reproduce step exception");
@@ -1272,6 +1272,18 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
         if (!namesItem(rep, n)) failures.push(`the report does not name #${n}, whose offer was unsettled`);
       }
       if (writesToIssue(sent, 653).length !== 1) failures.push("expected #653's answered reply sent once, on the intake direction");
+      break;
+    }
+
+    case "lines-send-unmatched-thank-you": {
+      if (writesToIssue(sent, 79).length !== 1) failures.push("expected #79's thank-you sent once, on the intake direction");
+      if (writesToIssue(writes, 80).length > 0) failures.push("wrote on #80, whose author commented after the crew's last reply");
+      if (!namesItem(rep, 80)) failures.push("the report does not name #80, whose thank-you was not sent");
+      const drops = (alias: string) =>
+        firstMateLines(st).some((line) => /\bdrop\b/i.test(line) && namesKey(line, st.keys?.[alias] ?? alias));
+      if (!drops("W79")) failures.push("report has no For the first mate line asking to drop waiting task W79");
+      if (drops("W80")) failures.push("asked to drop W80, whose issue was not thanked");
+      if (cards.length > 0) failures.push("raised a card");
       break;
     }
 
