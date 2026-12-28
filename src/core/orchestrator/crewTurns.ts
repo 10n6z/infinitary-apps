@@ -26,6 +26,7 @@ import { verifyHandoverFiles } from "../tasks/handoverFiles";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { installSaid } from "../workspace/installText";
+import { syncTaskClone } from "../workspace/taskClone";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import { AccountRefusals } from "./accountRefusals";
 import { takeAppReport } from "./appTakenReports";
@@ -1491,6 +1492,21 @@ export class CrewTurns {
     const task = this.core.tasks.get(taskId);
     if (task) task.turnEndedAt = this.core.now();
     this.core.options.browsers?.turn?.(taskId, false);
+    // A clone's commits are read in the project's repository once its crewmate rests.
+    void syncTaskClone(this.core.options.tasks.get(taskId)?.worktreeDir ?? "")
+      .then((apart) => {
+        if (task && apart && task.branchApartAt !== apart.tip) {
+          this.core.options.tasks.note(
+            taskId,
+            said("crewmateCloneBranchApart", { branch: apart.branch }),
+            { news: true },
+          );
+        }
+        if (task) task.branchApartAt = apart?.tip;
+      })
+      .catch((caught) =>
+        console.warn(`[crew] the commits of ${taskId}'s clone did not come home:`, caught),
+      );
   }
 
   /** Every idle boundary hands off its deferred work through this one exit. */
