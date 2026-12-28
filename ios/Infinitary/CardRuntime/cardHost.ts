@@ -1,3 +1,4 @@
+import { type CardAnswer } from "../../../src/shared/cardAnswers";
 import { type Card, cardAnswersSchema, cardQuestionsSchema, isPlayableBody, splitSettleFacts, takesTaskFacts } from "../../../src/shared/cards";
 import { decodedPiece, readCardLibraryPieces } from "../../../src/shared/cardLibraryRead";
 import { cardDataName, cardDataNames, cardLibraryName, demoSources, isReadableLogSource, logSources, parseCardLibraryFileName, playableSoundKind, soundSources, viewablePictures } from "../../../src/shared/cardPictures";
@@ -10,7 +11,7 @@ import { taskKeysIn } from "../../../src/shared/taskKeys";
 import { cardBodyHtml, cardBodyMarkup, cardStylesheet, expandedStamp } from "../../../src/renderer/src/cards/prototypeSrcdoc";
 import { type CardNote, cardNoteSchema, cardNotesSchema } from "../../../src/shared/cardNotes";
 import { noteTarget, pickedNote } from "../../../src/shared/cardNoteTargets";
-import { cardNavigationParts, type NavigationPart } from "../../../src/shared/cardParts";
+import { cardNoteParts, type NavigationPart } from "../../../src/shared/cardParts";
 import { setCurrentLanguage } from "../../../src/shared/i18n/current";
 import { wordSaidBody } from "../../../src/shared/i18n/said";
 import { appBodyOf } from "../../../src/shared/welcome";
@@ -39,6 +40,7 @@ declare global {
       expanded(index: number, state: string): void; textScale(value: number): void; pressMoved(): void;
       fill(answers: unknown): boolean;
       reads(value: CardReads): void; push(channel: string, payload: unknown): void; resync(): void;
+      privateSites(sites: string[]): void;
       votes(value: unknown): void; preview(value: Preview): Promise<void>; stylesheet(): string;
     };
   }
@@ -72,6 +74,11 @@ type Input = {
    * author's vote drawing, as the Mac's does, and `phoneCard.votes` hands it the counts.
    */
   votes?: boolean;
+  /**
+   * #660: the captain's Private sites list as the phone heard it from the computer, so plain http to a name it covers
+   * links and opens from the body, as on the Mac (src/shared/linkify.ts); `phoneCard.privateSites` hands each change.
+   */
+  privateSites?: string[];
 } & CardReads;
 /**
  * The Share panel's finished page (docs/card-links.md, "Sharing from a phone"): the copy the computer built, drawn as the
@@ -143,6 +150,7 @@ const sendVotes = () => {
 let handedBack: { index: number; state: string } | undefined;
 let bodyDrawn = false;
 let linked: string[] = [];
+let privateSites: string[] = [];
 /** The body whose first drawing had this page's accessibility tree rebuilt (`rebuildsAccessibility`). */
 let rebuiltFor: string | undefined;
 /**
@@ -184,6 +192,19 @@ const reads = phoneReads((channel, args) => native({ type: "ask", channel, args 
 /** Whether the body's document reuses its last value (`ready`'s `reuseReads`), as the desktop's controller reads it. */
 let reuseReads = false;
 const subscriptions = new FrameSubscriptions(reads.executor, (message) => frame?.contentWindow?.postMessage(message, "*"), () => reuseReads);
+/**
+ * The documents this mount's frame showed before its current one, so a message an old document queued before its reload
+ * never takes the frame back; bounded, as the Mac's frame controller bounds its own.
+ */
+const retired = new Set<string>();
+/** The answers the body last reported, which a document the body's own code reloaded starts from instead of the mount's. */
+let heard: CardAnswer[] | undefined;
+function reborn(gone: string) {
+  retired.add(gone);
+  const oldest = retired.size > 32 ? retired.values().next().value : undefined;
+  if (oldest !== undefined) retired.delete(oldest);
+  subscriptions.drop();
+}
 /** What the body may read now: the mount's declaration, then each the card's changes hand it. */
 let declaration: FrameReadDeclaration = declared({});
 function declared(value: CardReads): FrameReadDeclaration {
@@ -200,12 +221,15 @@ window.addEventListener("message", (event: MessageEvent) => {
   const message = parsed.data;
   if (previewRevision !== undefined) { previewHeard(message); return; }
   if (message.type === "ready") {
-    if (documentID || !message.document) return;
+    if (!message.document || message.document === documentID || retired.has(message.document)) return;
+    // The body's own code can reload its frame, as a Restart button does: the new document is the one that answers from
+    // here on, as the Mac's frame controller takes it, so the old one's reads end and the captain's picks so far fill it.
+    if (documentID) reborn(documentID);
     documentID = message.document;
     reuseReads = message.reuseReads === true;
     // INF-1338: the body can answer a ping from here on, so the native watchdog starts counting its own answers.
     void native({ type: "ready" }).catch(() => {});
-    send({ type: "form", fill: cardAnswersSchema.parse(input.fill ?? []), readOnly: input.readOnly });
+    send({ type: "form", fill: heard ?? cardAnswersSchema.parse(input.fill ?? []), readOnly: input.readOnly });
     // INF-3881: a part such as the map opens live in a cover of its own (`inf.expand`); inside the cover the same call
     // only tells the phone where the part now stands.
     // A card that may still be answered plays its sound clips in the strip under its body, so the bridge draws their
@@ -215,6 +239,7 @@ window.addEventListener("message", (event: MessageEvent) => {
     send({ type: "width", width: input.width });
     // A Text Size change while the body loaded reaches it before it draws.
     send({ type: "text-scale", scale });
+    send({ type: "sites", sites: privateSites });
     if (linked.length > 0) send({ type: "tasks", keys: linked });
     // INF-1562: a picture comes over the connection and waits while the computer is out of reach, so the body draws
     // and takes its height without it; WebKit's fonts.ready alone would wait for every picture.
@@ -229,6 +254,8 @@ window.addEventListener("message", (event: MessageEvent) => {
       const questions = cardQuestionsSchema.safeParse(raw);
       const answers = { ...reading, ...(questions.success ? { questions: questions.data } : { questionsGap: "invalid" as const }) };
       void native({ type: "answers", reading: answers }).catch(() => {});
+      const kept = cardAnswersSchema.safeParse(reading.answers);
+      if (kept.success) heard = kept.data;
       if (message.seq !== undefined) {
         const collection = collections.get(message.seq);
         if (collection) { clearTimeout(collection.timer); collections.delete(message.seq); collection.resolve(answers); }
@@ -316,7 +343,7 @@ window.addEventListener("message", (event: MessageEvent) => {
       break;
     // INF-1524: a link opens in the phone's own browser, a draft goes to the message box and a key opens its record.
     case "link":
-      if (pressed() && isSafeCardHref(message.href)) void native({ type: "link", href: message.href }).catch(() => {});
+      if (pressed() && isSafeCardHref(message.href, privateSites)) void native({ type: "link", href: message.href }).catch(() => {});
       break;
     case "draft":
       if (pressed()) void native({ type: "draft", text: message.text }).catch(() => {});
@@ -393,10 +420,12 @@ async function draw(given: Input, mount: number): Promise<void> {
   const worded = app === undefined ? wordSaidBody(given.body) : { body: app, at: () => 0 };
   const value = worded.body === given.body ? given : { ...given, body: worded.body, ...(given.marks ? { marks: given.marks.map(worded.at) } : {}) };
   input = value;
+  privateSites = value.privateSites ?? [];
   previewRevision = undefined;
   if (!value.votes) voteInput = undefined;
   scale = textScale(value.textScale);
   subscriptions.drop();
+  heard = undefined;
   declaration = declared(value);
   // The Mac's split: a settle card's fact strip stands beside its choices, and the body shows the rest.
   const split = value.card && takesTaskFacts(value.card) ? splitSettleFacts(value.body) : undefined;
@@ -410,7 +439,7 @@ async function draw(given: Input, mount: number): Promise<void> {
   const cover = value.expanded ? expandedStamp(value.expanded.index, value.expanded.state) : "";
   const drawn = `${cover}${cardBodyHtml(shown)}<i hidden data-inf-revision-offer="${OFFER}"></i>`;
   const toRendered = (start: number) => (split && start > split.at ? start - split.facts.length : start);
-  notes = { parts: cardNavigationParts(drawn), source: cardBodyHtml(value.body), toRendered, queued: [] };
+  notes = { parts: cardNoteParts(drawn), source: cardBodyHtml(value.body), toRendered, queued: [] };
   pointing = false;
   selectionAsked = false;
   // The Mac's card mount (frameMounts.ts): each script the body runs opens with the frame's WebRTC guard, and only
@@ -511,6 +540,7 @@ window.phoneCard = {
     const answers = cardAnswersSchema.safeParse(value);
     if (!answers.success || input.readOnly || input.expanded) return false;
     if (!documentID) { input = { ...input, fill: answers.data }; return false; }
+    heard = answers.data;
     send({ type: "fill", answers: answers.data });
     return true;
   },
@@ -524,6 +554,11 @@ window.phoneCard = {
   // A push from the computer, or a reload of what the phone held, which the card's live reads read again on.
   push(channel, payload) { reads.push(channel, payload); },
   resync() { reads.resync(); },
+  // #660: the list changed at the computer; the body links and unlinks its plain http addresses by it.
+  privateSites(sites) {
+    privateSites = sites.filter((site) => typeof site === "string");
+    if (documentID) send({ type: "sites", sites: privateSites });
+  },
   // The shared card's counts changed, or first came: the frame draws them beside its options.
   votes(value) {
     const parsed = cardLinkInputSchema.safeParse(value);

@@ -126,6 +126,8 @@ What happens next is the status reason's and the attention box's to say, never a
 There is no second newest line: Now is the record's one.
 Then one row of facts under a `--line-1` hairline, the summary's footer row grown by what the record adds (FI3-1159, the captain's layout B, now in the body): MODEL, DIFFICULTY (the task's own level as its badge), REASONING, the PULL REQUEST with its checks as one state, REVIEW, DELIVERY (`Pull request · Default care`), RUNS ON, a dim mono USE cell beside it (the captain's pick: "A Use cell beside Runs on, dim mono") and RUN while a heavy run is declared, then the footnote saying why that model (`components/now/NowPanel`, Shared task facts).
 The row scrolls with the body; nothing of it is pinned to the footer.
+On the iPhone and iPad a fact wider than the row wraps inside it, on a line of its own, at every text size;
+its badge or checks go under the value where the two do not fit side by side (INF-17318).
 Under it, Why this model is a native disclosure, closed by default, on the record only (INF-11730, the captain's drawing A, "Steps in a row"): opened, it draws the three steps that chose the model as three boxes in one row, joined by small `--fg-3` chevrons, and no sentence above them.
 Each box is a `--bg-2` panel with a `--line-1` border and the `--radius-m` corner, `6px 8px` inside: an uppercase micro label naming its step (`1 Kind`, `2 Difficulty`, `3 Model`), its value in `--text-base` `--fg-1` medium, and one `--text-xs` `--fg-3` line saying why.
 KIND names the work in words (`Fix`, `not yet reproduced`), DIFFICULTY the level as the `SlotBadge`, a level that could not serve struck through and dimmed before the one that served, and MODEL the chosen model with a 52px allowance bar (filled in its band's color, `--ok`, `--warn` or `--danger`, a dashed `--idle` outline when unread, the near-floor as a 1px tick) and its percent in mono.
@@ -176,9 +178,9 @@ Each link is a tab stop in list order.
 **The Timeline tab** (the plan for outside request #457, the captain's place: "a \"timeline\" tab next to info").
 Its label is `Timeline`, with no count, and it sits between Info and Cards; it shows where the task's time went, read from its records at each read and never stored.
 It opens on one line: the whole in mono `--fg-1` and words in `--text-sm` `--fg-3` (`3h 12m from created to closed`, or `from created to now, still open`), with the start and end times in mono `--fg-3` `--text-xs` at the clock's two ends, above the tracks (`9:05 AM`, with the date too when the whole passes a day).
-Then one row per lane in this fixed order: Working, Checks, Review, Waiting on you, Waiting in line, Merging, Nothing recorded.
-A row is a 132px label in `--text-sm` `--fg-2`, a 10px track on `--bg-1`, sunk into the card's `--bg-2`, with `--radius-s` spanning the clock, and the lane's total in mono `--fg-2`, right-aligned in 72px.
-Each stretch is a bar on the track at its place on the clock, at least 2px wide, in `--accent` for Working, `--fg-2` for Checks, `--idle` for Review, `--warn` for Waiting on you, `--fg-3` for Waiting in line, `--accent-dim` outlined 1px inside in `--accent` for Merging and a dashed `--line-2` outline for Nothing recorded; lanes may overlap, so bars in two rows can share a moment.
+Then one row per lane in this fixed order: Working, Checks, Review, Waiting on you, Waiting on other work, Waiting for Start, Waiting in line, Merging, Nothing recorded.
+A row is a 148px label in `--text-sm` `--fg-2` that wraps rather than cuts short, a 10px track on `--bg-1`, sunk into the card's `--bg-2`, with `--radius-s` spanning the clock, and the lane's total in mono `--fg-2`, right-aligned in 72px.
+Each stretch is a bar on the track at its place on the clock, at least 2px wide, in `--accent` for Working, `--fg-2` for Checks, `--idle` for Review, `--warn` for Waiting on you, `--fg-3` for the three waits before a start (Waiting on other work, Waiting for Start and Waiting in line), `--accent-dim` outlined 1px inside in `--accent` for Merging and a dashed `--line-2` outline for Nothing recorded; lanes may overlap, so bars in two rows can share a moment.
 An empty lane keeps its row, its track bare and its total `0m`.
 The rows are one list and one Tab stop: ↑ and ↓ move between lanes, Home and End to the ends, a hovered lane's row lifts to `--bg-3`, and the focused or hovered lane lists its stretches under the clock in `--text-xs` mono `--fg-3` (`9:05 AM to 9:40 AM, 35m`).
 A line in `--text-xs` `--fg-3` ends the view: `Lanes can overlap, so their totals can add up to more than the whole.`
@@ -256,7 +258,7 @@ A task-less first mate question offers explicit Decline beside Show the card; it
 ## Recorded wait details
 
 Only desktop task cards enrich their existing fields with the optional structured wait projection; the hover preview keeps its short status and blocker keys (INF-2528), its status naming where a lone wait's line stops (INF-5578).
-Checks owns every named watch schedule; Blocked by or the existing hold explanation owns dependencies and their recorded dates.
+Checks owns every named watch; Blocked by or the existing hold explanation owns dependencies and their recorded dates.
 A lone dependency whose line goes further or ends in a hold names where it stops there, in the tile's words, before its recorded date (INF-5578).
 Remaining check-backs and holds replace the existing header reason; no generic Wait section or extra badge repeats them.
 Suppress a generic reason only when its typed source has another owner in that view; keep failure, interruption and access guidance.

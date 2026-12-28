@@ -78,7 +78,7 @@ export function ChoiceRow({
               width: 10,
               height: 10,
               borderRadius: "50%",
-              border: `1px solid ${checked ? "var(--accent)" : "var(--line-2)"}`,
+              border: `1px solid ${checked ? "var(--accent)" : "var(--field-line, var(--line-2))"}`,
               background: checked ? "var(--accent)" : "transparent",
             }}
           />
@@ -99,7 +99,8 @@ export function ChoiceRow({
           fontFamily: "var(--font-mono)",
           fontSize: "var(--text-xs)",
           color: "var(--fg-2)",
-          paddingInlineStart: 30,
+          // The ring's 12 px, borders included, and the 10 px gap after it, so the line starts under the choice's name.
+          paddingInlineStart: 22,
         }}
       >
         {status}

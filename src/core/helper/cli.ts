@@ -102,7 +102,12 @@ import { helperWords } from "./words";
  */
 export type CliContext = Pick<
   HostCapabilities,
-  "mediaProbe" | "typefaceProbe" | "resourceMemory" | "diskDiscovery" | "setAsideProcess"
+  | "mediaProbe"
+  | "typefaceProbe"
+  | "resourceMemory"
+  | "diskDiscovery"
+  | "graphicsProcess"
+  | "setAsideProcess"
 > &
   Partial<Pick<HostCapabilities, "keychain" | "processesGone" | "someoneUsing">> & {
     /** The guard outside a run (docs/run.md, "When the system pauses it"). */
@@ -138,7 +143,13 @@ export type CliContext = Pick<
      * and the launcher's folder: its tasks' own browsers run here
      * (docs/task-browser.md, "On another computer"). Absent, it keeps none.
      */
-    browser?: { host: HostTaskBrowser; spawner: HostChildSpawner; binDir: string };
+    browser?: {
+      host: HostTaskBrowser;
+      spawner: HostChildSpawner;
+      /** Holds a page's connections to this computer's own servers (`HostCapabilities.localDialProcess`). */
+      localDialProcess?: HostChildSpawner;
+      binDir: string;
+    };
     /** How this app starts itself, which the background starts again at each login. */
     launcher: Launcher;
     /**
@@ -795,7 +806,14 @@ async function runCommand(
         background: inBackground ? { context: inBackground, env: context.backgroundEnv } : null,
         ...(context.gitHelper ? { gitHelper: context.gitHelper } : {}),
         ...(context.fseventsdHelper ? { fseventsdHelper: context.fseventsdHelper } : {}),
-        ...(context.appGit ? { commandFolders: appCommandFolders(context.appGit) } : {}),
+        ...(context.appGit
+          ? {
+              commandFolders: appCommandFolders(context.appGit),
+              resourcesDir: context.appGit.packaged
+                ? context.appGit.resourcesDir
+                : context.appGit.appDir,
+            }
+          : {}),
         ...(context.keychain ? { keychain: context.keychain } : {}),
         ...(context.standbyLock ? { standbyLock: context.standbyLock } : {}),
         ...(context.awake ? { awake: context.awake } : {}),
@@ -807,6 +825,7 @@ async function runCommand(
           ? { browser: { ...context.browser, ...browserLookup(place.packaged) } }
           : {}),
         diskDiscovery: context.diskDiscovery,
+        ...(context.graphicsProcess ? { graphicsProcess: context.graphicsProcess } : {}),
         ...(context.setAsideProcess ? { setAsideProcess: context.setAsideProcess } : {}),
         ...(context.silenceGuard
           ? {

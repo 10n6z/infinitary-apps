@@ -96,10 +96,10 @@ export function setupWithFlagship(options: {
   recheckAllowance?: () => Promise<undefined>;
   /** Hears the seat weigh a saved reset for its spent account (docs/quota.md, "Saved resets on their own"). */
   savedResetsSpent?: (accountId: string) => void;
+  /** Each Pi seat answers for the model it was opened on, as a real one does, in place of the harness's stand-in model. */
+  seatsNameTheirModel?: boolean;
   /** Each Pi seat attach waits for this, as a real one waits on its runtime. */
   attachReady?: () => Promise<void>;
-  /** Which backends serve commands in place of tools; absent, none does. */
-  appToolCommands?: Parameters<typeof createTrackedAgent>[0]["appToolCommands"];
   /** The automations the first mate's seat reads at a move. */
   scheduler?: Parameters<typeof createTrackedAgent>[0]["scheduler"];
   /** The first mate's side of a usage ledger: a real one's records (`firstmateUsage`) replace `usages`. */
@@ -235,7 +235,6 @@ export function setupWithFlagship(options: {
     flagship,
     ...(options.recheckAllowance ? { recheckAllowance: options.recheckAllowance } : {}),
     ...(options.savedResetsSpent ? { savedResetsSpent: options.savedResetsSpent } : {}),
-    ...(options.appToolCommands ? { appToolCommands: options.appToolCommands } : {}),
     ...(options.scheduler ? { scheduler: options.scheduler } : {}),
     availableModels: () => options.availableModels ?? [{ provider: "openai-codex", id: "gpt-5.5" }],
     quotaModels: () => (options.catalog ? { generatedAt: "", models: options.catalog } : undefined),
@@ -263,7 +262,7 @@ export function setupWithFlagship(options: {
       pi: seatFactory("pi", async (spec) => {
         await options.attachReady?.();
         specs.push(spec);
-        const session = fakeSession();
+        const session = fakeSession(options.seatsNameTheirModel ? spec.model : undefined, "pi");
         sessions.push(session);
         return session;
       }),

@@ -1,22 +1,6 @@
 import InfinitaryKit
 import SwiftUI
 
-/// What a call's voice reaches on the shown card's own pane: its scroller and its minus (`PhoneCards.voiceMove`). Only
-/// the shown pane fills it, naming its card, so a move never reaches a card beside the shown one.
-@MainActor final class PhoneVoiceHooks {
-    var card: String?
-    var scroll: ((Int) -> Bool)?
-    var putAside: (() -> Void)?
-}
-
-/// Where the card's scroller stands, in its content offset's terms, for a voice move that scrolls it.
-struct PhoneVoiceScroll: Equatable {
-    var offset: CGFloat = 0
-    var top: CGFloat = 0
-    var end: CGFloat = 0
-    var room: CGFloat = 0
-}
-
 /// `ScrollGeometry.containerSize` leaves out the content insets, the end zone's bottom margin included, so none of these
 /// takes an inset off it again: counted twice, the end of the words read as a whole end zone away and never came.
 extension ScrollGeometry {
@@ -46,10 +30,15 @@ struct PhoneCardPane: View {
     let onRead: () -> Void
     let onHide: () -> Void
     let onSent: () -> Void
+    /// Where the row places the card. The deck's cards read their desk instead, which changes under a pane without handing
+    /// it anything new.
+    struct Placed: Equatable { var shown: Bool; var visible: Bool }
+    let placed: Placed
+    let inDeck: Bool
     /// INF-3110: the card the row shows; a card beside it is drawn ahead and takes no touches, keys or focus.
-    let shown: Bool
+    var shown: Bool { inDeck ? desk.onTop : placed.shown }
     /// The card is shown, settled and on screen: a card drawn behind another tab or sliding past is not yet read.
-    let visible: Bool
+    var visible: Bool { inDeck ? desk.onTop && desk.read : placed.visible }
     let replyLeaves: Bool
     let row: PhoneCardRow
     let onTask: (String) -> Void
@@ -87,6 +76,11 @@ struct PhoneCardPane: View {
     /// The scroller a voice move scrolls, and where it stood at its last change.
     @State var voicePosition = ScrollPosition()
     @State var voiceScroll = PhoneVoiceScroll()
+    /// Where the card's last version was being read, until this one's body is tall enough to go back there or a finger
+    /// moves the card (`keepPlace`).
+    @State var placeToKeep: PhoneReadPlace?
+    /// Where the words under the head begin in the scroller's content, once laid out.
+    @State var wordsTop: Double?
     /// The back's thread, scrolled by the top bar's leaving and return as the face's words are.
     @State var backPosition = ScrollPosition()
     /// Keep each side's words still while the top bar's leaving or return moves the card's top (`PhoneWordsHold`).
@@ -175,13 +169,13 @@ struct PhoneCardPane: View {
     enum CardSide { case face, back }
 
     init(card: PhoneCard, session: ReadOnlySession, bodies: PhoneCardBodies?, desk: PhoneCardDesk,
-         onSeen: @escaping () -> Void, onRead: @escaping () -> Void, onHide: @escaping () -> Void, onSent: @escaping () -> Void, shown: Bool, visible: Bool, replyLeaves: Bool,
+         onSeen: @escaping () -> Void, onRead: @escaping () -> Void, onHide: @escaping () -> Void, onSent: @escaping () -> Void, placed: Placed, inDeck: Bool = false, replyLeaves: Bool,
          row: PhoneCardRow, onTask: @escaping (String) -> Void, onCrewmate: @escaping (String, String) -> Void,
          onDraft: @escaping (String) -> Void,
          deckBridge: PhoneDeckBridge? = nil, voice: PhoneVoiceHooks? = nil) {
         self.card = card; self.session = session; self.desk = desk
         self.onSeen = onSeen; self.onRead = onRead; self.onHide = onHide; self.onSent = onSent
-        self.shown = shown; self.visible = visible; self.replyLeaves = replyLeaves
+        self.placed = placed; self.inDeck = inDeck; self.replyLeaves = replyLeaves
         self.row = row; self.onTask = onTask; self.onCrewmate = onCrewmate; self.onDraft = onDraft
         self.bodies = bodies
         self.deckBridge = deckBridge
@@ -190,6 +184,9 @@ struct PhoneCardPane: View {
         // The draft is read only to make a body, so a pick on it never draws the view that makes this pane.
         let made = { Self.bodyHost(card, session, card.isPast ? card.value["answers"] : session.cardDrafts.fill(card.id)) }
         _host = State(initialValue: bodies?.body(card, make: made) ?? made())
+        if let place = desk.place, place.offer != card.faceID, place.read.fromTop > 0 {
+            _placeToKeep = State(initialValue: place.read)
+        }
         // A pane built again while its back shows starts on the back, with no turn.
         let showsBack = desk.side.turned && Self.hasBack(card, Self.messages(card, session))
         _flipped = State(initialValue: showsBack); _backMounted = State(initialValue: showsBack)
@@ -216,7 +213,7 @@ struct PhoneCardPane: View {
     static func messages(_ card: PhoneCard, _ session: ReadOnlySession) -> [PhoneJSON] {
         if card.isPast { return card.value["messages"].list }
         let thread = session.thread(card.id)?["messages"].list ?? []
-        // INF-3071: a card its author ended carries the computer's app line, as on the Mac, among the
+        // A card its author or its task's close ended carries the computer's app line, as on the Mac, among the
         // messages by when it ended, so a line written after it, naming the work a reply started, reads under it.
         guard let line = card.endedLine else { return thread }
         let at = card.value["ended"]["at"]
@@ -225,8 +222,8 @@ struct PhoneCardPane: View {
             + Array(thread[split...])
     }
     var messages: [PhoneJSON] { Self.messages(card, session) }
-    /// What the face draws; a revision that changes it gives the card a new offer.
-    var offer: String { card.offerID ?? card.body }
+    /// What the face draws; a revision that changes it gives the card another one.
+    var offer: String { card.faceID }
     /// INF-2565, the captain: "at most we should show an indicator near the "< card" button to show there's an update".
     var updatedBehind: Bool { showsBack && side.faceOffer != nil && side.faceOffer != offer }
     var reachable: Bool { session.contact == "in-reach" }
@@ -282,7 +279,7 @@ struct PhoneCardPane: View {
     /// INF-6136's share, pinned most long cards on an upright iPhone once the head shrank to its one-line bar. One share
     /// covers every device and orientation because it reads the stage's own room, never which device this is.
     static let pinShare: CGFloat = 0.25
-    @State var pinsFrame = true
+    var pinsFrame: Bool { desk.pinsFrame }
     /// The stage, bar and foot heights at which the frame changed its shape.
     @State var shapedAt: Set<[CGFloat]> = []
 
@@ -292,14 +289,15 @@ struct PhoneCardPane: View {
     /// INF-1524: the reply field (and INF-6136 a secret ask's) sits in the pinned foot; moving the foot makes a new field,
     /// so the keyboard its focus raises, which shortens the stage, never reshapes the frame; the shape settles once it closes.
     func shapeFrame() {
-        guard paneHeight > 0, replyFocus == nil, secretFocus == nil, pick == nil else { return }
+        // A pane still being built has not measured its foot, which would read as one that fits.
+        guard desk.built == .whole, paneHeight > 0, replyFocus == nil, secretFocus == nil, pick == nil else { return }
         let pins = barHeight + footHeight <= paneHeight * Self.pinShare
         let measured = [paneHeight, barHeight, footHeight].map { $0.rounded() }
         guard pins != pinsFrame, !shapedAt.contains(measured) else { return }
         shapedAt.insert(measured)
         var moved = Transaction()
         moved.disablesAnimations = true
-        withTransaction(moved) { pinsFrame = pins }
+        withTransaction(moved) { desk.pinsFrame = pins }
     }
 
     /// INF-6136: the bar stays on an upright phone or with the choices at the foot; else the whole card scrolls (docs/ios.md).
@@ -384,7 +382,7 @@ struct PhoneCardPane: View {
         }
         // INF-3460: a body the row kept loaded beside the shown card has drawn already, so a card opened from the count's
         // menu shows drawn and its first drawing never comes to mark it read.
-        .onAppear { connectHost(); if let facts = host.facts { showFacts(facts) }; markSeen() }
+        .onAppear { PhoneDraws.drew("made"); connectHost(); if let facts = host.facts { showFacts(facts) }; markSeen() }
         .onChange(of: host.facts) { _, facts in if let facts { showFacts(facts) } }
         .task(id: card.id) { await session.follow { await readThread() } }
         .onChange(of: session.contact) { _, contact in if contact == "in-reach" { markSeen() } }
@@ -515,7 +513,7 @@ struct PhoneCardPane: View {
 
     /// The one note editor, under the part or in the foot, with the place the card's scroller keeps in view.
     var noteEditor: some View {
-        PhoneNoteEditor(pick: $pick, focused: $noteFocus, compact: noteInFoot, onQueue: queueNote)
+        PhoneNoteEditor(pick: $pick, focused: $noteFocus, compact: noteInFoot, onQueue: queueNote, onCancel: cancelNote)
             .background(alignment: .top) {
                 Color.clear.frame(height: noteEditorHeight + PhoneTyping.margin).allowsHitTesting(false).id(Self.noteRest)
             }
@@ -536,9 +534,24 @@ struct PhoneCardPane: View {
         if bounces != bouncesUntilRest { bouncesUntilRest = bounces }
         // INF-2568, the captain: "scrolling a card should dismiss the keyboard if keyboard is up".
         if phase == .interacting && messageContext.keyboardUp { dismissPhoneKeyboard() }
+        if phase == .interacting { placeToKeep = nil }
         if shown {
             messageContext.readerScrolls = phase == .tracking || phase == .interacting || phase == .decelerating
         }
+    }
+
+    /// A row joining an approval card while its words are read is a new version of the card, whose pane starts at its top:
+    /// it goes back to where the last version was being read as soon as its body has drawn that far.
+    func keepPlace(_ at: PhoneVoiceScroll) {
+        guard let wordsTop else { return }
+        guard let kept = placeToKeep else {
+            if !card.isPast { desk.place = (offer, PhoneReadPlace(fromTop: at.offset - at.top, wordsTop: wordsTop)) }
+            return
+        }
+        let place = kept.scroll(wordsTop: wordsTop)
+        guard at.end - at.top >= place else { return }
+        placeToKeep = nil
+        voicePosition.scrollTo(y: place + at.top)
     }
 
     /// INF-2737: a scroller only starts a drag when its content overflows or it bounces, so while the keyboard is up a
@@ -609,6 +622,9 @@ struct PhoneCardPane: View {
                         PhoneCardHeadRest(pane: self)
                         PhoneCardContent(pane: self).padding([.horizontal], PhoneTheme.space4).padding(.bottom, PhoneTheme.space4)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .onGeometryChange(for: Double.self) { $0.frame(in: .named(Self.contentSpace)).minY } action: { top in
+                                wordsTop = top; keepPlace(voiceScroll)
+                            }
                         if hasFoot && !pinsFrame { PhoneCardFoot(pane: self) }
                         Color.clear.frame(height: 0).id(Self.contentEnd)
                             .background { PhoneWordsHoldFinder(hold: frontHold).accessibilityHidden(true) }
@@ -647,7 +663,7 @@ struct PhoneCardPane: View {
                 } action: { _, reading in
                     if tucked && !showsBack { messageContext.chromeScrolled(offset: reading[0], travel: reading[1], zone: endZone) }
                 }
-                .onScrollGeometryChange(for: PhoneVoiceScroll.self) { $0.voiceScroll } action: { _, at in voiceScroll = at }
+                .onScrollGeometryChange(for: PhoneVoiceScroll.self) { $0.voiceScroll } action: { _, at in voiceScroll = at; keepPlace(at) }
                 .scrollBounceBehavior(bounce)
                 // A body that fits and is pulled down past its top, as it bounces, still has nothing below the choices.
                 .onScrollGeometryChange(for: Bool.self) { geometry in

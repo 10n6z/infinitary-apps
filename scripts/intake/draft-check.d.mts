@@ -20,7 +20,10 @@ export function renderThankYouBody(options: {
   reproducedOn?: string;
   prerelease?: boolean;
 }): string;
-export function renderBugWelcome(options: { author: string; reproducedOn?: string; repo?: string; pagePath?: string }): string;
+export function renderWelcomeRelease(options: { author: string; release: string; releaseUrl: string; prerelease?: boolean; pagePath?: string }): string | null;
+export function renderBugWelcome(options: { author: string; reproducedOn?: string; seen?: string; repo?: string; pagePath?: string }): string;
+/** The reply with the page's `@author` placeholder replaced by the item author's login. */
+export function fillAuthor<T>(body: T, author: string | null | undefined): T;
 export function mayWelcomeBug(labels: readonly string[]): boolean;
 export interface DraftProblem {
   check: string;
@@ -38,6 +41,7 @@ export function checkDraft(options: {
   noMark?: boolean;
   prerelease?: boolean;
   thankYou?: boolean;
+  welcomeRelease?: boolean;
   release?: string;
   releaseUrl?: string;
   reproducedOn?: string;

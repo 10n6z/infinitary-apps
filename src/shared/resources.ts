@@ -11,11 +11,13 @@ import * as m from "./i18n/messages.generated.ts";
 import { keptFilesOrders } from "./keptFiles";
 import { keptJobOrders } from "./keptJobs";
 import { leftBehindOrders } from "./leftoverPrograms";
-import { computerLoadReadingSchema, loadOrders } from "./load";
+import { computerLoadReadingSchema, loadOrders, stopWaitingOrders } from "./load";
 import type {
   PanelComputerResourceReading,
   PanelComputerResources,
 } from "./personal/computerContracts";
+import { containerAppOrders } from "./runsIn";
+import { setAsideOrders } from "./setAside";
 
 /** Resource facts are observations, never a promise or an enforced process limit. */
 export const RESOURCE_SAMPLE_MS = 250;
@@ -275,9 +277,12 @@ export const RESOURCE_TASK_USE_DEMAND = "task-use";
 export const resourceOrders = {
   ...loadOrders,
   ...leftBehindOrders,
+  ...stopWaitingOrders,
   ...keptJobOrders,
   ...keptFilesOrders,
+  ...setAsideOrders,
   ...awakeOrders,
+  ...containerAppOrders,
   [DISK_ORDER]: {
     effect: "read",
     request: z.union([z.tuple([]), z.tuple([diskReceiptSchema])]),

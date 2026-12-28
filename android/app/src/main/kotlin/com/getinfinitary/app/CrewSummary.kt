@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.PhoneCardLinks
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneTask
@@ -154,7 +155,7 @@ fun CrewSummary(
                 val counts = PhoneTaskFacts.planCounts(shownPlan.items)
                 FactRow(PhoneMessages.`uiTaskFactsProgress`(), labels) {
                     Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-                        Text(PhoneMessages.`uiTaskFactsPlanCount`(`done` = counts.done.toString(), `total` = counts.total.toString()), style = PhoneFonts.micro, color = palette.muted, maxLines = 1)
+                        Text(counts.countWords, style = PhoneFonts.micro, color = palette.muted, maxLines = 1)
                         if (counts.skipped > 0) Text(PhoneMessages.`uiTaskFactsPlanSkipped`(`count` = counts.skipped), style = PhoneFonts.micro, color = palette.muted, maxLines = 1)
                         Text("·", style = PhoneFonts.subheadline, color = palette.muted)
                         Text(
@@ -250,7 +251,7 @@ private fun Parts(program: PhoneTask, tasks: List<PhoneTask>, labels: Int, show:
         FactRow(PhoneMessages.`crewSummaryParts`(), labels) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    PhoneMessages.`crewPartsCount`(`finished` = finished.toString(), `running` = running.size.toString(), `waiting` = waiting.toString()),
+                    PhoneMessages.`crewPartsCount`(`finished` = PhoneCardLinks.number(finished), `running` = PhoneCardLinks.number(running.size), `waiting` = PhoneCardLinks.number(waiting)),
                     style = PhoneFonts.subheadline, color = palette.secondary, modifier = Modifier.testTag("crew-program-counts"),
                 )
                 Row(Modifier.fillMaxWidth().height(3.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -440,17 +441,30 @@ internal fun FactDot(state: String) {
 @Composable
 internal fun SlotBadge(slot: String) {
     val palette = LocalPalette.current
-    val (label, color, bars) = when (slot) {
-        "premium" -> Triple(PhoneMessages.`uiSlotPremium`(), palette.slotPremium, 4)
-        "high" -> Triple(PhoneMessages.`uiSlotHigh`(), palette.slotHigh, 3)
-        "low" -> Triple(PhoneMessages.`uiSlotLow`(), palette.slotLow, 1)
-        else -> Triple(PhoneMessages.`uiSlotMedium`(), palette.slotMedium, 2)
+    val (label, color) = when (slot) {
+        "premium" -> PhoneMessages.`uiSlotPremium`() to palette.slotPremium
+        "high" -> PhoneMessages.`uiSlotHigh`() to palette.slotHigh
+        "low" -> PhoneMessages.`uiSlotLow`() to palette.slotLow
+        else -> PhoneMessages.`uiSlotMedium`() to palette.slotMedium
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-            for (i in 0 until 4) Box(Modifier.width(3.dp).height((4 + i * 2).dp).background(if (i < bars) color else palette.raised, RoundedCornerShape(1.dp)))
-        }
+        SlotBars(slot)
         Text(label.uppercase(), style = PhoneFonts.micro, fontWeight = FontWeight.Medium, color = color, maxLines = 1)
+    }
+}
+
+/** The badge's bars alone, in the level's color: a menu row names the level beside them. */
+@Composable
+internal fun SlotBars(slot: String) {
+    val palette = LocalPalette.current
+    val (color, bars) = when (slot) {
+        "premium" -> palette.slotPremium to 4
+        "high" -> palette.slotHigh to 3
+        "low" -> palette.slotLow to 1
+        else -> palette.slotMedium to 2
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+        for (i in 0 until 4) Box(Modifier.width(3.dp).height((4 + i * 2).dp).background(if (i < bars) color else palette.raised, RoundedCornerShape(1.dp)))
     }
 }
 
