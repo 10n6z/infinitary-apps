@@ -108,6 +108,9 @@ An `emit_card` action is `{ id, label }` plus optional flags (`cardActionSchema`
 - Every declared action closes its card.
   The captain asks for a revision by replying under the card ("Replying to a card" below), never by a button, so no decision offers a Revise or Explain more button.
   `keeps_open` is retired (contract 4.65): `emit_card` does not offer it, and it refuses a call that still passes it, because dropping the flag silently would turn a revise button into a closing choice.
+  Any other field an action does not take is refused by name too, for a crewmate and the first mate alike (`refuseActionFields` in `src/core/pi/cardTool.ts`).
+  A field of the card itself, such as `allows`, is said to go beside `actions`; for any other name the refusal lists what an action takes.
+  Dropped silently, a consent's `allows` left a card whose press kept no yes and which Decide automatically answered.
   Migration 73 removes each saved keep-open action from cards still open and returns a streaming card to ready.
 - `effect` says what the host does on the click (captain ruling D2).
   The host dispatches on the effect and on nothing else - an action id is a name, and no id has semantics of its own.
