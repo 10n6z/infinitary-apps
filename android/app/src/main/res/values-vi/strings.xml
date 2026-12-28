@@ -1826,6 +1826,7 @@
     <string name="commandNoticeMacLogUnreadable">Thuyền phó của bạn không thể khởi chạy. Tài khoản này không thể đọc nhật ký macOS để xem lý do.</string>
     <string name="commandNoticeMacNeverRan">macOS đã được yêu cầu khởi chạy thuyền phó của bạn nhưng chưa bao giờ chạy. Hãy khởi chạy tại đây để chạy trong cửa sổ này.</string>
     <string name="commandNoticeMacReason">macOS không thể khởi chạy thuyền phó của bạn: %1$s</string>
+    <string name="commandNoticeMacSetting">Có thể macOS không cho phép Infinitary chạy nền. Nếu Infinitary đang tắt trong Cài đặt hệ thống › Cài đặt chung › Mục đăng nhập, hãy bật lên.</string>
     <string name="commandNoticeNotAnsweringRetry">Thuyền phó của bạn đang chạy nhưng không phản hồi. Hãy chờ một chút, hoặc khởi chạy tại đây để kết nối lại.</string>
     <string name="commandNoticePrivacy">Kiểm tra thông tin riêng tư trong nhật ký đã sao chép trước khi chia sẻ. Bản nháp báo cáo công khai trên GitHub không chứa nhật ký.</string>
     <string name="commandNoticeRepeat">Sau khi khởi động lại vẫn bị dừng ở bước đó. Hãy thử khởi động thuyền phó trong cửa sổ này.</string>
@@ -1857,6 +1858,7 @@
     <string name="commandNoticeTitle">Infinitary không phản hồi</string>
     <string name="commandNoticeUnreachable">Đã khởi động xong nhưng cửa sổ này không thể kết nối. Hãy kiểm tra xem phần mềm bảo mật có cho phép Infinitary kết nối cục bộ không.</string>
     <string name="commandNoticeWait">Hãy chờ một chút. Cửa sổ này sẽ tự kết nối.</string>
+    <string name="commandNoticeWindowBackground">Thuyền phó của bạn không thể tiếp tục chạy nền. Hãy khởi chạy tại đây để chạy trong cửa sổ này.</string>
     <string name="commandNoticeWindowCrashed">Thuyền phó của bạn đã dừng mà không rõ lý do và chưa khởi chạy lại. Hãy khởi chạy tại đây để bắt đầu lại.</string>
     <string name="commandNoticeWindowHeld">Có gì đó trên máy tính này đã dừng Infinitary quá nhiều lần trong một giờ, nên Infinitary vẫn dừng. Hãy tìm nguyên nhân, rồi khởi chạy tại đây để bắt đầu lại.</string>
     <string name="commandNoticeWindowNotAnswering">Thuyền phó của bạn đang chạy nhưng không phản hồi. Hãy khởi động lại để dừng rồi chạy lại, hoặc chờ một chút.</string>
@@ -1973,19 +1975,41 @@
     <string name="commandViewsRightWords">danh sách, xếp chồng, cuộc trò chuyện, chế độ xem, phải</string>
     <string name="commandWhatsNewShow">Xem có gì mới</string>
     <string name="commandWhatsNewShowWords">phát hành, ghi chú, thay đổi, phiên bản</string>
+    <string name="communityAbout">Giới thiệu</string>
     <string name="communityAdd">Thêm</string>
     <string name="communityAddNamed">Thêm %1$s</string>
     <string name="communityAdded">Đã thêm</string>
     <string name="communityAddedNoPanels">Bạn chưa thêm bảng nào.</string>
     <string name="communityAddedNoRunbooks">Bạn chưa thêm quy trình nào.</string>
+    <string name="communityAllFiles">Tất cả tệp</string>
     <string name="communityAllKinds">Tất cả</string>
+    <string name="communityBackTo">Quay lại %1$s</string>
     <string name="communityBy">của %1$s · v%2$s</string>
+    <string name="communityByAuthor">của %1$s</string>
+    <string name="communityCrewCare">Độ kỹ lưỡng</string>
+    <string name="communityCrewChanges">Rà soát một thay đổi ở %1$s</string>
+    <string name="communityCrewCondition">%2$s: %1$s</string>
+    <string name="communityCrewEvery">Mọi thuyền viên</string>
+    <string name="communityCrewFiles">Chỉ trong dự án mới, hoặc dự án có tệp tên %1$s</string>
+    <string name="communityCrewInProject">Dự án</string>
+    <string name="communityCrewKind">Loại tác vụ</string>
+    <string name="communityCrewNone">Không thuyền viên nào</string>
+    <string name="communityCrewPersonal">Không gian làm việc cá nhân của bạn</string>
+    <string name="communityCrewPlace">Nơi làm</string>
+    <string name="communityCrewProject">Một dự án</string>
+    <string name="communityCrewProjects">Chỉ trong các dự án này: %1$s</string>
+    <string name="communityCrewSkills">Mọi thuyền viên đều mở được các kỹ năng này.</string>
+    <string name="communityCrewWho">Thuyền viên nhận được</string>
     <string name="communityDoorPanels">Bảng mọi người chia sẻ</string>
     <string name="communityDoorPanelsLine">Tìm một bảng người khác đã tạo và thêm vào.</string>
     <string name="communityDoorRunbooks">Quy trình mọi người chia sẻ</string>
     <string name="communityDoorRunbooksLine">Tìm một quy trình người khác đã viết và thêm vào.</string>
-    <string name="communityFiles">Tệp</string>
+    <plurals name="communityFileCount">
+        <item quantity="other">%1$s tệp</item>
+    </plurals>
     <string name="communityFind">Tìm quy trình hoặc bảng</string>
+    <string name="communityGuideWhen">Thuyền phó dùng khi</string>
+    <string name="communityInside">Có gì bên trong</string>
     <string name="communityLicense">Giấy phép</string>
     <string name="communityMine">Của tôi</string>
     <string name="communityMineFailed">Không thể đọc những gì bạn đã tạo.</string>
@@ -1999,6 +2023,7 @@
     <string name="communityMineSignedOut">Đăng nhập GitHub trong Cài đặt để xem mục này đã được chia sẻ chưa.</string>
     <string name="communityMineTakenBack">Bạn đã rút lại. Những người đã thêm vẫn giữ bản của họ.</string>
     <string name="communityMineTakingBack">Đang rút lại. Một thẻ sẽ hỏi bạn trước khi có gì thay đổi.</string>
+    <string name="communityMoreBy">Mục khác của %1$s</string>
     <string name="communityNewestPanels">Bảng mới nhất</string>
     <string name="communityNewestRunbooks">Quy trình mới nhất</string>
     <string name="communityNoMatch">Không có mục nào được chia sẻ khớp với \"%1$s\".</string>
@@ -2007,9 +2032,13 @@
     <string name="communityNoPanels">Chưa có bảng nào được chia sẻ.</string>
     <string name="communityNoRunbooks">Chưa có quy trình nào được chia sẻ.</string>
     <string name="communityNotRead">Chưa đọc.</string>
+    <string name="communityNothing">Không có gì</string>
     <string name="communityOtherFiles">Không hiển thị dạng văn bản: %1$s.</string>
     <string name="communityOutOfReach">Không truy cập được danh sách. Lần đọc gần nhất: %1$s.</string>
     <string name="communityOutOfReachNever">Không truy cập được danh sách. Hãy kiểm tra kết nối internet rồi thử lại.</string>
+    <plurals name="communityPanelCount">
+        <item quantity="other">%1$s bảng</item>
+    </plurals>
     <string name="communityPanels">Bảng</string>
     <plurals name="communityPanelsBest">
         <item quantity="other">%1$s bảng, khớp nhất trước</item>
@@ -2018,6 +2047,9 @@
         <item quantity="other">%1$s bảng, mới nhất trước</item>
     </plurals>
     <string name="communityPanelsPlace">Bảng được chia sẻ</string>
+    <plurals name="communityPartCount">
+        <item quantity="other">%1$s thành phần thẻ</item>
+    </plurals>
     <string name="communityPlaceWords">tìm, thêm, duyệt, người khác</string>
     <string name="communityReading">Đang đọc danh sách…</string>
     <string name="communityReadingFiles">Đang đọc các tệp…</string>
@@ -2034,14 +2066,23 @@
     <string name="communityRunbooksPlace">Quy trình được chia sẻ</string>
     <string name="communityShareNewVersion">Chia sẻ phiên bản mới</string>
     <string name="communityShareNewVersionNamed">Chia sẻ phiên bản mới của %1$s</string>
+    <plurals name="communityShowAllCount">
+        <item quantity="other">Hiện tất cả %1$s mục</item>
+    </plurals>
     <plurals name="communityShowAllPanels">
         <item quantity="other">Hiện tất cả %1$s bảng</item>
     </plurals>
     <plurals name="communityShowAllRunbooks">
         <item quantity="other">Hiện tất cả %1$s quy trình</item>
     </plurals>
+    <plurals name="communityShowAllVersions">
+        <item quantity="other">Hiện tất cả %1$s phiên bản</item>
+    </plurals>
     <plurals name="communityShowMoreCount">
         <item quantity="other">Xem thêm %1$s</item>
+    </plurals>
+    <plurals name="communitySkillCount">
+        <item quantity="other">%1$s kỹ năng</item>
     </plurals>
     <string name="communityTabFind">Tìm</string>
     <string name="communityTabMine">Của tôi</string>
@@ -2052,6 +2093,10 @@
     <string name="communityTryAgain">Thử lại</string>
     <string name="communityUnreadable">Phiên bản Infinitary này không đọc được danh sách mới nhất. Hãy cập nhật Infinitary để xem.</string>
     <string name="communityUpdateThere">Cập nhật Infinitary trên %1$s để xem những gì mọi người chia sẻ.</string>
+    <string name="communityVersionShared">%2$s, chia sẻ ngày %1$s</string>
+    <plurals name="communityVersions">
+        <item quantity="other">Phiên bản</item>
+    </plurals>
     <string name="communityWhichKind">Loại</string>
     <string name="communityWhyGone">Mục này không còn được chia sẻ.</string>
     <string name="communityWhyMoved">Danh sách hiện nêu các tệp khác cho phiên bản này nên không thể thêm.</string>
@@ -3908,13 +3953,15 @@
     <string name="mergeContinues">Tác vụ sẽ tiếp tục sau lần gộp này.</string>
     <string name="mergeDirectionAsk">Theo chỉ dẫn %1$s, bạn quyết định lần hợp nhất này.</string>
     <string name="mergeDirectionAtVersion">Phiên bản %2$s: %1$s</string>
+    <string name="mergeDirectionBanUnclear">Mô hình quyết định không xác định được liệu chỉ dẫn %1$s của bạn có cấm lần hợp nhất này hay không, nên lần hợp nhất này hỏi bạn.</string>
+    <string name="mergeDirectionHolds">theo chỉ dẫn %1$s, bạn quyết định lần hợp nhất này</string>
     <string name="mergeDirectionInvalidated">chỉ dẫn không còn cho phép hợp nhất phiên bản này</string>
     <string name="mergeDirectionNone">Không có chỉ dẫn thường trực nào áp dụng cho lần hợp nhất này.</string>
     <string name="mergeDirectionPermit">Chỉ dẫn %1$s của bạn cho phép hợp nhất thay đổi này.</string>
-    <string name="mergeDirectionReadingStopped">Chỉ dẫn %1$s của bạn áp dụng cho lần hợp nhất này, nhưng mô hình quyết định không đọc được mức đánh giá rủi ro trong lời của nó, nên lần hợp nhất này hỏi bạn.</string>
+    <string name="mergeDirectionReadingStopped">Chỉ dẫn %1$s của bạn áp dụng cho lần hợp nhất này, nhưng mô hình quyết định không đọc rõ được nó nói gì về việc hợp nhất, nên lần hợp nhất này hỏi bạn.</string>
     <string name="mergeDirectionSource">Theo chỉ dẫn %1$s của bạn: “%2$s”</string>
     <string name="mergeDirectionStale">Việc hợp nhất này cần một đề xuất mới vì phiên bản hoặc quyết định phê duyệt đã thay đổi.</string>
-    <string name="mergeDirectionUnread">Mô hình quyết định không đọc được mức đánh giá rủi ro trong chỉ dẫn %1$s của bạn, nên lần hợp nhất này hỏi bạn.</string>
+    <string name="mergeDirectionUnread">Mô hình quyết định không đọc rõ được chỉ dẫn %1$s của bạn nói gì về việc hợp nhất, nên lần hợp nhất này hỏi bạn.</string>
     <string name="mergeDirectionUnsure">Mô hình quyết định không xác định được liệu có chỉ dẫn nào áp dụng cho lần hợp nhất này hay không.</string>
     <string name="mergeDirectionUseOff">“Hợp nhất theo chỉ dẫn của bạn” đã bị tắt</string>
     <string name="mergeHeldCommitted">Một commit mới hơn đã được tạo trên nhánh của tác vụ này sau khi thẻ này xuất hiện. Nút Gộp sẽ trở lại khi thẻ này hiển thị commit mới hơn đó.</string>
@@ -3931,7 +3978,8 @@
     <string name="mergeReadingAskNotAllLow">Theo chỉ dẫn, bạn quyết định thay đổi trừ khi mọi rủi ro đều thấp.</string>
     <string name="mergeReadingNoHigh">Chỉ dẫn chỉ hợp nhất thay đổi khi không rủi ro nào cao.</string>
     <string name="mergeReadingNone">Chỉ dẫn không nêu mức rủi ro nào.</string>
-    <string name="mergeReadingUnclear">Mô hình quyết định không đọc được mức đánh giá rủi ro trong chỉ dẫn %1$s của bạn (“%2$s”). Mỗi lần hợp nhất theo chỉ dẫn này sẽ hỏi bạn trước.</string>
+    <string name="mergeReadingUnclear">Mô hình quyết định không đọc rõ được chỉ dẫn %1$s của bạn (“%2$s”) nói gì về việc hợp nhất. Mỗi lần hợp nhất theo chỉ dẫn này sẽ hỏi bạn trước.</string>
+    <string name="mergeRecheckAccount">tài khoản mà dự án này dùng để hợp nhất đã thay đổi</string>
     <string name="mergeRecheckAsk">%1$s, và khi đọc lại ở phiên bản này, theo chỉ dẫn %2$s, bạn quyết định lần hợp nhất này</string>
     <string name="mergeRecheckDirectionAdded">chỉ dẫn %1$s đã được thêm</string>
     <string name="mergeRecheckDirectionChanged">chỉ dẫn %1$s đã thay đổi</string>
@@ -3972,10 +4020,17 @@
     <string name="mergeSetInProject">Được đặt trong cài đặt của dự án này.</string>
     <string name="mergeStartHoldChanged">Chỉ dẫn %1$s của bạn đã thay đổi hoặc bị rút lại sau khi tác vụ này bắt đầu, nên lần hợp nhất này hỏi bạn.</string>
     <string name="mergeStartHoldRisk">Mức đánh giá rủi ro của thay đổi này không đáp ứng quy tắc rủi ro trong chỉ dẫn %1$s của bạn, nên lần hợp nhất này hỏi bạn.</string>
-    <string name="mergeStartHoldUnread">Mô hình quyết định chưa đọc rõ mức rủi ro trong chỉ dẫn %1$s của bạn, nên lần hợp nhất này hỏi bạn.</string>
+    <string name="mergeStartHoldUnpermitted">Chỉ dẫn %1$s của bạn không nói rằng thay đổi được hợp nhất mà không cần bạn, nên lần hợp nhất này hỏi bạn.</string>
+    <string name="mergeStartHoldUnread">Mô hình quyết định chưa đọc rõ chỉ dẫn %1$s của bạn nói gì về việc hợp nhất, nên lần hợp nhất này hỏi bạn.</string>
     <string name="mergeStartSet">Do thuyền phó của bạn đặt khi tác vụ này bắt đầu, theo chỉ dẫn %1$s của bạn.</string>
     <string name="mergeStartSetItem">Do thuyền phó của bạn đặt khi tác vụ này bắt đầu, theo mục %2$s trong chỉ dẫn %1$s của bạn.</string>
     <string name="mergeWaitsForReview">Lần gộp này đang chờ bạn trả lời lượt rà soát:</string>
+    <string name="mergeWordsAsks">Chỉ dẫn để bạn quyết định việc hợp nhất.</string>
+    <string name="mergeWordsBansAll">Chỉ dẫn cấm ứng dụng thực hiện mọi lần hợp nhất.</string>
+    <string name="mergeWordsBansSome">Chỉ dẫn cấm ứng dụng thực hiện một số lần hợp nhất.</string>
+    <string name="mergeWordsNothing">Chỉ dẫn không nói ai là người hợp nhất.</string>
+    <string name="mergeWordsPermits">Chỉ dẫn cho phép hợp nhất một số thay đổi mà không hỏi bạn.</string>
+    <string name="mergeWordsPermitsBansSome">Chỉ dẫn cho phép hợp nhất một số thay đổi mà không hỏi bạn và cấm những thay đổi khác.</string>
     <string name="mergedAt">Đã gộp lúc %1$s</string>
     <string name="mergedChangeNewerOn">Đã gộp %1$s trên %2$s, kèm một lần đẩy lên sau phiên bản đã phê duyệt</string>
     <string name="mergedChangeOn">Đã gộp %1$s trên %2$s</string>
@@ -6044,6 +6099,7 @@
     <string name="recordMovedTo">Đã chuyển sang %1$s.</string>
     <string name="recordMovedToProject">đã chuyển sang dự án %2$s thành %1$s (trước đây là %3$s)</string>
     <string name="recordMovedUnder">giờ nằm dưới “%2$s” (%1$s)</string>
+    <string name="recordNotOnDisk">Thay đổi này đã được thực hiện, nhưng ổ đĩa chưa xác nhận là đã lưu. Mất điện có thể làm mất thay đổi này.</string>
     <string name="recordNoteCrewAnotherComputer">một máy tính khác</string>
     <string name="recordNoteCrewAnsweredAskAgain">đã trả lời %1$s bằng “hỏi lại” thay cho thủy thủ: sau %2$s vẫn chưa có câu trả lời</string>
     <plurals name="recordNoteCrewAnsweringAgain">
@@ -6186,6 +6242,7 @@
     <string name="recordNoteMergeBatchLeftOut">Thay đổi này đã bị loại khỏi lô của nó vì %1$s. Hãy cập nhật nhánh và đưa ra một phiên bản mới; các thay đổi khác đã tiếp tục.</string>
     <string name="recordNoteMergeBatchLeftOutAhead">Thay đổi này đã bị loại khỏi lô của nó vì %1$s. Chưa thể làm gì, vì nhánh đích chưa chứa thay đổi đó: việc gộp của nó sẽ tiếp tục khi lô đó được gộp hoặc thay đổi đó rời khỏi lô.</string>
     <string name="recordNoteMergeBatchRebuild">Thay đổi này xung đột với lô đang mở: %2$s. Thủy thủ của nó đã được yêu cầu xây dựng lại nó trên phiên bản %1$s của lô ngay bây giờ, để nó xếp hàng sau các thay đổi của lô đó và những thay đổi đang chờ sẵn.</string>
+    <string name="recordNoteMergeBatchRebuildEarly">Các bước kiểm tra riêng của thay đổi này vẫn đang chạy, nhưng %2$s. Thủy thủ của nó đã được yêu cầu xây dựng lại nó trên %1$s ngay bây giờ thay vì đợi kiểm tra xong.</string>
     <string name="recordNoteMergeBatchRebuildMain">Thay đổi này đang xếp hàng chờ lô tiếp theo, nhưng %2$s. Thủy thủ của nó đã được yêu cầu cập nhật nó theo nhánh đích ở %1$s ngay bây giờ.</string>
     <string name="recordNoteMergeBatchRebuildWaiting">Thay đổi này đang xếp hàng chờ lô tiếp theo, nhưng %2$s. Thủy thủ của nó đã được yêu cầu xây dựng lại nó ngay bây giờ trên %1$s, một phiên bản thử của lô tiếp theo, để nó xếp hàng sau mọi thay đổi đang chờ lúc đó.</string>
     <plurals name="recordNoteMergeBatchSentBack">
@@ -7541,7 +7598,7 @@
     <string name="settingsDecisionUseKindReads">Mỗi tác vụ mới chạy trên một mô hình phù hợp với công việc, giúp các tác vụ dễ tốn ít hạn mức gói của bạn hơn. Nó đọc tiêu đề, mục tiêu và lời của bạn, cùng dự án và công việc liên quan.</string>
     <string name="settingsDecisionUseMergeDoes">Kiểm tra việc gộp theo chỉ dẫn của bạn</string>
     <string name="settingsDecisionUseMergeName">Hợp nhất theo chỉ dẫn của bạn</string>
-    <string name="settingsDecisionUseMergeReads">Khi có yêu cầu hợp nhất, mô hình đối chiếu thẻ, tên tệp đã đổi và số dòng, nguồn gốc nhiệm vụ, kết quả đánh giá và lời bạn với các chỉ dẫn thường trực. Nội dung khác biệt không được gửi đi.</string>
+    <string name="settingsDecisionUseMergeReads">Khi có yêu cầu hợp nhất, mô hình đối chiếu thẻ, tên tệp đã đổi và số dòng, nguồn gốc nhiệm vụ, kết quả đánh giá, tài khoản sẽ hợp nhất và lời bạn với các chỉ dẫn thường trực. Nội dung khác biệt không được gửi đi.</string>
     <string name="settingsDecisionUseReplyChecksDoes">Đề nghị ghi nhớ cách bạn thích làm việc</string>
     <string name="settingsDecisionUseReplyChecksName">Đề xuất chỉ dẫn cố định</string>
     <string name="settingsDecisionUseReplyChecksReads">Khi bạn nói với thuyền phó cách bạn muốn mọi việc được làm, thuyền phó sẽ đề nghị lưu lại thành chỉ dẫn cho dự án để bạn không phải nhắc lại. Nó đọc các phản hồi mới của bạn, cuộc trò chuyện xung quanh và thẻ bạn vừa trả lời.</string>

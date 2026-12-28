@@ -27531,8 +27531,8 @@ ${events}` : prompt;
     members: array(object({ taskId: string(), head: string() })),
     at: number(),
     /**
-     * Told while the change waited in line, on a practice version of the next
-     * batch (docs/forge.md, "A change rebuilt while it waits"): `on` is the
+     * Told while the change waited in line, or its own checks still ran before
+     * it was in line, on a practice version of the next batch (docs/forge.md, "A change rebuilt while it waits"): `on` is the
      * practice version carrying every waiting change that fits, published at
      * the ref `branch`, which is no branch of the project
      * (`BatchRecord.practiced`), and `members` the changes it carries, the
@@ -28552,9 +28552,9 @@ ${events}` : prompt;
   ]);
   const commandNoticeSchema = strictObject({
     /**
-     * `waiting` while its start entry is expected to start it again, or, on
-     * `not-answering`, during startup or while Start it here waits for that run to stop;
-     * `stopped` once Start it here is offered.
+     * `waiting` while its start entry is expected to start it again, during
+     * startup on `not-answering`, or while Start it here waits for a run to let
+     * the data folder go; `stopped` once Start it here is offered.
      */
     state: _enum(["waiting", "stopped"]),
     ending: commandEndingSchema,
@@ -28574,7 +28574,9 @@ ${events}` : prompt;
     /**
      * Set when this window started the program itself (docs/run.md, "The
      * window starts it"): the person never ran a command, so the line speaks
-     * of their first mate, and Start it here starts that program again.
+     * of their first mate. Start it here starts that program again, or runs
+     * the first mate in this window where `background` is set, macOS never ran
+     * the start, or the run could not start or does not answer.
      */
     byWindow: literal(true).optional(),
     /**
@@ -28584,6 +28586,15 @@ ${events}` : prompt;
      * to whichever run is there; the line says so.
      */
     retries: literal(true).optional(),
+    /**
+     * Set once a start this window's own service manager gave the first mate did
+     * not last: it failed, never came or ended before it welcomed the window, or
+     * two runs in a row ended that way or crashed within a minute of their start
+     * (`EndedStarts`). Start it here then runs the first mate in this window
+     * instead of asking for the same start again. `mac` has the line name the
+     * permission macOS keeps for the background.
+     */
+    background: _enum(["mac", "other"]).optional(),
     /**
      * Why a start this window asked of macOS ran nothing: launchd's own reason from its log, a log
      * this account cannot read, or `never-ran`, where launchd took the job, was asked to start it
@@ -29956,11 +29967,15 @@ ${events}` : prompt;
     /** Something may still read it or put it back, so it stays for now. */
     needed: boolean()
   });
+  const SET_ASIDE_REFUSAL_CHARS = 4e3;
   const SET_ASIDE_ORDER = "inf:computer:set-aside";
   ({
     [SET_ASIDE_ORDER]: {
       request: tuple([object({ remove: setAsideMoveSchema.optional() })]),
-      response: object({ folders: array(setAsideThereSchema) })
+      response: object({
+        folders: array(setAsideThereSchema),
+        refused: string().max(SET_ASIDE_REFUSAL_CHARS).optional()
+      })
     }
   });
   setAsideThereSchema.extend({

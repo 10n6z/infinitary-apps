@@ -1650,6 +1650,7 @@ commandNoticeCopy
 commandNoticeMacLogUnreadable		
 commandNoticeMacNeverRan		
 commandNoticeMacReason	reason	
+commandNoticeMacSetting		
 commandNoticeNotAnsweringRetry		
 commandNoticePrivacy		
 commandNoticeRepeat		
@@ -1681,6 +1682,7 @@ commandNoticeTime	seconds,total
 commandNoticeTitle		
 commandNoticeUnreachable		
 commandNoticeWait		
+commandNoticeWindowBackground		
 commandNoticeWindowCrashed		
 commandNoticeWindowHeld		
 commandNoticeWindowNotAnswering		
@@ -1797,19 +1799,39 @@ commandViewsRight
 commandViewsRightWords		
 commandWhatsNewShow		
 commandWhatsNewShowWords		
+communityAbout		
 communityAdd		
 communityAddNamed	name	
 communityAdded		
 communityAddedNoPanels		
 communityAddedNoRunbooks		
+communityAllFiles		
 communityAllKinds		
+communityBackTo	tab	
 communityBy	author,version	
+communityByAuthor	author	
+communityCrewCare		
+communityCrewChanges	files	
+communityCrewCondition	values,what	
+communityCrewEvery		
+communityCrewFiles	files	
+communityCrewInProject		
+communityCrewKind		
+communityCrewNone		
+communityCrewPersonal		
+communityCrewPlace		
+communityCrewProject		
+communityCrewProjects	projects	
+communityCrewSkills		
+communityCrewWho		
 communityDoorPanels		
 communityDoorPanelsLine		
 communityDoorRunbooks		
 communityDoorRunbooksLine		
-communityFiles		
+communityFileCount	count	count
 communityFind		
+communityGuideWhen		
+communityInside		
 communityLicense		
 communityMine		
 communityMineFailed		
@@ -1823,6 +1845,7 @@ communityMineSharing
 communityMineSignedOut		
 communityMineTakenBack		
 communityMineTakingBack		
+communityMoreBy	author	
 communityNewestPanels		
 communityNewestRunbooks		
 communityNoMatch	words	
@@ -1831,13 +1854,16 @@ communityNoMatchRunbooks	words
 communityNoPanels		
 communityNoRunbooks		
 communityNotRead		
+communityNothing		
 communityOtherFiles	files	
 communityOutOfReach	ago	
 communityOutOfReachNever		
+communityPanelCount	count	count
 communityPanels		
 communityPanelsBest	count	count
 communityPanelsNewest	count	count
 communityPanelsPlace		
+communityPartCount	count	count
 communityPlaceWords		
 communityReading		
 communityReadingFiles		
@@ -1850,9 +1876,12 @@ communityRunbooksNewest	count	count
 communityRunbooksPlace		
 communityShareNewVersion		
 communityShareNewVersionNamed	name	
+communityShowAllCount	count	count
 communityShowAllPanels	count	count
 communityShowAllRunbooks	count	count
+communityShowAllVersions	count	count
 communityShowMoreCount	count	count
+communitySkillCount	count	count
 communityTabFind		
 communityTabMine		
 communityTabsUpdateThere	computer	
@@ -1862,6 +1891,8 @@ communityTakeBackNamed	name
 communityTryAgain		
 communityUnreadable		
 communityUpdateThere	computer	
+communityVersionShared	day,version	
+communityVersions	count	count
 communityWhichKind		
 communityWhyGone		
 communityWhyMoved		
@@ -3632,6 +3663,8 @@ mergeButtonWhenChecksPass
 mergeContinues		
 mergeDirectionAsk	id	
 mergeDirectionAtVersion	answer,head	
+mergeDirectionBanUnclear	id	
+mergeDirectionHolds	id	
 mergeDirectionInvalidated		
 mergeDirectionNone		
 mergeDirectionPermit	id	
@@ -3656,6 +3689,7 @@ mergeReadingAskNotAllLow
 mergeReadingNoHigh		
 mergeReadingNone		
 mergeReadingUnclear	id,words	
+mergeRecheckAccount		
 mergeRecheckAsk	changes,id	
 mergeRecheckDirectionAdded	id	
 mergeRecheckDirectionChanged	id	
@@ -3696,10 +3730,17 @@ mergeSetByFirstMate
 mergeSetInProject		
 mergeStartHoldChanged	id	
 mergeStartHoldRisk	id	
+mergeStartHoldUnpermitted	id	
 mergeStartHoldUnread	id	
 mergeStartSet	id	
 mergeStartSetItem	id,item	
 mergeWaitsForReview		
+mergeWordsAsks		
+mergeWordsBansAll		
+mergeWordsBansSome		
+mergeWordsNothing		
+mergeWordsPermits		
+mergeWordsPermitsBansSome		
 mergedAt	at	
 mergedChangeNewerOn	change,place	
 mergedChangeOn	change,place	
@@ -5610,6 +5651,7 @@ recordMovedNoParent
 recordMovedTo	to	
 recordMovedToProject	key,project,was	
 recordMovedUnder	key,title	
+recordNotOnDisk		
 recordNoteCrewAnotherComputer		
 recordNoteCrewAnsweredAskAgain	tool,waited	
 recordNoteCrewAnsweringAgain	count	count
@@ -5742,6 +5784,7 @@ recordNoteMergeBatchFormedWithout	note
 recordNoteMergeBatchLeftOut	reason	
 recordNoteMergeBatchLeftOutAhead	reason	
 recordNoteMergeBatchRebuild	head,reason	
+recordNoteMergeBatchRebuildEarly	head,reason	
 recordNoteMergeBatchRebuildMain	head,reason	
 recordNoteMergeBatchRebuildWaiting	head,reason	
 recordNoteMergeBatchSentBack	count,evidence	count
