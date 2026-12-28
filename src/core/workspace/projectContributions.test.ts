@@ -687,7 +687,7 @@ describe("approved once-per-project contribution consent", () => {
   });
 
   // A spent allowance is the host refusing before it did anything, as Bitbucket's 429 on its workspace reads.
-  it("allows another explicit fork attempt after the host's rate limit resets", async () => {
+  it("allows another explicit fork attempt after the host's allowance ran out", async () => {
     const world = await fixture(false);
     world.create.mockRejectedValueOnce(
       new ForgeAllowanceSpent(Date.now() + 60_000, "The host's hourly allowance is spent."),

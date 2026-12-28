@@ -248,7 +248,19 @@ GitHub, each GitLab host and each GitHub Enterprise host are shown in Settings -
   It is a sibling of the account vault, never a `PROVIDER_CATALOG` row and never visible to routing.
   Signing out deletes the directory; an OAuth App with no secret cannot revoke from the app, so the person revokes on GitHub's own page (github.com/settings/applications).
   Observe's redaction covers every GitHub sign-in shape (`gho_`, `ghu_`, `ghs_`, `ghr_`, `ghp_`, `github_pat_`), and the sign-in never rides an environment variable, an argument, a log line, a timeline event, a card, or anything the window reads.
-- **Health** (`ForgeSignIns`, the five rules of `src/core/accounts/credentialHealth.ts`) on the supervisor's 60s tick and once at boot: `GET /user` 200 is `ok` and refreshes the login; a 401 is `needs_reauth` only on proof - a sign-in with no refresh token, a renewal GitHub refused, or a 401 that survived a real renewal (the account credentials' rule, `docs/quota.md`); a 401 whose renewal could not reach GitHub is `unavailable`; a 403 for reaching the rate limit, a 5xx and no network are `unavailable`, retried, never a sign-out; an unreadable store is `unknown`.
+- **Health** (`ForgeSignIns`,
+  the five rules of `src/core/accounts/credentialHealth.ts`) on the supervisor's 60s tick and once at boot:
+  `GET /user` 200 is `ok` and refreshes the login;
+  a 401 is `needs_reauth` only on proof - a sign-in with no refresh token,
+  a renewal GitHub refused,
+  or a 401 that survived a real renewal (the account credentials' rule,
+  `docs/quota.md`);
+  a 401 whose renewal could not reach GitHub is `unavailable`;
+  a 403 for reaching the rate limit,
+  a 5xx and no network are `unavailable`,
+  retried,
+  never a sign-out;
+  an unreadable store is `unknown`.
   A forge request GitHub refuses with 401 asks for a health read at once (`onSignInRejected`) rather than trusting one refusal.
   With nothing signed in nothing is read.
   Every change of health, every completed sign-in and every sign-out is one dated line in `userData/forges/health.log` (0600, beside the hosts' folders so it outlives a sign-out, newest 64 KiB kept) and on the console: `<ISO time> github.com sign-in ok -> needs_reauth (answered 401)` - the states and GitHub's HTTP status, or why it could not be asked, never the sign-in.
@@ -360,7 +372,12 @@ A code host holds several accounts, and each project uses exactly one of them fo
 - **Add project** lists each account's projects, with an Account choice once the host holds two or more.
   A pasted link, an added folder and a project's address moved onto such a host follow one rule (`accountForOrigin` in `src/core/forge/projectAccountChoice.ts`): no account that can open it asks the person to sign in; one that one account can open uses it; one that several can open uses the only one of them that can push.
   When several can open it and none or several can push, the person's Account choice decides (`accountChoice` on the setup spec, `forgeAccount` sent with the address): a pasted link added again after that refusal uses the account its list shows, and an added folder or a moved address offers an Account choice whose first option leaves it to the rule.
-  An account the host refuses the project to, such as an organization's single sign-on, cannot open it; any other failed read, a rate limit refusal included, says the check could not be made and adds nothing.
+  An account the host refuses the project to,
+  such as an organization's single sign-on,
+  cannot open it;
+  any other failed read,
+  a rate limit refusal included,
+  says the check could not be made and adds nothing.
   A project's page shows its Account choice only while its host holds two or more accounts; changing it resumes the project's tasks waiting on the old account's sign-in.
 - **A signed-out account keeps its projects waiting.**
   A task whose project's account is signed out, or cannot reach the project, waits on a sign-in card naming the account and the computer (`accountWaitTarget`, `forge-sign-in:<host>#<user>`), and resumes when that account signs in again.
@@ -991,7 +1008,14 @@ On a GitLab project the same two tools reach GitLab's API (below); they keep the
   A release file has its own 2 GB cap and a 30-minute send ("Release files", below).
   Redirects are never followed.
   The answer carries the status, request id, rate limit or retry-after, and `nextPath` whenever GitHub's next page stays on the API origin and under its own path - including a repository listing's `/repositories/{id}/...` pages (FI3-1546).
-  GitHub names a listing's next page by the repository id; when that page continues a read of the task's own project's same listing, `nextPath` spells it on the project's own `/repos/{owner}/{repo}/...` path, so an unsafe data reader, which reads only that path, can follow it (`nextPagePath`, INF-8685); every other next page is handed back as GitHub named it.
+  GitHub names a listing's next page by the repository id;
+  when that page continues a read of the task's own project's same listing,
+  `nextPath` spells it on the project's own `/repos/{owner}/{repo}/...` path,
+  so an unsafe data reader,
+  which reads only that path,
+  can follow it (`nextPagePath`,
+  INF-8685);
+  every other next page is handed back as GitHub named it.
   An absolute link in the answer's body loses a `token` or `access_token` query parameter before the crewmate or any saved file sees it; the file's content stays, and the answer says the download tokens were removed.
   A nonempty `temp_clone_token` field, which GitHub puts on a private repository's answer, is left out at any depth the same way, and the answer says the temporary clone tokens were removed; an empty one, as on a public repository, stays.
   Tokens already saved are left where they are.
@@ -1230,11 +1254,25 @@ An outside action that waits on work, such as closing a work item, is its own ta
 `GitLabForge.api` sends the same requests to `https://<host>/api/v4` with the app’s own sign-in there, under GitLab's own policy (`providers/gitlab/api.ts`), with the caps above.
 
 - **Its paths.**
-  A project is `/projects/{id}/...`, `{id}` its project ID or its URL-encoded path (`group%2Fsubgroup%2Fname`); `%2F` is accepted in any segment, as GitLab's project and group IDs, file paths and branch names need, and every piece a segment decodes to is held to the same rules as a segment, so `..`, an empty piece, an encoded dot, backslash, percent sign or null, and a trailing slash are refused.
+  A project is `/projects/{id}/...`,
+  `{id}` its project ID or its URL-encoded path (`group%2Fsubgroup%2Fname`);
+  `%2F` is accepted in any segment,
+  as GitLab's project and group IDs,
+  file paths and branch names need,
+  and every piece a segment decodes to is held to the same rules as a segment,
+  so `..`,
+  an empty piece,
+  an encoded dot,
+  backslash,
+  percent sign or null,
+  and a trailing slash are refused.
 - **Reads** reach whatever the key may read, as on GitHub: there is no read list (FI3-1571 piece 3).
   That includes the key's own account, a group's members and the instance's administration where the key may read them.
   GitLab returns CI/CD variables' values, a project's or a group's, to a key with a maintainer's role, where GitHub returns only secrets' names; the captain accepted that with one rule on both hosts.
-- **Writes** go at once only to `/projects/<the task's own URL-encoded path>/...`; a write using a project ID or targeting another project, the key's account or a group asks like any other write, and the ask names the path to use when it is the task's own.
+- **Writes** go at once only to `/projects/<the task's own URL-encoded path>/...`;
+  a write using a project ID or targeting another project,
+  the key's account or a group asks like any other write,
+  and the ask names the path to use when it is the task's own.
   Deleting a project itself is refused, as the app's GitHub sign-in cannot delete a repository (it holds no `delete_repo` scope).
   Raw merge-request merges, default-branch deletion, and file/commit writes on the default branch are refused with the same pointer to the merge card; writes on other branches still reach GitLab.
   A write that names a project by its project ID takes the same limits, whichever project it is ("Merges and the default branch use the merge card", above).
@@ -3839,7 +3877,10 @@ The design follows the firstmate repo's PR poll: a watcher that is not a model, 
 - **Quiet refresh** continues every five minutes (`CHECK_REFRESH_MS`) for live tasks with a recorded open pull request, even after a watch ends, using the same reading and delivery facts.
   It also reads on the first tick after the crewmate's turn ends (`idleSince` later than the last reading), since that turn may have pushed a new version from its shell, which tells the app nothing (INF-3092); a standing watch reads then too.
   It runs on the shared tick after a restart too and backs off unreadable checks.
-  It counts from the saved reading time, whichever pass recorded that reading; only a read that recorded nothing (a failed read, a rate limit refusal or a merge confirmation alone) backs off from when it ran.
+  It counts from the saved reading time,
+  whichever pass recorded that reading;
+  only a read that recorded nothing (a failed read,
+  a rate limit refusal or a merge confirmation alone) backs off from when it ran.
   Changed raw readings retain a durable `ciObservation` identity until a crew tool response or the existing inbox forwards them.
   The quiet reader forwards changed observations once, including across a restart; only the crew's declaration changes readiness.
   Unchanged readings start no model turn.
@@ -4145,7 +4186,11 @@ Repair settlement always comes from the crew's explicit declaration, including b
 ## Conditional reads
 
 Every GitHub read the app makes goes through one store of the answers GitHub tagged (`conditionalGets` in `src/core/forge/providers/github/conditionalGets.ts`, INF-2149): the forge's own reads, the workflow reads, the gateway's `github_read` and the sign-in's health read.
-The store keeps each signed-in JSON GET's `ETag` and answer, sends the tag as `If-None-Match` on the next read of the same address by the same sign-in, and replays the kept answer as a 200 when GitHub answers 304, with the 304's own headers, so the remaining request count is current.
+The store keeps each signed-in JSON GET's `ETag` and answer,
+sends the tag as `If-None-Match` on the next read of the same address by the same sign-in,
+and replays the kept answer as a 200 when GitHub answers 304,
+with the 304's own headers,
+so the remaining request count is current.
 GitHub does not count a signed-in 304 against the hourly rate limit, so a watch that finds nothing changed spends nothing, and how often anything is read does not change.
 The key is the address, the `Accept` and API version headers, and a hash of the sign-in, so one sign-in never reads another's answer.
 It keeps nothing for a write, a ranged or unsigned read, a redirect, or an answer that is not JSON, and forgets the oldest answer past its byte bound (`KEPT_ANSWERS_MAX_BYTES`).
@@ -4668,7 +4713,10 @@ Evidence: `changePresentations.test.ts` and `tests/e2e/story-destinations.spec.t
 A gitlab.com project's forge offers the story through GitLab's own project uploads (`providers/gitlab/attachments.ts`); a self-hosted server has no native-upload capability and publishes the text as described above.
 Its destination is read from `GET /projects/<encoded group/subgroup/name>`: the numeric `id`, `path_with_namespace` (nested groups kept whole), `visibility`, and the key's role where GitLab lists it.
 A role GitLab lists below Developer is refused before sending; an inherited role it does not list leaves the decision to GitLab's own answer.
-Each upload rereads that project and sends the exact retained bytes once as multipart `file` to `POST /projects/<project ID>/uploads`, the ID the read confirmed, with the names `recording.mp4` or `picture.<format>`, the app's own sign-in and redirects refused.
+Each upload rereads that project and sends the exact retained bytes once as multipart `file` to `POST /projects/<project ID>/uploads`,
+the ID the read confirmed,
+with the names `recording.mp4` or `picture.<format>`,
+the app's own sign-in and redirects refused.
 A private or internal project's upload is refused, with nothing sent, unless that read says `enforce_auth_checks_on_uploads` is exactly `true` ("Require authentication to view media files"); absent, null or false never passes, because GitLab otherwise serves the file to anyone with its link.
 The app never changes that setting; the refusal names it for a maintainer to turn on, and a story with no media publishes whatever the setting reads.
 A confirmed receipt is GitLab's project-relative `url`, `/uploads/<32 hex>/<name>`, checked against the name sent; its `full_path` must name the same file in the same project, as `/-/project/<id>/uploads/...` or the project's own path, or the answer is uncertain.
