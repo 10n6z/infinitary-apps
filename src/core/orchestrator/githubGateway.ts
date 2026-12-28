@@ -1012,7 +1012,9 @@ export class GithubGatewayService {
       async () => (await named()).defaultBranch,
       async () => {
         const { owner, name } = await named();
-        return routeWorkingBranches(repos, `/repos/${owner}/${name}`, tasks)();
+        // Encoded, since a GitLab project's groups hold slashes of their own.
+        const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+        return routeWorkingBranches(repos, path, tasks)();
       },
     );
   }
