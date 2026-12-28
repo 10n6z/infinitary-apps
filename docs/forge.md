@@ -1394,16 +1394,28 @@ A workflow run that finished `startup_failure` or `action_required` before any j
 Any other run that finished with no job, such as one cancelled or skipped before a job, adds nothing.
 A workflow run still queued or running counts as one pending row of its own (`summary`) beside its jobs, since its jobs may have no check run yet, until a later run of the same workflow and event at the version passed (INF-16066).
 GitHub can leave a run it created during an outage queued with no job for good, never timing it out and refusing to cancel or delete it, so without that the version would never read green; a later run that failed, or was cancelled before any job, leaves the earlier run's row holding, since it holds no check that passed in its place.
-A pull request's reading also asks the active rule sets on its base branch (`GET /rules/branches/{base}`, `readBranchCheckRules` in `providers/github/branchRules.ts`) what they wait for (#1939).
-Each check a `required_status_checks` rule names with no check run or status of that name at the version reads `expected`, as GitHub's page shows it waiting for its status, such as when Actions is off and its workflow never runs.
+A pull request's reading also asks its base branch what it waits for (#1939):
+its active rule sets (`GET /rules/branches/{base}`,
+`readBranchCheckRules` in `providers/github/branchRules.ts`) and the checks its classic protection requires,
+which the branch itself names (`GET /branches/{base}`,
+`requiredNames`;
+#544).
+Each check a `required_status_checks` rule or that protection names with no check run or status of that name at the version reads `expected`,
+as GitHub's page shows it waiting for its status,
+such as when Actions is off and its workflow never runs.
 Each tool a `code_scanning` rule waits on with no check run of its name reads `expected` too, but only while GitHub reads the pull request blocked, since a scan that passed leaves its check and its merge protection shows only in that state.
 An `expected` check is also `manual`: it holds the change, the checks cell words it as required and not reported, and nothing runs for the check watch to wait on, so `check_change` and the merge card's checks hold tell the crewmate to read once more if it may still start, else to report it, and an absence declaration never passes it.
-A branch protection rule's required checks are not among those rule sets, and a rules list GitHub refuses or cuts short reads as no rules, so a reading can miss what holds a pull request.
+A rules list GitHub refuses or cuts short reads as no rules, and a branch it refuses names no protection, so a reading can miss what holds a pull request.
 When GitHub reads the pull request blocked and nothing in the reading explains it - no failed, running or held check, no missing part, no review the host requires still holding it - `check_change` says the reading may be incomplete and asks the crewmate to say so on the merge card, and the merge card's checks hold says the same when it refuses the card.
 A pull request the host reads as conflicting with its base at the version read (`ForgePull.readiness` `conflict`; on GitHub `mergeable_state` `dirty`) never reads passed (#544, #1757).
 GitHub starts no `pull_request` workflow while a pull request conflicts, and `pull_request_target` ones still run, so the checks that passed are not its whole reading and the missing ones will not start.
 The reading records the conflict (`CheckSnapshot.conflict`): the checks cell leads with "conflicts with newer work" and reads pending, never passed; `check_change` and the first mate's `check_pr_ci` say so in a `Conflict:` line naming the base and what passes, a pushed version the host reads as mergeable with its checks passed; and the merge card's checks hold refuses every card at that version, a revision and a checks override included, in the same words, since the merge boundary refuses a conflict anyway.
-A conflicting reading where no check ran arms no watch, and the check watch reads the pull request beside a reading where no check started as well as beside finished checks, so a conflict ends a standing watch at once with a `conflict` wake ("The check watch").
+A conflicting reading where no check ran,
+or where only a run not created yet is waited for,
+arms no watch,
+and the check watch reads the pull request beside such readings as well as beside finished checks,
+so a conflict ends a standing watch at once with a `conflict` wake ("The check watch").
+A pull request also waits for a test run GitHub has not created yet ("A test run not created yet").
 No observed checks or workflow runs yields an empty list.
 A later run of the same workflow and event at the version decides each check of the same name an earlier run left, whatever that earlier check read (`withoutSupersededRuns`), as a rerun's newest attempt decides inside one run.
 The captain’s F26 choice made it so for a cancelled duplicate, and INF-4584 for a failure: a requested run that failed, such as one that named a wrong input, no longer holds the merge once a newer request of the same workflow passed at that version.
@@ -1443,6 +1455,26 @@ The delivery judgment is the delivery runbook's (`resources/runbooks/delivery`) 
 
 The merge boundary still checks the captain's authorization or standing autonomy, the exact approved change and version, GitHub's rules and mergeability, and the send-once result.
 The sign-in, consent and unknown-outcome boundaries are unchanged.
+
+### A test run not created yet
+
+GitHub creates a pull request's `pull_request` runs only once it has computed the pull request's test merge,
+while a commit status,
+another app's check or a `pull_request_target` run can pass before that.
+A reading of those alone would read passed, and an automatic merge would go out before any test ran (#544).
+So while nothing else holds a pull request's reading, and the app first read that version less than ten minutes ago (`WORKFLOWS_WAIT_MS` in `src/core/forge/awaitedWorkflows.ts`),
+the reading asks what the newest other `pull_request` version of the project ran,
+and each workflow there with no run at this version reads as a pending row named `<workflow> (not started)` (`GitHubChecks.withAwaitedRuns`).
+The row goes once the run exists, or once the ten minutes have passed, since a workflow whose paths or branches leave the version out never registers and looks the same until then.
+GitHub gives no time for a push, so the app keeps when it first read each version (`FirstReads`, `userData/forges/first-reads.json`), and a restart does not start the wait again.
+
+- A project whose newest other pull request ran no workflow waits for nothing.
+- An empty reading gets no row: it is pending by itself, and a version declared to have no checks still passes.
+- A row is marked `awaited` and never counts as a check that ran (`checksThatRan`), so it never ends a project's record that it runs none.
+- A required check that has not reported arms no watch by itself, so a young version that lacks one gets the rows too, and the watch stands until the run is there.
+- A batch's pull request waits by its batch's own record instead ("A batch's own workflows"), through the same `awaitingWorkflows`.
+
+Evidence: `src/core/forge/providers/github/checkReads.awaitedRuns.bounded.test.ts` and `src/core/forge/firstReads.test.ts`.
 
 ## A project with no checks
 
@@ -1576,6 +1608,10 @@ Its `merge` effect says what follows the merge, `after: close` or `after: contin
 `check_change` with `pull` stores a review of that number in the task's project and returns its id.
 Any open pull request there may be named, whoever opened it: naming it makes it one of the task's changes (INF-2490, [changes](../primitives/changes.md)), never one of its own pull requests, so it never holds the task's close as done (docs/task-record.md, "One close as done").
 Preparing the review grants no approval and merges nothing.
+Its gate and its click read the checks with the pull request's base branch,
+so a check that branch requires and that has not reported holds it as it holds the task's own change;
+a merge that skips the branch rules reads them without it,
+since those rules are what it skips.
 The review keeps who opened the pull request,
 by the host's permanent number and handle,
 and on github.com the author's own Infinitary Careful record from its description,
@@ -2436,7 +2472,11 @@ Evidence: `src/core/batches/combine.outside.test.ts` (real git with a pull reque
 A host can register a batch version's workflow runs at different moments: GitHub starts a pull request's `pull_request_target` runs at once, but its `pull_request` runs only once it has computed the pull request's test merge, which took 92 seconds for a batch of 27 changes.
 A reading of the fast runs alone, all passed, would otherwise read green and merge the batch before its own checks ran.
 So the project's batch record keeps the workflows its last finished batch reading ran, each by the host's id for it and the event that started it (`BatchRecord.workflows`, `workflowsRan` in `src/core/batches/workflows.ts`): a reading counts as finished when it is complete, readable and has nothing pending, and only a host whose checks name their workflows, GitHub's, keeps any.
-A later batch version whose reading lacks a run of one of them reads a pending row named `<workflow> (not started)` for it (`awaitingWorkflows`), as does a held batch's early run, until that workflow's run is on the version or `BATCH_WORKFLOWS_WAIT_MS`, ten minutes, has passed since the version's push.
+A later batch version whose reading lacks a run of one of them reads a pending row named `<workflow> (not started)` for it (`awaitingWorkflows` in `src/core/forge/awaitedWorkflows.ts`),
+as does a held batch's early run,
+until that workflow's run is on the version or `WORKFLOWS_WAIT_MS`,
+ten minutes,
+has passed since the version's push.
 After that wait the version is read without it, since a workflow whose paths or branches leave a batch out never registers, and an absent run looks the same until then.
 A version the app pushed again over a generated commit waits from that push ("A generated commit").
 
@@ -3851,6 +3891,7 @@ The design follows the firstmate repo's PR poll: a watcher that is not a model, 
 - **A conflict** (#544,
   #1757):
   a reading of finished checks also reads the pull request,
+  so does one that waits only for a run not created yet,
   and so does one where no check started,
   once in every two minutes from the watch's tenth minute and after a crew turn (`readsWhole`,
   the same pacing as a draft's read,
