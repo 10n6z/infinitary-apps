@@ -459,7 +459,7 @@ class PhoneGoogle(private val session: PhoneSession, private val scope: Coroutin
     fun declineNotice() { if (current.stage == Stage.Notice) current = current.copy(stage = Stage.Idle) }
 
     /** The notice's Replace client file: the setup for the same account, whose Cancel keeps the file kept now. */
-    fun replaceClient() { if (current.stage == Stage.Notice) current = current.copy(stage = Stage.Setup) }
+    fun replaceClient() { if (current.stage == Stage.Notice) current = current.copy(stage = Stage.Setup, problem = null) }
 
     /**
      * The notice's Remove client file: the computer forgets the file and its secret, and the setup opens. Refused, the

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import com.getinfinitary.kit.ApprovalKey
 import com.getinfinitary.kit.ApprovalKeys
 import com.getinfinitary.kit.JoinedMac
@@ -170,6 +171,7 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
     private fun noticeOfAKeptFile(changes: List<String>): StandInComputer {
         val computer = StandInComputer(mapOf(
             PhoneRequest.`integrations`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":true}}]}"""),
+            PhoneRequest.`keepClient`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":true}}]}"""),
             PhoneRequest.`forgetClient`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":false}}]}"""),
         ))
         inReach(computer, changes = listOf(PhoneGoogleWords.signInReturn) + changes)
@@ -199,6 +201,26 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
         until { computer.answer(); compose.onAllNodesWithTag("google-setup-file").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("google-notice").assertDoesNotExist()
         assertEquals(1, computer.invokes.count { it["channel"].text == PhoneRequest.`forgetClient`.raw })
+    }
+
+    /** The review of the phones' Remove: a refusal stays on the notice, and is gone once another file took its place. */
+    @Test fun aRefusedRemoveLeavesGooglesNoticeOnceTheFileIsReplaced() {
+        val refusal = "Google waits for Secrets, which is locked, not set up or cannot open now. Unlock or set it up in Settings -> Secrets."
+        val computer = noticeOfAKeptFile(listOf(PhoneGoogleWords.forgetClient))
+        compose.onNodeWithTag("google-remove-client").performScrollTo().performClick()
+        until { computer.invokes.any { it["channel"].text == PhoneRequest.`forgetClient`.raw } }
+        val asked = computer.invokes.first { it["channel"].text == PhoneRequest.`forgetClient`.raw }
+        computer.frame("t" to "result", "id" to asked["id"], "ok" to false, "error" to refusal)
+        until { compose.onAllNodesWithTag("google-notice-problem").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-notice-problem").assertTextEquals(refusal)
+        compose.onNodeWithTag("google-remove-client").performScrollTo()
+        picture("google-notice-remove-refused")
+
+        compose.onNodeWithTag("google-replace-client").performScrollTo().performClick()
+        compose.onNodeWithTag("google-setup-file").performScrollTo().performTextReplacement("the file Google gave")
+        compose.onNodeWithTag("google-setup-keep").performScrollTo().performClick()
+        until { computer.answer(only = PhoneRequest.`keepClient`.raw); compose.onAllNodesWithTag("google-accept").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-notice-problem").assertDoesNotExist()
     }
 
     @Test fun googlesNoticeOffersNoRemoveToAComputerThatDoesNotKnowIt() {

@@ -969,7 +969,9 @@ while Secrets cannot open, it refuses and keeps the file;
 it reaches only the next account's client,
 never a connected one's,
 whose removal is its row's own.
-Replacing or removing the file first ends that account's sign-in still waiting for the browser (`signInAttempt`), as cancelled, and leaves every other waiting sign-in alone.
+That account's sign-in still waiting for the browser ends as cancelled (`signInAttempt`),
+once another file is kept or before the file is removed.
+A refused file leaves it waiting, and every other account's waiting sign-in goes on.
 While the file is being removed, the notice's buttons are off.
 A window on another computer,
 a paired browser and a phone offer Remove client file only when the home lists the `integration-forget-client` change (`thisMac.forgetClient`,

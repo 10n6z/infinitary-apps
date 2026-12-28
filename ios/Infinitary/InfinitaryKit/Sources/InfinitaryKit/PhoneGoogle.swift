@@ -353,7 +353,7 @@ private struct PhoneOtherAnswered: Decodable, Sendable { let id: String?; let vi
     public func declineNotice() { if stage == .notice { stage = .idle } }
 
     /// The notice's Replace client file: the setup for the same account, whose Cancel keeps the file kept now.
-    public func replaceClient() { if stage == .notice { stage = .setup } }
+    public func replaceClient() { if stage == .notice { problem = nil; stage = .setup } }
 
     /// The notice's Remove client file: the computer forgets the file and its secret, and the setup opens. Refused, the
     /// notice stays and says why.
