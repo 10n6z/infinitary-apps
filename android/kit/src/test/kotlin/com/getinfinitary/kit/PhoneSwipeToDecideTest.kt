@@ -2,7 +2,6 @@ package com.getinfinitary.kit
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -370,7 +369,7 @@ class PhoneSwipeToDecideTest {
      * The iPhone kit's `PhoneCardStrip.json`: one merge card as the computer's own card service and strip code wrote it,
      * before and after a minute's strip rewrite and after its author's revision.
      */
-    private fun stripCard(name: String) = iosFixture("PhoneCardStrip.json")[name].jsonObject
+    private fun stripCard(name: String) = iosFixture("PhoneCardStrip.json")[name] as JsonObject
 
     /** The captain: "the first time i swiped it, it came back by itself after a few seconds. and i had to swipe again". */
     @Test fun aHeldChoiceGoesWhenOnlyTheChecksLineWasRewritten() {

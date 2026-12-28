@@ -367,9 +367,11 @@ extension PhoneJourney {
         waitForShownBodyRevealed()
         throwCard(right: false, from: cardHeading(title))
         XCTAssertTrue(app.buttons["swipe-undo"].firstMatch.waitForPresence(timeout: 10), "The throw must enter the Undo hold: \(app.debugDescription)")
-        // The home refuses the rewrite once the card is answered, so it always lands inside the hold.
         _ = try await home("swipe-strip-rewrite")
         try await waitForHomeAction("strip-merge", expectedActionID: "not-now")
+        // Undo hides the count that shows an arrival, so the computer's own times say the rewrite had time to reach the phone.
+        let lead = try await home("swipe-decide-state", method: "GET")["stripLeadMs"] as? Int ?? -1
+        XCTAssertGreaterThanOrEqual(lead, 1_000, "The rewrite must reach the phone inside the hold; it was sent \(lead) ms before the choice came")
         XCTAssertFalse(app.staticTexts["swipe-not-sent"].exists, "A rewritten checks line must not drop the choice")
         XCTAssertTrue(cardHeading(behind).exists, "The card behind must stay shown: \(app.debugDescription)")
         XCTAssertFalse(cardHeading(title).exists, "The swiped card must not come back")

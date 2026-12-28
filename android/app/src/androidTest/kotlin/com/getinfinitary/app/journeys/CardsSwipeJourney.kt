@@ -301,9 +301,11 @@ class CardsSwipeJourney : CardBodyJourney() {
         waitForShownBodyRevealed()
         throwCard(main = false, title = title)
         requireVisible(UNDO, "the Undo capsule after the throw")
-        // The home refuses the rewrite once the card is answered, so it always lands inside the hold.
         home("swipe-strip-rewrite")
         waitForAction("strip-merge", "not-now")
+        // Undo hides the count that shows an arrival, so the computer's own times say the rewrite had time to reach the phone.
+        val lead = home("swipe-decide-state", method = "GET").optLong("stripLeadMs", -1)
+        assertTrue("The rewrite must reach the phone inside the hold; it was sent $lead ms before the choice came", lead >= STRIP_LEAD_MS)
         requireAbsent(By.res("swipe-not-sent"), "A rewritten checks line drops no choice")
         requireVisible(By.res("card-title").text(fixture.getString("behind")), "the card behind, still shown")
         requireAbsent(By.res("card-title").text(title), "The swiped card does not come back")
@@ -462,6 +464,7 @@ class CardsSwipeJourney : CardBodyJourney() {
         val UNDO: BySelector = By.res("swipe-undo")
         val SWITCH: BySelector = By.res("phone-swipe-to-decide")
         const val HOLD_PAST_MS = com.getinfinitary.kit.PhoneSwipeDecideMotion.UNDO_HOLD_MS + 500L
+        const val STRIP_LEAD_MS = 1_000L
         /** 5 ms a step: a throw of about 300 ms, slow enough to decide by distance. */
         const val THROW_STEPS = 60
         const val MOST_SCROLLS = 8

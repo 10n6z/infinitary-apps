@@ -478,8 +478,8 @@ const readChecks = (core: Core, taskId: string, finished: number) => {
   });
 };
 
-/** The merge card whose checks line the last fixture seeded, which `rewriteSwipeStrip` rewrites. */
-const stripCards = new WeakMap<Core, { taskId: string; cardId: string }>();
+/** The merge card whose checks line the last fixture seeded, and when `rewriteSwipeStrip` sent its rewrite. */
+const stripCards = new WeakMap<Core, { taskId: string; cardId: string; sentAt?: number }>();
 
 /** A merge card on a finished task whose fact strip, checks line included, the computer's own code draws. */
 function raiseMergeCard(
@@ -555,9 +555,10 @@ async function seedSwipeStripFixture(core: Core): Promise<Record<string, string>
 
 /**
  * The computer reads the seeded merge card's checks again a minute on, which rewrites its strip alone, and a new card
- * arrives in the same push, whose count is the phone's own sign that the rewrite reached it. Refuses a rewrite that
- * left the body as it was, changed anything else a phone compares, or came after the card was answered, since a journey
- * would then prove nothing.
+ * arrives in the same push. That card's count shows the phone has the rewrite, except while Undo stands in the count's
+ * place: there `swipe-decide-state`'s `stripLeadMs` says how long before the choice the rewrite was sent. Refuses a
+ * rewrite that left the body as it was, changed anything else a phone compares, or came after the card was answered,
+ * since a journey would then prove nothing.
  */
 function rewriteSwipeStrip(core: Core): Record<string, string> {
   const seeded = stripCards.get(core);
@@ -585,6 +586,7 @@ function rewriteSwipeStrip(core: Core): Record<string, string> {
   });
   cards.cards.closeOut({ kind: "firstmate" }, "turn-end");
   cards.cards.flushBroadcast();
+  seeded.sentAt = Date.now();
   return { arrival: strip.arrival };
 }
 
@@ -652,7 +654,10 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
         };
       }
     }
-    return { openIds, minimizedIds, pastActions };
+    const stripCard = stripCards.get(core);
+    const answeredAt = stripCard && cards.past(stripCard.cardId)?.ending.at;
+    const stripLeadMs = stripCard?.sentAt && answeredAt ? answeredAt - stripCard.sentAt : null;
+    return { openIds, minimizedIds, pastActions, stripLeadMs };
   }
   return undefined;
 }
