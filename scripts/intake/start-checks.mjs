@@ -48,8 +48,9 @@ const MERGING = 10 * 60_000;
  */
 const UNFINISHED = ["requested", "waiting", "pending", "queued", "in_progress"];
 /**
- * GitHub ends a job queued for 24 hours, yet a run it lost can read `queued` for weeks after, and
- * would hold every start until someone cancels it.
+ * GitHub can lose a run before giving it any job: it then lists the run as `queued` for weeks and
+ * refuses to cancel it, so counting it would hold every start for as long. GitHub names no such
+ * state; a day in `queued` with no change is this script's own line for it.
  */
 const isLost = (run, now) => run.status === "queued" && Date.parse(run.updated_at) < now - DAY;
 const RERUNNABLE = ["failure", "cancelled", "timed_out"];

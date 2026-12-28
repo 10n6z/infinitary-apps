@@ -254,12 +254,14 @@ describe("starting a reviewed outside version", () => {
       "waits",
     ],
     [
-      "a batch queued for 23 hours, which GitHub may still start",
+      "a batch made three days ago that last changed 23 hours ago",
       (world) =>
         addRun(world, "batch", {
           head_branch: "infinitary-batch/ab5ade24",
           status: "queued",
           conclusion: null,
+          created_at: iso(NOW - 72 * HOUR),
+          run_started_at: iso(NOW - 72 * HOUR),
           updated_at: iso(NOW - 23 * HOUR),
         }),
       "waits",
