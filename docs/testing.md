@@ -557,10 +557,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   `tests/helpers/shardTimings.json` for a unit file and `tests/helpers/reachTimings.json` for an integration,
   browser or probe file,
   and a file neither measured weighs a typical one (`docs/test-cohorts.md`).
-  A push or branch-check request starts parts 1 to 4 together; `journeys-list` counts parts with the Windows selection and starts only selected parts 5 and up.
-  A reader that counts differently fails.
-  If the list is unreadable, parts 5 to 8 count for themselves; wider parts use the code checks' count, or one runner checks the whole tail if both counts are missing.
-  A pull request has no list: parts 1 to 8 start together and wider parts use the code checks' count (INF-8593, INF-10719 and the Dec 28 weekly audit).
+  Parts 1 to 4 start at once; the [branch-check runner schedule](testing/branch-check-runner-schedule.md) says which later parts start and when.
   An in-memory worker (`pure`, `unit`, `isolate: false`) keeps what each file it ran leaves behind until its run ends, so one run of a wide selection can use most of the memory of the check's runner, which has 7.9 GB and no swap.
   For the same reason the in-memory cohorts start no more workers than the runner's memory holds, as well as no more than its cores (`docs/test-cohorts.md`).
   An integration worker holds the programs its file starts as well, the quick check's among them, so the `integration` cohort also starts no more workers than the runner's memory holds: two on the 2-core, 8 GB Linux places, where four left as little as 278 MiB free and a SIGKILL, most likely from the kernel's out-of-memory killer, ended Vitest's own process (INF-5632).
@@ -2021,10 +2018,7 @@ It checks that the client runs its tier's hooks in a crewmate's session, so a ho
 
 A change's version runs one check, `ci.yml`'s branch check (INF-2915's plan, the captain's direction B with the light profile): each push of a task's branch starts it, and so does a pull request ("A pushed branch").
 `code-checks`, `reached-tests` and `build` start together from separate installs (INF-5577); they run the code checks below, the tests a change reaches, and the build and critical path, respectively.
-`browser-tests` runs the browser suite for renderer or browser-test changes in three independent, time-balanced groups (INF-7808, INF-9365); the sweep uses two groups.
-A push or branch-check request starts those groups when selected by `journeys-list` or when the list is unreadable.
-A pull request starts all three; each stops at the paths step if it has no work.
-Parts 1 to 4 start immediately; later reader parts follow the schedule under "Notes".
+The [branch-check runner schedule](testing/branch-check-runner-schedule.md) covers the three browser groups and the later reached-test parts.
 On a pushed branch, `windows-tests` runs the Windows-only tests the change reaches, the files `windows.yml`'s `tests` job runs, one entry each in `.github/windows-tests/` (`scripts/windows-paths.ts`, `windowsOnlyTests`), since their Windows cases skip on Linux: `journeys-list` lists them (`node scripts/unit-repeats.ts --reach --windows`) and the job calls `windows.yml` with `tests`, which runs only those files on the Windows the batch runs them on and builds no installer; a change that reaches none skips it (INF-16142's fix 3: a change broke `src/core/policy/readPolicy.registry.integration.test.ts`, passed its branch check with every Windows case skipped, and held its batch 34.6 minutes).
 With no `typecheck` queue ("Each Linux job's kind", INF-6330), those Linux jobs use hosted `ubuntu-24.04`.
 Outside pull requests always use hosted Ubuntu (`docs/public-ci.md`, "Outside contributors").
