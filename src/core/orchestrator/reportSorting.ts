@@ -637,13 +637,14 @@ export class ReportSorting {
   /**
    * Whether a turn, or words that will start one, came to the task after this
    * report. The reporting turn's own rows leave the lane as its report is
-   * recorded, so a row still there is one no report answers, however old.
+   * recorded, so a row still there is one no report answers, however old. A
+   * row stays in flight across a quit while its turn runs on another computer.
    */
   private movedSince(taskId: string, report: ReportEntry): boolean {
     const { inbox, tasks } = this.core.options;
     return (
       tasks.eventsOfKinds(taskId, MOVES_A_PART).some((event) => event.id > report.eventId) ||
-      inbox.allFor(taskId).some((row) => !leavesTaskAsItWas(row))
+      [...inbox.allFor(taskId), ...inbox.inFlight(taskId)].some((row) => !leavesTaskAsItWas(row))
     );
   }
 

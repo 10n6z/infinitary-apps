@@ -105,6 +105,11 @@ const AFTER: Record<
     early: true,
     come: (h, id) => void h.inbox.enqueue(id, "The limit is 4 KiB; carry on."),
   },
+  "a message a turn on another computer still works on": {
+    moves: true,
+    early: true,
+    come: (h, id) => h.inbox.markDelivered([h.inbox.enqueue(id, "The limit is 4 KiB; carry on.")]),
+  },
   "a turn a message started": {
     moves: true,
     come: (h, id) =>
@@ -227,6 +232,6 @@ it.each(EVERY_ANSWER_AND_HOLD)(
           await h.supervisor["turns"].replayProgramPart(id);
           expect(closes.mock.calls, `reopened: ${name}`).toEqual(settled && !moves ? [[id]] : []);
         }
-    expect(part).toBe(16 * 7 * (HOLDS[hold]?.goes ? 3 : 2));
+    expect(part).toBe(16 * 8 * (HOLDS[hold]?.goes ? 3 : 2));
   },
 );

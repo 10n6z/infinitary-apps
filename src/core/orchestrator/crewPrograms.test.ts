@@ -1283,7 +1283,12 @@ describe("programs (INF-799 piece 2)", () => {
         after: async ({ h }) => {
           const work = h.tasks.list().find((task) => task.title === "Pick the limit");
           h.tasks.starts.dispatch(work?.id ?? "", {
-            workspace: { repoDir: "", worktreeDir: "", branch: "" },
+            // A start with no working copy goes back in the queue at the next launch.
+            workspace: {
+              repoDir: "/tmp/meterlab",
+              worktreeDir: "/tmp/meterlab-limit",
+              branch: "fm/task-limit",
+            },
             accountId: null,
             assignee: "crewmate",
           });
