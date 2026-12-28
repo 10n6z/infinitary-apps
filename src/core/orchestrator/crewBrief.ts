@@ -35,7 +35,7 @@ import { isAncestor, resolveCommit } from "../workspace/changeReading";
 import { giveToClone } from "../workspace/taskClone";
 import { checkedOutRefFor, keptRefFor } from "../workspace/workspaceService";
 import { decisionCardsBriefLine } from "./automaticChoice";
-import { USER_WORDS_PRECEDENCE } from "./briefLines";
+import { UPDATED_USER_WORDS_PRECEDENCE, USER_WORDS_PRECEDENCE } from "./briefLines";
 import type { CardService } from "./cardService";
 import { otherCheckedOutBranch } from "./checkedOutHead";
 import { programsWithheld } from "./crewmatePrograms";
@@ -571,8 +571,7 @@ export class CrewBrief {
       const rebound = rebindTextPointers(base, attachments.textHandovers);
       if (rebound !== base) {
         base = rebound.startsWith(USER_WORDS_PRECEDENCE)
-          ? // i18n-exempt: this is the model's brief, with its saved transcript using the same words.
-            `The user's words, with attachment locations updated. They outrank every elaboration below:${rebound.slice(USER_WORDS_PRECEDENCE.length)}`
+          ? `${UPDATED_USER_WORDS_PRECEDENCE}${rebound.slice(USER_WORDS_PRECEDENCE.length)}`
           : rebound;
       }
     }
@@ -580,7 +579,7 @@ export class CrewBrief {
       if (predecessor.id === taskId) continue;
       const facts = await this.withCardFile(
         taskId,
-        sourceFacts(this.options, this.host.cards, predecessor),
+        sourceFacts(this.options, this.host.cards, predecessor, attachments.textHandovers),
       );
       if (restart?.id === predecessor.id) {
         const source = { key: facts.key, title: facts.title, ref: restart.ref };

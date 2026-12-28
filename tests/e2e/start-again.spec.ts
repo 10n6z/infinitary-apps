@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { initOverflowDir, type MessageFile, withPastedFiles } from "../../src/core/overflow";
+import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
@@ -22,7 +23,7 @@ import {
 import { focusOn, pressKey, untilFocused } from "./windowKeys";
 
 test("keyboard Start again carries the usable attachment, moves waits and leaves dropped work closed", async () => {
-  // The stale-path fix preserves the file's read-first instruction, not its old location.
+  // The stale-path request and contribution review preserve read-first instructions, precedence and saved replies.
   const userDataDir = scratchDir("infinitary-start-again-");
   initOverflowDir(scratchDir("infinitary-start-again-attachments-"));
   const content =
@@ -59,10 +60,48 @@ test("keyboard Start again carries the usable attachment, moves waits and leaves
     id: "dropped-chart",
     title: "Finish the harbour chart",
     status: "cancelled",
+    shape: { kind: "research", kind_source: "firstmate:declared", deliverable: "answer" },
     intent: { goal: "The harbour chart is ready to share.", userWords },
   });
   tasks.capture.openAsk({ id: "harbour-survey", text: submitted, messageFiles });
   tasks.capture.attachAsk("harbour-survey", old.id, "tool:create_task");
+  const cards = new CardStore(db);
+  const replies = [
+    { area: "west", title: "What can the chart show on the western approach?" },
+    { area: "harbour", title: "What should the published harbour chart include?" },
+  ].map(({ area, title }, index) => {
+    const cardId = `card-${old.id}-${area}`;
+    const caption = `Check the ${area} recommendation against the full survey notes.`;
+    const files: MessageFile[] = [];
+    const reply = withPastedFiles(caption, [survey], files);
+    const kept = files[0];
+    if (!kept) throw new Error(`Missing retained reply attachment for ${area}`);
+    const obsoletePath = `/Volumes/Retired data/Infinitary/overflow/${basename(kept.path)}`;
+    const text = reply.replace(kept.path, obsoletePath);
+    cards.upsert({
+      id: cardId,
+      taskId: old.id,
+      author: "crewmate",
+      title,
+      body: "<p>Use entry 42 to check the recommendation.</p>",
+      meta: "crew",
+      status: "ready",
+      priority: 10,
+      createdAt: Date.now() + index,
+      actions: [{ id: "keep", label: "Keep as a reference", default: true }],
+    });
+    const line = cards.appendMessage({ cardId, who: "captain", text, captainText: caption, files });
+    tasks.capture.openAsk({
+      id: cardId,
+      text,
+      captainText: caption,
+      messageFiles: files,
+      typedUnder: { cardId, line: line.id },
+    });
+    tasks.capture.attachAsk(cardId, old.id, "tool:steer_crewmate");
+    cards.resolve(cardId, "keep", undefined, { how: "chose", by: "captain" });
+    return { cardId, caption, text, obsoletePath };
+  });
   tasks.placement.markWorkspaceRemoved(old.id);
   const waiter = seedTask(tasks, {
     id: "share-chart",
@@ -87,6 +126,7 @@ test("keyboard Start again carries the usable attachment, moves waits and leaves
     await untilFocused(row);
     await page.keyboard.press("Enter");
     await expect(recordCard(page)).toHaveAttribute("data-task-record", old.id);
+    // Tab reaches the new control without needing focus inside its body frame.
     await focusOn(recordCard(page).getByRole("button", { name: "Hide", exact: true }));
     const next = recordBarButton(page, "next");
     for (let count = 0; count < 12; count++) {
@@ -107,7 +147,7 @@ test("keyboard Start again carries the usable attachment, moves waits and leaves
     if (!freshId) throw new Error("No replacement task");
     const readTask = (id: string) =>
       page.evaluate((taskId) => window.infinitary.tasks.detail(taskId), id);
-    const verifyAttachment = async (id: string) => {
+    const verifyAttachment = async (id: string, copiedReplies: typeof replies = []) => {
       const readBrief = async () =>
         (await readTask(id)).events.find((event) => event.kind === "briefed")?.text ?? "";
       await expect.poll(readBrief).toContain(`Attached file ${fileName}:`);
@@ -124,10 +164,21 @@ test("keyboard Start again carries the usable attachment, moves waits and leaves
       const deliveredContent = readFileSync(handedPath, "utf8");
       expect(deliveredContent).toBe(content);
       expect(brief).toContain(instruction);
+      expect
+        .soft(brief.split("\n")[0])
+        .toBe(
+          "The user's words, with attachment locations updated - these outrank every elaboration below, including your own:",
+        );
+      for (const reply of copiedReplies) {
+        expect
+          .soft(brief)
+          .toContain(`- captain: ${reply.text.replace(reply.obsoletePath, handedPath)}`);
+        expect.soft(brief).not.toContain(reply.obsoletePath);
+      }
       for (const unrelated of unrelatedPaths) expect(brief.split(unrelated)).toHaveLength(3);
       for (const obsoletePath of oldPaths)
         expect(brief).not.toContain(`full text: ${obsoletePath}]`);
-      expect(brief.split(`full text: ${handedPath}]`)).toHaveLength(5);
+      expect(brief.split(`full text: ${handedPath}]`)).toHaveLength(5 + copiedReplies.length);
       for (const [oldPath, words] of legacyPointers)
         expect(brief.split(words.replace(oldPath, handedPath))).toHaveLength(3);
       return { handedPath, deliveredContent };
@@ -156,7 +207,7 @@ test("keyboard Start again carries the usable attachment, moves waits and leaves
         });
       }
     }
-    const first = await verifyAttachment(freshId);
+    const first = await verifyAttachment(freshId, replies);
     expect(fresh.id).not.toBe(old.id);
     expect(fresh.goal).toBe(old.goal);
     const waiting = await page.evaluate((id) => window.infinitary.tasks.detail(id), waiter.id);
@@ -199,6 +250,16 @@ test("keyboard Start again carries the usable attachment, moves waits and leaves
     expect(second.handedPath).not.toBe(first.handedPath);
     expect((await readTask(waiter.id)).blockedBy).toContain(latest.key);
     expect((await readTask(freshId)).status).toBe("dropped");
+    for (const reply of replies) {
+      const thread = await page.evaluate((id) => window.infinitary.cards.thread(id), reply.cardId);
+      expect(thread.messages.filter((line) => line.who === "captain")).toEqual([
+        expect.objectContaining({
+          text: reply.text,
+          words: reply.caption,
+          files: [{ name: fileName, bytes: Buffer.byteLength(content) }],
+        }),
+      ]);
+    }
     console.info(
       "Start again persisted result",
       JSON.stringify({
@@ -212,6 +273,7 @@ test("keyboard Start again carries the usable attachment, moves waits and leaves
         repeatedReplacement: { key: latest.key, status: latest.status, goal: latest.goal },
         duplicateRefusal: refused,
         historyUnchangedAfterRefusal: true,
+        savedRepliesUnchanged: replies.map(({ cardId, text }) => ({ cardId, text })),
       }),
     );
     await test.info().attach("replacement-and-wait", {

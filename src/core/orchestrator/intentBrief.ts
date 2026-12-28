@@ -1035,6 +1035,7 @@ export type BasisBriefFacts = {
   elsewhere?: CodeElsewhere;
   /** The complete messages under its card, oldest first. */
   thread?: { who: string; text: string }[];
+  updatedReplyAttachmentLocations?: true;
   /** The action the captain chose on its card when it closed, when it closed on one. */
   choice?: string;
   /** The app chose it and its answers under the Decision cards setting, not the captain. */
@@ -1065,6 +1066,7 @@ export type AnsweredCardFacts = Pick<
   | "pictures"
   | "recordings"
   | "thread"
+  | "updatedReplyAttachmentLocations"
   | "choice"
   | "automatic"
   | "answers"
@@ -1273,7 +1275,9 @@ function cardAnswerLinesOf(facts: AnsweredCardFacts, answersLead: string): strin
     ...(facts.thread?.length
       ? [
           "",
-          "What was said under its card, newest last:",
+          facts.updatedReplyAttachmentLocations
+            ? "What was said under its card, newest last, with attachment locations updated:"
+            : "What was said under its card, newest last:",
           ...facts.thread.map((message) => `- ${message.who}: ${message.text}`),
         ]
       : []),

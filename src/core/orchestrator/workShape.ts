@@ -13,7 +13,7 @@ import {
 } from "@shared/routingPolicy";
 import { inSeatCommands } from "../axi/appToolWords";
 import { recordsCopy } from "../computers/recordsCopy";
-import { withoutFirstmateHint } from "../overflow";
+import { rebindTextPointers, type TextHandover, withoutFirstmateHint } from "../overflow";
 import { CLASSIFY_TIMEOUT_MS } from "../routing/decisionKindClassifier";
 import { KIND_SOURCE, type KindInput, resolveKind } from "../routing/kindClassifier";
 import { escalationFloor } from "../routing/policy";
@@ -490,6 +490,7 @@ export function sourceFacts(
   options: SourceOptions,
   cards: SourceCards,
   basis: TaskRecord,
+  textHandovers: readonly TextHandover[] = [],
 ): BasisBriefFacts {
   const timeline = options.tasks.timeline(basis.id);
   const [card, ...others] = cards.answersForTask(basis.id);
@@ -522,12 +523,12 @@ export function sourceFacts(
       .map((event) => ({ event_id: event.id, text: event.text })),
     ...(branch ? { branch } : {}),
     ...(keptRef ? { keptRef } : {}),
-    ...(card ? answeredCardFacts(options, cards, basis, card, at) : {}),
+    ...(card ? answeredCardFacts(options, cards, basis, card, at, textHandovers) : {}),
     ...(others.length > 0
       ? {
           others: others.map((other) => ({
             title: mark(other.title),
-            ...answeredCardFacts(options, cards, basis, other, at),
+            ...answeredCardFacts(options, cards, basis, other, at, textHandovers),
           })),
         }
       : {}),
@@ -541,6 +542,7 @@ function answeredCardFacts(
   basis: TaskRecord,
   card: Card,
   at: number,
+  textHandovers: readonly TextHandover[],
 ): AnsweredCardFacts {
   const reader = basis.shape?.unsafe_data_reader === true;
   const mark = (words: string) => (reader ? readerDataLine(words, at) : words);
@@ -554,24 +556,22 @@ function answeredCardFacts(
   // with, as its author read it then; the thread shows them apart (FI3-617).
   // The reader's own lines are marked whole, a reply under its card has the
   // card's words in it marked (`servedReplyLine`).
+  let updatedReplyAttachmentLocations = false;
   const thread = cards
     .messages(card.id)
     .filter((message) => message.text.trim() || message.notes?.length)
-    .map((message) => ({
-      who: message.who,
-      text:
-        crewmateWriterOf(card, message) === basis.id
-          ? mark(
-              replyWithSettings(
-                withoutFirstmateHint(cardMessageText(message)),
-                message.answers && authorWords(message.answers),
-              ),
-            )
-          : servedReplyLine(options.tasks, card, {
-              ...message,
-              text: withoutFirstmateHint(message.text),
-            }),
-    }));
+    .map((message) => {
+      const writtenByBasis = crewmateWriterOf(card, message) === basis.id;
+      const text = withoutFirstmateHint(writtenByBasis ? cardMessageText(message) : message.text);
+      const rebound = rebindTextPointers(text, textHandovers);
+      updatedReplyAttachmentLocations ||= rebound !== text;
+      return {
+        who: message.who,
+        text: writtenByBasis
+          ? mark(replyWithSettings(rebound, message.answers && authorWords(message.answers)))
+          : servedReplyLine(options.tasks, card, { ...message, text: rebound }),
+      };
+    });
   // The choice, the answers and the body all come off that one card, so a
   // later card on the task never lends the builder its choice instead.
   const resolution = cards.newestResolutionForTask(basis.id, card.id, true);
@@ -605,6 +605,7 @@ function answeredCardFacts(
     ...(cardBody?.pictures.length ? { pictures: cardBody.pictures } : {}),
     ...(cardBody?.recordings.length ? { recordings: cardBody.recordings } : {}),
     ...(thread.length > 0 ? { thread } : {}),
+    ...(updatedReplyAttachmentLocations ? { updatedReplyAttachmentLocations: true as const } : {}),
     ...(choice ? { choice: mark(choice) } : {}),
     ...(choice && resolution?.by === "host" ? { automatic: true as const } : {}),
     ...(answers ? { answers } : {}),
