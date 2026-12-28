@@ -130,6 +130,39 @@ An unpackaged run that names a folder in `INFINITARY_STAND_IN_INTEGRATION` conne
 Its one action, `count_items`, reads how many items the file holds, so a run can raise and allow an approval card.
 It has no sign-in, and a packaged build never connects it.
 
+## A panel's own actions
+
+A panel of the captain's own whose manifest names `offers` is a connection of kind `panel`, named for the panel, holding those actions and no other (`docs/personal-panels.md`, "What a panel offers").
+The kind's binding (`src/core/integrations/providers/panelOffers.ts`) keeps no store and no code of the panel:
+it lists what `OfferingPanels` tells it (`src/core/personal/offeredPanels.ts`) and hands a call to it,
+which runs the action in the panel's own process,
+so the panel's code stays the one writer of its store.
+The first mate,
+a crewmate and an Automation rule reach it through the tools and the command every integration has,
+under the same rules:
+each action starts at Asks you,
+Always allow is the captain's own press,
+an action not offered is refused in the words an unknown action of any connection gets,
+and the input is checked against the offer's schema before anything is asked or run.
+A yes binds what the captain read on the card,
+the action's description and effect,
+so an offer whose description or effect changes asks again;
+the schema and the panel's code are not part of it,
+as an MCP tool's are not.
+A panel never calls another panel: the kind's rows are not among what a panel's manifest can reach (`IntegrationBinding.panels`).
+An offered action that itself calls an integration does so as its panel, under what the panel's manifest names.
+A panel that is off, in safe mode, stopped, paused, loading or being changed keeps its row, and a call to it is refused with that reason before any ask and starts nothing.
+A call whose panel process ends under it, or that has no answer after `PANEL_OFFER_WAIT_MS`, is told as an outcome nobody knows, never as a failure, since the action may have written.
+What an action answers is data: it arrives fenced, and a panel that read words of a kind kept for a while ("Data from outside") has its answers fenced and kept as the shortest-kept of them.
+The connection's id is `panel-` and the panel's id; removing the panel ends its rules, while turning the panels off or dropping an offer keeps them.
+Settings draws the row under **Connections** marked as the captain's panel,
+with its switches,
+rules and Use on,
+and without Check now and Remove,
+since there is no sign-in to check and a panel is removed as a panel.
+An older app that does not know the kind is served the list without these rows (`src/core/connection/cardCompatibility.ts`).
+Every other fact is every connection's: the approval card on each surface, the task's record and the organization's audit stream.
+
 ## The rules
 
 Which yes lets a call go without a card is decided by the one check every outside write passes (`primitives/cards-and-consent.md`, "What a yes covers").
@@ -1248,5 +1281,14 @@ Its own-client tests set up the person's own Google client by keys in developmen
 `src/core/forge/providers/github/workflowRunEvents.test.ts` drives a rule on GitHub's run events through the real Scheduler, integrations service, binding and gateway against a stand-in GitHub that answers with this project's verify runs: a red run is told once at its first failed job with its facts and the newest passing version, a run from before the rule, another workflow, another branch, a passing run and a fork's are not, a finished run is told once it ends while an older one still going holds the cursor, a rule with no repository is refused, and looks spend none of the first mate's allowance.
 `src/core/orchestrator/schedulerEvents.test.ts` fires Automation from the stand-in's events, and `tests/e2e/automation-events.spec.ts` saves an event rule by keys and reads the one first mate turn three items make.
 
+`src/core/integrations/panelOffers.bounded.test.ts` holds that a caller reaches only the actions a panel's manifest offers,
+each under its own rule,
+over every set of three offered actions,
+caller,
+rule and panel state it lists;
+`src/core/personal/panelOffers.integration.test.ts` runs a real panel process through the service,
+with each reason a panel cannot run;
+and `tests/e2e/panel-offers.spec.ts` has the first mate find a panel's actions,
+change it on the captain's yes and be refused.
 The Calendar cases in `googleIntegration.test.ts` exercise all six actions, single-consent access to both MCP servers, exact once-only write asks that tell no guest unless asked, a replaced guest list sent as the guests added and removed, disabled and invalid calls, unknown write outcomes, renewal, rate backoff, changes read by when they changed across every page, cancellation never told, calendar selection, and a cursor from before Calendar's MCP server starting again, against the stand-in Calendar MCP server over `tests/helpers/calendarStandIn.ts` through the same local Google sign-in.
 The Calendar journey in `integrations-google.spec.ts` opens the single row by keyboard, reads the action rules, saves a selected-calendar rule by keyboard, and observes only that calendar's later revision in the first mate's turn; its own-client journey has Google refuse an unmarked client and then a service turned off, reads each line on the row, and opens each line's Google Cloud page by keys.

@@ -19,6 +19,7 @@ description: 连接 GitHub、GitLab、Bitbucket、Google 和 MCP 服务器，让
 “**项目托管处**”为你的每台电脑各设一组，大副的电脑排在最前。
 每组显示那台电脑在 GitHub、GitLab、GitHub Enterprise 或 Bitbucket 上的登录，每个登录下方是“**提交身份**”：新的任务提交在那里使用的姓名和电子邮箱。
 “**连接**”包含你的大副和船员能访问的其他所有东西，来自每一台电脑。
+你要求制作的面板如果向船员提供操作，在那里也会有一行（见[面板](/zh-hans/panels/#let-your-crew-use-a-panel)）。
 
 每一行是一个连接。
 它显示连接的名称、它以谁的身份登录或在哪里运行，以及它有多少个操作已打开。

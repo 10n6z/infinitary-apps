@@ -240,6 +240,7 @@ export const DESKTOP_SUITES = [
   "panel-integrations.spec.ts",
   "panel-kept-files.spec.ts",
   "panel-log.spec.ts",
+  "panel-offers.spec.ts",
   "panel-reads-failing.spec.ts",
   "panel-settings-change.spec.ts",
   "panel-settings.spec.ts",

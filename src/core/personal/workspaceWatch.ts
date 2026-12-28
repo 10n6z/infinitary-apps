@@ -143,11 +143,16 @@ export class WorkspaceWatch {
   }
 
   async discover(): Promise<string[]> {
+    return (await this.folders()) ?? [];
+  }
+
+  /** The panel folders there are now, or null when the workspace could not be read. */
+  async folders(): Promise<string[] | null> {
     let entries: import("node:fs").Dirent[];
     try {
       entries = await readdir(this.host.options.workspaceDir, { withFileTypes: true });
     } catch {
-      return [];
+      return null;
     }
     const ids: string[] = [];
     for (const entry of entries) {

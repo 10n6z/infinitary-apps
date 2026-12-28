@@ -1591,6 +1591,7 @@
   "settingsIntegrationsTitle": "Integraciones",
   "settingsIntegrationsUnreachable": "no se pudo contactar",
   "settingsIntegrationsUseOnUnread": "No se pudo leer. Elige de nuevo",
+  "settingsIntegrationsYourPanel": "tu panel",
   "settingsKeepHomeBoth": "Tanto {home} como {other} dicen que ejecutan a tu primer oficial con el mismo número.",
   "settingsKeepHomeFailed": "Tu primer oficial no pudo conservar ninguno. Inténtalo de nuevo.",
   "settingsKeepHomeHere": "Conservar este",

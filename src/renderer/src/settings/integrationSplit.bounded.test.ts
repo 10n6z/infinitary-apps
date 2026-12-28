@@ -27,6 +27,7 @@ const SHAPES: readonly { row: Omit<Row, "id">; place: Place }[] = [
   { row: { kind: "google" }, place: "connection" },
   { row: { kind: "stand-in" }, place: "connection" },
   { row: { kind: "mcp" }, place: "connection" },
+  { row: { kind: "panel" }, place: "connection" },
   { row: { kind: "inbox" }, place: "inbox" },
 ];
 

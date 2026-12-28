@@ -1591,6 +1591,7 @@
   "settingsIntegrationsTitle": "Intégrations",
   "settingsIntegrationsUnreachable": "injoignable",
   "settingsIntegrationsUseOnUnread": "Lecture impossible. Choisissez à nouveau",
+  "settingsIntegrationsYourPanel": "votre panneau",
   "settingsKeepHomeBoth": "{home} et {other} indiquent tous deux qu’ils font tourner votre second avec le même numéro.",
   "settingsKeepHomeFailed": "Votre second n’a pas pu en garder un. Réessayez.",
   "settingsKeepHomeHere": "Garder celui-ci",

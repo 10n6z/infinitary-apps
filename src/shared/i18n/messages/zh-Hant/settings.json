@@ -1517,6 +1517,7 @@
   "settingsIntegrationsTitle": "整合",
   "settingsIntegrationsUnreachable": "連不上它",
   "settingsIntegrationsUseOnUnread": "無法讀取。請重新選擇",
+  "settingsIntegrationsYourPanel": "你的面板",
   "settingsKeepHomeBoth": "{home} 和 {other} 都說自己在執行你的大副，編號相同。",
   "settingsKeepHomeFailed": "大副沒能保留其中一個。請再試一次。",
   "settingsKeepHomeHere": "保留這個",
