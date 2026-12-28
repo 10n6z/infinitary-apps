@@ -151,6 +151,9 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "The hand-off": ["list", "proposer"],
   // A round's own part of it is the list's lines; "After the reproduce step" holds the proposer's.
   "Reproduced on GitHub": ["list"],
+  // Only GitHub's closers read it, which scripts/evals/intake-closing.ts scores.
+  "Fixed or repeated": [],
+  "Closed on GitHub": [],
   // Only GitHub's drafter and judge read it.
   "Every answer that fits": [],
   "Before a method change merges": [],
@@ -278,12 +281,14 @@ async function main() {
           encoding: "utf8",
         }),
       );
-  const shadow = plan.agents.length ? await githubCases() : [];
+  // No case holds what a closer reads, so its own scorer covers it.
+  const scoresCloser = plan.agents.includes("closer");
+  const shadow = plan.agents.some((agent) => agent !== "closer") ? await githubCases() : [];
   if (values.json) {
     console.log(JSON.stringify({ ...plan, githubCases: shadow }, null, 2));
     return;
   }
-  if (plan.cases.length === 0 && shadow.length === 0) {
+  if (plan.cases.length === 0 && plan.agents.length === 0) {
     console.log("No replay cases required for this change.");
     return;
   }
@@ -294,8 +299,10 @@ async function main() {
   console.log(`Steps (${plan.steps.length}): ${plan.steps.join(", ")}`);
   console.log(`Modules:\n${plan.modules.map((m) => `  - ${m}`).join("\n")}`);
   console.log(`Cases (${plan.cases.length}): ${plan.cases.join(", ")}`);
-  if (!shadow.length) return;
+  if (!plan.agents.length) return;
   console.log(`GitHub agents: ${plan.agents.join(", ")}`);
+  if (scoresCloser) console.log("Closers' score: node scripts/evals/intake-closing.ts --set DIR --out DIR");
+  if (!shadow.length) return;
   console.log("GitHub replay: node scripts/evals/intake-shadow-replay.ts --out DIR");
   console.log(`GitHub cases (${shadow.length}): ${shadow.join(", ")}`);
 }
