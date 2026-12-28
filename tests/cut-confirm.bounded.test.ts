@@ -31,6 +31,7 @@ type Step = {
   name?: string;
   if?: string;
   run?: string;
+  shell?: string;
   env?: Record<string, string>;
   "continue-on-error"?: boolean | string;
 };
@@ -51,8 +52,12 @@ const given = (job: string, channel: "alpha" | "stable") =>
       ]),
   );
 
+/** A recorded log as its job wrote it: GitHub adds the time before each line only to the copy it hands out. */
 const recorded = (file: string) =>
-  readFileSync(new URL(`./fixtures/cut-logs/${file}`, import.meta.url), "utf8");
+  readFileSync(new URL(`./fixtures/cut-logs/${file}`, import.meta.url), "utf8").replace(
+    /^\d{4}-\d\d-\d\dT[\d:.]+Z /gm,
+    "",
+  );
 const JOURNEYS = recorded("run-279-desktop-journeys.txt");
 const UNIT = recorded("run-283-windows-only-tests.txt");
 
@@ -153,22 +158,20 @@ function laneEnds(lane: Lane, call: Record<string, unknown>, runs: string, finis
         workflowString(value, { inputs, steps, runner: { temp } }),
       ]),
     );
-    const result = spawnSync(
-      "bash",
-      ["--noprofile", "--norc", "-eo", "pipefail", "-c", step.run!],
-      {
-        cwd: root,
-        env: {
-          ...hostEnv(),
-          PATH: `${bin}:${hostEnv().PATH}`,
-          RUNNER_TEMP: temp,
-          GITHUB_OUTPUT: output,
-          GITHUB_STEP_SUMMARY: join(temp, "summary"),
-          ...env,
-        },
-        encoding: "utf8",
+    // GitHub sets pipefail only for a step that names bash as its shell.
+    const flags = step.shell === "bash" ? ["--noprofile", "--norc", "-eo", "pipefail"] : ["-e"];
+    const result = spawnSync("bash", [...flags, "-c", step.run!], {
+      cwd: root,
+      env: {
+        ...hostEnv(),
+        PATH: `${bin}:${hostEnv().PATH}`,
+        RUNNER_TEMP: temp,
+        GITHUB_OUTPUT: output,
+        GITHUB_STEP_SUMMARY: join(temp, "summary"),
+        ...env,
       },
-    );
+      encoding: "utf8",
+    });
     said += result.stdout;
     const outputs = existsSync(output)
       ? Object.fromEntries(
