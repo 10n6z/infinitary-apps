@@ -604,6 +604,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
 
   // INF-21240's approved runner schedule: an unreadable list is not an empty list.
   it("runs exactly the selected late parts and browser shards, retrying selection when either output is missing", () => {
+    const ci = loadCi();
     for (const count of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
       const parts = Array.from({ length: count }, (_, index) => [`part ${index + 1}`]);
       for (const event of ["push", "workflow_dispatch", "pull_request"]) {
@@ -619,6 +620,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
                 count,
                 event === "workflow_dispatch",
                 { list, code },
+                ci,
               );
               const context = `${event}, ${count} parts, browser=${browser}, unread=${list}/${code}`;
               const beforeList = jobs.filter(({ id }) => id === PARTS);
@@ -653,7 +655,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
         }
       }
     }
-    const jobs = loadCi().jobs;
+    const { jobs } = ci;
     expect(jobs["reached-tests"]?.needs).toBeUndefined();
     expect(jobs[PARTS]?.needs).toBeUndefined();
     expect(jobs[LATER]?.needs).toBe("journeys-list");

@@ -545,7 +545,12 @@ describe("each Mac job's kind", () => {
             ? [
                 ...new Set(
                   [{}, { MAC_QUEUES: JSON.stringify(queues) }].flatMap(
-                    (vars) => workflowValue(values, { inputs: {}, vars }) as unknown[],
+                    (vars) =>
+                      workflowValue(values, {
+                        github: { event_name: "push" },
+                        inputs: {},
+                        vars,
+                      }) as unknown[],
                   ),
                 ),
               ]

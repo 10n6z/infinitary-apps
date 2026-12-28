@@ -334,8 +334,8 @@ export function ciJobs(
   // of its branch does (docs/testing.md, "A diagnostic branch").
   branchCheck = false,
   unread: { list?: "reader-parts" | "browser" | "both"; code?: boolean; cancelled?: boolean } = {},
+  ci = loadCi(),
 ): { id: string; name: string; runs: string[] }[] {
-  const ci = loadCi();
   const repository = "infinitary-labs/infinitary-apps";
   const github = {
     event_name: eventName,
