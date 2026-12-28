@@ -6,12 +6,12 @@ import { cardBody } from "../e2e/frames";
 import { SPAWN_PROMPT_MARKER } from "../e2e/mockProvider";
 import { regionShot } from "../e2e/pictures";
 import { promptInput } from "../e2e/prompt";
-import { reportLine, taskKey } from "../e2e/rails";
+import { pressRow, recordBar, reportLine, taskKey } from "../e2e/rails";
 import { savedText } from "../e2e/savedText";
 import { programTitle } from "../e2e/secretsFixtures";
 import { launchSecrets, type SecretsJourneyGlobal } from "../e2e/secretsHarness";
 import { shownCard } from "../e2e/stack";
-import { pressKey } from "../e2e/windowKeys";
+import { pressKey, runFromSearch } from "../e2e/windowKeys";
 import {
   SECRET_RECEIVED,
   SECRET_REFERENCE,
@@ -95,6 +95,12 @@ test("a crewmate's protected run starts inside its container, and no answer to i
       for (const { file, text } of savedText(userDataDir))
         expect(text, basename(file)).not.toContain(held);
     }
+
+    // Quitting the app keeps a task's container, so only the task's close leaves none running here.
+    await pressRow(page, key);
+    await runFromSearch(app, page, "task.close-done");
+    await pressKey(recordBar(page).locator("[data-record-close-done-confirm]"), "Enter");
+    await expect.poll(containers, { timeout: 90_000 }).not.toContain(mine);
   } finally {
     await launched.close();
   }
