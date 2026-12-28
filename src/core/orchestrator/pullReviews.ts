@@ -36,17 +36,13 @@ function codeOwners(review: PullReview): string {
   return (review.waitsOn ?? []).map((reviewer) => (reviewer.codeOwner ? "1" : "0")).join("");
 }
 
-/**
- * Whether pull request `number` is the task's own: with another pull
- * request selected, its own change's number; otherwise the number its
- * delivery holds, or any before one is recorded (`changeContext.ts`).
- */
+/** A task owns its selected change and any draft number it opened. */
 function ownPull(tasks: TaskService, taskId: string, number: number): boolean {
   const delivery = tasks.get(taskId)?.delivery;
   const own = delivery?.checkTarget
     ? tasks.changeFor(taskId)?.handle?.number
     : (delivery?.prNumber ?? number);
-  return own === number;
+  return own === number || delivery?.reviewDraft?.number === number;
 }
 
 /**
