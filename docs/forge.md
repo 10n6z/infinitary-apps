@@ -807,6 +807,10 @@ A computer that runs work (`docs/helper.md`) signs in to GitHub, GitHub Enterpri
   another host's card goes up beside it,
   since the setup card does not ask for that host.
   The moment the computer reports that host's sign-in, the card comes down and every task held for it starts (`TaskPlacement.resumeDeviceForgeSignInTasks`).
+  A task whose project records its account starts once that account is among the ones reported:
+  until then it keeps its hold, and the card stays for it,
+  whichever other account that computer signs in to.
+  A computer that reports an account without its number starts them all, as one from before several accounts does.
   It comes down too once no open task waits behind `forge-sign-in:<host>@<device>` and no project on that host runs on that computer (`ForgeSignInWaits`, #2089), and each time a task is held there again it goes up again.
   A computer too old to offer the sign-in from here is tried, and a refusal there holds the task the same way.
   A Bitbucket project is held the same way for that computer's own Bitbucket sign-in.

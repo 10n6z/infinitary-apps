@@ -1182,8 +1182,7 @@ export class TaskPlacement {
     const place = this.options.machines?.placeOf(deviceId);
     if (!place) return;
     // A project that records its account asks that computer for that account, by its login.
-    const repo = subject.repoId ? this.options.repos.get(subject.repoId) : undefined;
-    const user = repo?.host?.name === host ? repo.forgeAccount : undefined;
+    const user = this.forgeAccountOn(host, subject.repoId);
     const login = user ? this.options.forgeAccountOf?.(host, user)?.login : undefined;
     const name = login ? `${computerForgeName(host)} (${login})` : computerForgeName(host);
     // Said once per subject and computer, until that computer signs in.
@@ -1238,21 +1237,53 @@ export class TaskPlacement {
     }
   }
 
+  /** The account a project on `host` records, by the host's number; none for one that records none. */
+  private forgeAccountOn(host: string, repoId: string | null | undefined): string | undefined {
+    const repo = repoId ? this.options.repos.get(repoId) : undefined;
+    return repo?.host?.name === host ? repo.forgeAccount : undefined;
+  }
+
   /**
-   * A computer reported its own sign-in for a host where projects live: its
-   * GitHub card comes down, and every task held for that sign-in starts.
+   * A computer reported its own sign-ins for a host where projects live, as
+   * `accounts` by the host's numbers: every task held for one of them
+   * starts, and the host's card comes down. A task whose project records
+   * another account keeps its hold, and the card stays or asks for that one;
+   * a computer that names no account (`accounts` absent) starts them all.
    * A quit, even one during a start here, lifts no more holds: each task
    * left keeps its hold until that computer next says its sign-in.
    */
-  async resumeDeviceForgeSignInTasks(deviceId: string, host: string): Promise<void> {
+  async resumeDeviceForgeSignInTasks(
+    deviceId: string,
+    host: string,
+    accounts?: readonly string[],
+  ): Promise<void> {
     if (this.host.disposed()) return;
-    this.host.cards.hostCards.clearAuthDecisionCard(forgeSignInCardId(host, deviceId));
     const ref = deviceForgeGateRef(host, deviceId);
+    const stillWaits = (record: TaskRecord) => {
+      const user = this.forgeAccountOn(host, record.repoId);
+      return user !== undefined && accounts !== undefined && !accounts.includes(user);
+    };
+    const waiting = this.options.tasks
+      .listOpen()
+      .filter((record) => record.kind === "work" && record.gate?.ref === ref && stillWaits(record));
+    const saidStill = new Set(waiting.map((each) => `${ref}\n${this.waitSubject(each).key}`));
     for (const said of [...this.deviceForgeSaid])
-      if (said.startsWith(`${ref}\n`)) this.deviceForgeSaid.delete(said);
+      if (said.startsWith(`${ref}\n`) && !saidStill.has(said)) this.deviceForgeSaid.delete(said);
+    // The one card a host has for this computer names one account, so it is
+    // raised again when the account it asks for is no longer one waited for.
+    const id = forgeSignInCardId(host, deviceId);
+    const asked = this.host.cards
+      .get(id)
+      ?.actions.map(({ effect }) =>
+        effect?.kind === "open" ? effect.forgeSignInOn?.account : undefined,
+      )
+      .find((account) => account !== undefined);
+    if (!waiting.some((each) => this.forgeAccountOn(host, each.repoId) === asked))
+      this.host.cards.hostCards.clearAuthDecisionCard(id);
+    if (waiting[0]) this.deviceForgeSignInNeeded(deviceId, host, this.waitSubject(waiting[0]));
     for (const record of this.options.tasks.listOpen()) {
       if (this.host.disposed()) return;
-      if (record.kind !== "work" || record.gate?.ref !== ref) continue;
+      if (record.kind !== "work" || record.gate?.ref !== ref || stillWaits(record)) continue;
       this.options.tasks.placement.setGate(
         record.id,
         null,

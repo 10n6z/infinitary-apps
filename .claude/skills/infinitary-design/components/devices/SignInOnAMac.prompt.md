@@ -100,6 +100,7 @@ This computer's GitHub sign-in is not sent there.", with one primary "Sign in to
 The feed says "website's next task waits for Mac mini's own GitHub sign-in."
 The same card is raised when a task is about to start there, and when that device's clone is refused for want of the sign-in; while the device's setup card is up (`FinishSetup.prompt.md`), its own GitHub row asks instead and no second card goes up, unless the project uses an account beside the one already signed in there.
 The card comes down, and the task starts, the moment the device reports its GitHub sign-in.
+A project that uses one account waits for that account: the card stays while the device reports only another.
 It also comes down once no task waits for that sign-in there and no project on GitHub runs there, and goes up again the next time a task is held there.
 Never the words credential, token, secret or keychain for what the person types (`copy/Vocabulary.prompt.md`).
 
