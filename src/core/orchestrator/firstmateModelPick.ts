@@ -1,7 +1,6 @@
 import { catalogEntry, isOfferedProvider, providerServesRole } from "@shared/providers";
 import { PREMIUM_SLOT, type Slot, servedModelKey, servedProviderOf } from "@shared/quota";
 import { allowanceSpent } from "@shared/quotaSignals";
-import { isBuiltInProvider } from "../pi/modelRuntime";
 import type { FirstmateAgentOptions } from "./firstmateAgent";
 import type { LocalOrchestratorSeat } from "./localOrchestrator";
 
@@ -13,6 +12,7 @@ import type { LocalOrchestratorSeat } from "./localOrchestrator";
 type ModelPickOptions = Pick<
   FirstmateAgentOptions,
   | "availableModels"
+  | "onlyComputerKeyServed"
   | "listedModels"
   | "slotsOf"
   | "quotaModels"
@@ -70,19 +70,15 @@ export function preflightModel(
  * The saved model, unless only a key set on the computer ever served it: an
  * earlier version took OPENAI_API_KEY from the environment and could save an
  * OpenAI model as the automatic pick. Pi still knows such a provider, so a
- * session would open on it and fail for want of a key. One the person's
- * models.json defines, or a sign-in of theirs serves, is in the available
- * models and stays; so does a provider Pi does not know, whose definition
- * may only be unreadable for now.
+ * session would open on it and fail for want of a key. The caller replaces
+ * what this drops for good, so a model that merely cannot answer now stays.
  */
 function savedPick(options: ModelPickOptions): ModelRef | undefined {
   const saved = options.settings.getFirstmateModel();
   if (!saved) return undefined;
-  const servedByNothing =
-    !catalogEntry(saved.provider) &&
-    isBuiltInProvider(saved.provider) &&
-    !options.availableModels().some((model) => model.provider === saved.provider);
-  return servedByNothing ? undefined : saved;
+  const neverTheirs =
+    !catalogEntry(saved.provider) && options.onlyComputerKeyServed?.(saved.provider);
+  return neverTheirs ? undefined : saved;
 }
 
 /**

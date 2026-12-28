@@ -1,9 +1,5 @@
 import { dirname, join } from "node:path";
-import {
-  InMemoryCredentialStore,
-  type Provider,
-  type ThinkingLevelMap,
-} from "@earendil-works/pi-ai";
+import { InMemoryCredentialStore, type ThinkingLevelMap } from "@earendil-works/pi-ai";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
@@ -257,9 +253,31 @@ function builtInProviderIds(): ReadonlySet<string> {
   return builtInIds;
 }
 
-/** Whether Pi builds the provider in, so every runtime knows its models with no sign-in. */
-export function isBuiltInProvider(id: string): boolean {
-  return builtInProviderIds().has(id);
+/**
+ * Whether models.json defines a provider `keepKeysInTheStore` registered, as
+ * the runtime last read the file. Pi serves a registration untouched until
+ * models.json adds to it, so serving anything else in its place is that
+ * definition. A file Pi could not read defines nothing here; `getError` says so.
+ */
+function definedInModelsJson(runtime: ModelRuntime, id: string): boolean {
+  return runtime.getProvider(id) !== runtime.getRegisteredNativeProvider(id);
+}
+
+/**
+ * Whether nothing but a key set on the computer could ever have served the
+ * provider here: Pi builds it in, no sign-in to it is stored, and models.json
+ * was read and does not define it. That a provider serves no model now says
+ * less: a definition whose variable is unset, a stored key that cannot be
+ * worked out and a file that cannot be read for one start are still the
+ * person's own.
+ */
+export function onlyComputerKeyServed(runtime: ModelRuntime, id: string): boolean {
+  return (
+    runtime.getRegisteredNativeProvider(id) !== undefined &&
+    !definedInModelsJson(runtime, id) &&
+    runtime.getProviderAuthStatus(id).source !== "stored" &&
+    runtime.getError() === undefined
+  );
 }
 
 /**
@@ -273,10 +291,8 @@ export function isBuiltInProvider(id: string): boolean {
  * its own sign-in and address (`bedrock.ts`), and no other runtime serves it.
  *
  * A provider Infinitary does not offer may still take the computer's key
- * while the person's models.json defines it. Pi serves a registration
- * untouched until models.json adds to it, so serving anything else in its
- * place is that definition; it is asked at each check because every refresh
- * rereads the file.
+ * while the person's models.json defines it, asked at each check because
+ * every refresh rereads the file.
  */
 function keepKeysInTheStore(runtime: ModelRuntime): void {
   const offered = new Set(
@@ -286,9 +302,9 @@ function keepKeysInTheStore(runtime: ModelRuntime): void {
     if (id === BEDROCK_PROVIDER_ID) continue;
     const stock = runtime.getProvider(id);
     if (!stock) continue;
-    const served: Provider = offered.has(id)
+    const served = offered.has(id)
       ? storedKeyOnly(stock)
-      : storedKeyOnly(stock, () => runtime.getProvider(id) !== served);
+      : storedKeyOnly(stock, () => definedInModelsJson(runtime, id));
     if (served !== stock) runtime.registerNativeProvider(served);
   }
 }

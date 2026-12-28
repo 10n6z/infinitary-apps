@@ -1093,7 +1093,9 @@ A Claude subscription is reachable only through Claude's own client - its OAuth 
   `resolveModel` (`firstmateModelPick.ts`) derives only a model that can answer the first mate (its role, and an account the seat can stand on), and ranks high → medium → premium → low across Pi and Claude without provider preference; within a level a model whose description says it reads pictures goes first, so a pasted picture reaches a first mate that can read it, while the level still outranks pictures.
   An Auto derivation may choose Claude, while a later cross-provider move still asks the captain.
   A saved model on a provider that no longer serves the first mate is replaced at the next attach by the Auto pick, which is saved; when the build still offers that provider for crewmates only (Antigravity), one card also names the new model and the first turn gets the `seat-moved` wake carrying the recent turns (`crewOnlyFirstmate`, `firstmateCrewOnlyCard`, `FirstmateSeat.leaveCrewOnly`); with no other model, the first-run gate asks for a subscription.
-  A saved model of a provider Pi builds in and Infinitary does not offer is replaced the same way, with no card, once no sign-in and no `models.json` entry serves that provider (`savedPick`).
+  A saved model of a provider Pi builds in and Infinitary does not offer is replaced the same way, with no card, when only a key set on the computer could ever have served it (`savedPick`).
+  That is so when no sign-in to the provider is stored and `models.json` was read and does not define it (`onlyComputerKeyServed`).
+  A saved model its definition or sign-in cannot serve right now stays, such as one whose variable is unset or whose `models.json` cannot be read for one start.
   The first-run gate counts the same models, and stays down while an account the seat could stand on is only paused by a typed cut-off (`Flagship.standsOnCutOff`): the pause card speaks for it.
   Before rev-9 the same gate made Claude crewmate-only.
   Asserted in `flagship.test.ts` and e2e.

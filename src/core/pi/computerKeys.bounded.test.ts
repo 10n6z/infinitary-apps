@@ -4,7 +4,7 @@ import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { catalogRefreshesSettled, createModelRuntime } from "./modelRuntime";
+import { catalogRefreshesSettled, createModelRuntime, onlyComputerKeyServed } from "./modelRuntime";
 
 /**
  * Formal verification (bounded check, from the ask this change answers):
@@ -15,6 +15,11 @@ import { catalogRefreshesSettled, createModelRuntime } from "./modelRuntime";
  * Every provider the installed Pi builds in, with every variable its key auth
  * reads set at once and with each provider's own set alone, runs through the
  * app's real runtime for each state of the sign-in store and of models.json.
+ *
+ * Rule: "A first mate's saved model is replaced only when nothing but a key
+ * set on the computer could ever have served its provider." Every provider
+ * the app does not offer runs through each way the person's own can serve
+ * nothing for one start.
  */
 
 /** Offered by Infinitary, so models.json naming one with no key of its own still signs nothing in (INF-6893). */
@@ -26,6 +31,13 @@ const OFFERED = ["github-copilot", "kimi-coding", "opencode-go", "openrouter", "
  */
 const NEVER_LISTED = ["amazon-bedrock", "openai-codex", "typesafe"];
 const PASTED = { type: "api_key", key: "pasted-by-the-person" };
+/** What Pi stores of a browser sign-in, still good so no check asks its provider. */
+const BROWSER = {
+  type: "oauth",
+  access: "from-the-browser",
+  refresh: "from-the-browser",
+  expires: Date.parse("2100-01-01T00:00:00Z"),
+};
 const PROXY = { baseUrl: "https://proxy.example.com/v1" };
 
 /** The variables each provider's own key auth reads, taken from the installed Pi. */
@@ -113,10 +125,18 @@ describe("a provider key set on the computer", () => {
     expect(listable()).toEqual(expect.arrayContaining(["anthropic", "google", "openai"]));
   });
 
-  it("lists nothing for an empty store, and only its own provider's models for each sign-in", async () => {
+  it("lists nothing for an empty store, and only its own provider's models for each pasted key", async () => {
     expect(await lists({})).toEqual([]);
     for (const id of listable()) expect(await lists({ [id]: PASTED }), id).toEqual([id]);
     for (const id of NEVER_LISTED) expect(await lists({ [id]: PASTED }), id).toEqual([]);
+  }, 30_000);
+
+  it("lists only its own provider's models for each browser sign-in", async () => {
+    const browser = builtinProviders()
+      .filter((provider) => provider.auth.oauth)
+      .map((provider) => provider.id);
+    expect(browser).toEqual(expect.arrayContaining(["github-copilot", "openai-codex", "xai"]));
+    for (const id of browser) expect(await lists({ [id]: BROWSER }), id).toEqual([id]);
   }, 30_000);
 
   it("adds nothing to a Grok account from any one provider's keys alone", async () => {
@@ -157,6 +177,31 @@ describe("a provider key set on the computer", () => {
       expect(await define({ [id]: PROXY }), id).toEqual([id, "xai"].sort());
       expect(await define({}), id).toEqual(["xai"]);
     }
+  }, 30_000);
+
+  it("takes a provider for the computer key's alone only when nothing of the person's names it", async () => {
+    const unoffered = [...variables.keys()].filter(
+      (id) => !OFFERED.includes(id) && !["amazon-bedrock", "openai-codex"].includes(id),
+    );
+    expect(unoffered).toEqual(expect.arrayContaining(["anthropic", "google", "openai"]));
+    // Each turn puts every provider in the next of three states, beside others in the other two.
+    for (const turn of [0, 1, 2]) {
+      const inState = (state: number, entry: unknown) =>
+        Object.fromEntries(
+          unoffered.filter((_, at) => (at + turn) % 3 === state).map((id) => [id, entry]),
+        );
+      const defined = inState(1, { ...PROXY, apiKey: "$A_VARIABLE_UNSET_FOR_THIS_START" });
+      const signedIn = inState(2, { type: "api_key", key: "!exit 1" });
+      const runtime = await createModelRuntime(storeWith({ xai: PASTED, ...signedIn }, defined));
+      expect(unoffered.filter((id) => onlyComputerKeyServed(runtime, id))).toEqual(
+        Object.keys(inState(0, undefined)),
+      );
+      expect(onlyComputerKeyServed(runtime, "team-proxy")).toBe(false);
+    }
+    const unreadable = storeWith({ xai: PASTED });
+    writeFileSync(unreadable.modelsPath, '{ "providers": { "openai": ');
+    const runtime = await createModelRuntime(unreadable);
+    expect(unoffered.filter((id) => onlyComputerKeyServed(runtime, id))).toEqual([]);
   }, 30_000);
 
   // Google Vertex AI signs in with a project and place and no key, so a key

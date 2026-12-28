@@ -1298,6 +1298,20 @@ describe("a provider key in the environment at first launch", () => {
     delete process.env.INFINITARY_MOCK_PROVIDER_KEY;
   });
 
+  function seedOpenRouterKey(dir: string): void {
+    const account = {
+      id: "acct_router",
+      providerId: "openrouter",
+      kind: "api_key",
+      label: "OpenRouter",
+    };
+    seedAccountStore(dir, account.providerId, account.id);
+    seedAccountRegistry(dir, [{ ...account, enabled: true, createdAt: 1 }]);
+    seedAccountAuth(dir, account.providerId, account.id, {
+      openrouter: { type: "api_key", key: "sk-or-not-a-real-key" },
+    });
+  }
+
   it("leaves the sign-in screen up on a packaged build with OPENAI_API_KEY set", async () => {
     userDataDir = scratchDir("infinitary-core-env-key-");
     quotaDir = quotaFixture("infinitary-core-env-key-quota-");
@@ -1315,17 +1329,7 @@ describe("a provider key in the environment at first launch", () => {
     process.env.PI_OFFLINE = "1";
     process.env.OPENAI_API_KEY = "not-a-real-key";
     process.env.GEMINI_API_KEY = "not-a-real-key";
-    const account = {
-      id: "acct_router",
-      providerId: "openrouter",
-      kind: "api_key",
-      label: "OpenRouter",
-    };
-    seedAccountStore(userDataDir, account.providerId, account.id);
-    seedAccountRegistry(userDataDir, [{ ...account, enabled: true, createdAt: 1 }]);
-    seedAccountAuth(userDataDir, account.providerId, account.id, {
-      openrouter: { type: "api_key", key: "sk-or-not-a-real-key" },
-    });
+    seedOpenRouterKey(userDataDir);
     core = await startCore(fakeHost(userDataDir, true).host);
     const { firstmate, settings, vault } = core.services;
     await waitFor(() => vault.availableModels().length > 0, 30_000);
@@ -1335,6 +1339,41 @@ describe("a provider key in the environment at first launch", () => {
     expect(firstmate.preflightModel()).toMatchObject({ provider: "openrouter" });
     expect(settings.getFirstmateModel()).toMatchObject({ provider: "openrouter" });
   }, 60_000);
+
+  it.each([
+    [
+      "moves a first mate an earlier version saved on the computer's OpenAI key",
+      false,
+      "openrouter",
+    ],
+    // The person's own definition, on a start without the variable its key names.
+    ["keeps a first mate on an OpenAI models.json defines", true, "openai"],
+  ])(
+    "%s",
+    async (_what, defined, provider) => {
+      userDataDir = scratchDir("infinitary-core-env-key-");
+      quotaDir = quotaFixture("infinitary-core-env-key-quota-");
+      process.env.PI_OFFLINE = "1";
+      if (!defined) process.env.OPENAI_API_KEY = "not-a-real-key";
+      seedOpenRouterKey(userDataDir);
+      mkdirSync(join(userDataDir, "auth"), { recursive: true });
+      if (defined)
+        writeFileSync(
+          join(userDataDir, "auth", "models.json"),
+          JSON.stringify({ providers: { openai: { apiKey: "$OPENAI_API_KEY" } } }),
+        );
+      const database = openDatabase(userDataDir);
+      new SettingsStore(database).setFirstmateModel({ provider: "openai", id: "chat-latest" });
+      database.close();
+      core = await startCore(fakeHost(userDataDir, true).host);
+      const { firstmate, settings, vault } = core.services;
+      await waitFor(() => vault.availableModels().length > 0, 30_000);
+      expect(vault.availableModels().some((model) => model.provider === "openai")).toBe(false);
+      expect(firstmate.preflightModel()).toMatchObject({ provider });
+      expect(settings.getFirstmateModel()).toMatchObject({ provider });
+    },
+    60_000,
+  );
 
   it("still counts a models.json provider whose key names an environment variable", async () => {
     userDataDir = scratchDir("infinitary-core-env-key-");

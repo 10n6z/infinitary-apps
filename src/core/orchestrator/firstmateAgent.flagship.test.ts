@@ -1364,15 +1364,23 @@ describe("a first mate saved on Antigravity", () => {
 // The ask: the first mate's automatic pick holds only models of providers the
 // person signed in to or defined in models.json. An earlier version could save
 // a model that only a key set on the computer served.
-describe("a first mate saved on a model only a key set on the computer served", () => {
+describe("a first mate saved on a provider that serves nothing now", () => {
   const ROUTER = { provider: "openrouter", id: "z-ai/glm-5" };
-  const accounts = [
-    { id: "acct_router", providerId: "openrouter", label: "OpenRouter", enabled: true },
-  ];
+  const SAVED = { provider: "openai", id: "chat-latest" };
+  const start = (onlyComputerKeyServed: string[]) => {
+    const t = setupWithFlagship({
+      accounts: [
+        { id: "acct_router", providerId: "openrouter", label: "OpenRouter", enabled: true },
+      ],
+      availableModels: [ROUTER],
+      onlyComputerKeyServed,
+    });
+    t.settings.setFirstmateModel(SAVED);
+    return t;
+  };
 
-  it("moves to the Auto pick at the next start, saved", async () => {
-    const t = setupWithFlagship({ accounts, availableModels: [ROUTER] });
-    t.settings.setFirstmateModel({ provider: "openai", id: "chat-latest" });
+  it("moves to the Auto pick, saved, when only a key set on the computer ever served it", async () => {
+    const t = start([SAVED.provider]);
     expect(t.agent.preflightModel()).toEqual(ROUTER);
     await t.agent.converse("are you there?");
     expect(t.specs[0]?.model).toEqual(ROUTER);
@@ -1380,15 +1388,11 @@ describe("a first mate saved on a model only a key set on the computer served", 
     expect(t.settings.getFirstmateModel()).toEqual(ROUTER);
   });
 
-  it.each([
-    ["models.json defines its provider", { provider: "openai", id: "chat-latest" }, true],
-    // A definition Infinitary cannot read right now is still the person's own.
-    ["its provider is one Pi does not know", { provider: "team-proxy", id: "team-model" }, false],
-  ])("stays when %s", async (_when, saved, served) => {
-    const t = setupWithFlagship({ accounts, availableModels: served ? [ROUTER, saved] : [ROUTER] });
-    t.settings.setFirstmateModel(saved);
+  it("stays when it could be the person's own", async () => {
+    const t = start([]);
+    expect(t.agent.preflightModel()).toEqual(SAVED);
     await t.agent.converse("are you there?");
-    expect(t.specs[0]?.model).toEqual(saved);
-    expect(t.settings.getFirstmateModel()).toEqual(saved);
+    expect(t.specs[0]?.model).toEqual(SAVED);
+    expect(t.settings.getFirstmateModel()).toEqual(SAVED);
   });
 });
