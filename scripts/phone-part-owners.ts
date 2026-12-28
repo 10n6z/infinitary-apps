@@ -422,6 +422,7 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   { parts: [...family("panels"), "project-filter", "languages", "big-home"], files: [
     "ios/Infinitary/CardRuntime/panelActions.ts",
     "ios/Infinitary/CardRuntime/panelHost.ts",
+    "ios/Infinitary/CardRuntime/panelSettling.ts",
     "ios/Infinitary/InfinitaryApp/CardAssets/PanelHost.generated.js",
     "ios/Infinitary/CardRuntime/cardCatalog.ts",
     "ios/Infinitary/InfinitaryApp/CardAssets/CardCatalog.generated.js",
@@ -433,6 +434,7 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhonePanelCards.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhonePanelHandover.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhonePanelHold.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhonePanelSaid.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhonePanelStops.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhonePanels.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneSettingsPlace.swift",
