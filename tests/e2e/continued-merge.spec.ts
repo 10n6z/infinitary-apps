@@ -36,7 +36,7 @@ import {
   STORIED_STORY_TITLE,
   storiedChanges,
 } from "./scenarios/storiedChanges";
-import { shownCard } from "./stack";
+import { crewCardReady, shownCard } from "./stack";
 import { pressKey } from "./windowKeys";
 
 /**
@@ -123,6 +123,7 @@ test("a continued pull request shows its checks and merges an unchanged conflict
     const input = promptInput(page);
     await input.fill(`${SPAWN_PROMPT_MARKER} ${title}`);
     await input.press("Enter");
+    await crewCardReady(page, CONTINUED_MERGE_TITLE);
     const card = shownCard(page, CONTINUED_MERGE_TITLE);
     await expect(card).toBeVisible();
     const saved = () =>
@@ -145,8 +146,9 @@ test("a continued pull request shows its checks and merges an unchanged conflict
       page.getByRole("button", { name: MERGE_WORDS["merge-pr"], exact: true }),
       "Enter",
     );
+    // GitHub refused the first merge, so the crewmate's next turn declares its repair before this one.
     await expect
-      .poll(() => github.merges())
+      .poll(() => github.merges(), { timeout: 45_000 })
       .toEqual([
         { number: CONTINUED_PULL, sha: repaired, method: "squash", title: pull.title, message: "" },
       ]);

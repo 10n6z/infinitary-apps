@@ -210,8 +210,9 @@ async function journey(repoDir: string, mockProvider: MockProviderServer): Promi
   await expect.poll(currentCrewTurn).toContain(revisedText);
   expect(currentCrewTurn()).not.toContain(privateText);
   expect(currentCrewTurn()).not.toContain(directionText);
+  // The resumed crewmate runs its commands and ends its turn inside this wait.
   await expect
-    .poll(() => first.page.evaluate(() => window.infinitary.crew.counts()))
+    .poll(() => first.page.evaluate(() => window.infinitary.crew.counts()), { timeout: 45_000 })
     .toMatchObject({ idle: 1, working: 0 });
   keep("direction-fresh-and-resumed-crew.json", {
     initial: initialCrew,
