@@ -1,3 +1,4 @@
+import { runsNoCommand } from "@shared/load";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { type ComputerResourcesView, memoryHeld } from "@shared/resources";
 import { disksUnderPressure } from "../placed/diskWarning";
@@ -48,10 +49,13 @@ function shareWords({ cpuCores, graphicsFraction, ...share }: Share): string {
 const askWords = (cpu: number, memoryBytes: number): string => `${cpu}p ${gb(memoryBytes)} GB`;
 
 function runningWords(run: Run): string {
+  const lasting = run.runningMs === undefined ? "" : ` ${age(run.runningMs)}`;
+  const room = askWords(run.demand.cpu, run.demand.memoryBytes);
+  const open = runsNoCommand(run);
   // i18n-exempt: served to the first mate, a model, never shown
   return [
-    `running${run.runningMs === undefined ? "" : ` ${age(run.runningMs)}`} asks ${askWords(run.demand.cpu, run.demand.memoryBytes)}`,
-    ...(run.quietMs && run.quietMs >= 60_000 ? [`quiet ${age(run.quietMs)}`] : []),
+    open ? `container open${lasting} holds ${room}` : `running${lasting} asks ${room}`,
+    ...(!open && run.quietMs && run.quietMs >= 60_000 ? [`quiet ${age(run.quietMs)}`] : []),
     ...(run.processesLeft ? [`its program ended, ${run.processesLeft} processes left`] : []),
     ...(run.overAsk ? ["over its ask"] : []),
     ...(run.fillsGraphics ? ["fills the graphics chip"] : []),
@@ -72,7 +76,12 @@ function waitingWords(runs: readonly Run[]): string[] {
     [
       `${many ? `${runs.length} wait, first ` : "waits "}${first.ahead} ahead ${many ? "longest " : ""}${age(longest)} asks ${many ? "up to " : ""}${ask}`,
       ...(first.reason && first.reason !== "line" ? [first.reason] : []),
-      ...(first.priority === undefined ? [] : [`priority ${first.priority}`]),
+      // The rebuild, not the task's own priority, is what ranks such a run (`loadRunWords`).
+      ...(first.rebuild
+        ? ["rebuilds an approved change, ranked after priority 0"]
+        : first.priority === undefined
+          ? []
+          : [`priority ${first.priority}`]),
       ...(first.free ? [`the line has ${askWords(first.free.cpu, first.free.memoryBytes)}`] : []),
       ...(first.diskFreeBytes === undefined
         ? []
@@ -110,11 +119,12 @@ function readingWords({ observation, memoryUsedBytes, disks, ageMs }: Reading): 
 
 function lineWords(load: NonNullable<Computer["load"]>): string[] {
   const waiting = load.runs.filter((run) => run.state === "waiting").length;
+  const containers = load.runs.filter(runsNoCommand).length;
   // The list also keeps waits that ended in the last ten minutes.
   const held = load.privacyWaits?.filter((wait) => wait.state === "waiting").length ?? 0;
   // i18n-exempt: served to the first mate, a model, never shown
   return [
-    `heavy-run line ${load.runs.length - waiting} let in, ${waiting} waiting${load.status === "unknown" ? ", as last known, not now" : ""}`,
+    `heavy-run line ${load.runs.length - waiting - containers} let in, ${waiting} waiting${containers ? `, ${containers} open container${containers === 1 ? "" : "s"} holding room` : ""}${load.status === "unknown" ? ", as last known, not now" : ""}`,
     ...(load.scheduler === "off" ? ["its scheduler is off"] : []),
     ...(load.stopped ? [`the line is stopped (${load.stopped.cause})`] : []),
     ...(load.captureStops?.length

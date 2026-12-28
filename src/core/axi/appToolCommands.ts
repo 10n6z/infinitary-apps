@@ -1455,6 +1455,7 @@ function verbHelpAnswer(
   tool: BridgeToolSpec,
   fields: readonly FieldDescriptor[],
   files: boolean,
+  optionHelp = false,
 ): (full: boolean) => Record<string, unknown> {
   const nested = collectFieldDescriptions(tool.parameters).filter(
     (entry) => entry.path.includes(".") || entry.path.includes("[") || entry.path.includes("|"),
@@ -1495,7 +1496,7 @@ function verbHelpAnswer(
     if (cut)
       answer.help = [
         `Run \`${commandName} ${verb} --help --full\` for every word`,
-        ...(files ? [] : [`Run \`${commandName} ${verb} --help <option>\` for one option's`]),
+        ...(optionHelp ? [`Run \`${commandName} ${verb} --help <option>\` for one option's`] : []),
       ];
     return answer;
   };
@@ -1599,7 +1600,7 @@ function buildVerbCommand(
   verb: string,
   tool: BridgeToolSpec,
   cwd: string,
-  { files }: AppToolTable,
+  { files, optionHelp }: AppToolTable,
 ): AxiCommand<AppToolConnection> {
   const fields = buildFieldDescriptors(tool.parameters, files);
   const flags: Record<string, AxiFlagKind> = { [WHOLE_CALL_FLAG]: "value" };
@@ -1651,8 +1652,8 @@ function buildVerbCommand(
     description: tool.description,
     flags,
     flagHelp,
-    helpAnswer: verbHelpAnswer(commandName, verb, tool, fields, files),
-    optionHelp: verbOptionHelp(commandName, verb, tool, fields, files),
+    helpAnswer: verbHelpAnswer(commandName, verb, tool, fields, files, optionHelp),
+    ...(optionHelp ? { optionHelp: verbOptionHelp(commandName, verb, tool, fields, files) } : {}),
     parse: { underscores: true, refusalHelp: flagLines },
     run: async (args, connection) => {
       const params = parseAppToolParams(commandName, verb, tool, args, cwd, files);

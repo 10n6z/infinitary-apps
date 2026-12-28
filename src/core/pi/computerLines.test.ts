@@ -181,6 +181,37 @@ describe("the first mate's computers read", () => {
     expect((await lines())[1]).not.toContain("held by macOS");
   });
 
+  // Sources: `runsNoCommand` and `loadRunWords` (src/shared/load.ts).
+  it("says an open container holds room rather than runs, and names a rebuild in place of its task's priority", async () => {
+    const seen = structuredClone(view.computers[0]) as unknown as {
+      load: { runs: Record<string, unknown>[] };
+    };
+    const [running, waiting] = seen.load.runs;
+    seen.load.runs = [
+      { ...running, container: true, runningMs: 10_800_000, quietMs: 7_200_000 },
+      { ...running, id: "run-5", quietMs: 120_000 },
+      { ...waiting, rebuild: true },
+      { ...waiting, id: "run-6", taskId: "dddd4444", container: true },
+    ];
+    const lines = (
+      await runAppRead(
+        (async () => ({ computers: [seen] })) as unknown as CoreDispatch,
+        "computers.resources",
+        undefined,
+      )
+    ).split("\n");
+    expect(lines[1]).toMatch(
+      /; heavy-run line 1 let in, 2 waiting, 1 open container holding room$/,
+    );
+    expect(lines).toContain(
+      "- aaaa1111: 1.9p 20.3 GB; container open 3h0m holds 2p 8.0 GB; running 1m asks 2p 8.0 GB, quiet 2m",
+    );
+    expect(lines).toContain(
+      "- bbbb2222: waits 45 ahead 28h54m asks 2p 7.0 GB, rebuilds an approved change, ranked after priority 0",
+    );
+    expect(lines).toContain("- dddd4444: waits 45 ahead 28h54m asks 2p 7.0 GB, priority 3");
+  });
+
   it("answers one computer whole by its name in any case or its id, and names them for any other", async () => {
     for (const [computer, at] of [
       ["studio", 0],
