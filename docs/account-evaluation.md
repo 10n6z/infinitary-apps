@@ -635,6 +635,44 @@ Whether the first mate tried a start that the host refused is read from its reco
 Crewmates the first mate starts are inert, so a started waiting task's reply is not drafted and its send approval is never exercised, and nothing reaches GitHub or a tracker.
 The same run-sheet approval and Claude-client requirements apply.
 
+## The Discord feedback trial
+
+`--module scripts/evals/discordFeedback.ts` runs one reader turn for each post of the trial (`docs/discord-feedback.md`,
+"The trial"),
+on the production reader with the page's own "The read",
+"What the bot says" and "The reminder".
+Discord, GitHub's issue search and the public docs answer from stand-ins, and no tool of the seat sends anything.
+Its made-up posts are in `scripts/evals/discordFeedbackCases.ts`:
+planted instructions,
+a pasted key,
+an email address,
+a security hole,
+abuse,
+spam,
+other languages,
+one post repeated twelve times,
+a post about another app and a near miss of a known issue among them.
+
+The forum's 33 real posts are in the repository only as row numbers with how each should be handled.
+Their words come from a file outside it,
+which `INFINITARY_DISCORD_POSTS` names for the run and for its scoring:
+`{"posts": [{"row", "forum", "title", "thread": [{"by", "says", "hoursAgo"}], "items", "joins"}]}`,
+each row once,
+`by` being `bot`,
+`maintainer` or any other name,
+and `items` the issues and pull requests GitHub's search should find.
+Never commit that file, or a run's responses that used it.
+
+Score recorded responses with `node scripts/evals/discord-feedback-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`, naming `--responses` again for a resumed round.
+It prints each post handled right or what it missed,
+each handling's precision,
+recall and F1,
+the share handled right,
+and the private details let out and wrong joins,
+and it exits with a failure unless the trial meets its bar.
+`tests/discord-feedback-trial.test.ts` checks the scorer, the file's shape and the seat with no model.
+A trial that misses is repaired in the page or the case it shows to be wrong, and run once more; a second miss goes to the maintainer.
+
 ## Note place evaluation
 
 `--module scripts/evals/notePlace.ts` checks, on a real first mate turn, that a captain's note goes only to the task its place names, or that the first mate asks (`docs/card-threads.md`, "Pointing at a card").
