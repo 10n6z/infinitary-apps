@@ -2173,6 +2173,7 @@ The first build of a version keeps its tag, and the job never moves or deletes o
 A later build of the same version passes when the tag names its source or a commit on the same line of history, which GitHub's comparison of the two reads as ahead or behind.
 So a rebuild of a version from a later `main` passes and leaves the tag at the first build's commit, and work merged between the two builds waits for the next version's tag.
 A tag at a commit on another line of history, or at something other than a commit, fails the job naming both, and so does an answer the job cannot read.
+When main's workflow files differ from the source's, GitHub refuses the job's token the tag, and the error names the tag and commit to make it on with a GitHub sign-in that may change workflow files (`docs/alpha.md`, "When main's workflow files changed").
 Nothing waits on the job, and no desktop release reads the tag: `scripts/resolve-release.sh` lists only `v*` tags.
 
 ## App Store releases
