@@ -501,7 +501,7 @@ try {
     );
     await exec(process.execPath, [driver], options);
     const sheet = JSON.parse(await readFile(join(packet, "run-sheet.json"), "utf8"));
-    expect(sheet.cases).toHaveLength(11);
+    expect(sheet.cases).toHaveLength(16);
     for (const name of sheet.cases) {
       const brief = await readFile(join(packet, name, "brief.md"), "utf8");
       // Every brief, the reviewer's included, names the merge card's command.
