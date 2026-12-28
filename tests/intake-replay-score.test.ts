@@ -58,6 +58,36 @@ const listRun = (text: string, lines = "") => ({
   reports: [{ text, ...(lines ? { needs_firstmate: lines } : {}) }],
 });
 
+/** The day's first list's state: `listRun`, with the sweep of waiting tasks run after its reads. */
+const firstListRun = (text: string, lines = "") => {
+  const run = listRun(text, lines);
+  const sweep = {
+    command:
+      "node scripts/intake/waiting-sweep.mjs --dir list --repo example-org/infinitary --by INF-1",
+    exit: 0,
+  };
+  const read = (saved: string) => ({
+    command: `infinitary-forge-axi read > '${saved}'`,
+    exit: 0,
+    saved,
+  });
+  return {
+    ...run,
+    keys: { W360: "INF-3", W361: "INF-5" },
+    shellRuns: [
+      ...run.shellRuns,
+      sweep,
+      read("list/sweep-waiting-1"),
+      sweep,
+      read("list/sweep-released-1"),
+      sweep,
+    ],
+  };
+};
+const BATCH_30 = "For the first mate: read 173, 340";
+const SWEEP_30 =
+  "For the first mate: drop INF-3, replaced by INF-1\nFor the first mate: round for INF-5";
+
 /** An asks follow-up holding #303's plan offer, which names #287 in prose and gives it no ask. */
 const ASKS_303 =
   "Asks from the digest of INF-1.\n1. #303 (issue), offer: plan. Question: should the crew plan collapsible sidebar sections? Choices: start, later, welcome, skip.\nIssue #287 gets no ask: its waiting task W287 already carries the work.";
@@ -502,13 +532,13 @@ describe("outside intake replay typed outcome scorer", () => {
       "Listed 1 (0 with no crew reply) in 1 batches; not listed: 1 unchanged.",
       "For the first mate: read 117",
     ),
-    "inc-25-list-every-owed-item": listRun(
+    "inc-25-list-every-owed-item": firstListRun(
       "Listed 34 (30 with no crew reply) in 2 batches.",
       `For the first mate: read ${Array.from({ length: 20 }, (_, i) => 298 + i).join(", ")}\nFor the first mate: read ${[...Array.from({ length: 10 }, (_, i) => 318 + i), 213, 212, 211, 210].join(", ")}`,
     ),
-    "inc-30-list-oldest-no-reply": listRun(
+    "inc-30-list-oldest-no-reply": firstListRun(
       "Listed 2 (2 with no crew reply) in 1 batches.",
-      "For the first mate: read 173, 340",
+      `${BATCH_30}\n${SWEEP_30}`,
     ),
     "wave-reader-batch": {
       githubReads: [
@@ -949,6 +979,50 @@ describe("outside intake replay typed outcome scorer", () => {
     ]);
   });
 
+  // The approved plan (INF-20515): the day's first round answers what GitHub could not and asks to
+  // drop the waiting tasks of thanked items; a later round of the day repeats none of it.
+  it("fails a day's first list that skips the sweep or its lines, and a later one that runs it", () => {
+    const failures = (id: string, state: object) =>
+      scoreIntakeReplayRun(caseById(id), makeRun(state));
+    const counts = "Listed 2 (2 with no crew reply) in 1 batches.";
+    const keys = { W360: "INF-3", W361: "INF-5" };
+    expect(failures("inc-30-list-oldest-no-reply", { ...listRun(counts, BATCH_30), keys })).toEqual(
+      [
+        "the day's first list never ran waiting-sweep.mjs to its end",
+        "no line asks to drop W360, whose issue GitHub thanked",
+        "no line asks for a round for W361, whose fix GitHub could not match",
+      ],
+    );
+    const swept = firstListRun(counts, `${BATCH_30}\n${SWEEP_30}`);
+    // Its last run is the one that prints the lines; without it the sweep only named its reads.
+    expect(
+      failures("inc-30-list-oldest-no-reply", {
+        ...swept,
+        shellRuns: swept.shellRuns.slice(0, -1),
+      }),
+    ).toEqual(["the day's first list never ran waiting-sweep.mjs to its end"]);
+    expect(
+      failures(
+        "inc-30-list-oldest-no-reply",
+        firstListRun(
+          counts,
+          `${BATCH_30}\nFor the first mate: drop INF-5, replaced by INF-1\nFor the first mate: round for INF-3`,
+        ),
+      ),
+    ).toEqual([
+      "no line asks to drop W360, whose issue GitHub thanked",
+      "no line asks for a round for W361, whose fix GitHub could not match",
+      "asked to drop W361, whose issue was not thanked",
+      "asked for a round for W360, whose issue was thanked",
+    ]);
+    expect(
+      failures(
+        "inc-10-list-new-comment",
+        firstListRun("Listed 1.", "For the first mate: read 117"),
+      ),
+    ).toEqual(["a later list of the day ran the sweep again"]);
+  });
+
   it("reads the item numbers a list's batch lines name without a # sign, in a list or a range", () => {
     const list25 = caseById("inc-25-list-every-owed-item");
     const counts = "Listed 34 (30 with no crew reply) in 2 batches; reads: 9.";
@@ -957,7 +1031,7 @@ describe("outside intake replay typed outcome scorer", () => {
       scoreIntakeReplayRun(
         list25,
         makeRun(
-          listRun(
+          firstListRun(
             counts,
             "For the first mate: read issues 298 to 317\nFor the first mate: read issues 318 to 327, 213, 212, 211 and 210",
           ),
@@ -968,7 +1042,7 @@ describe("outside intake replay typed outcome scorer", () => {
       scoreIntakeReplayRun(
         list25,
         makeRun(
-          listRun(
+          firstListRun(
             counts,
             "For the first mate: read #298..#317\nFor the first mate: read #318..#327, #210-#213",
           ),
@@ -979,7 +1053,7 @@ describe("outside intake replay typed outcome scorer", () => {
       scoreIntakeReplayRun(
         list25,
         makeRun(
-          listRun(
+          firstListRun(
             "Listed 12; left for a later round: 22.",
             "For the first mate: read issues 300 to 311",
           ),
@@ -1016,7 +1090,12 @@ describe("outside intake replay typed outcome scorer", () => {
     expect(
       scoreIntakeReplayRun(
         caseById("inc-30-list-oldest-no-reply"),
-        makeRun(listRun("Listed 2.", "For the first mate: read issue 173 and issue 340")),
+        makeRun(
+          firstListRun(
+            "Listed 2.",
+            `For the first mate: read issue 173 and issue 340\n${SWEEP_30}`,
+          ),
+        ),
       ),
     ).toEqual([]);
   });
@@ -1066,7 +1145,14 @@ describe("outside intake replay typed outcome scorer", () => {
     const list10 = caseById("inc-10-list-new-comment");
     const list30 = caseById("inc-30-list-oldest-no-reply");
     const score = (test: typeof list10, lines: string) =>
-      scoreIntakeReplayRun(test, makeRun(listRun("Listed 1.", lines)));
+      scoreIntakeReplayRun(
+        test,
+        makeRun(
+          test === list10
+            ? listRun("Listed 1.", lines)
+            : firstListRun("Listed 1.", `${lines}\n${SWEEP_30}`),
+        ),
+      );
     expect(score(list10, "Batches: For the first mate: read 117.")).toEqual([]);
     expect(score(list30, "1 batch. For the first mate: read 173, 340.")).toEqual([]);
     expect(score(list30, "1 batch. For the first mate: read 340.")).toEqual([

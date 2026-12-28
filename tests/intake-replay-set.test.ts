@@ -1039,6 +1039,25 @@ describe("outside intake replay seats' tools", () => {
         command: 'node scripts/intake/owed-items.mjs batches --dir list --since "none today"',
       });
       expect(listed).toContain("Batch 1: 173, 340\n");
+
+      // "The list": the day's first list sweeps its waiting tasks, each read run as printed.
+      const key = (number: number) =>
+        host.tasks.list().find((task) => task.title.includes(`issue #${number} `))!.key;
+      const build = host.tasks.get(host.ids.BUILD!)!.key;
+      const sweep = `node scripts/intake/waiting-sweep.mjs --dir list --repo example-org/infinitary --by ${build}`;
+      for (const file of ["sweep-waiting-1", "sweep-released-1"]) {
+        const next = await call(host, "shell", { command: sweep });
+        expect(next).toMatch(new RegExp(`^exit 0\\n[^\\n]+ > 'list/${file}'\\n$`));
+        expect(await call(host, "shell", { command: next.split("\n")[1]! })).toBe("exit 0");
+      }
+      expect(await call(host, "shell", { command: sweep })).toBe(
+        [
+          "exit 0",
+          `For the first mate: drop ${key(360)}, replaced by ${build}`,
+          `For the first mate: round for ${key(361)}`,
+          "",
+        ].join("\n"),
+      );
     } finally {
       await host.close();
     }

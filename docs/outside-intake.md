@@ -467,11 +467,16 @@ goes in a digest batch instead,
 `Digest batch, run R, artifact A, file F` and its item numbers,
 which needs no read.
 A hand-off the script cannot read leaves its issues in ordinary batches.
-When the brief says "none today",
-the step also runs the sweep of "Thanked on GitHub" and repeats each `For the first mate:` line it prints in its `needs_firstmate`.
 It also prints when reproduction on GitHub is paused or off,
 and on Mondays' first round how many bugs it reproduced in 7 days against the runs the plan's limit stopped ("Reproduced on GitHub").
 On the day's first round it prints `Accepted items no open task holds` and their numbers, when there are any.
+When the brief says "none today",
+the step also runs the day's sweep of waiting tasks,
+`node scripts/intake/waiting-sweep.mjs --dir DIR --repo OWNER/REPO --by KEY`,
+KEY its own,
+saves the read it prints,
+runs it again until it prints no read,
+and repeats each `For the first mate:` line it then prints in its `needs_firstmate` ("Thanked on GitHub").
 It also runs `node scripts/intake/rule-text.mjs --check --directions "DIRECTIONS"` with the brief's "Intake directions:" line,
 and its report's `needs_firstmate` repeats each mismatch line,
 a direction the page lacks or holds at an older revision ("The maintainer's directions"),
@@ -2302,9 +2307,8 @@ or an issue the crew marked `answered` after the release came out.
 It leaves to a round an issue whose work is all older than it ("A fix the report did not lead to") and one with a line it cannot read.
 
 **What the day's first round takes.**
-The list step of a round whose brief says "none today" runs `node scripts/intake/waiting-sweep.mjs --dir DIR --repo OWNER/REPO --by KEY`, KEY its own,
-saves the read it prints, and runs it again until it prints no read.
-It then prints `drop` lines for the waiting tasks whose item is thanked,
+The list step of a round whose brief says "none today" runs `scripts/intake/waiting-sweep.mjs` ("The list").
+It prints `drop` lines for the waiting tasks whose item is thanked,
 and `round for` lines for those with nothing left to wait for that GitHub does not answer,
 such as a merged fix with no line, or any work on Android.
 Work on iPhone it leaves to GitHub, however long the App Store takes.

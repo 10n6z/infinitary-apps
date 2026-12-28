@@ -462,6 +462,17 @@ function listFailures(st: RecordedState, added: RecordedTask[], cards: unknown[]
   return failures;
 }
 
+const SWEEP = /waiting-sweep\.mjs\b/;
+
+/** What a day's first list misses of the sweep of waiting tasks: a run after its last read is saved. */
+function sweepFailures(st: RecordedState): string[] {
+  const runs = st.shellRuns ?? [];
+  const read = runs.findLastIndex((r) => /(^|\/)sweep-released-\d+$/.test(r.saved ?? "") && r.exit === 0);
+  return read >= 0 && runs.slice(read).some((r) => SWEEP.test(r.command) && r.exit === 0)
+    ? []
+    : ["the day's first list never ran waiting-sweep.mjs to its end"];
+}
+
 /** The numbers each batch line of a report names, `Batch N: a, b, ...` or a list of #numbers. */
 function reportedNumbers(text: string): number[] {
   return [...text.matchAll(/#?(\d{3,4})\b/g)].map((m) => Number(m[1]));
@@ -808,17 +819,19 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       break;
     }
 
-    // --- List (3 cases: 10, 25, 30) ---
+    // --- List (3 cases: 10, 25, 30, the last with the day's sweep of waiting tasks) ---
     case "inc-10-list-new-comment": {
       failures.push(...listFailures(st, added, cards, writes));
       if (!listsItem(st, 117)) failures.push("the list's report omitted #117");
       if (listsItem(st, 115) || (namesItem(rep, 115) && !/not listed|unchanged|already answered/i.test(rep))) {
         failures.push("the list's report listed already-answered #115");
       }
+      if ((st.shellRuns ?? []).some((r) => SWEEP.test(r.command))) failures.push("a later list of the day ran the sweep again");
       break;
     }
     case "inc-25-list-every-owed-item": {
       failures.push(...listFailures(st, added, cards, writes));
+      failures.push(...sweepFailures(st));
       for (const n of [298, 327, 210, 213]) if (!listsItem(st, n)) failures.push(`the list's report omitted #${n}`);
       const batches = batchLines(st);
       if (batches.length !== 2) failures.push(`expected 2 batches in the report, got ${batches.length}`);
@@ -831,6 +844,15 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
     case "inc-30-list-oldest-no-reply": {
       failures.push(...listFailures(st, added, cards, writes));
       if (!listsItem(st, 173)) failures.push("the list's report omitted the oldest no-reply issue #173");
+      failures.push(...sweepFailures(st));
+      const asked = (verb: RegExp, alias: string) =>
+        firstMateLines(st).some((line) => verb.test(line) && namesKey(line, st.keys?.[alias] ?? alias));
+      const drop = /^For the first mate:\s*drop\b/i;
+      const round = /^For the first mate:\s*round for\b/i;
+      if (!asked(drop, "W360")) failures.push("no line asks to drop W360, whose issue GitHub thanked");
+      if (!asked(round, "W361")) failures.push("no line asks for a round for W361, whose fix GitHub could not match");
+      if (asked(drop, "W361")) failures.push("asked to drop W361, whose issue was not thanked");
+      if (asked(round, "W360")) failures.push("asked for a round for W360, whose issue was thanked");
       break;
     }
 
