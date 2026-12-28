@@ -230555,11 +230555,6 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 4096
-                },
-                "account": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 100
                 }
               },
               "required": [
@@ -230626,37 +230621,6 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255
-            },
-            "projectBlock": {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "not-approved",
-                    "sso"
-                  ]
-                },
-                "host": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 255
-                },
-                "organization": {
-                  "type": "string",
-                  "pattern": "^[\\w.-]{1,100}$"
-                },
-                "page": {
-                  "type": "string",
-                  "maxLength": 2048
-                }
-              },
-              "required": [
-                "kind",
-                "host",
-                "organization",
-                "page"
-              ]
             },
             "projectUnanswered": {
               "type": "boolean",
@@ -235293,37 +235257,6 @@
                   "required": [
                     "runtime",
                     "state"
-                  ]
-                },
-                "block": {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "not-approved",
-                        "sso"
-                      ]
-                    },
-                    "host": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "organization": {
-                      "type": "string",
-                      "pattern": "^[\\w.-]{1,100}$"
-                    },
-                    "page": {
-                      "type": "string",
-                      "maxLength": 2048
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "host",
-                    "organization",
-                    "page"
                   ]
                 }
               },
