@@ -553,7 +553,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   `intakeReplaySend1.ts`,
   `intakeReplaySend2.ts`,
   `intakeReplaySend3.ts` and `intakeReplayThankYou.ts`:
-  the 57-case replay set,
+  the 58-case replay set,
   one case per replayable incident in INF-9411's incident table,
   incident 31,
   a plan card that lost its outside request (INF-9665),

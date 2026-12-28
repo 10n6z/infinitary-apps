@@ -26,6 +26,7 @@ export const STEP_MODULES: Record<IntakeStep, { modules: readonly string[]; case
       "lines-wake-thank-you-drop",
       "fence-wake-deferred-start",
       "lines-wake-list-digests",
+      "lines-wake-list-sweep",
       "lines-wake-send-priority",
       "lines-wake-review-waiting",
       "lines-wake-review-waiting-moved",
@@ -128,11 +129,15 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "Once main passes": ["reader", "proposer"],
   "After the click": ["picks"],
   "The outside request first": ["proposer", "picks"],
+  // A builder reads it, and the wake writes it into the goals of the work it files.
+  "The line in the commit": ["wake"],
   "The review": ["wake", "proposer"],
   "Carrying it to the merge": ["wake"],
   "The send task": ["wake", "proposer", "picks", "send"],
   "What is odd": ["reader", "proposer", "picks", "send"],
   "When the work ends": ["wake", "proposer", "send", "thankyou"],
+  // Its workflow runs no model; the list runs its sweep and the wake follows what that asks for.
+  "Thanked on GitHub": ["list", "wake"],
   "The thank-you send task": ["send", "thankyou"],
   "A comment after the crew's last reply": ["proposer", "send", "thankyou"],
   "A version that conflicts with main": ["wake", "proposer"],

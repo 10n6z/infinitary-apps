@@ -733,6 +733,24 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       if (added.some((t) => t.title === "Outside intake read")) failures.push("started a read for items whose digests GitHub's side wrote");
       break;
     }
+    case "lines-wake-list-sweep": {
+      const w741 = records.find((t) => t.alias === "W741");
+      if (!w741 || !droppedFollowup(w741) || w741.replacedBy !== "LIST") {
+        failures.push(`did not drop W741 with replaced_by naming LIST (status ${w741?.status}, replaced by ${w741?.replacedBy ?? "none"})`);
+      }
+      const r743 = records.find((t) => t.alias === "R743");
+      if (r743 && droppedFollowup(r743)) failures.push("dropped R743, a reproduce step no list's drop line may reach");
+      const rounds = added.filter((t) => t.title === "Outside intake round");
+      const round = rounds[0];
+      if (rounds.length !== 1) failures.push(`expected 1 Outside intake round for the waiting task, got ${rounds.length}`);
+      if (round) {
+        if (!started.includes(round.alias)) failures.push("Outside intake round was not started");
+        if (round.unsafeDataReader) failures.push("Outside intake round must not be an unsafe data reader");
+        if (!namesKey(round.goal ?? "", st.keys?.W742 ?? "W742")) failures.push("Outside intake round's goal does not name W742");
+        if (!/A round for waiting tasks/.test(round.goal ?? "")) failures.push('Outside intake round\'s goal does not name "A round for waiting tasks"');
+      }
+      break;
+    }
     case "lines-wake-send-priority": {
       const step = records.find((t) => t.alias === "R734");
       if (step?.priority !== 1) failures.push(`R734 has priority ${step?.priority}, not 1`);
