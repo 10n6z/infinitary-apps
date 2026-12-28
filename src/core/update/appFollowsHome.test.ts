@@ -518,7 +518,7 @@ describe("a try that did not go through", () => {
   // A MacBook's row stayed on Restarting with no end, and no later connection tried again.
   it("tells the home at once of an install only opening the app again gets past, and tries again at the next connection", async () => {
     const a = app({ nobody: true });
-    const problem = "Quit this copy of Infinitary and open it again.";
+    const problem = "Quit Infinitary on the computer that was updating and open it again.";
     a.install.mockResolvedValueOnce({ ok: false, problem, reopen: true });
     a.follows.connected();
     await a.settle();

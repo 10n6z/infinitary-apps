@@ -139,7 +139,9 @@ describe("a followed version whose try failed", () => {
     expect(answer).toEqual({ ok: false, problem: m.updateMacNoAnswer(), reopen: true });
     expect(await f.updates.getStatus()).toMatchObject({
       phase: "error",
-      problem: expect.stringContaining("Quit this copy of Infinitary and open it again"),
+      problem: expect.stringContaining(
+        "Quit Infinitary on the computer that was updating and open it again",
+      ),
     });
     expect(await f.record()).toMatchObject([
       { step: "install", kind: "no-answer", error: "No answer in 5 minutes." },
