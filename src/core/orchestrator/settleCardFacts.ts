@@ -1575,7 +1575,9 @@ function sentBackHistory(entries: readonly BatchSendBackFact[]): string {
         : `${escapeCardText(entry.change)}: `
       : "";
     const cut = entry.notRun?.filter((name) => !entry.skipped?.includes(name));
-    const never = !cut ? ` ${saidMark(BATCH_CHECK_SAID.neverRanUnknown)}` : neverRanThere(cut, `never-ran-${entry.at}`);
+    const never = !cut
+      ? ` ${saidMark(BATCH_CHECK_SAID.neverRanUnknown)}`
+      : neverRanThere(cut, `never-ran-${entry.at}`);
     return `<li>${change}${escapeCardText(entry.reason)}${never}</li>`;
   });
   // The same identity in every reading, unlike a failed check's row: another
