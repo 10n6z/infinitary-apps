@@ -755,8 +755,11 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "release.yml:stop",
     // A cut's reading of the hosted Mac lanes GitHub never placed, as the batch's.
     "release.yml:read-mac-retry",
-    // A release's last job, an echo that fails a run which published nothing.
+    // An echo that fails a release run which published nothing.
     "release.yml:published",
+    // A cut's report of the checks that needed a second look, which holds an
+    // Actions write token to start the run that names them.
+    "release.yml:second-look",
     // The batch's reading of its Windows-relevant files (INF-4243's pick:
     // "On each combined batch that touches Windows-relevant files").
     "batch-checks.yml:windows-paths",
@@ -828,6 +831,9 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // write token (docs/testing/daily-phone-run.md).
     "phone-daily.yml:result",
     "phone-daily-result.yml:read",
+    // The run that names a cut's checks that needed a second look, which reads
+    // a release's logs (docs/alpha.md, "Failed alpha checks").
+    "cut-second-look.yml:name",
     // The end of a merged change's waiting requests, which holds an Actions
     // write token (docs/testing/ended-requests.md).
     "ended-requests.yml:end",

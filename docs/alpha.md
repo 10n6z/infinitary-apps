@@ -479,6 +479,34 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   Locally, run only affected spec files (with `--no-deps` for renderer/application specs).
 - **Failed alpha checks.**
   Nothing is recorded or published: the signing job may have finished, but its signed files stay only in the run's handoff artifact, which expires after seven days.
+  A test file that fails once in an alpha cut or rehearsal gets a second look in the job that failed:
+  it runs three more rounds with no retries on the same machine and version,
+  and the job passes only when every round passes.
+  `verify.yml`'s Linux test groups,
+  Mac lanes and journey groups take it through `confirm_in_group` and `confirm_lanes_in_group`,
+  as an outside pull request's do (`docs/testing.md`,
+  "An outside contributor's pull request"),
+  and the Windows-only tests through `windows.yml`'s `confirm_tests`,
+  which goes on with the next file;
+  a file that fails a round fails its job at once.
+  A run that did not finish or names no failed file gets none,
+  and neither does any other kind of job,
+  such as a package check or the signing,
+  the Mac lane's Claude client step (`claude-client` in `verify.yml`),
+  nor a stable release.
+  Each pass on a second look leaves a warning and a summary,
+  `Passed on its confirm`,
+  on the run,
+  and the release record and the publication's summary name the test file and its job (`scripts/cut-second-look.mjs`).
+  The `second-look` job,
+  which runs after every other job of the cut,
+  then starts `cut-second-look.yml`,
+  also when another job stopped the cut:
+  that run's name and summary give the cut,
+  each test file,
+  its job and the first failure's log,
+  so the cause gets repaired.
+  A cut that needed no second look starts no such run, and a rerun attempt names only the second looks of the jobs it ran again.
   The cut stops at its first failed job, a rehearsal's too (INF-6038's approved plan): its `watch` job, `<trigger> · Watch for a stop`, reads the run every half minute (`scripts/batch-stop.mjs`, the cut's rule), and once any job before the upload failed or timed out, its `stop` jobs enter the concurrency group of every job that can still be running - the verify lanes, test groups and journey groups, the signing job, the Linux package build and install checks, the Windows build and check, the signed installer build (which also checks the fresh copies), the job finding the signed zip and the update check - with cancel-in-progress, the merge batch's stop ("The swept batch" in `docs/testing.md`).
   The cut does not request reused installer copies, so their separate check has no stop in the cut.
   Each cancelled job shows as cancelled, each stop passes, and the watch then fails itself, `Stopped the cut after <job> failed`, so the cut's red lines are the failed job and the watch, and the Mac and Windows machines are free about two minutes after the failure.
@@ -486,10 +514,10 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   GitHub may end the stopped run cancelled rather than failed; GitHub's "A workflow run fails" event still tells a run that ended cancelled with a failed job in its latest attempt (`docs/integrations.md`, "GitHub's events"), so a stopped cut still reaches its repair.
   The signing job's always-run steps still run after a cancel, so its throwaway keychain is removed by the same path the restore step creates it at.
   A watch that cannot read the run passes and leaves the cut to run on; the upload and the publication are never stopped, since neither starts after a failure.
-  Automatic journey retries stay zero, and the cut confirms nothing before it stops.
+  Automatic journey retries stay zero, and a job whose second look is still running has not ended, so the watch stops the cut only once a file failed again.
   A hosted Mac lane GitHub never placed ran no journey, so it is no failure: the watch does not stop for it, and once the desktop checks end with nothing failed, the cut asks for that lane once more in the same attempt (`docs/testing.md`, "A job GitHub never placed").
   A passing retry lets the cut publish, though GitHub still ends its run failed.
-  When a test fails, the release crewmate gets it fixed on main; its next rolling run that passes starts the next alpha automatically.
+  When a test fails its second look, the release crewmate gets it fixed on main; its next rolling run that passes starts the next alpha automatically.
   Until the swept batch runs, an untagged journey first fails here, in the run named "Alpha from main run N", since main runs only the tagged ones (INF-2480).
   Only when the failing journey passes alone on the same commit may the failed checks be manually re-run once, keeping the alpha's version; if they still fail, diagnose rather than retry again.
   GitHub's Re-run failed jobs re-runs the failed watch and the jobs its stops cancelled beside the failed job, so the re-run is watched again.
@@ -507,9 +535,20 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   with nothing failed (`tests/release-workflows-alpha-cut.test.ts` reads the whole workflow this way,
   and the job order stand-ins ask GitHub itself,
   `docs/testing/job-order.md`).
-  The last job, `<trigger> · Fail a release that skipped its publication`, starts when the gate did not skip the run, nobody cancelled it, no job failed and the publication did not pass, and fails naming the publication's result, so such a run shows as a failed release rather than a green one with no release.
-  It needs every other job of the run, the watch included, and reads their results itself rather than through `failure()`: in the alpha cut of main run 249 a Linux package check failed and the watch stopped the cut, yet `failure()` read false and the last job ran, saying no job failed.
-  A cut the watch stopped therefore never starts it, since the watch fails once it stops the cut, and the watch never stops the cut for the last job.
+  The `published` job,
+  `<trigger> · Fail a release that skipped its publication`,
+  starts when the gate did not skip the run,
+  nobody cancelled it,
+  no job failed and the publication did not pass,
+  and fails naming the publication's result,
+  so such a run shows as a failed release rather than a green one with no release.
+  It needs every other job of the run but `second-look`,
+  the watch included,
+  and reads their results itself rather than through `failure()`:
+  in the alpha cut of main run 249 a Linux package check failed and the watch stopped the cut,
+  yet `failure()` read false and the `published` job ran,
+  saying no job failed.
+  A cut the watch stopped therefore never starts it, since the watch fails once it stops the cut, and the watch never stops the cut for that job.
   Otherwise the watch ends once a reading lists the upload by its name, or once two readings in a row find every other listed job ended, as when the upload skipped and GitHub lists it under its unrendered name, so waiting for the watch adds at most two of its half-minute readings.
 - **Published bytes never change** (`scripts/publish-release-asset.sh`).
   The source release is the record: its tag must name the source commit.
