@@ -119,7 +119,10 @@ describe("what a round reads of an issue's lines", () => {
     commit("fix(android): keep the draft\n\nOutside-issue: #415 1 of 2", "android/Draft.kt");
     commit("fix(tasks): keep the draft\n\nOutside-issue: #415 2 of 2");
     const script = join(import.meta.dirname, "../scripts/intake/outside-issue.mjs");
-    const printed = execFileSync(process.execPath, [script, "--issue", "415", "--ref", "main"], { cwd, encoding: "utf8" });
+    const printed = execFileSync(process.execPath, [script, "--issue", "415", "--ref", "main"], {
+      cwd,
+      encoding: "utf8",
+    });
     const { lines, complete } = JSON.parse(printed);
     expect(lines.map((line: { part: number; app: string }) => [line.part, line.app])).toEqual([
       [2, "desktop"],
