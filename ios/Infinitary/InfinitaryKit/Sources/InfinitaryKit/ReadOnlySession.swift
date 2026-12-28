@@ -1422,13 +1422,8 @@ import Observation
                 || (channel == "inf:event" && Self.settingsEvents.contains((frame["payload"] as? [String: Any])?["type"] as? String ?? "")) {
                 settingsRevision += 1
             }
-            // A page opens only as it is asked; an ending still ends the wait after a reconnect.
-            if frame["channel"] as? String == "inf:app:sign-in-page", !replayed, let page = PhoneSignInPage(frame["payload"]) {
-                onSignInPage?(page)
-            }
-            if frame["channel"] as? String == "inf:app:sign-in-ended", let id = (frame["payload"] as? [String: Any])?["id"] as? String {
-                onSignInEnded?(id)
-            }
+            hearSignIn(frame, replayed: replayed)
+            if frame["channel"] as? String == "inf:save:unconfirmed" { saySaveUnconfirmed() }
             if frame["channel"] as? String == "inf:cards:thread", let payload = frame["payload"] {
                 let thread = try PhoneJSON.read(payload)
                 if let id = thread["cardId"].text {
@@ -1452,6 +1447,7 @@ import Observation
             if let (_, continuation) = calls.removeValue(forKey: id) {
                 waitingSince.removeValue(forKey: id)
                 if frame["ok"] as? Bool == true, frame["value"] != nil {
+                    if frame["unconfirmed"] as? Bool == true { saySaveUnconfirmed() }
                     if let answer = decoded.answer { continuation.resume(returning: answer) }
                     else { continuation.resume(throwing: PhoneError.invalidReply) }
                 } else {

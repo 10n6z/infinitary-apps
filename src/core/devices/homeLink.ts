@@ -298,6 +298,8 @@ export type HomeLinkOptions = {
    * `replayed` for one a welcome sent again because the device missed it.
    */
   onPush: (channel: string, payload: unknown, replayed: boolean) => void;
+  /** A change this device asked is made, but the home's disk did not confirm its save: a window says so. */
+  onSaveUnconfirmed?: () => void;
   /**
    * A push for this connection alone, never numbered or replayed, such as a
    * picture of a task's page it watches (docs/connection.md, "Live pushes").
@@ -886,9 +888,11 @@ export class HomeLink {
           const pending = asked ?? sent;
           if (!pending) return;
           this.pending.delete(id);
-          if (frame.ok)
+          if (frame.ok) {
+            // Said before the answer, so a window that hears both shows the change with it.
+            if (frame.unconfirmed) this.options.onSaveUnconfirmed?.();
             pending.resolve(!asked && sent?.read ? sent.read.answered(frame) : frame.value);
-          else pending.reject(new HomeRefusalError(frame.error));
+          } else pending.reject(new HomeRefusalError(frame.error));
         } else if (frame.t === "invoke") {
           void this.answer(socket, { ...frame, channel: ownChannel(frame.channel) });
         } else if (frame.t === "unpaired") {

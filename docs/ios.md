@@ -1595,7 +1595,20 @@ A snapshot that holds the change retires its intent with nothing moving.
 A reply or a steer is held once the thread or transcript has more of the captain's messages than it showed at the tap, and a message once the last turn follows the one shown at the tap, since the computer writes the words its own way (trimmed, with a line for each picture).
 A snapshot whose card or task changed under the intent, such as a revised offer or a closed task, voids it quietly.
 A refusal takes the change back: the card returns to its place in the stack, the draft returns, and a short notice where the captain is says the computer's words, a pill at the top of the tab or a line at the record's foot, leaving after eight seconds or on a tap.
-An iPhone on its side has no room for the pill, so the same words stay on the place's own line until that place's next change or the upright pill shows them, as a refusal's did before: a card's line, whether or not it is the card up, the Tasks list's line for a card put aside again, and the composer's line for a message.
+A change the computer made,
+though its disk did not confirm the save (`unconfirmed`,
+`docs/connection.md`,
+"Requests"),
+stays made,
+and the same notice says that a power cut could undo it,
+as it does for work a press started (`inf:save:unconfirmed`).
+An iPhone on its side has no room for the pill,
+so a refusal's words stay on the place's own line until that place's next change or the upright pill shows them,
+as a refusal's did before:
+a card's line,
+whether or not it is the card up,
+the Tasks list's line for a card put aside again,
+and the composer's line for a message.
 An accepted change waits up to 15 seconds for the snapshot that shows it, then goes quietly, even when the phone reconnected meanwhile.
 A change whose answer was lost to a disconnect stays shown until the first snapshot after reconnecting, which retires it or takes it back with "Could not confirm the change.
 Check your computer before sending it again."

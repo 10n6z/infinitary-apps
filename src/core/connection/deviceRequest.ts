@@ -13,6 +13,7 @@ import {
 } from "@shared/ipc";
 import type { BrowserViewer } from "../browser/browserViews";
 import type { CoreActor, CoreDispatch } from "../dispatcher";
+import { asMade } from "../dispatcher/onceOnDisk";
 import type { LoopbackEnds } from "../placed/loopbackCaller";
 import { atOnce, inTurns, type Parts } from "../turnParts";
 import { whileAnswering } from "./answerNote";
@@ -84,7 +85,7 @@ function* answerParts(
     const value = terminalStepFor(outcome.value, reads);
     if (value !== outcome.value) pieces = yield* answerPieces(channel, value);
   }
-  return yield* resultParts(id, pieces, held);
+  return yield* resultParts(id, pieces, held, outcome.unconfirmed);
 }
 
 /** What answering a device's request reaches of the connection's run. */
@@ -229,12 +230,20 @@ export async function answerRequest(
     // desktop adapter stamps, with the contract's reach as the limit, so
     // the words it types are his own words (the captain's pick, FI3-709).
     // A computer that runs work asks as itself, by the pairing it proved.
-    const answered = await dispatch(
+    let unconfirmed = false;
+    const answer = dispatch(
       channel,
       frame.args,
       actor,
       client.role === "view" ? viewerOf(client) : undefined,
     );
+    // A view shows the change made and says the rest. A computer that runs work keeps what
+    // it told until the home holds it, so for it an unconfirmed save stays a refusal.
+    const answered = await (client.role === "view"
+      ? asMade(answer, () => {
+          unconfirmed = true;
+        })
+      : answer);
     const looked = lookFor(
       channel,
       channel.startsWith("inf:cards")
@@ -302,7 +311,7 @@ export async function answerRequest(
       homeName(),
     );
     await reply(
-      { ok: true, value: kinds },
+      { ok: true, value: kinds, unconfirmed },
       client.role === "view" ? terminalReadsOf(client) : undefined,
     );
   } catch (error) {
