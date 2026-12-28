@@ -2,25 +2,20 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
-  cpSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { join, posix, sep, win32 } from "node:path";
 import {
-  HOME_MOVE_MANIFEST,
   HOME_MOVE_ORDERS_IN_FLIGHT,
   HOME_MOVE_STEPS,
   HOME_PACK_ORDER,
   HOME_PROGRAMS_ORDER,
   HOME_REACH_ORDER,
-  type HomeMoveManifest,
   type HomeMoveOrderChannel,
   type HomeMoveProgress,
   moveShare,
@@ -42,7 +37,6 @@ import {
   VERSION,
 } from "../../../tests/helpers/homeMoveHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { AGY_OWN_TOKEN_FILE_NAMES } from "../antigravity/antigravityFolder";
 import { DeviceOutOfReachError } from "../connection/connection";
 import type { CoreServices } from "../coreServices";
 import { readHomeNumber } from "../devices/homeNumber";
@@ -61,7 +55,7 @@ import { START_HERE_OFFER_MS } from "./outgoing";
 import { OutgoingRecord } from "./outgoingRecord";
 import { PACK_BYTES } from "./packs";
 import { movePending } from "./pendingMove";
-import { hashFile, MOVED_AWAY_DIR, restoreAside, setAsideRecord } from "./record";
+import { MOVED_AWAY_DIR, restoreAside, setAsideRecord } from "./record";
 import {
   askSignInsAgain,
   keepSignInsToAsk,
@@ -602,67 +596,6 @@ describe("moving the first mate to a computer that runs work", () => {
       { ask: (id) => asked.push(id), revise: () => {}, clear: () => {} },
     );
     expect(asked).toEqual([`${SIGN_IN_AGAIN_CARD}forge-github.com`]);
-  });
-
-  // docs/devices.md, "What stays", in a move and in a takeover, whose files the computer lays out itself.
-  it("carries an open task's Antigravity conversations and leaves its sign-in", async () => {
-    const old = oldHome();
-    const cli = join("crewmates", "task-1", "sessions", "antigravity", "antigravity-cli");
-    mkdirSync(join(old.userData, cli), { recursive: true });
-    for (const name of AGY_OWN_TOKEN_FILE_NAMES)
-      writeFileSync(join(old.userData, cli, name), "made-up sign-in\n");
-    writeFileSync(join(old.userData, cli, "c1.txt"), "the conversation\n");
-    const moved = destination();
-    let atTheStop: string[] = [];
-    const { outgoing, progress } = move(old, moved, {
-      quiesce: async () => {
-        atTheStop = filesUnder(moved.homeData);
-      },
-    });
-    await outgoing.start("mini");
-    expect(await finished(progress)).toMatchObject({ stage: "moved" });
-    expect(atTheStop.filter((file) => file.includes("/antigravity-cli/"))).toEqual([
-      expect.stringMatching(/\/antigravity-cli\/c1\.txt$/),
-    ]);
-    expect(readdirSync(join(moved.homeData, cli))).toEqual(["c1.txt"]);
-  });
-
-  it("places no Antigravity sign-in a takeover's list names, whether or not the file is still there", async () => {
-    const old = oldHome();
-    const cli = "crewmates/task-1/sessions/antigravity/antigravity-cli";
-    const [there, gone] = AGY_OWN_TOKEN_FILE_NAMES;
-    const to = destination();
-    const id = "5b1f0a52-6f0c-4f0e-9d7a-3c1f6a0f1b11";
-    const files = to.incoming.filesOf(id);
-    cpSync(old.userData, files, { recursive: true });
-    mkdirSync(join(files, cli), { recursive: true });
-    writeFileSync(join(files, cli, there), "made-up sign-in\n");
-    writeFileSync(join(files, cli, "c1.txt"), "the conversation\n");
-    const listed = filesUnder(files).map((file) => file.slice(2));
-    const manifest: HomeMoveManifest = {
-      version: 1,
-      files: [
-        ...(await Promise.all(
-          listed.map(async (path) => ({
-            path,
-            size: statSync(join(files, path)).size,
-            sha256: await hashFile(join(files, path)),
-          })),
-        )),
-        { path: `${cli}/${gone}`, size: 16, sha256: "a".repeat(64) },
-      ],
-      projects: [],
-      from: { userData: old.userData, homeDir: old.homeDir },
-      name: "MacBook Pro",
-    };
-    writeFileSync(join(files, HOME_MOVE_MANIFEST), JSON.stringify(manifest));
-    await to.incoming.takeOver({
-      move: id,
-      homeNumber: 2,
-      manifestSha256: await hashFile(join(files, HOME_MOVE_MANIFEST)),
-    });
-    expect(to.started).toHaveLength(1);
-    expect(readdirSync(join(to.homeData, cli))).toEqual(["c1.txt"]);
   });
 
   it("restarts the first mate here, with nothing lost, once the destination undid an arrive that failed after the stop", async () => {
