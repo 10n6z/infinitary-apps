@@ -254,6 +254,9 @@ private struct PhoneOtherAnswered: Decodable, Sendable { let id: String?; let vi
         return target == nil || rows.first { $0.id == target }?.health == "needs_reauth"
     }
 
+    /// The notice also removes the kept file: for an account not added yet, on a computer that knows the request.
+    public var clientRemovable: Bool { target == nil && client?.kept == true && session.homeForgetsClient }
+
     /// The next account to add has no client of the person's kept yet.
     public var addNeedsSetup: Bool { Self.needsSetup(addClient) }
 
@@ -351,6 +354,17 @@ private struct PhoneOtherAnswered: Decodable, Sendable { let id: String?; let vi
 
     /// The notice's Replace client file: the setup for the same account, whose Cancel keeps the file kept now.
     public func replaceClient() { if stage == .notice { stage = .setup } }
+
+    /// The notice's Remove client file: the computer forgets the file and its secret, and the setup opens. Refused, the
+    /// notice stays and says why.
+    public func removeClient() async {
+        guard stage == .notice else { return }
+        busy = true; problem = nil; defer { busy = false }
+        do {
+            take(try await session.request(.forgetClient, args: [PhoneGoogleWords.kind], as: PhoneIntegrations.self))
+            if stage == .notice { stage = .setup }
+        } catch { problem = error.localizedDescription }
+    }
 
     public func declineSetup() { if stage == .setup { stage = .idle } }
 
