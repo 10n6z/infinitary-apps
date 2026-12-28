@@ -49,7 +49,7 @@ test("a counting row is read however late its card's body draws", async () => {
   for (const frame of [1, 2, 3, 4, 30]) {
     const card = screenOf(
       `<div style="width:200px;height:120px;overflow-y:auto">
-        <iframe srcdoc="<p>Soundings</p>" title="Soundings body" style="display:block;height:0;border:0"></iframe>
+        <iframe sandbox srcdoc="<p>Soundings</p>" title="Soundings body" style="display:block;height:0;border:0"></iframe>
         <div data-files>${"<div>spec.md</div>".repeat(4)}</div>
       </div>`,
     );

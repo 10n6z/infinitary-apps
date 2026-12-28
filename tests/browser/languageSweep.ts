@@ -133,10 +133,12 @@ const nextTurn = (view: Window) =>
 /** What the screen has started and not finished, or undefined when nothing is under way. */
 function underWay(doc: Document): string | undefined {
   if (doc.fonts.status === "loading") return "a font is loading";
-  // A card's body draws in a process of its own and then tells its card how
-  // tall it is. The page stands still meanwhile, so no count of still frames
-  // shows that a slow body is still to come.
-  const body = doc.querySelector<HTMLIFrameElement>("iframe[srcdoc]:not([data-frame-drawn])");
+  // A card's body draws in a sandboxed frame, a process of its own, and then
+  // tells its card how tall it is. The page stands still meanwhile, so no
+  // count of still frames shows that a slow body is still to come.
+  const body = doc.querySelector<HTMLIFrameElement>(
+    "iframe[sandbox][srcdoc]:not([data-frame-drawn])",
+  );
   if (body) return `${JSON.stringify(body.title)} has not drawn`;
   const ending = doc
     .getAnimations()
