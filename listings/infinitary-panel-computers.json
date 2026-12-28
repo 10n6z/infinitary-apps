@@ -1,0 +1,17 @@
+{
+  "id": "infinitary-panel-computers",
+  "kind": "panel",
+  "name": "infinitary-panel-computers",
+  "description": "See CPU, memory, disk, and GPU usage when available across the computers connected to Infinitary.",
+  "author": "kunchenguid",
+  "repository": "https://github.com/kunchenguid/infinitary-panel-computers",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "d768aa43de771dea143fed7307e12057beed7ea5",
+      "listedOn": "2026-12-28"
+    }
+  ],
+  "repositoryId": 1515777625
+}
