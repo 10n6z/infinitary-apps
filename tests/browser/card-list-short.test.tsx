@@ -143,4 +143,9 @@ test("with the put-aside cards open on a short page, every row can be scrolled t
     expect(unreached(waitingRows()), `waiting rows out of reach on ${short.name}`).toEqual([]);
     expect(unreached(asideRows()), `put-aside rows out of reach on ${short.name}`).toEqual([]);
   }
+
+  // The language check after the test draws the first screen from the same
+  // page's saved draft, which a first screen never holds.
+  await userEvent.fill(page.elementLocator(messageBox() as HTMLTextAreaElement), "");
+  await expect.poll(() => messageBox()?.value).toBe("");
 });
