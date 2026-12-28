@@ -6,7 +6,8 @@ import { z } from "zod";
 /**
  * One file of the public registry as this home keeps it: read from GitHub's plain file host with the same
  * request from every install, kept on disk so a start with no network still has it, and not sent again
- * while it has not changed. The list (./listingIndex.ts), and its add totals and contents (./listingFacts.ts),
+ * while it has not changed. The list (./listingIndex.ts), its add totals and contents (./listingFacts.ts)
+ * and what its pictures are (./listingPictures.ts)
  * are each one of these; this class is the one writer of the kept file.
  */
 

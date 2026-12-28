@@ -227,6 +227,12 @@ every mix of the conditions and the dropped failures;
 `tests/e2e/listed-adds.spec.ts` reads the request a real add sends,
 and that none is sent with Diagnostics off.
 
+Opening Community also asks for `details.json` beside the list,
+with the same headers,
+and for the pictures of the panels scrolled to,
+each a plain GET with the one `User-Agent` to its author's public repository on GitHub's file host.
+Every install sends the same request for a picture, and a kept one is not asked for again (`docs/personal-panels.md`, "A panel's picture").
+
 ### The body, exactly
 
 Each event is one POST to the endpoint's `/api/send`, Umami's event shape, with this body and nothing more (`buildDiagnosticBody`):
