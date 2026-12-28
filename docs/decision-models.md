@@ -94,7 +94,15 @@ and the client's model-specific output allowance - holding the account's shared 
 The question asks for one word, but Claude's output includes hidden thinking that cannot universally be disabled: imposing Pi's 64-token cap can leave no text at all (INF-1451).
 The adapter's 15-second wall clock bounds the whole call, and the question stays at low effort without an answer-only output cap on Claude.
 An answer the cap cuts short is still the answer, read as Pi reads it (the one option word in the text): `maxTurns` does not stop the client's own output-limit recovery, which re-asks within milliseconds up to three times, so the classifier reads the cut-short text off the first request (its typed `max_tokens` stop rides the streamed `message_delta`) and stops the client; the one re-ask already sent is dropped unanswered.
-Claude competes in the same low-first walk as every other provider (the owner's Q3 a); a Claude model binds only through its account, never the base runtime, and a backend with no factory is passed over.
+Claude competes in the same low-first walk as every other provider (the owner's Q3 a);
+a Claude model binds only through its account,
+never the base runtime,
+and so does any provider the person has an account of,
+on or off (`managed`);
+one with no account to take the question,
+such as one whose Use on leaves the project out,
+is passed over for the next model,
+and so is a backend with no factory.
 A typed cut-off the call sees is recorded on the account (`noteCutOff`, `docs/quota.md`), which takes the account's models out of the pool until a fact changes; the answer is the abstention with `provider` as its reason, like any failed turn.
 
 The adapter asks each question of a set in its own call, unless the asker sets `together` on its `DecisionCaller`.
