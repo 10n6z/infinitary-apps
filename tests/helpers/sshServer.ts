@@ -15,7 +15,7 @@ import { APPIMAGE_LIBRARIES } from "../../src/core/devices/farSystems";
 import { shellWord } from "../../src/core/devices/joinCommand";
 import type { SshProgram } from "../../src/core/devices/ssh";
 import { claimedPort } from "./claimedPort";
-import { scratchDir, socketScratchDir } from "./scratchDirs";
+import { plainPath, scratchDir, socketScratchDir } from "./scratchDirs";
 
 /**
  * A throwaway SSH server on loopback, for the home reaching "another Mac"
@@ -165,6 +165,17 @@ function processTree(pid: number): number[] {
  */
 function configWord(path: string): string {
   return `"${path}"`;
+}
+
+/**
+ * Each stand-in that is a path by a name that stays one word wherever the
+ * home's command quotes it (`plainPath`); a stand-in written as shell text,
+ * such as a quoted program and its flag, stays as written.
+ */
+function plainPrograms(programs: Record<string, string> = {}): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(programs).map(([from, to]) => [from, to.startsWith("/") ? plainPath(to) : to]),
+  );
 }
 
 function keygen(path: string, passphrase = ""): string {
@@ -450,7 +461,7 @@ export async function startSshServer(
         "}",
         // A request on a control socket carries no remote command to prefix.
         'let command = args.includes("-O") ? undefined : args.pop();',
-        `for (const [from, to] of Object.entries(${JSON.stringify({ ...options.downloads, ...options.programs })})) if (command) command = command.split(from).join(to);`,
+        `for (const [from, to] of Object.entries(${JSON.stringify({ ...options.downloads, ...plainPrograms(options.programs) })})) if (command) command = command.split(from).join(to);`,
         // Another Mac cannot read the home computer's locality challenge.
         ...(options.elsewhere
           ? [
