@@ -792,6 +792,7 @@
         "!src/core/plugins/installSources.installer.test.ts",
         "!src/core/plugins/listingCheck.integration.test.ts",
         "!tests/registry-fresh-checkout.integration.test.ts",
+        "!tests/copy-record.integration.test.ts",
         "!src/core/listings/shareCommand.integration.test.ts",
         "!src/core/listings/sharePublish.integration.test.ts",
         "!src/core/listings/shareStopped.bounded.integration.test.ts",
