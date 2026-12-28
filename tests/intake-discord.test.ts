@@ -24,15 +24,13 @@ import {
 } from "./helpers/intakeGitHub";
 
 const PERSON = "discord-thread-1452000000000000001";
-const mark = writeDiscordMark({
-  thread: "1452000000000000001",
-  message: "1452000000000000009",
-  matter: 1,
-});
-const fromDiscord = (): Issue => ({
+const markOf = (thread: string, message: string) =>
+  writeDiscordMark({ thread, message, matter: 1 });
+const mark = markOf("1452000000000000001", "1452000000000000009");
+const fromDiscord = (held = mark): Issue => ({
   ...untouched(["needs triage", "from-discord"]),
   author: FILING_ACCOUNT,
-  body: `The board stays empty after an update.\n\n### Infinitary version\n\n0.8.21\n\n${mark}`,
+  body: `The board stays empty after an update.\n\n### Infinitary version\n\n0.8.21\n\n${held}`,
 });
 /** GitHub's side answers `issue` with a draft of `kind` that says `said`. */
 async function answers(issue: Issue, kind: Kind, said?: string) {
@@ -96,7 +94,18 @@ describe("a reply to a person on Discord", () => {
   });
 });
 
-it("gives the reader one name for one person's issues, with the fields they already gave", async () => {
+it("gives the reader one name for every issue of one thread, and another for another thread's", async () => {
+  const authors = [];
+  for (const held of [
+    mark,
+    markOf("1452000000000000001", "1452000000000000014"),
+    markOf("1452000000000000002", "1452000000000000014"),
+  ])
+    authors.push((await readItems(fakeGitHub(fromDiscord(held)).gh)).items[0].author);
+  expect(authors).toEqual([PERSON, PERSON, "discord-thread-1452000000000000002"]);
+});
+
+it("gives the reader a carried-over answer as its author's, with the fields they already gave", async () => {
   const issue = fromDiscord();
   issue.comments.push({
     login: FILING_ACCOUNT,
