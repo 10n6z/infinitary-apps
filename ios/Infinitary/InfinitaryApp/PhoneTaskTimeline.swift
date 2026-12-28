@@ -61,10 +61,9 @@ struct PhoneTaskTimelineView: View {
             Group {
                 if stacked {
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: PhoneTheme.space2) {
-                            name(lane).frame(maxWidth: .infinity, alignment: .leading)
-                            // The name wraps; the total keeps its one line whole.
-                            total(lane).layoutPriority(1)
+                        NameAndTotal {
+                            name(lane)
+                            total(lane, wraps: true)
                         }
                         track(lane)
                     }.padding(.vertical, 6)
@@ -89,8 +88,8 @@ struct PhoneTaskTimelineView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func total(_ lane: PhoneTaskTime.LaneRead) -> some View {
-        Text(length(lane.totalMs)).font(PhoneFont.data).foregroundStyle(PhoneTheme.secondary).lineLimit(1)
+    private func total(_ lane: PhoneTaskTime.LaneRead, wraps: Bool = false) -> some View {
+        Text(length(lane.totalMs)).font(PhoneFont.data).foregroundStyle(PhoneTheme.secondary).lineLimit(wraps ? nil : 1)
             .accessibilityIdentifier("task-time-total")
     }
 
@@ -130,5 +129,41 @@ struct PhoneTaskTimelineView: View {
         case .merging: Rectangle().fill(PhoneTheme.accentDim).overlay(Rectangle().strokeBorder(PhoneTheme.accent, lineWidth: 1))
         case .nothingRecorded: Rectangle().strokeBorder(PhoneTheme.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
         }
+    }
+}
+
+/// A stacked lane's name and its total on one line, the name wrapping in what the total leaves, while the total leaves
+/// the name a third of the row. A longer total, such as Polish's `23 godz. 59 min` at the largest text, which can be
+/// wider than the row, goes under the name and wraps there, so neither ends in an ellipsis.
+private struct NameAndTotal: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(room: proposal.width, subviews)
+        return CGSize(width: proposal.width ?? frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        // The room it was measured in, not `bounds`, whose rounding could leave the name a hair less than it was measured in.
+        for (view, frame) in zip(subviews, frames(room: proposal.width ?? bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    /// The name's frame, then the total's.
+    private func frames(room: CGFloat?, _ subviews: Subviews) -> [CGRect] {
+        guard subviews.count == 2 else { return [] }
+        let name = subviews[0], total = subviews[1], gap = PhoneTheme.space2
+        let line = total.sizeThatFits(.unspecified)
+        guard let room else {
+            let named = name.sizeThatFits(.unspecified)
+            return [CGRect(origin: .zero, size: named), CGRect(x: named.width + gap, y: 0, width: line.width, height: line.height)]
+        }
+        if line.width + gap <= room * 2 / 3 {
+            let width = room - gap - line.width
+            let named = CGSize(width: width, height: name.sizeThatFits(.init(width: width, height: nil)).height)
+            return [CGRect(origin: .zero, size: named), CGRect(x: room - line.width, y: 0, width: line.width, height: line.height)]
+        }
+        let named = CGSize(width: room, height: name.sizeThatFits(.init(width: room, height: nil)).height)
+        let under = CGSize(width: room, height: total.sizeThatFits(.init(width: room, height: nil)).height)
+        return [CGRect(origin: .zero, size: named), CGRect(origin: CGPoint(x: 0, y: named.height + 4), size: under)]
     }
 }
