@@ -618,9 +618,18 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       needs: { watch: { outputs: { failed: "true" } } },
     },
   },
+  {
+    file: "contributor-stop.yml",
+    trigger: "Pull request",
+    scenario: {
+      github: { event_name: "workflow_dispatch" },
+      inputs: { run: 52100000001, attempt: 2 },
+      needs: { watch: { outputs: { failed: "true" } } },
+    },
+  },
   // The failed-check note (failed-checks.yml, docs/public-ci.md "Outside
   // contributors"): a check workflow finishing for an outside pull request,
-  // and a dry run started by hand.
+  // by GitHub's event or by the run's id, and a dry run started by hand.
   {
     file: "failed-checks.yml",
     trigger: "Pull request",
@@ -639,8 +648,13 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
   },
   {
     file: "failed-checks.yml",
+    trigger: "Pull request",
+    scenario: { github: { event_name: "workflow_dispatch" }, inputs: { run: 52100000001 } },
+  },
+  {
+    file: "failed-checks.yml",
     trigger: "Manual request",
-    scenario: { github: { event_name: "workflow_dispatch" } },
+    scenario: { github: { event_name: "workflow_dispatch" }, inputs: { pull: 35 } },
   },
   // A batch's jobs GitHub never placed (unplaced-jobs.yml, docs/testing.md "A
   // job GitHub never placed"): a batch pull request's check that did not
@@ -802,6 +816,30 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     file: "intake-lab.yml",
     trigger,
     scenario: { github: { event_name, ref: "refs/heads/main" } },
+  })),
+  // The start of reviewed outside checks (outside-start.yml, docs/public-ci.md
+  // "Starting a reviewed version"): its timer, the end of main's run, a
+  // review's pass, and a start by hand.
+  ...(
+    [
+      ["Every 15 minutes", "schedule"],
+      ["Main push", "workflow_run"],
+      ["Pull request comment", "issue_comment"],
+      ["Manual request", "workflow_dispatch"],
+    ] as const
+  ).map(([trigger, event_name]) => ({
+    file: "outside-start.yml",
+    trigger,
+    scenario: {
+      github: {
+        event_name,
+        ref: "refs/heads/main",
+        event: {
+          issue: { pull_request: {} },
+          comment: { body: `<!-- infinitary-review-pass v1 sha=${"a".repeat(40)} -->` },
+        },
+      },
+    },
   })),
   // The waiting-on-author timer (waiting-on-author.yml, docs/public-ci.md
   // "Intake"): its daily run, and a run started by hand.

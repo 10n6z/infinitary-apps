@@ -49,7 +49,7 @@ export const REQUIRED = Object.freeze([
  */
 const UPDATE_MARK = /<!-- infinitary-crew-update v1 from=([0-9a-f]{40}) to=([0-9a-f]{40}) -->/g;
 /** GitHub's collaborator permissions that can write to the project. */
-const WRITERS = new Set(["admin", "write"]);
+export const WRITERS = new Set(["admin", "write"]);
 /** At most this many updates in a row, so a cycle of marks ends. */
 const MOST_UPDATES = 20;
 

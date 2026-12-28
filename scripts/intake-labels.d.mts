@@ -19,6 +19,8 @@ export const NEEDS_MAINTAINER: string;
 export const HANDOFF_LABELS: readonly string[];
 /** The commit statuses main's branch rule requires of an outside pull request. */
 export const REQUIRED: readonly string[];
+/** GitHub's collaborator permissions that can write to the project. */
+export const WRITERS: ReadonlySet<string>;
 /** Takes a label off an item; one already off is no error. */
 export function removeLabel(target: {
   github: unknown;

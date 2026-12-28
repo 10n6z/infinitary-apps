@@ -61,8 +61,8 @@ name: ci
 # Ubuntu, Mac and Windows. The fresh
 # Windows 11 check waits for the next alpha's release check; the signed
 # installer checks, signing and TestFlight run only from main. A pull request runs the
-# check files it carries, so the owner's approval of each run, not this
-# routing, keeps a contributor off the project's machines.
+# check files it carries, so GitHub's hold on each outside run until a review
+# passed it, not this routing, keeps a contributor off the project's machines.
 
 on:
   # Linux-only branch validation.
