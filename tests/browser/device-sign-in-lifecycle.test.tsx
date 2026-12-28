@@ -329,15 +329,18 @@ test("signing one GitHub account in again on a computer names it and draws its c
 
 test("a refused sign-out of a computer's account says why under that account's row", async () => {
   const at = gitHubAccounts([OCTO, OCTO_WORK]);
+  // As Electron hands a refusal to the window: wrapped in its method and class names.
   at.bridge.answer("inf:forges:sign-out", () => {
-    throw new Error("Work computer is out of reach.");
+    throw new Error(
+      "Error invoking remote method 'inf:forges:sign-out': Error: Work computer is out of reach, so nothing was sent.",
+    );
   });
   try {
     const row = await accountRow(WORK_KEY);
     await userEvent.click(row.querySelector(".fm-forges-menu button") as HTMLElement);
     await userEvent.click(page.getByRole("menuitem", { name: "Sign out" }));
     const problem = await shown('[data-device-forge-problem="work"]');
-    expect(problem.textContent).toContain("Work computer is out of reach.");
+    expect(problem.textContent).toBe("Work computer is out of reach, so nothing was sent.");
     expect(blockOf(row)?.contains(problem)).toBe(true);
     expect(at.bridge.requests("inf:forges:sign-out")).toEqual([[WORK_KEY, "work"]]);
   } finally {

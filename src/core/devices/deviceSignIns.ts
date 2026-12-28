@@ -1265,12 +1265,17 @@ export class DeviceSignIns {
    */
   async signOutForge(deviceId: string, key: string): Promise<{ ok: true }> {
     this.computer(deviceId);
-    const forges = this.said.get(deviceId)?.signIns?.forges;
-    const held = forges?.signIns.map((signIn) => signIn.key ?? signIn.host);
-    if (held && !held.includes(key))
-      throw new Error(
-        `${this.who(deviceId)} has no sign-in to ${key}. Signed in: ${held.join(", ") || "none"}.`,
+    const held = this.said.get(deviceId)?.signIns?.forges?.signIns;
+    if (held && !held.some((signIn) => (signIn.key ?? signIn.host) === key)) {
+      // A further account's key means nothing to a person: its host does, and each other's login.
+      const host = hostOfSignInKey(key);
+      const named = held.map(({ host: on, login }) =>
+        login && held.filter((other) => other.host === on).length > 1 ? `${on} (${login})` : on,
       );
+      throw new Error(
+        `${this.who(deviceId)} has no sign-in to ${key === host ? host : `that account on ${host}`}. Signed in: ${named.join(", ") || "none"}.`,
+      );
+    }
     try {
       await this.options.work.ask(deviceId, "inf:sign-ins:forge-out", [{ host: key }]);
     } catch (error) {

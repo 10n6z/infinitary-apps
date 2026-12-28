@@ -1233,6 +1233,7 @@
   "settingsForgeSignInAgainState": "vuelve a iniciar sesión",
   "settingsForgeSignInTo": "Iniciar sesión en {host}",
   "settingsForgeSignOut": "Cerrar sesión",
+  "settingsForgeSignOutFailed": "No se pudo cerrar sesión. Inténtalo de nuevo.",
   "settingsForgeSignedIn": "sesión iniciada",
   "settingsForgeSignedInChecking": "sesión iniciada · comprobando",
   "settingsForgeSignedInUnreachable": "sesión iniciada · no se pudo conectar con {host}",

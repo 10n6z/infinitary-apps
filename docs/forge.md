@@ -740,7 +740,8 @@ A computer that runs work (`docs/helper.md`) signs in to GitHub, GitHub Enterpri
   The first mate signs a computer out the same way,
   with `forge-sign-out` and that computer's `deviceId` (`inf:forges:sign-out`'s last element,
   `DeviceSignIns.signOutForge`),
-  which refuses a key the computer holds no sign-in under and names the ones it does.
+  which refuses a key the computer holds no sign-in under,
+  in words that name the host and the sign-ins it does hold, never a key.
 - **Several accounts there.**
   Once the computer is signed in to a host with a code,
   its group's foot holds that host's chip,

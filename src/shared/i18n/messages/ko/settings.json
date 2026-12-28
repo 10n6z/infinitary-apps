@@ -1189,6 +1189,7 @@
   "settingsForgeSignInAgainState": "다시 로그인 필요",
   "settingsForgeSignInTo": "{host}에 로그인",
   "settingsForgeSignOut": "로그아웃",
+  "settingsForgeSignOutFailed": "로그아웃하지 못했어요. 다시 시도해 주세요.",
   "settingsForgeSignedIn": "로그인됨",
   "settingsForgeSignedInChecking": "로그인됨 · 확인 중",
   "settingsForgeSignedInUnreachable": "로그인됨 · {host}에 연결할 수 없음",
