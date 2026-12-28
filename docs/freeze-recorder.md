@@ -463,6 +463,10 @@ it can close a port while the new program still holds a copy of it;
 the connection waits that out before it listens there again (`docs/connection.md`,
 "When and where it listens").
 
+Chromium collects the app's own helper processes the same way, on the app's main thread, whoever asked for their end.
+Such a stall is a wait named `(anonymous)` in Electron's `browser_init`, where the helper's exit is told to the app.
+So a helper that would end many times a minute is kept instead, such as the one task commands run in (`docs/axi-commands/kept-process.md`).
+
 Two kinds of program still start on the main thread, so the wait stays possible there:
 
 - One that talks both ways while it runs, or whose process number its caller needs at once.

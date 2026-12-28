@@ -682,7 +682,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   The placed integration fixture and the Ubuntu update browser trace share `stopPlacedWorld`, which stops the world before draining those refreshes, even if a stop failed.
   A computer that runs work in the placed tests stops only once it has answered the orders it was still answering, as its own process would end with them (`world` in `tests/helpers/placedWorld.ts`): a keep still running there wrote its answer into the computer's folder after the file had removed it.
   The leaked 300k-entry temp dir of 2026-09 made every mkdtemp cost seconds.
-- The command process a test forks: `bundleAxiProcess()` (`tests/helpers/axiProcessBundle.ts`) builds `src/core/axi/axiProcess.ts` into one file with Vite.
+- The command process a test forks: `bundleAxiProcess()` (`tests/helpers/axiProcessBundle.ts`) builds `src/core/axi/axiProcess.ts` with Vite.
   Under Vitest, every file of a run gets one build, made the first time a file that imports the helper loads, in a Node process that Vitest's own process starts (`tests/helpers/axiProcessRunBundle.ts`), into a folder of the run's root that the global setup removes before its leftover scan.
   Built inside a test worker, the build's heap joined the file's own: `placedCallbacks.test.ts` asked six times, and its worker ran past the 2 GB heap V8 gives Node on GitHub's 7 GB macos-15 runner (INF-16717; `tests/helpers/axiProcessBundle.test.ts`).
   Importing the helper waits for that build, so it is done before a file's first test or hook and no limit of theirs covers it: a file imports it at its top level, never inside a test (`tests/helpers/axiProcessBundle.test.ts`).
