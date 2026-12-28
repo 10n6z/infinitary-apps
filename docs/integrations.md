@@ -2,6 +2,7 @@
 
 An integration is a connection to something outside the person's projects, signed in as the person, that the first mate, every crewmate, Automation and every panel can reach.
 GitHub is the first kind, an MCP server the second, and Google, for Gmail, Calendar, Drive, Docs and Sheets, the third.
+A panel of the captain's own that offers actions is one too, with no sign-in and not reached by other panels ("A panel's own actions").
 The captain's design is INF-775: one core primitive, a Settings tab, the same reach for the person and the first mate, and every agent reaching what is added.
 The captain's principle of 2026-11-02 extends it to every surface: the first mate, a crewmate, Automation and every panel reach a service outside your projects through an integration, with the same connections, actions, rules and answers, and no surface brings its own sign-in, key or approval (`docs/principles.md`).
 
@@ -153,7 +154,8 @@ A panel never calls another panel: the kind's rows are not among what a panel's 
 An offered action that itself calls an integration does so as its panel, under what the panel's manifest names.
 A panel that is off, in safe mode, stopped, paused, loading or being changed keeps its row, and a call to it is refused with that reason before any ask and starts nothing.
 A call whose panel process ends under it, or that has no answer after `PANEL_OFFER_WAIT_MS`, is told as an outcome nobody knows, never as a failure, since the action may have written.
-What an action answers is data: it arrives fenced, and a panel that read words of a kind kept for a while ("Data from outside") has its answers fenced and kept as the shortest-kept of them.
+What an action answers is data: it arrives fenced, and what one throws follows the app's own words for it.
+A panel that read words of a kind kept for a while ("Data from outside") has both fenced and kept as the shortest-kept of them.
 The connection's id is `panel-` and the panel's id; removing the panel ends its rules, while turning the panels off or dropping an offer keeps them.
 Settings draws the row under **Connections** marked as the captain's panel,
 with its switches,
