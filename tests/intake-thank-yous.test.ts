@@ -73,6 +73,8 @@ type Thing = {
   labels: Set<string>;
   comments: Said[];
   everReleased: boolean;
+  /** When someone opened it again. */
+  reopened: number[];
 };
 const thing = (over: Partial<Thing> = {}): Thing => ({
   number: 412,
@@ -84,6 +86,7 @@ const thing = (over: Partial<Thing> = {}): Thing => ({
   labels: new Set(["bug"]),
   comments: [],
   everReleased: false,
+  reopened: [],
   ...over,
 });
 const crewSays = (at: number, mark?: string, login = MAINTAINER): Said => ({
@@ -140,9 +143,10 @@ function gitHubWith(
     }),
     readAll: async (path: string) =>
       path.includes("/events")
-        ? item.everReleased
-          ? [{ event: "labeled", label: { name: "released" } }]
-          : []
+        ? [
+            ...(item.everReleased ? [{ event: "labeled", label: { name: "released" } }] : []),
+            ...item.reopened.map((at) => ({ event: "reopened", created_at: iso(at) })),
+          ]
         : item.comments.map((c) => ({
             created_at: iso(c.at),
             user: { login: c.login, type: c.type },
@@ -394,7 +398,8 @@ describe("the reply", () => {
   });
 
   // Formal verification, bounded: every order of up to four of these events, then two clean runs.
-  it("reaches an item at most once, whatever fails and whoever acts between runs", async () => {
+  // That a thanked issue ends closed is the approved plan's own point: open issues are what it cuts.
+  it("reaches an item at most once and leaves it closed, whatever fails and whoever acts between runs", async () => {
     const events = [
       "clean run",
       "post lost",
@@ -436,13 +441,20 @@ describe("the reply", () => {
         } else if (event === "reporter writes") item.comments.push(reporterSays(clock));
         else if (event === "crew replies") item.comments.push(crewSays(clock));
         else if (event === "label taken off") item.labels.delete("released");
-        else item.state = "open";
+        else if (item.state === "closed") {
+          item.state = "open";
+          item.reopened.push(clock);
+        }
         if (thanks(item) > 1) expect.fail(`thanked twice: ${sequence.join(", ")}`);
       }
       const wrote = sequence.includes("reporter writes");
       if (!wrote && thanks(item) !== 1) expect.fail(`never thanked: ${sequence.join(", ")}`);
       if (!wrote && !sequence.includes("label taken off") && !item.labels.has("released"))
         expect.fail(`never labeled: ${sequence.join(", ")}`);
+      // Only a person's reopening leaves it open, and no later run closes it on them.
+      const open = item.reopened.length > 0;
+      if (!wrote && (item.state === "open") !== open)
+        expect.fail(`${item.state} at the end: ${sequence.join(", ")}`);
     }
   }, 60_000);
 

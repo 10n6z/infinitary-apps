@@ -16,7 +16,7 @@ import { applyDisposition, readMark } from "../triage-mark.mjs";
 import { checkDraft, readMethodTemplates, renderThankYouBody, renderWelcomeRelease } from "./draft-check.mjs";
 import { isComplete, outsideIssueWork } from "./outside-issue.mjs";
 import { isAutomation, isBotCrewReply, loginOf, WRITES } from "./outside.mjs";
-import { appOfCommit, DESKTOP, publicRelease, readStore } from "./public-release.mjs";
+import { appOfLine, DESKTOP, publicRelease, readStore } from "./public-release.mjs";
 import { GITHUB_THANKS, readThanksSetting, SETTING_FILE } from "./sending.mjs";
 import { gitHubReader } from "./shadow/github.mjs";
 import { readReleases } from "./shadow/releases.mjs";
@@ -167,7 +167,7 @@ export async function candidates({ gh, repository, cwd, ref = "HEAD", now = Date
     if (work.lines.length === 0) out = { waits: "a commit that names it" };
     else {
       try {
-        const lines = work.lines.map(({ commit, app }) => ({ commit, app: app ?? appOfCommit(commit, cwd) }));
+        const lines = work.lines.map((line) => ({ commit: line.commit, app: appOfLine(line, cwd) }));
         // Asked once, and only for work that needs it: an App Store that does not answer holds no desktop reply.
         if (lines.some(({ app }) => app !== DESKTOP)) offered ??= await store();
         out = publicRelease({ work: lines, releases, store: offered ?? null, repository, cwd });
@@ -203,9 +203,18 @@ export async function thankAll({ github, gh, owner, repo, items, canWrite, mainS
       }
     }
   };
-  /** Whether the released label was ever on the item: someone took it off then, so it stays off. */
-  const wasLabeled = async (number) =>
-    (await gh.readAll(`/{repo}/issues/${number}/events?per_page=${PAGE}`)).some((event) => event.event === "labeled" && event.label?.name === RELEASED);
+  /**
+   * What people did since a thank-you landed: `labeled` when its label was once on, so someone took
+   * it off, and `reopened` when someone opened the item again. Neither is undone.
+   */
+  const sinceThanked = async (item) => {
+    const events = await gh.readAll(`/{repo}/issues/${item.number}/events?per_page=${PAGE}`);
+    const thankedAt = Math.min(...item.comments.filter((each) => each.mark === RELEASED).map((each) => each.at));
+    return {
+      labeled: events.some((event) => event.event === "labeled" && event.label?.name === RELEASED),
+      reopened: events.some((event) => event.event === "reopened" && Date.parse(event.created_at) >= thankedAt),
+    };
+  };
   const mark = (item) =>
     again(() =>
       applyDisposition({
@@ -229,7 +238,12 @@ export async function thankAll({ github, gh, owner, repo, items, canWrite, mainS
     try {
       item = await readItem(gh, number, canWrite);
       step = judge({ item, work, out });
-      if (step.do === "mark" && (await wasLabeled(number))) step = { do: "skip", why: "someone took its label off" };
+      if (step.do === "mark") {
+        const { labeled, reopened } = await sinceThanked(item);
+        if (labeled) step = { do: "skip", why: "someone took its label off" };
+        // Labeled as it stands, so the item is not closed on whoever opened it.
+        else if (reopened) item = { ...item, state: "closed" };
+      }
       if (step.release) draft = draftFor({ item, step, repository: `${owner}/${repo}` });
     } catch (error) {
       add("left", { failed: true, why: error.message });

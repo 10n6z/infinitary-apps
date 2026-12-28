@@ -38,6 +38,9 @@ const pathsOf = (commit, cwd) => git(["diff", "--name-only", "--no-renames", "-z
 
 export const appOfCommit = (commit, cwd) => appOfPaths(pathsOf(commit, cwd));
 
+/** The app a line's work reaches people through: the one it names, or its commit's. */
+export const appOfLine = ({ commit, app }, cwd) => app ?? appOfCommit(commit, cwd);
+
 /** What the App Store offers now, `{ version, releasedAt }`; null when it lists no version. */
 export async function readStore(fetchImpl = fetch) {
   const response = await fetchImpl(STORE_LOOKUP, { signal: AbortSignal.timeout(STORE_TIMEOUT_MS) });

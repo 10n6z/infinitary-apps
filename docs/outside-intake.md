@@ -134,11 +134,14 @@ Outside intake hand-off, while it is on, is the same yes at each hand-off of Git
 Outside intake thank-yous, while it is on, is the maintainer's standing yes to start one thank-you send task for each release of the project's repository that GitHub tells it was published,
 and the one round that task asks for ("A round for waiting tasks").
 None allows a reply, check start or merge.
-A reply goes out with no click in two ways only:
+A reply goes out with no click in three ways only:
 from a send or picks task, or a review sending its own clear `changes-requested` reply, on the intake direction ("The intake direction"),
 and,
 while `GITHUB_REPLIES` is true,
-from GitHub's side as a bug's first reply that its gate passed and that leaves the issue open ("On GitHub").
+from GitHub's side as a bug's first reply that its gate passed and that leaves the issue open ("On GitHub"),
+and,
+while `GITHUB_THANKS` is true,
+from GitHub's side as a thank-you for shipped work or the reply that part of it shipped ("Thanked on GitHub").
 A run starts only on a review's pass of that exact version,
 on the maintainer's click on a review's run card,
 or on a pass or click it already carries ("Check starts"),
@@ -2266,8 +2269,9 @@ It starts when a release run on `main` succeeds, every four hours, and by hand, 
    A commit whose line names no phone app is a phone app's only when every file it ships is in `ios/` or `android/`.
 3. Reads the item again, and of its comments who wrote each, when, and the crew's mark.
 4. Fills the template of "The thank-you send task", without the reproduced sentence, checks it with `draft-check.mjs` and posts it once.
-   A post GitHub does not answer is never sent again; a later run finds the reply by its mark and only adds the label.
-5. Closes and labels the item itself, since a workflow's own comment starts no other workflow.
+   A post GitHub does not answer is never sent again; a later run finds the reply by its mark and does only step 5.
+5. Closes the item and then labels it, since a workflow's own comment starts no other workflow.
+   When either fails, a later run finishes it, but never closes an item someone opened again since the reply.
 
 An open issue labeled `pr-welcome`,
 some of whose parts are out,
@@ -2288,7 +2292,8 @@ The list step of a round whose brief says "none today" runs `node scripts/intake
 saves the read it prints, and runs it again until it prints no read.
 It then prints `drop` lines for the waiting tasks whose item is thanked,
 and `round for` lines for those with nothing left to wait for that GitHub does not answer,
-such as a merged fix with no line.
+such as a merged fix with no line, or any work on Android.
+Work on iPhone it leaves to GitHub, however long the App Store takes.
 It counts a waiting task with nothing left to wait for whatever its `moment_tag`, or with none,
 so a task filed without one is asked about each day instead of waiting for good.
 
@@ -2552,7 +2557,9 @@ and files the template thank-you in its drafts follow-up when that section's che
 such as a merged fix whose commit carries no line,
 naming the release by its tag, the waiting task and each task on its list by key, and marking it a thank-you.
 For work on a phone app alone, `node scripts/intake/public-release.mjs COMMIT ...` says whether the App Store's version holds it, and which.
-An issue whose lines are whole (`node scripts/intake/outside-issue.mjs --issue N`) it leaves to GitHub until the release holding them has been out for a day.
+For work on Android, an `android-v` tag says only that Play's internal track has it:
+the round answers once a successful run of `android-release.yml` moved a build that holds it to production, and leaves the waiting task for a later day until then.
+An issue whose lines are whole (`node scripts/intake/outside-issue.mjs --issue N`) and name no work on Android it leaves to GitHub until the release holding them has been out for a day.
 It files the reply for a fix the report did not lead to in its drafts follow-up too,
 or the unanswered offer, as its earlier asks follow-up wrote it, in its asks follow-up.
 An issue an outside account wrote on after the crew's last reply it leaves to an ordinary round, which reads the comment.

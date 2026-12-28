@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Work } from "../scripts/intake/outside-issue.mjs";
+import type { ShippedIn } from "../scripts/intake/public-release.mjs";
 import { sweep } from "../scripts/intake/waiting-sweep.mjs";
 
 /**
@@ -31,7 +32,12 @@ const work = (over: Partial<Work["lines"][number]>[], broken = false): Work => (
 });
 const asks = (
   tasks: ReturnType<typeof task>[],
-  { closed = [] as number[], open = [] as number[], lines = new Map<number, Work>() } = {},
+  {
+    closed = [] as number[],
+    open = [] as number[],
+    lines = new Map<number, Work>(),
+    appOf = (line: Work["lines"][number]): ShippedIn => line.app ?? "desktop",
+  } = {},
 ) =>
   sweep(
     {
@@ -43,7 +49,7 @@ const asks = (
         ],
       },
     },
-    { repo, now: NOW, work: lines },
+    { repo, now: NOW, work: lines, appOf },
   );
 
 describe("the day's first round", () => {
@@ -95,6 +101,40 @@ describe("the day's first round", () => {
       rounds: [["INF-1", "INF-3", "INF-4", "INF-5", "INF-8"]],
       unnamed: ["INF-8"],
     });
+  });
+
+  it("takes Android work itself, and leaves iPhone work to GitHub though its line names no app", () => {
+    const old = "2026-12-01T08:00:00Z";
+    const ios = "b".repeat(40);
+    const lines = new Map([
+      [1, work([{ app: "Android" }])],
+      [
+        2,
+        work([
+          { part: 1, of: 2, app: "iPhone" },
+          { part: 2, of: 2, app: "Android" },
+        ]),
+      ],
+      [3, work([{ commit: ios, committedAt: old }])],
+      [4, work([{ committedAt: old }])],
+    ]);
+    const tasks = [1, 2, 3, 4].map((n) => task(`INF-${n}`, `Wait on issue #${n}`));
+    const appOf = (line: Work["lines"][number]): ShippedIn =>
+      line.app ?? (line.commit === ios ? "iPhone" : "desktop");
+    expect(asks(tasks, { lines, appOf }).rounds).toEqual([["INF-1", "INF-2", "INF-4"]]);
+  });
+
+  it("passes over a task the search found by some of the words alone", () => {
+    const found = (key: string, title: string, snippet: string) => ({
+      ...task(key, title),
+      match: { in: "goal", snippet },
+    });
+    const tasks = [
+      found("INF-1", "Wait on issue #1", 'docs/outside-intake.md, "When the work ends", says.'),
+      found("INF-2", "Fix issue #2 before its release ends", "when a run ends, the work goes on"),
+      found("INF-3", "Fix issue #3 before its release ends", "when a run ends, the work goes on"),
+    ];
+    expect(asks(tasks, { closed: [2] })).toEqual({ drop: [], rounds: [["INF-1"]], unnamed: [] });
   });
 
   it("splits a backlog into rounds of 20", () => {

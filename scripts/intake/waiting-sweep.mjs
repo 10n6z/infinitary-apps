@@ -10,8 +10,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { RELEASED } from "../intake-labels.mjs";
-import { parseTaskAnswer } from "./in-flight.mjs";
+import { parseTaskAnswer, waitingRows } from "./in-flight.mjs";
 import { isComplete, outsideIssueWork } from "./outside-issue.mjs";
+import { ANDROID, appOfLine, IPHONE } from "./public-release.mjs";
 
 const DAY = 86_400_000;
 const PAGE = 100;
@@ -20,12 +21,11 @@ const LABELED_WITHIN = 30 * DAY;
 /** How long a whole set of lines is left to GitHub: a release comes within a day, and a run every four hours. */
 const GITHUB_HAS = 3 * DAY;
 const ROUND_SIZE = 20;
-const WAITING_READ = `infinitary-task-axi tasks --status live --side-effect true --text "When the work ends" --limit ${PAGE}`;
 /** What the record says of a task filed on request once nothing holds it (docs/task-record.md). */
 const READY = /^Waiting for the first mate['’]s go\b/;
 
 const listOf = (value, file) => {
-  const rows = Array.isArray(value) ? value : (value.tasks ?? value.items ?? value.result);
+  const rows = Array.isArray(value) ? value : (value.items ?? value.result);
   if (Array.isArray(rows)) return rows;
   // An answer with no rows holds a sentence in place of the list.
   if (value.matching === 0 || value.total === 0 || /^0 items\b/.test(String(rows))) return [];
@@ -34,19 +34,12 @@ const listOf = (value, file) => {
 
 /**
  * The reads still to save, or what to ask: `{ reads }` or `{ drop, rounds, unnamed }`. `answers`
- * are the saved ones by file name and `work` is `outsideIssueWork` of main.
+ * are the saved ones by file name, `work` is `outsideIssueWork` of main and `appOf` says which app a
+ * line's work reaches people through (`appOfLine`).
  */
-export function sweep(answers, { repo, now, work }) {
-  const waiting = [];
-  for (let page = 1, command = WAITING_READ; ; page++) {
-    const file = `sweep-waiting-${page}`;
-    if (!(file in answers)) return { reads: [{ file, command }] };
-    waiting.push(...listOf(answers[file], file));
-    const { next } = answers[file];
-    if (!next) break;
-    if (!/^[A-Za-z0-9_=-]+$/.test(String(next))) throw new Error(`${file} holds a next page this script cannot name`);
-    command = `infinitary-task-axi tasks --next ${next} --limit ${PAGE}`;
-  }
+export function sweep(answers, { repo, now, work, appOf = appOfLine }) {
+  const { rows: waiting, read } = waitingRows(answers, "sweep-waiting");
+  if (read) return { reads: [read] };
   const thanked = new Set();
   // A day's start, so every read of one sweep asks for the same list.
   const since = `${new Date(now - LABELED_WITHIN).toISOString().slice(0, 10)}T00:00:00Z`;
@@ -76,8 +69,10 @@ export function sweep(answers, { repo, now, work }) {
     if (numbers.size !== 1) unnamed.push(key);
     const lines = work.get(number)?.lines ?? [];
     const newest = Math.max(...lines.map((line) => Date.parse(line.committedAt)));
-    const gitHubHas =
-      numbers.size === 1 && !work.get(number)?.broken && isComplete(lines) && (lines.some((line) => line.app) || now - newest < GITHUB_HAS);
+    const whole = numbers.size === 1 && !work.get(number)?.broken && isComplete(lines);
+    const apps = whole ? lines.map((line) => appOf(line)) : [];
+    // GitHub never answers Android work, and answers iPhone work whenever the App Store offers it.
+    const gitHubHas = whole && !apps.includes(ANDROID) && (apps.includes(IPHONE) || now - newest < GITHUB_HAS);
     if (!gitHubHas) ready.push(key);
   }
   const rounds = Array.from({ length: Math.ceil(ready.length / ROUND_SIZE) }, (_, i) => ready.slice(i * ROUND_SIZE, (i + 1) * ROUND_SIZE));
