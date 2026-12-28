@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   type PathLike,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -31,6 +32,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { destination, move, oldHome, sh } from "../../../tests/helpers/homeMoveHarness";
 import { recordDigest } from "../../../tests/helpers/recordDigest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { AGY_OWN_TOKEN_FILE_NAMES } from "../antigravity/antigravityFolder";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { createKeyIdentity } from "../devices/identity";
 import { PACK_BYTES, packBytes, sha256Of } from "../homeMove/packs";
@@ -401,6 +403,33 @@ describe("keeping a copy on other computers", () => {
     await until(() => state("one")?.state === "in-sync", "back in sync");
     expect(recordDigest(copyOf(one))).toEqual(recordDigest(at.userData));
   });
+
+  // docs/devices.md, "What stays": the Antigravity sign-in belongs to the home's computer.
+  it.each([
+    ["the watch", async () => {}],
+    ["a look over the record", (s: StandbyStream) => s.rescan()],
+  ] as const)(
+    "a task's Antigravity sign-in written while a copy follows stays home, through %s, and its conversation crosses",
+    async (how, look) => {
+      const at = home();
+      const cli = join("crewmates", "t1", "sessions", "antigravity", "antigravity-cli");
+      mkdirSync(join(at.userData, cli), { recursive: true });
+      if (how !== "the watch") unwatched();
+      const one = computer("one");
+      const { s, state } = stream(at, [one]);
+      s.start();
+      s.name("one", true);
+      await until(() => state("one")?.state === "in-sync", "in sync");
+      for (const name of AGY_OWN_TOKEN_FILE_NAMES)
+        writeFileSync(join(at.userData, cli, name), "made-up sign-in\n");
+      writeFileSync(join(at.userData, cli, "c1.txt"), "the conversation\n");
+      await look(s);
+      await until(() => existsSync(join(copyOf(one), cli, "c1.txt")), "the conversation");
+      await s.settled();
+      expect(JSON.stringify(one.orders)).not.toContain(AGY_OWN_TOKEN_FILE_NAMES[0]);
+      expect(readdirSync(join(copyOf(one), cli))).toEqual(["c1.txt"]);
+    },
+  );
 
   it("a change too large to send inline ahead of a file's change still sends the file's change", async () => {
     const at = home();
