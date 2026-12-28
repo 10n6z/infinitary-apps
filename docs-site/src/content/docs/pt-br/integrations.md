@@ -19,6 +19,7 @@ A aba tem duas listas.
 **Onde seus projetos ficam** tem um grupo para cada um dos seus computadores, começando pelo computador do seu imediato.
 Cada grupo mostra os logins desse computador no GitHub, GitLab, GitHub Enterprise ou Bitbucket e, abaixo de cada login, **Commits como**: o nome e o e-mail que os novos commits de tarefas levam ali.
 **Conexões** tem todo o resto que seu imediato e sua tripulação alcançam, de qualquer computador.
+Um painel que você pediu e que oferece ações à sua tripulação também tem uma linha ali (veja [Painéis](/pt-br/panels/#let-your-crew-use-a-panel)).
 
 Cada linha é uma conexão.
 Ela mostra o nome da conexão, com qual login ela está ou onde ela roda, e quantas das suas ações estão ativadas.

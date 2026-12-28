@@ -600,6 +600,7 @@ The security review is `docs/live-prototype-security.md`, "Live reads on a card"
 | control | `personalize` moves or hides it | the switch, safe mode, `personalize remove` | consent, the switch, safe mode, `personalize remove` |
 
 **One manifest** (items 1 and 5; PR 326): the personal `manifest.json` is the plugin manifest (`personalManifestSchema`); its capability keys `reads`, `sql`, `integrations`, `storage`, `moves` and `actions` are the grant block `manifestCapabilities` reads, and the retired `net` and `secrets` are refused for every source.
+`offers` is no capability: it lets the crew run the panel's own actions, and only the captain's own panel may name it (`docs/personal-panels.md`, "What a panel offers").
 The host stamps `source` (`yours` | `installed`) from the root it found the plugin in.
 `personalPlugins.ts` registers both sources from one snapshot through `registerPlugin`, the captain's own unattributed and an added one by the maker it names, if any, with the grants it is served.
 

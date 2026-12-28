@@ -19,6 +19,7 @@ The tab has two lists.
 **Where your projects live** has one group for each of your computers, your first mate's computer first.
 Each group shows that computer's sign-ins to GitHub, GitLab, GitHub Enterprise or Bitbucket, and under each sign-in, **Commits as**: the name and email new task commits carry there.
 **Connections** has everything else your first mate and crew reach, from every computer.
+A panel you asked for that offers actions to your crew has a row there too (see [Panels](/panels/#let-your-crew-use-a-panel)).
 
 Each row is one connection.
 It shows the connection's name, who it is signed in as or where it runs, and how many of its actions are on.

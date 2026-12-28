@@ -19,6 +19,7 @@ L’onglet a deux listes.
 **Là où vos projets sont hébergés** a un groupe pour chacun de vos ordinateurs, celui de votre second en premier.
 Chaque groupe affiche les connexions de cet ordinateur à GitHub, GitLab, GitHub Enterprise ou Bitbucket et, sous chaque connexion, **Commits au nom de** : le nom et l’adresse e-mail que portent là-bas les nouveaux commits des tâches.
 **Connexions** contient tout le reste que votre second et votre équipage joignent, depuis chaque ordinateur.
+Un panneau que vous avez demandé et qui propose des actions à votre équipage y a aussi sa ligne (voir [Panneaux](/fr/panels/#let-your-crew-use-a-panel)).
 
 Chaque ligne est une connexion.
 Elle affiche le nom de la connexion, le compte auquel elle est connectée ou l’endroit où elle s’exécute, et combien de ses actions sont activées.

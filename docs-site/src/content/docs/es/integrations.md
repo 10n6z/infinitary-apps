@@ -19,6 +19,7 @@ La pestaña tiene dos listas.
 **Donde se alojan tus proyectos** tiene un grupo por cada una de tus computadoras, primero la computadora de tu primer oficial.
 Cada grupo muestra los inicios de sesión de esa computadora en GitHub, GitLab, GitHub Enterprise o Bitbucket y, debajo de cada inicio de sesión, **Confirma como**: el nombre y el correo que llevan ahí las nuevas confirmaciones de las tareas.
 **Conexiones** tiene todo lo demás que alcanzan tu primer oficial y tu tripulación, desde cada computadora.
+Un panel que pediste y que ofrece acciones a tu tripulación también tiene una fila ahí (consulta [Paneles](/es/panels/#let-your-crew-use-a-panel)).
 
 Cada fila es una conexión.
 Muestra el nombre de la conexión, como quién tiene la sesión iniciada o dónde se ejecuta, y cuántas de sus acciones están activadas.
