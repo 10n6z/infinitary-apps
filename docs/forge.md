@@ -4675,7 +4675,10 @@ or carries a never-sent story prepared on its own branch via `open_change`'s `br
 It replaces the closed task's story region in place while preserving surrounding text,
 checks human edits and title renames against that prior publication,
 and writes the Careful review record for the new version when its records cover it (`src/core/orchestrator/priorStory.ts`, `changePublication.followup.test.ts`, `priorStory.bounded.test.ts`).
-If another open or active task still holds a story ledger for that pull or merge request, `prepare_change`, `show_merge_card` and any `open_change` call that writes a story or body to it refuse rather than writing a competing ledger; non-writing `open_change` calls and openings onto another base leave that pull or merge request unchanged.
+If another open or active task still holds a story ledger for that pull or merge request,
+`prepare_change`,
+`show_merge_card` and any `open_change` call that writes a story or body to it refuse rather than writing a competing ledger;
+non-writing `open_change` calls and openings onto another base leave that pull or merge request unchanged.
 One opened from outside the app after the branch's story was saved is not a legacy one: `open_change` with that story's revision adds the story's `projectText` and then the story below the description it already carries, and from then on it is the story's pull request (`changePublication.outsidePull.test.ts`).
 The forge rereads it, replaces the whole description only while it is still open at the version and words just read, and `ChangePublication` reads it back, so the answer says what the host now shows rather than only that the change exists.
 An identical body sends nothing, no body leaves the description unchanged, and the title is never renamed; each answer says which.

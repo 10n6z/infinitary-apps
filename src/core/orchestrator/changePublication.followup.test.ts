@@ -23,7 +23,9 @@ import {
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { appTool } from "../axi/appToolWords";
 import {
+  type ForgeApi,
   type ForgeChange,
+  type ForgePull,
   ForgeWriteError,
   pipelineAttestationSection,
   presentationMarkdown,
@@ -470,12 +472,10 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       validationRows: v2Story(at.story).validationRows,
     });
     expect(prepared).not.toContain("predates saved stories");
-
     const opened = await at.open({ record: true });
     expect(opened).toContain("pull request #23");
     expect(opened).not.toContain("does not use saved change stories");
     expect(at.update).toHaveBeenCalledOnce();
-
     const body = at.forge.change?.body ?? "";
     expect(body.startsWith("Closes #101\n\nData script: none\n\n## Why\n")).toBe(true);
     expect(body).toContain("Address maintainer review feedback");
@@ -486,7 +486,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       ok: true,
       live: { verdict: "go", live: 2, total: 2 },
     });
-
     const ledger = at.tasks.delivery.changePresentation(at.followupId, at.closedBranch);
     expect(ledger?.published).toMatchObject({ number: 23, head: repaired });
     expect(ledger?.pipelineRecord).toBe(true);
@@ -600,13 +599,11 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       ...(at.forge.change as ForgeChange),
       body: `Closes #101\n\n${editedRegion}`,
     };
-
     await at.prepare("Replacement explanation.");
     const refused = await at.open();
     expect(refused).toContain("Someone edited the generated story");
     expect(refused).toContain("Maintainer edited this explanation");
     expect(at.update).not.toHaveBeenCalled();
-
     expect(await at.open({ recovery: { replaceRegion: editedRegion } })).toContain(
       "pull request #23",
     );
@@ -624,7 +621,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       'The app last left "feat: original title" there, so someone renamed it.',
     );
     expect(at.update).not.toHaveBeenCalled();
-
     at.forge.change = { ...(at.forge.change as ForgeChange), title: "feat: original title" };
     expect(await at.open({ title: nextTitle })).toContain(
       `Its title now reads "${nextTitle}", the story's.`,
@@ -659,7 +655,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(prepRefused).toContain("already has an active saved story");
     expect(prepRefused).not.toContain("predates saved stories");
     expect(at.tasks.delivery.changePresentation(followupId, "fm/task-ab12cd34")).toBeUndefined();
-
     expect(
       await at.service.publication.open(followupId, {
         branch: "fm/task-ab12cd34",
@@ -668,7 +663,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       }),
     ).toContain("already has an active saved story");
     expect(at.update).not.toHaveBeenCalled();
-
     const firstPr = { ...at.forge.change };
     const activeBody = firstPr.body;
     const titleOnly = await at.service.publication.open(followupId, {
@@ -679,7 +673,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(titleOnly).toContain("description is unchanged");
     expect(at.update).not.toHaveBeenCalled();
     expect(at.forge.change.body).toBe(activeBody);
-
     at.forge.changeFor = byBase(() => firstPr);
     expect(
       await at.service.publication.open(followupId, {
@@ -710,11 +703,9 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     await at.prepare("Second task explanation.");
     expect(await at.open()).toContain("pull request #23");
     at.closeDone(at.followupId);
-
     const thirdId = "33333333";
     at.addTask(thirdId);
     await at.prepare("Third task explanation.", {}, thirdId);
-
     const realUpdate = at.forge.updateChangeBody;
     if (!realUpdate) throw new Error("Fixture forge has no updateChangeBody.");
     let failOnce = true;
@@ -725,14 +716,12 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       }
       return realUpdate(change, body, title);
     };
-
     expect(await at.open({}, thirdId)).toContain("connection reset while updating PR");
     const restored = await at.open({}, thirdId);
     expect(restored).toContain(
       "The last confirmed story is still on GitHub. Its state is restored",
     );
     expect(restored).not.toContain("Someone edited the generated story");
-
     expect(await at.open({}, thirdId)).toContain("pull request #23");
     expect(at.forge.change?.body?.startsWith("Closes #101\n\n## Why\n")).toBe(true);
     expect(at.forge.change?.body).toContain("Third task explanation");
@@ -1051,23 +1040,43 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       checkTarget: ownFork,
     });
     const comments: { id: number; body: string }[] = [];
-    at.forge.pull = async () =>
-      at.forge.change
-        ? { ...at.forge.change, state: "open", headRepo: "contributor/y", headRepoId: 99 }
-        : null;
-    at.forge.api = {
+    const meta = { requestId: null, rateLimit: null, retryAfterSeconds: null, link: null };
+    const api: ForgeApi = {
+      place: "GitHub",
+      defaultPerPage: 100,
       nextPath: () => null,
-      route: (method, path) => ({ method, path }),
+      route: (_method, path) => ({
+        method: "GET",
+        path,
+        write: false,
+        rest: "",
+        rerun: false,
+        own: false,
+      }),
       call: async (method, _path, body) => {
-        if (method === "GET") return { status: 200, body: JSON.stringify(comments) };
+        if (method === "GET") return { status: 200, body: JSON.stringify(comments), ...meta };
         const entry = {
           id: comments.length + 1,
           body: (JSON.parse(body ?? "{}") as { body?: string }).body ?? "",
         };
         comments.push(entry);
-        return { status: 201, body: JSON.stringify(entry) };
+        return { status: 201, body: JSON.stringify(entry), ...meta };
       },
     };
+    const pull = async (): Promise<ForgePull> => ({
+      number: 23,
+      url: at.forge.change?.url ?? undefined,
+      branch: "fm/task-ab12cd34",
+      base: "main",
+      headSha: repaired,
+      state: "open",
+      merged: false,
+      readiness: "clean",
+      headRepo: "contributor/y",
+      headRepoId: 99,
+      title: at.story.title,
+    });
+    Object.assign(at.forge, { pull, api });
     const story = v2Story(at.story, {
       taskId: "ab12cd34",
       head: repaired,
