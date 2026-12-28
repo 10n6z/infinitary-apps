@@ -919,12 +919,20 @@ export const cardSchema = z.strictObject({
     .optional(),
   /** Snapshot-only: the captain has seen an offer in this lifecycle, from card observations. */
   seen: z.boolean().optional(),
-  /** Snapshot-only: the exact released update, distinct from its historical offer. */
+  /**
+   * Snapshot-only: the exact released update, distinct from its historical
+   * offer, or the ending of a card standing in for its task's closing note
+   * (`CardEnded.note`). Any other ended card has none.
+   */
   currentUpdateId: z.string().max(64).optional(),
-  /** An accepted sighting of that exact update, shared by every updated view. */
+  /**
+   * An accepted sighting of that exact update, shared by every updated view;
+   * always true on an ended card with no update to read.
+   */
   currentUpdateSeen: z.boolean().optional(),
   /**
-   * Its author ended it while the captain had seen it (INF-3071): the record
+   * Its author ended it while the captain had seen it (INF-3071), or the app
+   * did as its task closed with it unanswered (INF-18590): the record
    * has closed it, and the stack keeps drawing it with no actions, one Close
    * and this app line until the captain closes it. Host stamp, never an
    * author's; absent on every live card.
