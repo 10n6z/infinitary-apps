@@ -986,7 +986,11 @@ actions callable by name;
 background tasks on that process's timers with the cadence clamped up to `MIN_BACKGROUND_INTERVAL_MS` = 60 s,
 a run in flight skipped rather than overlapped,
 a throw logged and the timer kept),
-watches the workspace with `watchFolder` recursive and a 150 ms debounce (`workspaceWatch.ts` beside it),
+watches the workspace with `watchTree` (`src/core/treeWatch.ts`:
+recursive,
+never entering `node_modules` or `.git`,
+and on a thread of its own on Linux,
+where Node's recursive watch on the main thread held it for seconds while a large folder was removed) and a 150 ms debounce (`workspaceWatch.ts` beside it),
 scanning source mtimes on a short clock only while no watch holds,
 so a workspace at rest wakes nothing,
 and pushes ONE snapshot (`inf:plugins:personal`,
