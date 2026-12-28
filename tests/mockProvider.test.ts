@@ -968,6 +968,21 @@ describe("a crewmate's scripted report that the shell moved to the background", 
     { role: "tool", tool_call_id: id, content },
   ];
 
+  const ended = (command: string) => ({
+    role: "user",
+    content: renderWake({
+      facts: {
+        kind: "job-exit",
+        to: "crewmate",
+        jobId: JOB,
+        command,
+        exitCode: 0,
+        durationMs: 8_000,
+        tail: 'result: "Reported."',
+      },
+    }),
+  });
+
   const BRIEF = "Count the keel bolts.";
   it.each([
     ["is waited for in its turn, where the app tells a running turn at once", true, BRIEF, true],
@@ -997,17 +1012,28 @@ describe("a crewmate's scripted report that the shell moved to the background", 
     expect(meanwhile.calls.map((call) => call.args.command)).toEqual(waits ? [WAIT_LINE] : []);
 
     if (waits) messages.push(...calling("wait", WAIT_LINE, "exit 0\n(no output)"));
-    const facts = {
-      kind: "job-exit",
-      to: "crewmate",
-      jobId: JOB,
-      command,
-      exitCode: 0,
-      durationMs: 8_000,
-      tail: 'result: "Reported."',
-    } as const;
-    messages.push({ role: "user", content: renderWake({ facts }) });
+    messages.push(ended(command));
     expect(await step(messages)).toEqual({ calls: [], text: "Reported." });
+  });
+
+  // Intent: the same ask. The captain's answer reached a builder while its report still ran; the
+  // report's end started another turn, and the script gave its words on that answer a second time.
+  it("keeps the words on a message it answered meanwhile to one saying", async () => {
+    const ASK = { role: "user", content: "Which base?" };
+    const answering: Scenario = () => (request) =>
+      request.latestUserTail.includes(ASK.content)
+        ? { text: "The main branch." }
+        : { calls: [{ name: "report", args: { text: "The bolts are counted." } }] };
+    server = await startMockProvider({ scenarios: [answering] });
+    const messages: unknown[] = [{ role: "user", content: BRIEF }];
+    const command = (await step(messages)).calls[0]?.args.command as string;
+    messages.push(...calling("report", command, backgroundJobReceipt(JOB, undefined, true)), ASK);
+    expect(await step(messages)).toEqual({ calls: [], text: "The main branch." });
+
+    messages.push({ role: "assistant", content: "The main branch." }, ended(command));
+    expect(await step(messages)).toEqual({ calls: [], text: "" });
+    messages.push(ASK);
+    expect(await step(messages)).toEqual({ calls: [], text: "The main branch." });
   });
 });
 

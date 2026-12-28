@@ -809,7 +809,10 @@ export async function startMockProvider(
         // `lead` streams at once and the rest of `text` after `restMs`, as a
         // model's answer streams its first words and takes its time over the
         // rest; the client reads the lead as the request runs.
-        const streamText = (text: string, lead = "", restMs = 0) => {
+        const streamText = (said: string, lead = "", restMs = 0) => {
+          // A turn that only a slow command's end started leaves the script's own words newest: not said twice.
+          const newest = providerMessages(body).at(-1);
+          const text = newest?.role === "assistant" && newest.text === said ? "" : said;
           const rest = lead && text.startsWith(lead) ? text.slice(lead.length) : text;
           const first = rest === text ? "" : lead;
           const later = (write: () => void) => {

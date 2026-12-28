@@ -12,6 +12,7 @@ So the stand-in goes by the tick the journey launched with:
 - It never keeps a review's turn open, since that turn hears nothing until it ends.
 
 A message that starts another turn before the end arrives is the script's to answer as ever.
+Words it answered with are not said again in the turn the end starts.
 
 A plain report made in a turn that already ended wakes nobody.
 A journey that reads the wake such a report sends launches with `SHORT_TICK`, as `unheard-reports.spec.ts` does.
