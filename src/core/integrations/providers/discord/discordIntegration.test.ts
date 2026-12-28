@@ -487,10 +487,10 @@ describe("a yes for a Discord forum", () => {
       input: { channel, forum: S.ideas, content: "Which page do you mean?" },
       reason: "Answer the ideas people posted.",
     });
-    const outside = await f.service.forTask("task-1").ahead([row(f.posts.crash)]);
-    expect(JSON.stringify(outside.data)).toContain(`not a post of the Discord forum ${S.ideas}`);
+    const outside = await f.service.forTask("task-1").ahead?.([row(f.posts.crash)]);
+    expect(JSON.stringify(outside?.data)).toContain(`not a post of the Discord forum ${S.ideas}`);
     expect(f.kept.size).toBe(0);
-    await f.service.forTask("task-1").ahead([row(f.posts.theme)]);
+    await f.service.forTask("task-1").ahead?.([row(f.posts.theme)]);
     expect(f.latest().scope?.words).toBe(COVERS);
     expect((await f.service.sendAsk("task-1", f.latest().id, "task")).outcome).toEqual({
       kind: "allowed",
