@@ -2397,7 +2397,11 @@ Its one dial to another computer's address, a move's reach check, goes through n
 
 A Mac a command added joins, since the command runs under Terminal or SSH, and then its background work dials this Mac from a launchd agent.
 On a local-network address macOS holds that dial until someone at that Mac allows Infinitary there, so with nobody at its screen it never comes into reach (captain's pick on FI3-1001).
-This Mac cannot see a dial macOS holds on another Mac, so it says what it knows (`DevicePairing.heldOnLocalNetwork`, `heldOnLocalNetwork` on the list), and only of a Mac or of an entry that never said its system, since neither Linux nor Windows holds such a dial:
+This Mac cannot see a dial macOS holds on another Mac,
+so it says what it knows (`DevicePairing.heldOnLocalNetwork`,
+`heldOnLocalNetwork` on the list),
+and only of a Mac or of an entry that never said its system,
+since neither Linux nor Windows holds such a dial:
 
 - a computer that runs work, joined from another Mac, out of reach now,
 - not reached through this Mac's own SSH connection (above, "Through the home's SSH"),
