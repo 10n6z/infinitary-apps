@@ -37,6 +37,7 @@ import {
   START_READER,
   START_READER_WITH_CARD,
 } from "./scenarios/askedAnswer";
+import { slowCommandStep } from "./scriptedView";
 import { showCard } from "./stack";
 import { runFromSearch } from "./windowKeys";
 
@@ -97,11 +98,14 @@ const captainTurnsOf = (app: LaunchedApp, words: string) =>
     ),
   );
 
-/** How many of the reader's steps have reported `text`. */
+/** How many of the reader's steps have reported `text`, counted once the report landed. */
 const readerReported = (app: LaunchedApp, text: string) =>
   (app.mockProvider?.requestBodies() ?? []).filter(
     (body) =>
-      !body.includes(FIRSTMATE_PERSONA) && body.includes(text) && toolCallCount(body, "report") > 0,
+      !body.includes(FIRSTMATE_PERSONA) &&
+      body.includes(text) &&
+      toolCallCount(body, "report") > 0 &&
+      slowCommandStep(body, true) === undefined,
   ).length;
 
 async function say(page: Page, text: string): Promise<void> {
