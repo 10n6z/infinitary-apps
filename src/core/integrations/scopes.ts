@@ -203,6 +203,20 @@ export function recipientsScope(input: unknown): IntegrationScope {
 }
 
 /**
+ * A place in a yes's words, by its id and the name someone in the service
+ * gave it. The words are read on the card and by the agents, so the name is
+ * one line inside quotes it cannot close.
+ */
+export function placeWords(id: string, name?: string): string {
+  const shown = name
+    ?.replace(/[\p{C}\p{Z}\s]+/gu, " ")
+    .replace(/["“”„«»<>`]/g, "'")
+    .trim()
+    .slice(0, 100);
+  return shown ? `"${shown}" (${id})` : id;
+}
+
+/**
  * A Google Chat message, by the one space or the one person it goes to. A
  * space counts with the name the captain was shown, since a call may name an
  * id falsely and is refused only as it sends: a yes to that name must not
@@ -217,7 +231,7 @@ export function chatScope(input: unknown): IntegrationScope {
     return {
       key: JSON.stringify([space.id, space.name]),
       // i18n-exempt: a scope's English words, which the crew is told and a card's task line quotes
-      words: `messages to the space ${space.name}`,
+      words: `messages to the space ${placeWords(space.id, space.name)}`,
     };
   const email = person.toLowerCase();
   // i18n-exempt: a scope's English words, which the crew is told and a card's task line quotes

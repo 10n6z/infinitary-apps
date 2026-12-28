@@ -9,6 +9,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationScope } from "@shared/writeAsk";
 import { z } from "zod";
 import type { IntegrationActionSpec, IntegrationAnswer } from "../../binding";
+import { placeWords } from "../../scopes";
 import type { DiscordCall, DiscordNeeds, DiscordResult } from "./discordRest";
 
 /**
@@ -111,19 +112,10 @@ export function discordChannelScope(input: unknown): IntegrationScope {
   return { key: `exact ${exact}`, words: "exactly this call" };
 }
 
-/**
- * A forum's posts in a yes's words. The name is whatever someone in Discord
- * wrote, and the words are read on the card and by the agents, so it is one
- * line inside quotes it cannot close.
- */
+/** A forum's posts in a yes's words. */
 export function forumWords(forum: string, name?: string): string {
-  const shown = name
-    ?.replace(/[\p{C}\p{Z}\s]+/gu, " ")
-    .replace(/["“”„«»<>`]/g, "'")
-    .trim()
-    .slice(0, 100);
   // i18n-exempt: a scope's English words, served to the crew
-  return `messages in any post of the Discord forum ${shown ? `"${shown}" (${forum})` : forum}`;
+  return `messages in any post of the Discord forum ${placeWords(forum, name)}`;
 }
 
 /**

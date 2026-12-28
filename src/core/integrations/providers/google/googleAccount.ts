@@ -1086,7 +1086,7 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       // A kept ask the captain clicks can outlive the sign-in it was asked under.
       if (DRIVE_WIDE_ACTIONS.some((spec) => spec.name === action) && !hasDrive(record))
         return { text: WITHOUT_DRIVE, refused: "refused" };
-      const withoutChat = chatUnavailable(action, record.scopes);
+      const withoutChat = chatUnavailable(action, record.scopes, input);
       if (withoutChat) return { text: withoutChat, refused: "refused" };
       return answered(action, () => {
         // One run across every service the action calls, so a retry after Google's

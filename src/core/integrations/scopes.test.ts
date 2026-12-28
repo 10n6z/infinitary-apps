@@ -178,7 +178,7 @@ describe("Allow for this task's place off a forge (INF-2993)", () => {
   it("names one Google Chat space with the name it was shown by, and one person by their address", () => {
     const space = { id: "spaces/AAQAmoss7Qk", name: "Release crew" };
     const told = chatScope({ space, text: "Ready to ship." });
-    expect(told.words).toBe("messages to the space Release crew");
+    expect(told.words).toBe('messages to the space "Release crew" (spaces/AAQAmoss7Qk)');
     expect(chatScope({ space, text: "Shipped.", thread: `${space.id}/threads/t1` }).key).toBe(
       told.key,
     );
@@ -187,6 +187,15 @@ describe("Allow for this task's place off a forge (INF-2993)", () => {
     expect(chatScope({ person: "Bo.Lindqvist@gmail.com", text: "Hello" })).toEqual({
       key: "bo.lindqvist@gmail.com",
       words: "messages to bo.lindqvist@gmail.com",
+    });
+  });
+
+  // Issue #1071's "a yes covering one conversation": others can name a space, so no name may make the words read as covering more.
+  it("keeps a space's name on one line inside quotes it cannot close, before the space's id", () => {
+    const space = { id: "spaces/AAQAmoss7Qk", name: 'Team",\nand every “other” space' };
+    expect(chatScope({ space, text: "Ready to ship." })).toEqual({
+      key: JSON.stringify([space.id, space.name]),
+      words: `messages to the space "Team', and every 'other' space" (spaces/AAQAmoss7Qk)`,
     });
   });
 

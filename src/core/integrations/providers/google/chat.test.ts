@@ -153,6 +153,15 @@ describe("Google Chat on the Google row", () => {
     expect(older).not.toHaveProperty("next_page");
   });
 
+  // Google's reference for search_messages: `isUnread` also takes chat.users.readstate, which the sign-in never asks for.
+  it("refuses a search for unread messages before anything reaches Google", async () => {
+    const world = await signedIn();
+    const refused = await call(world, "search_chat_messages", { unread: true, max: 5 });
+    expect(refused.refused).toBe("invalid");
+    expect(refused.text).toContain("unread");
+    expect(chatCalls(world)).toEqual([]);
+  });
+
   it("sends to a space and into a thread once the captain allows it, with a mention where the text has it", async () => {
     const world = await signedIn();
     const text = `<chat-user data-user="${LENA.userId}"/> 6am, by the lift`;
@@ -306,5 +315,22 @@ describe("A sign-in without all of Chat", () => {
     expect((await call(world, "list_chat_messages", { space: SHOOT.id, max: 5 })).text).toContain(
       "to read messages (chat.messages.readonly)",
     );
+  });
+
+  // Google's reference for search_conversations: `participants` also takes chat.memberships or chat.memberships.readonly.
+  it("finds a space by name without the permission to see members, and names it when the crew looks for a person", async () => {
+    const world = await signedIn(
+      GOOGLE_SCOPES.filter((scope) => scope !== chatScope("chat.memberships.readonly")),
+    );
+    const byPerson = await call(world, "search_chat_conversations", {
+      person: LENA.email,
+      max: 10,
+    });
+    expect(byPerson.refused).toBe("refused");
+    expect(byPerson.text).toContain("to see a conversation's members (chat.memberships.readonly)");
+    expect(chatCalls(world)).toEqual([]);
+
+    const byName = await call(world, "search_chat_conversations", { name: "budget", max: 10 });
+    expect(parsed(byName.text)).toMatchObject({ conversations: [{ ...BUDGET }] });
   });
 });

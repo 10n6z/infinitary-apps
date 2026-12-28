@@ -133,14 +133,13 @@ export const CHAT_ACTIONS: readonly IntegrationActionSpec[] = [
     effect: "reads",
     // i18n-exempt: served to the crew, which stays English
     description:
-      "Search messages across the captain's Google Chat conversations. words are keywords; space keeps one conversation, by its id; from is a sender's email address or id (users/…); mentions_me keeps messages that mention the captain; unread keeps those the captain has not read; after and before are times with an offset. Give at least one. max is at most 100; page continues from an answer's next_page, given with the same input. Messages come as list_chat_messages answers them.",
+      "Search messages across the captain's Google Chat conversations. words are keywords; space keeps one conversation, by its id; from is a sender's email address or id (users/…); mentions_me keeps messages that mention the captain; after and before are times with an offset. Give at least one. max is at most 100; page continues from an answer's next_page, given with the same input. Messages come as list_chat_messages answers them.",
     input: z
       .strictObject({
         words: z.array(z.string().trim().min(1).max(128)).min(1).max(10).optional(),
         space: conversationId.optional(),
         from: z.union([z.email(), z.string().regex(/^users\/[\w.-]{1,128}$/)]).optional(),
         mentions_me: z.literal(true).optional(),
-        unread: z.literal(true).optional(),
         after: instant.optional(),
         before: instant.optional(),
         max: z.number().int().min(1).max(100),
@@ -151,7 +150,7 @@ export const CHAT_ACTIONS: readonly IntegrationActionSpec[] = [
           Object.values(given).some((value) => value !== undefined),
         // i18n-exempt: served to the crew, which stays English
         {
-          message: "name at least one of words, space, from, mentions_me, unread, after or before",
+          message: "name at least one of words, space, from, mentions_me, after or before",
         },
       ),
   },
@@ -195,7 +194,7 @@ export const CHAT_ACTIONS: readonly IntegrationActionSpec[] = [
   },
 ];
 
-/** The permissions each action's own calls take. */
+/** The permissions each action's own calls take, whatever its input. */
 const NEEDS: Record<string, readonly Permission[]> = {
   search_chat_conversations: ["chat.spaces.readonly"],
   list_chat_members: ["chat.memberships.readonly"],
@@ -205,9 +204,25 @@ const NEEDS: Record<string, readonly Permission[]> = {
   [SEND_ACTION]: ["chat.messages.create", "chat.spaces.readonly", "chat.spaces.create"],
 };
 
-/** Words for a Chat action the sign-in's permissions do not cover; undefined when they do, and for any other action. */
-export function chatUnavailable(action: string, granted: readonly string[]): string | undefined {
-  const missing = (NEEDS[action] ?? []).filter((name) => !granted.includes(scopeUrl(name)));
+/**
+ * Words for a Chat action the sign-in's permissions do not cover; undefined
+ * when they do, and for any other action. A call gives its input too, since
+ * Google finds a conversation by a participant only for a sign-in that may
+ * also see members; the row's list, which has none, keeps the search open.
+ */
+export function chatUnavailable(
+  action: string,
+  granted: readonly string[],
+  input?: unknown,
+): string | undefined {
+  const byPerson =
+    action === "search_chat_conversations" &&
+    (input as { person?: string } | undefined)?.person !== undefined;
+  const needs: readonly Permission[] = [
+    ...(NEEDS[action] ?? []),
+    ...(byPerson ? (["chat.memberships.readonly"] as const) : []),
+  ];
+  const missing = needs.filter((name) => !granted.includes(scopeUrl(name)));
   if (missing.length === 0) return undefined;
   const named = missing.map((name) => `to ${PERMISSIONS[name]} (${name})`).join(" and ");
   // i18n-exempt: served to the crew, which stays English
@@ -365,7 +380,6 @@ export async function runChatAction(
         space?: string;
         from?: string;
         mentions_me?: true;
-        unread?: true;
         after?: string;
         before?: string;
         max: number;
@@ -378,7 +392,6 @@ export async function runChatAction(
             ...(v.space ? { conversationId: v.space } : {}),
             ...(v.from ? { sender: v.from } : {}),
             ...(v.mentions_me ? { mentionsMe: true } : {}),
-            ...(v.unread ? { isUnread: true } : {}),
             ...(v.after ? { startTime: v.after } : {}),
             ...(v.before ? { endTime: v.before } : {}),
           },

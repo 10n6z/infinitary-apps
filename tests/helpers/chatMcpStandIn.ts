@@ -10,7 +10,8 @@
  * - search_conversations finds named spaces by a part of their name in any
  *   case, a direct message by its one participant, and with neither lists
  *   the named spaces; only conversations the person is in. Only a search by
- *   participant has a next page.
+ *   participant has a next page, and it takes the permission to see members
+ *   too, as Google's reference for the tool says.
  * - create_conversation with one member answers the direct message there is,
  *   or starts it.
  * - send_message refuses more than 10 `chat-user` tags and a mention of
@@ -111,7 +112,9 @@ export function chatMcpServer(world: ChatWorld): McpServer {
       annotations: READS,
     },
     async ({ spaceNameQuery, participants, pageSize, pageToken }) => {
-      const scope = without("chat.spaces.readonly");
+      const scope =
+        without("chat.spaces.readonly") ??
+        (participants ? without("chat.memberships.readonly") : undefined);
       if (scope) return scope;
       const found = [...world.conversations.values()].filter((each) =>
         participants
@@ -191,7 +194,6 @@ export function chatMcpServer(world: ChatWorld): McpServer {
           conversationId: z.string().optional(),
           sender: z.string().optional(),
           mentionsMe: z.boolean().optional(),
-          isUnread: z.boolean().optional(),
           startTime: z.string().optional(),
           endTime: z.string().optional(),
         }),

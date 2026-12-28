@@ -822,6 +822,8 @@ Each Drive, Docs and Sheets action then carries `unavailable` words (`Integratio
 Chat's permissions are `chat.spaces.readonly`, `chat.memberships.readonly`, `chat.messages.readonly`, `chat.messages.create` and `chat.spaces.create` (`CHAT_SCOPES`, `chat.ts`), never `chat.messages`,
 which would also allow edits and deletes.
 Each may be left unticked and holds back only the actions that need it, whose `unavailable` words name what is missing (`chatUnavailable`), so a sign-in that may not read messages still sends them.
+Finding a direct message by its person takes the members permission beside the first, as Google's reference for `search_conversations` says, so each call's input is read too:
+without it that search is refused in the same words before Google is reached, while a search by name still answers.
 A sign-in with none of the five, such as one from before Chat, says so in the row's `client.withoutChat`: its line reads Google Chat not added, with Sign in again, after Drive's.
 The lasting key is a hidden Secrets entry labelled Google sign-in ("Keys"), used only through the `google-sign-in` broker: it puts the key in the `refresh_token` field of one renewal form sent to Google's token address, and hands the answer back to the binding.
 The access key that renewal makes lives only in the app's memory, as each Gmail, Calendar, Drive, Docs, Sheets or Chat request's bearer; a start renews once.
@@ -944,6 +946,7 @@ Its input refuses, before any card or call, a thread of another space, more than
 a mention is Google's `<chat-user/>` tag anywhere in the text, and a plain `@Name` notifies nobody.
 The card shows the space's name as the crew gave it, so before the send the action looks that name up with `search_conversations` and sends nothing when the id is not listed under it.
 It starts at Asks you, and Allow for this task covers one space, by its id and that name, or one person (`chatScope`, `scopes.ts`).
+Someone else may have chosen the name, so the yes's words hold it on one line inside quotes it cannot close, then the id (`placeWords`, which a Discord forum's words share).
 Google's tool for it is `send_message`, Gmail's action by name, so a question of Google's about it is kept as `send_chat_message` (`askedTool`),
 which is how the card and Settings know Google asks about the send itself.
 Google sends only from a Cloud project with a Chat app: the setup's last step opens the page that makes one (`GOOGLE_CHAT_APP_PAGE`), it can wait,
