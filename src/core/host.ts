@@ -509,9 +509,10 @@ export type HostBrowserPage = {
    * Type at a field's own cursor, each character a key down and a key up,
    * so a page that answers keys hears them. What the field holds stays, text
    * the page selects as the field gets the focus too. A key that arrives once
-   * the field has lost the focus does nothing, and none follows it or comes
-   * after `withinMs`. Answers how many characters' keys reached the field. A
-   * password field gets none.
+   * the field has lost the focus does nothing, unless the page moved the focus
+   * into another document, such as a frame, as the key was sent: that one key
+   * goes there. None follows it or comes after `withinMs`. Answers how many
+   * characters' keys reached the field. A password field gets none.
    */
   typeKeys: (target: number, text: string, withinMs: number) => Promise<HostTyped>;
   press: (key: BrowserKey) => Promise<void>;

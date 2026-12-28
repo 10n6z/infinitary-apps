@@ -92,6 +92,12 @@ it("types into a field inside closed shadow roots, and not into the one beside i
   expect([field.value, beside.value]).toEqual(["ab", ""]);
 });
 
+it.for(["form", "iframe"])("types on a page whose %s is named host", async (tag) => {
+  const { field } = drawn(`<input><${tag} name="host"></${tag}>`);
+  expect(await type(field, "ab")).toEqual({ typed: 2 });
+  expect(field.value).toBe("ab");
+});
+
 it.for([
   ["from a timer", (select: () => void) => setTimeout(select)],
   ["on the next frame", (select: () => void) => requestAnimationFrame(select)],

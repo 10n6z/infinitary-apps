@@ -5,8 +5,10 @@ import type { ProtocolSend } from "./wheelScroll";
  * Typing at a field's own cursor with real keys (docs/task-browser.md,
  * "Typing at the cursor"). A key goes wherever the page's focus is when it
  * arrives, and a page may move the focus at any moment, so a guard inside
- * the page answers for each key as it arrives: one that would land outside
- * the field does nothing. A space on a focused Pay button would press it.
+ * the field's own document answers for each key as it arrives: one that
+ * would land elsewhere in that document does nothing. A space on a focused
+ * Pay button would press it. One key can still land in another document,
+ * such as a frame's, when the page moves the focus there as it is sent.
  */
 
 /** Shift, in the protocol's bit field of the modifier keys held. */
@@ -55,12 +57,13 @@ const DRAWN = `function () {
 
 /**
  * Puts the cursor after what the page selected, so the first key adds to the
- * field rather than replacing it, then guards the page's keys until `end`:
- * each of the browser's key events that is not the field's own is cancelled
- * before the control it was meant for hears it. `next` says why the next key
- * must wait, if it must, and whether the last one reached the field. At the
- * window an event names the outermost element that holds the field's shadow
- * root, so the field's own root says which of its elements has the focus.
+ * field rather than replacing it, then guards the document's keys until
+ * `end`: each of the browser's key events there that is not the field's own is
+ * cancelled before the control it was meant for hears it. `next` says why the
+ * next key must wait, if it must, and whether the last one reached the field.
+ * At the window an event names the outermost element that holds the field's
+ * shadow root, so the field's own root says which of its elements has the
+ * focus.
  */
 // i18n-exempt: code the page runs
 const GUARD = `function () {
@@ -69,7 +72,8 @@ const GUARD = `function () {
   const view = page.defaultView;
   const root = field.getRootNode();
   let outer = field;
-  while (outer.getRootNode().host) outer = outer.getRootNode().host;
+  // A document's own 'host' is the page's form, image or frame of that name.
+  for (let up = root; up instanceof ShadowRoot; up = outer.getRootNode()) outer = up.host;
   const stops = () => {
     if (field.type === "password") return "password";
     if (root.activeElement !== field || !page.hasFocus()) return "focus";

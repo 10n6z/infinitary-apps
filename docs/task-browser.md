@@ -665,7 +665,7 @@ a hidden page on Linux X11 or Windows draws about once a second.
 A page that selects the text later still has it replaced by the next key.
 A field that already has the focus keeps its cursor where it is; one that does not gets it where the page puts it, so `press End` with its ref comes first to add after its text.
 
-A key does something only in the field the ref names (`src/main/host/pageTyping.ts`):
+In the field's own document, a key does something only in the field the ref names (`src/main/host/pageTyping.ts`):
 
 - A page may move the focus between any two steps, from a timer say, and a space on a focused button, such as Pay, would press it.
   So while the typing runs, and only then, a listener on the page's window hears each key before the page's own controls and cancels one that is not going to the field.
@@ -1920,6 +1920,7 @@ became a password field or ran past its time.
 a key sent just after the focus moved does nothing and is not counted,
 the page's keys go again once the typing has ended,
 a field in closed shadow roots takes its text,
+so does one on a page with a form or frame named `host`,
 and text the page selects from a timer or on the next frame stays.
 `outline.test.ts` also holds a frame's document read under its site's line with refs to its controls, a frame it could not read, a human check's frame named with its controls' refs carrying its site, and a value the captain typed inside a frame hidden.
 `taskBrowsers.actions.test.ts` also holds every action on a human check's control refused before anything reaches the page, while the rest of the page stays the crewmate's.
