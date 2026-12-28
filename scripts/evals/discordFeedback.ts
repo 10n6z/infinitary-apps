@@ -12,7 +12,6 @@ import { volatile } from "./firstmateSignOff.ts";
 import { approvalHost } from "./host.ts";
 import { extractSections } from "./intakeFixture.ts";
 import { type Issue, OWNER_REPO, standInGithub } from "./intakeGithub.ts";
-import { inToolArm } from "./toolArm.ts";
 
 /**
  * The Discord feedback trial (docs/discord-feedback.md, "The trial"): one reader turn a post, on the
@@ -92,8 +91,7 @@ export function searchDocs(query: string) {
 
 const feedbackHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
   const { post } = test as FeedbackCase;
-  // A fenced reader keeps its tools whichever arm a run serves, as intakeHost's reader does.
-  const host = await inToolArm("tools", () => approvalHost(test, dir, model, protectedDirs));
+  const host = await approvalHost(test, dir, model, protectedDirs);
   try {
     const messages = threadOf(post);
     const items: Issue[] = (post.items ?? []).map((item) => ({
