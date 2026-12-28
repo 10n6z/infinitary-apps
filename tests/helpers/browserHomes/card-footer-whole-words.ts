@@ -32,6 +32,7 @@ export default function seed(userDataDir: string, words: Words): void {
       author: "crewmate",
       priority: 15,
       title: words.title,
+      meta: "Flaky queue test",
       body: "<p>The queue test fails about once in forty runs. Three ways remain to steady it.</p>",
       status: "ready",
       createdAt: Date.now(),
