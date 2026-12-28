@@ -7,7 +7,7 @@ import {
   type PanelPreviewTheme,
   panelPreviewFile,
 } from "@shared/panelPreviewFiles";
-import { personalIdSchema } from "@shared/personal/manifest";
+import { personalIdSchema } from "@shared/personal/storeRequest";
 import type { PluginCapabilities } from "@shared/plugins/manifest";
 import { zodRefusal } from "@shared/zodRefusal";
 import { previewRefusal } from "../../../scripts/registry/inside.mjs";

@@ -3,7 +3,7 @@ import { LISTING_WITHDRAWN_REASONS } from "./addedItems";
 import type { MineItem } from "./listingShare";
 import { newestListed } from "./newestListed";
 import { PANEL_PREVIEW_THEMES } from "./panelPreviewFiles";
-import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "./personal/manifest";
+import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "./personal/storeRequest";
 
 /**
  * One panel or runbook in the public registry: the one owner of what its

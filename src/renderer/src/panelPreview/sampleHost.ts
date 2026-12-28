@@ -1,6 +1,7 @@
 import { type PanelSamples, sampleIntegration, sampleRead } from "@shared/panelPreview";
 import type { StoreValue } from "@shared/personal/contracts";
-import type { PersonalStoreRequest, PersonalStoreResponse } from "@shared/personal/manifest";
+import type { PersonalStoreResponse } from "@shared/personal/manifest";
+import type { PersonalStoreRequest } from "@shared/personal/storeRequest";
 import {
   PANEL_BODY_ACTION,
   PANEL_INTEGRATIONS_ACTION,
