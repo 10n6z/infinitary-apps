@@ -445,7 +445,11 @@ function lintOffers(files: PanelSourceFile[]): PanelLintFinding[] {
       const offer = Array.isArray(offers) ? offers[Number(index)] : undefined;
       const id = idOf(offer);
       // i18n-exempt: a refusal the panel's author reads, which stays English
-      const which = id ? `the offer "${id}"` : index === undefined ? "offers" : `offer ${index}`;
+      const which = id
+        ? `the offer "${id}"`
+        : index === undefined
+          ? "offers"
+          : `offer ${String(index)}`;
       const missing =
         rest[0] === "input" && (offer as { input?: unknown } | undefined)?.input === undefined;
       // i18n-exempt: a refusal the panel's author reads, which stays English

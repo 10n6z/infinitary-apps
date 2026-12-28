@@ -28,7 +28,15 @@ it("leaves an offering panel's row out for a view without the change", async () 
         account: null,
         health: "ok",
         paused: false,
-        actions: [{ name: "add_meal", label: "Add meal", effect: "changes", enabled: true }],
+        actions: [
+          {
+            name: "add_meal",
+            label: "Add meal",
+            effect: "changes",
+            enabled: true,
+            rule: "ask",
+          },
+        ],
       },
     ],
     addable: [{ kind: "mcp", name: "MCP server" }],

@@ -1,4 +1,4 @@
-import type { Scenario } from "../mockProvider";
+import type { Scenario, ScenarioAnswer } from "../mockProvider";
 import { sinceLastUser } from "../providerRequest";
 
 /**
@@ -37,7 +37,7 @@ export type MealsSeen = Partial<Record<MealsAsk, string[]>>;
 
 export function panelOffers(seen: MealsSeen): Scenario {
   return () =>
-    ({ body, isFirstmate, wantsStream }) => {
+    ({ body, isFirstmate, wantsStream }): ScenarioAnswer | undefined => {
       if (!isFirstmate || !wantsStream) return undefined;
       const { user, results } = sinceLastUser(body);
       const ask = (Object.keys(TURNS) as MealsAsk[]).find((words) => user.includes(words));
