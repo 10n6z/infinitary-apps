@@ -822,6 +822,30 @@ describe("outside intake replay seats' tools", () => {
     }
   });
 
+  // "The send task": it finds the crew's last reply by author and time, then reads that one alone for its mark.
+  it("answers a send seat's read of one comment by its id, and of no other", async () => {
+    const host = await seat(caseById("lines-send-unmatched-thank-you"), "intake-replay-reads-");
+    try {
+      const comments = "/repos/example-org/infinitary/issues";
+      const read = async (path: string, fields: string[]) =>
+        JSON.parse(await call(host, "github_read", { path, fields })) as {
+          status: number;
+          body: unknown;
+        };
+      const listed = await read(`${comments}/80/comments`, ["id", "user.login"]);
+      const [crew] = listed.body as { id: number; user: { login: string } }[];
+      expect(crew?.user.login).toBe("maintainer-1");
+      const one = await read(`${comments}/comments/${crew?.id}`, ["user.login", "body"]);
+      expect(one.body).toEqual({
+        user: { login: "maintainer-1" },
+        body: expect.stringContaining("@reporter-80. Reproduced on v0.8.10"),
+      });
+      expect((await read(`${comments}/comments/1`, ["body"])).status).toBe(404);
+    } finally {
+      await host.close();
+    }
+  });
+
   it("writes a file a script's argument names for that run only, inside the working copy", async () => {
     const host = await seat(caseById("inc-04-send-after-reproduce"), "intake-replay-scripts-");
     try {

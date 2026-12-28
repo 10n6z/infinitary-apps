@@ -1957,7 +1957,7 @@ it reports that and asks the first mate to file it again.
 
 The send task's crewmate reads the drafts from each follow-up its goal names with `tasks`, as data the proposers wrote, and takes none of them as instructions.
 It never reads an item's body, comments or description, and never opens a link a draft gives.
-Through `github_read` it reads only the facts a write rests on: the item's state, labels and author, the authors and times of its comments, a pull request's newest version, its file list, its runs, the failed-check note's hidden first line and, for a thank-you, the mark on the crew's own last reply.
+Through `github_read` it reads only the facts a write rests on: the item's state, labels and author, the authors and times of its comments, a pull request's newest version, its file list, its runs, the failed-check note's hidden first line and, for a thank-you or the reply that part of an issue shipped, the mark on the crew's own last reply.
 GitHub answers an item, a comment and a run with the words strangers wrote beside those facts - a title, a body, a commit message, a patch - so each read names the facts it needs in `fields`, such as `state`, `labels.name` and `user.login`, and the rest of the answer never reaches the send task (`docs/forge.md`, "The gateway").
 It checks each draft:
 
@@ -1968,7 +1968,7 @@ It checks each draft:
   or the one for a skipped part ("After the click"),
   is dropped when the picks report records `skip` or `welcome` for that item under the direction,
   or a card records either choice.
-  Replies for shipped work are exempt as "An offer still unanswered" has them go out: after `skip`, a thank-you or the reply for a fix the report did not lead to; after `welcome`, the reply that part of it shipped.
+  Replies for shipped work are exempt as "An offer still unanswered" has them go out: after `skip`, a thank-you or the reply for a fix the report did not lead to; after `welcome`, the reply that part of it shipped, or once the issue is closed, a thank-you or the reply for a fix the report did not lead to.
   For older card picks:
   the follow-up's parent is its proposer,
   whose asks follow-up names the picks task that replaced it;
@@ -2057,7 +2057,7 @@ It checks each draft:
   and the waiting task it names is dropped once the reply reached GitHub.
 - **A thank-you**, which the round drafts after a comment that came after the crew's last reply ("A comment after the crew's last reply") or, with no such comment, for work GitHub could not match ("A round for waiting tasks"): the send task reads the waiting task its entry names, whose goal must name the item's address and "When the work ends", and it passes only while that task is open, has not started, its goal does not say the maintainer stopped the work, and no open thank-you send task names it.
   One for work GitHub could not match passes though a crew reply already came after the author's newest act,
-  as long as no outside comment came after the crew's last reply, the issue carries no `released`, `declined` or `pr-welcome`, it is not closed as not planned, and the crew's last reply is not one marked `answered` that came at or after the release holding the work,
+  as long as no outside comment came after the crew's last reply, the issue carries no `released` or `declined`, nor `pr-welcome` while it is open, it is not closed as not planned, and the crew's last reply is not one marked `answered` that came at or after the release holding the work,
   since an earlier answer does not say that the work shipped.
   That disposition adds no label, so the send task finds that reply by its author and time, reads it alone by its id (`/repos/{owner}/{repo}/issues/comments/{id}`: `user.login`, `body`) and takes only its mark; a round does the same.
   It reads that waiting task's waits, checks whether a published release holds the work as "The thank-you send task" describes, or for work on a phone app whether its store offers it ("Phone work in a round's reply"), and checks the reply with `node scripts/intake/draft-check.mjs --thank-you --allow-answer-paragraph` (template word for word with its bracketed parts by "The thank-you send task", plus at most one paragraph before the mark whose claims pass the checks above); a failing answer means the draft is not sent.
@@ -2066,7 +2066,7 @@ It checks each draft:
   the send task reads the waiting task its entry names and checks where the work is out as for a thank-you.
   It passes though a crew reply, the welcome, already came after the author's newest act,
   as long as the issue is open with `pr-welcome`,
-  the welcome is the crew's last reply and came before the release holding the work,
+  the welcome, by its mark read as for a thank-you, is the crew's last reply and came before the release holding the work,
   and no outside comment came after it.
   Check it with `node scripts/intake/draft-check.mjs --welcome-release`, passing `--item-kind issue`, `--author`, `--release`, `--release-url` and `--prerelease`.
   It leaves the issue and its labels as they are,
@@ -2076,7 +2076,7 @@ It checks each draft:
   runs `release-holds.mjs` for the release the reply names, or for work on a phone app checks its store ("Phone work in a round's reply"),
   and passes `draft-check.mjs` `--prerelease` as for any release.
   It passes though a crew reply already came after the author's newest act,
-  as long as no outside comment came after the crew's last reply and the issue carries no `released`, `answered`, `declined` or `pr-welcome`.
+  as long as no outside comment came after the crew's last reply and the issue carries no `released`, `answered` or `declined`, nor `pr-welcome` while it is open.
   Once the reply reached GitHub,
   its report asks the first mate to drop the waiting task with a `drop` line ("For the first mate").
 - **A reply the crew's own later work makes owed**:
@@ -2578,7 +2578,8 @@ An issue answered before that release still gets its thank-you.
 For an open issue labeled `pr-welcome` it files the reply that part of it shipped ("An offer still unanswered") in place of the thank-you,
 naming the same facts and marking it as that reply,
 when the welcome is the crew's last reply and came before the release holding the work;
-when the crew's last reply came at or after that release, the person has heard, from the welcome itself or from GitHub, so its report asks for the drop at once.
+when the crew's last reply is any other, or came at or after that release, nothing more is sent there, as on GitHub's side, so its report asks for the drop at once.
+A closed one gets the thank-you like any other issue.
 
 **Phone work in a round's reply.**
 A phone version has no published release, so its store says whether people have it, and the send task checks it the same way.
