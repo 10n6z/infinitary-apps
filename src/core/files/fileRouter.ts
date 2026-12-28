@@ -45,7 +45,7 @@ export type FileComputer = {
    * It runs as another macOS user on the home's own Mac: a home file its
    * tasks copy is read there, as that user, so they reach only what that
    * user can read itself, never the captain's private folders (`reader`),
-   * and no file on any other computer (`closedTo`).
+   * and no file on any other computer (`reachOf`).
    */
   onThisMac: boolean;
 };
@@ -78,6 +78,13 @@ export type FileRouterOptions = {
 
 /** A computer the command can name: the home, or one that runs work. */
 type Source = { id: string; name: string };
+
+/**
+ * How a task reaches a computer's files: `full`, as that computer's own
+ * user reads them; `its-user`, the home's files as the other user on its
+ * Mac the task runs as; or `closed`.
+ */
+type Reach = "full" | "its-user" | "closed";
 
 type Reader = { machine: string; path: string; asAnotherUser: boolean };
 
@@ -245,13 +252,14 @@ export class FileRouter {
         name: computer.name,
         ...(computer.ownName ? { ownName: computer.ownName } : {}),
         role: "runs work",
-        reach: this.closedTo(taskId, computer.id)
-          ? "closed to this task"
-          : !computer.inReach
-            ? "out of reach"
-            : computer.answers
-              ? "in reach"
-              : "needs Infinitary updated",
+        reach:
+          this.reachOf(taskId, computer.id) === "closed"
+            ? "closed to this task" // i18n-exempt: served to a crewmate in English
+            : !computer.inReach
+              ? "out of reach"
+              : computer.answers
+                ? "in reach"
+                : "needs Infinitary updated",
         thisTask: runsOn === computer.id,
       })),
     ];
@@ -342,26 +350,20 @@ export class FileRouter {
     }
   }
 
-  /** Whether the task runs on a computer that is another macOS user on the home's own Mac. */
-  private runsAsAnotherUser(taskId: string): boolean {
+  /**
+   * How a task reaches a computer's files. One that runs as another macOS
+   * user on the home's own Mac (`FileComputer.onThisMac`) reads the home's
+   * as that user, and every computer but the home and its own is closed to
+   * it (docs/files/another-user.md). The home decides it before it asks a
+   * computer for anything, so it holds whatever version that computer runs.
+   */
+  private reachOf(taskId: string, machine: string): Reach {
     const runsOn = this.options.machineOf(taskId);
-    return this.options
+    const anotherUser = this.options
       .computers()
       .some((computer) => computer.id === runsOn && computer.onThisMac);
-  }
-
-  /**
-   * Whether a computer's files are closed to a task: for one that runs as
-   * another user on the home's own Mac, every computer but the home and its
-   * own. The home decides it before it asks a computer for anything, so it
-   * holds whatever version that computer runs.
-   */
-  private closedTo(taskId: string, machine: string): boolean {
-    return (
-      machine !== LOCAL_MACHINE_ID &&
-      machine !== this.options.machineOf(taskId) &&
-      this.runsAsAnotherUser(taskId)
-    );
+    if (!anotherUser || machine === runsOn) return "full";
+    return machine === LOCAL_MACHINE_ID ? "its-user" : "closed";
   }
 
   /**
@@ -374,7 +376,7 @@ export class FileRouter {
    * words for adding that user promise. `~` is the home's own home folder.
    */
   private async reader(taskId: string, source: Source, path: string): Promise<Reader> {
-    const asAnotherUser = source.id === LOCAL_MACHINE_ID && this.runsAsAnotherUser(taskId);
+    const asAnotherUser = this.reachOf(taskId, source.id) === "its-user";
     if (!asAnotherUser) return { machine: source.id, path, asAnotherUser };
     const closed = await this.options.here.closedToAnotherUser(path);
     if (closed) throw closed;
@@ -465,8 +467,9 @@ export class FileRouter {
         `More than one computer is called ${named}: ${matches.map((one) => one.name).join(", ")}.`,
       );
     const [match] = matches as [Source];
-    if (this.closedTo(taskId, match.id))
+    if (this.reachOf(taskId, match.id) === "closed")
       throw new Refused(
+        // i18n-exempt: served to a crewmate in English
         `This task runs as another user on ${HOME.the}, so it cannot read files on ${match.name}: report what you need from there with needs_firstmate.`,
       );
     const computer = computers.find((one) => one.id === match.id);
