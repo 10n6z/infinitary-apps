@@ -312,6 +312,82 @@ describe("one issue for one matter", () => {
   });
 });
 
+describe("a write whose request is not the one its kind may make", () => {
+  const words = "Ahoy, and thank you!";
+  const notice = (more: FeedbackDraft): Check => ({
+    write: "notice",
+    draft: { channel: post.id, content: words, ping: [ANA], ...more },
+  });
+  const told = "question:5550001";
+  const from = issueFrom(70, target, POSTED);
+  const onIssue = (more: Check): Check => ({
+    issue: 70,
+    told,
+    saved: saved({ issues: [from] }),
+    ...more,
+  });
+  const claimed = bugDraft(target).body.replace(
+    /<!--.*-->/,
+    writeDiscordMark({ ...target, told: [told] }),
+  );
+  const elsewhere = said(idAt(POSTED - 1000), ANA, POSTED - 1000);
+  const takedown = {
+    state: "closed",
+    title: "Taken down at its writer's request",
+    body: `It broke for them. ${writeDiscordMark(target)}`,
+  };
+
+  it.each<[string, Check, string[]]>([
+    ["an answer without words", answer(" "), ["draft"]],
+    ["an issue without a title", { draft: { ...bugDraft(target), title: " " } }, ["title"]],
+    ["a draft with no time of its read", { readAt: undefined }, ["read-at"]],
+    ["a reminder that replies", notice({ reply_to: post.id }), ["reply"]],
+    ["a reminder that pings another", notice({ ping: [BEN] }), ["ping"]],
+    [
+      "a claim without its key",
+      onIssue({ write: "claim", draft: { body: claimed }, told: undefined }),
+      ["told"],
+    ],
+    [
+      "a claim that adds nothing",
+      onIssue({ write: "claim", draft: { body: from.body! } }),
+      ["mark"],
+    ],
+    [
+      "a claim that changes the issue's words",
+      onIssue({ write: "claim", draft: { body: `More. ${claimed}` } }),
+      ["draft"],
+    ],
+    [
+      "a claim for another thread",
+      onIssue({
+        write: "claim",
+        draft: { body: claimed },
+        target: { ...target, thread: elsewhere.id },
+        saved: saved({ issues: [from], thread: [elsewhere] }),
+      }),
+      ["thread"],
+    ],
+    ["a takedown that keeps words", onIssue({ write: "takedown", draft: takedown }), ["draft"]],
+  ])("holds %s", (_name, more, checks) => {
+    expect(held(more)).toEqual(checks);
+  });
+
+  // The page's own promise: without a reading it needs, the check holds the write.
+  it.each<[string, Check]>([
+    ["the thread", { saved: saved({ thread: null }) }],
+    ["the bot's messages", { ...answer(), saved: saved({ sent: null }) }],
+    ["the issues", { saved: saved({ issues: null }) }],
+    ["the account", { saved: saved({ login: null }) }],
+    [
+      "the issue's comments",
+      onIssue({ write: "comment", draft: { body: `More. ${writeDiscordMark(target)}` } }),
+    ],
+  ])("holds a write when nobody saved %s", (_name, more) => {
+    expect(held(more)).toEqual(["unread"]);
+  });
+});
+
 describe("what a send task saved", () => {
   // The two shapes are the ones the app's shell reads print: a fenced Discord answer and a list from GitHub.
   const fenced = (value: unknown) =>
