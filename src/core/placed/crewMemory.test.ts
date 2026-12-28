@@ -321,15 +321,12 @@ describe("a crew the kernel only slows", () => {
       earlierFrom?: number;
       /** What the crew may swap, where that is not the 32 MiB of the recordings. */
       swapMaxBytes?: number;
-      /** When another program has filled the rest of the whole computer's swap. */
-      swapGoneFrom?: number;
       local?: boolean;
       scenario?: "late task cap" | "crowded" | "only the earlier version's programs";
     } = {},
   ) {
     const { pressureOn = true, activeCap, personsCap, local = true, scenario } = options;
     const { earlierFrom = Number.POSITIVE_INFINITY, swapMaxBytes = 33_554_432 } = options;
-    const { swapGoneFrom = Number.POSITIVE_INFINITY } = options;
     let lifted = options.lifted ?? false;
     const done: unknown[] = [];
     const files = new Map<string, string>();
@@ -371,7 +368,6 @@ describe("a crew the kernel only slows", () => {
     });
     for (const reading of readings) {
       seconds = reading.seconds;
-      if (seconds >= swapGoneFrom) files.set("/proc/meminfo", "SwapFree:              0 kB\n");
       files.set(`${CREW}/memory.events`, events(reading.high, 0, reading.max));
       files.set(
         `${CREW}/memory.events.local`,
@@ -440,37 +436,14 @@ describe("a crew the kernel only slows", () => {
     },
   );
 
-  // On Debian all work was stalled for 11.5% of 30 seconds, with 18 to 44% of swap free, and the
-  // run ended by itself eight seconds later. A limit there helped nobody (#3131).
+  // On Debian all work was stalled for 14% of 30 seconds and at most 11% of swap was free from the
+  // second slowed look on. The run ended by itself six seconds later: a limit helps nobody (#3131).
   it.each(["a short peak", "a short peak on Debian 13"] as const)(
-    "leaves a run alone whose peak the kernel can page out while it lasts (%s)",
+    "leaves a run alone whose memory peak ends by itself (%s)",
     async (peak) => {
       expect(await replay(recorded(peak))).toEqual([]);
     },
   );
-
-  // Two tasks beside the run stood at 7% of their pace until it ended, two and a half minutes later.
-  // An older kernel does not count rereads, so there only the stall tells: 11%, with swap full.
-  // The run holds 183,988,224 bytes and gets 13,421,773 of the 27,172,864 left under the ceiling.
-  it("ends a freeze with a weak stall where swap is full and rereads are not counted", async () => {
-    const readings = recorded("three tasks on Debian 13, no reread counter");
-    expect(await replay(readings)).toEqual([{ seconds: 44, limits: RUN, to: 197_409_997 }]);
-  });
-
-  // The Debian peak above met a nearly full swap for a second at a time, twice in 31 seconds. So the
-  // tenth is enough only where two looks in a row, here at 39 and 44, find little left to page out.
-  // The run then gets half of the ceiling's last tenth on top of the 211,968,000 bytes it holds.
-  it.each([
-    { looks: "one", swapGoneFrom: 44, done: [] },
-    {
-      looks: "two",
-      swapGoneFrom: 39,
-      done: [{ seconds: 44.001, limits: RUN, to: 211_968_000 + 13_421_773 }],
-    },
-  ])("judges a weak stall by two looks in a row (swap gone at $looks)", async (row) => {
-    const { swapGoneFrom, done } = row;
-    expect(await replay(recorded("a short peak on Debian 13"), { swapGoneFrom })).toEqual(done);
-  });
 
   // A kernel told not to swap (swappiness 0) can freeze a crew with swap left. Half of it is free
   // here, but all work was stalled for 54% of the 30 seconds, so slowing has failed all the same.

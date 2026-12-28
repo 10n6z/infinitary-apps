@@ -10,14 +10,8 @@ every task's program code dropped and read again.
   Only new `high` or `max` events in `memory.events.local` count toward relief: reclaim inside a task is not pressure at the crew limit.
   The watch looks for 30 seconds of continuous pressure with own memory (`anon` and `shmem` in `memory.stat`) above 80% of the ceiling and either of two signs.
   One is all of the crew's non-idle work stalled on memory at once for at least 15% of that time (`full` in `memory.pressure`).
-  With less than 5% of the ceiling in droppable files and kernel caches and at most a fifth of swap free at two looks in a row, a tenth is enough.
-  That lower share is a rule of thumb, not proof of a freeze.
-  It asks for two looks because a passing peak can have that little left at one.
-  A peak that has it at both is limited although it would have ended by itself.
   The kernel does not count idle programs,
   so a heavy task that keeps stalling can meet this sign, and be limited, while every other task sleeps.
-  A program whose peak lasts longer than the 30 seconds can still meet it, and be limited, although the peak would have ended by itself.
-  One that stalls the crew less than that slows the other tasks until it ends.
   The other is sustained rereading of evicted files (`workingset_refault_file` in `memory.stat`, at least 1,000 pages per second between each pair of readings).
   This counts only with less than 5% of the ceiling in droppable files and kernel caches at every look and at most a fifth of swap free.
   After a lift, pages coming back from swap can leave programs competing for the last few pages at the ceiling.
@@ -25,6 +19,8 @@ every task's program code dropped and read again.
   Each sees what the other misses.
   The stall can read near zero while another program keeps running beside the stuck ones, and swap says nothing where a container's limit keeps programs from it.
   Low file cache and tight swap alone do not establish a stall.
+  Neither sign proves a freeze: a program whose peak lasts longer than the 30 seconds can meet either, and be limited, although the peak would have ended by itself.
+  A program that meets neither slows the other tasks until it ends.
 - **What it does.**
   It sets `MemoryMax` for the one task that holds the most,
   on the `infinitary-crew-<task>-relief.slice` its programs run in,
@@ -70,7 +66,8 @@ every task's program code dropped and read again.
   so that is not a slowing that failed.
 - **Missing kernel counters.**
   Without `memory.events.local` the watch cannot separate task pressure from crew pressure, so it does not lift the crew.
-  Without `workingset_refault_file` only the stall sign can trigger relief.
+  Without `workingset_refault_file` only the stall sign can trigger relief,
+  so a freeze that stalls the crew for less than 15% of the time lasts until its programs end.
   A Linux kernel can run with pressure accounting off (`psi=0`, or built without it), and then has no `memory.pressure`.
   The rereading sign works there too, including on a computer with no swap, if the kernel supplies that counter.
   Left out is a container there whose own limit keeps its programs from the computer's swap, because nothing the app reads tells that swap from free room.
