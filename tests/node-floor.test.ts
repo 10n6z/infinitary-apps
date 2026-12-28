@@ -5,9 +5,9 @@ import { nodeFloorRefusal } from "../scripts/node-floor.ts";
 /**
  * A journey run under a Node older than `engines.node` in package.json stops
  * before any journey loads, naming the Node it needs and the one it has
- * (playwright.config.ts, docs/testing.md), rather than failing to load the
- * journeys that import the core with only a missing node:crypto export to
- * show for it. 22.23.3 stands for any older Node.
+ * (playwright.config.ts, docs/testing/journey-node.md), rather than failing
+ * to load the journeys that import the core with only a missing node:crypto
+ * export to show for it. 22.23.3 stands for any older Node.
  */
 const needed = (
   JSON.parse(readFileSync("package.json", "utf8")) as { engines: { node: string } }
