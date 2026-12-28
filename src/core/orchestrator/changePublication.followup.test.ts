@@ -21,6 +21,7 @@ import {
   unexplainedWalks,
 } from "../../../tests/helpers/statementPlans";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { appTool } from "../axi/appToolWords";
 import {
   type ForgeChange,
   ForgeWriteError,
@@ -670,7 +671,7 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
         title: at.prTitle,
         body: "raw replacement",
       }),
-    ).toContain("Prepare the current change story with prepare_change");
+    ).toContain(`Prepare the current change story with ${appTool("prepare_change")}`);
     expect(at.update).not.toHaveBeenCalled();
   });
 
@@ -926,7 +927,7 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
         title: "feat: backport to release",
         body: "Raw body bypass attempt.",
       }),
-    ).toContain("Prepare the current change story with prepare_change");
+    ).toContain(`Prepare the current change story with ${appTool("prepare_change")}`);
 
     const legacy = await legacyOpenPr();
     legacy.forge.changeFor = byBase(legacy.forge);
