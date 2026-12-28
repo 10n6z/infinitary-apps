@@ -111,7 +111,10 @@ While this Mac's pool is not yet read (`Router.poolRead`) - empty, or with the d
 A task whose approved builder rested asks first for the level its reopened conversation opened at (`keptLevel`): the builder's own, or a repair's, which routed as a grounded fix (R6, Normal) when it opened (`docs/forge.md`, "A repair of an approved change"); whether that model left every level, and which account resumes it, are judged by that level, never by a later repair's routing row (`keptOn`, `ModelReroutes.reopensOn`).
 The task also keeps the model when its newest routing choice served a model named, at its start or by a move, so a reopen never undoes the latest model the person asked for; the routing row records whether the named model was served (`named` in its facts), and a row from before that counts as named when its selection was decided by the name.
 Otherwise the task routes again on its own shape before its conversation opens (`ModelReroutes.routeAgainIfLeft`), inside `Router.inOrder`, as its start did - a review still prefers a provider other than its builder's (R9) - among the models where it opens: this Mac's, or that computer's own sign-ins (docs/helper.md, "Its own sign-ins").
-The levels are read from the whole pool there, and a replacement no account there serves is passed over within them, so passing one over never lets the starter map stand in.
+The levels are read from the whole pool there,
+and a replacement no account there serves is passed over within them,
+so passing one over never lets the starter map stand in;
+the models Use on keeps from the task there (`RoutingPool.leftOut`) are read into them the same way and then taken out.
 A task on a custom connection routes only among that connection's models, on its account, so it never moves to another server on its own.
 When the replacement chosen left its level while its account was picked, the task takes the one routing picks now.
 The new routing row, the record's model and account, and one timeline and feed line naming the model that left and the one the task uses now commit in one transaction only once the conversation opened on the new model (`RoutedAgain.commit`), on this Mac and on a computer that runs work alike, the line saved as a fact any language words.
@@ -213,6 +216,11 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
    Seeded from `STARTER_SLOTS` on first activation only; a LISTED newcomer from a successful read arrives off unless the map names them, and is announced once, and a listed or kept model a later successful read no longer serves is announced once as gone (`ModelSlots.departures`).
    Off = in no slot.
    The fallback ladder is slotted → starter map virtually → every listed model at medium → the whole signed-in pool: a shortlist is a preference, never a way to brick routing.
+   The step is chosen with the models Use on keeps from the task still in,
+   so leaving an account out never moves a task down the ladder:
+   with every model of that step left out,
+   it waits (`docs/subscriptions-tab.md`,
+   "Use on").
    Pins bypass it - naming a model is its own placement.
    Per-account control is the account's pause, not a second toggle.
    Every skip and every rung lands in `routing_decisions` / `account_decisions`; never quiet it.

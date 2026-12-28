@@ -29,11 +29,15 @@ import { type ComputerResourceReading, RESOURCE_READ_TIMEOUT_MS } from "@shared/
 import type { WorkShape } from "@shared/routingPolicy";
 import type { ComputerForges, ComputerSignIns } from "@shared/signIns";
 import type { WorkHours } from "@shared/workHours";
-import { type AccountSelectors, choiceThere } from "../computers/accountChoice";
+import {
+  type AccountSelectors,
+  choiceThere,
+  choiceWhateverUseOn,
+} from "../computers/accountChoice";
 import { narrowServedThere } from "../models/piAccountLists";
 import { thisDeviceSystem } from "../platform";
 import type { QuotaCatalogModel } from "../quota/auth";
-import { actualComputerPool } from "../routing/computerPool";
+import { actualComputerPool, type PoolChoice, withLeftOut } from "../routing/computerPool";
 import {
   evaluatePlacement,
   floorHold,
@@ -75,10 +79,12 @@ type Facts = {
   facts: PlacementFacts;
   /** What a computer that runs work said it is signed in to; absent for this computer. */
   signIns?: ComputerSignIns | null;
-  pool?: ReturnType<typeof actualComputerPool>;
+  /** What it serves one task, its accounts' Use on read for the task's project; absent for this computer. */
+  poolFor?: (taskId: string) => ReturnType<typeof actualComputerPool>;
   started: number;
   generation: number;
 };
+type TaskFacts = Omit<Facts, "poolFor"> & { pool?: ReturnType<typeof actualComputerPool> };
 type Read = { result: Promise<Facts | null>; started: number };
 
 /** The shortest processor window that may leave a computer short of processors for a start. */
@@ -366,7 +372,8 @@ export class AutomaticPlacement {
     if (existing && existing.reservation !== "ended") {
       // Reconcile the SAME preparation. Saved readings are never scheduling inputs.
       const id = existing.snapshot.computerId;
-      const facts = await this.facts(
+      const facts = await this.factsFor(
+        record.id,
         id,
         repo.path,
         existing.snapshot.requirements.tools ?? [],
@@ -488,7 +495,7 @@ export class AutomaticPlacement {
       Promise.all(
         computers.map((computer) =>
           computer.inReach
-            ? this.facts(computer.computerId, repo.path, requirements.tools, origin)
+            ? this.factsFor(record.id, computer.computerId, repo.path, requirements.tools, origin)
             : null,
         ),
       ),
@@ -1108,6 +1115,17 @@ export class AutomaticPlacement {
     );
   }
 
+  /** The facts as one task reads them: tasks of many projects share a read, never its pool. */
+  private async factsFor(
+    taskId: string,
+    ...asked: Parameters<AutomaticPlacement["facts"]>
+  ): Promise<TaskFacts | null> {
+    const read = await this.facts(...asked);
+    if (!read) return null;
+    const { poolFor, ...facts } = read;
+    return { ...facts, ...(poolFor ? { pool: poolFor(taskId) } : {}) };
+  }
+
   private facts(
     id: string | null,
     cwd: string,
@@ -1137,20 +1155,24 @@ export class AutomaticPlacement {
             this.options.laid ? this.options.laid(answer.signIns) : answer.signIns,
             this.options.protectedIds,
           );
-          const pool = actualComputerPool(
-            id,
-            signIns,
-            this.options.catalog(),
-            Date.now(),
-            choiceThere(
-              this.options.selectors().over(id, () => signIns),
-              signIns,
-            ),
-          );
+          const catalog = this.options.catalog();
+          const now = Date.now();
+          const poolFor = (taskId: string) => {
+            const selector = this.options.selectors().over(id, () => signIns);
+            const poolOf = (choice: PoolChoice) =>
+              actualComputerPool(id, signIns, catalog, now, choice);
+            const pool = poolOf(choiceThere(selector, signIns, taskId));
+            return (
+              pool && {
+                ...withLeftOut(pool, poolOf(choiceWhateverUseOn(selector))),
+                deviceId: id,
+              }
+            );
+          };
           return {
             facts: answer,
             signIns: answer.signIns,
-            pool: pool && { ...pool, deviceId: id },
+            poolFor,
             started,
             generation,
           };
