@@ -16,7 +16,6 @@ import { type DownloadFailure, downloadFromSources } from "@core/update/updateSo
 import { UPDATE_PROBLEMS } from "@shared/updateWords";
 import { app, autoUpdater, session } from "electron";
 import type {
-  CancellationToken,
   MacUpdater,
   ProgressInfo,
   Provider,
@@ -204,12 +203,7 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
           throw new Error("The update offer changed.");
         const file = checked.updateInfo.files[0];
         if (!file) throw new Error("The update names no file.");
-        // The library exports its token's type and not its class, and a cancelled token stays
-        // cancelled, so each place's download takes a new one of the offer's own kind.
-        const Token = checked.cancellationToken?.constructor as
-          | (new () => CancellationToken)
-          | undefined;
-        if (!Token) throw new Error("The update cannot be cancelled.");
+        const { CancellationToken } = await import("electron-updater");
         const published = file.url;
         archive = undefined;
         try {
@@ -226,7 +220,8 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
               // The library reads the offer's address as each download starts, and keeps the
               // offer's published checksum.
               file.url = url;
-              const cancellation = new Token();
+              // A cancelled token stays cancelled, so each place's download takes a new one.
+              const cancellation = new CancellationToken();
               const cancel = () => cancellation.cancel();
               const onProgress = (info: ProgressInfo) => {
                 onReceived({ bytes: info.transferred, total: info.total });

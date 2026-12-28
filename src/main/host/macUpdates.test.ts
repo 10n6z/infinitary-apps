@@ -43,6 +43,9 @@ vi.mock("electron-updater", async () => {
   return {
     // The base of the exact-version feed; macUpdateFeed.test.ts reads that feed through the real one.
     Provider: class {},
+    CancellationToken: class {
+      cancel = state.cancel;
+    },
     MacUpdater: class extends EventEmitter {
       autoDownload = true;
       autoInstallOnAppQuit = true;
@@ -68,18 +71,12 @@ vi.mock("electron-updater", async () => {
   };
 });
 
-/** The library's token, which each place's download takes a new one of. */
-class Token {
-  cancel = state.cancel;
-}
-
 /** What the library answers for a published version, its one file at the feed's address. */
 function published(version: string) {
   const url = `https://downloads.getinfinitary.com/releases/v${version}/Infinitary-${version}-universal.zip`;
   return {
     isUpdateAvailable: true,
     updateInfo: { version, files: [{ url, sha512: "published" }] },
-    cancellationToken: new Token(),
   };
 }
 
@@ -359,6 +356,9 @@ describe("a Mac update's two places", () => {
       await answer(file.url);
     });
     const run = driver.download(offer, vi.fn(), signal ?? new AbortController().signal);
+    run.catch(() => {});
+    // The driver loads the library first, which a pretend clock does not wait for.
+    await vi.waitUntil(() => asked.length > 0);
     return { run, asked, offered };
   }
 
@@ -420,5 +420,7 @@ describe("a Mac update's two places", () => {
     expect(state.fetched.mock.calls.map(([url]) => url)).toEqual([GITHUB]);
     expect(state.cancel).toHaveBeenCalledTimes(1);
     expect(asked).toEqual([HOST, GITHUB]);
+    const [crawled, moved] = state.downloaded.mock.calls.map(([token]) => token);
+    expect(moved).not.toBe(crawled);
   });
 });

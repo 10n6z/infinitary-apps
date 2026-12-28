@@ -158,8 +158,9 @@ function watchSpeed(options: {
  * Downloads a release file from our host, moving to GitHub's copy when our
  * host crawls and GitHub is clearly faster, or at once when our host fails.
  * GitHub is held to the same rule, with one way back to our host, and there
- * the file stays: a download never goes back and forth. When neither place
- * finishes, our host's own failure is the one thrown.
+ * the file stays: a download never goes back and forth. When our host failed
+ * and GitHub's copy does not finish either, our host's own failure is thrown,
+ * unless GitHub sent the whole file and it was not the published one.
  */
 export async function downloadFromSources(options: SourcesOptions): Promise<void> {
   const twin = githubTwin(options.url);

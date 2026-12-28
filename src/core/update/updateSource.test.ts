@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { downloadUpdate } from "./updateDownload";
+import { downloadUpdate, UpdateChecksumProblem } from "./updateDownload";
 import { githubTwin, worthMoving } from "./updateSource";
 
 // The approved plan "app updates on networks that reach Cloudflare badly": an
@@ -99,9 +99,23 @@ function answer(how: Answer, signal: AbortSignal | null | undefined): Response {
 }
 
 /**
+ * Lets the download run until it waits on the clock alone: no file request
+ * under way for several turns, since each one's end can start the next.
+ */
+async function settled() {
+  for (let quiet = 0; quiet < 10; ) {
+    await new Promise((resolve) => setImmediate(resolve));
+    quiet = process.getActiveResourcesInfo().some((name) => name.startsWith("FSReq"))
+      ? 0
+      : quiet + 1;
+  }
+}
+
+/**
  * Runs one update with each place's answers in turn, the last one repeating;
  * `speeds` is each place's bytes a second in a speed test. Time passes only
- * as the download waits, up to `limitSeconds`.
+ * as the download waits, up to `limitSeconds`; one still waiting then has
+ * both places fail, so nothing of it runs on.
  */
 async function update(options: {
   host: Answer[];
@@ -113,19 +127,22 @@ async function update(options: {
   const asked: string[] = [];
   const started = performance.now();
   const turns = { host: 0, github: 0 };
+  const over = new AbortController();
   const fetchImpl = (async (input: string, init: RequestInit) => {
     const place = input === HOST ? "host" : "github";
     if (input !== HOST && input !== GITHUB) throw new Error(`an address nobody named: ${input}`);
+    over.signal.throwIfAborted();
+    const signal = init.signal ? AbortSignal.any([init.signal, over.signal]) : over.signal;
     const range = new Headers(init.headers).get("range");
     const seconds = Math.round((performance.now() - started) / 1000);
     asked.push(`${seconds}s ${place}${range ? ` ${range}` : ""}`);
     if (range)
-      return new Response(paced(TEST_BODY, options.speeds?.[place] ?? 1_000_000, init.signal), {
+      return new Response(paced(TEST_BODY, options.speeds?.[place] ?? 1_000_000, signal), {
         status: 206,
       });
     const answers = options[place];
     const how = answers[Math.min(turns[place]++, answers.length - 1)] as Answer;
-    return answer(how, init.signal);
+    return answer(how, signal);
   }) as unknown as typeof fetch;
   let outcome: "kept" | "waiting" | Error = "waiting";
   const done = downloadUpdate(fetchImpl, { url: HOST, sha256: SHA256 }, file).then(
@@ -137,14 +154,15 @@ async function update(options: {
     },
   );
   const limit = started + (options.limitSeconds ?? 120) * 1000;
+  await settled();
   while (outcome === "waiting" && performance.now() < limit) {
-    // The file is really written, so each second of the clock waits for the disk's own events.
-    for (let turn = 0; turn < 20 && outcome === "waiting"; turn++)
-      await new Promise((resolve) => setImmediate(resolve));
-    if (outcome === "waiting") await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    await settled();
   }
-  if (outcome !== "waiting") await done;
-  return { outcome: outcome as "kept" | "waiting" | Error, asked, file };
+  const run = { outcome: outcome as "kept" | "waiting" | Error, asked: [...asked], file };
+  over.abort(new TypeError("terminated"));
+  await done;
+  return run;
 }
 
 describe("an update's two places", () => {
@@ -202,10 +220,28 @@ describe("an update's two places", () => {
     expect(run.outcome).toBe("waiting");
   });
 
-  it("goes back to our host when GitHub's copy fails after a crawl, and tests no more", async () => {
+  it("goes back to our host when GitHub's copy fails after a crawl", async () => {
     const run = await update({ host: ["crawls", "whole"], github: ["altered"] });
     expect(run.outcome).toBe("kept");
     expect(run.asked).toEqual(["0s host", "30s github bytes=0-1999999", "32s github", "32s host"]);
+  });
+
+  it("goes back to our host once, and stays there however slow it is", async () => {
+    const run = await update({ host: ["crawls"], github: ["crawls"], limitSeconds: 700 });
+    expect(run.asked).toEqual([
+      "0s host",
+      "30s github bytes=0-1999999",
+      "32s github",
+      "62s host bytes=0-1999999",
+      "64s host",
+    ]);
+    expect(run.outcome).toBe("waiting");
+  });
+
+  it("says GitHub's file was the wrong one when our host had failed", async () => {
+    const run = await update({ host: ["refuses"], github: ["altered"] });
+    expect(run.outcome).toBeInstanceOf(UpdateChecksumProblem);
+    expect(existsSync(run.file)).toBe(false);
   });
 
   it("says our host's own failure when GitHub fails too", async () => {
@@ -253,12 +289,26 @@ describe("whether moving is worth it", () => {
 });
 
 // Every way our host, GitHub and our host again can answer, with the place
-// tested fast or slow, for the first 50 seconds.
+// tested fast or slow, for the first 50 seconds: 686 combinations in all.
 describe("whichever place sends it, only the published file is kept", () => {
-  it("in every combination of answers", async () => {
-    let tried = 0;
-    let kept = 0;
-    for (const host of ANSWERS)
+  // How many of each 98 are kept, worked out from the rule:
+  it.each<{ host: Answer; keeps: number }>([
+    { host: "whole", keeps: 98 },
+    { host: "altered", keeps: 0 },
+    // With a fast test, 7 with GitHub whole and 4 back from a GitHub that fails.
+    { host: "crawls", keeps: 11 },
+    // The same 11, whether the test is fast or slow.
+    { host: "stalls", keeps: 22 },
+    // 14 with GitHub whole, and back to a whole host from a GitHub that
+    // crawls (1, when the test is fast) or stalls (2).
+    { host: "unreachable", keeps: 17 },
+    { host: "refuses", keeps: 17 },
+    { host: "breaks off", keeps: 17 },
+  ])(
+    "when our host first answers: $host",
+    async ({ host, keeps }) => {
+      let tried = 0;
+      let kept = 0;
       for (const github of ANSWERS)
         for (const again of ANSWERS)
           for (const speed of [1_000_000, 1_000]) {
@@ -275,14 +325,9 @@ describe("whichever place sends it, only the published file is kept", () => {
               expect(readFileSync(run.file).equals(FILE), which).toBe(true);
             } else if (run.outcome !== "waiting") expect(existsSync(run.file), which).toBe(false);
           }
-    expect(tried).toBe(7 * 7 * 7 * 2);
-    // Worked out from the rule, by our host's first answer:
-    // whole: all 98.
-    // unreachable, refuses or breaks off: 14 each with GitHub whole, and back to a whole host
-    //   from a GitHub that crawls (1, when the test is fast) or stalls (2).
-    // crawls: with a fast test, 7 with GitHub whole and 4 back from a GitHub that fails.
-    // stalls: the same 11, whether the test is fast or slow.
-    // altered: none.
-    expect(kept).toBe(98 + 3 * (14 + 1 + 2) + 11 + 2 * 11);
-  }, 60_000);
+      expect(tried).toBe(7 * 7 * 2);
+      expect(kept).toBe(keeps);
+    },
+    30_000,
+  );
 });

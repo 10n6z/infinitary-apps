@@ -115,7 +115,7 @@ AppImage and Windows downloads (`downloadUpdate` in `src/core/update/updateDownl
   A host that cannot be reached, answers with an error or breaks off sends the download to GitHub at once.
 - **No back and forth.**
   GitHub is held to the same rule, with one way back to the download host, where the file then stays.
-  When neither place finishes, the update says the download host's own failure.
+  When the download host failed and GitHub fails too, the update says the download host's own failure, unless GitHub's file did not match the published checksum, which it says instead.
 - **What never moves.**
   A file from the download host that does not match its checksum, a disk this computer cannot write and an update the person let go each end the download where it is.
 

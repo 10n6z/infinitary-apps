@@ -33,8 +33,9 @@ import {
  * Version row (`takeWindowsHandOverResult`).
  *
  * Nothing here checks who published the installer yet: until the Windows
- * package is signed, an update trusts the download site and its checksum,
- * as a Linux package does.
+ * package is signed, an update trusts only the checksum our download host
+ * published, as a Linux package does, whichever place sent the file
+ * (./updateSource.ts).
  */
 
 export type WindowsInstallation = {
