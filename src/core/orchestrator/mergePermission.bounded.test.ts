@@ -12,10 +12,11 @@
  *    unless the merge question, having read it, said the change is outside it.
  * 3. Where the setting merges, an unsure, none or failed answer still merges
  *    when no direction was read as a ban (INF-15048, the maintainer's choice).
- * 4. A merge a setting makes waits while a direction it depends on is out to be
- *    read for the first time, neither made nor left to the person, unless what
- *    was already read leaves it to the person (INF-20895's report: at the first
- *    start of an update, approvals ended before that read).
+ * 4. A merge a setting makes, with no answer at this version of the questions,
+ *    waits while a direction it depends on is out to be read for the first time,
+ *    neither made nor left to the person, unless what was already read leaves it
+ *    to the person (INF-20895's report: at the first start of an update,
+ *    approvals ended before that read).
  *
  * A bounded check of the real `MergeDirections`, ledger and merge gate with a
  * stand-in decision model: two directions with every reading of their words,
