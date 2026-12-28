@@ -8,6 +8,7 @@ import {
 } from "@shared/endedCard";
 import { withoutPlanStepsPanel } from "@shared/planStepsInBody";
 import type { CardStore } from "../storage/cardStore";
+import type { TaskService } from "../tasks/taskService";
 import type { StackOrder } from "./stackRanks";
 
 /**
@@ -23,7 +24,7 @@ export const ENDED_STAYS =
  * task's close (INF-18590). The record closed each one when it ended: nothing
  * reads them but the stack the views draw (`CardService.stack`), until the
  * captain closes one. Saved on the resolved row (`CardStore.markEnded`), so a
- * restart keeps them. The card service is the one writer.
+ * restart keeps them. This class is the one writer.
  */
 export class EndedCards {
   private readonly cards = new Map<string, Card>();
@@ -41,6 +42,11 @@ export class EndedCards {
     },
     /** The stack's order; by card priority and age alone when absent (`compareStack`). */
     private readonly order?: Pick<StackOrder, "sort">,
+    /** What a captain's Close answers when the card stands in for a closing note. */
+    private readonly host?: {
+      tasks: Pick<TaskService, "together">;
+      captainResponded?: (card: Card, how: "close") => unknown;
+    },
   ) {}
 
   /** The ended cards a restart finds: only resolved rows, so none is back on the stack. */
@@ -136,6 +142,7 @@ export class EndedCards {
   hold(id: string, kept: Card | undefined): void {
     if (kept) this.cards.set(id, kept);
     else this.cards.delete(id);
+    this.open.scheduleBroadcast();
   }
 
   /**
@@ -170,6 +177,17 @@ export class EndedCards {
     this.store.markEnded(id, undefined);
     this.open.scheduleBroadcast();
     return true;
+  }
+
+  /** The captain presses Close on an ended card; one in a closing note's place answers its message, as Got it does. */
+  closedByCaptain(id: string): boolean {
+    const answer = this.answers().find((card) => card.id === id);
+    const close = () => {
+      if (!this.close(id)) return false;
+      if (answer) this.host?.captainResponded?.(answer, "close");
+      return true;
+    };
+    return this.host ? this.host.tasks.together(close) : close();
   }
 
   /** A task's ended cards leave the stack with its rows. */

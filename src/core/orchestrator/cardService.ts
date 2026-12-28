@@ -70,7 +70,7 @@ import {
 } from "./cardThreads";
 import { costCardId } from "./costLimits";
 import { ENDED_STAYS, EndedCards } from "./endedCards";
-import { closeEnded, questionsEndedWith } from "./endedWithTask";
+import { questionsEndedWith } from "./endedWithTask";
 import { HostCardStack } from "./hostCardStack";
 import { withHostAnswerer } from "./hostCards";
 import {
@@ -221,7 +221,7 @@ export class CardService {
       staged: (card) => this.stageVersion(card),
       push: () => this.scheduleBroadcast(),
     });
-    this.ended = new EndedCards(host.cardStore, this, this.order);
+    this.ended = new EndedCards(host.cardStore, this, this.order, host);
     this.runs = new RunCards({
       cards: () => this.cards.values(),
       shown: (id) => this.shown(id),
@@ -455,10 +455,7 @@ export class CardService {
     );
   }
 
-  /**
-   * When the captain was last offered the card as it stands: its newest offer,
-   * else its creation. An ended card stands as it does since it ended.
-   */
+  /** When the captain was last offered the card as it stands: when it ended, else its newest offer, else its creation. */
   shownAt(card: Card): number {
     return (
       card.ended?.at ??
@@ -1671,9 +1668,8 @@ export class CardService {
    * A settled task's open cards resolve out of the stack; the rows stay. A
    * close that delivered (`keepNotes`) keeps a crewmate's notes and the
    * Firstmate's notes: a fact outlives the task, and only a question the
-   * close made moot comes down (FI3-419, FI3-1581). A host card is the
-   * host's own and still comes down. A question the captain had seen stays
-   * in front of them, marked ended, with what ended it (`questionsEndedWith`).
+   * close made moot comes down (FI3-419, FI3-1581). A crew question the
+   * captain had seen stays, marked ended (`questionsEndedWith`); a host card leaves.
    */
   retireTaskCards(taskId: string, reason: string, options: { keepNotes?: boolean } = {}): void {
     const ended = questionsEndedWith(this.host.tasks, taskId, () => this.snapshot());
@@ -1690,23 +1686,15 @@ export class CardService {
         this.stage.release(card, "shown", "aside");
         continue;
       }
-      let kept: Card | undefined;
-      this.host.cardStore.transaction(() => {
+      const kept = this.host.cardStore.transaction(() => {
         this.host.cardStore.resolve(cardId, reason, undefined, { how: "task-retired", by: "host" });
         this.evidence.noteExit(card, "host", "host", { reason: "task-retired", note: reason });
-        if (ended?.asks(card))
-          kept = this.ended.endWithTask(ended.shown(cardId), this.host.now(), ended.line);
+        return ended?.keep(this.ended, card, this.host.now());
       });
       this.drop(cardId);
       if (kept) this.ended.hold(cardId, kept);
     }
-    if (ended) this.scheduleBroadcast();
     this.releases.writerLeft(taskId);
-  }
-
-  /** The captain closes an ended card (`closeEnded`). */
-  closeEnded(cardId: string): boolean {
-    return closeEnded(this.ended, this.host, cardId);
   }
 
   /** Every card whose thread moved since `since`, newest first (`CardThreads`). */

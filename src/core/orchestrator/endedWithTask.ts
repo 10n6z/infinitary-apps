@@ -54,9 +54,8 @@ export function questionsEndedWith(
   stage: () => readonly Card[],
 ):
   | {
-      asks(card: Card): boolean;
-      shown(cardId: string): Card | undefined;
-      line: ReturnType<typeof taskEndedLineOf>;
+      /** Keeps `card` marked ended when it is one of them and the captain had seen it. Saved in the caller's write. */
+      keep(ended: Pick<EndedCards, "endWithTask">, card: Card, at: number): Card | undefined;
     }
   | undefined {
   const record = tasks.get(taskId);
@@ -76,10 +75,12 @@ export function questionsEndedWith(
   const sentence = typeof data.closingSentence === "string" ? data.closingSentence : undefined;
   // Read whole before any card leaves: each question is kept as the stage last showed it.
   const last = new Map(stage().map((card) => [card.id, card]));
+  const line = taskEndedLineOf(record.key || record.id, endingOf(record, data), sentence);
   return {
-    asks: (card) => card.author !== "host" && lost.has(card.id),
-    shown: (cardId) => last.get(cardId),
-    line: taskEndedLineOf(record.key || record.id, endingOf(record, data), sentence),
+    keep: (ended, card, at) =>
+      card.author !== "host" && lost.has(card.id)
+        ? ended.endWithTask(last.get(card.id), at, line)
+        : undefined,
   };
 }
 
@@ -107,21 +108,4 @@ export function standsForClose(
     .toSorted((a, b) => b.createdAt - a.createdAt)[0];
   if (newest) ended.standIn(newest.id, answering);
   return newest !== undefined;
-}
-
-/** The captain closes an ended card; one in a closing note's place answers its message, as Got it does. */
-export function closeEnded(
-  ended: EndedCards,
-  host: {
-    tasks: Pick<TaskService, "together">;
-    captainResponded?: (card: Card, how: "close") => unknown;
-  },
-  cardId: string,
-): boolean {
-  const answer = ended.answers().find((card) => card.id === cardId);
-  return host.tasks.together(() => {
-    if (!ended.close(cardId)) return false;
-    if (answer) host.captainResponded?.(answer, "close");
-    return true;
-  });
 }
