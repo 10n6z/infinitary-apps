@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { settingFrom } from "@shared/envSettings";
 import { installSshHostName, type KnownForgeHost } from "@shared/forge";
+import { saidLine } from "@shared/i18n/said";
 import { speakChoice } from "@shared/i18n/start";
 import { parseOfferingKey } from "@shared/modelSlots";
 import { runAntigravityMultiAccount, runComingSoonProviders } from "@shared/providers";
@@ -491,6 +492,8 @@ async function buildServices(
     // A resume or pick on a computer that runs work narrows its last report once per run of reads.
     readFacts: (read) => tasks.readProjection(read),
     ticker,
+    say: (line) => broadcastEvent({ type: "firstmate_note", ...saidLine(line) }),
+    computerName: (deviceId) => devices.list().find((each) => each.id === deviceId)?.name,
   });
   const { availableModels, slots, router } = homeRouting;
   const homeFactories = startHomeSessionFactories({

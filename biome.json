@@ -686,6 +686,7 @@
         "!src/core/placed/placedCutOff.test.ts",
         "!src/core/placed/placedUpdateSave.test.ts",
         "!src/core/placed/placedMoveLetGo.test.ts",
+        "!src/core/placed/moveHomeAccount.test.ts",
         "!src/core/placed/placedMoveKeeps.test.ts",
         "!src/core/placed/placedMoveSoak.test.ts",
         "!src/core/placed/placedMoveCrossing.test.ts",
