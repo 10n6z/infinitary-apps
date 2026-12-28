@@ -340,9 +340,12 @@ describe("Mac updater native effects", () => {
   // INF-20987: Squirrel answers no check of a program whose own files an earlier install removed.
   it("starts the installed copy, once work is saved, when this one was replaced under it", async () => {
     const order: string[] = [];
-    const driver = createMacUpdateDriver(async () => {
-      order.push("shutdown");
-    });
+    const driver = createMacUpdateDriver(
+      restart(async () => {
+        order.push("shutdown");
+        return true;
+      }),
+    );
     const version = await downloadedOffer(driver);
     vi.mocked(runsReplacedCopy).mockReturnValue(true);
     vi.mocked(startInstalledCopy).mockImplementation(() => void order.push("start installed"));
