@@ -1,5 +1,4 @@
 import { EventEmitter } from "node:events";
-import { statSync } from "node:fs";
 import type { FolderWatcher } from "./folderWatch";
 import { hostPlatform } from "./platform";
 import { type WatchHeard, type WatchPlace, WatchThread, watchHere } from "./standby/watchThread";
@@ -38,8 +37,10 @@ class TreeWatcher extends EventEmitter implements FolderWatcher {
 
 /**
  * Watches a folder and everything in it but `TREE_SKIPPED`, telling
- * `changed` each path that changed, or null when anything may have; throws, as `fs.watch` does, when the folder is
- * not there, and emits `error` once the watch stops after it opened.
+ * `changed` each path that changed, or null when anything may have.
+ * A folder that is not there throws on the calling thread, as `fs.watch`
+ * does, and emits `error` on a thread of its own, which says so only later;
+ * `error` also follows a watch that stopped after it opened.
  *
  * On Linux Node watches a folder recursively with its own code on the
  * thread that opened the watch, tracking every entry under it, and the
@@ -53,8 +54,6 @@ export function watchTree(
   changed: (abs: string | null) => void,
   options: TreeWatchOptions = {},
 ): FolderWatcher {
-  // A thread could only say so later, and a caller may watch another folder instead.
-  statSync(dir);
   const watcher = new TreeWatcher();
   const places: WatchPlace[] = [{ dir, recursive: true, inTasks: false, skipNames: TREE_SKIPPED }];
   let opening: string | undefined;

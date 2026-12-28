@@ -77,9 +77,14 @@ describe.each([
     expect(heard.errors).toEqual([]);
   });
 
-  it("throws at once for a folder that is not there", () => {
+  it("says when the folder is not there", async () => {
     const dir = join(scratchDir("infinitary-tree-watch-"), "missing");
-    expect(() => watchTree(dir, () => {}, { apart })).toThrow(/ENOENT/);
+    if (!apart) {
+      expect(() => watchTree(dir, () => {}, { apart })).toThrow(/ENOENT/);
+      return;
+    }
+    const heard = watched(dir, apart);
+    await vi.waitFor(() => expect(heard.errors.join("\n")).toMatch(/ENOENT/));
   });
 });
 
