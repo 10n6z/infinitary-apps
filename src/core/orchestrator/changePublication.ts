@@ -62,6 +62,7 @@ import {
   lookupPriorStory,
   resolvePlacedBranchRead,
   resolveRangeHead,
+  writesChangeDescription,
 } from "./priorStory";
 import { publicationRepo } from "./publicationRepo";
 import { carryPassedReview, sameFilesOf, taskChangeReader } from "./reviewCarry";
@@ -256,15 +257,12 @@ export class ChangePublication {
         const current = currentChange(located.record.delivery, located.branch);
         const branch = (await this.presentationBranch(taskId)) ?? current.branch;
         const ledger = this.options.tasks.delivery.changePresentation(taskId, branch);
-        const maintainerForkReview = isMaintainerForkReview(
-          fork,
-          located.elsewhere,
-          located.record,
-          located.repo,
-        );
+        const skipOpenCheck =
+          isMaintainerForkReview(fork, located.elsewhere, located.record, located.repo) ||
+          Boolean(fork && isForkReview(fork) && branch === fork.branch);
         // Only an open pull request with no closed-task saved story predates saved stories.
         const open =
-          !ledger && !maintainerForkReview && hasChangeRequests(located.forge.kind)
+          !ledger && !skipOpenCheck && hasChangeRequests(located.forge.kind)
             ? await located.forge.changeFor(
                 branch,
                 this.context.namedRequest(located.record, branch),
@@ -908,7 +906,7 @@ export class ChangePublication {
         existing && hasChangeRequests(forge.kind) && !ownLedger?.published && !maintainerForkReview
           ? await this.priorStoryFor(taskId, forge, branch, existing)
           : ({ kind: "none" } as const);
-      if (prior.kind === "active") return prior.said;
+      if (prior.kind === "active" && writesChangeDescription(input)) return prior.said;
       // INF-3995: a story prepared for the branch the working copy has
       // checked out goes with an existing branch named at its very version.
       let carried = "";
@@ -967,8 +965,7 @@ export class ChangePublication {
         const openOnBranch = await forge.changeFor(branch);
         if (openOnBranch) {
           const openPrior = await this.priorStoryFor(taskId, forge, branch, openOnBranch);
-          if (openPrior.kind === "active") return openPrior.said;
-          beforeStories = openPrior.kind === "none";
+          beforeStories = openPrior.kind !== "prior";
         }
       }
       const usesStory =

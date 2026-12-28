@@ -72,6 +72,16 @@ function livePassedProof(head: string): LiveValidation {
     signal: "Read-back matches.",
     boundary: "ChangePublication",
   }));
+  const observations = specs.map(([scenario, , actual]) => ({
+    scenario,
+    result: "pass" as const,
+    live: true,
+    actual,
+    evidence: ["proof"],
+    standIns: [],
+    unproven: [],
+    attempted: [],
+  }));
   return {
     scenarioRevision: 1,
     scenarios,
@@ -88,16 +98,7 @@ function livePassedProof(head: string): LiveValidation {
         completion: "complete",
         verdict: "go",
         reason: "Both required scenarios passed live.",
-        observations: specs.map(([scenario, , actual]) => ({
-          scenario,
-          result: "pass" as const,
-          live: true,
-          actual,
-          evidence: ["proof"],
-          standIns: [],
-          unproven: [],
-          attempted: [],
-        })),
+        observations,
         evidence: [
           {
             id: "proof",
@@ -186,9 +187,8 @@ async function closedTaskWithOpenPr(options?: {
     head: options?.checkedOutHead ?? repaired,
   };
   const at = await saved("github", async () => ({ ...checkout }));
-  const closedTask = at.tasks.get("ab12cd34");
-  if (!closedTask?.repoId) throw new Error("Fixture closed task has no project.");
-  const { repoId, repoDir, worktreeDir } = closedTask;
+  const { repoId, repoDir, worktreeDir } = at.tasks.get("ab12cd34") ?? {};
+  if (!repoId || !repoDir || !worktreeDir) throw new Error("Fixture closed task has no project.");
   at.repos.configure(repoId, { origin: "https://github.com/x/y.git" });
 
   const oldStory = v2Story(at.story, {
@@ -198,15 +198,7 @@ async function closedTaskWithOpenPr(options?: {
   });
   const baseRegion = presentationMarkdown(oldStory, new Map(), "passed");
   const oldRegion = options?.withOldAttestation
-    ? `${baseRegion}\n\n${pipelineAttestationSection(original, {
-        label: "Demonstrated",
-        reason: "Passed live.",
-        revision: 1,
-        verdict: "go",
-        live: 1,
-        total: 1,
-        rows: [],
-      })}`
+    ? `${baseRegion}\n\n${pipelineAttestationSection(original, { label: "Demonstrated", reason: "Passed live.", revision: 1, verdict: "go", live: 1, total: 1, rows: [] })}`
     : baseRegion;
   publishClosedLedger(
     at.tasks,
@@ -217,7 +209,6 @@ async function closedTaskWithOpenPr(options?: {
     oldRegion,
     options?.closedStatus,
   );
-
   at.forge.change = {
     ...(at.forge.change as ForgeChange),
     number: 23,
@@ -270,6 +261,9 @@ async function closedTaskWithOpenPr(options?: {
   const open = (overrides: Partial<OpenArg> = {}, taskId = followupId) =>
     at.service.publication.open(taskId, { title: prTitle, presentation: 1, ...overrides });
 
+  const closeDone = (id: string) =>
+    at.tasks.close(id, { status: "done", reason: "finished", actor: "firstmate" });
+
   return {
     ...at,
     repoId,
@@ -281,31 +275,44 @@ async function closedTaskWithOpenPr(options?: {
     prTitle,
     checkout,
     addTask,
+    closeDone,
     prepare,
     open,
   };
 }
 
+const byBase =
+  (change: () => ForgeChange | null) => async (branch: string, which?: { base?: string }) => {
+    const cur = change();
+    return cur?.branch === branch && (!which?.base || which.base === (cur.base ?? "main"))
+      ? { ...cur }
+      : null;
+  };
+
 async function prunedClosedBranchRepo(options: {
   name: string;
-  number: number;
-  title: string;
-  closedId: string;
-  followupId: string;
-  closedBranch: string;
-  followupBranch: string;
+  number?: number;
+  title?: string;
+  closedId?: string;
+  followupId?: string;
+  closedBranch?: string;
+  followupBranch?: string;
   commitClosedFirst?: boolean;
+  keepStaleClosedBranch?: boolean;
   contribution?: typeof UPSTREAM_ROUTE;
   placedDeviceId?: string;
 }) {
-  const checkout = { branch: options.followupBranch, head: "" };
+  const number = options.number ?? 77;
+  const closedId = options.closedId ?? "c105ed01";
+  const followupId = options.followupId ?? "f0110002";
+  const closedBranch = options.closedBranch ?? "inf/closed-pr-branch";
+  const followupBranch = options.followupBranch ?? "inf/followup-branch";
+  const title = options.title ?? "fix: follow-up change";
+  const checkout = { branch: followupBranch, head: "" };
   const bringBranchHome = options.placedDeviceId
     ? vi.fn(async (_taskId: string, _strict?: boolean, branch?: string): Promise<string> => {
-        if (branch === options.closedBranch) {
-          throw new Error(
-            `Branch ${options.closedBranch} does not exist on ${options.placedDeviceId}.`,
-          );
-        }
+        if (branch === closedBranch)
+          throw new Error(`Branch ${closedBranch} does not exist on ${options.placedDeviceId}.`);
         return "";
       })
     : undefined;
@@ -327,65 +334,60 @@ async function prunedClosedBranchRepo(options: {
   const defaultBranch = run("rev-parse", "--abbrev-ref", "HEAD");
   let closedHead = baseHead;
   if (options.commitClosedFirst) {
-    run("checkout", "-b", options.closedBranch);
+    run("checkout", "-b", closedBranch);
     writeFileSync(join(dir, "a.txt"), "closed task work\n");
     run("add", "a.txt");
     run("commit", "-m", "feat: closed task commit");
     closedHead = run("rev-parse", "HEAD");
   }
-  run("checkout", "-b", options.followupBranch);
+  run("checkout", "-b", followupBranch);
   writeFileSync(join(dir, "change.txt"), `${options.name} follow-up\n`);
   run("add", "change.txt");
-  run("commit", "-m", options.title);
+  run("commit", "-m", title);
   const newHead = run("rev-parse", "HEAD");
-  if (options.commitClosedFirst) run("branch", "-D", options.closedBranch);
-  expect(() => run("rev-parse", "--verify", options.closedBranch)).toThrow();
+  if (options.commitClosedFirst && !options.keepStaleClosedBranch) {
+    run("branch", "-D", closedBranch);
+    expect(() => run("rev-parse", "--verify", closedBranch)).toThrow();
+  }
   checkout.head = newHead;
 
   await insertDirectPrTask(at.tasks, at.repos, {
-    id: options.closedId,
-    branch: options.closedBranch,
+    id: closedId,
+    branch: closedBranch,
     repoId: repo.id,
     repoDir: dir,
     worktreeDir: dir,
   });
   const baseStory = v2Story(storyFixture(), {
-    taskId: options.closedId,
+    taskId: closedId,
     base: baseHead,
     head: closedHead,
-    title: options.title,
+    title,
     validationRows: undefined,
   });
   const oldRegion = presentationMarkdown(baseStory, new Map(), "passed");
-  publishClosedLedger(
-    at.tasks,
-    options.closedId,
-    options.closedBranch,
-    baseStory,
-    options.number,
-    oldRegion,
-  );
+  publishClosedLedger(at.tasks, closedId, closedBranch, baseStory, number, oldRegion);
 
   insertTask(at.tasks, {
-    id: options.followupId,
-    branch: options.followupBranch,
+    id: followupId,
+    branch: followupBranch,
     repoId: repo.id,
     repoDir: dir,
     worktreeDir: dir,
     ...(options.placedDeviceId ? { deviceId: options.placedDeviceId } : {}),
   });
   if (options.contribution)
-    seedDelivery(at.tasks, options.followupId, { contribution: options.contribution });
+    seedDelivery(at.tasks, followupId, { contribution: options.contribution });
 
-  const update = vi.fn(async (change: ForgeChange, body: string, title?: string) => {
-    at.forge.change = { ...change, body, ...(title === undefined ? {} : { title }) };
+  const update = vi.fn(async (change: ForgeChange, body: string, nextTitle?: string) => {
+    at.forge.change = { ...change, body, ...(nextTitle === undefined ? {} : { title: nextTitle }) };
   });
   at.forge.change = {
-    number: options.number,
-    url: `https://github.com/x/y/pull/${options.number}`,
-    branch: options.closedBranch,
+    number,
+    url: `https://github.com/x/y/pull/${number}`,
+    branch: closedBranch,
     base: defaultBranch,
-    title: options.title,
+    title,
     headSha: newHead,
     body: oldRegion,
   };
@@ -406,22 +408,22 @@ async function prunedClosedBranchRepo(options: {
 
   const prepareAndOpen = async (why: string) => {
     const prep = await at.service.publication.preparePresentation(
-      options.followupId,
+      followupId,
       v2Story(baseStory, {
-        taskId: options.followupId,
+        taskId: followupId,
         head: newHead,
         why: [why],
         validationRows: undefined,
       }),
     );
     expect(prep).toContain("Prepared presentation 1 ");
-    return at.service.publication.open(options.followupId, {
-      branch: options.closedBranch,
-      title: options.title,
+    return at.service.publication.open(followupId, {
+      branch: closedBranch,
+      title,
       presentation: 1,
     });
   };
-  return { at, newHead, update, bringBranchHome, prepareAndOpen };
+  return { at, followupId, newHead, update, bringBranchHome, prepareAndOpen };
 }
 
 async function legacyOpenPr(extraDelivery?: Parameters<typeof seedDelivery>[2]) {
@@ -548,12 +550,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
   it("validates the commit range in a real git repo when the closed task's local branch was pruned", async () => {
     const { at, update, prepareAndOpen } = await prunedClosedBranchRepo({
       name: "pruned-branch-range",
-      number: 77,
-      title: "fix: follow-up change",
-      closedId: "c105ed01",
-      followupId: "f0110002",
-      closedBranch: "inf/closed-pr-branch",
-      followupBranch: "inf/followup-branch",
     });
     expect(await prepareAndOpen("Update after closed task branch was pruned.")).toContain(
       "pull request #77",
@@ -562,25 +558,36 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(at.forge.change?.body).toContain("Update after closed task branch was pruned");
   });
 
-  it("reads contribution credit from the fallback commit when an upstream contribution carries onto a pruned closed branch", async () => {
-    const { at, newHead, update, prepareAndOpen } = await prunedClosedBranchRepo({
+  it("reads contribution credit from the PR commit on pruned or stale closed branches", async () => {
+    const pruned = await prunedClosedBranchRepo({
       name: "pruned-branch-contribution",
       number: 78,
-      title: "fix: upstream contribution follow-up",
-      closedId: "c105ed91",
-      followupId: "f0110092",
-      closedBranch: "inf/closed-pr-branch",
-      followupBranch: "inf/followup-branch",
       contribution: UPSTREAM_ROUTE,
     });
     expect(
-      await prepareAndOpen("Upstream contribution update after closed branch was pruned."),
+      await pruned.prepareAndOpen("Upstream contribution update after closed branch was pruned."),
     ).toContain("pull request #78");
-    expect(update).toHaveBeenCalledOnce();
-    expect(at.forge.change?.body).toContain(
+    expect(pruned.update).toHaveBeenCalledOnce();
+    expect(pruned.at.forge.change?.body).toContain(
       "Upstream contribution update after closed branch was pruned",
     );
-    expect(at.tasks.get("f0110092")?.delivery?.contributionCredit).toMatchObject({ head: newHead });
+    expect(pruned.at.tasks.get(pruned.followupId)?.delivery?.contributionCredit).toMatchObject({
+      head: pruned.newHead,
+    });
+
+    const stale = await prunedClosedBranchRepo({
+      name: "stale-branch-contribution",
+      number: 79,
+      commitClosedFirst: true,
+      keepStaleClosedBranch: true,
+      contribution: UPSTREAM_ROUTE,
+    });
+    expect(await stale.prepareAndOpen("Prefer PR commit over stale closed branch.")).toContain(
+      "pull request #79",
+    );
+    expect(stale.at.tasks.get(stale.followupId)?.delivery?.contributionCredit).toMatchObject({
+      head: stale.newHead,
+    });
   });
 
   it("protects human edits inside the closed task's story region until exact recovery.replaceRegion is passed", async () => {
@@ -661,6 +668,29 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       }),
     ).toContain("already has an active saved story");
     expect(at.update).not.toHaveBeenCalled();
+
+    const firstPr = { ...at.forge.change };
+    const activeBody = firstPr.body;
+    const titleOnly = await at.service.publication.open(followupId, {
+      branch: "fm/task-ab12cd34",
+      title: "feat: read-only open",
+    });
+    expect(titleOnly).toContain("is already open");
+    expect(titleOnly).toContain("description is unchanged");
+    expect(at.update).not.toHaveBeenCalled();
+    expect(at.forge.change.body).toBe(activeBody);
+
+    at.forge.changeFor = byBase(() => firstPr);
+    expect(
+      await at.service.publication.open(followupId, {
+        branch: "fm/task-ab12cd34",
+        base: "release",
+        title: "feat: backport on second base",
+        body: "Second base PR body.",
+      }),
+    ).toContain("Opened pull request");
+    expect(at.update).not.toHaveBeenCalled();
+    expect(firstPr.body).toBe(activeBody);
   });
 
   it("refuses raw body replacement on a closed task's saved-story PR and requires prepare_change", async () => {
@@ -679,7 +709,7 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     const at = await closedTaskWithOpenPr({ above: "Closes #101" });
     await at.prepare("Second task explanation.");
     expect(await at.open()).toContain("pull request #23");
-    at.tasks.close(at.followupId, { status: "done", reason: "finished", actor: "firstmate" });
+    at.closeDone(at.followupId);
 
     const thirdId = "33333333";
     at.addTask(thirdId);
@@ -809,8 +839,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(await at.service.publication.preparePresentation(at.followupId, storyB)).toContain(
       "Prepared presentation 1 ",
     );
-
-    // 1. Uncertain write throws before selectOpened runs (no mergeReviews/checkTarget on B).
     at.update.mockRejectedValueOnce(
       new ForgeWriteError("uncertain", "transient", "Network drop before confirmation."),
     );
@@ -820,7 +848,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(at.tasks.get(at.followupId)?.delivery?.checkTarget).toBeUndefined();
     expect(at.tasks.get(at.followupId)?.delivery?.mergeReviews).toBeUndefined();
 
-    // Third task C must see live task B as the active owner and be refused.
     const thirdId = "cc33dd44";
     at.addTask(thirdId);
     at.checkout.branch = at.closedBranch;
@@ -836,7 +863,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       ),
     ).toContain("already has an active saved story on task");
 
-    // 2. Reconcile B, then test a post-confirm PresentationAroundError on task D without selectOpened.
     at.forge.change = {
       ...(at.forge.change as ForgeChange),
       body: presentationMarkdown(storyB, new Map(), "pending"),
@@ -846,10 +872,9 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(await at.open({ branch: at.closedBranch })).toContain(
       "A pull request for fm/task-ab12cd34 is already open",
     );
-
     const fourthId = "dd44ee55";
     at.addTask(fourthId);
-    at.tasks.close(at.followupId, { status: "done", reason: "finished", actor: "firstmate" });
+    at.closeDone(at.followupId);
     at.forge.change = { ...(at.forge.change as ForgeChange), title: at.prTitle };
     at.checkout.branch = `fm/task-${fourthId}`;
     await at.prepare("Task D confirmed before concurrent rename.", {}, fourthId);
@@ -861,12 +886,10 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     );
     expect(at.tasks.get(fourthId)?.delivery?.checkTarget).toBeUndefined();
     expect(at.tasks.get(fourthId)?.delivery?.mergeReviews).toBeUndefined();
-
-    at.tasks.close(fourthId, { status: "done", reason: "finished", actor: "firstmate" });
+    at.closeDone(fourthId);
     expect(
       at.tasks.delivery.storyCandidatesForPull(at.repoId, at.closedBranch, 23).map((t) => t.id),
     ).toContain(fourthId);
-
     at.checkout.branch = at.closedBranch;
     await at.prepare(
       "Task C following closed task D.",
@@ -900,7 +923,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     );
     expect(bringBranchHome).toHaveBeenCalledWith("ff7f9938", true, "fm/task-ab12cd34");
     expect(bringBranchHome).toHaveBeenCalledWith("ff7f9938", true);
-
     expect(
       await at.service.publication.open("ff7f9938", {
         branch: "fm/task-ab12cd34",
@@ -912,14 +934,7 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
 
   it("refuses raw body onto a second base when the branch already has a closed task's saved-story PR", async () => {
     const at = await closedTaskWithOpenPr();
-    const byBase =
-      (forge: typeof at.forge) => async (branch: string, which?: { base?: string }) => {
-        const change = forge.change;
-        if (!change || change.branch !== branch) return null;
-        if (which?.base && which.base !== (change.base ?? "main")) return null;
-        return { ...change };
-      };
-    at.forge.changeFor = byBase(at.forge);
+    at.forge.changeFor = byBase(() => at.forge.change);
     expect(
       await at.service.publication.open(at.followupId, {
         branch: at.closedBranch,
@@ -928,9 +943,8 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
         body: "Raw body bypass attempt.",
       }),
     ).toContain(`Prepare the current change story with ${appTool("prepare_change")}`);
-
     const legacy = await legacyOpenPr();
-    legacy.forge.changeFor = byBase(legacy.forge);
+    legacy.forge.changeFor = byBase(() => legacy.forge.change);
     expect(
       await legacy.service.publication.open("ab12cd34", {
         branch: "fm/task-ab12cd34",
@@ -1027,5 +1041,44 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(await maintainer.open({ branch: maintainer.closedBranch })).toContain(
       "does not use saved change stories",
     );
+  });
+
+  it("lets an upstream contribution prepare and open a story when its own fork pull request is selected", async () => {
+    const ownFork = reviewOf({ id: "mr-own-fork", headRepo: "contributor/y", headRepoId: 99 });
+    const at = await legacyOpenPr({
+      contribution: UPSTREAM_ROUTE,
+      mergeReviews: [ownFork],
+      checkTarget: ownFork,
+    });
+    const comments: { id: number; body: string }[] = [];
+    at.forge.pull = async () =>
+      at.forge.change
+        ? { ...at.forge.change, state: "open", headRepo: "contributor/y", headRepoId: 99 }
+        : null;
+    at.forge.api = {
+      nextPath: () => null,
+      route: (method, path) => ({ method, path }),
+      call: async (method, _path, body) => {
+        if (method === "GET") return { status: 200, body: JSON.stringify(comments) };
+        const entry = {
+          id: comments.length + 1,
+          body: (JSON.parse(body ?? "{}") as { body?: string }).body ?? "",
+        };
+        comments.push(entry);
+        return { status: 201, body: JSON.stringify(entry) };
+      },
+    };
+    const story = v2Story(at.story, {
+      taskId: "ab12cd34",
+      head: repaired,
+      validationRows: undefined,
+    });
+    expect(await at.service.publication.preparePresentation("ab12cd34", story)).toContain(
+      "Prepared presentation 1 ",
+    );
+    expect(
+      await at.service.publication.open("ab12cd34", { title: story.title, presentation: 1 }),
+    ).toContain("Published the crew's story");
+    expect(comments).toHaveLength(1);
   });
 });

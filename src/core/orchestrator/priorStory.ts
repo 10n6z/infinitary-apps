@@ -1,4 +1,4 @@
-import type { ChangePresentationRecord } from "@shared/changePresentation";
+import type { ChangePresentationRecord, OpenChangeInput } from "@shared/changePresentation";
 import { hasChangeRequests } from "@shared/forge";
 import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import {
@@ -320,7 +320,16 @@ export async function resolvePlacedBranchRead(
   }
 }
 
-/** Falls back to the open PR's commit for range/credit reads when a closed branch was pruned. */
+/** Whether an `open_change` call writes to the target pull request's story or description. */
+export const writesChangeDescription = (
+  input: Pick<OpenChangeInput, "presentation" | "body" | "around" | "record">,
+): boolean =>
+  input.presentation !== undefined ||
+  input.body !== undefined ||
+  input.around !== undefined ||
+  Boolean(input.record);
+
+/** Prefers the open PR's commit for range/credit reads when present locally, else falls back to `read`. */
 export async function resolveRangeHead(
   dir: string,
   read: string,
@@ -329,5 +338,5 @@ export async function resolveRangeHead(
   hasValidateRange: boolean,
 ): Promise<string> {
   if (hasValidateRange || own || !existing) return read;
-  return (await hasLocalCommit(dir, read)) ? read : existing.headSha;
+  return (await hasLocalCommit(dir, existing.headSha)) ? existing.headSha : read;
 }
