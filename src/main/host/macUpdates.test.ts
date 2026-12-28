@@ -392,7 +392,7 @@ describe("a Mac update's two places", () => {
   async function download(answer: (url: string) => Promise<void>, signal?: AbortSignal) {
     const offered = published("0.5.0-alpha.10");
     state.checked.mockResolvedValue(offered);
-    const driver = createMacUpdateDriver(vi.fn());
+    const driver = createMacUpdateDriver(restart());
     const offer = await driver.check("alpha");
     if (!offer) throw new Error("fixture must offer the next alpha");
     const asked: string[] = [];
