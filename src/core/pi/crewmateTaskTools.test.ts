@@ -10,7 +10,6 @@ import { ORDINARY_NOTE_READ_ACK, ORDINARY_NOTE_READ_GUIDANCE } from "../prompts/
 import { crewmateTool, zodParameter } from "../session/tools";
 import { CREWMATE_TOOLS, CREWMATE_TOOLS_MODULE, crewmateToolManifest } from "./crewmateTaskTools";
 import { createCrewmateTools } from "./crewmateTools";
-import { prepareChangeToolFor } from "./forgeTools";
 import { buildCrewmateSystemPrompt } from "./piResources";
 
 /**
@@ -26,12 +25,15 @@ type ClaudeTool = ReturnType<typeof claudeCrewmateTools>[number];
 type Schema = { description?: string; properties?: Record<string, Schema> };
 
 /** A JSON Schema without the wrapper keys each library adds on its own. */
-function normalized(schema: unknown): unknown {
-  if (Array.isArray(schema)) return schema.map(normalized);
+function normalized(schema: unknown, names = false): unknown {
+  if (Array.isArray(schema)) return schema.map((member) => normalized(member));
   if (!schema || typeof schema !== "object") return schema;
   const entries = Object.entries(schema as Record<string, unknown>)
-    .filter(([key]) => key !== "$schema" && key !== "additionalProperties")
-    .map(([key, value]) => [key, normalized(value)] as const)
+    // A title is the label a command's template shows; Pi serves no schema's titles.
+    .filter(
+      ([key]) => names || (key !== "$schema" && key !== "additionalProperties" && key !== "title"),
+    )
+    .map(([key, value]) => [key, normalized(value, !names && key === "properties")] as const)
     .sort(([a], [b]) => a.localeCompare(b));
   const out = Object.fromEntries(entries) as Record<string, unknown>;
   // A union of discriminated objects: zod says oneOf, typebox anyOf.
@@ -333,7 +335,7 @@ describe("the crewmate tool spec", () => {
       expect(piTool.description, spec.name).toBe(spec.description);
       expect(piTool.label, spec.name).toBe(spec.label);
       expect(claudeTool.description, spec.name).toBe(spec.description);
-      expect(piTool.parameters, spec.name).toBe(spec.parameters);
+      expect(normalized(piTool.parameters), spec.name).toEqual(normalized(spec.parameters));
       expect(normalized(claudeSchema(claudeTool)), spec.name).toEqual(normalized(spec.parameters));
     });
   });
@@ -389,8 +391,8 @@ describe("the crewmate tool spec", () => {
     }
   });
 
-  // INF-19186, "lose no rule": on tools, a story's risk and requiredActions are served open and point
-  // to emit_card's shapes, so a malformed one must still be refused, naming its field, before the host.
+  // INF-19186, "lose no rule": a story with a malformed risk or required action is refused, naming
+  // its field, before the host acts on it.
   it.each([
     [
       "risk.undo.level",
@@ -425,41 +427,6 @@ describe("the crewmate tool spec", () => {
       expect(delegate.calls, runtime).toEqual([]);
     }
   });
-
-  // INF-19186, "lose no rule": a review found that a story served open on tools no longer said a
-  // step's completion is keyed by kind. A command still serves the whole shape, so each name and
-  // fixed value in it must be in the words a session on tools reads instead.
-  it.each([
-    ["risk", "risk"],
-    ["requiredActions", "required_actions"],
-  ])(
-    "names all of a story's %s shape in the words served beside it on tools",
-    (part, parameter) => {
-      const names = new Set<string>();
-      const visit = (node: unknown, key = ""): void => {
-        if (Array.isArray(node)) for (const member of node) visit(member, key);
-        else if (node && typeof node === "object")
-          for (const [name, value] of Object.entries(node)) {
-            if (key === "properties") names.add(name);
-            visit(value, name);
-          }
-        else if ((key === "const" || key === "enum") && typeof node === "string") names.add(node);
-      };
-      const story = (tool: { parameters: unknown }) =>
-        (tool.parameters as Schema).properties?.story as Schema;
-      visit(story(prepareChangeToolFor("commands")).properties?.[part]);
-      expect(names.size).toBeGreaterThan(0);
-
-      const pointer = story(prepareChangeToolFor("tools"))
-        .description?.split(/(?<=\.) /)
-        .find((sentence) => sentence.includes(part));
-      const emitCard = CREWMATE_TOOLS.find((tool) => tool.name === "emit_card")?.parameters as
-        | Schema
-        | undefined;
-      const words = `${pointer} ${emitCard?.properties?.[parameter]?.description}`;
-      expect([...names].filter((name) => !new RegExp(`\\b${name}\\b`).test(words))).toEqual([]);
-    },
-  );
 
   it("carries a report's declarations to the host on both runtimes (FI3-435, FI3-710)", async () => {
     const declared: unknown[] = [];

@@ -37,7 +37,7 @@ import { leavesTaskAsItWas } from "./crewFacts";
 import { handedFold } from "./crewFolds";
 import { CrewLane } from "./crewLane";
 import { CrewRenewals } from "./crewRenewals";
-import { inTaskWords, isQuietTurn, SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
+import { isQuietTurn, SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
 import { handServedFacts } from "./crewServedFacts";
 import { CrewServing } from "./crewServing";
 import { isSignInFailure } from "./crewTurnSignIn";
@@ -199,26 +199,14 @@ export class CrewTurns {
   }
 
   /**
-   * One crewmate turn: prompt to completion, then idle (multi-turn). What it
-   * serves, and what its session runs, names the app's tools in the words
-   * its conversation was opened in.
+   * One crewmate turn: prompt to completion, then idle (multi-turn).
    */
-  runTurn(
+  async runTurn(
     task: TaskRuntime,
     text: string,
     inboxIds: number[] = [],
     images?: TurnImage[],
     options: { announce?: boolean; rows?: readonly InboxRow[]; lead?: string } = {},
-  ): Promise<void> {
-    return inTaskWords(task, () => this.turnInWords(task, text, inboxIds, images, options));
-  }
-
-  private async turnInWords(
-    task: TaskRuntime,
-    text: string,
-    inboxIds: number[],
-    images: TurnImage[] | undefined,
-    options: { announce?: boolean; rows?: readonly InboxRow[]; lead?: string },
   ): Promise<void> {
     // Use on (docs/subscriptions-tab.md) now leaves the project out of this account, or the crew's
     // approval mode its backend (`approvalLeftOut`): no turn; its rows go back unspent and the
@@ -597,10 +585,14 @@ export class CrewTurns {
   }
 
   /**
-   * An MCP report can reach the host before the SDK exposes the assistant
-   * message that reveals an autonomous continuation. Open the boundary at
-   * the earliest observable session signal so the prior turn's buffers
-   * cannot consume or later erase this report.
+   * A report can come with no turn running. From Claude's client it can reach
+   * the host before the SDK exposes the message that reveals the turn the client
+   * began by itself: that turn opens here, so the prior turn's buffers cannot
+   * consume or later erase the report, and the client's `continuation_ended`
+   * ends it. No other backend begins a turn by itself: there the report's
+   * command outlived the turn that ran it, so no event would ever end the turn
+   * opened here, the report would never count and the lane would wait behind it.
+   * That turn is the report alone, and ends once the report is recorded or refused.
    */
   recordReportFromSession(
     task: TaskRuntime,
@@ -608,7 +600,31 @@ export class CrewTurns {
     summary?: string,
     declared?: ReportDeclaration,
   ): string | Promise<string> {
-    if (!task.turn.busy) this.startAutonomousTurn(task);
+    if (task.turn.busy) return this.recordReportInTurn(task, text, summary, declared);
+    this.startAutonomousTurn(task);
+    const endLate = () => {
+      const { session } = task;
+      if (session && session.resume()?.backend !== "claude" && !session.isStreaming())
+        this.endAutonomousTurn(task);
+    };
+    let receipt: string | Promise<string>;
+    try {
+      receipt = this.recordReportInTurn(task, text, summary, declared);
+    } catch (refused) {
+      endLate();
+      throw refused;
+    }
+    if (typeof receipt !== "string") return receipt.finally(endLate);
+    endLate();
+    return receipt;
+  }
+
+  private recordReportInTurn(
+    task: TaskRuntime,
+    text: string,
+    summary?: string,
+    declared?: ReportDeclaration,
+  ): string | Promise<string> {
     this.endQuietTurn(task, [...task.turn.rows]);
     // Handed files are checked whole here before the report counts, and
     // named in it by kept name and size only, never content (INF-992).
