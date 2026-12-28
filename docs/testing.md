@@ -557,11 +557,10 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   `tests/helpers/shardTimings.json` for a unit file and `tests/helpers/reachTimings.json` for an integration,
   browser or probe file,
   and a file neither measured weighs a typical one (`docs/test-cohorts.md`).
-  On a pushed branch or a branch check request, `reached-tests` starts part 1 and `reached-tests-parts` starts parts 2 to 4 beside it; each later machine ends after counting if its part is empty.
-  `journeys-list` counts the parts alongside the Windows selection and starts only the selected parts 5 and up, without waiting for code checks.
-  A machine that counts the parts differently fails rather than losing a selected part.
-  When the list cannot be read, parts 5 to 8 start and count for themselves, and any wider parts use the code checks' count; if both counts are missing, one runner checks the whole tail from part 9.
-  A pull request has no journeys list: parts 1 to 8 start together there and any wider parts still use the code checks' count (INF-8593, INF-10719 and the Dec 28 weekly audit).
+  A push or branch-check request starts parts 1 to 4 together; `journeys-list` counts parts with the Windows selection and starts only selected parts 5 and up.
+  A reader that counts differently fails.
+  If the list is unreadable, parts 5 to 8 count for themselves; wider parts use the code checks' count, or one runner checks the whole tail if both counts are missing.
+  A pull request has no list: parts 1 to 8 start together and wider parts use the code checks' count (INF-8593, INF-10719 and the Dec 28 weekly audit).
   An in-memory worker (`pure`, `unit`, `isolate: false`) keeps what each file it ran leaves behind until its run ends, so one run of a wide selection can use most of the memory of the check's runner, which has 7.9 GB and no swap.
   For the same reason the in-memory cohorts start no more workers than the runner's memory holds, as well as no more than its cores (`docs/test-cohorts.md`).
   An integration worker holds the programs its file starts as well, the quick check's among them, so the `integration` cohort also starts no more workers than the runner's memory holds: two on the 2-core, 8 GB Linux places, where four left as little as 278 MiB free and a SIGKILL, most likely from the kernel's out-of-memory killer, ended Vitest's own process (INF-5632).
@@ -2021,14 +2020,14 @@ It checks that the client runs its tier's hooks in a crewmate's session, so a ho
 ## What a pull request runs
 
 A change's version runs one check, `ci.yml`'s branch check (INF-2915's plan, the captain's direction B with the light profile): each push of a task's branch starts it, and so does a pull request ("A pushed branch").
-Three jobs form the base of the check and start together, each from its own install (INF-5577's review, the captain's pick "Split the branch check into three jobs that run side by side"): `code-checks` runs the release notes check, the size headroom ("The size check's warning line"), the phone contract flag, the typecheck and `pnpm check`, and checks the Tailscale helper when its paths change; `reached-tests` runs the tests a change reaches; `build` runs the build and the critical path.
-`browser-tests` runs every browser test when the change touches the renderer or its browser tests (INF-7808).
-It still uses three independent groups, each about a third of the browser files' measured time (`tests/helpers/timeBalancedSequencer.ts`), since one job took a median 8.4 minutes and ended 11 of the 28 sampled checks that ran it (INF-9365).
-On a pushed branch or branch check request the groups start when `journeys-list` selects them, or when that selection could not be read.
-A pull request still starts all three without a list and each stops after its paths step if it has no work; the sweep balances its browser tests across two groups.
-The branch check also starts reached test parts 1 to 4 immediately, then only the selected later parts after `journeys-list` ("Notes").
+`code-checks`, `reached-tests` and `build` start together from separate installs (INF-5577); they run the code checks below, the tests a change reaches, and the build and critical path, respectively.
+`browser-tests` runs the browser suite for renderer or browser-test changes in three independent, time-balanced groups (INF-7808, INF-9365); the sweep uses two groups.
+A push or branch-check request starts those groups when selected by `journeys-list` or when the list is unreadable.
+A pull request starts all three; each stops at the paths step if it has no work.
+Parts 1 to 4 start immediately; later reader parts follow the schedule under "Notes".
 On a pushed branch, `windows-tests` runs the Windows-only tests the change reaches, the files `windows.yml`'s `tests` job runs, one entry each in `.github/windows-tests/` (`scripts/windows-paths.ts`, `windowsOnlyTests`), since their Windows cases skip on Linux: `journeys-list` lists them (`node scripts/unit-repeats.ts --reach --windows`) and the job calls `windows.yml` with `tests`, which runs only those files on the Windows the batch runs them on and builds no installer; a change that reaches none skips it (INF-16142's fix 3: a change broke `src/core/policy/readPolicy.registry.integration.test.ts`, passed its branch check with every Windows case skipped, and held its batch 34.6 minutes).
-The branch check's Linux jobs of kind `typecheck` run on GitHub's hosted `ubuntu-24.04`, since `LINUX_QUEUES` names no `typecheck` queue ("Each Linux job's kind", INF-6330's plan); an outside contributor's pull request takes hosted Ubuntu whatever the variables say (`docs/public-ci.md`, "Outside contributors").
+With no `typecheck` queue ("Each Linux job's kind", INF-6330), those Linux jobs use hosted `ubuntu-24.04`.
+Outside pull requests always use hosted Ubuntu (`docs/public-ci.md`, "Outside contributors").
 Its steps keep what caught problems on pull requests and leave the rest to the swept batch, which runs everything on each approved change before it reaches `main` ("The swept batch").
 Every version runs the release notes check,
 the size headroom,
