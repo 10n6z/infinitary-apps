@@ -317,11 +317,14 @@ describe("a crew the kernel only slows", () => {
       activeCap?: number;
       /** A limit a person set on the run's task slice by hand. */
       personsCap?: number;
+      /** When a program that an earlier version started first runs in the run's task. */
+      earlierFrom?: number;
       local?: boolean;
-      scenario?: "late task cap" | "crowded" | "started by an earlier version";
+      scenario?: "late task cap" | "crowded" | "only the earlier version's programs";
     } = {},
   ) {
     const { pressureOn = true, activeCap, personsCap, local = true, scenario } = options;
+    const { earlierFrom = Number.POSITIVE_INFINITY } = options;
     let lifted = options.lifted ?? false;
     const done: unknown[] = [];
     const files = new Map<string, string>();
@@ -329,11 +332,17 @@ describe("a crew the kernel only slows", () => {
     const memory = new CrewMemory({
       files: {
         read: (path) => files.get(path),
-        folders: () => [
-          RUN,
-          "infinitary-crew-othertask.slice",
-          ...(scenario === "crowded" ? ["infinitary-crew-thirdtask.slice"] : []),
-        ],
+        folders: (path) => {
+          if (path === CREW)
+            return [
+              RUN,
+              "infinitary-crew-othertask.slice",
+              ...(scenario === "crowded" ? ["infinitary-crew-thirdtask.slice"] : []),
+            ];
+          const relief = path.replace(/^.*\/(.*)\.slice$/, "$1-relief.slice");
+          const earlier = path === `${CREW}/${RUN}` && seconds >= earlierFrom;
+          return [relief, ...(earlier ? ["infinitary-task-heavyrun-5e1f0a7c.scope"] : [])];
+        },
       },
       now: () => seconds * 1000,
       programs: () => [],
@@ -387,7 +396,7 @@ describe("a crew the kernel only slows", () => {
       // Every limit in the recordings is the app's own.
       const relief = `${CREW}/${RUN}/infinitary-crew-heavyrun-relief.slice/memory.max`;
       files.set(relief, `${activeCap ?? reading.run.max ?? "max"}\n`);
-      if (scenario === "started by an earlier version") files.delete(relief);
+      if (scenario === "only the earlier version's programs") files.delete(relief);
       files.set(`${CREW}/${RUN}/memory.max`, `${personsCap ?? "max"}\n`);
       if (scenario === "crowded") {
         // Task charges from a three-task hold when the watch picked a victim. Replay
@@ -513,14 +522,27 @@ describe("a crew the kernel only slows", () => {
     expect(await replay(calm, { personsCap: 16 * 1024 ** 3 })).toEqual([]);
   });
 
-  // The relief limits only the task that fills the memory, never another in its place.
-  it("limits no task where the one that holds the most was started by an earlier version", async () => {
-    expect(
-      await replay(recorded("in-memory files, nothing lifted"), {
-        lifted: true,
-        scenario: "started by an earlier version",
-      }),
-    ).toEqual([]);
+  // The relief limits only the task that fills the memory, never another in its place, and a
+  // lift beside a program its limit does not hold would let the kernel stop any task.
+  it.each([
+    { runs: "alone", scenario: "only the earlier version's programs" as const },
+    { runs: "beside one this version started", scenario: undefined },
+  ])(
+    "limits no task where the largest has a program an earlier version started, $runs",
+    async ({ scenario }) => {
+      const readings = recorded("own memory").filter((r) => r.seconds <= 37.5);
+      expect(await replay(readings, { earlierFrom: 0, scenario })).toEqual([]);
+    },
+  );
+
+  it("lifts nothing for a late task cap that does not hold the whole task", async () => {
+    const readings = recorded("holding memory beside a wide program").filter(
+      (r) => r.seconds <= 42.5,
+    );
+    expect(await replay(readings, { scenario: "late task cap", earlierFrom: 42.5 })).toEqual([
+      { seconds: 37.5, limits: RUN, to: 244_794_163 },
+      { seconds: 42.5, restore: [RUN] },
+    ]);
   });
 
   it("takes off a limit an app that quit during the relief left on a task", async () => {

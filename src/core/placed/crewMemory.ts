@@ -389,8 +389,10 @@ export class CrewMemory {
         const folder = join(groups.crewFolder, name);
         const relief = sliceCapBytes(join(folder, reliefSlice(name)), read);
         const byHand = sliceCapBytes(folder, read);
-        // The kernel keeps the task to the lower of the app's limit and a person's.
-        const known = relief !== undefined && byHand !== undefined;
+        // A program that an earlier version started runs beside the level the app limits.
+        const beside = folders(folder).some((entry) => entry.endsWith(".scope"));
+        // The kernel keeps the rest to the lower of the app's limit and a person's.
+        const known = !beside && relief !== undefined && byHand !== undefined;
         const cap = known ? Math.min(relief, byHand) : undefined;
         return { name, folder, relief, cap };
       });
@@ -399,7 +401,8 @@ export class CrewMemory {
     if (lifted || hasRoom || !crewHeld) this.pendingLift = undefined;
     const pending = this.pendingLift;
     if (pending) {
-      const applied = tasks.find(({ name }) => name === pending.name)?.relief;
+      const task = tasks.find(({ name }) => name === pending.name);
+      const applied = task?.cap === undefined ? undefined : task.relief;
       if (applied && applied <= pending.max) {
         this.ease(lift(pending.name, applied));
         return;
@@ -453,8 +456,8 @@ export class CrewMemory {
         (ownMemory(read(join(folder, "memory.stat"))) ?? 0) +
         wholeNumber(read(join(folder, "memory.swap.current"))),
     );
-    // A program that an earlier version started runs outside the level the app limits,
-    // and limiting another task instead would stop the wrong one.
+    // Where the app's limit cannot hold the whole task, a lift would let the kernel choose
+    // across every task, and limiting another task instead would stop the wrong one.
     if (!most || most.cap === undefined) return;
     // systemd refuses a limit of 0. The floor also exceeds a kernel page.
     const target = most.holds + Math.min(others, left - others);

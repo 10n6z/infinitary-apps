@@ -43,8 +43,8 @@ every task's program code dropped and read again.
   The app never writes to that slice, only to the `-relief` slice inside it, and the kernel keeps the task's programs to the lower of the two limits.
   So the limit the app takes off is always its own, and a person's stays as they set it, one they change during the relief included.
   A limit set by hand on the `-relief` slice counts as the app's and comes off.
-  A program that an earlier version of the app started runs beside the `-relief` slice, not in it.
-  Where its task holds the most, the watch limits no task.
+  A program that an earlier version of the app started runs beside the `-relief` slice, not in it, so the app's limit does not hold it.
+  Where the task that holds the most has such a program, also beside newer ones, the watch limits no task and the crew stays slowed.
 - **What it covers.**
   Every program in the crew slice, whether or not it asked the heavy-run line, a program that fills in-memory files included.
 - **Beside systemd-oomd.**
