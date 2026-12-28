@@ -1453,6 +1453,11 @@
       "why": "finds skill folders"
     },
     {
+      "from": "runbooks",
+      "to": "pi",
+      "why": "reads a skill's own line as a crew session reads it"
+    },
+    {
       "from": "secrets",
       "to": "integrations",
       "why": "hands a kept secret to a connection's program or to an integration's key field"
