@@ -1211,6 +1211,7 @@
   "settingsForgeSignInAgainState": "erneut anmelden",
   "settingsForgeSignInTo": "Bei {host} anmelden",
   "settingsForgeSignOut": "Abmelden",
+  "settingsForgeSignOutFailed": "Abmelden nicht möglich. Bitte versuche es erneut.",
   "settingsForgeSignedIn": "angemeldet",
   "settingsForgeSignedInChecking": "angemeldet · wird geprüft",
   "settingsForgeSignedInUnreachable": "angemeldet · {host} nicht erreichbar",

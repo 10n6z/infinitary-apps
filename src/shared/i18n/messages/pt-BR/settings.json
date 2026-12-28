@@ -1233,6 +1233,7 @@
   "settingsForgeSignInAgainState": "faça login de novo",
   "settingsForgeSignInTo": "Fazer login no {host}",
   "settingsForgeSignOut": "Sair",
+  "settingsForgeSignOutFailed": "Não foi possível sair. Tente de novo.",
   "settingsForgeSignedIn": "com login",
   "settingsForgeSignedInChecking": "com login · verificando",
   "settingsForgeSignedInUnreachable": "com login · não foi possível alcançar o {host}",

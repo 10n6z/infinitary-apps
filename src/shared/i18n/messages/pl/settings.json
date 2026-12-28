@@ -1255,6 +1255,7 @@
   "settingsForgeSignInAgainState": "zaloguj się ponownie",
   "settingsForgeSignInTo": "Zaloguj się w serwisie {host}",
   "settingsForgeSignOut": "Wyloguj się",
+  "settingsForgeSignOutFailed": "Nie udało się wylogować. Spróbuj ponownie.",
   "settingsForgeSignedIn": "zalogowano",
   "settingsForgeSignedInChecking": "zalogowano · sprawdzanie",
   "settingsForgeSignedInUnreachable": "zalogowano · nie udało się połączyć z serwisem {host}",

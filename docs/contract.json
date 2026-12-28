@@ -36872,6 +36872,9 @@
             "accountSettings": {
               "type": "boolean"
             },
+            "forgeAccounts": {
+              "type": "boolean"
+            },
             "savedReset": {
               "type": "boolean"
             },
@@ -36913,6 +36916,10 @@
                           "account",
                           "forge"
                         ]
+                      },
+                      "signInKey": {
+                        "type": "string",
+                        "maxLength": 300
                       },
                       "notice": {
                         "type": "object",
@@ -37057,6 +37064,10 @@
                           "account",
                           "forge"
                         ]
+                      },
+                      "signInKey": {
+                        "type": "string",
+                        "maxLength": 300
                       },
                       "notice": {
                         "type": "object",
@@ -43276,6 +43287,11 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 253
+                              },
+                              "account": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
                               }
                             },
                             "required": [
@@ -44467,6 +44483,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 253
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
                   }
                 },
                 "required": [
@@ -45426,6 +45447,11 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 253
+                                },
+                                "account": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -52711,6 +52737,11 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 253
+                                  },
+                                  "account": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
                                   }
                                 },
                                 "required": [
@@ -183915,6 +183946,11 @@
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 253
+                                    },
+                                    "account": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -209184,6 +209220,11 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 253
+                              },
+                              "account": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
                               }
                             },
                             "required": [
@@ -228775,6 +228816,9 @@
             "accountSettings": {
               "type": "boolean"
             },
+            "forgeAccounts": {
+              "type": "boolean"
+            },
             "savedReset": {
               "type": "boolean"
             },
@@ -228816,6 +228860,10 @@
                           "account",
                           "forge"
                         ]
+                      },
+                      "signInKey": {
+                        "type": "string",
+                        "maxLength": 300
                       },
                       "notice": {
                         "type": "object",
@@ -228960,6 +229008,10 @@
                           "account",
                           "forge"
                         ]
+                      },
+                      "signInKey": {
+                        "type": "string",
+                        "maxLength": 300
                       },
                       "notice": {
                         "type": "object",
