@@ -12,7 +12,8 @@ import { followInstalledProgram, programIdentity } from "./runCommand";
  * temporary folder, puts the new one in its place and deletes the old one, so
  * a program macOS had already begun to start goes on from the old file. Its
  * own path then names the new app, so only the system can say which file it
- * runs. macOS's updater never answers a program whose file is deleted.
+ * runs. macOS's updater takes no feed from a program whose file is deleted,
+ * and then never answers when asked for the update.
  */
 
 /** What `runningProgram` gives for a program whose own file is deleted: no installed file reads as it. */

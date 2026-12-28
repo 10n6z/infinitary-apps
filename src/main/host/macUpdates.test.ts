@@ -337,7 +337,7 @@ describe("Mac updater native effects", () => {
     expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
     expect(state.quit).toHaveBeenCalledOnce();
   });
-  // INF-20987: Squirrel never answers a program whose own files an earlier install removed.
+  // INF-20987: Squirrel answers no check of a program whose own files an earlier install removed.
   it("starts the installed copy, once work is saved, when this one was replaced under it", async () => {
     const order: string[] = [];
     const driver = createMacUpdateDriver(async () => {

@@ -69,8 +69,8 @@ A window opened in that time,
 such as by a click in the Dock,
 would go on from the old program,
 whose own path already names the new app;
-macOS's updater never answers a program whose files are deleted,
-so its next update would never begin.
+macOS's updater takes no feed from a program whose files are deleted, an error that comes at the download and is not shown,
+and then answers no request to install, so its next update would never begin.
 So the window asks macOS which file it really runs and compares it with the one installed (`runsReplacedCopy`, `src/main/installedCopy.ts`), and starts the installed copy in its place:
 
 - as it opens, before it takes a lock or opens the data folder (`leftForInstalledCopy`), waiting up to 10 seconds while no app is in place;

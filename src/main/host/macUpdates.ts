@@ -293,8 +293,9 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
       // and only when it is the version asked for; a version staged already quits as it is.
       if (nativeReady !== version && archive !== version)
         throw new Error("The update offer changed.");
-      // Squirrel reads this program's own signature first and never answers one whose file is
-      // deleted, so a copy replaced under this process starts the installed one, which updates.
+      // Squirrel took no feed at the download when this program's file is deleted ("Could not get
+      // code signature for running application"), and then answers no check at all. So a copy
+      // replaced under this process starts the installed one, which updates.
       const replaced = runsReplacedCopy();
       if (!replaced && nativeReady !== version)
         await new Promise<void>((resolve, reject) => {
