@@ -18058,7 +18058,8 @@ ${FRAME_KEYBOARD_SCRIPT}
     source: _enum(PLUGIN_SOURCES),
     /**
      * An installed plugin's `name`, or the name of the runbook a panel comes
-     * with: the attribution on its header. Null for the captain's own.
+     * with: the attribution on its header. Null for the captain's own, and
+     * for one added from a folder whose manifest names no maker.
      */
     by: string().min(1).max(40).nullable(),
     /**
@@ -21012,10 +21013,11 @@ ${FRAME_KEYBOARD_SCRIPT}
     "data-inf-review-advice",
     "data-inf-review-advice-block"
   ];
+  const PLACE_QUESTION = "data-inf-place-question";
   const PICTURE_PREFIX = `${APP_FRAME_SCHEME}://${CARD_PICTURE_HOST}/`;
   const MEDIA_PREFIX = `${APP_FRAME_SCHEME}://${CARD_MEDIA_HOST}/`;
   function isPart(node2, name) {
-    if (PART_TAGS.has(name)) return true;
+    if (PART_TAGS.has(name) || node2.attribs?.[PLACE_QUESTION] !== void 0) return true;
     const role = node2.attribs?.role?.trim().toLowerCase();
     return role !== void 0 && QUESTION_ROLES.has(role);
   }
@@ -21034,6 +21036,8 @@ ${FRAME_KEYBOARD_SCRIPT}
     const name = node2.name?.toLowerCase() ?? "";
     if (HOST_FRAGMENTS.some((attribute) => node2.attribs?.[attribute] !== void 0)) return "";
     if (!includeScripts && NON_COPY.has(name)) return "";
+    const question = node2.attribs?.[PLACE_QUESTION];
+    if (question !== void 0) return `${PLACE_QUESTION}="${question}"`;
     const attributes = Object.entries(node2.attribs ?? {}).map(
       ([key, value]) => [key.toLowerCase(), attributeValue(key.toLowerCase(), value)]
     ).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, value]) => `${key}="${value}"`).join(" ");
@@ -21105,7 +21109,7 @@ ${FRAME_KEYBOARD_SCRIPT}
     const result = [];
     const blocks = [];
     const headings = [];
-    const words2 = (node2) => node2.type === Text$1 ? node2.data ?? "" : NON_COPY.has(node2.name ?? "") || isHostFragment(node2) ? "" : (node2.children ?? []).map((child) => words2(child)).join(" ");
+    const words2 = (node2) => node2.type === Text$1 ? node2.data ?? "" : NON_COPY.has(node2.name ?? "") || isHostFragment(node2) || node2.attribs?.[PLACE_QUESTION] !== void 0 ? "" : (node2.children ?? []).map((child) => words2(child)).join(" ");
     const walk = (nodes, ownerId) => {
       for (const node2 of nodes) {
         if (!ELEMENT_TYPES.has(node2.type)) continue;
@@ -22834,8 +22838,23 @@ ${CARD_MAXIMIZED_STYLE}`;
       ...note.span ? { span: { ...note.span, ...endPart !== void 0 ? { endPart } : {} } } : {}
     };
   }
+  function onQuestion(parts, target) {
+    const question = parts.find((part) => part.key.startsWith(PLACE_QUESTION));
+    if (!question) return void 0;
+    if (target) {
+      const from = parts.find((part) => part.start === target.start);
+      const to = target.span?.endPart ?? target.start;
+      const holds = target.start === BODY_PART_START || from?.key.includes(PLACE_QUESTION) || target.start <= question.start && to >= question.start;
+      if (!holds) return void 0;
+    }
+    return {
+      target: { start: question.start, kind: "question", excerpt: m.integrationsConfirmShown() },
+      key: question.key
+    };
+  }
   function pickedNote(input2) {
-    const { picked, parts, source, originalToRendered } = input2;
+    const { parts, source, originalToRendered } = input2;
+    const picked = onQuestion(parts, input2.picked)?.target ?? input2.picked;
     const part = parts.find((candidate) => candidate.start === picked.start);
     if (!part) return void 0;
     const sourceParts = cardNoteParts(source);
@@ -23684,6 +23703,13 @@ ${startersHtml()}`;
     /** This computer's name on the local network, such as `kuns-macbook-pro.local`, when it has one. */
     name: string().min(1).max(253).optional(),
     firewall: deviceFirewallSchema.optional(),
+    /**
+     * On a Linux home whose browser door serves the Tailscale app's name, its
+     * firewall that may keep browsers on other devices out, with the door's
+     * port (docs/browser-door.md); absent when none is known to, and while no
+     * other device dials that port.
+     */
+    browserFirewall: deviceFirewallSchema.optional(),
     /** On a Windows home, its firewall that may keep devices out; absent when none is known to. */
     windowsFirewall: windowsFirewallSchema.optional(),
     /**
@@ -24002,8 +24028,8 @@ ${startersHtml()}`;
        */
       browserNeedsUpdateThere: literal(true).optional(),
       /**
-       * The first mate there is too old to answer Settings, Community's lists
-       * (the `community-lists` contract change), so they say to update
+       * The first mate there is too old to answer Settings, Community's Find
+       * (the `community-find` contract change), so it says to update
        * Infinitary there (docs/personal-panels.md, "In Community").
        */
       communityNeedsUpdateThere: literal(true).optional(),
@@ -24639,6 +24665,7 @@ ${startersHtml()}`;
     // "401 Unauthorized" / "403 Forbidden" reason-phrase pairs anywhere.
     /\b40[13]\s+(?:unauthorized|forbidden)\b/i
   ];
+  const CREDITS_REFUSED_STATES = ["off", "spent"];
   const REASON_PHRASE_PATTERN = /\b(?:unauthorized|forbidden)\b/i;
   const AUTH_CODE_PATTERN = /\b(?:invalid_api_key|authentication_error|unauthenticated|permission_denied|permission_error|invalid_grant|invalid_token|token_expired|access_denied)\b/i;
   const PI_PREFLIGHT_PATTERNS = [
@@ -28296,9 +28323,11 @@ ${startersHtml()}`;
      * Reads every account's allowance there now, rather than at its next
      * tick (`computer-account-settings`); the reading reaches the home as
      * that computer's sign-ins, whole, and this answers once it is read.
+     * `recheck` says the person pressed for it, which also ends a refusal held
+     * on an account that keeps going on credits (`opencode-go-credits`).
      */
     "inf:sign-ins:read-allowance": {
-      request: tuple([])
+      request: union([tuple([]), tuple([object({ recheck: literal(true) })])])
     }
   });
   ({
@@ -28369,6 +28398,12 @@ ${startersHtml()}`;
      * `computer-keep-going`). Absent means it does not, so the item stays dim.
      */
     keepGoing: boolean().optional(),
+    /**
+     * It takes that switch for its OpenCode Go accounts too (the contract
+     * change `opencode-go-credits`). Absent means it does not, so the item
+     * stays dim on those.
+     */
+    learnedCredits: boolean().optional(),
     /**
      * It runs an allowance reader for its own accounts (the contract change
      * `allowance-reader`). Absent means it does not, so the item stays dim.
@@ -28675,10 +28710,14 @@ ${startersHtml()}`;
   const addedItemSchema = object({
     /** Its record's id, which Update, Remove and Turn back on name; an unreadable runbook's row has another. */
     id: string(),
+    /** Empty for a panel from a folder whose manifest names no maker. */
     author: string(),
     /** Where it came from: a repository's address with its folder, a package or a folder. */
     source: string(),
+    /** Empty for a panel from a folder whose manifest gives no version. */
     version: string(),
+    /** The commit its listing named for that version. */
+    commit: string().optional(),
     /** The newer version listed, which Update asks for. */
     update: string().optional(),
     /** A newer version's card waits for its answer. */
@@ -29678,7 +29717,9 @@ ${startersHtml()}`;
     /** The model a refusal for usage credits held, where the plan's allowance did not (`docs/quota.md`, "A hold on one model"). */
     model: string().min(1).optional(),
     /** The model group whose own spent limit holds `model`, as the provider names it (`model-hold-limits.md`). */
-    limit: string().min(1).optional()
+    limit: string().min(1).optional(),
+    /** What the refusal said of the credits past the allowance (`opencode-go-credits.md`). */
+    creditsState: _enum(CREDITS_REFUSED_STATES).optional()
   });
   const taskStatusSchema$1 = _enum(["completed", "cancelled", "failed"]);
   const feedRunSchema = object({ id: string(), withdrawn: boolean().optional() });
@@ -33093,6 +33134,17 @@ ${startersHtml()}`;
     "checks",
     "review",
     "waiting-on-you",
+    "waiting-on-work",
+    "waiting-for-start",
+    "waiting-in-line",
+    "merging",
+    "nothing-recorded"
+  ];
+  const UNSPLIT_TIME_LANES = [
+    "working",
+    "checks",
+    "review",
+    "waiting-on-you",
     "waiting-in-line",
     "merging",
     "nothing-recorded"
@@ -33101,22 +33153,33 @@ ${startersHtml()}`;
     from: number$1(),
     to: number$1()
   });
-  const taskTimeLaneSchema = strictObject({
-    lane: _enum(TASK_TIME_LANES),
+  const laneShape = {
     /** Its spans, oldest first, each overlap within the lane joined into one. */
     spans: array(taskTimeSpanSchema),
     /** The sum of its spans, in milliseconds. */
     totalMs: number$1().nonnegative()
-  });
-  const taskTimeSchema = strictObject({
+  };
+  const wholeShape = {
     /** When the task was created. */
     from: number$1(),
     /** When it closed, or when the read was taken while it is open. */
     to: number$1(),
     /** Whether `to` is now: the task is still open. */
-    open: boolean(),
+    open: boolean()
+  };
+  const taskTimeLaneSchema = strictObject({
+    lane: _enum(TASK_TIME_LANES),
+    ...laneShape
+  });
+  const taskTimeSchema = strictObject({
+    ...wholeShape,
     /** Every lane, in `TASK_TIME_LANES` order, empty ones included. */
     lanes: array(taskTimeLaneSchema)
+  });
+  const unsplitTimeSchema = strictObject({
+    ...wholeShape,
+    /** Every lane, in `UNSPLIT_TIME_LANES` order, empty ones included. */
+    lanes: array(strictObject({ lane: _enum(UNSPLIT_TIME_LANES), ...laneShape }))
   });
   const words$1 = {
     backlog: m.taskStatusWordBacklog,
@@ -34226,9 +34289,18 @@ ${startersHtml()}`;
     /**
      * Where the task's time went, worked out at this read from the records the
      * app keeps (the Timeline tab, docs/task-record.md "Where a task's time
-     * went"). Absent from an older home.
+     * went"), with all of its wait before a start as Waiting in line: the
+     * clock a view that does not know `splitTime` draws. Absent from an older
+     * home.
      */
-    time: taskTimeSchema.optional(),
+    time: unsplitTimeSchema.optional(),
+    /**
+     * The same time with that wait told apart: other work held it, it waited
+     * for Start, or it stood in line. Beside `time` and not in it, since a
+     * view refuses a clock with a lane it does not know. Absent from an older
+     * home, where a view draws `time`.
+     */
+    splitTime: taskTimeSchema.optional(),
     /**
      * The last sentence the crewmate wrote in its session, with its time
      * (`CrewActions.said`): its Now line between its notes (INF-557). Absent
@@ -35424,7 +35496,7 @@ ${startersHtml()}`;
         welcome = void 0;
         schedule();
       };
-      const heard = (moves) => {
+      const heard2 = (moves) => {
         if (moves(hasValue ? current : void 0)) refresh();
         else if (inFlight) passedOver.push(moves);
       };
@@ -35443,7 +35515,7 @@ ${startersHtml()}`;
       }
       if (invalidate.events) {
         const accepts = invalidate.events;
-        detach.push(this.api.onEvent((event) => heard((held) => accepts(event, args, held))));
+        detach.push(this.api.onEvent((event) => heard2((held) => accepts(event, args, held))));
       }
       for (const channel of invalidate.pushes ?? []) {
         detach.push(this.api.onPush(channel, refresh));
@@ -35454,7 +35526,7 @@ ${startersHtml()}`;
           this.api.onPush(channel, (payload) => {
             const before = last;
             last = payload;
-            heard((held) => moves(payload, args, held, before));
+            heard2((held) => moves(payload, args, held, before));
           })
         );
       }
@@ -36707,6 +36779,14 @@ svg { ${pinned} }
   const reads = phoneReads((channel, args) => native({ type: "ask", channel, args }));
   let reuseReads = false;
   const subscriptions = new FrameSubscriptions(reads.executor, (message) => frame?.contentWindow?.postMessage(message, "*"), () => reuseReads);
+  const retired = /* @__PURE__ */ new Set();
+  let heard;
+  function reborn(gone) {
+    retired.add(gone);
+    const oldest = retired.size > 32 ? retired.values().next().value : void 0;
+    if (oldest !== void 0) retired.delete(oldest);
+    subscriptions.drop();
+  }
   let declaration = declared({});
   function declared(value) {
     return { pluginId: "host", ...frameReads(value.reads ?? [], value.sql ?? []) };
@@ -36726,12 +36806,13 @@ svg { ${pinned} }
       return;
     }
     if (message.type === "ready") {
-      if (documentID || !message.document) return;
+      if (!message.document || message.document === documentID || retired.has(message.document)) return;
+      if (documentID) reborn(documentID);
       documentID = message.document;
       reuseReads = message.reuseReads === true;
       void native({ type: "ready" }).catch(() => {
       });
-      send({ type: "form", fill: cardAnswersSchema.parse(input.fill ?? []), readOnly: input.readOnly });
+      send({ type: "form", fill: heard ?? cardAnswersSchema.parse(input.fill ?? []), readOnly: input.readOnly });
       send({ type: "keys", pictures: true, escape: false, expand: true, addresses: true, ...input.readOnly || input.expanded ? {} : { sound: true } });
       send({ type: "width", width: input.width });
       send({ type: "text-scale", scale });
@@ -36749,6 +36830,8 @@ svg { ${pinned} }
         const answers = { ...reading, ...questions.success ? { questions: questions.data } : { questionsGap: "invalid" } };
         void native({ type: "answers", reading: answers }).catch(() => {
         });
+        const kept = cardAnswersSchema.safeParse(reading.answers);
+        if (kept.success) heard = kept.data;
         if (message.seq !== void 0) {
           const collection = collections.get(message.seq);
           if (collection) {
@@ -36961,6 +37044,7 @@ svg { ${pinned} }
     if (!value.votes) voteInput = void 0;
     scale = textScale(value.textScale);
     subscriptions.drop();
+    heard = void 0;
     declaration = declared(value);
     const split = value.card && takesTaskFacts(value.card) ? splitSettleFacts(value.body) : void 0;
     const marks = (value.marks ?? []).map((mark) => split && mark > split.at ? mark - split.facts.length : mark);
@@ -37098,6 +37182,7 @@ svg { ${pinned} }
         input = { ...input, fill: answers.data };
         return false;
       }
+      heard = answers.data;
       send({ type: "fill", answers: answers.data });
       return true;
     },

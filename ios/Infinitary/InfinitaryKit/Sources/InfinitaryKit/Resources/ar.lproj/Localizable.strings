@@ -885,6 +885,7 @@
 "cardConsentMovesDetail" = "مهامك، كلٌّ منها فقط عند نقرك أو ضغطك مفتاحًا داخل اللوحة. لا يمكنها أبدًا الدمج أو التجاهل.";
 "cardConsentMovesLine" = "يمكنه وضع مهامك في قائمة الانتظار وبدؤها وإسقاطها عند نقرك";
 "cardConsentMovesValue" = "مهامك عند نقرك: وضعها في قائمة الانتظار وبدؤها وإسقاطها";
+"cardConsentNoMaker" = "لا تذكر صانعًا، لذا تظهر كواحدة من لوحاتك.";
 "cardConsentNothingOfYours" = "لا شيء من بياناتك";
 "cardConsentPanelNote" = "لا تشغّل أي شيفرة خاصة بها في التطبيق ولا ترسل شيئًا خارج %1$@.";
 "cardConsentPanelNoteThrough" = "لا تشغّل أي شيفرة خاصة بها في التطبيق ولا ترسل شيئًا خارج %1$@ إلا عبر تلك التكاملات.";
@@ -898,10 +899,15 @@
 "cardConsentTurnBackOn" = "يمكنك تشغيله مجددًا.";
 "cardConsentTurnsOff" = "يوقف";
 "cardConsentTurnsOffInProject" = "لمهام %1$@ فقط، ما دام دليل التشغيل هذا قيد التشغيل.";
+"cardConsentUpdateAsks" = "نسخة جديدة من %1$@ تطلب شيئًا مختلفًا عما وافقت عليه.";
+"cardConsentUpdateDropsMaker" = "نسخة جديدة من %2$@ لم تعد تذكر صانعها، %1$@.";
 "cardConsentUses" = "يستخدم";
 "cardConsentUsesLine" = "يستخدم %1$@: %2$@";
 "cardConsentUsesWhy" = "السبب، بكلماتها: «%1$@»";
 "cardCreditsKeepWaiting" = "متابعة الانتظار";
+"cardCreditsUnknownCrew" = "لا يوضح OpenCode ما إذا كان خيار Use balance مفعّلًا لهذا الحساب. إذا كان مفعّلًا، يمكن لطاقمك مواصلة العمل على رصيدك المالي في OpenCode، بعد نفاد كل رصيد مضمّن في باقاتك. وإذا كان متوقفًا، يرفض OpenCode الطلب وينتظر العمل.";
+"cardCreditsUnknownCrewThere" = "لا يوضح OpenCode ما إذا كان خيار Use balance مفعّلًا لهذا الحساب. إذا كان مفعّلًا، يمكن لعمل الطاقم %1$@ أن يستمر على رصيدك المالي في OpenCode، بعد نفاد كل رصيد مضمّن في باقاتك. وإذا كان متوقفًا، يرفض OpenCode الطلب وينتظر العمل.";
+"cardCreditsUnknownFirstmate" = "لا يوضح OpenCode ما إذا كان خيار Use balance مفعّلًا لهذا الحساب. إذا كان مفعّلًا، يمكن لنائب القبطان والطاقم مواصلة العمل على رصيدك المالي في OpenCode، بعد نفاد كل رصيد مضمّن في باقاتك. وإذا كان متوقفًا، يرفض OpenCode الطلب وتنتظر رسائلك. رسائلك محفوظة.";
 "cardCrewRefusedHeld" = "لن يبدأ أي عمل جديد للطاقم على هذا الحساب، وسينتظر عمل الطاقم الجاري عليه، حتى تستأنفه. يبقى إيقاف الحساب مؤقتًا أو إزالته في الإعدادات.";
 "cardCrewRefusedKeep" = "إبقاؤه محتجزًا";
 "cardCrewRefusedMoved" = "قرأ نائب القبطان تقرير %2$@ على أنه رفض من %1$@ لهذا الحساب، ونقل المهمة إلى مزوّد آخر. قال التقرير:";
@@ -1711,6 +1717,7 @@
 "communityAdded" = "مضاف";
 "communityAddedNoPanels" = "لم تُضف أي لوحات بعد.";
 "communityAddedNoRunbooks" = "لم تُضف أي أدلة تشغيل بعد.";
+"communityAllKinds" = "الكل";
 "communityBy" = "من %1$@ · v%2$@";
 "communityDoorPanels" = "لوحات يشاركها الآخرون";
 "communityDoorPanelsLine" = "ابحث عن لوحة صنعها شخص آخر وأضفها.";
@@ -1731,7 +1738,11 @@
 "communityMineSignedOut" = "سجّل الدخول إلى GitHub من الإعدادات لمعرفة ما إذا كان مُشارَكًا.";
 "communityMineTakenBack" = "لقد سحبته. يحتفظ من أضافه بنسخته.";
 "communityMineTakingBack" = "يجري سحبه. ستسألك بطاقة قبل تغيير أي شيء.";
+"communityNewestPanels" = "أحدث اللوحات";
+"communityNewestRunbooks" = "أحدث أدلة التشغيل";
 "communityNoMatch" = "لا شيء مما يشاركه الآخرون يطابق «%1$@».";
+"communityNoMatchPanels" = "لا توجد لوحات تطابق «%1$@».";
+"communityNoMatchRunbooks" = "لا توجد أدلة تشغيل تطابق «%1$@».";
 "communityNoPanels" = "لم تُشارَك أي لوحات بعد.";
 "communityNoRunbooks" = "لم تُشارَك أي أدلة تشغيل بعد.";
 "communityNotRead" = "لم تُقرأ بعد.";
@@ -1750,7 +1761,6 @@
 "communityRunbooksPlace" = "أدلة التشغيل المشتركة";
 "communityShareNewVersion" = "مشاركة نسخة جديدة";
 "communityShareNewVersionNamed" = "مشاركة نسخة جديدة من %1$@";
-"communityShowMore" = "عرض المزيد";
 "communityTabFind" = "بحث";
 "communityTabMine" = "من صنعي";
 "communityTabsUpdateThere" = "حدّث Infinitary على %1$@ لرؤية ما أضفته وما صنعته.";
@@ -1760,6 +1770,7 @@
 "communityTryAgain" = "المحاولة مجددًا";
 "communityUnreadable" = "لا تستطيع هذه النسخة من Infinitary قراءة أحدث قائمة. حدّث Infinitary لرؤيتها.";
 "communityUpdateThere" = "حدّث Infinitary على %1$@ لرؤية ما يشاركه الآخرون.";
+"communityWhichKind" = "النوع";
 "communityWhyGone" = "لم يعد مشاركًا.";
 "communityWhyMoved" = "تذكر القائمة الآن ملفات أخرى لهذه النسخة، لذا لا يمكن إضافتها.";
 "communityWhyTaken" = "يوجد هنا عنصر بهذا الاسم. أزله أولًا ثم أضف هذا.";
@@ -2670,6 +2681,8 @@
 "feedMacosPlaceRemovable" = "ملفات على قرص خارجي";
 "feedMacosRefused" = "تلقّى macOS على %1$@ ردًا بشأن %2$@: عدم السماح";
 "feedMacosSomeProgram" = "برنامج";
+"feedMacosUnanswered" = "أنهى Infinitary %3$@: سأل macOS على %1$@ عن %2$@ ولم يُجب أحد هناك";
+"feedMacosUnansweredAny" = "أنهى Infinitary %2$@: طلب macOS على %1$@ إذنًا ولم يُجب أحد هناك";
 "feedMacosUnheard" = "لم يعد بإمكان Infinitary معرفة هل تلقّى macOS ردًا";
 "feedMerged" = "دُمجت";
 "feedMergesOnItsOwn" = "يدمج تلقائيًا";
@@ -2872,10 +2885,12 @@
 "integrationsAskWhole" = "الطلب كاملًا";
 "integrationsAsksAlwaysHereLine" = "الشيء نفسه، وتعمل الطلبات اللاحقة في هذه الأماكن نفسها من أي مهمة دون سؤال حتى تزيلها من الإعدادات.";
 "integrationsClientFileNotTaken" = "لا يقبل %1$@ ملف عميل في هذا الإصدار من Infinitary.";
+"integrationsConfirmGone" = "لم تعد كلمات السؤال نفسها محفوظة.";
 "integrationsConfirmKeeps" = "يحتفظ %1$@ بأي خيار «دائمًا»، لا Infinitary.";
 "integrationsConfirmNotNow" = "ليس الآن";
 "integrationsConfirmNothingAsks" = "«%1$@» مضبوط ليعمل دون أي سؤال من Infinitary. بعد خيار «دائمًا» هنا، يتوقف %2$@ عن السؤال حيث يصل هذا الخيار، فلا يسأل شيء قبله هناك. يحتفظ %2$@ بهذا الخيار، لا Infinitary.";
 "integrationsConfirmSendAsks" = "ما دام إعدادك لـ«%1$@» هو «يسألك»، يظل Infinitary يسألك قبل كل واحدة لم تسمح بها بطريقة أخرى. خيار «دائمًا» هنا يوقف سؤال %2$@ عن كل واحدة، فتمضي التي سمحت بها من قبل بلا أي سؤال. يحتفظ %2$@ بهذا الخيار، لا Infinitary.";
+"integrationsConfirmShown" = "لا تظهر كلمات السؤال نفسها إلا على هذه البطاقة.";
 "integrationsConfirmStepLine" = "هذا السؤال عن %3$@، وهي قراءة يحتاجها «%1$@». نقرتك تجيب عنه، ثم يكمل «%1$@»، وقد يسأل %2$@ مرة أخرى قبل خطوته التالية.";
 "integrationsConfirmStepTitle" = "يسأل %2$@ قبل %3$@، وهي خطوة من «%1$@»";
 "integrationsConfirmTitle" = "يسأل %2$@ قبل «%1$@»";
@@ -6337,6 +6352,8 @@
 "settingsAddRepositoryTitle" = "إضافة مستودع";
 "settingsAddedAsking" = "بطاقته بانتظار إجابتك.";
 "settingsAddedFrom" = "من %1$@ · %2$@ · النسخة %3$@";
+"settingsAddedFromFolder" = "%1$@ · النسخة %2$@";
+"settingsAddedFromUnversioned" = "من %1$@ · %2$@";
 "settingsAddedPanelRemoveAsk" = "إزالة %1$@؟ تُزال معه ملفاته وبياناته المحفوظة.";
 "settingsAddedPanels" = "المُضافة";
 "settingsAddedStopped" = "متوقف: سُحب من المجتمع لأنه ضار. لن يفعل شيئًا حتى تشغّله مجددًا.";
@@ -6979,6 +6996,8 @@
 "settingsDevicesExpiredLink" = "انتهت صلاحية الرابط قبل أن يستخدمه أي حاسوب.";
 "settingsDevicesExpiredPhone" = "انتهت صلاحية الرابط قبل أن يستخدمه أي هاتف.";
 "settingsDevicesExpiredPhoneReady" = "أنشئ واحدًا جديدًا عندما يكون الهاتف جاهزًا.";
+"settingsDevicesFirewallBoth" = "قد يمنع جدار الحماية على هذا الحاسوب حواسيبك الأخرى والمتصفحات على أجهزتك الأخرى من الوصول.";
+"settingsDevicesFirewallBrowsers" = "قد يمنع جدار الحماية على هذا الحاسوب المتصفحات على أجهزتك الأخرى من الوصول.";
 "settingsDevicesFirewallHere" = "قد يمنع جدار الحماية على هذا الحاسوب حواسيبك الأخرى من الوصول.";
 "settingsDevicesFirewallNixos" = "للسماح لها بالدخول، أضف هذا إلى إعدادات NixOS لديك وأعد بناءها:";
 "settingsDevicesFirewallRunOnce" = "للسماح لها بالدخول، شغّل هذا مرة واحدة في الطرفية:";
@@ -8027,6 +8046,7 @@
 "settingsOutsideDataDeleteButton" = "حذف";
 "settingsOutsideDataDescription" = "يستبدل بملاحظة %3$@ الذي قرأه نائب القبطان وطاقمك، في كل محادثة محفوظة، على %1$@ وعلى الحواسيب التي تشغّل عملك. ويُزال أيضًا من تلقاء نفسه بعد %2$@ يومًا من قراءته.";
 "settingsOutsideDataGoogleContent" = "محتوى Google";
+"settingsOutsideDataOldCopies" = "النسخ القديمة، مثل ما تركه نقلٌ إلى حاسوب آخر، تبقى إلى أن تُزال.";
 "settingsOutsideDataXContent" = "محتوى X";
 "settingsPanelsAppOnlyHides" = "لوحات التطبيق نفسه يمكن إخفاؤها فقط";
 "settingsPanelsBottom" = "أسفل";
@@ -8842,9 +8862,14 @@
 "settingsSubscriptionsCreditsCopilotAvailable" = "طلبات مميزة مدفوعة مفعّلة";
 "settingsSubscriptionsCreditsCopilotOff" = "طلبات مميزة مدفوعة متوقفة";
 "settingsSubscriptionsCreditsKeepsGoing" = "يواصل على الاعتمادات";
+"settingsSubscriptionsCreditsOpenCodeInUse" = "يجيب الآن على رصيدك المالي في OpenCode";
+"settingsSubscriptionsCreditsOpenCodeOff" = "خيار Use balance متوقف";
+"settingsSubscriptionsCreditsOpenCodeSpent" = "نفد رصيدك المالي أو ميزانيتك في OpenCode";
+"settingsSubscriptionsCreditsOpenCodeUnknown" = "حالة Use balance غير معروفة بعد";
 "settingsSubscriptionsCreditsRefusedHoldLabel" = "يحتاج إلى اعتمادات";
 "settingsSubscriptionsCreditsRefusedHoldText" = "رصيد الاعتمادات لتسجيل الدخول هذا غير كافٍ.";
 "settingsSubscriptionsCreditsWhere" = "غيّره على %1$@";
+"settingsSubscriptionsCreditsWhereRefresh" = "غيّره على %2$@، ثم اضغط %1$@";
 "settingsSubscriptionsCrewPreferredMarkTitle" = "يفضّل عمل الطاقم هذا الحساب";
 "settingsSubscriptionsDotNoReading" = "%1$@ · لا قراءة للرصيد";
 "settingsSubscriptionsDotNotSignedInYet" = "لم يُسجَّل الدخول بعد";
@@ -9992,7 +10017,9 @@
 "taskTimeLaneNothingRecorded" = "لا شيء مسجل";
 "taskTimeLaneRead" = "%2$@: %1$@";
 "taskTimeLaneReview" = "المراجعة";
+"taskTimeLaneWaitingForStart" = "بانتظار «بدء»";
 "taskTimeLaneWaitingInLine" = "ينتظر دوره";
+"taskTimeLaneWaitingOnWork" = "بانتظار عمل آخر";
 "taskTimeLaneWaitingOnYou" = "بانتظارك";
 "taskTimeLaneWorking" = "يعمل";
 "taskTimeMinutes" = "%1$@ د";

@@ -9033,7 +9033,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     source: _enum(PLUGIN_SOURCES),
     /**
      * An installed plugin's `name`, or the name of the runbook a panel comes
-     * with: the attribution on its header. Null for the captain's own.
+     * with: the attribution on its header. Null for the captain's own, and
+     * for one added from a folder whose manifest names no maker.
      */
     by: string().min(1).max(40).nullable(),
     /**
@@ -18743,6 +18744,13 @@ ${FRAME_KEYBOARD_SCRIPT}
     /** This computer's name on the local network, such as `kuns-macbook-pro.local`, when it has one. */
     name: string().min(1).max(253).optional(),
     firewall: deviceFirewallSchema.optional(),
+    /**
+     * On a Linux home whose browser door serves the Tailscale app's name, its
+     * firewall that may keep browsers on other devices out, with the door's
+     * port (docs/browser-door.md); absent when none is known to, and while no
+     * other device dials that port.
+     */
+    browserFirewall: deviceFirewallSchema.optional(),
     /** On a Windows home, its firewall that may keep devices out; absent when none is known to. */
     windowsFirewall: windowsFirewallSchema.optional(),
     /**
@@ -19061,8 +19069,8 @@ ${FRAME_KEYBOARD_SCRIPT}
        */
       browserNeedsUpdateThere: literal(true).optional(),
       /**
-       * The first mate there is too old to answer Settings, Community's lists
-       * (the `community-lists` contract change), so they say to update
+       * The first mate there is too old to answer Settings, Community's Find
+       * (the `community-find` contract change), so it says to update
        * Infinitary there (docs/personal-panels.md, "In Community").
        */
       communityNeedsUpdateThere: literal(true).optional(),
@@ -19698,6 +19706,7 @@ ${FRAME_KEYBOARD_SCRIPT}
     // "401 Unauthorized" / "403 Forbidden" reason-phrase pairs anywhere.
     /\b40[13]\s+(?:unauthorized|forbidden)\b/i
   ];
+  const CREDITS_REFUSED_STATES = ["off", "spent"];
   const REASON_PHRASE_PATTERN = /\b(?:unauthorized|forbidden)\b/i;
   const AUTH_CODE_PATTERN = /\b(?:invalid_api_key|authentication_error|unauthenticated|permission_denied|permission_error|invalid_grant|invalid_token|token_expired|access_denied)\b/i;
   const PI_PREFLIGHT_PATTERNS = [
@@ -23355,9 +23364,11 @@ ${FRAME_KEYBOARD_SCRIPT}
      * Reads every account's allowance there now, rather than at its next
      * tick (`computer-account-settings`); the reading reaches the home as
      * that computer's sign-ins, whole, and this answers once it is read.
+     * `recheck` says the person pressed for it, which also ends a refusal held
+     * on an account that keeps going on credits (`opencode-go-credits`).
      */
     "inf:sign-ins:read-allowance": {
-      request: tuple([])
+      request: union([tuple([]), tuple([object({ recheck: literal(true) })])])
     }
   });
   ({
@@ -23428,6 +23439,12 @@ ${FRAME_KEYBOARD_SCRIPT}
      * `computer-keep-going`). Absent means it does not, so the item stays dim.
      */
     keepGoing: boolean().optional(),
+    /**
+     * It takes that switch for its OpenCode Go accounts too (the contract
+     * change `opencode-go-credits`). Absent means it does not, so the item
+     * stays dim on those.
+     */
+    learnedCredits: boolean().optional(),
     /**
      * It runs an allowance reader for its own accounts (the contract change
      * `allowance-reader`). Absent means it does not, so the item stays dim.
@@ -23734,10 +23751,14 @@ ${FRAME_KEYBOARD_SCRIPT}
   const addedItemSchema = object({
     /** Its record's id, which Update, Remove and Turn back on name; an unreadable runbook's row has another. */
     id: string(),
+    /** Empty for a panel from a folder whose manifest names no maker. */
     author: string(),
     /** Where it came from: a repository's address with its folder, a package or a folder. */
     source: string(),
+    /** Empty for a panel from a folder whose manifest gives no version. */
     version: string(),
+    /** The commit its listing named for that version. */
+    commit: string().optional(),
     /** The newer version listed, which Update asks for. */
     update: string().optional(),
     /** A newer version's card waits for its answer. */
@@ -24737,7 +24758,9 @@ ${FRAME_KEYBOARD_SCRIPT}
     /** The model a refusal for usage credits held, where the plan's allowance did not (`docs/quota.md`, "A hold on one model"). */
     model: string().min(1).optional(),
     /** The model group whose own spent limit holds `model`, as the provider names it (`model-hold-limits.md`). */
-    limit: string().min(1).optional()
+    limit: string().min(1).optional(),
+    /** What the refusal said of the credits past the allowance (`opencode-go-credits.md`). */
+    creditsState: _enum(CREDITS_REFUSED_STATES).optional()
   });
   const taskStatusSchema$1 = _enum(["completed", "cancelled", "failed"]);
   const feedRunSchema = object({ id: string(), withdrawn: boolean().optional() });
@@ -28151,6 +28174,17 @@ ${FRAME_KEYBOARD_SCRIPT}
     "checks",
     "review",
     "waiting-on-you",
+    "waiting-on-work",
+    "waiting-for-start",
+    "waiting-in-line",
+    "merging",
+    "nothing-recorded"
+  ];
+  const UNSPLIT_TIME_LANES = [
+    "working",
+    "checks",
+    "review",
+    "waiting-on-you",
     "waiting-in-line",
     "merging",
     "nothing-recorded"
@@ -28159,22 +28193,33 @@ ${FRAME_KEYBOARD_SCRIPT}
     from: number$1(),
     to: number$1()
   });
-  const taskTimeLaneSchema = strictObject({
-    lane: _enum(TASK_TIME_LANES),
+  const laneShape = {
     /** Its spans, oldest first, each overlap within the lane joined into one. */
     spans: array(taskTimeSpanSchema),
     /** The sum of its spans, in milliseconds. */
     totalMs: number$1().nonnegative()
-  });
-  const taskTimeSchema = strictObject({
+  };
+  const wholeShape = {
     /** When the task was created. */
     from: number$1(),
     /** When it closed, or when the read was taken while it is open. */
     to: number$1(),
     /** Whether `to` is now: the task is still open. */
-    open: boolean(),
+    open: boolean()
+  };
+  const taskTimeLaneSchema = strictObject({
+    lane: _enum(TASK_TIME_LANES),
+    ...laneShape
+  });
+  const taskTimeSchema = strictObject({
+    ...wholeShape,
     /** Every lane, in `TASK_TIME_LANES` order, empty ones included. */
     lanes: array(taskTimeLaneSchema)
+  });
+  const unsplitTimeSchema = strictObject({
+    ...wholeShape,
+    /** Every lane, in `UNSPLIT_TIME_LANES` order, empty ones included. */
+    lanes: array(strictObject({ lane: _enum(UNSPLIT_TIME_LANES), ...laneShape }))
   });
   const words = {
     backlog: m.taskStatusWordBacklog,
@@ -29284,9 +29329,18 @@ ${FRAME_KEYBOARD_SCRIPT}
     /**
      * Where the task's time went, worked out at this read from the records the
      * app keeps (the Timeline tab, docs/task-record.md "Where a task's time
-     * went"). Absent from an older home.
+     * went"), with all of its wait before a start as Waiting in line: the
+     * clock a view that does not know `splitTime` draws. Absent from an older
+     * home.
      */
-    time: taskTimeSchema.optional(),
+    time: unsplitTimeSchema.optional(),
+    /**
+     * The same time with that wait told apart: other work held it, it waited
+     * for Start, or it stood in line. Beside `time` and not in it, since a
+     * view refuses a clock with a lane it does not know. Absent from an older
+     * home, where a view draws `time`.
+     */
+    splitTime: taskTimeSchema.optional(),
     /**
      * The last sentence the crewmate wrote in its session, with its time
      * (`CrewActions.said`): its Now line between its notes (INF-557). Absent

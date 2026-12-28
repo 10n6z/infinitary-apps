@@ -493,8 +493,7 @@ async function buildServices(
     antigravity,
     loginFolders: claudeLoginFolders,
     recordClaudeRateLimit: (accountId, reading) => recordClaudeRateLimit(accountId, reading),
-    onLimitRefused: (accountId) => homeQuota.limitRefused(accountId),
-    noteCutOff,
+    homeQuota,
     addBypassCard: () => supervisor.cards.hostCards.addClaudeBypassCard(),
     ...(claudeWorkSettings ? { resolveWorkSettings: claudeWorkSettings } : {}),
   });
@@ -529,7 +528,7 @@ async function buildServices(
   });
   startTimings.mark("devices");
   const paired = startPairedBrowsers(
-    { paths, app: host.app, standIns, policy, emit },
+    { paths, app: host.app, standIns, policy, emit, pairing: homeDevices.pairing },
     { localYes: yesAtHome.localYes, computer: homeDevices.computer },
   );
   const {
@@ -1055,7 +1054,7 @@ async function buildServices(
     preferences,
     tasks,
     ticker,
-    listingsUrl: standIns.listingsUrl,
+    sharing: { listUrl: standIns.listingsUrl, made: shareHost },
     addedChanged: () => emit("inf:settings:added:changed", {}),
   });
   startTimings.mark("crew-plugins");

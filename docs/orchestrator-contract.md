@@ -108,15 +108,17 @@ A summary of its conversation drops what it read, so the prompt tells it to read
   `decision_cards` and `cost_limit` take,
   when a model override takes effect or clears,
   the `runs_on` automatic placement order,
+  the fields of `placement_requirements`,
   how `update_task` moves a task to another repository in its project,
-  and what `move_task` waits for and keeps;
+  and what `move_task` waits for and keeps and its `from_card` and `keep` take;
   `required-actions`,
-  what only declaring a required action needs beyond the field names `emit_card`'s `required_actions` keeps:
+  what declaring a required action needs beyond the field names `emit_card`'s `required_actions` keeps:
   the check of access,
   tools and the criterion before declaring one,
   the `terminal` and `site` fields,
   a step's wait and its own card (`src/core/prompts/requiredActionWords.ts`,
-  which a crewmate's `required_actions` serves whole);
+  which a crewmate's `required_actions` serves whole),
+  and what `update_task`'s `revise_required_action` takes to correct a step's words;
   `schedules`,
   when a clock is the wrong rule and what hears sooner (`src/core/prompts/scheduleWords.ts`,
   which the refusal of an interval under the floor carries too),
@@ -491,6 +493,7 @@ Each input the first mate is served opens with one context, and a context carrie
   may not.
   A by-key read of `timeline` or `reports` answers whole entries, newest first: `limit` of them, or without one those that fit 8,000 characters, and names the `next` that reads the older ones from the same copy (`docs/task-record.md`; `src/core/pi/taskEntryPages.ts`).
   A closed task's overview keeps the choice, the answers and the closing card's words; the card's markup is in `field: resolution` (`src/core/pi/taskClosingWords.ts`).
+  The overview says each fact once and names each field it shortened or left out (`docs/task-record.md`, "By-key closing resolution").
   `side_effect` true lists only side-effect tasks, such as the ones waiting to act when work ends, and false leaves them out, so finding every waiting task needs no text search over long goals.
   `marker` lists the tasks a whole marker finds and `marker_prefix` those any marker starting with the prefix finds,
   each row naming the markers that found it,
@@ -543,6 +546,13 @@ Each input the first mate is served opens with one context, and a context carrie
   The context carries `recovery` (`FOLD_RECOVERY`): carry on from this context, not from the summary alone, with no list to read first but the unstarted tasks when they matter.
 - **Open work is read on demand.**
   `open_work` with `index` reads one short row for every message of the captain's not yet ended and every open card as the app holds them now, and `ask` or `card` reads a row whole.
+  A `card` read says each fact once:
+  the card's words,
+  what its drawings and pictures say,
+  its fields with the values each may send,
+  its thread,
+  and each choice with what pressing it does (`src/core/orchestrator/cardReadParts.ts`).
+  It leaves the body's markup out and names the read that gives it, `card` with `markup` true, which answers the body exactly as saved.
   A bare `open_work` reads the full overview: each message's first 400 characters and the tasks it lists, and each card's choices and the captain's words it still owes an answer to.
   `open_work` with `search` lists cards open or closed whose title or task's title holds every word, newest first, twenty a page, each with its task, and its place or when it closed; `next` reads the following page.
   The matches come from the record process (`docs/task-record.md`), never the main thread.
