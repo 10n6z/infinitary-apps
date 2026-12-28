@@ -173,6 +173,14 @@ export type DispatchOptions = {
     backlog?: boolean;
   };
   message?: { attachments: readonly AttachmentRef[]; files: readonly MessageFile[] };
+  /**
+   * Work this start waits for before it reads the record: the retirement of
+   * the attempt a stronger-model retry replaces. Its claim on the task is
+   * held meanwhile, so a ready sweep passes over the row, asking for no go
+   * and waiting for none of that work, and the start runs by itself once
+   * the work is done. When that work fails, nothing starts and no go is kept.
+   */
+  after?: Promise<unknown>;
 };
 
 /**
@@ -189,6 +197,8 @@ export class CrewStarts {
   private readonly startingBranches = new Map<string, string>();
   /** Dispatches running now, by task, so a sweep never starts the same row twice at once. */
   private readonly dispatching = new Map<string, Promise<boolean | undefined>>();
+  /** The tasks among them whose start still waits for its `after`, which a ready sweep passes over. */
+  private readonly waitingOnAfter = new Set<string>();
   /**
    * Starts the captain asked for that were accepted and wait to reach a
    * crewmate, such as for room on a computer or after a start that went
@@ -1218,10 +1228,17 @@ export class CrewStarts {
   ): Promise<boolean | undefined> {
     // The ready sweep finds a row whose start is already running - one the
     // first mate started behind its answer, or the captain's Start - and
-    // waits on that start instead of comparing computers for it again.
+    // waits on that start instead of comparing computers for it again. A
+    // start still waiting for its `after` it passes over: that wait lasts
+    // as long as another task takes to stop, without limit on a computer
+    // out of reach, and every row listed behind this one would wait with it.
     const running = this.dispatching.get(taskId);
-    if (running && !options.requested) return running;
-    const dispatch = keepAskedGo(this.core, taskId, options, this.dispatchOnce(taskId, options));
+    if (running && !options.requested) return this.waitingOnAfter.has(taskId) ? undefined : running;
+    const run = () => keepAskedGo(this.core, taskId, options, this.dispatchOnce(taskId, options));
+    if (options.after) this.waitingOnAfter.add(taskId);
+    const dispatch = options.after
+      ? options.after.finally(() => this.waitingOnAfter.delete(taskId)).then(run)
+      : run();
     this.dispatching.set(taskId, dispatch);
     try {
       return await dispatch;
