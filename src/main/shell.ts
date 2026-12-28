@@ -1304,9 +1304,11 @@ export class Shell {
   async checkWork(): Promise<void> {
     const checks = this.workChecks;
     const work = this.options.work;
-    if (this.remoteOff() || this.workOff() || this.replacing) return;
+    if (this.remoteOff() || this.workOff()) return;
+    // Read before the checks below, which then hold until the check starts.
+    const listed = checks.view?.listed() || (await work?.forUpdate?.stopped());
+    if (!listed || this.replacing) return;
     if (!checks.view || this.mode?.kind !== "view" || this.mode.view !== checks.view) return;
-    if (!checks.view.listed() && !work?.forUpdate?.stopped()) return;
     if (!work || !runsWorkHere() || this.options.joined.read()?.grant.kind !== "mac") return;
     if (checks.running) {
       checks.again = true;

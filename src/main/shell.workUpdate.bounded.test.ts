@@ -186,7 +186,7 @@ async function broken(home: Home, each: Case): Promise<string[]> {
     if (how === "refused-later") autoUpdater.emit("error", new Error("The relaunch failed."));
   };
   const runs = (what: string) =>
-    first.until(() => mac.running() && !work.forUpdate.stopped()).catch(() => wrong.push(what));
+    first.until(() => mac.running() && !mac.noted()).catch(() => wrong.push(what));
 
   if (each.earlier) {
     await install("refused", "pressed");

@@ -744,7 +744,11 @@ A development or end-to-end run stands in its installed version with `INFINITARY
 ### Its work while its app updates
 
 macOS's installer replaces no app a process still runs from: it waits, or gives up, and the old version opens again.
-A Mac that joined in its window runs its work from the installed app itself, so a direct copy's update ends that work before the app quits and starts it again after, for Update and restart and for a followed version alike (`src/core/helper/workForUpdate.ts`; `Shell.quitForUpdate`, which the update driver asks for in `src/main/host/macUpdates.ts`).
+A Mac that joined in its window runs its work from the installed app itself,
+so a direct copy's update ends that work before the app quits and starts it again after,
+for Update and restart and for a followed version alike (`src/core/helper/workForUpdate.ts`;
+`Shell.quitForUpdate`,
+which the update driver asks for in `src/main/host/macUpdates.ts`).
 Work that runs from a copy of its own, which `installed.json` names, holds nothing up and runs on.
 
 1. The work folder gets a note, `stopped-for-update.json`, and a shell outside the app is left waiting five minutes to load the work's agent again.
@@ -752,13 +756,19 @@ Work that runs from a copy of its own, which `installed.json` names, holds nothi
    The run it ends reads the note and gives its turns up to 15 seconds to stop where nothing is lost: the calls running finish and keep their results, and no other starts.
    Each turn then ends as interrupted, as at any restart there, so the home runs it again with no attempt spent.
 3. The app quits only once the run's process has ended and launchd no longer holds the agent.
-   A run that has not ended in 30 seconds is started again, the app stays open and the update stays ready to try again; so it does when someone came back to a Mac that follows its home while the work was ending.
+   A run that has not ended in 30 seconds is started again,
+   the app stays open and the update stays ready to try again;
+   so it does when someone came back to a Mac that follows its home while the work was ending.
 
 The note is what starts the work again, and a run that takes the work folder removes it:
 
 - The next window to open, on the new version or the old one, sets the work up as it opens, without waiting for its home to answer, since the work was running when the update stopped it.
 - An update that does not go ahead, such as a relaunch the installer refuses, starts it at once.
-- With neither, as when the app ended partway, the waiting shell loads the agent, only while the note still names the stop it was left for, so a shell from an earlier try starts nothing during a later install.
+- With neither,
+  as when the app ended partway,
+  the waiting shell loads the agent,
+  only while the note still names the stop it was left for,
+  so a shell from an earlier try starts nothing during a later install.
 
 A Mac its home removed meanwhile keeps no grant in the work folder, and nothing starts there again.
 Every way an update can go is checked on the real shell, driver and folder lock in `src/main/shell.workUpdate.bounded.test.ts`.

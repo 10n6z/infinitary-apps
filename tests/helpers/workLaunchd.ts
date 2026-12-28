@@ -1,9 +1,13 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type BackgroundContext, writeInstalled } from "../../src/core/helper/background";
+import {
+  type BackgroundContext,
+  serviceLabel,
+  writeInstalled,
+} from "../../src/core/helper/background";
 import { lockFolder } from "../../src/core/helper/lock";
 import type { LaunchctlResult } from "../../src/core/helper/serviceLifecycle";
-import { startedAfterUpdate } from "../../src/core/helper/workForUpdate";
+import { STOPPED_FOR_UPDATE_FILE } from "../../src/core/helper/workForUpdate";
 import { scratchDir } from "./scratchDirs";
 
 /**
@@ -26,11 +30,13 @@ const FORCED_MS = 300;
 
 export function workLaunchd(options: { app?: string | null } = {}) {
   const dataDir = join(scratchDir("infinitary-work-launchd-"), "work");
+  const label = serviceLabel("dev");
   const service = {
-    label: "com.example.work",
-    file: join(dirname(dataDir), "com.example.work.plist"),
+    label,
+    file: join(dirname(dataDir), "Library", "LaunchAgents", `${label}.plist`),
   };
   writeInstalled(dataDir, { service, app: options.app ?? null });
+  const note = join(dataDir, STOPPED_FOR_UPDATE_FILE);
   const asked: string[] = [];
   let ends: RunEnds = "at-once";
   let held = false;
@@ -40,11 +46,12 @@ export function workLaunchd(options: { app?: string | null } = {}) {
   let release: (() => void) | null = null;
   let starts = 0;
   const NOT_HELD: LaunchctlResult = { ok: false, output: "Could not find service", code: 113 };
+  const names = (job: string | undefined) => job === `gui/502/${label}`;
   const start = () => {
     held = true;
     starts += 1;
     release = lockFolder(dataDir, { pid, alive: () => true });
-    startedAfterUpdate(dataDir);
+    rmSync(note, { force: true });
   };
   const gone = () => {
     release?.();
@@ -60,7 +67,7 @@ export function workLaunchd(options: { app?: string | null } = {}) {
       asked.push(String(args[0]));
       switch (args[0]) {
         case "bootout":
-          if (!held) return NOT_HELD;
+          if (!held || !names(args[1])) return NOT_HELD;
           if (ends === "at-once") {
             gone();
             if (next !== null) {
@@ -74,7 +81,9 @@ export function workLaunchd(options: { app?: string | null } = {}) {
           start();
           return { ok: true, output: "" };
         case "print":
-          return held || !args[1]?.includes("/com.") ? { ok: true, output: "" } : NOT_HELD;
+          return !args[1]?.includes("/com.") || (held && names(args[1]))
+            ? { ok: true, output: "" }
+            : NOT_HELD;
         default:
           return { ok: true, output: "" };
       }
@@ -94,6 +103,8 @@ export function workLaunchd(options: { app?: string | null } = {}) {
       start();
     },
     start,
+    /** Whether the work was stopped for an update and no run took its folder since. */
+    noted: () => existsSync(note),
     pid: () => pid,
     startsAgainAs: (process: number) => {
       next = process;

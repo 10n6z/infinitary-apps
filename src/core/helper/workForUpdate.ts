@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { access, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { writePrivate } from "../devices/identity";
@@ -38,9 +38,9 @@ const GONE_WAIT_MS = 30_000;
 const GONE_LOOK_MS = 100;
 
 /** Whether the work here was stopped for this Mac's own update and no run took its folder since. */
-export function stoppedForUpdate(dataDir: string): boolean {
+export async function stoppedForUpdate(dataDir: string): Promise<boolean> {
   try {
-    const text = readFileSync(join(dataDir, STOPPED_FOR_UPDATE_FILE), "utf8");
+    const text = await readFile(join(dataDir, STOPPED_FOR_UPDATE_FILE), "utf8");
     return noteSchema.safeParse(JSON.parse(text)).success;
   } catch {
     return false;
@@ -48,8 +48,8 @@ export function stoppedForUpdate(dataDir: string): boolean {
 }
 
 /** A run that took the folder is the work started again. */
-export function startedAfterUpdate(dataDir: string): void {
-  rmSync(join(dataDir, STOPPED_FOR_UPDATE_FILE), { force: true });
+export async function startedAfterUpdate(dataDir: string): Promise<void> {
+  await rm(join(dataDir, STOPPED_FOR_UPDATE_FILE), { force: true });
 }
 
 export type WorkForUpdate = {
@@ -63,7 +63,7 @@ export type WorkForUpdate = {
   /** Starts the work again after a stop the app was not replaced after. */
   startAgain(): Promise<void>;
   /** Whether work stopped for an update still waits for its start here. */
-  stopped(): boolean;
+  stopped(): Promise<boolean>;
 };
 
 export type WorkForUpdateOptions = {
@@ -93,12 +93,16 @@ export function workForUpdate(
       `${JSON.stringify({ version: 1, id }, null, 2)}\n`,
     );
   // A removed computer keeps no grant, and its work never starts again.
-  const joined = () => existsSync(join(dataDir, "home.json"));
+  const joined = () =>
+    access(join(dataDir, "home.json")).then(
+      () => true,
+      () => false,
+    );
 
   async function startAgain(): Promise<void> {
-    if (!stoppedForUpdate(dataDir)) return;
+    if (!(await stoppedForUpdate(dataDir))) return;
     const { service } = readInstalled(dataDir);
-    if (!service || !joined()) return startedAfterUpdate(dataDir);
+    if (!service || !(await joined())) return startedAfterUpdate(dataDir);
     if (!(await reloadAgent(launchctl, uid, service)))
       // i18n-exempt: a line of the app's own log, never shown
       console.warn("[work] launchd did not start the work again after an update that did not run");
@@ -109,7 +113,11 @@ export function workForUpdate(
       const { service, app } = readInstalled(dataDir);
       if (!service || app !== null) return false;
       const run = holder();
-      if (run === null && !stoppedForUpdate(dataDir) && !(await launchd.holds(service.label)))
+      if (
+        run === null &&
+        !(await stoppedForUpdate(dataDir)) &&
+        !(await launchd.holds(service.label))
+      )
         return false;
       // The note comes first, so the run it stops saves its turns, and the
       // later start is armed before anything stops, so a crash here leaves
@@ -136,7 +144,7 @@ export function workForUpdate(
       return true;
     },
     startAgain,
-    stopped: () => stoppedForUpdate(dataDir) && joined(),
+    stopped: async () => (await stoppedForUpdate(dataDir)) && (await joined()),
   };
 
   function armStart(service: Agent, id: string): void {

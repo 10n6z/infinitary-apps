@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { STOP_WAIT_MS, workLaunchd } from "../../../tests/helpers/workLaunchd";
 import { writeInstalled } from "./background";
-import { stoppedForUpdate, workForUpdate } from "./workForUpdate";
+import { workForUpdate } from "./workForUpdate";
 
 /**
  * A Mac's work around its app's own update (docs/view.md, "Its work while
@@ -24,16 +24,16 @@ describe("a Mac's work around its app's update", () => {
     mac.endsRun("later");
     const { update, later } = updateOf(mac);
     later.mockImplementation(() => {
-      expect(stoppedForUpdate(mac.dataDir)).toBe(true);
+      expect(mac.noted()).toBe(true);
       expect(mac.running()).toBe(true);
     });
     expect(await update.stop()).toBe(true);
     expect(mac.running()).toBe(false);
     expect(later).toHaveBeenCalledOnce();
-    expect(update.stopped()).toBe(true);
+    expect(await update.stopped()).toBe(true);
     await update.startAgain();
     expect(mac.running()).toBe(true);
-    expect(update.stopped()).toBe(false);
+    expect(await update.stopped()).toBe(false);
   });
 
   it("starts the work again and refuses the quit when the run does not end in time", async () => {
@@ -78,7 +78,7 @@ describe("a Mac's work around its app's update", () => {
     const { update } = updateOf(mac);
     await update.stop();
     rmSync(join(mac.dataDir, "home.json"));
-    expect(update.stopped()).toBe(false);
+    expect(await update.stopped()).toBe(false);
     await update.startAgain();
     expect(mac.running()).toBe(false);
   });

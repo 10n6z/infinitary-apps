@@ -33,7 +33,7 @@ describe("the later start of a Mac's work after its app's update", () => {
     expect(await run()).toBe(`bootstrap gui/502 ${mac.service.file}\n`);
     stopped("a-newer-stop");
     expect(await run()).toBeNull();
-    startedAfterUpdate(mac.dataDir);
+    await startedAfterUpdate(mac.dataDir);
     expect(await run()).toBeNull();
     stopped("this-stop");
     rmSync(join(mac.dataDir, "home.json"));
