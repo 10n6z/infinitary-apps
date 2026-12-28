@@ -43,7 +43,7 @@ import {
   effectiveFromProvider,
   heldReadingNote,
   limitingResetOf,
-  modelGroupRooms,
+  modelGroupLimits,
 } from "./catalog";
 import { stampSnapshot } from "./creditsSwitch";
 import { createFixtureRefresh } from "./fixture";
@@ -684,21 +684,19 @@ function lineParts(
         provider.accountLabel ? `${provider.provider}/${provider.accountLabel}` : provider.provider
       }${on}`;
       if (typeof effective.effectivePercentRemaining !== "number") {
-        // Every limit names its models, so each group's room stands alone.
-        const groups = modelGroupRooms(provider, now).map(({ group, percent, resetsAtMs }) => {
+        // Every limit names its models, so each stands alone under its own label.
+        const limits = modelGroupLimits(provider, now);
+        const words = limits.map(({ label, percent, resetsAtMs }) => {
           const reset =
             percent <= 0 && resetsAtMs !== undefined
               ? // i18n-exempt: the first mate's context, read by its model, never shown as is.
                 ` (resets ${formatServedLocalTime(resetsAtMs, zone)})`
               : "";
-          // i18n-exempt: the first mate's context, read by its model, never shown as is.
-          return `${group} models ${Math.round(percent)}%${reset}`;
+          return `${label} ${Math.round(percent)}%${reset}`;
         });
-        const out = modelGroupRooms(provider, now)
-          .filter(({ percent }) => percent <= 0)
-          .map(({ group }) => group);
-        return groups.length > 0
-          ? [{ text: `${subject} ${groups.join(", ")}`, state: { subject, out } }]
+        const out = limits.filter(({ percent }) => percent <= 0).map(({ id }) => id);
+        return words.length > 0
+          ? [{ text: `${subject} ${words.join(", ")}`, state: { subject, out } }]
           : [];
       }
       const priority =

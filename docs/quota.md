@@ -147,7 +147,10 @@ such as `model:gemini:7d`,
 which bound only that group's models;
 a new reading replaces the account's earlier ones whole (`PushedQuotaStore.replace`).
 They are drawn like Claude's pushed windows (`pushedProviderViews`), one meter a limit of each group, marked stale with its age; an account with no reading shows no meter, since unknown is never zero.
-The first mate's allowance line lists each group's room for such an account, since it has no account-wide number (`modelGroupRooms`).
+The first mate's allowance line lists each group's limits for such an account under the labels its meters carry,
+such as "session (Gemini) 0%" and "weekly (Gemini) 80%",
+since it has no account-wide number (`modelGroupLimits`).
+A five-hour reading whose reset has passed is drawn as a past one and left out of what the account has left now (`docs/antigravity-client.md`).
 
 ## One active account per provider
 
@@ -355,7 +358,9 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
   Crewmates on the held model wait without turns and go on when it ends, as on a held account (`docs/inbox.md`, "A lane on a withheld account"); a computer that runs work reports its own holds on its account rows (`AccountView.modelHolds`), so a crewmate there on the held model waits the same way (`docs/helper.md`, "Its own sign-ins").
   With no room on the plan, or no reading, the cut-off holds the account as above.
   A cut-off that also names a model group's own spent limit (`CutOff.limit`, the group's name, from an Antigravity usage report read when the turn failed) holds that model whatever room the account's other groups have, and the account holds every other model it offers in that group too (`AntigravityHome`); a spent limit of one group never holds another group's model, so the account's other group serves on.
-  Such a hold keeps its group's name (`AccountView.modelHolds[].limit`), the first mate hears the group's limit rather than usage credits, and a later usage report ends it early once every limit of that group has room.
+  Such a hold keeps its group's name (`AccountView.modelHolds[].limit`),
+  the first mate hears the group's limit rather than usage credits,
+  and a later usage report ends it early once every limit of that group it names has room.
   The hold keeps the extra usage left the reading showed, and ends at its reset, when a later reading shows more extra usage left (so Recheck allowance ends it once extra usage has room again), when the store names another login, or on the captain's "Try <provider> again".
   The first mate's seat pauses while its own model is held (`Flagship.pause`), and its card offers to move it to another model of the same provider (`docs/architecture.md` §16.8).
 - **Clearing, only when a fact changes** (owner Q1 a: never an automatic attempt).

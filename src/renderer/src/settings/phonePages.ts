@@ -284,7 +284,6 @@ function accountRow(
       ? spendParts(spend.find((entry) => entry.accountId === account.id)).join(" · ")
       : undefined;
   const stateText = [view.stateText, month].filter(Boolean).join(" ");
-  const stale = view.kind === "stale";
   // The first-run sentence already says where to sign in; every other waiting row gets the line.
   const saysWhere = view.stateText === SUBSCRIPTIONS_WORDS.claudeFirstRun;
   return {
@@ -309,7 +308,7 @@ function accountRow(
         percentRemaining: meter.percent,
         pace: meter.pace,
         clockPercent: meter.clock,
-        stale,
+        stale: meter.stale,
       });
       return {
         id: meter.id,
@@ -319,7 +318,7 @@ function accountRow(
         bar: look.bar,
         figure: look.figure,
         ...(look.clock !== undefined ? { clock: look.clock } : {}),
-        stale,
+        stale: meter.stale,
         ...(meter.resetText ? { reset: meter.resetText } : {}),
       };
     }),

@@ -279,7 +279,14 @@ such as "weekly (Gemini)",
 GPT)",
 each with its age like any pushed reading,
 and routing ranks a model by its own group's room.
-A five-hour reading stops counting for routing at its reset, even before a new report arrives, since the next cycle starts full (`providerScopes`).
+A five-hour reading stops counting at its reset,
+even before a new report arrives:
+routing,
+the first mate's allowance line and the command's allowance rows leave it out (`currentWindows` in `src/shared/quotaSignals.ts`),
+and its meter stays,
+dimmed and with the reading's age in place of the reset (`cycleEnded`).
+A reading too old to be current stops counting sooner,
+as any stale reading does.
 A reading replaces the account's windows whole, so a window an older build kept (`seven_day`) leaves the row.
 A limit with any other window name is left off the meters, and with no reading the row says nothing was read rather than drawing a meter.
 A report whose groups or limits are not lists reads as nothing, so the last reading stays.
@@ -304,10 +311,11 @@ The host holds that model and every other offered model of its group until the r
 A model no group names is held on the whole account against every group's limits, as any spent allowance.
 A reading that shows room, or that cannot be taken, leaves the turn as the program ended it: a finished turn with the message as its closing words, or an ordinary failure.
 A model's own words, even ones shaped like the program's message, start no read.
-A later reading ends a group's holds before their reset once every limit of that group,
+A later reading ends a group's holds before their reset once every limit of that group it names,
 one the meters leave off included,
 has room again (`AntigravityHome.endRoomyHolds`),
-and ends an account-wide hold once every limit has room (`AccountVault.noteReading`).
+and ends an account-wide hold once every limit it names has room (`AccountVault.noteReading`).
+A report that leaves a limit out says nothing of it, so the limits it does name decide.
 The protocol's `refusal` stop, if a program ever sends it, is still read as a spent plan and held against the latest reading's limiting window.
 
 ## On a computer that runs work
