@@ -776,6 +776,7 @@ On macOS it dials through macOS's own nc, as every device does (`docs/devices.md
   `heardAt` is the last moment it heard anything, recorded at each change of contact.
 - **Requests** ride only a welcomed connection.
   A change asked while the other Mac is out of reach is refused at once, and a request in flight when the connection drops is refused and never asked again, whether or not the other Mac had done it.
+  One that sends a message waits up to 30 seconds for the next connection to say whether it arrived, and is refused only when it did not or nobody can say (`docs/connection.md`, "A message whose answer was lost").
   Only a read asked while the device is still reaching the other Mac - at its start, or in the one attempt right after a drop - waits for that attempt.
 - **Catching up**: a welcome that replays sends the missed pushes in order and nothing else is needed.
   A push that skips a number was lost on the way: the link drops that connection and dials again at once from the push it held, so the other Mac replays the rest (`docs/connection.md`, "Catching up").
@@ -999,7 +1000,7 @@ The first-launch gate stays derived (`docs/first-launch.md`); the line only says
 - `src/core/connection/localDoor.test.ts`, "the local door": the door the window dials (`docs/connection.md`, "Tests").
   Every journey drives the window through it.
 - `src/main/view/viewRecordHeld.test.ts`: against a real home, with `home.json` held open from the moment it appears as a Windows program may hold it, a welcome's new address and the home's name land in one write, and a refused write is kept when the home next answers.
-- `src/core/devices/homeLink.test.ts`: the device's side against the real connection and pairing - welcome with the other Mac's name, a read held while reaching, a change refused while out of reach and never sent, an exact catch-up after a drop, a request in flight refused and not asked again, Remove seen live and while away, Leave heard and unheard.
+- `src/core/devices/homeLink.test.ts`: the device's side against the real connection and pairing - welcome with the other Mac's name, a read held while reaching, a change refused while out of reach and never sent, an exact catch-up after a drop, a request in flight refused and not asked again, a message whose answer was lost told that it arrived, Remove seen live and while away, Leave heard and unheard.
 - `src/main/shell.dictation.test.ts`: every key and switch position on a controlling computer, the local model on reopen and a named window answering before a slow download finishes.
 - `src/main/shell.test.ts`: the switch - joining stops this Mac's core and asks the other Mac, a view's own look, what is refused without being sent, pushes filtered, starting as a view with no core, Leave in place or by relaunch, Remove there, each join refusal, a second join refused while the first claims its link, and this Mac's own update notice and release page while the other Mac is newer, never asked of it.
   Its notifications: the other Mac's new card and finished report post here as that Mac's notifier makes them, never with this window in front or for what was there at joining, follow that Mac's switch, post after a replay and seed after a reload.

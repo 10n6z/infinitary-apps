@@ -5,7 +5,9 @@ import { BETWEEN_PARTS, partsHeader } from "./frameParts";
 import { replacedFrame, WHOLE_LISTS } from "./journal";
 
 /**
- * What the home writes to one device, paced by the device's own answers
+ * What the home writes to one device, and a computer to its home
+ * (`homeLink.ts`, which speaks of the home where this says the device),
+ * paced by the reader's own answers
  * (docs/connection.md, "Pacing and liveness"; INF-2669). Every frame is
  * written in pieces, each followed by a ping that names it, and the device's
  * pong for that ping says the piece arrived. Only so much goes ahead of the
