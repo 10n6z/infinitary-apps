@@ -6,6 +6,7 @@ import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import type { ComputerReach } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import type { IntegrationApprovalChoice, IntegrationRule } from "@shared/integrations";
+import type { LeftoversReport } from "@shared/leftoverPrograms";
 import type { LoadRun } from "@shared/load";
 import type { RepoView } from "@shared/repos";
 import type { ServedWakeOrigin } from "@shared/servedFrame";
@@ -743,6 +744,8 @@ export type CrewSupervisorOptions = {
   leftovers?: {
     begin(taskId: string, after?: Promise<unknown>): Promise<void>;
     settled(taskId: string): Promise<void>;
+    /** Ends the container of an open task that left this computer (`LeftoverPrograms.leave`). */
+    leave?(taskId: string): Promise<LeftoversReport | undefined>;
   };
   /**
    * Runs each part of a task's close, and each crewmate turn's end, as a
@@ -995,6 +998,8 @@ export type CrewSupervisorOptions = {
      */
     scheduled?: (machine: string) => boolean;
   };
+  /** This computer's task containers; absent, a task whose commands run in one is refused here. */
+  environments?: Pick<import("../environments/taskEnvironments").TaskEnvironments, "open" | "fact">;
   /**
    * Resolves once everything the app saved before it is asked is on the disk
    * (`OnDisk`), which a crewmate's answers wait for; absent, none waits.

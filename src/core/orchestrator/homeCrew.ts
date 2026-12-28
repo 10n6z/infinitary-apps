@@ -170,6 +170,7 @@ export function startHomeCrew({
   leftBehind,
   loadLine,
   loadScheduler,
+  environments,
   files,
   availableModels,
   quota,
@@ -268,6 +269,8 @@ export function startHomeCrew({
   leftBehind: ReturnType<LeftoverPrograms["leftBehind"]>;
   loadLine: HomeDevices["loadLine"];
   loadScheduler: HomeDevices["scheduler"];
+  /** This computer's task containers (docs/worker-environments.md, "In the app"). */
+  environments: import("../environments/taskEnvironments").TaskEnvironments;
   files: ReturnType<typeof startHomeFiles>;
   availableModels: HomeRouting["availableModels"];
   quota: QuotaService;
@@ -637,13 +640,20 @@ export function startHomeCrew({
     },
     browserDisabled,
     onDisk,
+    environments,
     ...(taskCommands
       ? {
           taskCommands,
           // Every crewmate here registers how to stop what it leaves running.
           stops: {
             forTask: (taskId: string) =>
-              taskStopsCommand(join(paths.crewmatesDir, taskId), ticker.now, leftBehind),
+              taskStopsCommand(
+                join(paths.crewmatesDir, taskId),
+                ticker.now,
+                leftBehind,
+                undefined,
+                Boolean(tasks.get(taskId)?.runsIn),
+              ),
           },
           ...(feedback
             ? { feedback: { forTask: (taskId: string) => taskFeedback(feedback, taskId) } }
