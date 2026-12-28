@@ -176,6 +176,9 @@ export class CrewTranscripts {
     const sessions = this.files(task).map((path) => ({ path, ...this.follower(path).read() }));
     const revision = [
       ...sessions.map((session) => `${basename(session.path)}:${session.generation}`),
+      // A call names its file by its place in the working copy, which a move between computers
+      // changes. A digest, since the revision reaches the captain's other devices.
+      `w${createHash("sha1").update(task.worktreeDir).digest("base64url").slice(0, 8)}`,
       ...recordMarks(transcriptMarksOf(events), closed),
     ].join("|");
     const held = this.built.get(task.id);
