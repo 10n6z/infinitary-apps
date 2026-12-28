@@ -319,12 +319,14 @@ describe("a crew the kernel only slows", () => {
       personsCap?: number;
       /** When a program that an earlier version started first runs in the run's task. */
       earlierFrom?: number;
+      /** What the crew may swap, where that is not the 32 MiB of the recordings. */
+      swapMaxBytes?: number;
       local?: boolean;
       scenario?: "late task cap" | "crowded" | "only the earlier version's programs";
     } = {},
   ) {
     const { pressureOn = true, activeCap, personsCap, local = true, scenario } = options;
-    const { earlierFrom = Number.POSITIVE_INFINITY } = options;
+    const { earlierFrom = Number.POSITIVE_INFINITY, swapMaxBytes = 33_554_432 } = options;
     let lifted = options.lifted ?? false;
     const done: unknown[] = [];
     const files = new Map<string, string>();
@@ -350,7 +352,7 @@ describe("a crew the kernel only slows", () => {
         ...groups,
         ceilingBytes: 268_435_456,
         highBytes: 241_591_910,
-        swapMaxBytes: 33_554_432,
+        swapMaxBytes,
       }),
       refresh: () => {},
       easing: {
@@ -449,6 +451,15 @@ describe("a crew the kernel only slows", () => {
   it("ends a freeze with a weak stall where swap is full and rereads are not counted", async () => {
     const readings = recorded("three tasks on Debian 13, no reread counter");
     expect(await replay(readings)).toEqual([{ seconds: 44, limits: RUN, to: 197_409_997 }]);
+  });
+
+  // A kernel told not to swap (swappiness 0) can freeze a crew with swap left. Half of it is free
+  // here, but all work was stalled for 54% of the 30 seconds, so slowing has failed all the same.
+  it("ends a freeze with a strong stall although swap is left", async () => {
+    const readings = recorded("own memory").filter((r) => r.seconds <= 37.5);
+    expect(await replay(readings, { swapMaxBytes: 67_108_864 })).toEqual([
+      { seconds: 37.5, limits: RUN, to: 216_838_963 },
+    ]);
   });
 
   // A run holding 222 MiB left a neighbour rereading code even after the lift. Its own stall
