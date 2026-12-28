@@ -294,6 +294,27 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/orchestrator/wakes.words.firstmate.turns.test.ts",
     ],
   },
+  // These two tests import the rolling Claude session itself, whose owners beside it
+  // (claudeClientStart.ts, claudeSessionMode.ts, claudeOpeningResources.ts, claudeFoldProgress.ts
+  // and claudeServedModel.ts) put what they read a third import away.
+  {
+    owns: (path) =>
+      path === "src/core/axi/crewCommandTool.ts" ||
+      path === "src/core/claude/claudeReporting.ts" ||
+      path === "src/core/session/projectResources.ts" ||
+      path === "src/core/session/stagingFolders.ts" ||
+      path === "src/shared/events.ts",
+    readers: ["src/core/claude/claudeSession.test.ts"],
+  },
+  {
+    owns: (path) =>
+      path === "src/core/axi/crewCommandTool.ts" ||
+      path === "src/core/claude/claudePermissionMode.ts" ||
+      path === "src/core/claude/claudeProjectResources.ts" ||
+      path === "src/core/session/projectResources.ts" ||
+      path === "src/core/session/stagingFolders.ts",
+    readers: ["src/core/placed/placedReach.test.ts"],
+  },
   // Failed-turn events reach these tests through the Pi session entry point,
   // a hub over TWO_HOP_IMPORTER_CAP.
   {
