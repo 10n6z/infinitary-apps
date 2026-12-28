@@ -240,10 +240,15 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
       await expect(body.locator("#count")).toHaveText("8 of 8");
       // Another window that fell behind saves a shorter round. The finish screen gives way to
       // its next question, or the learner has no way on.
-      // The draft follows the card's staging after a pause.
+      // The draft follows the card's staging after a pause, so it may still hold an earlier round.
       await expect
-        .poll(() => savedRound(page, LESSON_ROUND_ONE_TITLE).catch(() => ""))
-        .not.toBe("");
+        .poll(() =>
+          savedRound(page, LESSON_ROUND_ONE_TITLE).then(
+            (round) => JSON.parse(round).done,
+            () => 0,
+          ),
+        )
+        .toBe(items.length);
       const finished = JSON.parse(await savedRound(page, LESSON_ROUND_ONE_TITLE));
       const behind = finished.items.slice(0, 6);
       // Counted as the card counts it: a total it would correct is saved back over later writes.
