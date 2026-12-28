@@ -946,7 +946,7 @@ Its input refuses, before any card or call, a thread of another space, more than
 a mention is Google's `<chat-user/>` tag anywhere in the text, and a plain `@Name` notifies nobody.
 The card shows the space's name as the crew gave it, so before the send the action looks that name up with `search_conversations` and sends nothing when the id is not listed under it.
 It starts at Asks you, and Allow for this task covers one space, by its id and that name, or one person (`chatScope`, `scopes.ts`).
-Someone else may have chosen the name, so the yes's words hold it on one line inside quotes it cannot close, then the id (`placeWords`, which a Discord forum's words share).
+Someone else may have chosen the name, so the yes's words hold it on one line inside quotes it cannot close, then the id (`namedPlace`, which a Discord forum's words share).
 Google's tool for it is `send_message`, Gmail's action by name, so a question of Google's about it is kept as `send_chat_message` (`askedTool`),
 which is how the card and Settings know Google asks about the send itself.
 Google sends only from a Cloud project with a Chat app: the setup's last step opens the page that makes one (`GOOGLE_CHAT_APP_PAGE`), it can wait,

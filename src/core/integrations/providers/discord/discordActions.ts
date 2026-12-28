@@ -9,7 +9,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationScope } from "@shared/writeAsk";
 import { z } from "zod";
 import type { IntegrationActionSpec, IntegrationAnswer } from "../../binding";
-import { placeWords } from "../../scopes";
+import { namedPlace } from "../../scopes";
 import type { DiscordCall, DiscordNeeds, DiscordResult } from "./discordRest";
 
 /**
@@ -115,7 +115,7 @@ export function discordChannelScope(input: unknown): IntegrationScope {
 /** A forum's posts in a yes's words. */
 export function forumWords(forum: string, name?: string): string {
   // i18n-exempt: a scope's English words, served to the crew
-  return `messages in any post of the Discord forum ${placeWords(forum, name)}`;
+  return `messages in any post of the Discord forum ${namedPlace(forum, name)}`;
 }
 
 /**

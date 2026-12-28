@@ -207,7 +207,7 @@ export function recipientsScope(input: unknown): IntegrationScope {
  * gave it. The words are read on the card and by the agents, so the name is
  * one line inside quotes it cannot close.
  */
-export function placeWords(id: string, name?: string): string {
+export function namedPlace(id: string, name?: string): string {
   const shown = name
     ?.replace(/[\p{C}\p{Z}\s]+/gu, " ")
     .replace(/["“”„«»<>`]/g, "'")
@@ -231,7 +231,7 @@ export function chatScope(input: unknown): IntegrationScope {
     return {
       key: JSON.stringify([space.id, space.name]),
       // i18n-exempt: a scope's English words, which the crew is told and a card's task line quotes
-      words: `messages to the space ${placeWords(space.id, space.name)}`,
+      words: `messages to the space ${namedPlace(space.id, space.name)}`,
     };
   const email = person.toLowerCase();
   // i18n-exempt: a scope's English words, which the crew is told and a card's task line quotes

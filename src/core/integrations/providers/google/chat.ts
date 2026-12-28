@@ -194,13 +194,16 @@ export const CHAT_ACTIONS: readonly IntegrationActionSpec[] = [
   },
 ];
 
-/** The permissions each action's own calls take, whatever its input. */
+/**
+ * The permissions each action's calls take. The send's row covers both ways of
+ * sending together: a space's name is looked up, a person's direct message is
+ * started. A search by person takes one more (`chatUnavailable`).
+ */
 const NEEDS: Record<string, readonly Permission[]> = {
   search_chat_conversations: ["chat.spaces.readonly"],
   list_chat_members: ["chat.memberships.readonly"],
   list_chat_messages: ["chat.messages.readonly"],
   search_chat_messages: ["chat.messages.readonly"],
-  // Reads the space's name to check it, and starts a person's direct message.
   [SEND_ACTION]: ["chat.messages.create", "chat.spaces.readonly", "chat.spaces.create"],
 };
 
