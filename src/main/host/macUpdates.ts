@@ -3,7 +3,11 @@ import { access, rm } from "node:fs/promises";
 import { release } from "node:os";
 import { dirname, join } from "node:path";
 import { ACTIVE_MARK_HEADER } from "@core/update/activeMark";
-import { MacUpdateNotStaged, macUpdateFailure } from "@core/update/macUpdateFailures";
+import {
+  MacUpdateNoAnswer,
+  MacUpdateNotStaged,
+  macUpdateFailure,
+} from "@core/update/macUpdateFailures";
 import {
   type MacUpdateDriver,
   type MacUpdateOffer,
@@ -88,6 +92,13 @@ export type UpdateRestart = {
   notReplaced: () => Promise<void>;
 };
 
+/**
+ * The longest an install waits for Squirrel to stage the archive: copying, unpacking and checking
+ * it takes well under this on a slow Mac. Squirrel can answer nothing at all, as in an app whose
+ * bundle was moved away under it, and it has no way to be cancelled.
+ */
+export const STAGING_ANSWER_MS = 5 * 60_000;
+
 /** Electron/Squirrel owns signed app replacement; core owns subscription and consent (INF-640). */
 export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
   // The library's own place for it this run; nothing reads it any more.
@@ -99,6 +110,8 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
   let nativeReady: string | undefined;
   /** The version whose archive the last download finished and checked, the only one Squirrel can stage. */
   let archive: string | undefined;
+  /** The version whose staging got no answer in time. Squirrel may still finish it, naming no version. */
+  let unanswered: string | undefined;
   let queue: Promise<unknown> = Promise.resolve();
   // The library shares the checked offer with downloadUpdate. Serialize checks so an older
   // channel request can never replace a newer request's provider or download target.
@@ -297,9 +310,14 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
       // code signature for running application"), and then answers no check at all. So a copy
       // replaced under this process starts the installed one, which updates.
       const replaced = runsReplacedCopy();
+      // A late answer for that version would read as this one's; opening the app again ends it.
+      if (!replaced && nativeReady !== version && unanswered !== undefined && unanswered !== version)
+        // i18n-exempt: kept in the local record; the person reads updateMacNoAnswer.
+        throw new MacUpdateNoAnswer(`Staging ${unanswered} never got an answer.`);
       if (!replaced && nativeReady !== version)
         await new Promise<void>((resolve, reject) => {
           const cleanup = () => {
+            clearTimeout(limit);
             autoUpdater.removeListener("error", failed);
             autoUpdater.removeListener("update-downloaded", ready);
           };
@@ -310,9 +328,16 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
           };
           const ready = () => {
             nativeReady = version;
+            unanswered = undefined;
             cleanup();
             resolve();
           };
+          const limit = setTimeout(() => {
+            unanswered = version;
+            cleanup();
+            // i18n-exempt: kept in the local record; the person reads updateMacNoAnswer.
+            reject(new MacUpdateNoAnswer(`No answer in ${STAGING_ANSWER_MS / 60_000} minutes.`));
+          }, STAGING_ANSWER_MS);
           autoUpdater.once("error", failed);
           autoUpdater.once("update-downloaded", ready);
           try {
