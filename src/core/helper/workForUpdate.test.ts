@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { STOP_WAIT_MS, workLaunchd } from "../../../tests/helpers/workLaunchd";
+import { writeInstalled } from "./background";
 import { stoppedForUpdate, workForUpdate } from "./workForUpdate";
 
 /**
@@ -52,6 +53,23 @@ describe("a Mac's work around its app's update", () => {
     const idle = workLaunchd();
     expect(await updateOf(idle).update.stop()).toBe(false);
     expect([...kept.asked, ...idle.asked]).not.toContain("bootout");
+  });
+
+  it("goes ahead once its home moved the work to a copy of its own while the update stopped it", async () => {
+    const mac = workLaunchd();
+    mac.joinedAndRunning();
+    const { update, later } = updateOf(mac);
+    // The run ends as updated, and launchd reads its agent anew from the copy just kept.
+    const first = mac.pid();
+    later.mockImplementation(() => {
+      writeInstalled(mac.dataDir, {
+        service: mac.service,
+        app: "/Users/sam/work/app/Infinitary.app",
+      });
+      mac.startsAgainAs(first + 1);
+    });
+    expect(await update.stop()).toBe(true);
+    expect(mac.running()).toBe(true);
   });
 
   it("starts nothing again for a computer its home removed meanwhile", async () => {

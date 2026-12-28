@@ -120,8 +120,10 @@ export function workForUpdate(
       await launchd.stop(service.label);
       const until = Date.now() + (options.waitMs ?? GONE_WAIT_MS);
       for (;;) {
-        const gone = (run === null || !alive(run)) && holder() === null;
-        if (gone && !(await launchd.holds(service.label))) break;
+        const ended = run === null || !alive(run);
+        // Its home moved the work to a copy of its own meanwhile, which holds nothing up.
+        if (ended && readInstalled(dataDir).app !== null) return true;
+        if (ended && holder() === null && !(await launchd.holds(service.label))) break;
         if (Date.now() >= until) {
           await startAgain();
           // i18n-exempt: the update's own failure record; the window says its typed problem

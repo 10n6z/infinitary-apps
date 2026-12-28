@@ -72,6 +72,7 @@ Until it is made, Infinitary's work is read where it is, in Firstmate 3000's fol
 | `served-starters.json` | The served starter list's last answer, of which only the Codex client version goes in force here (`docs/model-lists.md`, "The served starter list"), written by `servedStartersFile` (`src/core/models/servedStarters.ts`), its one writer |
 | `app/` | On another Mac, the copy of Infinitary its command got from the home, which the background starts |
 | `installed.json` | What Infinitary set up outside this folder: the background agent's label and file, and the copy in `app/` (below, "In the background") |
+| `stopped-for-update.json` | That a Mac's own app update stopped the work, from that stop until a run takes `running.lock` again (`docs/view.md`, "Its work while its app updates") |
 | `automatic-startup.json` | The last Linux automatic-startup outcome, which an explicit worker reports on reconnect; kept separately so an older app can still read and remove its installed service |
 | `work.log` | Notes about the conversations held here, and every console note; Terminal shows only errors |
 | `service.log` | What the run the background started says |

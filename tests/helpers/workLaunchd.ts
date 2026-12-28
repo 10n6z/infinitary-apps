@@ -34,13 +34,16 @@ export function workLaunchd(options: { app?: string | null } = {}) {
   const asked: string[] = [];
   let ends: RunEnds = "at-once";
   let held = false;
+  let pid = RUN_PID;
+  /** The process launchd starts at once in place of the run a bootout ends. */
+  let next: number | null = null;
   let release: (() => void) | null = null;
   let starts = 0;
   const NOT_HELD: LaunchctlResult = { ok: false, output: "Could not find service", code: 113 };
   const start = () => {
     held = true;
     starts += 1;
-    release = lockFolder(dataDir, { pid: RUN_PID });
+    release = lockFolder(dataDir, { pid, alive: () => true });
     startedAfterUpdate(dataDir);
   };
   const gone = () => {
@@ -58,8 +61,13 @@ export function workLaunchd(options: { app?: string | null } = {}) {
       switch (args[0]) {
         case "bootout":
           if (!held) return NOT_HELD;
-          if (ends === "at-once") gone();
-          else setTimeout(gone, ends === "later" ? LATER_MS : FORCED_MS);
+          if (ends === "at-once") {
+            gone();
+            if (next !== null) {
+              pid = next;
+              start();
+            }
+          } else setTimeout(gone, ends === "later" ? LATER_MS : FORCED_MS);
           return { ok: true, output: "" };
         case "bootstrap":
           if (held) return { ok: false, output: "Input/output error", code: 5 };
@@ -86,10 +94,14 @@ export function workLaunchd(options: { app?: string | null } = {}) {
       start();
     },
     start,
+    pid: () => pid,
+    startsAgainAs: (process: number) => {
+      next = process;
+    },
     endsRun: (how: RunEnds) => {
       ends = how;
     },
     /** Whether the folder's holder still runs, for a holder this stand-in made up. */
-    alive: (pid: number) => pid === RUN_PID && release !== null,
+    alive: (asked: number) => asked === pid && release !== null,
   };
 }
