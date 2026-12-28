@@ -37,9 +37,9 @@
  * end. release.yml's watch reads the run with the cut's rule (`cut` below),
  * its stop jobs enter each job's own group the same way, and the watch then
  * fails itself naming the failed job, so GitHub's Re-run failed jobs re-runs
- * the watch beside the jobs it re-runs. The cut retries nothing before it
- * stops (the captain's direction to fix a flaky test's cause rather than
- * rely on re-runs).
+ * the watch beside the jobs it re-runs. An alpha's job that confirms its own
+ * failed test files (JOB_CONFIRM_STEPS) has not ended while it does, so the
+ * rule reads only what the job answered after them.
  */
 
 /** How the code checks' job name ends, at every level of a batch run's names. */
@@ -312,8 +312,9 @@ const watched = (job) => !job.name.endsWith(WATCH) && !job.name.includes(STOP_CU
  * its stops and the upload (release.yml's `stop`): the watch waits for the
  * source's selection, every stoppable job waits for the phone and release
  * notes checks, the verification request ends in seconds before any lane
- * starts, and the publication, a publishing run's or a rehearsal's, starts
- * only once the upload passed.
+ * starts, the publication, a publishing run's or a rehearsal's, starts
+ * only once the upload passed, and the second look's report starts after the
+ * run's last job.
  */
 export const CUT_UNSTOPPED = [
   " · Select source and version",
@@ -323,6 +324,7 @@ export const CUT_UNSTOPPED = [
   " · Check verification request",
   " · Check every copy and switch downloads",
   " · Check every copy; switch nothing",
+  " · Report the checks that needed a second look",
 ];
 
 /**
