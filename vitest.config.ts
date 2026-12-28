@@ -71,6 +71,9 @@ const isolatedUnit = [
   // Names the files a read opens on and off the main thread by autospying node:fs
   // and node:fs/promises, whose spies stay on Node's own fs objects.
   "src/core/tasks/crewTranscript.readAhead.test.ts",
+  // Loses every folder event by mocking node:fs, whose silent watch folderWatch.ts
+  // would keep for every later file of a shared worker.
+  "src/core/personal/personalExtensions.lostEvent.test.ts",
   // Holds one folder's read by autospying node:fs/promises, whose spies stay on Node's own fs objects.
   "src/core/workspace/heldReads.test.ts",
   // Holds a read, or changes a file just after its check, by autospying
