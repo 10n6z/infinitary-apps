@@ -70,7 +70,7 @@ export const windowOf = (since, sends = GITHUB_HANDS_OVER) => (since === null ||
 /**
  * Off, GitHub thanks nobody when their work ships (docs/outside-intake.md, "Thanked on GitHub"), and
  * the maintainer turns the Outside intake thank-yous rule on again in its place. It stands apart from
- * the two settings above: a thank-you is no first reply.
+ * GITHUB_HANDS_OVER and GITHUB_REPLIES: a thank-you is no first reply.
  */
 export const GITHUB_THANKS = true;
 
