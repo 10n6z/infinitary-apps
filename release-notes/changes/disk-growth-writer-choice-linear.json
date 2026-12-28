@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "disk-growth-writer-choice-linear",
-      "reason": "Internal: while a disk is filling, the scan that finds which program is growing a file now chooses a writer only for files that grew, indexes the process list once per scan and walks each writer's parents once instead of once per pair of writers, so it no longer holds the app's main thread for up to a tenth of a second. The freeze recorder caught these pauses; they were too short for most people to notice, and the programs it names and pauses are the same."
+      "reason": "Internal: while a disk is filling, the scan that finds which program grows a file chooses a writer only for files that grew and walks each writer's parents once, not once per pair of writers, so it no longer holds the main thread for up to a tenth of a second. The pauses were too short for most people to notice; the programs it names are the same."
     }
   ]
 }

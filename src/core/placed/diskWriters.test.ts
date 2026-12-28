@@ -86,7 +86,9 @@ test(`a line broken by a missing program answers only for the writers it passed 
       for (let hidden = 0; hidden < size; hidden++)
         for (let writers = 1; writers < 1 << size; writers++) {
           if (writers & (1 << hidden)) continue;
-          const running = parents.map((_, index) => index).filter((index) => writers & (1 << index));
+          const running = parents
+            .map((_, index) => index)
+            .filter((index) => writers & (1 << index));
           // Walk each writer's true line: meeting another writer answers, meeting the missing program first does not.
           const answer = (from: number, to: number) => {
             for (let at = parents[from] ?? -1; at >= 0; at = parents[at] ?? -1) {
@@ -98,12 +100,11 @@ test(`a line broken by a missing program answers only for the writers it passed 
           const pairs = running.flatMap((from) =>
             running.filter((to) => to !== from).map((to) => [from, to, answer(from, to)] as const),
           );
-          const expected =
-            pairs.some(([, , under]) => under === undefined)
-              ? undefined
-              : running
-                  .filter((index) => !pairs.some(([, to, under]) => to === index && under))
-                  .map((index) => BASE + index);
+          const expected = pairs.some(([, , under]) => under === undefined)
+            ? undefined
+            : running
+                .filter((index) => !pairs.some(([, to, under]) => to === index && under))
+                .map((index) => BASE + index);
           expect(
             deepestWriters(
               running.map((index) => BASE + index),
