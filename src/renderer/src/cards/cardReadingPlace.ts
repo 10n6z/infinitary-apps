@@ -39,6 +39,8 @@ export function useCardReadingPlace(id: string, shown = true) {
       // Where the last restore left the body: its end, while the body is too
       // short to hold the place, as when a fold read last visit is closed now.
       let left: number | undefined;
+      let head = headHeight(body);
+      let width = body.clientWidth;
       // A person who scrolls before the saved place is reachable keeps the place they chose.
       const taken = () => {
         restored = true;
@@ -61,14 +63,17 @@ export function useCardReadingPlace(id: string, shown = true) {
         }
         body.scrollTop = top;
         left = body.scrollTop;
-        if (shown && left >= top - 1) restored = true;
+        if (!shown || left < top - 1) return;
+        restored = true;
+        // A task record draws its head and words together, and this runs before
+        // the resize that reports it: the place already counts that head.
+        head = headHeight(body);
+        width = body.clientWidth;
       };
       const keep = () => {
         if (!restored && moved()) taken();
         if (shown && restored) places.set(id, body.scrollTop);
       };
-      let head = headHeight(body);
-      let width = body.clientWidth;
       const follow = () => {
         const grown = headHeight(body) - head;
         const rewrapped = body.clientWidth !== width;

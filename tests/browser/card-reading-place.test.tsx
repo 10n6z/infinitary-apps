@@ -299,3 +299,36 @@ test("the words being read stay where they are as a revision adds a line to the 
   expect(bodyTop()).toBeCloseTo(start, 0);
   expect(top()).toBeCloseTo(read, 0);
 });
+
+// INF-513: paging away and back keeps the place. A task record comes back
+// before its facts are read, so the lines above its words are drawn together
+// with the words, after the body was first measured.
+test("a card whose head and words are drawn together comes back to its reading place", async () => {
+  const id = "read-late-head";
+  const read = await framedVisit(id, FOLD_OPEN);
+  read.scrollTop = PLACE;
+  await frames();
+  for (const made of copies.splice(0)) made.retire();
+
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  copies.push({
+    retire: () => {
+      root.unmount();
+      host.remove();
+    },
+  });
+  // The words' first frame is a floor's height, as before a record's facts are read.
+  flushSync(() => root.render(<FramedCard id={id} scrolls={-SCROLLER} revised="" />));
+  await frames();
+  const body = host.querySelector("[data-card-body]") as HTMLDivElement;
+  const bodyTop = body.getBoundingClientRect().top;
+  expect(body.scrollTop).toBe(0);
+  flushSync(() =>
+    root.render(<FramedCard id={id} scrolls={FOLD_OPEN} revised="Revised 9:12 AM" />),
+  );
+  await frames();
+  expect(body.getBoundingClientRect().top - bodyTop).toBeGreaterThan(10);
+  expect(body.scrollTop).toBe(PLACE);
+});
