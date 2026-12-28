@@ -416,10 +416,10 @@ The notice stops no work and changes no automatic placement.
 A keep also holds the task against the app's own moves for a wait.
 
 The app itself never kills,
-pauses,
-slows or moves a running program on a memory pressure change;
+pauses or moves a running program on a memory pressure change,
+and it limits a task's memory in a single case:
 on Linux the kernel slows task programs held at the crew's memory ceiling,
-and when the watch detects failed slowing over a 30-second window it limits the task that holds the most.
+and when the watch detects failed slowing over a 30-second window it limits the task that holds the most ([When slowing the crew fails](helper/when-slowing-fails.md)).
 The kernel may stop a program if it cannot free enough memory;
 on Windows the system refuses them memory past it,
 and the crewmate hears each ([helper.md](helper.md),
