@@ -38,7 +38,7 @@ const fixed = (number: number, state: Issue["state"], labels: string[], later: N
     {
       author: "maintainer-1",
       createdAt: "2026-12-02T10:00:00Z",
-      body: `${CREW_LINE}\n\nThank you, @reporter-${number}. Reproduced on v0.8.10; a fix is under way.\n\n<!-- infinitary-triage v1 disposition=accepted -->`,
+      body: `${CREW_LINE}\n\nThank you, @reporter-${number}. Reproduced on v0.8.10; a fix is under way.`,
     },
     ...later,
   ],
@@ -182,7 +182,7 @@ export const listCases: IntakeCase[] = [
               body: `${CREW_LINE}\n\nThank you, @reporter-360, for this report. The work it led to shipped in v1.0.0.\n\n<!-- infinitary-triage v1 disposition=released -->`,
             },
           ]),
-          fixed(361, "open", ["accepted", "bug"], []),
+          fixed(361, "open", ["bug"], []),
         ],
       },
     },
