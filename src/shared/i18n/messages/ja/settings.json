@@ -1189,6 +1189,7 @@
   "settingsForgeSignInAgainState": "再サインインが必要",
   "settingsForgeSignInTo": "{host} にサインイン",
   "settingsForgeSignOut": "サインアウト",
+  "settingsForgeSignOutFailed": "サインアウトできませんでした。もう一度お試しください。",
   "settingsForgeSignedIn": "サインイン済み",
   "settingsForgeSignedInChecking": "サインイン済み · 確認中",
   "settingsForgeSignedInUnreachable": "サインイン済み · {host} に接続できませんでした",

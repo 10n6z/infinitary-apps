@@ -1255,6 +1255,7 @@
   "settingsForgeSignInAgainState": "přihlaste se znovu",
   "settingsForgeSignInTo": "Přihlásit se na {host}",
   "settingsForgeSignOut": "Odhlásit se",
+  "settingsForgeSignOutFailed": "Nepodařilo se odhlásit. Zkuste to prosím znovu.",
   "settingsForgeSignedIn": "přihlášeno",
   "settingsForgeSignedInChecking": "přihlášeno · kontrola",
   "settingsForgeSignedInUnreachable": "přihlášeno · bez spojení se serverem {host}",

@@ -1189,6 +1189,7 @@
   "settingsForgeSignInAgainState": "需重新登录",
   "settingsForgeSignInTo": "登录 {host}",
   "settingsForgeSignOut": "退出登录",
+  "settingsForgeSignOutFailed": "无法退出登录。请重试。",
   "settingsForgeSignedIn": "已登录",
   "settingsForgeSignedInChecking": "已登录 · 正在检查",
   "settingsForgeSignedInUnreachable": "已登录 · 无法连接 {host}",

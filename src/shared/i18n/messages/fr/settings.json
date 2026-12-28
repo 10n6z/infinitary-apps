@@ -1233,6 +1233,7 @@
   "settingsForgeSignInAgainState": "à reconnecter",
   "settingsForgeSignInTo": "Se connecter à {host}",
   "settingsForgeSignOut": "Se déconnecter",
+  "settingsForgeSignOutFailed": "Impossible de se déconnecter. Veuillez réessayer.",
   "settingsForgeSignedIn": "connecté",
   "settingsForgeSignedInChecking": "connecté · vérification",
   "settingsForgeSignedInUnreachable": "connecté · impossible de joindre {host}",
