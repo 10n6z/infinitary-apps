@@ -10,9 +10,8 @@ import { AXI_KEY_HEADER } from "../../src/core/axi/protocol.ts";
 import type { TaskShell } from "../../src/core/session/session.ts";
 
 /**
- * Where an evaluated seat's own shell reaches the app (docs/account-evaluation.md, "Tools or
- * commands"): never the app that runs the evaluation, and in the commands arm only its case's own
- * isolated host.
+ * Where an evaluated seat's own shell reaches the app (docs/account-evaluation.md, "The app's
+ * tools as commands"): never the app that runs the evaluation, only its case's own isolated host.
  */
 
 /**
@@ -131,7 +130,7 @@ export async function openCaseChannel(dir: string, version: string, run: CaseCom
   };
 }
 
-/** `shell` laid over a session's own shell: its variables over the session's, its folders first. */
+/** The channel supplies its own variables, but Claude must find the workspace's shell wrapper before the app's launcher. */
 export function withCaseShell(own: TaskShell | undefined, shell: TaskShell): TaskShell {
-  return { env: { ...own?.env, ...shell.env }, path: [...shell.path, ...(own?.path ?? [])] };
+  return { env: { ...own?.env, ...shell.env }, path: [...(own?.path ?? []), ...shell.path] };
 }
