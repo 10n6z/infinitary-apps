@@ -195,11 +195,20 @@ describe("a task set at its start to merge by itself under a direction", () => {
     );
   });
 
-  it("merges when the merge question answers ask naming another direction", async () => {
-    const { h, card } = await offered("none", { value: `ask:d:${DOCS.id}`, outcome: "answered" });
-    await vi.waitFor(() => expect(h.forge.merges).toEqual([APPROVED]));
-    expect(card()?.actions).toEqual([]);
-  });
+  // The second reading is INF-18586's: set at its start under one direction, the answer named
+  // another that lets listed changes merge and says everything else asks first.
+  it.each(["asks", "permits"] as const)(
+    "merges when the merge question answers ask naming another direction, whose words read as %s",
+    async (words) => {
+      const { h, card } = await offered(
+        "none",
+        { value: `ask:d:${DOCS.id}`, outcome: "answered" },
+        { [DOCS.id]: words },
+      );
+      await vi.waitFor(() => expect(h.forge.merges).toEqual([APPROVED]));
+      expect(card()?.actions).toEqual([]);
+    },
+  );
 
   it("keeps the card for the captain when the merge question answers ask naming that direction", async () => {
     const { h, card } = await offered("none", {
