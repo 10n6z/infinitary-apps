@@ -347,10 +347,10 @@ async function prunedClosedBranchRepo(options: {
   run("add", "change.txt");
   run("commit", "-m", title);
   const newHead = run("rev-parse", "HEAD");
-  if (options.commitClosedFirst && !options.keepStaleClosedBranch) {
+  if (options.commitClosedFirst && !options.keepStaleClosedBranch)
     run("branch", "-D", closedBranch);
+  if (!options.keepStaleClosedBranch)
     expect(() => run("rev-parse", "--verify", closedBranch)).toThrow();
-  }
   checkout.head = newHead;
 
   await insertDirectPrTask(at.tasks, at.repos, {
@@ -663,8 +663,7 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       }),
     ).toContain("already has an active saved story");
     expect(at.update).not.toHaveBeenCalled();
-    const firstPr = { ...at.forge.change };
-    const activeBody = firstPr.body;
+    const activeBody = at.forge.change.body;
     const titleOnly = await at.service.publication.open(followupId, {
       branch: "fm/task-ab12cd34",
       title: "feat: read-only open",
@@ -673,6 +672,8 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(titleOnly).toContain("description is unchanged");
     expect(at.update).not.toHaveBeenCalled();
     expect(at.forge.change.body).toBe(activeBody);
+    const openChange = vi.spyOn(at.forge, "openChange");
+    const firstPr = { ...at.forge.change };
     at.forge.changeFor = byBase(() => firstPr);
     expect(
       await at.service.publication.open(followupId, {
@@ -683,7 +684,13 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
       }),
     ).toContain("Opened pull request");
     expect(at.update).not.toHaveBeenCalled();
-    expect(firstPr.body).toBe(activeBody);
+    expect(openChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        branch: "fm/task-ab12cd34",
+        base: "release",
+        body: "Second base PR body.",
+      }),
+    );
   });
 
   it("refuses raw body replacement on a closed task's saved-story PR and requires prepare_change", async () => {
@@ -731,11 +738,8 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
   it("lets show_merge_card walk publish onto a selected closed-task PR while still refusing a legacy PR", async () => {
     const at = await closedTaskWithOpenPr({ above: "Closes #101" });
     const review = reviewOf({ branch: at.closedBranch, title: at.prTitle });
-    seedDelivery(at.tasks, at.followupId, {
-      mergeReviews: [review],
-      checkTarget: review,
-      prNumber: 23,
-    });
+    const selected = { mergeReviews: [review], checkTarget: review, prNumber: 23 };
+    seedDelivery(at.tasks, at.followupId, selected);
     const walk = await at.service.mergeCard.walk(
       at.followupId,
       v2Story(at.story, {
@@ -749,12 +753,7 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(walk.stop?.step).not.toBe("story");
     expect(walk.stop?.step).not.toBe("publish");
     expect(at.forge.change?.body).toContain("Published through merge card walk");
-
-    const legacy = await legacyOpenPr({
-      mergeReviews: [review],
-      checkTarget: review,
-      prNumber: 23,
-    });
+    const legacy = await legacyOpenPr(selected);
     vi.spyOn(legacy.service.publication, "presentationHead").mockResolvedValue(repaired);
     const legacyWalk = await legacy.service.mergeCard.walk("ab12cd34");
     expect(legacyWalk.stop).toMatchObject({ step: "story", by: "crewmate" });
@@ -775,7 +774,6 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     await expect(at.open({ title: renamed })).resolves.toContain(
       "Connection dropped after sending.",
     );
-
     const editedRegion = at.oldRegion.replace(
       "Keep the approved explanation",
       "Keep the human-edited explanation",
@@ -788,14 +786,13 @@ describe("follow-up task publishing onto an existing PR opened by a closed task"
     expect(await at.open({ title: renamed, recovery: { replaceRegion: editedRegion } })).toContain(
       "A pull request for fm/task-ab12cd34 is already open",
     );
+    const body = at.forge.change?.body ?? "";
     expect(at.forge.change?.title).toBe(renamed);
-    expect(at.forge.change?.body).toContain("Above note.");
-    expect(at.forge.change?.body).toContain("Below note.");
-    expect(at.forge.change?.body).toContain("Reconciled after a human edit");
-    expect(at.forge.change?.body).not.toContain("human-edited explanation");
-    expect(at.forge.change?.body?.match(/Reconciled after a human edit/g)).toHaveLength(1);
-
-    // Whole-description recovery after reconcile lets ledger.reconciled.story (undefined) override prior.storyAlone.
+    expect(body).toContain("Above note.");
+    expect(body).toContain("Below note.");
+    expect(body).toContain("Reconciled after a human edit");
+    expect(body).not.toContain("human-edited explanation");
+    expect(body.match(/Reconciled after a human edit/g)).toHaveLength(1);
     const whole = await closedTaskWithOpenPr({ prTitle: "feat: story alone title" });
     const appendedTitle = "feat: appended after rewrite";
     await whole.prepare("Appended below rewritten description.", { title: appendedTitle });

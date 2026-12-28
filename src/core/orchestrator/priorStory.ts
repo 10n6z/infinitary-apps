@@ -320,7 +320,7 @@ export async function resolvePlacedBranchRead(
   }
 }
 
-/** Whether an `open_change` call writes to the target pull request's story or description. */
+/** A title-only open_change leaves the PR description untouched, so only writing calls conflict with an active owner. */
 export const writesChangeDescription = (
   input: Pick<OpenChangeInput, "presentation" | "body" | "around" | "record">,
 ): boolean =>
@@ -329,7 +329,7 @@ export const writesChangeDescription = (
   input.around !== undefined ||
   Boolean(input.record);
 
-/** Prefers the open PR's commit for range/credit reads when present locally, else falls back to `read`. */
+/** A closed task's local branch can still resolve to an older commit than the open PR head after a follow-up pushes. */
 export async function resolveRangeHead(
   dir: string,
   read: string,
