@@ -8,8 +8,6 @@ Wer den Link hat, sieht die Karte auf einer Webseite, so gezeichnet, wie Infinit
 Man kann über ihre Optionen und Schaltflächen abstimmen und Notizen zu ihren Wörtern und Bildern hinterlassen, live mit allen anderen, die den Link haben, und du siehst auf der Karte in Infinitary, was sie gesagt haben.
 Es gibt keine Konten und keine Berechtigungen: Der Link ist der Zugang.
 
-Teilen funktioniert ab 0.8.20 in Alpha- und stabilen Versionen.
-
 ## Eine Karte teilen {#share-a-card}
 
 Öffne das Menü **⋯** der Karte in ihrer oberen Ecke und wähle **Teilen …**, direkt nach **In dieser Karte suchen**.
@@ -21,7 +19,7 @@ Nichts verlässt deinen Computer, bevor du auf **Link erstellen** drückst.
 Das Fenster zeigt die Seite, die andere sehen werden, und was du ändern kannst, bevor sie hinausgeht:
 
 - **Auszublendende Wörter**: Markiere Wörter auf der Seite und drück **Markierte Wörter ausblenden**, oder gib sie ein. Sie werden überall ausgeblendet, wo sie vorkommen.
-- **Gefundene private Angaben**: Dateipfade, die Namen deiner Computer, E-Mail-Adressen und Netzwerkadressen sind ausgeblendet, bis du sie zeigst. Schlüssel und Tokens werden nie gezeigt.
+- **Gefundene private Angaben**: Dateipfade, die Namen deiner Computer, E-Mail-Adressen und Netzwerkadressen sind ausgeblendet, bis du sie zeigst. Das gilt auch für einen Wert nach einem Namen wie `API_KEY=`, `token:` oder `--password`. Er steht als **Mögliches Passwort oder Schlüssel** in der Liste, weil er gewöhnlicher Text sein kann. Schlüssel und Tokens in einem Format, das Infinitary kennt, werden nie gezeigt.
 - **Bilder**: Text in einem Bild wird nicht gefunden, lass also ein Bild weg, das etwas Privates zeigt. Bilder verlieren ihre versteckten Metadaten, etwa wo sie aufgenommen wurden.
 - **Dein Name auf der Seite**: optional. Niemand prüft ihn.
 - **Link gilt**: wie viele Tage der Link offen bleibt.

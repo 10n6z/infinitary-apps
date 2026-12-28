@@ -8,8 +8,6 @@ Ai có liên kết sẽ thấy thẻ trên một trang web, được vẽ như I
 Họ có thể bình chọn các phương án và nút của thẻ, và để lại ghi chú trên chữ và ảnh của thẻ, trực tiếp cùng mọi người khác có liên kết, còn bạn thấy những gì họ nói ngay trên thẻ trong Infinitary.
 Không có tài khoản và không có quyền truy cập riêng: liên kết chính là quyền truy cập.
 
-Tính năng chia sẻ hoạt động trên các bản alpha và bản ổn định từ 0.8.20.
-
 ## Chia sẻ một thẻ {#share-a-card}
 
 Mở menu **⋯** của thẻ, ở góc trên của nó, và chọn **Chia sẻ…**, ngay sau **Tìm trong thẻ này**.
@@ -21,7 +19,7 @@ Không có gì rời khỏi máy tính của bạn cho đến khi bạn nhấn *
 Bảng này hiện trang mọi người sẽ thấy, và những gì bạn có thể thay đổi trước khi nó rời đi:
 
 - **Từ cần ẩn**: chọn các từ trong trang rồi nhấn **Ẩn các từ đã chọn**, hoặc gõ chúng vào. Chúng được ẩn ở mọi nơi chúng xuất hiện.
-- **Thông tin riêng tư tìm thấy**: đường dẫn tệp, tên các máy tính của bạn, địa chỉ email và địa chỉ mạng được ẩn cho đến khi bạn hiện chúng. Khóa và mã thông báo không bao giờ được hiện.
+- **Thông tin riêng tư tìm thấy**: đường dẫn tệp, tên các máy tính của bạn, địa chỉ email và địa chỉ mạng được ẩn cho đến khi bạn hiện chúng. Giá trị đứng sau một tên như `API_KEY=`, `token:` hoặc `--password` cũng vậy, và được liệt kê là **Có thể là mật khẩu hoặc khóa**, vì đó có thể là văn bản bình thường. Khóa và mã thông báo ở định dạng Infinitary biết không bao giờ được hiện.
 - **Ảnh**: chữ bên trong ảnh không được tìm thấy, nên hãy bỏ ra ảnh nào cho thấy điều riêng tư. Ảnh mất siêu dữ liệu ẩn của chúng, chẳng hạn nơi ảnh được chụp.
 - **Tên của bạn trên trang**: không bắt buộc. Không ai kiểm tra nó.
 - **Thời hạn liên kết**: liên kết mở trong bao nhiêu ngày.
