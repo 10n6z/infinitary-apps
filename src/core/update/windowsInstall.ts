@@ -10,7 +10,7 @@ import { windowsPowerShell, windowsPowerShellEnv } from "../storage/ownerOnly";
 import type { BuildDownload } from "./releaseBuilds";
 import { UPDATE_CHANNEL_MARKER } from "./updateChannels";
 import {
-  downloadChecked,
+  downloadUpdate,
   readChannelMarker,
   rememberUpdateChannel,
   restoreChannelMarker,
@@ -433,7 +433,7 @@ export function createWindowsInstaller(
     let earlier: string | null = null;
     let remembered = false;
     try {
-      await downloadChecked(options.fetchImpl, plan.download, file);
+      await downloadUpdate(options.fetchImpl, plan.download, file);
       await beforeReplace?.();
       try {
         earlier = await readChannelMarker(options.dataRoot);

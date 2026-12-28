@@ -3,7 +3,7 @@ import { access, rm } from "node:fs/promises";
 import { release } from "node:os";
 import { dirname, join } from "node:path";
 import { ACTIVE_MARK_HEADER } from "@core/update/activeMark";
-import { MacUpdateNotStaged } from "@core/update/macUpdateFailures";
+import { MacUpdateNotStaged, macUpdateFailure } from "@core/update/macUpdateFailures";
 import {
   type MacUpdateDriver,
   type MacUpdateOffer,
@@ -12,10 +12,13 @@ import {
 } from "@core/update/macUpdates";
 import { versionFeed, versionManifestUrl } from "@core/update/releaseFeeds";
 import { releaseSource } from "@core/update/releaseSource";
+import { type DownloadFailure, downloadFromSources } from "@core/update/updateSource";
 import { UPDATE_PROBLEMS } from "@shared/updateWords";
-import { app, autoUpdater } from "electron";
+import { app, autoUpdater, session } from "electron";
 import type {
+  CancellationToken,
   MacUpdater,
+  ProgressInfo,
   Provider,
   ResolvedUpdateFileInfo,
   UpdateCheckResult,
@@ -64,6 +67,13 @@ function versionProvider(base: typeof Provider) {
       return info.files.map((file) => ({ url: new URL(file.url), info: file }));
     }
   };
+}
+
+/** Whose failure one download's error is, by its typed facts. */
+function downloadFailure(error: unknown): DownloadFailure {
+  if (macUpdateFailure(error, false).kind === "checksum") return "mismatch";
+  // The network is Chromium's here, so only this computer's files fail with a system call.
+  return (error as NodeJS.ErrnoException).syscall ? "computer" : "source";
 }
 
 /** Electron/Squirrel owns signed app replacement; core owns subscription and consent (INF-640). */
@@ -192,18 +202,50 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
           signal.aborted
         )
           throw new Error("The update offer changed.");
-        const cancellation = checked.cancellationToken;
-        const cancel = () => cancellation?.cancel();
-        const onProgress = (info: { percent: number }) => progress(info.percent);
-        signal.addEventListener("abort", cancel, { once: true });
-        current.on("download-progress", onProgress);
+        const file = checked.updateInfo.files[0];
+        if (!file) throw new Error("The update names no file.");
+        // The library exports its token's type and not its class, and a cancelled token stays
+        // cancelled, so each place's download takes a new one of the offer's own kind.
+        const Token = checked.cancellationToken?.constructor as
+          | (new () => CancellationToken)
+          | undefined;
+        if (!Token) throw new Error("The update cannot be cancelled.");
+        const published = file.url;
         archive = undefined;
         try {
-          await current.downloadUpdate(cancellation);
+          await downloadFromSources({
+            url: published,
+            signal,
+            // The library's own session, so a speed test takes its download's way out, proxy included.
+            fetchImpl: (input, init) =>
+              session
+                .fromPartition("electron-updater", { cache: false })
+                .fetch(input as string, init),
+            failure: downloadFailure,
+            download: async (url, stop, onReceived) => {
+              // The library reads the offer's address as each download starts, and keeps the
+              // offer's published checksum.
+              file.url = url;
+              const cancellation = new Token();
+              const cancel = () => cancellation.cancel();
+              const onProgress = (info: ProgressInfo) => {
+                onReceived({ bytes: info.transferred, total: info.total });
+                progress(info.percent);
+              };
+              stop.addEventListener("abort", cancel, { once: true });
+              if (stop.aborted) cancel();
+              current.on("download-progress", onProgress);
+              try {
+                await current.downloadUpdate(cancellation);
+              } finally {
+                stop.removeEventListener("abort", cancel);
+                current.removeListener("download-progress", onProgress);
+              }
+            },
+          });
           archive = offer.version;
         } finally {
-          signal.removeEventListener("abort", cancel);
-          current.removeListener("download-progress", onProgress);
+          file.url = published;
         }
       }),
     install: async (version, stillWanted) => {
