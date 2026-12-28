@@ -1695,7 +1695,7 @@ the line promises a closing thank-you.
 A batch keeps the squash message as written (`src/core/batches/combine.outsideIssue.test.ts`), so the line reaches `main` in it.
 A merged outside pull request needs no line, since GitHub names its merge.
 A line that starts like one and reads as none of these forms holds every reply on the issues it names, and the day's first round takes them.
-`node scripts/intake/outside-issue.mjs --issue N` prints what `main`'s commits say of an issue.
+`node scripts/intake/outside-issue.mjs --issue N` prints what `main`'s commits say of an issue, with the app each line's work reaches people through, by its commit's files when the line names none.
 
 ## The review
 
@@ -2557,9 +2557,13 @@ and files the template thank-you in its drafts follow-up when that section's che
 such as a merged fix whose commit carries no line,
 naming the release by its tag, the waiting task and each task on its list by key, and marking it a thank-you.
 For work on a phone app alone, `node scripts/intake/public-release.mjs COMMIT ...` says whether the App Store's version holds it, and which.
-For work on Android, an `android-v` tag says only that Play's internal track has it:
-the round answers once a successful run of `android-release.yml` moved a build that holds it to production, and leaves the waiting task for a later day until then.
-An issue whose lines are whole (`node scripts/intake/outside-issue.mjs --issue N`) and name no work on Android it leaves to GitHub until the release holding them has been out for a day.
+For work on Android, neither an `android-v` tag nor a finished move to production says people have it, since Play reviews a build first:
+the round answers once Play has published a build that holds it on its production track, and leaves the waiting task for a later day until then.
+The newest stable release run's `play` job prints that track's releases, each with its builds and its state, whatever moved them there;
+only `RELEASE_LIFECYCLE_STATE_PUBLISHED` counts, and a build's number is the run number of the `android-release.yml` upload whose commit it was built from (`docs/android.md`).
+`node scripts/intake/outside-issue.mjs --issue N` says which app each line's work reaches people through, and whether the lines are whole:
+an issue with any work on Android, a merged fix with no line included, by the same rule of its files, is never answered from a desktop release alone,
+and one whose lines are whole with none on Android the round leaves to GitHub until the release holding them has been out for a day.
 It files the reply for a fix the report did not lead to in its drafts follow-up too,
 or the unanswered offer, as its earlier asks follow-up wrote it, in its asks follow-up.
 An issue an outside account wrote on after the crew's last reply it leaves to an ordinary round, which reads the comment.

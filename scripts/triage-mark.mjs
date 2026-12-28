@@ -96,8 +96,8 @@ function labeler({ github, owner, repo, issue }) {
 }
 
 /**
- * Applies a disposition to an item: whether it is open, then its labels. The caller has judged that the
- * reply carrying it may set it. `keep` names a hand-off label to leave on, for a reply that also
+ * Applies a disposition to an item: old labels off, then whether it is open, then new labels on. The
+ * caller has judged that the reply carrying it may set it. `keep` names a hand-off label to leave on, for a reply that also
  * hands the item on. Returns the disposition, or why it does not apply to this kind of item.
  */
 export async function applyDisposition({ github, owner, repo, issue, disposition, keep = [] }) {

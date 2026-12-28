@@ -112,6 +112,23 @@ describe("the release an item's work is out in", () => {
   });
 });
 
+describe("what a round reads of an issue's lines", () => {
+  // The page has a round hold Android work until Play has published it, whether or not its line says Android.
+  it("names the app each line's work ships in, by its files when the line names none", () => {
+    const { cwd, commit } = projectWithReleases();
+    commit("fix(android): keep the draft\n\nOutside-issue: #415 1 of 2", "android/Draft.kt");
+    commit("fix(tasks): keep the draft\n\nOutside-issue: #415 2 of 2");
+    const script = join(import.meta.dirname, "../scripts/intake/outside-issue.mjs");
+    const printed = execFileSync(process.execPath, [script, "--issue", "415", "--ref", "main"], { cwd, encoding: "utf8" });
+    const { lines, complete } = JSON.parse(printed);
+    expect(lines.map((line: { part: number; app: string }) => [line.part, line.app])).toEqual([
+      [2, "desktop"],
+      [1, "Android"],
+    ]);
+    expect(complete).toBe(true);
+  });
+});
+
 describe("the items a run looks at", () => {
   it("are the issues main's commits name and the outside pull requests it merged", async () => {
     const { cwd, git, commit } = projectWithReleases();

@@ -4,5 +4,5 @@
 with real git against a bare host,
 and reads the `Outside-issue` lines back from the result; its budget is 10 s.
 
-`tests/intake-thank-yous.integration.test.ts` asks real git, in one small tagged repository for each of its 3 cases,
+`tests/intake-thank-yous.integration.test.ts` asks real git, in one small tagged repository for each of its 4 cases,
 which release holds a commit; its budget is 10 s per case.

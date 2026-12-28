@@ -8,6 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { appOfLine } from "./public-release.mjs";
 
 const LINE = /^Outside-issue: #([1-9]\d*)(?: ([1-9]\d*) of ([1-9]\d*))?(?: on (iPhone|Android))?$/;
 const MEANT = /^[ \t]*outside-issue[ \t]*:/i;
@@ -81,7 +82,8 @@ function main() {
     process.exit(2);
   }
   const { lines, broken } = outsideIssueWork({ ref: values.ref }).get(Number(values.issue)) ?? { lines: [], broken: false };
-  console.log(JSON.stringify({ issue: Number(values.issue), lines, broken, complete: !broken && isComplete(lines) }, null, 2));
+  const shipped = lines.map((line) => ({ ...line, app: appOfLine(line) }));
+  console.log(JSON.stringify({ issue: Number(values.issue), lines: shipped, broken, complete: !broken && isComplete(lines) }, null, 2));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
