@@ -45,7 +45,7 @@ import { conversationFocus, projectFocus } from "./projectFocus";
 import { mirrorReviewModelPicks } from "./reviewModelPicks";
 import { mirrorCardAnswers } from "./savedCardAnswers";
 import { shownEntry, withoutKey } from "./stack";
-import { openNotifiedCard, type StackSlice, stackSlice } from "./stackActions";
+import { holdOf, openNotifiedCard, type StackSlice, stackSlice } from "./stackActions";
 import { followStageBoard } from "./stageBoard";
 import { STRIP_READ } from "./strip";
 import { waitsForTryAgain } from "./takeBack";
@@ -443,7 +443,7 @@ function olderRound({ previous: _previous, ...round }: LastTurn): LastRound {
 export const useShellStore = create<ShellState>()((set, get) => ({
   ...appearanceSlice(set, get),
   ...stackSlice(set, get),
-  ...predictionSlice(set, get),
+  ...predictionSlice(set, get, holdOf),
   ...composerSlice(set, get),
   ...voiceSlice(set, get),
   ...cardSlice(set, get),
