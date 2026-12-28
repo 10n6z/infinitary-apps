@@ -767,7 +767,7 @@ describe("what GitHub's recheck of whose turn it is changes in the list", () => 
     why: WHY.requiredFails,
     since: "2026-12-04T08:00:00.000Z",
     head: sha,
-    actAt: "2026-12-05T10:00:00.000Z",
+    actAt: "2026-12-05T10:00:00.000Z" as string | null,
   };
   const index = (change: Partial<typeof entry> = {}, readAt = "2026-12-05T11:11:00.000Z") => ({
     readAt,
@@ -1429,6 +1429,7 @@ describe("owed-items.mjs reads, bounded: following it saves every page the round
                 permissions: {},
                 pages: {},
                 handoff: {},
+                turns: {},
               };
               let rounds = 0;
               for (;;) {
