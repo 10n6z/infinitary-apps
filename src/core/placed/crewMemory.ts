@@ -65,10 +65,11 @@ export const SLOWING_FAILED_MS = 30_000;
  */
 export const SLOWING_FAILED_STALL = 0.15;
 /**
- * The same share where droppable files and swap are nearly used up. The kernel
- * has little left to page out there, so a weaker stall is no passing peak: a
- * freeze of three tasks read 11%, and a kernel that does not count rereads
- * shows no other sign of it.
+ * The same share where droppable files and swap are nearly used up at two looks
+ * in a row. The kernel has little left to page out there, so a weaker stall is
+ * no passing peak: a freeze of three tasks read 11%, and a kernel that does not
+ * count rereads shows no other sign of it. One look is not enough, because a
+ * peak that ended by itself met it for a second at a time.
  */
 export const SLOWING_FAILED_STALL_SPENT = 0.1;
 /**
@@ -164,7 +165,14 @@ export class CrewMemory {
    * each look so one burst of rereads cannot count as sustained churn.
    */
   private slowing:
-    | { since: number; stalled: number; rereading: boolean; refaults: number; last: number }
+    | {
+        since: number;
+        stalled: number;
+        rereading: boolean;
+        spent: boolean;
+        refaults: number;
+        last: number;
+      }
     | undefined;
   /** A change of the crew's limits still under way: a look then would judge by limits about to go. */
   private easing = false;
@@ -443,18 +451,20 @@ export class CrewMemory {
       (swapLeft <= groups.swapMaxBytes * SWAP_FULL_LEFT || (lifted && left < others));
     const stalled = stalledUs(read(join(groups.crewFolder, "memory.pressure")), "full");
     const refaults = memoryEvent(stat, "workingset_refault_file");
-    const sample = { since: now, stalled, rereading: spent, refaults, last: now };
+    const sample = { since: now, stalled, rereading: spent, spent, refaults, last: now };
     this.slowing ??= sample;
     const before = this.slowing;
     before.rereading &&=
       spent && refaults - before.refaults >= (REFAULTS_PER_SECOND * (now - before.last)) / 1000;
+    const stillSpent = spent && before.spent;
+    before.spent = spent;
     before.refaults = refaults;
     before.last = now;
     const heldMs = now - before.since;
     if (heldMs < SLOWING_FAILED_MS) return;
     this.slowing = sample;
     const stalledShare = (stalled - before.stalled) / (heldMs * 1000);
-    const failedShare = spent ? SLOWING_FAILED_STALL_SPENT : SLOWING_FAILED_STALL;
+    const failedShare = stillSpent ? SLOWING_FAILED_STALL_SPENT : SLOWING_FAILED_STALL;
     if (!before.rereading && stalledShare < failedShare) return;
     // Swapped pages count towards the largest holder, but a task already at
     // the floor or with no resident room to give must not block the others.

@@ -10,8 +10,9 @@ every task's program code dropped and read again.
   Only new `high` or `max` events in `memory.events.local` count toward relief: reclaim inside a task is not pressure at the crew limit.
   The watch looks for 30 seconds of continuous pressure with own memory (`anon` and `shmem` in `memory.stat`) above 80% of the ceiling and either of two signs.
   One is all of the crew's non-idle work stalled on memory at once for at least 15% of that time (`full` in `memory.pressure`).
-  With less than 5% of the ceiling in droppable files and kernel caches and at most a fifth of swap free, a tenth is enough:
+  With less than 5% of the ceiling in droppable files and kernel caches and at most a fifth of swap free at two looks in a row, a tenth is enough:
   the kernel has little left to page out, so a weaker stall is no passing peak.
+  A passing peak can meet that at a single look.
   The kernel does not count idle programs,
   so a heavy task that keeps stalling can meet this sign, and be limited, while every other task sleeps.
   A program whose peak lasts longer than the 30 seconds can still meet it, and be limited, although the peak would have ended by itself.
