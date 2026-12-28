@@ -815,6 +815,18 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
+  // The recheck of whose turn each outside item is (whose-turn.yml,
+  // docs/outside-intake.md "Whose turn it is"): its timer, and a run started by hand.
+  {
+    file: "whose-turn.yml",
+    trigger: "Every 30 minutes",
+    scenario: { github: { event_name: "schedule" } },
+  },
+  {
+    file: "whose-turn.yml",
+    trigger: "Manual request",
+    scenario: { github: { event_name: "workflow_dispatch" } },
+  },
   // The measured test times' refresh (test-times.yml, docs/test-cohorts.md
   // "Balanced groups"): its daily run, and a run started by hand.
   {

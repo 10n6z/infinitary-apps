@@ -1,5 +1,7 @@
 /** The workflows whose runs on an outside pull request the note reads, by their `name:`. */
 export const WORKFLOWS: readonly string[];
+/** What the note's comment on one version says: whom it waits on, and whether it put the label on; null for any other comment. */
+export function readNote(body: string, sha: string): { waits: "author" | "main" | "none"; labeled: boolean } | null;
 /** Whether a job finished failed. */
 export function failed(job: { status?: string; conclusion?: string | null }): boolean;
 /** The check a job runs: its innermost name level without the trigger. */
