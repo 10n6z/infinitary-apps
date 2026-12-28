@@ -6,7 +6,7 @@ The captain chose that only the builder asks, on its check card, and that this c
 
 - The reviewer's brief (`renderReviewBrief`): the ask-user clause for what only the captain can approve now excepts a live check's use of accounts, money, outside services or real data.
   The live validation rules make a missing live check, or one not run yet that lacks consent, an auto-fix finding that names the check, its use and its cost; the builder asks once on its own check card, and the captain's no there is not raised again.
-- The Review finding round (`reviewCardRules`): a question only the captain can approve is never whether a live check may run.
+- The Review finding round (`REVIEW_CARD_RULES`): a question only the captain can approve is never whether a live check may run.
 - The careful-change skill tells the builder to plan the check a review asks for, ask once or name the yes that covers it, and record the captain's no as the plan's reason for making that scenario supplementary, with no gap request after it.
 - `emit_card` refuses `allows` on an independent review's card, except for the review's own stopped call, and the refusal names both ways on (`reviewYesRefusal`).
 
