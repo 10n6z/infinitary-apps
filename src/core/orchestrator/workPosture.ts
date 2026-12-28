@@ -14,8 +14,6 @@ import { placeOf } from "./settleWords";
 /** The live facts a posture reads; gathering them reads the database and the card stack. */
 export type PostureFacts = Witnesses & {
   turnRunning: boolean;
-  /** Its timed wait is the first mate's hold, not its crewmate's check-back. */
-  held?: true;
   liveJobs: boolean;
   clientJobs: number | undefined;
   observable: boolean;
@@ -98,13 +96,12 @@ export function deriveWorkPosture(record: TaskRecord, gather: () => PostureFacts
         ? { atProvider: "retrying" as const }
         : {}),
     };
-  // The clock and the captain's own turn outrank anyone outside: a check-back
-  // still counts as moving work (the captain: "waits on a clock should count").
-  // A hold parks the task until its time, so updated views count it idle (issue
-  // #1174). The state stays active: an older view offers Continue on an idle,
-  // interrupted task, and that would end the hold early.
+  // The clock and the captain's own turn outrank anyone outside. A hold and a
+  // check-back stay active though views count them idle (`waitsForTime`, issue
+  // #1174): an older view offers Continue on an idle, interrupted task, and that
+  // would end the wait early.
   if (facts.timedWait && Number.isFinite(record.gate?.until))
-    return { state: "active", reason: "timed-wait", ...(facts.held ? { held: true } : {}) };
+    return { state: "active", reason: "timed-wait" };
   if ((facts.decisionCardOpen && !facts.mergeHeldOnly) || facts.captainGateOwed)
     return { state: "idle", reason: "captain" };
   if (maintainers) return { state: "idle", reason: "checks", maintainers: true };
@@ -254,11 +251,8 @@ export class WorkPostures {
       const putOffWait = this.host.putOffWait?.(record.id);
       const outsideOwner = this.host.outsideOwner?.(record);
       const reviewWait = reviewWaitOf(record, placeOf(this.options.repos, record));
-      const witnesses = this.host.witnesses(record.id, this.host.now());
-      const held = witnesses.timedWait && this.options.tasks.turns.holdSetAt(record) !== undefined;
       return {
-        ...witnesses,
-        ...(held ? { held: true as const } : {}),
+        ...this.host.witnesses(record.id, this.host.now()),
         turnRunning: runtime !== undefined && runtime.turn.busy,
         liveJobs: this.options.hasRunningJobs?.(record.id) === true,
         clientJobs: runtime?.session ? runtime.clientJobs : undefined,

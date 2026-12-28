@@ -3,7 +3,7 @@ import { formatDate, formatTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { type RequiredActionStatus, stepAsksCaptain, stepWayBackWords } from "./requiredActions.ts";
 import type { TaskView } from "./tasks";
-import { workPostureLabel } from "./workPosture";
+import { waitsForTime, workPostureLabel } from "./workPosture";
 
 export type TaskStatus =
   | "backlog"
@@ -281,7 +281,7 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
             ? m.taskStatusWorkInterrupted()
             : m.taskPostureInactive();
   if (
-    (task.workPosture?.state === "active" && !task.workPosture.held) ||
+    (task.workPosture?.state === "active" && !waitsForTime(task.workPosture)) ||
     (!task.workPosture && (task.activity === "running" || task.activity === "starting"))
   ) {
     if (away) return awayReading("working", null);
@@ -292,8 +292,8 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
       ? { ...reading("working", reason), wait }
       : reading("working", reason);
   }
-  // A held task offers no Continue: its wait ends by itself.
-  if (task.activity === "interrupted" && !task.workPosture?.held)
+  // A task waiting for a time offers no Continue: its wait ends by itself.
+  if (task.activity === "interrupted" && !waitsForTime(task.workPosture))
     return reading("interrupted", reason);
   if (away) return awayReading("idle", null);
   if (!dependency) return reading("idle", reason);

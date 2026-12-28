@@ -56,11 +56,6 @@ export const workPostureSchema = z.object({
    */
   crashHeld: z.literal(true).optional(),
   /**
-   * Beside the active timed-wait posture: the wait is the first mate's hold, so
-   * the task counts and reads as idle. Older views ignore it and keep it working.
-   */
-  held: z.literal(true).optional(),
-  /**
    * A plan's critique runs while its card waits off the stack for it
    * (docs/delivery-rigor.md, "Critiquing a plan"), with the model it runs
    * on once known. Beside the job posture, so older views read background work.
@@ -101,6 +96,18 @@ export const workPostureSchema = z.object({
     .optional(),
 });
 export type WorkPosture = z.infer<typeof workPostureSchema>;
+
+/**
+ * The task waits only for a set time, the first mate's hold or its own
+ * check-back, so views draw and count it idle (issue #1174). The state is read
+ * too: a task put off until a date is idle under the same reason, and keeps its
+ * Continue after an interruption.
+ */
+export function waitsForTime(
+  posture: { state: string; reason: string } | null | undefined,
+): boolean {
+  return posture?.state === "active" && posture.reason === "timed-wait";
+}
 
 /** What a crewmate failing at its provider reads, on desktop and phone alike. */
 export function atProviderWords(state: NonNullable<WorkPosture["atProvider"]>): string {

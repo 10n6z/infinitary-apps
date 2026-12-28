@@ -547,31 +547,29 @@ describe("a held model group's wait words", () => {
   });
 });
 
-// Issue #1174: the Tasks header counted three tasks the first mate had held until
-// a set time as working. A crewmate's own check-back keeps counting.
-// Source: issue #1174, and the fix's brief that a newer host must not make an older view offer Continue.
-describe("the two timed waits", () => {
+// Source: issue #1174 and the maintainers' answer there: a task that only waits for a set time counts as idle,
+// for a time the first mate sets and for one a crewmate sets itself, while an older view still reads it active.
+describe("a task that only waits for a time", () => {
   const now = Date.parse("2026-12-27T02:00:00Z");
   const until = Date.parse("2026-12-27T23:30:00Z");
   function read(
-    wait: (tasks: TaskService, after: (ms: number) => void) => void,
+    wait: (tasks: TaskService) => void,
     activity: "idle" | "interrupted" = "idle",
+    putOff?: "date",
   ) {
     const db = openInMemoryDatabase();
     try {
-      let at = now;
-      const tasks = new TaskService({ db, now: () => at });
+      const tasks = new TaskService({ db, now: () => now });
       seedTask(tasks, { id: "t", title: "Work", status: "idle", worktreeDir: "/scratch" });
-      wait(tasks, (ms) => {
-        at += ms;
-      });
+      wait(tasks);
       const record = tasks.get("t");
       if (!record) throw new Error("missing fixture task");
       const postures = new WorkPostures(
         { tasks, inbox: { stuck: () => false, outage: () => ({ failures: 0 }) } } as never,
         {
-          now: () => at,
-          witnesses: () => ({ timedWait: true }),
+          now: () => now,
+          witnesses: () => ({ timedWait: !putOff }),
+          putOffWait: () => (putOff ? { kind: putOff } : undefined),
           heldBy: () => undefined,
           runtime: () => undefined,
         } as never,
@@ -609,49 +607,30 @@ describe("the two timed waits", () => {
       declared: { checkBack: { minutes: 24 * 60, waitingFor: "the site to serve again" } },
     });
   };
-  const working = { waiting: 0, working: 1, idle: 0 };
 
-  it("counts the first mate's hold as idle, with the idle mark", () => {
-    const held = read(hold);
-    expect(held.counts).toEqual({ waiting: 0, working: 0, idle: 1 });
-    expect(held.mark).toBe("idle");
+  it.each([
+    ["the first mate's hold", hold],
+    ["a crewmate's check-back", checkBack],
+  ])("counts %s as idle, with the idle mark, and stays active for older views", (_name, wait) => {
+    const back = read(wait);
+    expect(back.counts).toEqual({ waiting: 0, working: 0, idle: 1 });
+    expect(back.mark).toBe("idle");
+    expect(back.posture).toEqual({ state: "active", reason: "timed-wait" });
   });
 
-  it("offers no Continue on a held task whose last turn was interrupted", () => {
-    const held = read(hold, "interrupted");
-    expect(held.mark).toBe("idle");
-    expect(held.next).toBeNull();
+  it.each([
+    ["the first mate's hold", hold],
+    ["a crewmate's check-back", checkBack],
+  ])("offers no Continue on %s whose last turn was interrupted", (_name, wait) => {
+    const back = read(wait, "interrupted");
+    expect(back.mark).toBe("idle");
+    expect(back.next).toBeNull();
   });
 
-  it("keeps the state and reason an older view reads for a hold", () => {
-    expect(read(hold, "interrupted").posture).toEqual({
-      state: "active",
-      reason: "timed-wait",
-      held: true,
-    });
-  });
-
-  it("keeps a crewmate's check-back counting as working", () => {
-    const back = read(checkBack);
-    expect(back.counts).toEqual(working);
-    expect(back.mark).toBe("working");
-  });
-
-  it("counts a check-back as working when an ended hold named the same time", () => {
-    const back = read((tasks, after) => {
-      hold(tasks);
-      tasks.turns.clearDeclaration("t");
-      // Half an hour on, so the check-back's whole minutes reach the hold's own time.
-      after(30 * 60_000);
-      tasks.turns.recordReport("t", {
-        text: "The review has not started.",
-        declared: {
-          checkBack: { minutes: (until - now) / 60_000 - 30, waitingFor: "the review" },
-        },
-      });
-      expect(tasks.get("t")?.gate?.until).toBe(until);
-    });
-    expect(back.counts).toEqual(working);
-    expect(back.posture).not.toHaveProperty("held");
+  it("keeps Continue on an interrupted task put off until a date", () => {
+    const put = read(() => {}, "interrupted", "date");
+    expect(put.posture).toEqual({ state: "idle", reason: "timed-wait", putOff: "date" });
+    expect(put.mark).toBe("interrupted");
+    expect(put.next).not.toBeNull();
   });
 });

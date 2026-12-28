@@ -4,15 +4,17 @@
       "id": "held-until-time-counts-idle",
       "kind": "fix",
       "area": "crewmates",
-      "title": "A task your first mate holds until a set time shows as idle",
-      "body": "A held task now shows the idle mark and counts as idle. Before, it counted as working although nothing was running. A check-back a task sets for itself still counts as working.",
+      "title": "A task waiting for a set time shows as idle",
+      "body": "A task your first mate holds until a set time, or one waiting on its own check-back, now shows the idle mark and counts as idle, in the phone widget too. Before, it counted as working although nothing was running.",
       "picture": {
         "dark": "held-until-time-counts-idle-dark.webp",
         "light": "held-until-time-counts-idle-light.webp",
-        "alt": "The Tasks panel with three held tasks under Working, each with the idle mark"
+        "alt": "The Tasks panel with four tasks waiting for a time under Working, each with the idle mark"
       },
-      "noDocsSite": "No docs site page says that a held task counts as working.",
-      "provenance": { "origin": "change" }
+      "noDocsSite": "No docs site page says that a waiting task counts as working.",
+      "provenance": {
+        "origin": "change"
+      }
     }
   ],
   "exclusions": []

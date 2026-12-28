@@ -428,22 +428,16 @@ It is presentation only: `activity`, turn control, the idle clock and the superv
 One reader beside the board: the quiet check refresh skips a task whose posture reads idle behind another task (`docs/forge.md`, "The check watch").
 The card-thread Working badge still reads turn activity.
 
-Active means a running turn,
-a live host/client job,
-watched checks,
-deliverable guidance (including retry backoff or a captured captain reply),
-captured settlement,
-or a finite automatic wait such as a crewmate's check-back.
+Active means a running turn, a live host/client job, watched checks, deliverable guidance (including retry backoff or a captured captain reply), captured settlement, or a finite automatic wait.
 A decision card does not cool a worker while evidenced work continues.
 Host jobs remain active past their two-hour inspection bound; that bound remains a supervision rule, not proof of exit.
 An account cut-off or quota gate pauses queued delivery.
 A question with no continuing work and a dependency with no continuation are idle.
-So is a task the first mate holds until a time:
-the host marks the hold in force `held` on its timed-wait posture (`TaskTurns.holdSetAt` tells it from a check-back),
-so every count and mark that reads `held` shows it idle,
-and an interrupted held task offers no Continue.
-The posture itself stays active, so an older view keeps the task working.
 So is a task only someone outside can move - a contribution once its checks finished, a put-off until an event from something connected, an owner its crewmate declared outside - and a put-off until the captain's word; a put-off until a time is an idle timed wait, and one until another task's close or an event the app tells of a task is a dependency.
+A wait for a time alone, the first mate's hold or a crewmate's check-back, is the exception among the active ones:
+Tasks, the counts, the stage and the phones read it as idle (`waitsForTime`),
+and an interrupted one offers no Continue.
+Its posture stays active, so an older view keeps the task working.
 Paused/unknown postures stay cool; the Tasks dot's tooltip carries the reason.
 
 A background wait is working with a look of its own (captain's INF-676 direction A and INF-1777 plan): waiting on its checks (posture active, reason `checks`: a watched pull request's checks or a hand-started run), or on local work it left running (reason `job`: a host job, a heavy run on a computer, or the Claude client's background list).

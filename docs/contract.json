@@ -103226,10 +103226,6 @@
                       "type": "boolean",
                       "const": true
                     },
-                    "held": {
-                      "type": "boolean",
-                      "const": true
-                    },
                     "critique": {
                       "type": "object",
                       "properties": {
@@ -105986,10 +105982,6 @@
                 "type": "boolean",
                 "const": true
               },
-              "held": {
-                "type": "boolean",
-                "const": true
-              },
               "critique": {
                 "type": "object",
                 "properties": {
@@ -108653,10 +108645,6 @@
                       "type": "boolean",
                       "const": true
                     },
-                    "held": {
-                      "type": "boolean",
-                      "const": true
-                    },
                     "critique": {
                       "type": "object",
                       "properties": {
@@ -111290,10 +111278,6 @@
                       ]
                     },
                     "crashHeld": {
-                      "type": "boolean",
-                      "const": true
-                    },
-                    "held": {
                       "type": "boolean",
                       "const": true
                     },
@@ -124954,10 +124938,6 @@
                   "type": "boolean",
                   "const": true
                 },
-                "held": {
-                  "type": "boolean",
-                  "const": true
-                },
                 "critique": {
                   "type": "object",
                   "properties": {
@@ -127640,10 +127620,6 @@
                   ]
                 },
                 "crashHeld": {
-                  "type": "boolean",
-                  "const": true
-                },
-                "held": {
                   "type": "boolean",
                   "const": true
                 },
@@ -130331,10 +130307,6 @@
                       ]
                     },
                     "crashHeld": {
-                      "type": "boolean",
-                      "const": true
-                    },
-                    "held": {
                       "type": "boolean",
                       "const": true
                     },
@@ -200371,10 +200343,6 @@
                                       "type": "boolean",
                                       "const": true
                                     },
-                                    "held": {
-                                      "type": "boolean",
-                                      "const": true
-                                    },
                                     "critique": {
                                       "type": "object",
                                       "properties": {
@@ -208153,10 +208121,6 @@
                     "type": "boolean",
                     "const": true
                   },
-                  "held": {
-                    "type": "boolean",
-                    "const": true
-                  },
                   "critique": {
                     "type": "object",
                     "properties": {
@@ -212937,10 +212901,6 @@
                       "type": "boolean",
                       "const": true
                     },
-                    "held": {
-                      "type": "boolean",
-                      "const": true
-                    },
                     "critique": {
                       "type": "object",
                       "properties": {
@@ -215645,10 +215605,6 @@
                       ]
                     },
                     "crashHeld": {
-                      "type": "boolean",
-                      "const": true
-                    },
-                    "held": {
                       "type": "boolean",
                       "const": true
                     },
