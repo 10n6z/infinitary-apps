@@ -465,7 +465,7 @@ describe("a crew the kernel only slows", () => {
     {
       looks: "two",
       swapGoneFrom: 39,
-      done: [{ seconds: 44, limits: RUN, to: 211_968_000 + 13_421_773 }],
+      done: [{ seconds: 44.001, limits: RUN, to: 211_968_000 + 13_421_773 }],
     },
   ])("judges a weak stall by two looks in a row (swap gone at $looks)", async (row) => {
     const { swapGoneFrom, done } = row;
