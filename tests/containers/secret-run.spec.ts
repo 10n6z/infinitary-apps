@@ -41,7 +41,9 @@ test("a crewmate's protected run starts inside its container, and no answer to i
   try {
     await app.evaluate(
       async (_electron, input) => {
-        await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put(input);
+        await (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(({ services }) =>
+          services.secrets.put(input),
+        );
       },
       {
         ref: SECRET_REFERENCE,
