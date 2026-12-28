@@ -747,6 +747,12 @@ Everything an author wrote is drawn as text.
 A first mate's computer from before item pages answers a runbook's files and a panel's reach alone:
 the page shows those, and the version, license and repository its row knew.
 
+The iPhone,
+iPad and Android apps have the same page without an item's details;
+their Runbooks page updates and removes an added runbook,
+and an added panel's Update and Remove stay in a window (`docs/ios.md`,
+"Community").
+
 ### What an item holds
 
 A runbook's page reads `inside`, which `runbookOutline` (`src/core/runbooks/outline.ts`) takes from the checked files as `Runbooks` serves them, never from what the author or the listing says of them:
@@ -765,12 +771,6 @@ Every file is listed too, each opening as text.
 The page says the runbook runs nothing, or that its panels do, in its consent card's words.
 
 A panel's page shows what it reads, uses, moves, changes and keeps, in its consent card's words.
-
-The iPhone,
-iPad and Android apps have the same page without an item's details;
-their Runbooks page updates and removes an added runbook,
-and an added panel's Update and Remove stay in a window (`docs/ios.md`,
-"Community").
 
 ### What is checked across cases
 
