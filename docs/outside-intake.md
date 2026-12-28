@@ -2245,7 +2245,9 @@ so it hands each over with its draft and posts nothing.
    with an issue whose body is empty read from its title, labels and comments like any other,
    and each item it cannot read named with its reason;
    `digest.mjs` keeps only the digest's fields,
-   and leaves out an item whose fields hold a link or break the schema,
+   puts `[link]` in place of each link in a quoted error and cuts an error longer than 600 characters,
+   since an error is the item's own text,
+   and leaves out an item whose other fields hold a link or whose fields break the schema,
    which is read again after a new outside act or on the next Pacific day.
    The scripts, never the reader, store with each digest when the author or another outside account last acted on the item as it was read; every later step decides about that act.
 3. **Draft**: a drafter sees the digest, the project's files on `main` and its published releases, never an item's words, and drafts only replies whose claims rest on the item, a file or a release; a reply resting on the crew's tasks is left to the local round.
