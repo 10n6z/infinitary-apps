@@ -762,7 +762,12 @@ Work that runs from a copy of its own, which `installed.json` names, holds nothi
 
 The note is what starts the work again, and a run that takes the work folder removes it:
 
-- The next window to open, on the new version or the old one, sets the work up as it opens, without waiting for its home to answer, since the work was running when the update stopped it.
+- The next window to open,
+  on the new version or the old one,
+  sets the work up as it opens,
+  whichever first mate it shows,
+  without waiting for its home to answer,
+  since the work was running when the update stopped it.
 - An update that does not go ahead, such as a relaunch the installer refuses, starts it at once.
 - With neither,
   as when the app ended partway,

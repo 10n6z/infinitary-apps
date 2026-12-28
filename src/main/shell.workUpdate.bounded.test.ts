@@ -3,6 +3,7 @@ import { chmodSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { claimLink, dialHome } from "@core/devices/dial";
+import { FirstMates, PRIMARY } from "@core/devices/firstMates";
 import { HomeLink } from "@core/devices/homeLink";
 import { JoinedHome } from "@core/devices/joinedHome";
 import { startInBackground } from "@core/helper/background";
@@ -70,8 +71,11 @@ const RUN_ENDS: readonly RunEnds[] = ["at-once", "later", "forced"];
 /** The person's own Update and restart, and a Mac that follows its home, still unused or used again. */
 const ASKED = ["pressed", "following", "used-again"] as const;
 const QUITS = ["shutdown-fails", "refused", "refused-later", "quit"] as const;
-/** What opens after the quit: a window whose home answers or not, or none at all. */
-const NEXT = ["home-in-reach", "home-away", "nobody"] as const;
+/**
+ * What opens after the quit: a window whose home answers or not, one on
+ * another first mate this Mac only controls, or none at all.
+ */
+const NEXT = ["home-in-reach", "home-away", "another-shown", "nobody"] as const;
 
 type Case = {
   ends: RunEnds;
@@ -101,7 +105,7 @@ function cases(): Case[] {
 type Home = Awaited<ReturnType<typeof otherMac>>;
 
 /** Runs one case on a Mac of its own, and says where a rule broke. */
-async function broken(home: Home, each: Case): Promise<string[]> {
+async function broken(home: Home, another: Home, each: Case): Promise<string[]> {
   const wrong: string[] = [];
   const mac = workLaunchd();
   const grant = await claimLink(await home.link("mac"), {
@@ -112,6 +116,16 @@ async function broken(home: Home, each: Case): Promise<string[]> {
   const joinedDir = join(scratchDir("infinitary-shell-"), "joined");
   new JoinedHome(joinedDir).join(grant, Date.UTC(2026, 9, 3, 14, 6));
   new JoinedHome(mac.dataDir).join(grant, Date.UTC(2026, 9, 3, 14, 6));
+  // Shown last, so every window opens on it, the one that updates too.
+  if (each.next === "another-shown")
+    new FirstMates(joinedDir).add(
+      await claimLink(await another.link("view"), {
+        kind: "view",
+        name: "Studio",
+        user: { name: "sam", uid: 501 },
+      }),
+      Date.UTC(2026, 9, 4, 9, 30),
+    );
   mac.start();
   const armed: (readonly [string, ...string[]])[] = [];
   /** Runs one armed start as the system's shell does, at once, launchctl's place taken by a mark. */
@@ -157,6 +171,8 @@ async function broken(home: Home, each: Case): Promise<string[]> {
       },
     });
     await opened.shell.start();
+    const showsAnother = opened.shell.firstMatesView().shown !== PRIMARY;
+    if (showsAnother !== (each.next === "another-shown")) wrong.push("opened on the wrong one");
     return opened;
   };
 
@@ -199,7 +215,7 @@ async function broken(home: Home, each: Case): Promise<string[]> {
     if (each.earlier) await comesDue(armed[0]);
     if (mac.running()) wrong.push("started while the app is replaced");
     if (each.next === "nobody") await comesDue(armed.at(-1));
-    else await open(each.next === "home-away");
+    else await open(each.next !== "home-in-reach");
     await runs("not started after the quit");
   }
   autoUpdater.removeAllListeners();
@@ -208,13 +224,16 @@ async function broken(home: Home, each: Case): Promise<string[]> {
 
 it("quits for an update only once the work running from this app is gone, and always starts that work again", async () => {
   const home = await otherMac({}, { joinsFromAnotherMac: true });
+  const another = await otherMac();
   const all = cases();
   // Each with and without an earlier try: a forced end for three asks, a use again for two ends,
-  // and two ends for two asks with three refusals and three ways on after the quit.
-  expect(all).toHaveLength(2 * (3 + 2 + 2 * 2 * (3 + 3)));
+  // and two ends for two asks with three refusals and four ways on after the quit.
+  expect(all).toHaveLength(2 * (3 + 2 + 2 * 2 * (3 + 4)));
   const wrong: string[] = [];
   // One at a time: Squirrel's events reach every driver listening.
   for (const each of all)
-    wrong.push(...(await broken(home, each).catch((e) => [`${JSON.stringify(each)}: ${e}`])));
+    wrong.push(
+      ...(await broken(home, another, each).catch((e) => [`${JSON.stringify(each)}: ${e}`])),
+    );
   expect(wrong).toEqual([]);
 }, 60_000);

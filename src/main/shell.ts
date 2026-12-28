@@ -111,6 +111,7 @@ export class Shell {
   private replacing = false;
   /** This Mac's checks of its work half, for the window open now (`checkWork`). */
   private workChecks: {
+    /** The view of the first mate this Mac works for, or null while the window shows another. */
     view: ViewBackend | null;
     running: Promise<void> | null;
     again: boolean;
@@ -1297,9 +1298,10 @@ export class Shell {
    * alone (`ViewBackend.listed`): a Mac removed while its app was closed sets
    * nothing up again. Work this Mac's own update stopped was running when it
    * stopped, so it is set up again without waiting for that answer, as a
-   * login would start it, and never while the update is under way. One check
-   * at a time; one asked meanwhile runs once more after it. Nothing for a
-   * window that only controls, or on a computer that runs no work.
+   * login would start it, whichever first mate the window shows, and never
+   * while the update is under way. One check at a time; one asked meanwhile
+   * runs once more after it. Nothing for a window that only controls, or on
+   * a computer that runs no work.
    */
   async checkWork(): Promise<void> {
     const checks = this.workChecks;
@@ -1308,7 +1310,8 @@ export class Shell {
     // Read before the checks below, which then hold until the check starts.
     const listed = checks.view?.listed() || (await work?.forUpdate?.stopped());
     if (!listed || this.replacing) return;
-    if (!checks.view || this.mode?.kind !== "view" || this.mode.view !== checks.view) return;
+    // The window may show another first mate by now, whose own check follows its switch.
+    if (this.workChecks !== checks || this.mode?.kind !== "view") return;
     if (!work || !runsWorkHere() || this.options.joined.read()?.grant.kind !== "mac") return;
     if (checks.running) {
       checks.again = true;
@@ -1332,8 +1335,9 @@ export class Shell {
           console.warn(`[shell] could not check ${HERE.this}'s work: ${(error as Error).message}`);
           return null;
         });
-        this.tellWork(view, await found);
-      } while (checks.again && this.mode?.kind === "view" && this.mode.view === view);
+        const report = await found;
+        if (view) this.tellWork(view, report);
+      } while (checks.again && this.workChecks === checks && this.mode?.kind === "view");
     })();
     try {
       await checks.running;
