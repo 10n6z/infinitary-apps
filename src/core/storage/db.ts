@@ -36,6 +36,7 @@ import {
   recordPersistedFormat,
   UnsupportedSavedDataError,
 } from "./savedDataCompatibility";
+import { fillTaskEventSetsNow, installTaskEventSets } from "./taskEventSets";
 import { addTaskPin } from "./taskPinMigration";
 import {
   migrateTaskDeliveryRecords,
@@ -304,8 +305,12 @@ function migrate(db: AppDatabase, throughVersion?: number, deferQueryIndexes = f
     run();
   });
   if (through === DATABASE_VERSION) {
+    installTaskEventSets(db);
     if (deferQueryIndexes && !fresh) markDeferredQueryIndexes(db);
-    else createQueryIndexes(db);
+    else {
+      createQueryIndexes(db);
+      fillTaskEventSetsNow(db);
+    }
   }
   // The one place the views are built, on every open: a quit between
   // two migrations leaves none, and an edit to views.ts has no migration of

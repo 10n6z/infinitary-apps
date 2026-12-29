@@ -56,12 +56,18 @@ This document is what keeps that durable record honest at scale: what is bounded
   The note that saved where the task's work came from, and every note naming the automation run it came from, are exempt too (`savedOriginOf`, `savedRunOf`): written near the start, they would fold first, and a long task of an automation's run would then serve no rule, so its report's notes would be refused and the run's history would lose it (`docs/automation.md`, "A rule's notes").
   A `briefed` receipt keeps the reports it copied as references to those `report` events, which are exempt too, so it still reads back whole (`docs/task-record.md`).
   Compaction does nothing when folding would not reduce the row count.
-  The partial `task_events_compaction` index omits every kind that never folds,
+  The compaction set, `task_events_compactable`, omits every kind that never folds,
   replay journals,
   lines of `KEPT_KEYS` and origin notes,
   so trimming seeks ordinary candidates without re-reading retained payloads;
   events another task reads remain exempt through `task_event_concerns`.
-  The index and readers share their eligibility predicate, and reopening saved data installs the optional index without changing its format.
+  The set's triggers and its readers share their eligibility predicate (`COMPACTION_CANDIDATE`), and each read tests it again on the lines it finds.
+  Building it as a partial index read every line of the record on the main thread whenever that predicate changed, 3.4 to 7.3 seconds at an update's first start on a record of 1.3 million lines;
+  so a changed predicate empties the set,
+  which fills 1,000 lines a step after the start,
+  its pages read first in the record process,
+  and until it is full a read tests the predicate on each of its task's lines (`src/core/storage/taskEventSets.ts`).
+  The timeline lines holding words from outside are a set the same way (`task_events_outside_lines`), and the pass that replaces them waits for it to fill.
   Count and boundary reads reuse completed statements through the per-database `prepared` owner rather than compiling fresh row constructors on every write; each execution still reads the current rows.
   A fold that meets an earlier `compacted` row absorbs its counts, so the head of ordinary history says how much it stands for: `data` carries `folded`, `firstAt`, `lastAt` and a per-kind count.
   Counts are folded, never content summarized (design section 2.4 rejected beads' "memory decay").
