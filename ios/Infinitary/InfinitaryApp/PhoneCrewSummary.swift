@@ -411,7 +411,7 @@ enum PhonePlanProgressRole: LayoutValueKey {
     enum Part { case count, dot, step, least, age }
 }
 
-/// Places `PhonePlanProgress` on one first baseline, or on two lines with the dot left out where the name goes under.
+/// Places `PhonePlanProgress` on one first baseline, or with the dot left out and the name and age on a line under the count.
 struct PhonePlanProgressRow: Layout {
     static let leastLetters = 4
     /// A subpixel of rounding is not a name that does not fit.
@@ -480,7 +480,13 @@ struct PhonePlanProgressRow: Layout {
         }
         let countItems = counts.map { ($0, ideal($0).width) }
         if below {
-            let first = line(countItems, top: 0, withAge: false)
+            // The skipped words follow the count while both fit, and take a line of their own under it where they do not.
+            var counted: [[(LayoutSubview, CGFloat)]] = []
+            for item in countItems {
+                if let last = counted.last, last.reduce(0, { $0 + $1.1 + gap }) + item.1 <= room + Self.slack { counted[counted.count - 1].append(item) }
+                else { counted.append([item]) }
+            }
+            let first = counted.reduce(CGFloat(0)) { top, items in line(items, top: top, withAge: false) }
             let kept = max(0, min(stepWhole, room - ageWidth))
             places.size.height = line([(step, kept)], top: first, withAge: true)
         } else {
