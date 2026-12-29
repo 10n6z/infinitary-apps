@@ -69,10 +69,22 @@ describe("a read of the batches over its pages", () => {
     lines = [line(9, 0), ...lines];
     const next = NEXT.exec(first)?.[1] as string;
     expect(keysOf(await run({ next }))).toEqual([2, 3]);
-    // Four newer reads push the first one out.
+    // Four newer reads with lines left push the first one out.
     for (let read = 0; read < 4; read += 1) await run({ batches: true, limit: 2 });
     expect(await run({ next })).toBe(LIST_PAGING_RESTART);
     expect(await run({ batches: true, next })).toBe(LIST_PAGING_RESTART);
+  });
+
+  // Intent: the code review of this read: a read that already gave every line has no next to keep,
+  // so short reads, such as one task's, never end a longer one still being paged.
+  it("keeps an unfinished read through any number of reads that gave every line", async () => {
+    let lines = [0, 1, 2, 3].map((index) => line(index, 0));
+    const { run } = reading(() => lines);
+    const next = NEXT.exec(await run({ batches: true, limit: 2 }))?.[1] as string;
+    lines = [line(9, 0)];
+    for (let read = 0; read < 4; read += 1)
+      expect(keysOf(await run({ batches: true, key: "MTR-9" }))).toEqual([9]);
+    expect(keysOf(await run({ next }))).toEqual([2, 3]);
   });
 
   it("refuses a filter it would drop, and asks the home nothing", async () => {

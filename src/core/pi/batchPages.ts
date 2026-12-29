@@ -61,15 +61,18 @@ export function batchReads() {
       (shown) => renderBatchLines(read.lines, skip, shown, (after) => listNext(read.id, after)),
       (text) => Buffer.byteLength(text) <= SEARCH_PAGE_BYTES,
     );
-    return drawn.text;
+    return drawn;
   };
   return {
     /** The first page of a new read. */
     async first(lines: BatchLine[], limit?: number): Promise<string> {
       const read = { id: randomUUID(), lines, ...(limit === undefined ? {} : { limit }) };
-      kept.push(read);
-      kept.splice(0, kept.length - KEPT_READS);
-      return page(read, 0);
+      const { text, count } = await page(read, 0);
+      if (count < lines.length) {
+        kept.push(read);
+        kept.splice(0, kept.length - KEPT_READS);
+      }
+      return text;
     },
     /** The page a `next` continues with; undefined when it names no kept read of the batches. */
     async next(params: Params): Promise<string | undefined> {
@@ -80,7 +83,7 @@ export function batchReads() {
       if (Object.values(others).some((value) => value !== undefined))
         // i18n-exempt: served to the first mate and crew in English
         return "This next continues a read of the batches; give it alone or with limit.";
-      return page(read, at.skip, limit);
+      return (await page(read, at.skip, limit)).text;
     },
   };
 }

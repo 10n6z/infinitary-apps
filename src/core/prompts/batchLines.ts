@@ -10,6 +10,7 @@ import {
   openBatchHold,
   openBatchState,
 } from "@shared/batchStanding";
+import { redChecks } from "@shared/checkNames";
 
 /**
  * What the Batches panel shows, as an agent reads it with `tasks` and `batches` (docs/forge.md,
@@ -303,15 +304,18 @@ function stateWords(open: Open, host: (said: string) => string): string {
         : hold.detail
           ? `${since}the merge was refused: ${host(hold.detail)}`
           : `${since}the project's merge settings refuse this way to merge.`;
-    const cancelled = hold.cancelled ?? [];
-    const failed = hold.checks.filter((check) => !cancelled.includes(check));
+    const { failed, cancelled, unknown, first } = redChecks(
+      hold.checks,
+      hold.cancelled,
+      hold.firstFailed,
+    );
     const said = [
       failed.length > 0 ? `failed ${listed(failed)}` : "",
       cancelled.length > 0 ? `cancelled ${listed(cancelled)}` : "",
+      listed(unknown),
     ].filter(Boolean);
-    const first =
-      hold.firstFailed && failed.length > 1 ? `; ${oneLine(hold.firstFailed)} failed first` : "";
-    return `${since}checks did not pass${said.length > 0 ? ` (${said.join("; ")}${first})` : ""}.`;
+    const led = first && failed.length > 1 ? `; ${oneLine(first)} failed first` : "";
+    return `${since}checks did not pass${said.length > 0 ? ` (${said.join("; ")}${led})` : ""}.`;
   }
   switch (openBatchState(open)) {
     case "queued":
@@ -341,7 +345,7 @@ function checksWords(open: Open): string {
     : "";
   const counts = [
     `${checks.passed} passed`,
-    `${checks.failed} failed${failed}`,
+    `${checks.failed} ${checks.cancelled === undefined ? "did not pass" : "failed"}${failed}`,
     ...(checks.cancelled ? [`${checks.cancelled} cancelled`] : []),
     `${checks.running} running${queued}`,
   ];

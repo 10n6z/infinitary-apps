@@ -2,8 +2,8 @@
  * The built-in panels' reads (docs/personal-panels.md, "What a panel offers"). A built-in panel
  * offers no actions, so an agent reaches what it shows through a command. Each read a built-in
  * panel's manifest names has one entry here: the command agents read it by, or the reason there is
- * none. The check refuses a read with no entry, an entry no panel's read needs, and a command the
- * first mate's served command list does not carry. Plain Node type stripping; `pnpm check` runs it.
+ * none. The check refuses a read with no entry, an entry no panel's read needs, and a command no
+ * seat is served. Plain Node type stripping; `pnpm check` runs it.
  *
  *   node scripts/panel-reads.ts    exits 1 naming each read out of step
  */
@@ -16,7 +16,7 @@ export type AgentsWay = { command: string } | { none: string };
 
 const FILE = "scripts/panel-reads.ts";
 const MANIFESTS = ["src/panels/*/manifest.json", "resources/runbooks/*/panel/manifest.json"];
-/** Every command the first mate is served, which holds every command a crewmate is. */
+/** The commands each seat is served, the first mate's and every crewmate's, in a section each. */
 const TEMPLATES = "src/core/axi/seatTemplates.generated.txt";
 
 export const AGENT_READS: Partial<Record<ReadName, AgentsWay>> = {

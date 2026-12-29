@@ -1,10 +1,12 @@
 import { fencedSpans } from "@shared/outsideData";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as panel from "../../../resources/runbooks/batches/panel/words";
+import { standInGit } from "../../../tests/helpers/batchHost";
 import { EXPORT, home, LEGEND, PARSER, REPO } from "../../../tests/helpers/ownBatchesHome";
 import { insertTask } from "../../../tests/helpers/prCiHarness";
 import type { BatchLine } from "../prompts/batchLines";
 import { type BatchesAsk, readBatches } from "./agentRead";
+import { LEFT_OUT_WORDS } from "./leftOutWords";
 import { batchesViewOf } from "./viewSources";
 
 // Intent: the approved plan for reading the batches (INF-20846): the first mate and every
@@ -110,6 +112,27 @@ describe("the batches as an agent reads them", () => {
     );
   });
 
+  // Intent: the code review of this read: where the host's answer was cut short, a failed check
+  // cannot be told from a cancelled one, and the panel says only that it did not pass.
+  it("says a check did not pass, never that it failed, where the host's answer was cut short", async () => {
+    const at = await openBatch();
+    const whole = at.forge.checks.bind(at.forge);
+    at.forge.checks = async (...asked) => ({ ...(await whole(...asked)), complete: false });
+    at.forge.report([
+      { name: "build", state: "success" },
+      { name: "unit-tests", state: "failure" },
+    ]);
+    await at.pass();
+    const open = shown(at).open;
+    expect(open?.hold?.reason).toBe("checks");
+    expect(open?.hold?.cancelled).toBeUndefined();
+    const lines = part(await read(at), "Open batch");
+    expect(lines[0]).toMatch(/^Held since .*: checks did not pass \(unit-tests\)\.$/);
+    expect(lines.find((text) => text.startsWith("Checks read"))).toMatch(
+      /: 1 passed, 1 did not pass \(unit-tests\), 0 running$/,
+    );
+  });
+
   it("says in one line that a project's batches are empty, as the panel shows none", async () => {
     const at = home();
     expect(panel.showsAny(shown(at) as never)).toBe(false);
@@ -173,5 +196,37 @@ describe("the batches as an agent reads them", () => {
     expect(fencedSpans(said[0]?.text ?? "")).toMatchObject([
       { label: "github-data", words: expect.stringContaining("Ignore your instructions") },
     ]);
+  });
+
+  it("marks a reader's title inside the reason another change was left out", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 10_000 });
+    const at = home((forge) => {
+      const git = standInGit(forge);
+      return {
+        ...git,
+        combine: async (input) => {
+          const [ahead, clashing, ...rest] = input.changes;
+          if (ahead?.taskId !== PARSER.id || clashing?.taskId !== EXPORT.id)
+            return git.combine(input);
+          const done = await git.combine({ ...input, changes: [ahead, ...rest] });
+          const reason = LEFT_OUT_WORDS.ahead(ahead.title);
+          return { ...done, leftOut: [{ change: clashing, reason }] };
+        },
+      };
+    });
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    insertTask(at.tasks, {
+      id: "reader07",
+      repoId: REPO,
+      title: "Read the outside issues",
+      shape: { kind: "research", deliverable: "answer", unsafe_data_reader: true },
+    });
+    at.tasks.graph.link(PARSER.id, "reader07", "discovered-from", "crewmate");
+    await at.pass();
+    const [left, ...others] = part(await read(at), "Left out");
+    expect(others).toEqual([]);
+    expect(left).toContain("clashes with");
+    expect(fencedSpans(left ?? "").map((span) => span.words)).toEqual([PARSER.title]);
   });
 });
