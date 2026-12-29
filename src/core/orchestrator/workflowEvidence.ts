@@ -22,7 +22,7 @@ import {
   type WorkflowJobList,
   type WorkflowRun,
 } from "../forge";
-import { logItem, readingRun, runItem } from "../forge/hostCalls";
+import { logItem, readingRun, readingRuns, runItem } from "../forge/hostCalls";
 import { type JobLog, KeptJobLogs } from "../forge/jobLogs";
 import { type ForgeWorkflows, WORKFLOW_ARTIFACT_MAX_BYTES } from "../forge/workflows";
 import { zipFile } from "../forge/zipFile";
@@ -108,10 +108,7 @@ export class WorkflowEvidenceService {
           "save takes jobId and saves that job's whole log, without offset or limit.",
         );
       if (input.jobId === undefined) {
-        const reading = await this.asking(taskId, context, runId, undefined, async () => {
-          const value = await this.readRun(context, runId);
-          return { value, finished: runFinished(value.run) };
-        });
+        const reading = await this.readAlone(taskId, context, runId);
         return `${formatShortRunRead(reading.run, reading.list)}\n${this.observe(taskId, reading)}`;
       }
       const jobId = integer(input.jobId, "jobId");
@@ -161,7 +158,7 @@ export class WorkflowEvidenceService {
     context: RunContext,
     runIds: readonly number[],
   ): Promise<string> {
-    const together = (await context.workflows.runs?.(runIds)) ?? new Map<number, RunReading>();
+    const together = await this.readTogether(taskId, context, runIds);
     const readings = new Map<number, RunReading | string>(together);
     const alone = runIds.filter((id) => !together.has(id));
     let spent: string | undefined;
@@ -169,7 +166,7 @@ export class WorkflowEvidenceService {
       await Promise.all(
         alone.slice(from, from + RUNS_AT_ONCE).map(async (id) => {
           try {
-            readings.set(id, spent ?? (await this.readRun(context, id)));
+            readings.set(id, spent ?? (await this.readAlone(taskId, context, id)));
           } catch (caught) {
             const why = refusalWords(caught);
             if (allowanceResetOf(caught) !== undefined) spent = why;
@@ -193,6 +190,36 @@ export class WorkflowEvidenceService {
       parts.push(`${runHeading(id)}\n${read}${watch}`);
     }
     return parts.join("\n\n");
+  }
+
+  /**
+   * The finished runs among these that the host reads in one request, asked for
+   * as one read of them all. One that is held answers none of them, so each
+   * then asks alone, where the task's own runs and those it already read go on.
+   */
+  private async readTogether(
+    taskId: string,
+    context: RunContext,
+    runIds: readonly number[],
+  ): Promise<Map<number, RunReading>> {
+    const { workflows, forge } = context;
+    if (!workflows.runs) return new Map();
+    const itemsOf = (ids: Iterable<number>) =>
+      [...ids].flatMap((id) => this.bulkItem(taskId, context, id) ?? []);
+    return readingRuns(
+      { caller: taskId, place: placeOf(forge), items: itemsOf(runIds) },
+      async () => {
+        const value = (await workflows.runs?.(runIds)) ?? new Map<number, RunReading>();
+        return { value, finished: itemsOf(value.keys()) };
+      },
+    );
+  }
+
+  private readAlone(taskId: string, context: RunContext, runId: number): Promise<RunReading> {
+    return this.asking(taskId, context, runId, undefined, async () => {
+      const value = await this.readRun(context, runId);
+      return { value, finished: runFinished(value.run) };
+    });
   }
 
   private async readRun(context: RunContext, runId: number): Promise<RunReading> {
@@ -226,8 +253,7 @@ export class WorkflowEvidenceService {
 
   /**
    * One read of a run, or of a job's log, as the task's own calls, each asking
-   * before it is sent (`readingRun`). The task's own run and a log already
-   * kept are no part of its bulk reading.
+   * before it is sent (`readingRun`).
    */
   private asking<T>(
     taskId: string,
@@ -236,25 +262,25 @@ export class WorkflowEvidenceService {
     jobId: number | undefined,
     read: () => Promise<{ value: T; finished: boolean }>,
   ): Promise<T> {
-    const { forge, project, logsOf, forkSource } = context;
-    const own = isOwnRun(this.options.tasks.get(taskId)?.delivery, runId);
-    const kept =
-      jobId !== undefined &&
-      [logsOf, forkSource?.()?.logsOf].some(
-        (of) => of !== undefined && this.jobLogs.holds(logKey(of, runId, jobId)),
-      );
+    const item = this.bulkItem(taskId, context, runId, jobId);
+    return readingRun({ caller: taskId, place: placeOf(context.forge), item }, read);
+  }
+
+  /** The run or log as bulk reading counts it; none for the task's own run and a log already kept. */
+  private bulkItem(
+    taskId: string,
+    { forge, project, logsOf, forkSource }: RunContext,
+    runId: number,
+    jobId?: number,
+  ): string | undefined {
+    if (isOwnRun(this.options.tasks.get(taskId)?.delivery, runId)) return undefined;
     // Bitbucket numbers its runs within a project and its steps within a run.
     const within = forge.kind === "bitbucket" ? project : undefined;
-    const item =
-      jobId === undefined ? runItem(runId, within) : logItem(jobId, within && `${within}:${runId}`);
-    return readingRun(
-      {
-        caller: taskId,
-        place: forge.place ?? forge.host ?? "",
-        item: own || kept ? undefined : item,
-      },
-      read,
+    if (jobId === undefined) return runItem(runId, within);
+    const kept = [logsOf, forkSource?.()?.logsOf].some(
+      (of) => of !== undefined && this.jobLogs.holds(logKey(of, runId, jobId)),
     );
+    return kept ? undefined : logItem(jobId, within && `${within}:${runId}`);
   }
 
   /** A job's log, from the kept ones where nothing can have changed it since. */
@@ -797,6 +823,8 @@ function formatListing(
     ...(next < files.length ? [`nextOffset: ${next + 1}`] : []),
   ].join("\n");
 }
+
+const placeOf = (forge: Forge): string => forge.place ?? forge.host ?? "";
 
 function formatShortRunRead(run: WorkflowRun, list: WorkflowJobList): string {
   const header = [

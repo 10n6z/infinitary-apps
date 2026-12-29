@@ -1222,6 +1222,8 @@ A task has no fixed number of calls: how many it may make follows how many the s
   the hour this rule is measured on ends near 6,000 of the sign-in's 15,000 with it, where it used them all without.
   The captain chose this over an earlier wait, which kept such an hour under 5,000 but held a day's review of 1,100 to 1,900 logs to about 100 an hour.
   Runs and logs count alike whether `read_workflow` or `github_read` names them; lists of runs do not count, nor does a run `read_workflow` finds unfinished.
+  Runs read together in one request ("Reading many runs together" below) count one by one (`readingRuns`):
+  a request naming one that waits is not sent, each of its runs then asks alone, and the refusal stands in the place of each that waits.
   Nobody else waits for this rule: a task under 100, the task's own runs, one it already read this hour, the watches, a run's start, the batch line and what the captain clicks go on.
   A task's own runs are those it watches or watched, and those its change's failed checks ran in (`ownRuns`, `src/core/tasks/ownRuns.ts`):
   a watch ends as its run does, and its wake then asks for the failed log.
@@ -1257,7 +1259,7 @@ A task has no fixed number of calls: how many it may make follows how many the s
 
 Evidence:
 `src/core/forge/hostCalls.bounded.test.ts` (the three rules in every order of five events),
-`src/core/forge/hostCalls.bulk.bounded.test.ts` (the bulk rule in every order of five events) and `src/core/forge/hostCalls.gateway.test.ts` (the real gateway over the home's wiring:
+`src/core/forge/hostCalls.bulk.bounded.test.ts` (the bulk rule in every order of five events), `src/core/forge/hostCalls.manyRuns.test.ts` (that rule where one request reads many runs) and `src/core/forge/hostCalls.gateway.test.ts` (the real gateway over the home's wiring:
 one task's 1,000 calls,
 sixty tasks' even shares,
 a check started, by a task or the first mate, and each kind of click sent in the last tenth,
