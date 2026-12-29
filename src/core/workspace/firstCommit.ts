@@ -47,6 +47,8 @@ export async function writeFirstCommit(
       await git(dir, ["update-ref", "-m", FIRST_COMMIT_MESSAGE, "HEAD", commit, ""]);
       return { created: true };
     } catch (caught) {
+      // The person may have made a first commit of their own while the signer was asked.
+      if (await hasHistory(dir)) return { created: false };
       if (!(caught instanceof MergeNotSigned)) throw caught;
       notSigned = { unanswered: caught.unanswered };
     }

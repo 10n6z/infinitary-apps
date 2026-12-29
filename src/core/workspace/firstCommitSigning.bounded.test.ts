@@ -60,6 +60,8 @@ function personsGit(options: {
   named: boolean;
   addressed: boolean;
   signer: Signer;
+  /** Run while the signer is asked, before it answers. */
+  whileSigning?: string;
 }) {
   const keys = scratchDir("infinitary-first-commit-key-");
   const key = join(keys, "id");
@@ -72,6 +74,7 @@ function personsGit(options: {
     `#!/bin/sh
 case "$*" in *"-Y sign"*)
   echo asked >> '${asked}'
+  ${options.whileSigning ?? ""}
   ${
     options.signer === "never answers"
       ? "exec sleep 600"
@@ -189,6 +192,32 @@ describe("every first commit a setup writes", () => {
         `${person}|${person}|initialize fleet project`,
       );
       await expect(git(dir, ["verify-commit", "HEAD"])).resolves.toBeDefined();
+    },
+  );
+});
+
+describe("a first commit the person makes while the signer is asked", () => {
+  it.each(["signs", "has no key"] as const)(
+    "stays the only commit when the signer %s",
+    async (signer) => {
+      const fleet = scratchDir("infinitary-fleet-");
+      const dir = join(fleet, "observatory");
+      personsGit({
+        setting: "true",
+        named: true,
+        addressed: true,
+        signer,
+        // The app's own git settings stay out of the person's commit.
+        whileSigning: `env -u GIT_CONFIG_PARAMETERS -u GIT_DIR -u GIT_INDEX_FILE git -C '${dir}' commit --quiet --allow-empty --no-gpg-sign -m "the person's own"`,
+      });
+      const registry = new RepoRegistry(freshDatabase(), fleet);
+
+      const result = await registry.setup({ kind: "init", name: "observatory" });
+
+      expect(result.repo.path).toBe(dir);
+      expect(result.createdInitialCommit).toBeUndefined();
+      expect(result.firstCommitNotSigned).toBeUndefined();
+      expect(await git(dir, ["log", "--format=%s"])).toBe("the person's own");
     },
   );
 });
