@@ -9,12 +9,15 @@ import { type FieldAs, parseTasksFieldPage, type TasksFieldPage } from "./taskFi
  * make together.
  */
 
+// i18n-exempt: served to the first mate and crewmates, models, never shown
 export const OVERVIEW_NOTE =
   "An overview: each field below is one read away with field; nextOffset continues it.";
 
 export type OmittedField = { field: string; as: FieldAs; length: number };
 
+// i18n-exempt: served to the first mate and crewmates, models, never shown
 export const SHORT_NOTE = "Empty fields are left out.";
+// i18n-exempt: served to the first mate and crewmates, models, never shown
 export const SHORT_NAMED = `${SHORT_NOTE} Shortened or left out, whole with field: `;
 
 const OMITTED_FIELD = /^([A-Za-z0-9_]+) as (text|json), (\d+) characters(?:, .+)?$/;
