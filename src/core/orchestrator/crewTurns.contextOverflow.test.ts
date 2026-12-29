@@ -72,7 +72,7 @@ it("continues a crewmate whose turn overflowed in one fresh conversation that ke
   expect(told.split("include the second log folder too")).toHaveLength(2);
   expect(legacyStateOf(tasks.get(taskId))).toBe("running");
   // The recovery is not an outage of the provider, and nobody is woken for it.
-  expect(inbox.outage(taskId).failures).toBe(0);
+  expect(inbox.holds.outage(taskId).failures).toBe(0);
   expect(ops.filter((line) => line.includes(OVERFLOW))).toHaveLength(0);
   await waitOutRetries(supervisor);
   expect(crewmate.promptCalls).toHaveLength(1);
@@ -105,7 +105,7 @@ it("stops retrying and tells the first mate when the fresh conversation overflow
   for (let round = 0; round < 4; round++) await waitOutRetries(supervisor);
   expect(sessionSpecs).toHaveLength(2);
   expect(fresh.promptCalls).toHaveLength(1);
-  expect(inbox.outage(taskId).failures).toBe(0);
+  expect(inbox.holds.outage(taskId).failures).toBe(0);
   // The first mate hears it once, as a failed turn it must act on.
   const told = ops.filter((line) => line.includes(OVERFLOW));
   expect(told).toHaveLength(1);

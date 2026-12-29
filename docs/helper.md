@@ -1319,10 +1319,16 @@ Its parts sit beside it in `src/core/placed/`: what the crew reads of the comput
   Each turn there runs inside the request it was asked in, or none, never inside the request that asked the turn before it, so a pass waiting behind a crewmate's write never joins that request's signal.
   A crewmate's own write there, such as a declared fix or a confirmed story, leaves the line unrun when it has not started after two minutes or when the request's signal aborts, and answers that nothing of it was recorded ("Batches of your own" in `docs/forge.md`).
 - **This Mac restarts.**
-  A turn on another computer went on without it, so the boot neither marks its row interrupted (`interruptLeftRunning`) nor puts its in-flight rows back on the lane (`InboxStore.resetInFlight`).
+  A turn on another computer went on without it, so the boot neither marks its row interrupted (`interruptLeftRunning`) nor puts its in-flight rows back on the lane (`LaneHolds.resetInFlight`).
   The roster's running turn is followed as a continuation that delivers its rows; a turn its crewmate carries on by itself, which the roster says streams, is followed as carried on (`PlacedSession.adopt`); and a report it gave before the restart is given to that turn again from the kept answers.
 - **That computer restarts.**
-  A turn it cut off ends as `interrupted`, which the home reads as a cut turn (`turn_failed` with `cut`), as its own quit cuts one: its rows go back with their attempts given back and the cut counted (`InboxStore.releaseCut`, the rule `resetInFlight` keeps), each opens its replay with the restart note, and the lane runs them again there in the conversation reopened from its record.
+  A turn it cut off ends as `interrupted`,
+  which the home reads as a cut turn (`turn_failed` with `cut`),
+  as its own quit cuts one:
+  its rows go back with their attempts given back and the cut counted (`LaneHolds.releaseCut`,
+  the rule `resetInFlight` keeps),
+  each opens its replay with the restart note,
+  and the lane runs them again there in the conversation reopened from its record.
   When the run that cut it ended without its stop, a crash, a kill or a power loss, the next run says so on that end (`turn_ended` with `unexpected`, `unexpected-end.md`), the home sets `unexpected` beside `cut`, and two such ends in a row under one task's turn hold its lane (`docs/inbox.md`, "A turn the app stops under twice"); an older computer says nothing, and its cut reads as a stop.
   The home can already hold a turn's start or end that `state.json` does not count yet, since an event is written and sent before the state after it is saved, so the next run starts from the saved state with every later event of the outbox counted in (`PlacedTasks.recovered`): it ends a turn once, with the failure it met, and never gives a new prompt an earlier turn's number (`sessionHost.turnEnds.bounded.test.ts`).
   A turn whose end never arrived stays a failed turn in the home's own words, its rows on the honest retry.

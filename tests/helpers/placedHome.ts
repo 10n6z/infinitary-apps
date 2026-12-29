@@ -296,7 +296,7 @@ export function startPlacedHome(options: {
   const tasks = new TaskService({ db, repos, now });
   const cardStore = new CardStore(db);
   const inbox = new InboxStore(db, { now });
-  inbox.resetInFlight(
+  inbox.holds.resetInFlight(
     tasks
       .listActive()
       .filter((record) => record.deviceId)

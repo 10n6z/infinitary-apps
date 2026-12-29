@@ -889,7 +889,7 @@ export class FirstmateAgent {
    */
   private cannotAnswerNow(): string | undefined {
     if (this.seat.paused) return "your first mate is paused";
-    if (this.options.inbox.outage(FIRSTMATE_RECIPIENT).failures > 0)
+    if (this.options.inbox.holds.outage(FIRSTMATE_RECIPIENT).failures > 0)
       return "your first mate is waiting out a provider outage";
     return undefined;
   }
@@ -1479,7 +1479,7 @@ export class FirstmateAgent {
     if (inboxRows && inboxRows.length > 0) {
       const ids = inboxRows.map((row) => row.id);
       if (end.kind === "failed") {
-        this.options.inbox.releaseAfterProviderFailure(
+        this.options.inbox.holds.releaseAfterProviderFailure(
           ids,
           cutOff?.resetsAt !== undefined ? { notBefore: cutOff.resetsAt } : {},
         );
@@ -1502,7 +1502,7 @@ export class FirstmateAgent {
       this.options.inbox.ack(began);
     }
     // The provider answered: whatever was backing off on this lane is due now.
-    if (!failed) this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
+    if (!failed) this.options.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
     this.steers.holdInQuestion(session);
     // The captain's live words ride no row until here.
     const live = this.turn.liveCaptain;
@@ -1524,7 +1524,7 @@ export class FirstmateAgent {
       const ids = words.map((entry) => this.steers.park(entry));
       if (!pausing) {
         this.options.inbox.markDelivered(ids);
-        this.options.inbox.releaseAfterProviderFailure(
+        this.options.inbox.holds.releaseAfterProviderFailure(
           ids,
           cutOff?.resetsAt !== undefined ? { notBefore: cutOff.resetsAt } : {},
         );
@@ -1608,7 +1608,7 @@ export class FirstmateAgent {
         "agent",
       );
       // The changed conversation, like Retry, makes the kept words due now.
-      this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
+      this.options.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
       this.options.broadcastEvent({
         type: "firstmate_note",
         ...(spent.line ?? {

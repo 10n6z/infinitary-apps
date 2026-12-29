@@ -378,6 +378,23 @@ describe("local direct unit reach", () => {
     },
   );
 
+  // INF-22089 moved the backoff these tests import out of inboxStore.ts with no test lost: an
+  // edit to the store, or to an owner only it imports, still selects them.
+  it.each(["inboxStore.ts", "laneRefusals.ts"])(
+    "selects the tests that read a lane's rows after a failed turn when %s changes",
+    (file) => {
+      const readers = [
+        "src/core/orchestrator/crewTurns.ownTurnRetry.test.ts",
+        "src/core/orchestrator/crewTurns.startShortage.test.ts",
+        "src/core/orchestrator/firstmateAgent.commandWaits.test.ts",
+      ];
+      expect(directUnitReach([`src/core/storage/${file}`], readers, root, "", noReads)).toEqual(
+        readers,
+      );
+      expect(directUnitReach(["src/shared/voice.ts"], readers, root, "", noReads)).toEqual([]);
+    },
+  );
+
   // INF-7820's weekly audit, the captain's pick "Four reach rows": each case
   // is one late failure's changed file and the tests the merge batch failed
   // on, with the readers that hold the same assertion.

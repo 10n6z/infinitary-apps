@@ -253,6 +253,39 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // These journeys reach the inbox store through what imports it, and its lane holds and the
+    // list helper both share only one import further than rule 14 reads
+    // (docs/testing/inbox-store-owners.md).
+    paths: ["src/core/storage/laneHolds.ts", "src/core/storage/placeholders.ts"],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "automation-actions.spec.ts",
+      "automation-notes.spec.ts",
+      "automation-panel.spec.ts",
+      "automation-standing.spec.ts",
+      "batch-fit-before-checks.spec.ts",
+      "batch-gate.spec.ts",
+      "check-refresh.spec.ts",
+      "claude-seat-runout.spec.ts",
+      "live-voice-call.spec.ts",
+      "main-thread-freeze.spec.ts",
+      "priority-notice.spec.ts",
+      "project-focus.spec.ts",
+      "rebuild-first-in-line.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+      "take-back.spec.ts",
+      "task-wait-reason.spec.ts",
+      "window-size.spec.ts",
+    ],
+    request: true,
+  },
+  {
     // These journeys seed their record through the card stack, whose stage view reads these.
     paths: [
       "src/core/orchestrator/cardProjects.ts",

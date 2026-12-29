@@ -1101,10 +1101,10 @@ export class IdleLadder {
     )
       return;
     // A lane stuck at its provider was told once, with its ways out.
-    if (this.host.inbox.stuck(record.id)) return;
+    if (this.host.inbox.holds.stuck(record.id)) return;
     // A lane waiting on its computer's lost connection: another task's wake speaks for it.
     if (this.computerOutages.quiet(record.id)) return;
-    const outage = this.host.inbox.outage(record.id);
+    const outage = this.host.inbox.holds.outage(record.id);
     if (outage.failures === 0 || outage.since === null) return;
     if (now - outage.since < STILL_DOWN_MS) return;
     if (this.host.inbox.woken(record.id, stillDownOnce(outage.since))) return;
@@ -1142,7 +1142,7 @@ export class IdleLadder {
     since: number | null = null,
     spokenFor = false,
   ): void {
-    this.host.inbox.endOutage(task.id);
+    this.host.inbox.holds.endOutage(task.id);
     if (since !== null)
       this.host.tasks.note(task.id, answeringAgainSaid(failures), {
         news: false,

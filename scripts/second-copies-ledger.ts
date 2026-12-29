@@ -255,7 +255,7 @@ export const LEDGER: Ledger = {
       stands: "link",
       why: "each computer marks the turn its own stop cut, and the home reads another computer's cut from that turn's end; one counting rule puts the rows back on both paths",
       sides: [
-        { path: "src/core/storage/inboxStore.ts", name: "resetInFlight" },
+        { path: "src/core/storage/laneHolds.ts", name: "resetInFlight" },
         { path: "src/core/storage/taskRecords.ts", name: "interruptLeftRunning" },
         { path: "src/core/helper/sessionHost.ts", name: "interruptNumberedTurn" },
         { path: "src/core/placed/placedSession.ts", name: "ended" },

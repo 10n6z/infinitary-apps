@@ -894,7 +894,7 @@ export class HostOps {
     basis?: BacklogStart,
   ): string {
     // The crash hold keeps the lane's rows back, so the left line waits too.
-    const crashHeld = this.core.options.inbox.stuck(record.id)?.crashes !== undefined;
+    const crashHeld = this.core.options.inbox.holds.stuck(record.id)?.crashes !== undefined;
     const left = this.core.options.tasks.starts.leaveBacklog(record.id, {
       actor,
       ...(from ? { via: from } : {}),
@@ -1375,7 +1375,8 @@ export class HostOps {
     from: "card" | typeof TASK_CARD_VIA,
     panel?: string,
   ): string | undefined {
-    if (this.core.options.inbox.stuck(taskId)?.crashes !== undefined) return m.taskMoveCrashHeld();
+    if (this.core.options.inbox.holds.stuck(taskId)?.crashes !== undefined)
+      return m.taskMoveCrashHeld();
     void this.core.steer
       .steerCrewmate(
         taskId,

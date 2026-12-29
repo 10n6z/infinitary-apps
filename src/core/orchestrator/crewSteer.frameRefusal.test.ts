@@ -847,7 +847,7 @@ describe("a line its computer's link refused as longer than one frame", () => {
     const long = rowOf("Long message.");
     expect(frames).toHaveLength(1);
     h.inbox.markDelivered([cut, long]);
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     reachable = true;
     expect(h.inbox.get(cut)?.cuts).toBe(1);
     expect(h.inbox.get(long)?.cuts).toBe(1);
@@ -1386,7 +1386,7 @@ describe("a line its computer's link refused as longer than one frame", () => {
     expect(h.inbox.inFlight(h.taskId).map((each) => each.id)).toContain(row.id);
     expect(guidanceOf(h.inbox.get(row.id)?.facts)?.refused).toBeUndefined();
     // The next launch gives back the attempt of a delivery it never heard the end of.
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     expect(h.inbox.get(row.id)?.attempts).toBe(2);
     expect(h.inbox.get(row.id)?.escalatedAt).toBeNull();
   });

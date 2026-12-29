@@ -898,6 +898,7 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/storage/inboxStore.ts": 58,
   "src/core/storage/jobStore.ts": 5,
   "src/core/storage/knowledgeStore.ts": 52,
+  "src/core/storage/laneHolds.ts": 8,
   "src/core/storage/migrateAlwaysRoute.ts": 7,
   "src/core/storage/migrateModelSlots.ts": 5,
   "src/core/storage/migrations.ts": 35,

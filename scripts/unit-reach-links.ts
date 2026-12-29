@@ -733,6 +733,16 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       path === "src/core/storage/cardThreadRows.ts" || path === "src/core/storage/cardStore.ts",
     readers: ["src/core/storage/cardThreadMigrations.test.ts"],
   },
+  // These tests read a lane's rows after a failed turn through their crew and first mate
+  // harnesses, further than the capped second hop; they import only the backoff from laneHolds.ts.
+  {
+    owns: (path) => path === "src/core/storage/inboxStore.ts",
+    readers: [
+      "src/core/orchestrator/crewTurns.ownTurnRetry.test.ts",
+      "src/core/orchestrator/crewTurns.startShortage.test.ts",
+      "src/core/orchestrator/firstmateAgent.commandWaits.test.ts",
+    ],
+  },
   // CardStore is a hub over TWO_HOP_IMPORTER_CAP, so its thread and evidence
   // owners select the tests that drive their tables through it here.
   {
