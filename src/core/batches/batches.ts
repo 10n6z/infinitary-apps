@@ -1552,17 +1552,20 @@ export class Batches {
    * still asks for.
    */
   private goingUp(repoId: string): Promise<void> {
+    // Outside the answer's request, yet each host call the combine makes is the batch line's.
     return this.outsideAsks(() =>
-      this.turns.job(repoId, async () => {
-        const repo = this.options.repos.get(repoId);
-        let record = this.record(repoId);
-        if (!repo || !record.goesUp) return;
-        // A pass that went first may have cut this combine's push: it is carried on, never
-        // combined again over the batch it keeps (`BatchRecord.pushing`).
-        if (record.pushing) record = await resumePush(this.pushes, repo, record);
-        await this.goUp(repo, record);
-        this.clashesEnded(repoId);
-      }),
+      this.turns.job(repoId, () =>
+        callsByBatchLine(async () => {
+          const repo = this.options.repos.get(repoId);
+          let record = this.record(repoId);
+          if (!repo || !record.goesUp) return;
+          // A pass that went first may have cut this combine's push: it is carried on, never
+          // combined again over the batch it keeps (`BatchRecord.pushing`).
+          if (record.pushing) record = await resumePush(this.pushes, repo, record);
+          await this.goUp(repo, record);
+          this.clashesEnded(repoId);
+        }),
+      ),
     );
   }
 
