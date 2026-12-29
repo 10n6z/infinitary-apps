@@ -661,6 +661,19 @@ export class TaskCapture {
       });
   }
 
+  /** A page of the followed messages not taken back, newest first, with their ids and times (`AskStore.listFollowedPage`). */
+  followedAsksPage(
+    after: Pick<AskRecord, "id" | "at"> | null,
+    limit: number,
+  ): Pick<AskRecord, "id" | "at">[] {
+    return this.writer.asks.listFollowedPage(after, limit);
+  }
+
+  /** One message's words (`AskStore.textOf`). */
+  askTextOf(id: string): string | undefined {
+    return this.writer.asks.textOf(id);
+  }
+
   listAsks(): AskRecord[] {
     return this.writer.asks.list();
   }
@@ -695,8 +708,8 @@ export class TaskCapture {
     return readSentPicture(this.writer.db, owner, number);
   }
 
-  /** The Firstmate's reply line beside a message, kept for the next launch. */
-  setAskReply(askId: string, reply: LastTurnReply): void {
+  /** The Firstmate's reply line beside a message, kept for the next launch; null takes it away. */
+  setAskReply(askId: string, reply: LastTurnReply | null): void {
     this.writer.write(() => this.writer.asks.setReply(askId, reply))();
   }
 
@@ -1170,6 +1183,13 @@ export class TaskCapture {
       return this.writer.mustGet(input.id);
     });
     return run();
+  }
+
+  /** A host card's own row follows its card's title as rows join it; a first mate's decision row keeps its own. */
+  retitleHostCardTask(id: string, title: string): void {
+    const row = this.writer.store.get(id);
+    if (row?.kind !== "operation" || row.title === title) return;
+    this.writer.write(() => this.writer.patch(id, { title, updatedAt: this.writer.now() }))();
   }
 
   fileDecision(input: FileDecisionInput): TaskRecord {
