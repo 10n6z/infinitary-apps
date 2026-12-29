@@ -199791,6 +199791,10 @@
                                   "type": "boolean",
                                   "const": true
                                 },
+                                "windowTooSmall": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
                                 "refused": {
                                   "type": "object",
                                   "properties": {
@@ -202473,6 +202477,10 @@
                                       ]
                                     },
                                     "contextOverflow": {
+                                      "type": "boolean",
+                                      "const": true
+                                    },
+                                    "windowTooSmall": {
                                       "type": "boolean",
                                       "const": true
                                     },
@@ -207602,6 +207610,10 @@
                 ]
               },
               "contextOverflow": {
+                "type": "boolean",
+                "const": true
+              },
+              "windowTooSmall": {
                 "type": "boolean",
                 "const": true
               },
