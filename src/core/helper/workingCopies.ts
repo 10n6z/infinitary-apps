@@ -717,7 +717,13 @@ export class WorkingCopies {
    * repository outside `repos/`, such as the default workspace, keeps its own.
    */
   private async forgetSavedNames(repoDir: string): Promise<void> {
-    const within = relative(await realpath(this.reposDir), await realpath(repoDir));
+    // The first clone makes `repos/`: a computer that ran only work with no project has none.
+    const repos = await realpath(this.reposDir).catch((caught: NodeJS.ErrnoException) => {
+      if (caught.code === "ENOENT") return null;
+      throw caught;
+    });
+    if (!repos) return;
+    const within = relative(repos, await realpath(repoDir));
     if (!within || within.startsWith("..") || isAbsolute(within)) return;
     const saved = await git(repoDir, [
       "config",
