@@ -6,6 +6,7 @@ The code checks, reached tests, browser groups, build and journeys list record t
 Reuse requires those steps to have passed, including every listed test part.
 The code checks also match the version of `main` and the size base that the manual check read, so a new rule on `main` can still fail the push.
 If the code checks have to run, they still place any extra parts of a wide change.
+Each job list reads at most three pages.
 An incomplete, failed, unreadable or partial record gives no proof; neither does a pull request.
 The lookup waits at most five seconds and never writes a status.
 The usual push jobs still report success and link the manual run that proved them.

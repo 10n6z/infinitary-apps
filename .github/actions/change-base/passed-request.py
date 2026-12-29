@@ -41,6 +41,26 @@ def scope_passed(job, base, code_scope):
     )
 
 
+def jobs_of(read, path, **query):
+    # Stand-in release jobs can take a full branch check past GitHub's page
+    # size. Do not mistake its first page for all the jobs in the attempt.
+    jobs = []
+    total = None
+    for page in range(1, 4):
+        result = read(path, {**query, "per_page": 100, "page": page})
+        if total is None:
+            total = result["total_count"]
+            if type(total) is not int or not 0 <= total <= 300:
+                return None
+        batch = result["jobs"]
+        if result["total_count"] != total or len(batch) != min(100, total - len(jobs)):
+            return None
+        jobs.extend(batch)
+        if len(jobs) == total:
+            return jobs
+    return None
+
+
 def source(read, head, repository, scope, code_scope):
     runs = read("actions/workflows/ci.yml/runs", {
         "head_sha": head, "event": "workflow_dispatch", "status": "success", "per_page": 5,
@@ -59,9 +79,8 @@ def source(read, head, repository, scope, code_scope):
         # An attempt's own jobs, not the latest job of each name across attempts:
         # a rerun of only some jobs cannot attest that it ran the whole check.
         attempt = f"{run['id']}/attempts/{run['run_attempt']}"
-        result = read(f"actions/runs/{attempt}/jobs", {"per_page": 100})
-        jobs = result["jobs"]
-        if result["total_count"] != len(jobs):
+        jobs = jobs_of(read, f"actions/runs/{attempt}/jobs")
+        if jobs is None:
             continue
         checked = [job for job in jobs if covered(job["name"])]
         names = {job["name"] for job in checked}
@@ -74,9 +93,8 @@ def source(read, head, repository, scope, code_scope):
         if run["run_attempt"] > 1:
             # A failed-jobs rerun can miss just one matrix part, including
             # an extra part whose size is not known until the check runs.
-            history = read(f"actions/runs/{run['id']}/jobs", {"filter": "all", "per_page": 100})
-            all_jobs = history["jobs"]
-            if history["total_count"] != len(all_jobs) or any(
+            all_jobs = jobs_of(read, f"actions/runs/{run['id']}/jobs", filter="all")
+            if all_jobs is None or any(
                 covered(job["name"]) and job["name"] not in names for job in all_jobs
             ):
                 continue

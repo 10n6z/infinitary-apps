@@ -539,6 +539,32 @@ print(json.dumps([answer(case) for case in cases]))
       expect(JSON.parse(answers)).toEqual(cases.map(({ expected }) => expected));
     });
 
+    it("reads the last page of a full manual check with release stand-ins", () => {
+      // Run 52408032242 listed 115 jobs across two pages of its first attempt.
+      const pages = execFileSync(
+        "python3",
+        [
+          "-I",
+          "-c",
+          `
+import json, runpy, sys
+jobs_of = runpy.run_path(sys.argv[1])["jobs_of"]
+def fetch(last):
+    def read(_path, query):
+        page = query["page"]
+        assert query["per_page"] == 100 and page in (1, 2)
+        return {"total_count": 115, "jobs": list(range(1, 101)) if page == 1 else last}
+    return jobs_of(read, "actions/runs/52408032242/attempts/1/jobs")
+last_page = list(range(101,116))
+print(json.dumps([fetch(last_page)[-1], fetch(last_page[:-1])]))
+`,
+          script,
+        ],
+        { encoding: "utf8", env: { ...process.env, PATH: pathWithOwnPython(process.env.PATH) } },
+      );
+      expect(JSON.parse(pages)).toEqual([115, null]);
+    });
+
     it("names the proof in a short push, but keeps the normal path on a refused read", async () => {
       const { git, commit, changeBase } = scratch();
       const base = commit("docs/testing.md");
