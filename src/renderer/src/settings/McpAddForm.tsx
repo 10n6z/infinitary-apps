@@ -234,15 +234,18 @@ export function McpAddForm({
 /**
  * An MCP server's sign-in waiting for the person's browser: finish there,
  * the page's address, the host the person's own app's code and secret go
- * to when it is not the page's, and the page again or Cancel. Its first
+ * to when it is not the page's, on a computer that controls the first mate
+ * the field for the address the browser ended on, and the page again or Cancel. Its first
  * button takes the keyboard, since what had it is now pending.
  */
 export function McpSignInWait({
   signingIn,
+  paste,
   onAgain,
   onCancel,
 }: {
   signingIn: { name: string; page: string; tokenHost?: string };
+  paste: ReactNode;
   onAgain: () => void;
   onCancel: () => void;
 }) {
@@ -268,6 +271,7 @@ export function McpSignInWait({
           </>
         ) : null}
       </div>
+      {paste && <div style={{ marginBlock: "var(--space-2)" }}>{paste}</div>}
       <div className="fm-forges-aside-actions">
         <Button ref={again} variant="secondary" size="sm" onClick={onAgain}>
           {INTEGRATIONS_BROWSER_SIGN_IN_WORDS.again}

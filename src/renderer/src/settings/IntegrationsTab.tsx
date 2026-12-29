@@ -440,9 +440,15 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   // The panel acts on the attempt it shows; an older home names none.
   const shown = view.signingIn;
   const shownAttempt = shown?.attempt ? { attempt: shown.attempt } : undefined;
+  // On a computer that controls a first mate, a return this computer could
+  // not hand over is pasted instead (docs/view.md, "A sign-in that returns to
+  // the first mate's computer").
+  const returning =
+    isView(thisMac) && thisMac.signInReturn ? { mac: thisMac, ...thisMac.signInReturn } : null;
   const mcpSignInWait = mcpWait !== null && shown && (
     <McpSignInWait
       signingIn={shown}
+      paste={returning && <ReturnPaste key={returning.id} {...returning} name={shown.name} />}
       onAgain={() => change(() => window.infinitary.integrations.openSignInPage(shownAttempt))}
       onCancel={() => void window.infinitary.integrations.cancelSignIn(shownAttempt).then(setView)}
     />
@@ -654,13 +660,6 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
       githubCli={forges.githubCli === true}
     />
   );
-  // On a computer that controls a first mate, a return this computer could
-  // not catch is pasted instead (docs/view.md, "A sign-in that returns to the
-  // first mate's computer").
-  const uncaught =
-    isView(thisMac) && thisMac.signInReturn && !thisMac.signInReturn.caught
-      ? { mac: thisMac, id: thisMac.signInReturn.id }
-      : null;
   const browserAside = browser && (
     <div className="fm-connect-aside fm-forges-aside" data-integration-signing-in={browser}>
       <div style={{ fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
@@ -674,13 +673,8 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
           {m.integrationsGoogleSignInHint()}
         </div>
       )}
-      {uncaught && (
-        <ReturnPaste
-          key={uncaught.id}
-          mac={uncaught.mac}
-          id={uncaught.id}
-          name={INTEGRATION_KIND_NAMES[browser]}
-        />
+      {returning && !returning.caught && (
+        <ReturnPaste key={returning.id} {...returning} name={INTEGRATION_KIND_NAMES[browser]} />
       )}
       <div className="fm-forges-aside-actions">
         <Button variant="secondary" size="sm" onClick={() => signInAgain(browser)}>

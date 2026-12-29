@@ -84227,7 +84227,7 @@
               "address": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 4096
+                "maxLength": 16384
               }
             },
             "required": [
@@ -231301,7 +231301,7 @@
           "url": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 4096
+            "maxLength": 8192
           }
         },
         "required": [
@@ -231316,7 +231316,7 @@
           "url": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 4096
+            "maxLength": 8192
           },
           "id": {
             "type": "string",
