@@ -4,14 +4,16 @@ import type {
   PanelTaskRow,
   PanelTaskWait,
 } from "@infinitary/contracts";
+import { inLanguage } from "@shared/i18n/current";
 import { taskStatusOf } from "@shared/taskPresentation";
 import { BOARD_RECENT_MS } from "@shared/tasks";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type BoardLane,
   type BoardTile,
   boardChipsOf,
   boardEarlierOf,
+  boardLaneLabel,
   boardLaneOf,
   boardNavMove,
   boardPageOf,
@@ -375,6 +377,44 @@ describe("a tile's one dim word", () => {
       "held",
     );
     expect(tileWordOf(task({ firstmate: "handed", status: "done" }), null)).toBe("");
+  });
+});
+
+// A bug left the lane headings and a tile's held and blocked in English while
+// the rest of the board followed the language picked in Settings.
+describe("the board's words in the chosen language", () => {
+  const LANES: BoardLane[] = ["waiting", "backlog", "queued", "working", "landed"];
+  const flags = task().flags;
+  // The shared groups' words follow the process's language, a panel's own its document's.
+  const read = (language: string) => {
+    vi.stubGlobal("document", { documentElement: { lang: language } });
+    return inLanguage(language, () => [
+      ...LANES.map(boardLaneLabel),
+      tileWordOf(task({ flags: { ...flags, held: true } }), null),
+      tileWordOf(task({ flags: { ...flags, blocked: true } }), null),
+    ]);
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("names the lanes, held and blocked in Portuguese, then in English again", () => {
+    expect(read("pt-BR")).toEqual([
+      "aguardando você",
+      "backlog",
+      "na fila",
+      "trabalhando",
+      "concluídas · 7 d",
+      "retida",
+      "bloqueada",
+    ]);
+    expect(read("en")).toEqual([
+      "waiting on you",
+      "backlog",
+      "queued",
+      "working",
+      "done · 7d",
+      "held",
+      "blocked",
+    ]);
   });
 });
 

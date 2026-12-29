@@ -66,7 +66,6 @@ import {
   BOARD_COLUMN_PAGE,
   BOARD_EMPTY_WORDS,
   BOARD_FOCUS_COLUMNS,
-  BOARD_LANE_LABELS,
   BOARD_LIST_PAGE,
   BOARD_WAITING_SHOWN,
   type BoardEarlier,
@@ -77,6 +76,7 @@ import {
   type BoardView,
   boardChipsOf,
   boardEarlierOf,
+  boardLaneLabel,
   boardNavMove,
   boardPageOf,
   boardTagChipsOf,
@@ -241,7 +241,7 @@ function focusAskOf(data: StoreValue): FocusAsk | null {
 
 /** A lane's name in a sentence: "Done · 7d", "Waiting on you". */
 function laneName(lane: BoardLane): string {
-  const label = BOARD_LANE_LABELS[lane];
+  const label = boardLaneLabel(lane);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -1326,7 +1326,7 @@ export default function TaskBoardCard({
   const failed = failedInBacklog(tiles);
   const laneHead = (name: BoardLane, extra?: ReactNode) => (
     <div className="fm-board-lane-head" data-board-lane-head={name}>
-      <span className="fm-board-lane-label">{BOARD_LANE_LABELS[name]}</span>
+      <span className="fm-board-lane-label">{boardLaneLabel(name)}</span>
       <span className="fm-board-n" data-board-count={name}>
         {lane(name).length}
       </span>
