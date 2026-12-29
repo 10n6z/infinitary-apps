@@ -10,7 +10,7 @@ import { OPENED_TEXT_ANSWER, withAnythingElse } from "@shared/cardAnswers";
 import { cardMoveLines } from "@shared/cardMoveActions";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import type { IntegrationAsk } from "@shared/writeAsk";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   endTurn,
   fakeCrewmate,
@@ -302,6 +302,9 @@ describe("what the captain left on a card its crewmate withdrew", () => {
   ])(
     "tells its crewmate the same whether or not something is unsent on a card $where",
     async ({ aside }) => {
+      // The crewmate's prompt names the minute, which could turn between the two runs.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      onTestFinished(() => void vi.useRealTimers());
       const told = async (entered: boolean) => {
         const h = await surveyUp();
         if (entered) h.enter({ answers: [FRIDAY], words: WORDS });
