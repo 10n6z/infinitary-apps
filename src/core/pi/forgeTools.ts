@@ -566,7 +566,7 @@ export const READ_WORKFLOW_TOOL = crewmateTool({
     jobId: Type.Optional(
       Type.Integer({
         minimum: 1,
-        description: "Job whose log to read; omit for a short run read.",
+        description: "Job id for its log; omit for the run",
       }),
     ),
     save: Type.Optional(

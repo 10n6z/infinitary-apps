@@ -15,7 +15,7 @@ The captain chose its first cut, "Make reading old runs cheap, and make bulk rea
 A read of one run is unchanged.
 The first mate's prompt and tools are unchanged beyond the help row named below; it does not hold this tool.
 
-The commands block for a crewmate holding every bridged tool grows by 13 characters, about 4 tokens, which keeps the call templates just under their cap of 920.
+The commands block for a crewmate holding every bridged tool keeps its size, so the call templates stay under their cap of 920: `--run-id` grows by 13 characters and `--job-id` gives 13 back.
 On tools, the tool's description shrinks and its field descriptions grow, since Antigravity counts the first against its budget and carries the second in its instructions (`src/core/antigravity/toolBudget.ts`).
 There the tool counts 462 where it counted 488, so every crewmate tool still fits the 17,000 the list may take.
 
@@ -29,6 +29,9 @@ From `node scripts/served-sentences.ts`, in the prompt and the call template ali
 - Before: `infinitary-forge-axi workflow --run-id <runId> ...`.
   After: `infinitary-forge-axi workflow --run-id "<Repeat; up to 50>" ...`.
   Kept: the flag still takes a run id, and now says it can be repeated.
+- Before: `[--job-id <Job whose log to read; omit for a short run read.>]`.
+  After: `[--job-id <Job id for its log; omit for the run>]`.
+  Kept: the flag names the job whose log is read, and leaving it out reads the run.
 
 In read_workflow's description, each kept on the field it governs:
 
