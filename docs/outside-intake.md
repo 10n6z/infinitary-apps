@@ -2933,11 +2933,17 @@ so it hands each over with its draft and posts nothing.
    so 250 issues that each come alone fit in a day.
    The count is kept in a run artifact that names each attempt it counts.
    When it has batches to start, it installs Claude Code and checks that it starts with each role's settings, holding no token (`start-check.mjs`); a failed check fails the run there, before any batch is counted or read.
-   The run's last job, which starts even when a batch failed, keeps the window and the items read in a run artifact (`cursor.mjs`): an item counts as read once its batch went through steps 2 to 6 and its digest was kept.
+   The run's last job,
+   which starts even when a batch failed,
+   keeps the window and the items read in a run artifact (`cursor.mjs`):
+   an item counts as read once its batch went through steps 2 to 6 and its digest was kept.
    When a step of a batch fails, gives no usable answer or is stopped at its time limit, the batch's items are read once more by a later run the same day, and no other batch is read again with them.
    An item the digest left out of a finished batch is read once more in the same way, without the rest of its batch.
    A post job that failed or was stopped counts as every batch of the run not finishing, and an issue it already answered or labeled is owed nothing more.
-   After a second failure at the same outside act such an item is left unread until a new one or the next Pacific day, so a batch that always fails, or an answer that is always refused, cannot use up the day's batches.
+   After a second failure at the same outside act such an item is left unread until a new one or the next Pacific day,
+   so a batch that always fails,
+   or an answer that is always refused,
+   cannot use up the day's batches.
    The window stays where it was after a manual start and after a run that left batches waiting or items to read once more, or whose post job failed, since a later window would not list them.
 2. **Read**,
    one job per batch:
