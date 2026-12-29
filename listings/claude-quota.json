@@ -1,0 +1,17 @@
+{
+  "id": "claude-quota",
+  "kind": "panel",
+  "name": "Claude quota",
+  "description": "Shows how much of your Claude usage limit is left, for each signed-in account, with a Refresh button.",
+  "author": "ammfed",
+  "repository": "https://github.com/ammfed/claude-quota",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "3731ae026ca498c8de5155df7ac9bca00c752fd6",
+      "listedOn": "2026-12-29"
+    }
+  ],
+  "repositoryId": 1516471878
+}
