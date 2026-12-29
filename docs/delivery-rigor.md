@@ -411,9 +411,19 @@ Each recorded or changed direction runs every such approval at once (`KeptMerge.
 
 ### Raising care from a merge card
 
-Every merge card on a Quick or Default pull request the captain merges personally carries a Review carefully button between Discard and Merge, keyed ⌘2 (INF-562; Merge keeps ⌘1 and Discard moves to ⌘3).
-That includes a card whose merge effect declares `asks_first` on a task whose autonomy is on, since a standing direction left that merge to the captain's click (INF-11293; `reviewCarefullyOffered`, `src/core/orchestrator/crewmateCards.ts`).
-Local merges, work that merges on its own, Careful tasks and the first mate's own cards get no button.
+Every merge card on a Quick or Default pull request that waits for the captain's click carries a Review carefully button between Discard and Merge,
+keyed ⌘2 (INF-562;
+Merge keeps ⌘1 and Discard moves to ⌘3).
+What left the merge to them makes no difference:
+the project's setting,
+a crewmate's `asks_first` (INF-11293),
+the app's own reading of a standing direction,
+an answer that was unclear or never came,
+or the app's own merge that was refused (INF-21965).
+The host writes the buttons before the app knows who merges,
+so `CrewmateCards.offersCareful` (`src/core/orchestrator/crewmateCards.ts`) reads only that the merge is a pull request's and the care is below Careful.
+Once the app takes the merge, at once or after a direction it waited for was read, the card loses every button, this one included (`CrewmateCardMerges.showMerging`).
+Local merges, Careful tasks and the first mate's own cards get no button.
 A request to merge someone else's pull request carries it like the captain's own, since the crew's review of that pull request runs only on this press ("Someone else's pull request").
 The host adds it in `CrewmateCards.withCompletionActions` as an action with `care: reviewed` and no effect; the card lint does not count it among the author's two or three choices.
 The captain's click closes the card and mints no merge approval.
