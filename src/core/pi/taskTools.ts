@@ -109,6 +109,8 @@ export type TaskToolsDelegate = NamedWords & {
     captainStop?: boolean;
     /** The outside event a side-effect task waits for, as a plan part's start does. */
     waitsFor?: PlanEvent;
+    /** The change whose story left open what this task is filed for (`TaskGraph.linkFound`). */
+    foundOn?: string;
   }): { taskId: string; key: string; text: string };
   /** Checks `into` where the project lives before anything is filed or edited (`checkTaskInto`). */
   checkInto?: IntoChecker;
@@ -144,6 +146,8 @@ export type TaskToolsDelegate = NamedWords & {
     captainPart?: CaptainGives;
     /** Prerequisites to add. Already-linked ones stay; none are removed. */
     declaredBlockers?: string[];
+    /** The change whose story left open what this task already holds (`TaskGraph.linkFound`). */
+    foundOn?: string;
     verdict?: string | null;
     basis?: string;
     /** The result shape its report must carry (INF-799); null clears it. */
@@ -316,6 +320,10 @@ export const SHORT_TITLE_ROOM = `Max ${SHORT_TITLE_WORDS} words, ${SHORT_TITLE_M
 /** A task's short title as every tool that writes a title asks for it (docs/task-record.md). */
 export const SHORT_TITLE_DESCRIPTION = `Its name in at most ${SHORT_TITLE_WORDS} words and ${SHORT_TITLE_MAX} chars, in the title's language, where a label holds only a few words, such as "Bridge alpha". Write one with every title.`;
 
+/** Which change a task is filed for; the ask in the change's report names it (`reportFromStory`). */
+const FOUND_ON_DESCRIPTION =
+  "The task whose change left this open: its merge card lists this and never waits on it.";
+
 export function createTaskTools(delegate: TaskToolsDelegate) {
   const tagsOf = (task: string, names: string[]): string =>
     delegate.tags ? delegate.tags({ task, names }) : "Tags are not available here.";
@@ -349,6 +357,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
           description: "Prerequisite ids/keys. Required for when-ready; [] declares none.",
         }),
       ),
+      found_on: Type.Optional(Type.String({ description: FOUND_ON_DESCRIPTION })),
       start_policy: Type.Optional(START_POLICY),
       // What it records is said on start_policy, so it is served bare.
       captain_stop: Type.Optional(Type.Boolean()),
@@ -495,6 +504,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         ...(params.priority !== undefined ? { priority: params.priority } : {}),
         ...(Object.keys(shape).length > 0 ? { shape } : {}),
         ...(params.captain_stop ? { captainStop: true } : {}),
+        ...(params.found_on?.trim() ? { foundOn: params.found_on.trim() } : {}),
       });
       // A refused filing answers with no task id, and its words alone.
       const intoNote = planned.taskId && into && "note" in into && into.note ? ` ${into.note}` : "";
@@ -555,6 +565,9 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         Type.Array(Type.String(), {
           description: "As create_task's blocked_by. Adds any not yet linked; never removes.",
         }),
+      ),
+      found_on: Type.Optional(
+        Type.String({ description: "As create_task's found_on, on the task that has it." }),
       ),
       parent: Type.Optional(Type.String({ description: "Parent id/key; empty clears" })),
       project: Type.Optional(
@@ -1057,6 +1070,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         ...(params.captain_stop ? { captainStop: true } : {}),
         ...(params.captain_part ? { captainPart: params.captain_part } : {}),
         ...(params.blocked_by !== undefined ? { declaredBlockers: params.blocked_by } : {}),
+        ...(params.found_on?.trim() ? { foundOn: params.found_on.trim() } : {}),
         ...(params.verdict !== undefined ? { verdict: params.verdict } : {}),
       };
       const hasEdits = Object.keys(edits).some(
