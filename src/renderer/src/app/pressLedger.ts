@@ -505,7 +505,7 @@ export const drawnRunning = (
 ): FirstmateTurnView | null | undefined =>
   foldRunning(
     running,
-    presses.flatMap(({ intent }) => (isInterrupt(intent) ? [intent] : [])),
+    presses.flatMap(({ intent }) => (isInterrupt(intent) && intent.turn === "" ? [intent] : [])),
   );
 
 /** How many messages wait above the home's newest. */
