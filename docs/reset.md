@@ -110,7 +110,7 @@ Nothing before the quit deletes the folder, which this start still holds.
 A project that lives in the data folder, one the app cloned, goes with the folder.
 One that lives outside it - adopted from the person's own folder,
 even when a link inside the folder names it - keeps every branch,
-commit and file (`removeTree`,
+commit and file (`removeTreeSync`,
 `src/core/removeWhole.ts`,
 deletes a link and never what it leads to),
 and each task's saved work under `refs/infinitary/kept/` and `refs/infinitary/away-copy/` (`undoProjectSettings`,

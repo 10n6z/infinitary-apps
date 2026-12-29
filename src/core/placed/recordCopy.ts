@@ -9,7 +9,7 @@ import { kindAt, moveInside, plainFiles, writeInside } from "../files/noFollow";
 import { dueIn, rewriteOutsideData, textFilesUnder } from "../integrations";
 import { errorText } from "../personal/errorText";
 import { lstat } from "../plainFs";
-import { removeTree } from "../removeWhole";
+import { removeTreeSync } from "../removeWhole";
 import { removeStaging, SHARED_STAGING, STAGED_FOLDER } from "../session/stagingFolders";
 import { claudeCallsBetween } from "../storage/sessionReader";
 import type { WorkDevices } from "./workDevices";
@@ -424,7 +424,7 @@ export class RecordCopy {
   /** These staged skills, which that computer no longer holds, leave this Mac's copy. */
   private forget(dir: string, sets: readonly string[]): void {
     for (const set of sets) {
-      removeTree(join(dir, ...set.split("/")));
+      removeTreeSync(join(dir, ...set.split("/")));
       const [top, folder] = set.split("/");
       if (top === STAGED_FOLDER && folder && this.staged?.dir === dir)
         this.staged.folders.delete(folder);

@@ -12,7 +12,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { isWordState } from "@shared/wordProfiles";
 import { folderHolder, processAlive } from "../helper/lock";
-import { removeTree } from "../removeWhole";
+import { removeTreeSync } from "../removeWhole";
 import { assertSavedDataCompatible } from "../storage/db";
 import {
   acquireMoveLock,
@@ -184,7 +184,7 @@ function clearStages(to: string, keep?: string): void {
   for (const dir of stagedFolders(to)) {
     if (dir === keep) continue;
     try {
-      removeTree(dir, { maxRetries: 2 });
+      removeTreeSync(dir, { maxRetries: 2 });
     } catch {
       // A later launch tries again.
     }
@@ -399,7 +399,7 @@ export async function stageMove(move: FolderMove, deps: MoveDeps): Promise<MoveO
   let setAside: string | undefined;
   let needed = 0;
   clearStages(to);
-  removeTree(staged);
+  removeTreeSync(staged);
   try {
     if (holdsSavedWork(to)) {
       setAside = join(
@@ -541,7 +541,7 @@ function restoreSetAside(to: string): void {
 
 /** Takes a staged copy away, and puts back the app's own work if the move had set it aside. */
 function undoStage(staged: string, to: string, setAside: string | undefined): void {
-  removeTree(staged);
+  removeTreeSync(staged);
   if (setAside && !existsSync(to)) renameSync(setAside, to);
 }
 
@@ -571,7 +571,7 @@ function commit(staged: string, to: string): void {
               : name,
           ),
         );
-      else if (NOT_SAVED_WORK.has(name) || leftBehind([name])) removeTree(entry);
+      else if (NOT_SAVED_WORK.has(name) || leftBehind([name])) removeTreeSync(entry);
       else throw new Error(`${name} appeared in ${to} during the move.`);
     }
   }

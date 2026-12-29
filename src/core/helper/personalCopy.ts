@@ -20,7 +20,7 @@ import { listsChange } from "../connection/contractChanges";
 import { PERSONAL_SYNC } from "../placed/personalSync";
 import { folderLinkType } from "../platform";
 import type { ManagedPolicyOwner } from "../policy/managedPolicy";
-import { removeTree } from "../removeWhole";
+import { removeTreeSync } from "../removeWhole";
 import { PERSONAL_INSTRUCTION_FILES } from "../session/personalResources";
 import { type PersonalVersion, personalFingerprintOf } from "../session/personalSet";
 
@@ -185,7 +185,7 @@ export class PersonalCopy {
         files: set.files.length,
       };
       writeFileSync(join(this.dir, `${name}.json`), JSON.stringify(kept), { mode: 0o600 });
-      removeTree(join(this.dir, name));
+      removeTreeSync(join(this.dir, name));
       renameSync(incoming, join(this.dir, name));
       const link = join(this.dir, `.current-${randomUUID()}`);
       // On Windows a junction, which a standard account may make; it names
@@ -193,13 +193,13 @@ export class PersonalCopy {
       // the link before it goes first (`folderLinkType`).
       if (folderLinkType() === "junction") {
         symlinkSync(join(this.dir, name), link, "junction");
-        removeTree(this.root());
+        removeTreeSync(this.root());
       } else symlinkSync(name, link);
       renameSync(link, this.root());
       this.prune(name);
       return kept;
     } finally {
-      removeTree(incoming);
+      removeTreeSync(incoming);
     }
   }
 
@@ -225,7 +225,7 @@ export class PersonalCopy {
       if (name === "current") continue;
       const version = name.replace(/\.json$/, "");
       if (version === keep || this.readers.has(version)) continue;
-      removeTree(join(this.dir, name));
+      removeTreeSync(join(this.dir, name));
     }
   }
 

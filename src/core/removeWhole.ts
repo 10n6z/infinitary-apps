@@ -11,7 +11,7 @@ import { hostPlatformProfile } from "./platform";
  * by itself first, and one that cannot be unlinked throws before the
  * recursive delete could go through it. `fs.promises.rm` keeps to the link.
  */
-export function removeTree(path: string, options: { maxRetries?: number } = {}): void {
+export function removeTreeSync(path: string, options: { maxRetries?: number } = {}): void {
   if (hostPlatformProfile().windows) {
     const stat = lstatSync(path, { throwIfNoEntry: false });
     if (stat?.isSymbolicLink()) {
@@ -33,20 +33,20 @@ function unlinkInside(dir: string): void {
 }
 
 /**
- * `removeTree`, answering true once it is gone. A folder in it
+ * `removeTreeSync`, answering true once it is gone. A folder in it
  * that a build or a job left read-only is made writable to its owner, and the delete
  * tried once more.
  */
 export function removeAll(path: string): boolean {
   try {
-    removeTree(path);
+    removeTreeSync(path);
     return true;
   } catch {
     // Tried once more below.
   }
   try {
     writable(path);
-    removeTree(path);
+    removeTreeSync(path);
     return true;
   } catch {
     return false;
