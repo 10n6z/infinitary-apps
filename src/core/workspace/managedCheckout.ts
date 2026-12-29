@@ -77,7 +77,7 @@ export class ManagedCheckout {
     if ("cause" in before) {
       const { cause, ...read } = before;
       const blocker =
-        cause === "dirty" || cause === "other-branch"
+        cause === "dirty" || cause === "other-branch" || cause === "detached"
           ? await this.blockerOf(repoDir, branch)
           : undefined;
       return { ...fail(cause, await tracked()), ...read, ...(blocker ? { blocker } : {}) };
@@ -173,12 +173,13 @@ export class ManagedCheckout {
   }
 
   /**
-   * A digest of what holds a folder back: the branch it has checked out, the
-   * branch work goes into and the version it stands at there, and the
-   * uncommitted edits (#3276). An edited file counts by git's ids of its
-   * staged version, for a hunk staged later, and by its size, write time and
-   * change time: status prints the same line for a second edit, and an editor
-   * can put the write time back. This keeps no contents.
+   * A digest of what holds a folder back: the branch it has checked out, or
+   * the commit when it is on none, the branch work goes into and the version
+   * it stands at there, and the uncommitted edits (#3276). An edited file
+   * counts by git's ids of its staged version, for a hunk staged later, and by
+   * its size, write time and change time: status prints the same line for a
+   * second edit, and an editor can put the write time back. This keeps no
+   * contents.
    * Undefined when an edit could go unseen: a read that failed, or a
    * repository inside the folder, whose own edits its directory does not show.
    */
@@ -191,6 +192,8 @@ export class ManagedCheckout {
       );
       const edits: unknown[] = [];
       for (const entry of status.split("\0").filter(Boolean)) {
+        // A header names no edit; `status.showStash` prints one with the stash count.
+        if (entry[0] === "#") continue;
         // `? path`, `1 XY` and six more fields, or `u XY` and eight; a path may hold spaces.
         const fields = entry.split(" ");
         const path = fields.slice(entry[0] === "?" ? 1 : entry[0] === "u" ? 10 : 8).join(" ");
@@ -201,7 +204,8 @@ export class ManagedCheckout {
         if (stat?.isDirectory()) return undefined;
         edits.push([entry, stat?.size, stat?.mtimeMs, stat?.ctimeMs]);
       }
-      const checkedOut = await this.folderCheckedOut(repoDir);
+      const checkedOut =
+        (await this.folderCheckedOut(repoDir)) || (await resolveCommit(repoDir, "HEAD"));
       const tip = await resolveCommit(repoDir, `refs/heads/${branch}`);
       return createHash("sha256")
         .update(JSON.stringify([repoDir, checkedOut, branch, tip, edits]))

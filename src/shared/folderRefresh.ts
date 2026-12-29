@@ -74,7 +74,7 @@ export type FolderRefreshRefusal = {
   branch?: string;
   /** That branch as last fetched from origin, when it was read. */
   remote?: string;
-  /** What holds the folder back, on `dirty` and `other-branch`, as a digest that changes when it does. */
+  /** What holds the folder back, on `dirty`, `other-branch` and `detached`, as a digest that changes when it does. */
   blocker?: string;
 };
 

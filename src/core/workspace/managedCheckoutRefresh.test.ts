@@ -194,6 +194,20 @@ describe("refreshManagedCheckout", () => {
       expect(refusal).not.toHaveProperty("blocker");
     });
 
+    // #3276's review: "a git setting can turn the digest off", since status then prints a stash count too.
+    it("edits beside a stash that git status is set to count, with a blocker", async () => {
+      const { workspace, local } = await behindOrigin();
+      writeFileSync(join(local, "draft.txt"), "set aside\n");
+      await git(local, ["stash", "--include-untracked"]);
+      await git(local, ["config", "status.showStash", "true"]);
+      writeFileSync(join(local, "draft.txt"), "the captain's draft\n");
+      expect(await git(local, ["status", "--porcelain=v2"])).toContain("# stash 1");
+      expect(await workspace.refreshManagedCheckout(local)).toMatchObject({
+        cause: "dirty",
+        blocker: expect.any(String),
+      });
+    });
+
     // #3276, "look again when the folder's branch or edits change": git status prints the same lines after each.
     it.each([
       {

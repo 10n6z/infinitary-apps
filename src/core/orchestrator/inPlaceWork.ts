@@ -154,7 +154,8 @@ export class InPlaceWork {
    * is behind and clean on the branch work goes into is brought up to date, with
    * one Activity line; one behind with edits or its own commits gets the
    * repair, unless the captain closed one for that same version of where
-   * the project lives or cancelled one for those same edits. A read that fails changes nothing.
+   * the project lives, or cancelled one for those same edits. A read that
+   * fails changes nothing.
    */
   async checkFoldersAtStart(): Promise<void> {
     if (typeof this.options.workspace.refreshAtStart !== "function") return;
@@ -171,7 +172,7 @@ export class InPlaceWork {
         }
         if (reading.outcome !== "refused") continue;
         const { refusal } = reading;
-        if (this.repairClosedAt(repo.id, refusal)) continue;
+        if (this.repairClosedAt(repo.id, refusal.remote)) continue;
         this.fileRepairFor(
           repo,
           {
@@ -192,19 +193,13 @@ export class InPlaceWork {
   /**
    * Whether the captain closed this project's latest folder repair while
    * where the project lives stood at `remote` (INF-572, the captain's answer 4): the
-   * start check files it again only once that has moved on. Where both name
-   * what held the folder back, that decides instead (`fileRepairFor`), since
-   * the edits can change while the version stands (#3276). By version, a
-   * repair that failed counts as closed too.
+   * start check files it again only once that has moved on, and then not for
+   * the same edits (`fileRepairFor`). A repair that failed counts as closed too.
    */
-  private repairClosedAt(
-    repoId: string,
-    { remote, blocker }: Pick<FolderRefreshRefusal, "remote" | "blocker">,
-  ): boolean {
+  private repairClosedAt(repoId: string, remote: string | undefined): boolean {
     if (!remote) return false;
     const last = this.options.tasks.lastClosedFolderRepair(repoId, ["dropped"])?.shape?.in_place;
-    if (!isFolderRepair(last) || (blocker && last.blocker)) return false;
-    return last.remote === remote || last.reach === remote;
+    return isFolderRepair(last) && (last.remote === remote || last.reach === remote);
   }
 
   /**

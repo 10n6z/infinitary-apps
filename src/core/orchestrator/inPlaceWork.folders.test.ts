@@ -132,11 +132,13 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
    * change, or a person asks for a retry.
    */
   describe("a cancelled repair whose folder is still held back (#3276)", () => {
+    /** `branch` is what the folder has checked out; "" is no branch. */
     async function cancelledRepair(branch: string, failed = false) {
       const h = await behindAfterMerge();
       // Only the schedule is held, so the repair is cancelled before it starts, as reported.
       vi.spyOn(h.supervisor.watch, "sweepGates").mockResolvedValue(undefined);
-      if (branch !== "main") await run(h.folder, "switch", "-c", branch);
+      if (!branch) await run(h.folder, "switch", "--detach");
+      else if (branch !== "main") await run(h.folder, "switch", "-c", branch);
       const merge = async (id: string) => {
         h.ship(id, "Ship the shop");
         await h.supervisor.settling.settle.settleTask(id, "merge-pr");
@@ -163,6 +165,7 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
     it.each([
       { branch: "spike", cause: "other-branch" },
       { branch: "main", cause: "dirty" },
+      { branch: "", cause: "detached" },
     ])("stays the one repair and aims at the later merge ($cause)", async ({ branch, cause }) => {
       const h = await cancelledRepair(branch);
       const reach = await h.mergeNext();
@@ -194,11 +197,13 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
       await h.supervisor.disposeAll();
     });
 
-    it("is filed at the next app start after a new edit, though the project stands where it stood", async () => {
+    // #3276's review: a restart or an app update "does not ask the same thing again".
+    it("waits for the project to move on at an app start, then is filed for other edits", async () => {
       const h = await cancelledRepair("main");
+      writeFileSync(join(h.folder, "draft.txt"), "the captain's other\n");
       await h.supervisor.inPlaceWork.checkFoldersAtStart();
       expect(h.others()).toEqual([]);
-      writeFileSync(join(h.folder, "draft.txt"), "the captain's other\n");
+      await h.mergeNext();
       await h.supervisor.inPlaceWork.checkFoldersAtStart();
       expect(h.others()).toMatchObject([
         { status: "open", shape: { in_place: { cause: "dirty" } } },
@@ -206,9 +211,11 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
       await h.supervisor.disposeAll();
     });
 
-    it("a repair that failed is filed again by the next merge, since nobody cancelled it", async () => {
-      const h = await cancelledRepair("spike", true);
+    it("a repair that failed is filed again by the next merge, not by an app start before it", async () => {
+      const h = await cancelledRepair("main", true);
       expect(h.tasks.get(h.repair.id)).toMatchObject({ status: "dropped", closedReason: "failed" });
+      await h.supervisor.inPlaceWork.checkFoldersAtStart();
+      expect(h.others()).toEqual([]);
       await h.mergeNext();
       await h.merge("shipped2");
       expect(h.others()).toMatchObject([{ status: "open" }]);
@@ -251,16 +258,23 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
 
     it.each([
       {
+        branch: "spike",
         change: "a new edit to the file already changed",
         make: async (folder: string) =>
           writeFileSync(join(folder, "draft.txt"), "the captain's other\n"),
       },
       {
+        branch: "spike",
         change: "another branch checked out",
         make: (folder: string) => run(folder, "switch", "-c", "spike-2"),
       },
-    ])("a later merge files a repair after $change", async ({ make }) => {
-      const h = await cancelledRepair("spike");
+      {
+        branch: "",
+        change: "another commit checked out on no branch",
+        make: (folder: string) => run(folder, "commit", "--allow-empty", "-m", "wip: a rebased step"),
+      },
+    ])("a later merge files a repair after $change", async ({ branch, make }) => {
+      const h = await cancelledRepair(branch);
       const status = await git(h.folder, ["status", "--porcelain"]);
       await make(h.folder);
       expect(await git(h.folder, ["status", "--porcelain"])).toBe(status);
