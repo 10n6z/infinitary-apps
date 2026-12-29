@@ -126,7 +126,7 @@ extension PhoneJourney {
         settingsShows(settingsPart("community-item-adds"), "1,200 adds")
         XCTAssertTrue(settingsPart("community-part-inside").waitForPresence(timeout: 20), app.debugDescription)
         try await appearances("settings-community-panel", showing: drawn)
-        XCTAssertEqual(back.label, "Find", "Back names the side the page was opened from")
+        XCTAssertEqual(back.label, "Back to Find", "Back names the side the page was opened from")
         tapOnPhone(back, repeatDiscarded: false)
 
         // Its files cannot be fetched and it has no picture: its name stands there, and the page offers another try.
@@ -151,7 +151,7 @@ extension PhoneJourney {
         waitForSteadyTarget(skill)
         tapOnPhone(skill, repeatDiscarded: false)
         settingsShows(settingsPart("community-file-text"), "List what moved today, then what waits for an answer.")
-        XCTAssertEqual(back.label, "Evening recap", "Back names the page the file was opened from")
+        XCTAssertEqual(back.label, "Back to Evening recap", "Back names the page the file was opened from")
         picture("settings-community-file")
         tapOnPhone(back, repeatDiscarded: false)
         settingsShows(name, "Evening recap")
@@ -166,7 +166,7 @@ extension PhoneJourney {
         waitForSteadyTarget(other)
         tapOnPhone(other, repeatDiscarded: false)
         settingsShows(name, "Tokyo clock")
-        XCTAssertEqual(back.label, "Find")
+        XCTAssertEqual(back.label, "Back to Find")
         tapOnPhone(back, repeatDiscarded: false)
 
         _ = try await home("community-older-home")
