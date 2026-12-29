@@ -171,6 +171,7 @@ Closing the window drops the ledger: the next one draws the lists as they are.
   the same for messages, one task and one crewmate,
   with the board open alone and beside the task's record.
 - [`../src/shared/intents.test.ts`](../src/shared/intents.test.ts): each kind's fold and evidence, over the fixture the phones replay.
+- [`../src/core/tasks/pressedReading.test.ts`](../src/core/tasks/pressedReading.test.ts): a drop, close as done, queue or unqueue is drawn with nothing the home's own reading leaves out, against a real record.
 - [`../src/renderer/src/app/predictedCards.test.ts`](../src/renderer/src/app/predictedCards.test.ts): where a refused or unconfirmed press leaves its card and words.
 - [`../src/preload/changeDoor.test.ts`](../src/preload/changeDoor.test.ts): what the page hears of each request, and in what order.
 - [`../tests/e2e/card-presses.spec.ts`](../tests/e2e/card-presses.spec.ts):
