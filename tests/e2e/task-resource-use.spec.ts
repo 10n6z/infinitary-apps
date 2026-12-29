@@ -2,9 +2,10 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { RESOURCE_MAX_AGE_MS, taskResourceWords } from "../../src/shared/resources";
+import { taskResourceWords } from "../../src/shared/resources";
 import { launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
+import { failHomeReading } from "./placementMemory";
 import { promptInput } from "./prompt";
 import { expandDock, pressRow, recordCard, taskKey } from "./rails";
 import { readSavedData } from "./savedData";
@@ -86,15 +87,8 @@ test("a task record shows its real background process share and clears it after 
     work = undefined;
     await expect(row).toHaveText(m.uiTaskResourceUseEmpty());
     // A failed native memory read travels through the real sampler/receiver, never a fake UI value.
-    await app.app.evaluate(() => {
-      process.getSystemMemoryInfo = () => {
-        throw new Error("Isolated unavailable resource read");
-      };
-    });
-    // Windows keep the last good reading until it is too old (docs/helper/last-good-reading.md).
-    await expect(row).toHaveText(m.uiTaskResourceUseUnavailable(), {
-      timeout: RESOURCE_MAX_AGE_MS + 5_000,
-    });
+    await failHomeReading(app);
+    await expect(row).toHaveText(m.uiTaskResourceUseUnavailable());
   } finally {
     if (work) writeFileSync(join(work, RESOURCE_USE_RELEASE), "done");
     await app.close();
