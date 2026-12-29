@@ -23,7 +23,7 @@ export type BatchesAsk = { project?: string; key?: string };
 export async function readBatches(
   services: {
     repos: RepoRegistry;
-    batches: Batches;
+    batches: Pick<Batches, "checksReading" | "practiceSnapshot">;
     tasks: TaskService;
     board: () => Promise<readonly BatchHoldRow[]>;
   },
