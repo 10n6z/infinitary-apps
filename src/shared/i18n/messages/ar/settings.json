@@ -1703,6 +1703,7 @@
   "settingsIntegrationsTitle": "التكاملات",
   "settingsIntegrationsUnreachable": "تعذّر الوصول إليه",
   "settingsIntegrationsUseOnUnread": "تعذّرت قراءته. اختر مجددًا",
+  "settingsIntegrationsYourPanel": "لوحتك",
   "settingsKeepHomeBoth": "يقول كل من {home} و{other} إنه يشغّل نائب القبطان بالرقم نفسه.",
   "settingsKeepHomeFailed": "تعذّر على نائب القبطان الإبقاء على أحدهما. حاول مرة أخرى.",
   "settingsKeepHomeHere": "الإبقاء على هذا",

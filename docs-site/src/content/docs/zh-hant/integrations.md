@@ -19,6 +19,7 @@ description: 連結 GitHub、GitLab、Bitbucket、Google 和 MCP 伺服器，讓
 **專案所在處** 為你的每台電腦各列一組，大副的電腦排在最前面。
 每一組會顯示那台電腦在 GitHub、GitLab、GitHub Enterprise 或 Bitbucket 的登入，並在每個登入下方顯示 **提交身分**：新任務提交在那裡使用的姓名和電子郵件。
 **連線** 包含你的大副和船員會使用的其他所有東西，來自每一台電腦。
+你要求製作的面板如果向船員提供動作，在那裡也會有一列（見[面板](/zh-hant/panels/#let-your-crew-use-a-panel)）。
 
 每一列是一個連線。
 列上會顯示連線的名稱、它以誰的身分登入或在哪裡執行，以及有幾個動作是開啟的。
