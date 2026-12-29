@@ -255,13 +255,12 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     // i18n-exempt: a line of the work log, never shown
     log(`the sign-ins a first mate left here stay where they are: ${String(error)}`);
   }
-  // The kept working files it left, before the work's own Kept working files folder opens (docs/task-retention.md, "Keeping working files longer").
-  try {
-    takeKeptFilesLeftHere({ workDir: dataDir, homeKey: joined.grant.homeKey, log });
-  } catch (error) {
-    // i18n-exempt: a line of the work log, never shown
-    log(`the kept files a first mate left here stay where they are: ${String(error)}`);
-  }
+  // The kept working files it left, in the background (docs/task-retention.md, "Kept files on a computer a first mate leaves").
+  void takeKeptFilesLeftHere({ workDir: dataDir, homeKey: joined.grant.homeKey, log }).catch(
+    (error: unknown) =>
+      // i18n-exempt: a line of the work log, never shown
+      log(`the kept files a first mate left here stay where they are: ${String(error)}`),
+  );
   step("left-copies");
   // With the folder held, an agent or copy a move left behind goes.
   if (options.background)

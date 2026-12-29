@@ -433,7 +433,7 @@ so each of their tasks is read again on the next one ("Words from outside" below
 The computer a first mate moves away from, or steps down on after a takeover, keeps the first mate's own `kept-files/` in its main data folder, which a move never carries.
 Its work run brings that folder,
 and any an earlier version's hand-over set aside in `moved-away/<move>/work/kept-files/` while that work ran for the same home,
-into its work folder's `kept-files/` at its start,
+into its work folder's `kept-files/` in the background as it starts,
 beside the sign-ins it takes there (`takeKeptFilesLeftHere`,
 `src/core/homeMove/leavingKeptFiles.ts`;
 `docs/devices.md`,

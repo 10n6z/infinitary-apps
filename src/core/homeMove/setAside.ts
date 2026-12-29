@@ -74,7 +74,7 @@ export async function setAsideNeeded(
     (await joinNeeds(homeData, move)) ||
     (await arriveNeeds(workDir, move)) ||
     (await signInsNeed(workDir, move, homeKey)) ||
-    keptFilesNeed(workDir, move, homeKey)
+    (await keptFilesNeed(workDir, move, homeKey))
   );
 }
 

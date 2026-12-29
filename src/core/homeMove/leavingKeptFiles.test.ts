@@ -62,14 +62,14 @@ function leftWithKeptFiles() {
 }
 
 describe("the kept files a first mate left", () => {
-  it("come into the work's own folder with their entries, beside what the work kept itself", () => {
+  it("come into the work's own folder with their entries, beside what the work kept itself", async () => {
     const at = leftWithKeptFiles();
     seedKeptFiles(at.workDir, [{ key: "INF-2", closedAt: 3_000, evidenceBytes: 7 }]);
     setAsideWork(at.homeData, EARLIER, at.homeKey, ["INF-3"]);
-    expect(keptFilesNeed(at.workDir, MOVE, at.homeKey)).toBe(true);
-    expect(keptFilesNeed(at.workDir, EARLIER, at.homeKey)).toBe(true);
+    expect(await keptFilesNeed(at.workDir, MOVE, at.homeKey)).toBe(true);
+    expect(await keptFilesNeed(at.workDir, EARLIER, at.homeKey)).toBe(true);
 
-    const taken = takeKeptFilesLeftHere({ ...at, log: () => {} });
+    const taken = await takeKeptFilesLeftHere({ ...at, log: () => {} });
 
     expect(taken).toEqual({ kind: "taken", folders: 3, from: [EARLIER] });
     expect(listedByWork(at.workDir)).toEqual(["INF-1", "INF-2", "INF-2-2", "INF-3"]);
@@ -82,13 +82,16 @@ describe("the kept files a first mate left", () => {
     );
     // Nothing is left to list twice, and the record that says whose they were may go now.
     expect(existsSync(join(at.homeData, "kept-files"))).toBe(false);
-    expect(existsSync(join(at.homeData, MOVED_AWAY_DIR, EARLIER))).toBe(false);
+    expect(readdirSync(join(at.homeData, MOVED_AWAY_DIR, EARLIER)).sort()).toEqual(["work"]);
+    expect(readdirSync(join(at.homeData, MOVED_AWAY_DIR, EARLIER, "work"))).not.toContain(
+      "kept-files",
+    );
     expect(existsSync(join(at.workDir, KEPT_FILES_LEFT_FILE))).toBe(false);
-    expect(keptFilesNeed(at.workDir, MOVE, at.homeKey)).toBe(false);
-    expect(takeKeptFilesLeftHere({ ...at, log: () => {} })).toEqual({ kind: "none" });
+    expect(await keptFilesNeed(at.workDir, MOVE, at.homeKey)).toBe(false);
+    expect(await takeKeptFilesLeftHere({ ...at, log: () => {} })).toEqual({ kind: "none" });
   });
 
-  it("stay while a first mate lives, arrives or joins here, or its move can still be taken back", () => {
+  it("stay while a first mate lives, arrives or joins here, or its move can still be taken back", async () => {
     const cases: Record<string, (at: ReturnType<typeof leftWithKeptFiles>) => void> = {
       lives: ({ homeData }) => writeFileSync(join(homeData, "firstmate.db"), "SQLite format 3\0"),
       arrives: ({ workDir }) =>
@@ -107,7 +110,7 @@ describe("the kept files a first mate left", () => {
     for (const [name, make] of Object.entries(cases)) {
       const at = leftWithKeptFiles();
       make(at);
-      const taken = takeKeptFilesLeftHere({ ...at, log: () => {} });
+      const taken = await takeKeptFilesLeftHere({ ...at, log: () => {} });
       expect({ name, taken }).toEqual({ name, taken: { kind: "none" } });
       expect(listedByWork(at.workDir)).toEqual([]);
       expect(readdirSync(join(at.homeData, "kept-files")).sort()).toEqual([
@@ -118,29 +121,29 @@ describe("the kept files a first mate left", () => {
     }
   });
 
-  it("stay where the work now runs for another home", () => {
+  it("stay where the work now runs for another home", async () => {
     const at = leftWithKeptFiles();
     const other = ownHomePin(join(at.homeData, MOVED_AWAY_DIR, MOVE));
     setAsideWork(at.homeData, EARLIER, "another-home-pin", ["INF-3"]);
     const elsewhere = { ...at, homeKey: `${other}-not` };
 
-    expect(takeKeptFilesLeftHere({ ...elsewhere, log: () => {} })).toEqual({ kind: "none" });
-    expect(keptFilesNeed(at.workDir, EARLIER, at.homeKey)).toBe(false);
+    expect(await takeKeptFilesLeftHere({ ...elsewhere, log: () => {} })).toEqual({ kind: "none" });
+    expect(await keptFilesNeed(at.workDir, EARLIER, at.homeKey)).toBe(false);
     expect(listedByWork(at.workDir)).toEqual([]);
 
     // The home whose record was set aside here takes its own, never the other home's.
-    takeKeptFilesLeftHere({ ...at, log: () => {} });
+    await takeKeptFilesLeftHere({ ...at, log: () => {} });
     expect(listedByWork(at.workDir)).toEqual(["INF-1", "INF-2"]);
     expect(
       existsSync(join(at.homeData, MOVED_AWAY_DIR, EARLIER, "work", "kept-files", "INF-3")),
     ).toBe(true);
   });
 
-  it("go back whole when a step fails, and come at the next start", () => {
+  it("go back whole when a step fails, and come at the next start", async () => {
     const at = leftWithKeptFiles();
     const lines: string[] = [];
     let steps = 0;
-    const taken = takeKeptFilesLeftHere({
+    const taken = await takeKeptFilesLeftHere({
       ...at,
       log: (line) => lines.push(line),
       beforeStep: () => {
@@ -157,11 +160,11 @@ describe("the kept files a first mate left", () => {
     ]);
     expect(existsSync(join(at.workDir, KEPT_FILES_LEFT_FILE))).toBe(false);
 
-    expect(takeKeptFilesLeftHere({ ...at, log: () => {} })).toMatchObject({ kind: "taken" });
+    expect(await takeKeptFilesLeftHere({ ...at, log: () => {} })).toMatchObject({ kind: "taken" });
     expect(listedByWork(at.workDir)).toEqual(["INF-1", "INF-2"]);
   });
 
-  it("are finished at the next start when a quit cut the bring short", () => {
+  it("are finished at the next start when a quit cut the bring short", async () => {
     const at = leftWithKeptFiles();
     // As a quit after its second step leaves it: one folder moved, its journal saying so.
     writeJson(join(at.workDir, KEPT_FILES_LEFT_FILE), {
@@ -177,7 +180,7 @@ describe("the kept files a first mate left", () => {
     mkdirSync(join(at.workDir, "kept-files"));
     renameSync(join(at.homeData, "kept-files", "INF-1"), join(at.workDir, "kept-files", "INF-1"));
 
-    expect(takeKeptFilesLeftHere({ ...at, log: () => {} })).toMatchObject({ kind: "taken" });
+    expect(await takeKeptFilesLeftHere({ ...at, log: () => {} })).toMatchObject({ kind: "taken" });
     expect(listedByWork(at.workDir)).toEqual(["INF-1", "INF-2"]);
     expect(existsSync(join(at.workDir, KEPT_FILES_LEFT_FILE))).toBe(false);
     expect(existsSync(join(at.homeData, "kept-files"))).toBe(false);
