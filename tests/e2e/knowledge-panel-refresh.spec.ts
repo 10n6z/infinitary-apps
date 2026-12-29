@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { counted } from "../../src/panels/knowledge/words";
 import {
@@ -69,6 +70,7 @@ function lifecycles(userDataDir: string, ids: readonly string[]): string[] {
 async function pagePid(app: ElectronApplication, page: Page, panelId: string): Promise<number> {
   const src = await panelElement(page, panelId).getAttribute("src");
   expect(src, `${panelId} has a page`).toBeTruthy();
+  let seen: unknown;
   const find = async () => {
     const frames = await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().flatMap((win) =>
@@ -79,18 +81,26 @@ async function pagePid(app: ElectronApplication, page: Page, panelId: string): P
         })),
       ),
     );
+    seen = frames;
     return frames.find((frame) => src && frame.url.startsWith(src));
   };
   let match: Awaited<ReturnType<typeof find>>;
   await expect
     .poll(async () => (match = await find()), { message: `${panelId} page process` })
     .toBeTruthy();
+  if (process.env.DIAG_PIDS)
+    appendFileSync(
+      process.env.DIAG_PIDS,
+      `${JSON.stringify({ at: new Date().toISOString(), test: test.info().title.slice(0, 40), repeat: test.info().repeatEachIndex, worker: process.pid, panelId, src, pid: match?.pid, seen: match?.pid ? undefined : seen })}\n`,
+    );
   expect(match?.pid).not.toBe(match?.windowPid);
   return match?.pid ?? -1;
 }
 
 /** Holds the page's process, then lets it run. A gone process stays gone. */
 async function pauseProcess(pid: number): Promise<void> {
+  if (process.env.DIAG_GUARD && pid <= 0)
+    throw new Error(`page number ${pid} would stop a whole group`);
   process.kill(pid, "SIGSTOP");
   try {
     await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
