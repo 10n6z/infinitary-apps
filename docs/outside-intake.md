@@ -1767,6 +1767,13 @@ otherwise it stops,
 and a later round asks for the review again.
 Use the same task lookup as the proposer, and repeat the GitHub check when the wait clears.
 It reads the code and GitHub's runs, and runs nothing from the change on the project's machines or the maintainer's computers (`docs/public-ci.md`, "How an outside pull request moves").
+
+To see which crew and batch branches the change will meet, it runs main's `scripts/intake/branch-conflicts.sh OUT N DAYS FILE...` in the background, with OUT a folder in its temporary folder and FILE each file the pull request changes:
+it lists every branch of the last DAYS days that edits one of them, with the files that conflict.
+Every worktree shares the project's git folder, and git keeps each trial merge's files there though nothing uses them again,
+so a trial merge the review throws away, by this script or any other way, runs in a bare repository of its own in the temporary folder, whose `objects/info/alternates` names the shared object folder, and which it deletes after.
+A commit that lives only in such a repository, or in a scratch object folder, is never checked out in a worktree or named by a ref of the shared folder: every other task's `git fetch` fails on it once it is found missing.
+`git merge-tree --quiet` is no way around this: it called merges with hundreds of conflicts clean.
 If the newest version adds a model provider or subscription but lacks either answer or the link required in "The proposals",
 ask the author by the review reply rule below and show no card for that version.
 When every check already passed on the newest version,
