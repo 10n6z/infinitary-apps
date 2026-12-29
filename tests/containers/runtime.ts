@@ -48,13 +48,20 @@ export function runtimeEnv(): Record<string, string> {
   return { PATH: `${bin}:${process.env.PATH ?? ""}` };
 }
 
-/** Every container or machine on this computer by name, stopped ones too. */
+/**
+ * Every container on this computer by name, stopped ones too. Of Tart's
+ * machines only those the driver names, since a Mac that runs work has other
+ * tasks' machines, which come and go while a journey waits for its own to go.
+ */
 export function containers(): string[] {
   if (GUEST) {
     const machines = JSON.parse(run("list", "--source", "local", "--format", "json")) as {
       Name: string;
     }[];
-    return machines.map(({ Name }) => Name).sort();
+    return machines
+      .map(({ Name }) => Name)
+      .filter((name) => name.startsWith("workenv-"))
+      .sort();
   }
   const listed =
     RUNTIME === "container" ? run("ls", "-a", "-q") : run("ps", "-a", "--format", "{{.Names}}");
