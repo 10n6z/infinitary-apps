@@ -1,0 +1,17 @@
+{
+  "id": "weekly-limits",
+  "kind": "panel",
+  "name": "Usage limits",
+  "description": "Shows how much of each AI account's weekly limit and 5-hour window is used, the Fable limit in its detail, and when each resets.",
+  "author": "m-moravcik",
+  "repository": "https://github.com/m-moravcik/weekly-limits",
+  "repositoryId": 1517059113,
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.1.0",
+      "commit": "f8cb576c135b3643e9d0d377fec24cc16f1a2078",
+      "listedOn": "2026-12-29"
+    }
+  ]
+}
