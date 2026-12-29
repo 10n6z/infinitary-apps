@@ -1099,6 +1099,7 @@ describe("a run's card listing only what its run found", () => {
     const next = await h.ask(2, fromReportOf(fix.taskId));
     expect(rowsOf(h)).toEqual([run.cardId, fix.cardId, next.cardId]);
     putsUpChange(h, fix.taskId);
+    h.supervisor.cards.flushBroadcast();
     expect(stands(h, next.cardId)).toBe(true);
     expect(rowsOf(h)).toEqual([run.cardId, fix.cardId]);
     expect(runCardOf(h.cards())?.body).not.toContain("inf-run-finished");
