@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { createServer as createSecureServer } from "node:https";
 import { createServer, connect as netConnect, type Socket } from "node:net";
-import { join } from "node:path";
 import { connect as tlsConnect } from "node:tls";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { type CollectorTls, collectorTlsFixture } from "../../../tests/helpers/collectorTlsFixture";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type CertificateAsker, HelloWatch } from "./certificateAsk";
 import { startConnectionGuard } from "./connectionGuard";
 
@@ -18,8 +18,6 @@ const open: (() => void)[] = [];
 afterEach(() => {
   for (const close of open.splice(0)) close();
 });
-
-const FIXTURE = join(__dirname, "../../../tests/fixtures/client-certificate");
 
 /** One TLS record of a type; a hello's own length fits its record, as a real one's does. */
 function record(type: number, length: number, message = 0xa7): Buffer {
@@ -130,12 +128,17 @@ describe("a connection asked for a client certificate", () => {
   );
 });
 
+let tls: CollectorTls;
+beforeAll(() => {
+  tls = collectorTlsFixture(scratchDir("certificate-ask-"), "localhost");
+});
+
 /** A site that asks for a client certificate, and a real hello to send it. */
 async function askingSite(): Promise<{ port: number; hello: Buffer }> {
   const server = createSecureServer({
-    pfx: readFileSync(join(FIXTURE, "site.p12")),
-    passphrase: "",
-    ca: readFileSync(join(FIXTURE, "ca.pem")),
+    cert: tls.serverCert,
+    key: tls.serverKey,
+    ca: tls.ca,
     requestCert: true,
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
