@@ -68,6 +68,8 @@ export type Outgoing = {
   cc?: string[];
   subject?: string;
   body: string;
+  /** The HTML it was handed beside the plain body; of a mail that went out, the one Gmail stored. */
+  htmlBody?: string;
   replyToMessageId?: string;
   threadId: string;
 };
@@ -76,18 +78,19 @@ export type Outgoing = {
 export type StoredDraft = Outgoing & {
   id: string;
   messageId: string;
-  /** The HTML part Google's server adds beside the plain body. */
+  /** The HTML part Google's server stores beside the plain body. */
   html: string;
 };
 
-/** The mail a held draft is, without the ids and the HTML part Gmail's server gave it. */
+/** The mail a held draft goes out as, without the ids and any HTML part Gmail's server made itself. */
 export function mailOf({
   id: _id,
   messageId: _messageId,
-  html: _html,
+  html,
+  htmlBody,
   ...mail
 }: StoredDraft): Outgoing {
-  return mail;
+  return { ...mail, ...(htmlBody === undefined ? {} : { htmlBody: html }) };
 }
 
 export type CalendarEvent = {
@@ -346,9 +349,16 @@ function term(mail: StandInMail, term: string): boolean {
   return words.includes(term);
 }
 
-/** A website's address or bare name in running text, as Google's server finds it to rewrite. */
-const SITE =
-  /https?:\/\/[^\s<>"]*[^\s<>".,;:!?)]|(?<![\w@.-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w@+-])(?:\/[^\s<>"]*[^\s<>".,;:!?)])?/gi;
+/**
+ * A website's address or bare name in running text, as Google's server finds
+ * it to rewrite: a real account kept the brackets an address opens itself in
+ * its link and left out the sentence's own.
+ */
+const PAGE = String.raw`(?:[^\s<>"()]|\([^\s<>"()]*\))*(?:[^\s<>"().,;:!?]|\([^\s<>"()]*\))`;
+const SITE = new RegExp(
+  String.raw`https?:\/\/${PAGE}|(?<![\w@.-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w@+-])(?:\/${PAGE})?`,
+  "gi",
+);
 const MAILBOX = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const escaped = (words: string) =>
   words.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -366,21 +376,28 @@ export type GmailStores = {
   now: number;
   /** A link stays as it was written. */
   keepsLinks: boolean;
+  /** The HTML it is handed beside the plain body. */
+  handed?: string;
   /** The mail answered, quoted under the text. */
   quotes?: Pick<StandInMail, "from" | "internalDate" | "text" | "html">;
 };
 
-/** The plain and HTML parts Google's server stores for the plain body it is handed. */
-export function gmailStores(body: string, { now, keepsLinks, quotes }: GmailStores) {
-  const linked = (site: string) => (keepsLinks ? site : redirectOf(site, now));
+/**
+ * Running text as Google's server marks it up: each website's name and
+ * mailbox a hyperlink, a name shown as `shows` has it.
+ */
+function markedUp(
+  words: string,
+  { opens, shows }: Record<"opens" | "shows", (site: string) => string>,
+): string {
   const links = [
-    ...[...body.matchAll(SITE)].map(({ 0: site, index }) => ({
+    ...[...words.matchAll(SITE)].map(({ 0: site, index }) => ({
       index,
       length: site.length,
-      to: keepsLinks ? schemed(site) : linked(site),
-      words: linked(site),
+      to: opens(site),
+      words: shows(site),
     })),
-    ...[...body.matchAll(MAILBOX)].map(({ 0: box, index }) => ({
+    ...[...words.matchAll(MAILBOX)].map(({ 0: box, index }) => ({
       index,
       length: box.length,
       to: `mailto:${box}`,
@@ -390,12 +407,52 @@ export function gmailStores(body: string, { now, keepsLinks, quotes }: GmailStor
   let marked = "";
   let at = 0;
   for (const link of links) {
-    marked += `${escaped(body.slice(at, link.index))}<a href="${escaped(link.to)}">${escaped(link.words)}</a>`;
+    marked += `${escaped(words.slice(at, link.index))}<a href="${escaped(link.to)}">${escaped(link.words)}</a>`;
     at = link.index + link.length;
   }
-  marked += escaped(body.slice(at));
+  return marked + escaped(words.slice(at));
+}
+
+const unescaped = (html: string) =>
+  html
+    .replace(/&nbsp;/g, "\u00a0")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
+
+/**
+ * The HTML Google's server stores for the HTML it is handed, as its users
+ * published theirs (anthropics/claude-code#94247 and #104853): a hyperlink
+ * keeps its words and opens the redirect, and a website's name outside one
+ * becomes a hyperlink of its own words.
+ */
+function restoredHtml(handed: string, opens: (site: string) => string): string {
+  return handed.replace(
+    /<a href="([^"]*)">(.*?)<\/a>|<[^>]*>|[^<]+/gs,
+    (part, to: string | undefined, words: string) => {
+      if (to !== undefined)
+        return /^https?:/i.test(unescaped(to))
+          ? `<a href="${escaped(opens(unescaped(to)))}">${words}</a>`
+          : part;
+      if (part.startsWith("<")) return part;
+      return markedUp(unescaped(part), { opens, shows: (site) => site }).replace(
+        /\u00a0/g,
+        "&nbsp;",
+      );
+    },
+  );
+}
+
+/** The plain and HTML parts Google's server stores for the plain body, and any HTML, it is handed. */
+export function gmailStores(body: string, { now, keepsLinks, quotes, handed }: GmailStores) {
+  const linked = (site: string) => (keepsLinks ? site : redirectOf(site, now));
+  const opens = (site: string) => (keepsLinks ? schemed(site) : redirectOf(site, now));
   const text = body.replace(SITE, linked);
-  const html = `<div dir="auto">${marked.replace(/\r?\n/g, "<br>")}</div>`;
+  const html =
+    handed === undefined
+      ? `<div dir="auto">${markedUp(body, { opens, shows: linked }).replace(/\r?\n/g, "<br>")}</div>`
+      : restoredHtml(handed, opens);
   if (!quotes) return { text, html };
   const said = `On ${new Date(quotes.internalDate).toUTCString()}, ${quotes.from} wrote:`;
   const answered = quotes.text ?? "";
@@ -454,6 +511,7 @@ const outgoingInput = {
   bcc: z.array(plain).optional(),
   subject: z.string().optional(),
   body: z.string().optional(),
+  htmlBody: z.string().optional(),
   replyToMessageId: z.string().optional(),
 };
 
@@ -688,6 +746,7 @@ export function gmailMcpServer(world: GoogleMcpWorld): McpServer {
       ...(input.cc ? { cc: input.cc } : {}),
       ...(input.subject !== undefined ? { subject: input.subject } : {}),
       body: input.body ?? "",
+      ...(input.htmlBody !== undefined ? { htmlBody: input.htmlBody } : {}),
       ...(input.replyToMessageId ? { replyToMessageId: input.replyToMessageId } : {}),
       threadId: original?.threadId ?? randomBytes(8).toString("hex"),
     };
@@ -698,6 +757,7 @@ export function gmailMcpServer(world: GoogleMcpWorld): McpServer {
     const { text: body, html } = gmailStores(mail.body, {
       now: world.now(),
       keepsLinks,
+      ...(mail.htmlBody !== undefined ? { handed: mail.htmlBody } : {}),
       ...(quotes ? { quotes } : {}),
     });
     return { mail: { ...mail, body }, html };

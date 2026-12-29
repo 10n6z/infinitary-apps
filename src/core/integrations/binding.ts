@@ -12,7 +12,7 @@ import type {
 import type { McpServerFacts } from "@shared/mcpPolicy";
 import { appWords } from "@shared/outsideData";
 import type { PanelIntegrationUse } from "@shared/personal/contracts";
-import type { IntegrationScope } from "@shared/writeAsk";
+import type { IntegrationAsk, IntegrationScope } from "@shared/writeAsk";
 import type { z } from "zod";
 import type { GivenKey, KeyPlace, KeyPlaceRefused, KeyPlaceTarget } from "../secrets/keyPlaces";
 import type { HostReading } from "./answerWatch";
@@ -121,6 +121,11 @@ export type IntegrationActionSpec = {
    * connection.
    */
   scope?: (input: unknown) => IntegrationScope;
+  /**
+   * What the captain's yes to a checked input brings that the input itself
+   * does not show, for the approval card to say (`IntegrationAsk.warns`).
+   */
+  warns?: (input: unknown) => IntegrationAsk["warns"];
 };
 
 /**

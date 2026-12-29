@@ -16,10 +16,13 @@ import {
   type DraftCheck,
   type GmailDraft,
   namedChanges,
+  namedLinks,
   plainAddress,
 } from "./draftCheck";
+import { formattedEmail } from "./formattedEmail";
 import { entitiesRead, htmlText } from "./mailHtml";
 import { GoogleAsksToConfirm, type GoogleTool, GoogleToolRefused } from "./mcp";
+import { sitesIn } from "./webAddresses";
 
 /**
  * Gmail on the Google row (docs/integrations.md, "Google"): its actions and
@@ -111,6 +114,10 @@ const outgoingSchema = z
   });
 type Outgoing = z.infer<typeof outgoingSchema>;
 
+/** Google's server puts its redirect page behind the email's links, which the approval card says. */
+const linksWarn = (input: unknown) =>
+  sitesIn((input as Outgoing).body).length > 0 ? ("google-links" as const) : undefined;
+
 const labelSchema = z.string().min(1).max(225);
 
 export const GMAIL_ACTIONS: readonly IntegrationActionSpec[] = [
@@ -173,10 +180,11 @@ export const GMAIL_ACTIONS: readonly IntegrationActionSpec[] = [
     label: "Draft a message",
     effect: "changes",
     description:
-      "Write a draft in the captain's Gmail; nothing is sent. to and cc are addresses (Ada Park <ada@example.com>), body is plain text, and reply_to, a message's id, makes it a reply in that message's thread; a reply names its subject too, Re: and the subject search_mail or read_message lists for that message. The app reads the draft back: as_written says whether Gmail kept it as you wrote it, and changed lists the words Gmail put in place of yours, such as a Google redirect link in place of a website's name; tell the captain about those. Its approval state controls whether the host asks.",
+      "Write a draft in the captain's Gmail; nothing is sent. to and cc are addresses (Ada Park <ada@example.com>), body is plain text, and reply_to, a message's id, makes it a reply in that message's thread; a reply names its subject too, Re: and the subject search_mail or read_message lists for that message. Write a website's name as it is: the app makes it a link with those words. The answer says whether Gmail kept your words, and which it changed. Its approval state controls whether the host asks.",
     earlier:
       "Write a draft in the captain's Gmail; nothing is sent. to and cc are addresses (Ada Park <ada@example.com>), body is plain text, and reply_to, a message's id, makes it a reply in that message's thread; a reply names its subject too, Re: and the subject search_mail or read_message lists for that message. Its approval state controls whether the host asks.",
     input: outgoingSchema,
+    warns: linksWarn,
   },
   {
     name: "send_message",
@@ -184,10 +192,11 @@ export const GMAIL_ACTIONS: readonly IntegrationActionSpec[] = [
     effect: "sends",
     scope: recipientsScope,
     description:
-      "Send a message from the captain's Gmail, with the same input as draft_message, so a reply names its subject. The app saves it as a draft, reads it back and sends that draft only when Gmail kept it as written: when Gmail changed any of it, such as a website's name it turned into a Google redirect link, nothing is sent, the draft stays in Gmail, and the refusal names the words and the draft. Do not send it again then: the captain corrects the draft in Gmail and sends it from there. Where Gmail's server offers no sending to the account, it writes the draft, sends nothing and says so. Its approval state controls whether the host asks before sending.",
+      "Send a message from the captain's Gmail, with the same input as draft_message, so a reply names its subject. The app saves a draft first and sends it only when Gmail kept your words; otherwise nothing is sent. Where Gmail's server offers no sending to the account, it writes the draft, sends nothing and says so. Its approval state controls whether the host asks before sending.",
     earlier:
       "Send a message from the captain's Gmail, with the same input as draft_message, so a reply names its subject. Where Gmail's server offers no sending to the account, it writes the draft instead, sends nothing and says so. Its approval state controls whether the host asks before sending.",
     input: outgoingSchema,
+    warns: linksWarn,
   },
 ];
 
@@ -278,13 +287,15 @@ function textOf(message: Message): string {
     .trim();
 }
 
-/** A new message's fields as create_draft and send_message take them. */
+/** A new message's fields as create_draft takes them; its plain words stay beside the HTML, for a mail app that shows no other. */
 function outgoing(input: Outgoing): Record<string, unknown> {
+  const html = formattedEmail(input.body);
   return {
     to: input.to.map(plainAddress),
     ...(input.cc?.length ? { cc: input.cc.map(plainAddress) } : {}),
     ...(input.subject !== undefined ? { subject: input.subject } : {}),
     body: input.body,
+    ...(html !== undefined ? { htmlBody: html } : {}),
     ...(input.reply_to ? { replyToMessageId: input.reply_to } : {}),
   };
 }
@@ -343,6 +354,7 @@ async function readBack(
       ...(email.cc ? { cc: email.cc } : {}),
       ...(email.subject !== undefined ? { subject: email.subject } : {}),
       body: email.body,
+      formatted: formattedEmail(email.body) !== undefined,
       reply: email.reply_to !== undefined,
     },
     held as GmailDraft,
@@ -360,6 +372,16 @@ function after(words: string, error: unknown): unknown {
   return new Error(message);
 }
 
+/** The links a click opens through Google's own page, as an answer names them. */
+const linksOf = ({ throughGoogle }: DraftCheck) =>
+  throughGoogle.length > 0
+    ? {
+        links_through_google: namedLinks(throughGoogle),
+        // i18n-exempt: words served to the crew, which stay English
+        note: "Each link reads as you wrote it, and a click on one opens Google's notice page first, which leads to that address. Tell the captain.",
+      }
+    : {};
+
 /** Write a draft that sends nothing, and answer whether Gmail kept it as written. */
 async function draftOnly(
   gmail: GoogleTool,
@@ -369,7 +391,8 @@ async function draftOnly(
   try {
     const { saved, check } = await readBack(gmail, email, written);
     const quoted = check.quoted ? { quotes_the_answered_mail: true } : {};
-    if (check.changes.length === 0) return { ...saved, as_written: true, ...quoted };
+    if (check.changes.length === 0)
+      return { ...saved, as_written: true, ...quoted, ...linksOf(check) };
     return {
       ...saved,
       as_written: false,
@@ -420,7 +443,7 @@ async function sendAsApproved(gmail: GoogleTool, email: Outgoing): Promise<Integ
   if (check.changes.length > 0) return heldBack(saved, check.changes);
   try {
     const sent = await gmail("send_message", { draftId: saved.draft }, true);
-    return answer({ sent: sent.id, thread: sent.threadId ?? saved.thread });
+    return answer({ sent: sent.id, thread: sent.threadId ?? saved.thread, ...linksOf(check) });
   } catch (error) {
     // i18n-exempt: words served to the crew, which stay English
     const words =

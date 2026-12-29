@@ -9,11 +9,13 @@ import { seedTask } from "../../../tasks/seedTask";
  * (method bounded; the captain's yes is to an email's exact words):
  *
  * An email goes out at most once, and only while the draft Gmail holds,
- * read back after the captain's yes, is the email they approved; in every
+ * read back after the captain's yes, shows its reader the recipients,
+ * subject and words they approved, with every link leading to the address
+ * its words name, directly or through Google's redirect page; in every
  * other case nothing goes out, no second draft is written, and the captain
  * is told where the draft is.
  *
- * Bound: one email under one yes; four ways Gmail's server stores it; Google
+ * Bound: one email under one yes; six ways Gmail's server stores it; Google
  * asking the captain about any of the three calls a send makes; and at each
  * question nothing, the app quitting and opening again, the captain editing
  * the draft in Gmail, or deleting it.
@@ -34,23 +36,53 @@ const EMAIL = {
   subject: "Paid: invoice 2214",
   body: "Hi Lena,\n\nPaid today. The receipt is on ada-park.com.\n\nAda",
 };
-const APPROVED = { to: ["lena@ortiz-studio.com"], subject: EMAIL.subject, body: EMAIL.body };
+const APPROVED = { to: ["lena@ortiz-studio.com"], subject: EMAIL.subject, words: EMAIL.body };
 
-const REDIRECT =
-  "https://www.google.com/url?q=http://ada-park.com&amp;source=gmail&amp;ust=1792771200000000&amp;sa=E";
+const redirect = (site: string) =>
+  `https://www.google.com/url?q=http://${site}&source=gmail&ust=1792771200000000&sa=E`;
+const inHtml = (address: string) => address.replaceAll("&", "&amp;");
+/** The link's address in both parts, its visible words as they were written. */
+const redirected = (draft: StoredDraft, site: string) => {
+  draft.body = draft.body.replace("ada-park.com", () => redirect(site));
+  draft.html = draft.html.replace("http://ada-park.com", () => inHtml(redirect(site)));
+};
+/** How Gmail's server stores the email, and whether it is still the one approved. */
 const STORES = {
-  "as written": undefined,
-  "with the link rewritten": (draft: StoredDraft) => {
-    draft.body = draft.body.replace("ada-park.com", REDIRECT.replaceAll("&amp;", "&"));
-    draft.html = draft.html.replaceAll(/(http:\/\/)?ada-park\.com/g, REDIRECT);
+  "as written": { approved: true },
+  "with Google's redirect behind the link": {
+    approved: true,
+    change: (draft) => redirected(draft, "ada-park.com"),
   },
-  "with the link rewritten in its HTML part alone": (draft: StoredDraft) => {
-    draft.html = draft.html.replace("http://ada-park.com", REDIRECT);
+  "with the link's words rewritten": {
+    approved: false,
+    change: (draft) => {
+      redirected(draft, "ada-park.com");
+      draft.html = draft.html.replace(
+        ">ada-park.com<",
+        () => `>${inHtml(redirect("ada-park.com"))}<`,
+      );
+    },
   },
-  "with another recipient": (draft: StoredDraft) => {
-    draft.cc = ["someone@example.com"];
+  "with a redirect to another page": {
+    approved: false,
+    change: (draft) => redirected(draft, "ada-park.example"),
   },
-} satisfies Record<string, ((draft: StoredDraft) => void) | undefined>;
+  "with a redirect to another page in its HTML part alone": {
+    approved: false,
+    change: (draft) => {
+      draft.html = draft.html.replace("http://ada-park.com", inHtml(redirect("ada-park.example")));
+    },
+  },
+  "with another recipient": {
+    approved: false,
+    change: (draft) => {
+      draft.cc = ["someone@example.com"];
+    },
+  },
+} satisfies Record<string, { approved: boolean; change?: (draft: StoredDraft) => void }>;
+
+/** The words a reader of the HTML part sees. */
+const shown = (html = "") => html.replace(/<br>/g, "\n").replace(/<[^>]*>/g, "");
 
 const TOOLS = ["create_draft", "get_draft", "send_message"] as const;
 type Tool = (typeof TOOLS)[number];
@@ -84,7 +116,7 @@ async function happens(world: GoogleWorld, event: Event): Promise<void> {
   if (event === "a deletion") held.clear();
   if (event === "an edit")
     for (const draft of held.values()) {
-      draft.body = EDITED;
+      draft.body = draft.body.replace("Paid today", "Paid yesterday");
       draft.html = draft.html.replace("Paid today", "Paid yesterday");
     }
 }
@@ -119,9 +151,10 @@ async function broken(world: GoogleWorld, { stores, asked }: Case, task: string)
   google.held.clear();
   google.knobs.keepsLinks = true;
   let written = 0;
+  const store: { approved: boolean; change?: (draft: StoredDraft) => void } = STORES[stores];
   google.knobs.onStored = (draft) => {
     written += 1;
-    STORES[stores]?.(draft);
+    store.change?.(draft);
   };
   google.knobs.confirm.clear();
   for (const tool of TOOLS) if (asked[tool]) google.knobs.confirm.add(tool);
@@ -129,7 +162,7 @@ async function broken(world: GoogleWorld, { stores, asked }: Case, task: string)
   const outcome = await send(world, task, asked);
   const { get_draft: atRead, send_message: atSend } = asked;
   const changed =
-    stores !== "as written" ||
+    !store.approved ||
     atRead === "an edit" ||
     atRead === "a deletion" ||
     atSend === "a deletion" ||
@@ -140,10 +173,10 @@ async function broken(world: GoogleWorld, { stores, asked }: Case, task: string)
   if (more.length > 0) found.push(`sent ${google.sent.length} times`);
   if (written !== 1) found.push(`wrote ${written} drafts`);
   if (sent) {
-    const { to, cc, subject, body } = sent;
-    const approved = atSend === "an edit" ? { ...APPROVED, body: EDITED } : APPROVED;
+    const { to, cc, subject, htmlBody } = sent;
+    const approved = atSend === "an edit" ? { ...APPROVED, words: EDITED } : APPROVED;
     if (changed || stopped) found.push("sent");
-    if (JSON.stringify({ to, cc, subject, body }) !== JSON.stringify(approved))
+    if (JSON.stringify({ to, cc, subject, words: shown(htmlBody) }) !== JSON.stringify(approved))
       found.push(`sent other words: ${JSON.stringify(sent)}`);
     if (outcome.kind !== "ran") found.push(`sent, and told ${outcome.kind}`);
   } else {
@@ -165,7 +198,7 @@ describe("an email goes out only as it was approved", () => {
     const cases: Case[] = Object.keys(STORES).flatMap((stores) =>
       askings().map((asked) => ({ stores: stores as Case["stores"], asked })),
     );
-    expect(cases).toHaveLength(4 * 3 * 5 * 5);
+    expect(cases).toHaveLength(6 * 3 * 5 * 5);
     const found: string[] = [];
     const lane = async (first: number) => {
       const world = await googleWorld(cleanup);

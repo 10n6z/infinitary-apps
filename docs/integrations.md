@@ -1018,9 +1018,21 @@ Where Gmail's tool list names no `send_message`, `send_message` writes the draft
 An email goes out only as the person approved it,
 or not at all (issue #3301):
 Gmail's server writes the stored mail itself,
-and it puts a Google redirect link in place of each website's name,
+and in an email handed over as plain text it puts a Google redirect link in place of each website's name,
 in the plain text and in the HTML part it adds ([google/mcp#69](https://github.com/google/mcp/issues/69)),
 so a yes to the plain name was sent as something else.
+No request turns the rewriting off,
+but of a hyperlink the server keeps the visible words and changes only the address behind them ([anthropics/claude-code#94247](https://github.com/anthropics/claude-code/issues/94247)).
+So an email that may name a website goes to Gmail as HTML beside its plain text (`formattedEmail.ts`),
+each address and name a hyperlink of those very words;
+a file's name, such as `README.md`, stays words.
+Any other email goes as plain text alone.
+Google's redirect opens a notice page first,
+which leads to the address the redirect names,
+and the approval card says so before the yes (`IntegrationAsk.warns`):
+on a crewmate's, the first mate's and a grouped card,
+on one asked ahead,
+and on Google's own question about a send no card of Infinitary's came before.
 After the yes,
 `send_message` writes the email as a draft,
 reads the draft back and compares it with what was approved (`draftCheck.ts`):
@@ -1032,6 +1044,13 @@ and every address in its HTML part,
 in a link,
 a picture or the words,
 which must be one the approved text holds.
+Of an email written as HTML the comparison also reads the words its HTML part shows,
+and takes a redirect only where it opens the address the approved words name (`webAddresses.ts`):
+behind a link whose own words are that address,
+and in place of the name in the plain part,
+which a few mail apps show instead.
+Google's page cuts an address at a bare `&` or `#` and reads a `+` as a space,
+so a redirect that left one of those unescaped opens another address and counts as a change.
 Line endings, spaces at a line's end and empty lines at the text's end are not a difference, since mail carries them its own way.
 Only `get_draft` reads a draft: Gmail's server refuses one to `get_message`, and refuses a reply to one.
 The same draft is then sent by its id, which Google's reference says goes out as it is.
@@ -1042,7 +1061,7 @@ and the captain corrects the draft in Gmail and sends it from there.
 A clicked send says so on its own timeline line; one that ran under a standing yes has no click to say it, so the service notes the same words on the task's timeline (`IntegrationAnswer.heldBack`).
 A draft that cannot be read back, or whose writing has an unknown outcome, is not sent either, and the refusal says where to look.
 `draft_message`, and a send Gmail offers no sending for, answer with the same comparison: `as_written`, and `changed` with the words.
-While Google's server rewrites links, an email that names a website therefore stops at a draft; no request turns the rewriting off.
+Those answers and a send's name the links that open through Google's page (`links_through_google`), so a crewmate whose send ran under a standing yes, with no card before it, can tell the person.
 
 A reply may carry Gmail's own quote of the mail it answers under the approved text,
 as Google's server adds on some accounts ([anthropics/claude-code#119768](https://github.com/anthropics/claude-code/issues/119768)):
@@ -1535,13 +1554,16 @@ renewals and the sign-out never ask and are recorded as the sign-in's,
 an earlier version's key file moves once,
 onto the same entry after an interruption and only once Secrets is unlocked,
 and a computer without Secrets keeps no sign-in.
-`src/core/integrations/providers/google/gmailSends.test.ts` clicks a send whose website name Gmail's stand-in stores as Google's redirect link and finds nothing sent,
+`src/core/integrations/providers/google/formattedEmail.test.ts` writes the HTML of an email that names a website, and none for one that names none.
+`src/core/integrations/providers/google/gmailSends.test.ts` clicks a send that names a website and finds it sent with the name as approved,
+Google's redirect behind it and named in the answer;
+then one whose visible name Gmail's stand-in stores as the redirect link and finds nothing sent,
 the draft kept,
 and the changed words and the draft's page in the refusal and on the timeline,
 the same under Always allow,
 a send whose draft was taken but never answered for reported as not sent,
 and a draft's answer telling the two cases apart (issue #3301).
-`src/core/integrations/providers/google/gmailSends.bounded.test.ts` runs one approved email through all 300 cases of how Gmail stores it,
+`src/core/integrations/providers/google/gmailSends.bounded.test.ts` runs one approved email through all 450 cases of how Gmail stores it,
 which of its three calls Google asks about,
 and a restart,
 an edit or a deletion of the draft at each question,
@@ -1551,7 +1573,9 @@ with never a second draft.
 `src/core/integrations/providers/google/draftCheck.test.ts` puts 2,000 generated emails,
 from a fixed seed,
 through the comparison as Gmail stores them,
-and 2,000 more for each of eleven ways one can come back changed.
+half with their links through Google's redirect,
+and 2,000 more for each of fifteen ways one can come back changed.
+`src/core/orchestrator/integrationApprovalCard.links.test.ts` finds the line on Google's page once on each approval card for an email with a link, and on none without.
 `src/core/integrations/providers/google/gmail.test.ts` holds Gmail's look and the reads and files around it: the look tells each conversation that gets mail in the inbox by its id alone, asking Google nothing, and with a rule's search words only the conversations whose new mail matches them, in the same search, waits a minute for new mail and starts again from now for another mailbox or a cursor from before the move to Gmail's MCP server; mail from the second where two looks meet is told once, by the later look; a reply in a conversation a rule already told fires that rule again, through the scheduler; search words that would leave the look's parentheses are refused when a rule is saved; `read_message` reads a conversation as its newest message in the inbox and refuses naming both a message and a conversation; and a file saves from Gmail's own API until February 1, 2027 and is refused from then without asking Gmail.
 `tests/e2e/integrations-google.spec.ts` signs in from the Google chip by keys against the stand-in, through Google's notice, which takes the focus, reads what it uses and where it goes, and opens nothing until its accept or after its Cancel, and has a message arriving fire a rule to the first mate, which hears only the words naming the conversation, fenced as data from outside.
 Its own-client tests set up the person's own Google client by keys in development and packaged runs, opening Google's Personal mode page and, after the kept file, consent for that client, and move a sign-in made with Infinitary's retired client to the person's own: Sign in again opening the setup, a refused Web client file, Stops on a date, and a stopped client's Set up again; `src/core/integrations/providers/google/googleClientSetup.test.ts` reads the client file, keeps nothing it refuses, refuses a new sign-in without an own client, reads one made with Infinitary's retired client as needing a sign-in that sends nothing to Google, renews one made with a development run's own client until a kept own client takes the next sign-in, and turns a sign-in to Sign in again when another client replaces its own; `src/renderer/src/settings/GoogleClientSetup.test.ts` reads the row's client states and draws none from the `retiring` fact an older home sends, as `PhoneGoogleClientTests` does on the phone.

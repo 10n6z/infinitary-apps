@@ -1,13 +1,27 @@
 import { entitiesRead, htmlAddresses, htmlText, withoutQuote } from "./mailHtml";
+import {
+  addressesHeld,
+  addressesNamed,
+  isHeld,
+  namesAddress,
+  redirectsRead,
+  redirectTarget,
+  webAddresses,
+} from "./webAddresses";
 
 /**
  * Whether the draft Gmail holds is the email the person approved
  * (docs/integrations.md, "Google"). Gmail's MCP server writes the message
- * itself from the text it is handed: it can put its own redirect link in
- * place of a website's name (google/mcp#69), and it adds an HTML part, the
- * one most readers see. So the app reads the draft back and compares its
- * recipients, subject and plain text with the approved ones, and every
- * address in its HTML part with those the approved text holds.
+ * itself from what it is handed: it can put its own redirect link in place
+ * of a website's name or behind a hyperlink (google/mcp#69), and it adds an
+ * HTML part, the one most readers see. So the app reads the draft back and
+ * compares its recipients, subject and words with the approved ones, and
+ * every address in its HTML part with those the approved text holds.
+ *
+ * An email the app wrote as HTML too (`formattedEmail.ts`) may go through
+ * Google's redirect: behind words that stay as approved, or in place of
+ * them in the plain part a few mail apps show, and only where the redirect
+ * opens the very address those words name.
  */
 
 /** The email as it was approved. */
@@ -16,6 +30,8 @@ export type ApprovedEmail = {
   cc?: readonly string[];
   subject?: string;
   body: string;
+  /** The app wrote it as HTML too, its websites as hyperlinks (`formattedEmail`). */
+  formatted: boolean;
   /** It answers a mail, whose quote Gmail may add under the text. */
   reply: boolean;
 };
@@ -45,28 +61,84 @@ export type DraftCheck = {
   changes: DraftChange[];
   /** Gmail quoted the mail this one answers under the approved text. */
   quoted: boolean;
+  /** The words of each link that opens its address through Google's redirect page. */
+  throughGoogle: string[];
 };
 
 export function checkDraft(approved: ApprovedEmail, draft: GmailDraft): DraftCheck {
   const { own, quoted } = approved.reply
     ? withoutQuote(draft.htmlBody ?? "")
     : { own: draft.htmlBody ?? "", quoted: false };
+  const plain = draft.plaintextBody ?? "";
   const changes: DraftChange[] = [
     ...listChange("to", approved.to, draft.toRecipients),
     ...listChange("cc", approved.cc, draft.ccRecipients),
     ...listChange("bcc", undefined, draft.bccRecipients),
     ...subjectChange(approved.subject, draft.subject),
-    ...textChanges(approved.body, draft.plaintextBody ?? "", quoted),
+    ...textChanges(
+      approved.body,
+      approved.formatted ? redirectsRead(approved.body, plain) : plain,
+      quoted,
+    ),
   ];
+  const { shown, strange, throughGoogle } = approved.formatted
+    ? hyperlinks(approved.body, own)
+    : { shown: [], strange: strangeAddresses(approved.body, own), throughGoogle: [] };
+  for (const change of shown)
+    if (!changes.some((told) => told.stored === change.stored && told.approved === change.approved))
+      changes.push(change);
   const told = changes.map((change) => change.stored).join("\n");
-  const held = addressesHeld(approved.body);
-  for (const address of new Set([
-    ...htmlAddresses(own),
-    ...webAddresses(entitiesRead(htmlText(own))),
-  ]))
-    if (!isHeld(address, held) && !told.includes(address))
-      changes.push({ where: "link", approved: "", stored: address });
-  return { changes, quoted };
+  for (const address of new Set(strange))
+    if (!told.includes(address)) changes.push({ where: "link", approved: "", stored: address });
+  return { changes, quoted, throughGoogle };
+}
+
+/** The addresses the HTML Gmail made of a plain email links or shows, and the approved text does not hold. */
+function strangeAddresses(approved: string, html: string): string[] {
+  const held = addressesHeld(approved);
+  return [
+    ...htmlAddresses(html).map(({ address }) => address),
+    ...webAddresses(entitiesRead(htmlText(html))),
+  ].filter((address) => !isHeld(address, held));
+}
+
+/**
+ * What a reader of the HTML part gets of an email the app wrote as HTML: the
+ * words it shows where they differ (`shown`), each address that is not the
+ * one its link's own words name in the approved text (`strange`), and the
+ * links whose address opens through Google's redirect page.
+ */
+function hyperlinks(
+  approved: string,
+  html: string,
+): { shown: DraftChange[]; strange: string[]; throughGoogle: string[] } {
+  // In HTML a line ends at a tag; its source's own line ends are spaces.
+  const words = entitiesRead(htmlText(html.replace(/\s+/g, " ")));
+  const held = addressesNamed(approved);
+  const strange: string[] = [];
+  const throughGoogle = new Set<string>();
+  for (const { address, words: link } of htmlAddresses(html)) {
+    const named = (opens: string) =>
+      isHeld(opens, held) && (link === undefined || namesAddress(link, opens));
+    if (named(address)) continue;
+    const target = redirectTarget(address);
+    if (link !== undefined && target !== undefined && named(target)) throughGoogle.add(link);
+    else strange.push(address);
+  }
+  return {
+    shown: wordChanges(linesShown(approved), linesShown(words)),
+    strange,
+    throughGoogle: [...throughGoogle],
+  };
+}
+
+/** A text's lines as HTML draws them: a run of spaces as one, and no empty lines, which the plain text keeps. */
+function linesShown(text: string): string {
+  return text
+    .split(/\r\n?|\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** An address without the name beside it: Ada Park <ada@example.com> is ada@example.com. */
@@ -143,77 +215,7 @@ function wordChanges(approved: string, stored: string): DraftChange[] {
   );
 }
 
-// Each pattern starts only where a run of its characters does, or reads a bounded
-// scheme, so a long text with no address in it is still read in one pass.
-/** An address with its scheme, up to a space, a quote or an angle bracket. */
-const SCHEMED = /(?<![\p{L}\p{N}])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s<>"]+/giu;
-/** A website's name with no scheme, as a mail program makes a link of it: example.com/page. */
-const NAMED_SITE =
-  /(?<![\p{L}\p{N}@/._-])(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}@-])(?::\d+)?(?:[/?#][^\s<>"]*)?/gu;
-const MAILBOX = /(?<![\w.!#$%&'*+=?^{|}~-])[\w.!#$%&'*+=?^{|}~-]+@[\p{L}\p{N}.-]+/gu;
-
-/** The web addresses a text holds, each without the punctuation that ends its sentence. */
-function webAddresses(text: string): string[] {
-  return [...text.matchAll(SCHEMED), ...text.matchAll(NAMED_SITE)].map(
-    ([address]) => endings(address).at(-1) ?? address,
-  );
-}
-
-const ENDS_A_SENTENCE = /[.,;:!?'")\]}>。，、；：！？）」』”’]$/u;
-/** Words written without spaces can follow an address at once: 见example.com吧. */
-const UNSPACED =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u;
-
-/** No sentence closes an address with more marks than this; a longer run is not read further. */
-const MOST_ENDINGS = 16;
-
-/**
- * Where an address found in running text may end, longest first: a mail
- * program leaves out the punctuation after it, and programs differ on how
- * much, so each shorter reading is the same address.
- */
-function endings(found: string): string[] {
-  const all = [found];
-  const unspaced = found.search(UNSPACED);
-  let text = unspaced > 0 ? found.slice(0, unspaced) : found;
-  if (text !== found) all.push(text);
-  while (ENDS_A_SENTENCE.test(text) && all.length < MOST_ENDINGS) {
-    text = text.slice(0, -1);
-    all.push(text);
-  }
-  return all;
-}
-
-/** An address in one spelling: its host lowered, its odd characters escaped, with no slash at its end. */
-function canonical(address: string): string {
-  try {
-    return new URL(address).href.replace(/\/$/, "");
-  } catch {
-    return address;
-  }
-}
-
-/** Every address the approved text holds, as a link in the HTML part may spell it. */
-function addressesHeld(text: string): Set<string> {
-  const held = new Set<string>();
-  for (const [found] of text.matchAll(SCHEMED))
-    for (const address of endings(found)) held.add(canonical(address));
-  // A name with no scheme is linked with either.
-  for (const [found] of text.matchAll(NAMED_SITE))
-    for (const address of endings(found))
-      for (const scheme of ["http", "https"]) held.add(canonical(`${scheme}://${address}`));
-  for (const [found] of text.matchAll(MAILBOX))
-    for (const address of endings(found.replace(/^\W+/, "")))
-      held.add(canonical(`mailto:${address.toLowerCase()}`));
-  return held;
-}
-
-function isHeld(address: string, held: ReadonlySet<string>): boolean {
-  if (/^mailto:/i.test(address)) return held.has(canonical(address.toLowerCase()));
-  return held.has(canonical(/^[a-z][a-z0-9+.-]*:/i.test(address) ? address : `http://${address}`));
-}
-
-/** How many changes a refusal or an answer names, and how much of each. */
+/** How many changes or links a refusal or an answer names, and how much of each. */
 const MOST_NAMED = 5;
 const LONGEST_NAMED = 200;
 
@@ -267,4 +269,11 @@ export function namedChanges(changes: readonly DraftChange[]) {
     approved: cut(change.approved),
     gmail_holds: cut(change.stored),
   }));
+}
+
+/** The links that go through Google's redirect page, as an answer lists them. */
+export function namedLinks(links: readonly string[]): string[] {
+  const more = links.length - MOST_NAMED;
+  // i18n-exempt: words served to the crew, which stay English
+  return [...links.slice(0, MOST_NAMED).map(cut), ...(more > 0 ? [`${more} more`] : [])];
 }

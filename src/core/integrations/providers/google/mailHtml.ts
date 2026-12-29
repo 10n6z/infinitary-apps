@@ -115,16 +115,27 @@ const ADDRESSED = new Set([
   "ping",
 ]);
 
+/** An address a tag holds; `words` is what a reader clicks when the tag is a hyperlink. */
+export type HtmlAddress = { address: string; words?: string };
+
 /** Every address the HTML's tags hold, in order. */
-export function htmlAddresses(html: string): string[] {
-  const held: string[] = [];
-  for (const { start, end } of tagsOf(html))
-    for (const [name, value] of attributesOf(html.slice(start, end))) {
-      if (value && ADDRESSED.has(name)) held.push(value);
+export function htmlAddresses(html: string): HtmlAddress[] {
+  const tags = [...tagsOf(html)];
+  return tags.flatMap(({ start, end, name: tag }, index) => {
+    const addresses = attributesOf(html.slice(start, end)).flatMap(([name, value]) => {
       if (name === "style")
-        for (const url of value.matchAll(/url\(\s*["']?([^"')]*)/gi)) held.push(url[1] ?? "");
-    }
-  return held;
+        return [...value.matchAll(/url\(\s*["']?([^"')]*)/gi)].map((url) => url[1] ?? "");
+      return value && ADDRESSED.has(name) ? [value] : [];
+    });
+    if (tag !== "a") return addresses.map((address) => ({ address }));
+    // A second hyperlink ends an open one, as a browser reads them.
+    let next = index + 1;
+    while (next < tags.length && !["a", "/a"].includes(tags[next]?.name ?? "")) next += 1;
+    const words = entitiesRead(htmlText(html.slice(end, tags[next]?.start)))
+      .replace(/\s+/g, " ")
+      .trim();
+    return addresses.map((address) => ({ address, words }));
+  });
 }
 
 /** The classes Gmail and its MCP server put on the quote of the mail a reply answers. */
@@ -133,7 +144,8 @@ const QUOTE_CLASSES = new Set(["gmail_extra", "gmail_quote", "gmail_quote_contai
 /**
  * A reply's HTML without Gmail's quote of the mail it answers, and whether
  * it holds one: the first element Gmail marks as the quote, up to its own
- * closing tag. A body the app sent is plain text, so no such mark is its own.
+ * closing tag. The app puts no class on a body it writes, so no such mark is
+ * its own.
  */
 export function withoutQuote(html: string): { own: string; quoted: boolean } {
   let open: { start: number; name: string; depth: number } | undefined;
