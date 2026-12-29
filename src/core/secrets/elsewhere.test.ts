@@ -327,9 +327,9 @@ describe("Secrets used from a computer that runs work", () => {
       const stop = join(cwd, "stop");
       const started = join(cwd, "started");
       const script = join(cwd, "wait.sh");
-      // Only this test's last lines write `stop`. A failed test removes the folder. A killed run
-      // keeps it, and its worker lives on while this program does, so the loop also counts down,
-      // for longer than the load clock ever lets this test run.
+      // Only this test's last lines write `stop`. After a failed test the folder is removed, which
+      // ends the loop. Nothing removes it once a run's worker is killed too, so the loop also
+      // counts down, for longer than the load clock ever lets this test run.
       const polls = waitCap(BUDGET.timeout) / 50;
       await writeFile(
         script,
