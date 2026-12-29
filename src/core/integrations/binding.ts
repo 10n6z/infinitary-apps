@@ -299,6 +299,12 @@ export type IntegrationAnswer = {
   refused?: "refused" | "invalid";
   /** A refusal's words from the place itself, which end `text` after the app's own (`PlaceError`). */
   said?: string;
+  /**
+   * A send the app stopped because the place holds something other than what
+   * was approved: the person is told too, on their click's line or, when a
+   * standing yes let it run, on one of its own. No agent reads this fact.
+   */
+  heldBack?: true;
   /** A task's call kept for the captain's approval card: the id of the ask that waits there. */
   asking?: string;
   /**

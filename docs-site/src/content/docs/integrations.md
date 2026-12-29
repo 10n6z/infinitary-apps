@@ -133,6 +133,9 @@ Google asks you itself before your first mate or crew reads or changes what othe
 So Google's reads and changes start at **Google asks**: Infinitary does not ask, and Google's question is the only one.
 Labels, drafts and changes to your own events, docs and sheets then go with no question.
 Sending a message still starts at **Asks you**, so Infinitary asks before each send.
+After your yes, Infinitary saves the message as a draft, reads back what Gmail kept, and sends that draft only if it is as you approved.
+While Gmail's server for AI agents turns a website's name into a Google redirect link, a message that names one stays a draft.
+The task then says which words Gmail changed and where the draft is, and you correct it in Gmail and send it from there.
 Set any action to **Asks you** to have Infinitary ask before it too; **Allow for this task** then covers one doc or one sheet.
 
 When Google asks, Infinitary shows the question on a card that names Gmail, Calendar, Drive, Docs or Sheets as asking, with the reason your first mate or crewmate gave, and each of Google's choices as its own button, in Google's words.

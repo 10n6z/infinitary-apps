@@ -710,6 +710,7 @@
   "recordNoteReviewRepairAssessmentStarted": "An independent assessment of the repair to {head} started: {title}.",
   "recordNoteReviewReturnWaitsForComputer": "{computer} went out of reach while the fix was read for its reviewer; it goes to the reviewer once {computer} is back",
   "recordNoteReviewSameChange": "review at {reviewed} covers {head}: the same change",
+  "recordNoteSendHeldBack": "{place}'s {call} sent nothing: {why}",
   "recordNoteTaskBacklogFirstmate": "Your first mate moved this started task back to the backlog. Its work is kept, and it waits for your word.",
   "recordNoteTaskBacklogFirstmateWhy": "Your first mate moved this started task back to the backlog. Its work is kept, and it waits for your word. {why}",
   "recordNoteTaskBacklogYou": "You moved this started task back to the backlog. Its work is kept, and it waits for your word.",

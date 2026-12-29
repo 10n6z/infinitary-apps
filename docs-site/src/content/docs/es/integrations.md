@@ -133,6 +133,9 @@ Google te pregunta por su cuenta antes de que tu primer oficial o tu tripulació
 Por eso las lecturas y los cambios de Google empiezan en **Pregunta Google**: Infinitary no pregunta, y la pregunta de Google es la única.
 Las etiquetas, los borradores y los cambios en tus propios eventos, documentos y hojas se hacen entonces sin preguntar.
 Enviar un mensaje sigue empezando en **Te pregunta**, así que Infinitary pregunta antes de cada envío.
+Tras tu sí, Infinitary guarda el mensaje como borrador, relee lo que Gmail conservó y envía ese borrador solo si está como lo aprobaste.
+Mientras el servidor de Gmail para agentes de IA convierta el nombre de un sitio web en un enlace de redirección de Google, un mensaje que nombre un sitio se queda en borrador.
+La tarea dice entonces qué palabras cambió Gmail y dónde está el borrador, y tú lo corriges en Gmail y lo envías desde allí.
 Pon cualquier acción en **Te pregunta** para que Infinitary también pregunte antes; entonces **Permitir para esta tarea** abarca un documento o una hoja.
 
 Cuando Google pregunta, Infinitary muestra la pregunta en una tarjeta que nombra a Gmail, Calendar, Drive, Documentos u Hojas de cálculo como quien pregunta, con el motivo que dio tu primer oficial o tu tripulante, y con cada opción de Google como un botón propio, en las palabras de Google.

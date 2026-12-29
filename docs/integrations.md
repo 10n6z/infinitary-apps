@@ -947,7 +947,18 @@ On Google's question about the call a sends action is named for, never a step (`
 `IntegrationsService` keeps each Always choice it sends to Google, per connection, in `place-keeps.json` (its action, call, choice, label, asker and time, at most 32, through `IntegrationPlaceKeeps`), and Settings shows the newest one for the action's own call under the action, saying Gmail stopped asking and, by the action's rule, that Infinitary still asks before each send not already allowed another way or that sends go with no question (`ActionPlaceKept`, `IntegrationPlaces.tsx`); a connection signed out or replaced forgets its choices, since Gmail may ask that one again.
 A click runs the action again and sends that one choice once with Google's request state to the first call of that action with the same service, tool and arguments.
 The calls of the action that finished before Google asked, on any of its services, are kept for that retry and answer it in place of reaching Google again, so a read Google asked about is not asked about again and a change never happens twice; `create_spreadsheet` puts a question about adding its tabs or rows to the captain this way, and its retry makes no second sheet (`GoogleRun`, `mcp.ts`).
-They are kept in the app's memory only, never on disk, until the retry takes them, the sign-in goes or the app quits, and at most for the days Google content is kept (`GoogleKeptCalls`, `keptCalls.ts`); a retry that finds them gone runs the reads again, and runs nothing when one of them changed or sent something, saying so to the crew.
+A send reads its draft back again on that retry, since the draft may have changed while the question waited, unless the question was about that reading.
+They are kept in the app's memory only,
+never on disk,
+until the retry takes them,
+the sign-in goes or the app quits,
+and at most for the days Google content is kept (`GoogleKeptCalls`,
+`keptCalls.ts`);
+a retry that finds them gone runs the reads again,
+and when one of them changed or sent something it runs no change but the one the captain answered for,
+saying so to the crew,
+since that change would happen twice (`GoogleRun.lost`).
+An action whose stopped call names what its earlier step made goes on from there: a send whose question names its draft reads and sends that draft, and writes no second one.
 When a call that changed or sent something finished before Google asked, such as Drive's `create_file` before Sheets names a new sheet's tabs, the question carries words naming it with the id Google gave (`GoogleConfirm.ran`), and the crew hears them with every outcome of that question, Not now and a refusal before it runs included.
 Not now, which sends nothing, is offered only on a question with no Don't allow, since Google ends the call the same way for both.
 A pick that is not one of Google's choices, or any choice but once, is refused, and no other ask joins that card.
@@ -993,9 +1004,55 @@ A computer that runs work and does not take work on the home's contract major is
 A saved file stays until the task closes, or until Google's words would go (30 days, or Delete Google content), whichever is first ([Task retention](task-retention.md#words-from-outside)).
 Words read inside a saved file reach the crewmate unmarked, and Google's notice says so.
 A message read is its plain text, or its HTML read as text in one pass over it, so markup a sender never closes cannot slow the app's own process.
-`draft_message` is `create_draft` and `send_message` is `send_message`, with plain addresses, since Gmail's MCP server takes no display names; a reply names its message, and Gmail's server keeps it in the thread, and an address or subject with a line break is refused before anything is asked.
+`draft_message` is `create_draft`,
+read back with `get_draft`,
+and `send_message` is those two and then Gmail's `send_message` of that draft,
+with plain addresses,
+since Gmail's MCP server takes no display names;
+a reply names its message,
+and Gmail's server keeps it in the thread,
+and an address or subject with a line break is refused before anything is asked.
 A reply names its subject too, `Re:` and the subject `search_mail` or `read_message` lists for the message it answers, and one without is refused before anything is asked (INF-9048): the app reads no mail to make one, since Google asks the person before that read, a second Gmail question for one send.
 Where Gmail's tool list names no `send_message`, `send_message` writes the draft instead, sends nothing and says so.
+
+An email goes out only as the person approved it,
+or not at all (issue #3301):
+Gmail's server writes the stored mail itself,
+and it puts a Google redirect link in place of each website's name,
+in the plain text and in the HTML part it adds ([google/mcp#69](https://github.com/google/mcp/issues/69)),
+so a yes to the plain name was sent as something else.
+After the yes,
+`send_message` writes the email as a draft,
+reads the draft back and compares it with what was approved (`draftCheck.ts`):
+its recipients,
+with no hidden copy,
+its subject,
+its plain text,
+and every address in its HTML part,
+in a link,
+a picture or the words,
+which must be one the approved text holds.
+Line endings, spaces at a line's end and empty lines at the text's end are not a difference, since mail carries them its own way.
+The same draft is then sent by its id, which Google's reference says goes out as it is.
+On a difference nothing is sent:
+the refusal names the approved words Gmail changed and the draft's page in Gmail as the app's own words,
+and what stands there now as Google's,
+and the captain corrects the draft in Gmail and sends it from there.
+A clicked send says so on its own timeline line; one that ran under a standing yes has no click to say it, so the service notes the same words on the task's timeline (`IntegrationAnswer.heldBack`).
+A draft that cannot be read back, or whose writing has an unknown outcome, is not sent either, and the refusal says where to look.
+`draft_message`, and a send Gmail offers no sending for, answer with the same comparison: `as_written`, and `changed` with the words.
+While Google's server rewrites links, an email that names a website therefore stops at a draft; no request turns the rewriting off.
+
+A reply may carry Gmail's own quote of the mail it answers under the approved text,
+as Google's server adds on some accounts ([anthropics/claude-code#119768](https://github.com/anthropics/claude-code/issues/119768)):
+the comparison leaves out what the HTML part marks as that quote and the plain lines a line ending in a colon introduces,
+and `draft_message` says it is there (`quotes_the_answered_mail`).
+Google asks the person nothing for their own draft unless an administrator sets it to, so one send still brings one question of Gmail's at most (INF-9048).
+The draft is read again after each question,
+since the person may edit it in Gmail while the question waits;
+only a reading Google itself asked about is not repeated,
+or it would be asked about without end,
+so an edit made after allowing that reading goes out as the person left it.
 Gmail tells `message_received` ("A message arrives") every five minutes from `search_threads` over the inbox with `THREAD_VIEW_IDS_ONLY`, which Google answers without asking the person: each conversation with mail received between the cursor and a minute ago is one item, oldest first, its summary naming the conversation's id.
 An item's id is the conversation's in that look's window, never the conversation's own: a rule drops an item id it already carried, so a reply in a conversation it told fires again, and a look repeated from the same cursor names the same ids.
 Google asks the person before anything reads a sender, subject or text from someone else's mail, and a look runs with nobody to ask, so an event carries no words of the mail; the crewmate reads it with `read_message`'s `thread`, where Google's question reaches the person on its own card, as above.
@@ -1441,7 +1498,59 @@ The panel caller's cases in `service.test.ts` list and show only what a manifest
 `src/core/secrets/programBroker.test.ts` starts nothing once the program changed after its use was prepared, still starts after its data file changed, and hides the key in a failed start's words.
 `tests/e2e/integrations-mcp.spec.ts` adds the stand-in by keyboard, reads through an Always allow card, refuses one change with Not now, runs another with Only this time, and changes the read’s state by keyboard; it also opens Edit command from the menu at the end of the row, verifies focus on Runs, and checks that Escape closes the editor and returns focus to the menu button.
 It then adds the stand-in that asks for a sign-in by keyboard, signs in through the stand-in's page, and sees the row open on its tools.
-`src/core/integrations/providers/google/googleIntegration.test.ts` signs in to a stand-in Google (`tests/helpers/googleStandIn.ts`, its sign-in answering in Google's documented shapes, its revoke ending every lasting key one account gave the same client, and `tests/helpers/googleMcpStandIn.ts`, Gmail's and Calendar's MCP servers with the tools, arguments and question Google's own servers list) through the loopback with PKCE and every permission: a sign-in that carries no accept of Google's notice opens no page and asks Google nothing (INF-949), a declined or partial consent keeps nothing, a sign-in while an MCP server is named Google is refused before the browser opens, a cancel ends the wait, reads run, a message written to steer an agent reaches the crewmate and the first mate fenced as data from outside with the marks it forged broken, and a rule's list hears only its conversation, fenced (INF-951), an HTML-only message full of markup that never closes reads as its words, a label, a draft and a send are kept as asks that run once on the click, a send Gmail took before the connection dropped or it failed is unknown and never sent again, a send Gmail's server does not list is kept as a draft and says nothing was sent, Google's question about a call raises its own card and runs the call only with the choice the captain picked, a client not marked for agents and a service turned off each put their line and Google Cloud's page on the row while the sign-in stands and renews no more until Check now, a service's 429 holds that service alone, for Retry-After when Google gives one, until midnight Pacific when the body names a daily limit, and otherwise for a minute doubling to an hour, the access renews before it runs out and after a refusal, Google refusing the lasting key asks for a new sign-in, removal revokes and forgets the key in Secrets, and no key reaches the view, discovery or the facts file; against real Secrets on disposable custody (`tests/helpers/integrationKeys.ts`), renewals and the sign-out never ask and are recorded as the sign-in's, an earlier version's key file moves once, onto the same entry after an interruption and only once Secrets is unlocked, and a computer without Secrets keeps no sign-in.
+`src/core/integrations/providers/google/googleIntegration.test.ts` signs in to a stand-in Google (`tests/helpers/googleStandIn.ts`,
+its sign-in answering in Google's documented shapes,
+its revoke ending every lasting key one account gave the same client,
+and `tests/helpers/googleMcpStandIn.ts`,
+Gmail's and Calendar's MCP servers with the tools,
+arguments and question Google's own servers list) through the loopback with PKCE and every permission:
+a sign-in that carries no accept of Google's notice opens no page and asks Google nothing (INF-949),
+a declined or partial consent keeps nothing,
+a sign-in while an MCP server is named Google is refused before the browser opens,
+a cancel ends the wait,
+reads run,
+a message written to steer an agent reaches the crewmate and the first mate fenced as data from outside with the marks it forged broken,
+and a rule's list hears only its conversation,
+fenced (INF-951),
+an HTML-only message full of markup that never closes reads as its words,
+a label,
+a draft and a send are kept as asks that run once on the click,
+a send Gmail took before the connection dropped or it failed is unknown,
+names its draft and is never sent again,
+a send Gmail's server does not list is kept as a draft and says nothing was sent,
+Google's question about a call raises its own card and runs the call only with the choice the captain picked,
+a client not marked for agents and a service turned off each put their line and Google Cloud's page on the row while the sign-in stands and renews no more until Check now,
+a service's 429 holds that service alone,
+for Retry-After when Google gives one,
+until midnight Pacific when the body names a daily limit,
+and otherwise for a minute doubling to an hour,
+the access renews before it runs out and after a refusal,
+Google refusing the lasting key asks for a new sign-in,
+removal revokes and forgets the key in Secrets,
+and no key reaches the view,
+discovery or the facts file;
+against real Secrets on disposable custody (`tests/helpers/integrationKeys.ts`),
+renewals and the sign-out never ask and are recorded as the sign-in's,
+an earlier version's key file moves once,
+onto the same entry after an interruption and only once Secrets is unlocked,
+and a computer without Secrets keeps no sign-in.
+`src/core/integrations/providers/google/gmailSends.test.ts` clicks a send whose website name Gmail's stand-in stores as Google's redirect link and finds nothing sent,
+the draft kept,
+and the changed words and the draft's page in the refusal and on the timeline,
+the same under Always allow,
+a send whose draft was taken but never answered for reported as not sent,
+and a draft's answer telling the two cases apart (issue #3301).
+`src/core/integrations/providers/google/gmailSends.bounded.test.ts` runs one approved email through all 300 cases of how Gmail stores it,
+which of its three calls Google asks about,
+and a restart,
+an edit or a deletion of the draft at each question,
+and finds it sent at most once,
+only as approved,
+with never a second draft.
+`src/core/integrations/providers/google/draftCheck.test.ts` puts 2,000 generated emails,
+from a fixed seed,
+through the comparison as Gmail stores them,
+and 2,000 more for each of eleven ways one can come back changed.
 `src/core/integrations/providers/google/gmail.test.ts` holds Gmail's look and the reads and files around it: the look tells each conversation that gets mail in the inbox by its id alone, asking Google nothing, and with a rule's search words only the conversations whose new mail matches them, in the same search, waits a minute for new mail and starts again from now for another mailbox or a cursor from before the move to Gmail's MCP server; mail from the second where two looks meet is told once, by the later look; a reply in a conversation a rule already told fires that rule again, through the scheduler; search words that would leave the look's parentheses are refused when a rule is saved; `read_message` reads a conversation as its newest message in the inbox and refuses naming both a message and a conversation; and a file saves from Gmail's own API until February 1, 2027 and is refused from then without asking Gmail.
 `tests/e2e/integrations-google.spec.ts` signs in from the Google chip by keys against the stand-in, through Google's notice, which takes the focus, reads what it uses and where it goes, and opens nothing until its accept or after its Cancel, and has a message arriving fire a rule to the first mate, which hears only the words naming the conversation, fenced as data from outside.
 Its own-client tests set up the person's own Google client by keys in development and packaged runs, opening Google's Personal mode page and, after the kept file, consent for that client, and move a sign-in made with Infinitary's retired client to the person's own: Sign in again opening the setup, a refused Web client file, Stops on a date, and a stopped client's Set up again; `src/core/integrations/providers/google/googleClientSetup.test.ts` reads the client file, keeps nothing it refuses, refuses a new sign-in without an own client, reads one made with Infinitary's retired client as needing a sign-in that sends nothing to Google, renews one made with a development run's own client until a kept own client takes the next sign-in, and turns a sign-in to Sign in again when another client replaces its own; `src/renderer/src/settings/GoogleClientSetup.test.ts` reads the row's client states and draws none from the `retiring` fact an older home sends, as `PhoneGoogleClientTests` does on the phone.

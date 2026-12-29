@@ -752,6 +752,7 @@
   "recordNoteReviewRepairAssessmentStarted": "Začalo nezávislé posouzení opravy na verzi {head}: {title}.",
   "recordNoteReviewReturnWaitsForComputer": "Počítač {computer} se dostal mimo dosah, zatímco se oprava četla pro posuzovatele; k posuzovateli se dostane, jakmile bude {computer} zpět",
   "recordNoteReviewSameChange": "posouzení verze {reviewed} pokrývá verzi {head}: stejná změna",
+  "recordNoteSendHeldBack": "{call} v {place} nic neodeslalo: {why}",
   "recordNoteTaskBacklogFirstmate": "Váš první důstojník přesunul tento spuštěný úkol zpět do backlogu. Jeho práce zůstává zachována a úkol čeká na vaše slovo.",
   "recordNoteTaskBacklogFirstmateWhy": "Váš první důstojník přesunul tento spuštěný úkol zpět do backlogu. Jeho práce zůstává zachována a úkol čeká na vaše slovo. {why}",
   "recordNoteTaskBacklogYou": "Tento spuštěný úkol byl vámi přesunut zpět do backlogu. Jeho práce zůstává zachována a úkol čeká na vaše slovo.",

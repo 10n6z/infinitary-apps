@@ -731,6 +731,7 @@
   "recordNoteReviewRepairAssessmentStarted": "Uma avaliação independente do reparo em {head} começou: {title}.",
   "recordNoteReviewReturnWaitsForComputer": "{computer} ficou fora de alcance enquanto a correção era lida para o revisor; ela vai para o revisor assim que {computer} voltar",
   "recordNoteReviewSameChange": "a revisão em {reviewed} cobre {head}: a mesma mudança",
+  "recordNoteSendHeldBack": "{call} em {place} não enviou nada: {why}",
   "recordNoteTaskBacklogFirstmate": "Seu imediato moveu esta tarefa iniciada de volta para o Backlog. O trabalho dela fica guardado, e ela aguarda sua palavra.",
   "recordNoteTaskBacklogFirstmateWhy": "Seu imediato moveu esta tarefa iniciada de volta para o Backlog. O trabalho dela fica guardado, e ela aguarda sua palavra. {why}",
   "recordNoteTaskBacklogYou": "Você moveu esta tarefa iniciada de volta para o Backlog. O trabalho dela fica guardado, e ela aguarda sua palavra.",
