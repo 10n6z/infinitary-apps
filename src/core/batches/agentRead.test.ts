@@ -4,7 +4,6 @@ import * as panel from "../../../resources/runbooks/batches/panel/words";
 import { EXPORT, home, LEGEND, PARSER, REPO } from "../../../tests/helpers/ownBatchesHome";
 import { insertTask } from "../../../tests/helpers/prCiHarness";
 import type { BatchLine } from "../prompts/batchLines";
-import { seedProject } from "../workspace/seedProject";
 import { type BatchesAsk, readBatches } from "./agentRead";
 import { batchesViewOf } from "./viewSources";
 
@@ -125,7 +124,7 @@ describe("the batches as an agent reads them", () => {
 
   it("narrows to one task's lines, and says where a task or a project has none", async () => {
     const at = await openBatch();
-    seedProject(at.db, { id: "repo-notes", name: "notes", path: "/code/notes" });
+    at.addProject({ id: "repo-notes", name: "notes", path: "/code/notes" });
     insertTask(at.tasks, { id: "notes05", repoId: "repo-notes", title: "Tidy the notes" });
     insertTask(at.tasks, { id: "spare06", repoId: REPO, title: "Spare" });
     const meter = keyOf(at, PARSER.id).split("-")[0] as string;

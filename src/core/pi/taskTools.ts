@@ -1455,10 +1455,7 @@ const TASKS_QUERY_OBJECT = Type.Object(TASKS_QUERY_PARAMETERS);
 /** The `tasks` query also lists projects and their folders (INF-1217). */
 const PROJECTS_PARAMETER = Type.Optional(Type.Boolean({ description: "List project folders" }));
 const BATCHES_PARAMETER = Type.Optional(
-  Type.Boolean({
-    description:
-      "What the Batches panel shows: line, open batch, left out, last day; project or key narrows",
-  }),
+  Type.Boolean({ description: "Batches panel's content; project or key narrows" }),
 );
 
 export const TIMELINE_PAGING_RESTART =

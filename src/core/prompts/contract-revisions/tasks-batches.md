@@ -5,7 +5,7 @@ Until now the first mate and a crewmate could read one change's batch place from
 
 What the first mate and every crewmate are now told:
 
-- `tasks` takes `batches`: what the Batches panel shows, the line, the open batch, the changes left out and the last day's batches; `project` or `key` narrows it.
+- `tasks` takes `batches`: the Batches panel's content, which `project` or `key` narrows. The reads list below says what that content is.
 - `infinitary-app-axi state`'s list of reads ends by naming that command, since the first mate looks for the batches there.
 
 An unsafe data reader still holds no `tasks`.
