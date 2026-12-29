@@ -87,12 +87,6 @@ export class WorkflowEvidenceService {
        * by any name (`GitEndpoint.createdBy`): a run on one is the task's own.
        */
       createdBranches?: (taskId: string) => readonly string[];
-      /**
-       * Whether that computer's crewmate is told a short read watches only its
-       * own runs and may ask with `watch` (`read-workflow-watch.md`). One that
-       * is not asks for every run it reads, as its tool still promises.
-       */
-      asksRunWatchElsewhere?: (deviceId: string) => boolean;
       now?: () => number;
     },
   ) {}
@@ -119,11 +113,8 @@ export class WorkflowEvidenceService {
       if (input.jobId === undefined) {
         const { run, workflows } = await this.resolveRun(context, runId);
         const list = await workflows.jobs(runId);
-        const { deviceId } = context;
-        const asked =
-          input.watch === true ||
-          (deviceId !== undefined && this.options.asksRunWatchElsewhere?.(deviceId) === false);
-        const created = deviceId ? (input.created ?? []) : [];
+        const asked = input.watch === true;
+        const created = input.created ?? [];
         return `${formatShortRunRead(run, list)}\n${this.observe(taskId, { run, list }, { asked, created })}`;
       }
       const jobId = integer(input.jobId, "jobId");
