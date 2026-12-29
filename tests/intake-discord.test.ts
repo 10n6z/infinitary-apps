@@ -69,7 +69,7 @@ describe("a reply to a person on Discord", () => {
         "answered",
         thanks(`Thank you, @${login}, for the report.`),
       );
-      expect(decision.reasons.join(" "), login).toContain(`Mention @${login}`);
+      expect(decision.reasons?.join(" "), login).toContain(`Mention @${login}`);
       expect(posted).toEqual([]);
     }
   });
