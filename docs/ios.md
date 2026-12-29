@@ -738,14 +738,24 @@ On the back a sent reply's notes take the same row with a quiet bar, naming what
 A lit part, on the Mac and the phone alike, is a rounded tint reaching 4 points past its words inside the body's own inset, and a queued part's bar sits in that inset where its words start, on the right in a right-to-left language.
 A link in the body, an address written as words among them (`docs/card-authoring.md`), opens in the device's default browser, and a draft button puts its words at the start of the message box, unsent.
 A block of text to take out shows the bridge's Copy in its corner (`docs/card-authoring.md`, "Text to take out"); a tap copies its shown text through the web view, and where WebKit refuses the copy the page hands the text to `UIPasteboard` inside the captain's own tap (`copy` in `cardHost.ts`, `CardWebView`).
-A crewmate's browser on its card is a strip naming Browser, the page's site and who is driving, read from its task's record; its button names the computer.
+A crewmate's browser on its card is a strip naming Browser, the page's site and who is driving, read from its task's record; its button opens the browser on the phone ("A task's browser" below).
 Its line wraps and is never cut: the button goes under it, and then the label above it, where sharing the row would leave the line less than 200 points at the default Text Size, as beside Open browser on an upright iPhone (`PhoneBrowserRow`, `PhoneBrowserRowTests`).
-A request to take over a crewmate's browser stays on Home with its thread while the captain holds its page on a computer, as it stays docked beside the page there (`docs/task-browser.md`, "The request beside the page"): its strip reads you have control, its open-browser choice names the computer and sends nothing, and a reply from its field rides the card's thread, so it shows in the column beside the page and reaches the crewmate with the fact that the captain holds its browser (`browserHeld` on `thread-reply`).
+A request to take over a crewmate's browser stays on Home with its thread while the captain holds its page on a computer,
+as it stays docked beside the page there (`docs/task-browser.md`,
+"The request beside the page"):
+its strip reads you have control,
+its open-browser choice opens the page again,
+and a reply from its field rides the card's thread,
+so it shows in the column beside the page and reaches the crewmate with the fact that the captain holds its browser (`browserHeld` on `thread-reply`).
 The strip reads its task's record again whenever the board row's turn or last write moves (`PhoneRecord.browserLineRead`), since the computer notes each take and return of the browser on the record while the crewmate's turn stays as it was.
 It reads it again each time the computer comes in reach too, because the cards that draw it can land before reach, when a record's read is refused, and the board can land before reach or come back unchanged.
 `PhoneBrowserStripTests` holds the computer's answer to the feed read until the board has landed, then checks the line gets its words once the phone is in reach.
 A lone or marked card stays; an ordinary reply with another card declares its departure to the core.
-Settings and browser doors name the computer where they must be used and send no action, and so do a Secrets card's own choices, which need the computer's confirmation, except a bring's Don't bring and Read it, which hand nothing out and are sent like any other choice.
+Settings doors name the computer where they must be used and send no action,
+and so do a Secrets card's own choices,
+which need the computer's confirmation,
+except a bring's Don't bring and Read it,
+which hand nothing out and are sent like any other choice.
 A Secrets use's approval card instead shows the phone's own Only this time and Not now,
 and Allow for this task when the home's `formats` lists the task kind and every use on the card can take it;
 a card that gives a secret to a connection or a key field shows its one Allow instead of both;
@@ -1807,6 +1817,46 @@ then at most every two seconds when the board moved or the computer said its ans
 It needs the closed rows the first board read leaves out, so it asks for them and lists nothing until they are in; after a reconnect it keeps its last whole reading until then.
 The `tasks-rest` part drives it.
 
+### A task's browser
+
+The phone shows a task's browser and takes it over (`docs/task-browser.md`, "From a phone").
+`PhoneBrowserPage` in the shared package holds the page's fact, its newest picture and every ask; `PhoneBrowserScreen` and `PhoneBrowserSurface` draw it.
+
+It opens three ways, each over the whole app, and all of them show one page:
+
+- **A request card's open-browser choice** asks for Face ID, a fingerprint or the passcode, then sends the card's ordinary press, which takes the page.
+  A swipe never throws it (`PhoneSwipeToDecide.opensBrowser`), since the press opens a page rather than answers.
+- **A card's strip** opens the page to watch.
+- **The record's Browser tab**, shown while the task has a browser or one that stopped, draws the page in the record with Take control and a way to the whole screen.
+
+The screen's top holds the site, which opens the address field while the captain holds the page, and a menu with Back, Forward, Reload, Copy page address, each open page and Stop browser.
+Under it sits every line the desktop's view says there now: a site's ask with its answers, an address the browser refused, Open over http, or The crewmate cannot see this page.
+The page's own dialog comes up as the desktop's does, and a request card's steps and its reply field sit behind one line under the page.
+Return control opens a sheet with the desktop's question about later tasks, Hide this page when the page offers it, and the return notice.
+
+One finger scrolls the page, a pinch zooms the picture and two fingers move a zoomed one; a tap presses there, and a long press offers iOS's own Copy, Paste and Select All.
+A page the captain took on another screen shows as watched, with a line saying so, until Take control is confirmed here once.
+A focused field raises a hidden text field whose content type follows the field's kind,
+so iOS offers saved passwords and texted codes;
+it neither corrects nor predicts,
+and an iPad's or a paired keyboard's keys go to the page as the desktop's view sends them.
+With no field focused the page's view takes those keys itself, so an iPad draws no shortcuts bar over the card's line.
+The page keeps its size while the keyboard is up, and the picture moves so the field stays in sight (`PhoneBrowserGlass`).
+Tapping the site's name opens its whole address selected, so typing replaces it.
+
+While the app is not in front, a cover hides the page from the app switcher, the watch stops and the picture is dropped; control stays with the captain.
+Nothing of a page or of what is typed is written to disk, the log or a report.
+
+`PhoneBrowserTests` holds the rules:
+no take without a fresh confirmation,
+in every order of five presses from either door, a request card's own press among them;
+no input to a page the captain does not hold, has not confirmed on this phone or is not looking at;
+one question for a page taken on another screen;
+and a touch on the drawn page landing on that same place of the page at any zoom.
+The `browser` part (`PhoneJourney`) signs in to a local test site with a password and a code in Google Chrome,
+which `phone.yml` installs on a Mac that has none (`.github/actions/google-chrome`),
+returns control and checks the crewmate was woken once.
+
 ### The computer by its name
 
 Once the phone has joined a computer, the phone's own words name that computer by the name its welcome gave (`ReadOnlySession.mac.name`) instead of "your computer" or "this computer": out of reach, refused, a change that failed, the update line, Settings' capability and conversation lines, Forget and Leave, a panel file's wait, swiping, a recording that failed and an approval still waiting.
@@ -2604,7 +2654,14 @@ A device with one lane runs its parts in the order `scripts/phone-test-plan.ts` 
 A device with several shares them longest first by the recorded part times in `scripts/phone-part-times.json`, a full gate's `part-times.json` copied whole, so its lanes end close together: a free lane takes the device's next part, a part with no recorded time starts first, and a later pass of an edited part starts only after every ordinary one.
 Replace that file with a newer full gate's `part-times.json` when the parts' times move, or with the one a check of every part dealt into jobs joins from its jobs, the phone release's among them (the `phone-part-times` artifact, `docs/testing.md`, "Native phone checks").
 A local gate asks its computer's load line for 4 processors and 8 GiB with one simulator, and 4 processors and 4 GiB more for each further one (`phoneRunNeeds` in `scripts/heavy-run-place.ts`).
-Before every part the gate uninstalls the previous part's app and UI test runner, resets the simulator's Keychain and permission answers, sets light appearance and the default type size, detaches the hardware keyboard, checks the app is gone, and starts the simulator's Face ID interface when it is not running; a simulator Xcode shut down after a failed part boots again.
+Before every part the gate uninstalls the previous part's app and UI test runner,
+resets the simulator's Keychain and permission answers,
+sets light appearance and the default type size,
+detaches the hardware keyboard,
+removes an enrolled face,
+checks the app is gone,
+and starts the simulator's Face ID interface when it is not running;
+a simulator Xcode shut down after a failed part boots again.
 The parent owns each simulator from create to delete, and passes it to the part's own process with `--simulator` beside `--xctestrun`; a lane whose simulator cannot start leaves its parts to the device's other lanes, or unstarted when it has none, and the gate names them.
 A boot, the first or a boot again, has `PHONE_BOOT_BUDGET_MS` on the load clock to finish (`phoneSimulatorBooted` in `scripts/phone-simulator.ts`, INF-3689); a boot still running then is stopped, and its lane or part fails, naming the simulator and the last step `simctl bootstatus` printed, instead of waiting for the job's own time limit.
 After every boot, the first or a boot again, no part starts on the simulator until its wallpaper prewarm has finished (`phonePrewarmFinished` in `scripts/phone-simulator.ts`, INF-6058).
