@@ -1096,13 +1096,14 @@ function diagnosticRefusal(
     return `${rule}; no review has read this version ${head.slice(0, 11)} yet.`;
   }
   if (holdsOpen(review, finding)) return undefined;
-  if (review.findings.some((item) => item.id === finding))
+  const findings = review.findings ?? [];
+  if (findings.some((item) => item.id === finding))
     // i18n-exempt: served only to the crewmate as its report tool's refusal
     return `${rule}; that review keeps ${finding} as a note that blocks nothing, so it needs no diagnostic.`;
   if (review.code === "clear")
     // i18n-exempt: served only to the crewmate as its report tool's refusal
     return `${rule}; that review cleared the code and holds no finding ${finding}.`;
-  const open = review.findings.filter((item) => findingsBlock([item])).map((item) => item.id);
+  const open = findings.filter((item) => findingsBlock([item])).map((item) => item.id);
   // i18n-exempt: served only to the crewmate as its report tool's refusal
   return `${rule}; that review holds no such finding ${finding}. The findings that block there are ${open.join(", ") || "none"}.`;
 }
