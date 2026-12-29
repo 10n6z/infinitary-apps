@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -15,10 +15,12 @@ describe.runIf(process.platform === "darwin")("which file a running Mac program 
     const away = join(dir, "Away");
     mkdirSync(app);
     const program = join(app, "program");
-    // A copy of a system program is killed for its platform signature until it is signed again, ad hoc.
-    cpSync("/bin/cat", program);
-    execFileSync("/usr/bin/codesign", ["--force", "--sign", "-", program], { stdio: "ignore" });
-    const child = spawn(program, [], { stdio: ["pipe", "pipe", "ignore"] });
+    // Never a system program: macOS 15 kills a re-signed copy of one as it starts, since it is built
+    // for arm64e, which that kernel runs only from Apple. Node is arm64 and keeps its own signature.
+    cpSync(process.execPath, program);
+    const child = spawn(program, ["-e", "process.stdin.pipe(process.stdout)"], {
+      stdio: ["pipe", "pipe", "ignore"],
+    });
     try {
       const pid = child.pid;
       if (pid === undefined) throw new Error("the program did not start");
