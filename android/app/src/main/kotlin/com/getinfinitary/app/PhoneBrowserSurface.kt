@@ -188,6 +188,7 @@ internal class PhoneBrowserGlassView(
         val another = before?.kind != next?.kind || before?.box?.width != next?.box?.width || before?.box?.height != next?.box?.height
         if (!another) return
         if (kind != null && next != null) dress(next.kind)
+        android.util.Log.i("KBPROBE", "field asks ${next != null} before=${before?.box} next=${next?.box}")
         onKeyboard(next != null)
     }
 
@@ -199,13 +200,14 @@ internal class PhoneBrowserGlassView(
         if (kind != null && isFocused) fills?.notifyViewExited(this)
         kind = next
         keyboards.restartInput(this)
+        android.util.Log.i("KBPROBE", "dress ${next != null} focused=$isFocused window=${hasWindowFocus()}")
         if (next == null) { keyboards.hideSoftInputFromWindow(windowToken, 0); return }
         if (!isFocused) requestFocus()
         // A view that took the focus in this same turn is not yet the keyboard's, so the ask waits for the next one.
         post {
             if (kind == null) return@post
             fills?.notifyViewEntered(this)
-            keyboards.showSoftInput(this, 0)
+            android.util.Log.i("KBPROBE", "showSoftInput " + keyboards.showSoftInput(this, 0) + " active=${keyboards.isActive(this)}")
         }
     }
 

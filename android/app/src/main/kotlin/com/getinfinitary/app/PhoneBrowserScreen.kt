@@ -313,7 +313,7 @@ internal fun PhoneBrowserScreen(opening: PhoneBrowserOpening, session: PhoneSess
             TopRow(page, state, session, typing, zoomed, onTyping = { typing = it }, onFit = { zoomed = false }, onClose = onClose, move = ::move)
             val fact = state.fact
             if (fact != null && fact.open) {
-                DriverRow(page, state, session, keyboard = if (typing) null else keyboard, onKeyboard = { keyboard = it }) {
+                DriverRow(page, state, session, keyboard = if (typing) null else keyboard, onKeyboard = { android.util.Log.i("KBPROBE", "button asks $it"); keyboard = it }) {
                     if (fact.own) giveBack() else returning = true
                 }
                 Lines(page, fact, state, session, opening.from)
@@ -571,12 +571,15 @@ internal fun KeyboardLeaves(up: Boolean, wanted: Boolean, left: () -> Unit) {
     val wants by rememberUpdatedState(wanted)
     val tell by rememberUpdatedState(left)
     var wasUp by remember { mutableStateOf(false) }
+    LaunchedEffect(wanted) { android.util.Log.i("KBPROBE", "wanted=$wanted up=$up") }
     LaunchedEffect(up) {
         val leaves = wasUp && !up
+        android.util.Log.i("KBPROBE", "up=$up wasUp=$wasUp wants=$wants")
         wasUp = up
         if (!leaves || !wants) return@LaunchedEffect
+        android.util.Log.i("KBPROBE", "waiting for return")
         delay(KEYBOARD_RETURNS_MS)
-        if (wants) tell()
+        if (wants) { android.util.Log.i("KBPROBE", "GIVES UP"); tell() }
     }
 }
 

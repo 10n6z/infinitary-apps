@@ -622,6 +622,7 @@ async function main() {
       recordPass(testClass, code);
       const unfinished = runUnfinished(testClass, keptReports(kept));
       const record = join(LINK_RECORDS, testClass.split(".").at(-1)!);
+      keepLinkRecord(record, watched);
       const linkWords = linkLines(testClass, watched, unfinished, testClass.split(".").at(-1)!);
       if (linkWords.length > 0) {
         keepLinkRecord(record, watched);
