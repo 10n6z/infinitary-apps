@@ -119,6 +119,9 @@ function triggerSql(set: TaskEventSet): Record<string, string> {
   };
 }
 
+/** Every trigger the sets put on `task_events`; dropping these and the sets' tables reverses them. */
+export const TASK_EVENT_SET_TRIGGER_NAMES = SETS.flatMap((set) => Object.keys(triggerSql(set)));
+
 function normalize(sql: string | null | undefined): string {
   return (sql ?? "").replace(/\s+/g, " ").trim();
 }
