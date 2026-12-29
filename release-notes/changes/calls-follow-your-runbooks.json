@@ -5,7 +5,7 @@
       "kind": "fix",
       "area": "firstmate",
       "title": "Calls follow your runbooks and use your name",
-      "body": "On a call, the first mate now follows your runbooks and saved wishes as it does when you type, including the name you asked to be called. It no longer calls you Captain. The hello at the start of a call carries no name until its first answer gives one. Some spoken replies may start slightly later.",
+      "body": "On a call, the first mate now follows your runbooks and saved wishes as it does when you type, including the name you asked to be called. The voice is told not to call you Captain; Gemini 4 Live may still say it now and then. The hello at the start of a call carries no name until its first answer gives one. Some spoken replies may start slightly later.",
       "noPicture": "The change is in what the first mate says on a call; nothing on screen looks different.",
       "provenance": {
         "origin": "change"

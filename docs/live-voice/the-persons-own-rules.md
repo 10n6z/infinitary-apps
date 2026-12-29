@@ -23,3 +23,4 @@ So the hello at the start of a call carries no name until a result gives one.
 Calls 17 and 18 of the call replay (`docs/live-voice.md`, "The call replay") hold this.
 A result that calls the person by a name has it in the request's `name`.
 `calledCaptain` lists the words that call the person Captain, and `nameLost` each result said without its name; a voice with either does not pass.
+The instructions lower these faults and do not end them: over a full replay, Gemini 4 Live says Captain in up to 4 of 125 answers and may drop the name once, and GPT-Realtime may drop it once.
