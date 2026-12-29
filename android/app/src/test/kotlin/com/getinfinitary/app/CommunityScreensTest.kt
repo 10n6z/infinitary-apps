@@ -49,6 +49,8 @@ class CommunityScreensTest : PhoneScreenFixture() {
             override val canChange = changes
             override val name = mac.name
             override fun reach(side: PhoneCommunity.Side) = PhoneCommunity.Reach.Older
+            override val itemsReach = PhoneCommunity.Reach.Older
+            override val picturesReach = PhoneCommunity.Reach.Older
         }
         val community = PhoneCommunity(home, script = null)
         compose.setContent {
