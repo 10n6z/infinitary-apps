@@ -219,12 +219,12 @@ test("the open merge card lists the task filed for a finding and the task that a
   await openRecord(page, filed.key, filed.id);
   await showRecordTab(page, "timeline");
   if (evidence) await regionShot(recordCard(page), join(evidence, "found-task-timeline.png"));
-  const said = async (id: string) =>
-    (await page.evaluate((task) => window.infinitary.tasks.detail(task), id))?.events
-      .map((event) => event.text)
-      .filter((text) => text.includes(change.key));
-  expect(await said(filed.id)).toHaveLength(1);
-  expect(await said(held.id)).toHaveLength(1);
+  // The filed task's timeline also says whose report it was filed after, so the line is read whole.
+  const holds = `holds what "${change.title}" (${change.key}) left open`;
+  for (const { id } of [filed, held]) {
+    const record = await page.evaluate((task) => window.infinitary.tasks.detail(task), id);
+    expect(record?.events.filter((event) => event.text === holds)).toHaveLength(1);
+  }
 
   // Both listed tasks are still unstarted, and the merge waits on neither.
   await showCard(page, FOUND_STORY_TITLE);
