@@ -195573,6 +195573,10 @@
                                 "type": "string",
                                 "minLength": 1
                               },
+                              "guest": {
+                                "type": "boolean",
+                                "const": true
+                              },
                               "provider": {
                                 "type": "string",
                                 "minLength": 1
@@ -195731,6 +195735,10 @@
                               "name": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "guest": {
+                                "type": "boolean",
+                                "const": true
                               },
                               "provider": {
                                 "type": "string",
@@ -197271,6 +197279,10 @@
                               "name": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "guest": {
+                                "type": "boolean",
+                                "const": true
                               },
                               "provider": {
                                 "type": "string",
