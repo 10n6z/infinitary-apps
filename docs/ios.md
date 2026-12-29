@@ -598,7 +598,11 @@ Until the body reports drawn, its web view is a 48-point placeholder that clips 
 The page itself never hides the body: on iOS 27.0, a frame hidden from accessibility inside the page stays hidden after it is shown (INF-1651).
 Native code reveals the body from the web view's own layout once its bounds hold the drawn height, never from the SwiftUI update that reads it, which runs before that layout; the footer choices and a note's one button enable at the same moment (INF-1574, INF-14163).
 The shown pane publishes `frame-drawn` for journeys from `CardWebHost.cardReady`, the same value its buttons, answers count and swipes read.
-`waitForShownBodyRevealed` requires that marker, or the separate facts host's `facts-drawn` for a merge card's strip.
+`waitForShownBodyRevealed` requires that marker and, while the shown card holds a merge card's facts strip, the strip's own `facts-drawn`.
+The strip is a second page that draws after the body,
+and its height can move the choices from the foot into the scroller,
+which builds each of them again,
+so a step that presses a choice before then can find it with no tap point.
 A revision of the card being read,
 such as another row joining an approval card,
 builds its pane again,
@@ -2846,6 +2850,8 @@ SpringBoard decides whether each touch is a system gesture before the app's own 
 The talk-tasks part therefore opens a task row's actions with a slow drag that rests before the lift, which is still touching when SpringBoard decides and opens the row by its distance (INF-6073).
 A list's pull counts only from SpringBoard's decision, so even a handed-over swipe can leave Tasks too little of its 200 points to pass the 48 that open search; the talk-tasks and fold parts pull Tasks down to its search with `pullDownOnPhone`, a slow drag across 40% of the list that rests before the lift (INF-6231).
 The card row's pan gets no action until SpringBoard has decided, so the cards parts swipe the row with `swipeRowLeft`, a fast drag across 55% of the card's title held 1.2 seconds before the lift; the row slides on by the distance it reads from the finger's own samples (INF-12059).
+A card's scroller starts no scroll before SpringBoard has decided either,
+so the keyboard-scrolling part scrolls the card under the keyboard with a drag at 75 points a second that rests before the lift.
 A switch sends no action for a touch whose touch-down and lift a busy app handles one right after the other,
 however soon SpringBoard decides,
 as Tailscale in this app's switch did in the tailscale part and a runbook's switch in the settings-pages part.
