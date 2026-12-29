@@ -326,7 +326,14 @@ describe("Secrets used from a computer that runs work", () => {
       const stop = join(cwd, "stop");
       const started = join(cwd, "started");
       const script = join(cwd, "wait.sh");
-      await writeFile(script, `: > '${started}'; while [ ! -f '${stop}' ]; do sleep 0.05; done\n`);
+      // Only this test's last lines write `stop`. A test that fails before them removes the
+      // folder, and a killed run ends the process that started the script but keeps the folder.
+      await writeFile(
+        script,
+        `: > '${started}'
+while [ ! -f '${stop}' ] && [ -d '${cwd}' ] && kill -0 $PPID; do sleep 0.05; done
+`,
+      );
       const asked = await there.inject({
         id: "deploy-gone",
         reason: "Deploy the site",
