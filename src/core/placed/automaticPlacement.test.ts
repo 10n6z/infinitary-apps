@@ -514,8 +514,8 @@ describe("Automatic on a Windows home with a Windows PC that runs work", () => {
       expect(await w.start(task, { kind: "fix" }, notes)).toEqual({
         wait: {
           kind: "other",
-          words:
-            "Waiting for a computer that can take this task. This computer: a required program was missing. Existing work stays where it started.",
+          words: "This computer: a required program was missing",
+          said: { m: "[list]", a: { "0": "placeReasonToolUnavailableHere" } },
         },
       });
       expect(w.tasks.get(task.id)?.placement).toBeNull();
