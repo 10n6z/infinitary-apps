@@ -484,8 +484,11 @@ Which of two frames had focus first comes from what no clock touches:
 - **A Tab moves on from where the last one led.**
   Tabs pressed one right after another can each hold a frame too briefly for it to be asked.
   Where every focus that may have come before another was itself left by a Tab, that other is where the Tabs led, whichever came first.
+- **A Tab that left a frame does not lead back to it.**
+  Only another Tab does, so without one that frame's next focus is its own doing.
 
-While neither settles it, the Tab vouches for no frame, and focus goes back to where Tab was pressed.
+While none of these settles it, the Tab vouches for no frame, and focus goes back to where Tab was pressed.
+Where that was a frame that has since taken focus again itself, focus goes back to the page instead.
 Tab again then moves on as usual.
 
 ### What remains

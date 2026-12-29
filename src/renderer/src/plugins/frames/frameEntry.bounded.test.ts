@@ -204,6 +204,7 @@ class Page {
     /** What the page names, which is not always what holds focus. */
     activeElement: null as FakeElement | null,
     documentElement: { hasAttribute: () => true },
+    querySelectorAll: () => this.frames,
   });
   /** The page's scripts and the frames' run on one thread, so a frame sees the page's own move too as a script's. */
   get oneThread() {
@@ -338,8 +339,8 @@ type Act = {
   run: (world: World) => void | Promise<void>;
   /** What the act alone makes of who holds focus. */
   means: (held: Held, world: World, now: number) => void;
-  /** The frame that may end with focus or without it, by when it says its press. */
-  either?: (before: FakeElement | null, world: World) => FakeFrame | null;
+  /** What else may end with focus: a frame by when it says its press, or what had focus before a Tab nobody can follow. */
+  either?: (before: FakeElement | null, world: World) => FakeElement | null;
   /**
    * Which frame its Tab reached is sure only where frames say that a script moved focus. Where they do not, focus may
    * be back where the Tab was pressed.
@@ -695,6 +696,47 @@ const tabbedWhileStalled = (caught: boolean): Act[] => [
   },
   pressIt,
 ];
+/** The same with every word on time, before or after the card has answered what the window asked it at the Tab. */
+const takesBack = (after: number): Act[] => [
+  pressIt,
+  {
+    name: `Tab from the card to the panel, and the card takes focus back after ${after} ms and hears the next key`,
+    run: ({ frames: [card, panel] }) => {
+      card.port.say("tab", 1);
+      page.move(panel, "inside");
+      clock.advance(after);
+      takeNext(card);
+    },
+    means: (held, { frames }) => {
+      held.by = frames[1];
+      held.takers.add(frames[0]);
+    },
+  },
+  pressIt,
+];
+/** The card had focus in between by the captain's own Tab, which says nothing of what it takes after the next one. */
+const TAKES_BACK_AFTER_THREE_TABS: Act[] = [
+  pressIt,
+  {
+    name: "Tab from the card to the panel, back and to the panel again, 3 ms apart, and the card takes focus",
+    run: ({ frames: [card, panel] }) => {
+      for (const [from, to] of [
+        [card, panel],
+        [panel, card],
+        [card, panel],
+      ] as const) {
+        clock.advance(3);
+        from.port.say("tab", 1);
+        page.move(to, "inside");
+      }
+      takeNext(card);
+    },
+    means: (held, { frames }) => {
+      held.by = frames[1];
+      held.takers.add(frames[0]);
+    },
+  },
+];
 /** Out to the browser's own controls by Tab and back the same way, which no page hears. */
 const ROUND_BY_TAB: Act[] = [
   pressIt,
@@ -957,11 +999,12 @@ const PASSED_BACK: Act[] = [
       clock.advance(1);
       page.move(card, "script");
     },
-    sureByScript: true,
     means: (held, { frames }) => {
       held.by = frames[1];
       held.takers.add(frames[2]);
     },
+    // With no word of scripts either could have been first, and what the card has it took: focus goes back to the page.
+    either: (_before, { box }) => (page.setup.saysScript ? null : box),
   },
 ];
 /** Chromium goes on naming the card here. */
@@ -1152,6 +1195,8 @@ const QUICK_MOVES = quickOrders("wait 6 seconds", [
 const TABS: Act[][] = [
   tabbedWhileStalled(true),
   tabbedWhileStalled(false),
+  ...[0, 3, 20].map(takesBack),
+  TAKES_BACK_AFTER_THREE_TABS,
   thirdTakes("card"),
   thirdTakes("panel"),
   PANEL_TAKES_PAGE_TAB,

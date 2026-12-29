@@ -90,8 +90,6 @@ type Channel = {
 };
 
 const channels = new WeakMap<HTMLIFrameElement, Channel>();
-/** Every frame with a channel, for the questions that go to all of them. */
-const speaking = new Set<HTMLIFrameElement>();
 /** Documents whose script took focus from the captain's typing. */
 const takers = new WeakSet<HTMLIFrameElement>();
 
@@ -173,7 +171,6 @@ export function startAdmitting(heard: () => void): () => void {
     pageHolds = false;
     pageStay = newStay(null);
     lately = [];
-    speaking.clear();
   };
 }
 
@@ -224,7 +221,6 @@ export function expectPresses(at: { readonly current: HTMLIFrameElement | null }
   if (!frame) return;
   channels.get(frame)?.port.close();
   channels.delete(frame);
-  speaking.delete(frame);
   takers.delete(frame);
   holding.delete(frame);
   if (lastHeld === frame) lastHeld = null;
@@ -249,8 +245,9 @@ export function hearPresses(frame: HTMLIFrameElement, port: MessagePort): void {
     answeredTurn: -1,
   };
   channels.set(frame, channel);
-  speaking.add(frame);
   port.onmessage = ({ data }) => {
+    // The app asks for no proof, and nothing there would ever let go of the frames noted below.
+    if (!guarding) return;
     const [word, at, byScript] = data as [string, number, boolean?];
     const { stay } = channel;
     if (word === "said") {
@@ -458,9 +455,13 @@ function surelyBefore(one: Stay, other: Stay): boolean {
  * `frame` seems to have focus, and until it says so and no other has, the Tab is taken to have moved there.
  */
 function admitByTab(tab: Tab, frame?: HTMLIFrameElement): void {
-  const begun = [...tab.begun];
+  const from = tab.stay.frame;
   // Such a stay may have come first: its own Tab then moved focus on from there.
   const tabbedOn = (each: Stay) => !lasts(each) && each.tabbedAt > Number.NEGATIVE_INFINITY;
+  // The Tab led out of its frame, and only another Tab leads back into it.
+  const begun = [...tab.begun].filter(
+    (each, _at, all) => each.frame !== from || all.some(tabbedOn),
+  );
   tab.reached = begun.find(
     (each) =>
       // Whatever began after the stay the Tab was pressed in began after that stay's end, and so after the Tab.
@@ -469,14 +470,15 @@ function admitByTab(tab: Tab, frame?: HTMLIFrameElement): void {
         (other) => other.frame === each.frame || tabbedOn(other) || beganBefore(each, other),
       ),
   );
-  if (frame && Date.now() - tab.at < TAB_MS) tab.unsaid = frame;
+  if (frame && frame !== from && Date.now() - tab.at < TAB_MS) tab.unsaid = frame;
   const spoken = tab.unsaid && channels.get(tab.unsaid);
   const unsaid = spoken && lasts(spoken.stay) ? undefined : tab.unsaid;
-  const from = tab.stay.frame;
   const first = begun.length === 0 ? unsaid : tab.reached?.frame;
   // Its document may have gone since, and the next one is not where the Tab went.
   const to = first?.isConnected && channels.has(first) ? first : from;
-  if (to === from) admitted = from;
+  // The frame Tab was pressed in has focus again: its own taking, unless Tabs surely led back there.
+  const tookBack = from !== null && first !== from && channels.get(from)?.stay !== tab.stay;
+  if (to === from) admitted = tookBack ? null : from;
   else if (to && to !== admitted) {
     if (to === frameInFocus()) admitFrame(to, tab.at);
     else admit(to, tab.at);
@@ -493,7 +495,7 @@ function askOthers(): void {
   const stay = pageHolds ? pageStay : admitted && channels.get(admitted)?.stay;
   if (!stay || stay === askedSince) return;
   askedSince = stay;
-  for (const each of speaking) if (each !== admitted) ask(each);
+  for (const each of otherFrames(admitted)) ask(each);
 }
 
 /** Whether the captain may have put focus in a frame `frame` then took it from, though nothing proves they did. */
@@ -567,10 +569,11 @@ function ask(frame: HTMLIFrameElement, answered?: () => void): void {
   channel.port.postMessage("ask");
 }
 
-/** Every frame that can say where focus went, but `frame`. */
-export function otherFrames(frame: HTMLIFrameElement): HTMLIFrameElement[] {
-  for (const each of speaking) if (!each.isConnected) speaking.delete(each);
-  return [...speaking].filter((each) => each !== frame);
+/** Every frame that can say where focus went, but `frame`: from the page, since a list here would keep frames long gone. */
+export function otherFrames(frame: HTMLIFrameElement | null): HTMLIFrameElement[] {
+  return [...document.querySelectorAll("iframe")].filter(
+    (each) => each !== frame && channels.has(each),
+  );
 }
 
 /**
