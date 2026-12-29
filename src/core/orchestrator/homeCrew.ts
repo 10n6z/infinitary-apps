@@ -8,7 +8,6 @@ import { isFolderRepair } from "@shared/routingPolicy";
 import { claudeRunOutTarget } from "../accounts/claudeAccountCardsHost";
 import type { CredentialHealthService } from "../accounts/credentialHealthService";
 import { activateOneActiveAndMoveTasks } from "../accounts/oneActiveSwitch";
-import { appToolCommandsOn } from "../axi/appToolSwitch";
 import { withoutBrowserAttachment } from "../browser/browserPolicy";
 import type { openTaskChannel, startTaskBrowsers } from "../browser/homeTaskBrowsers";
 import { selectorsAttachment } from "../computers/accountChoice";
@@ -340,6 +339,8 @@ export function startHomeCrew({
     ...(later.projectPanels ? { projectPanels: later.projectPanels } : {}),
     forgeAccounts: (host) => forgeSignIns.accounts(host),
     theirStories,
+    projectReading: (computerId, origin, account) =>
+      automaticPlacement.projectReading(computerId, origin, account),
     forgeAccountOf: (host, user) => {
       const key = forgeSignIns.keyOfUser(host, user);
       const login = forgeSignIns.loginOfUser(host, user);
@@ -432,9 +433,6 @@ export function startHomeCrew({
     personalVersion: async (plugins) => (await homePersonalSet.current(plugins)).version,
     runbooks,
     build: host.app.version,
-    // Each runtime's switch, read at each crewmate's open (docs/axi-commands.md, "The switch").
-    appToolCommands: (backend) =>
-      appToolCommandsOn("crewmate", backend, { version: host.app.version, env: process.env }),
     source: () => readSelfSourceAsync(sourceLocation),
     sessions: sessionFactories,
     machines: placed,
@@ -543,6 +541,7 @@ export function startHomeCrew({
       void credentialHealth.tick(now);
       // The sign-ins where projects live, on the same tick (PR 1.2).
       void forgeSignIns.checkHealth();
+      supervisor.organizationWaits.tick();
     },
     jobEnds,
     hasRunningJobs: (taskId) =>
@@ -575,6 +574,7 @@ export function startHomeCrew({
         effect?.();
       });
     },
+    heldPartSince: (taskId, since) => ledger.heldPartSince(taskId, since),
     ...changeDelivery.settleHooks,
     sendDraftOnly: changeDelivery.sendDraftOnly,
     // An integration's ask runs through its binding, a reader's web page
