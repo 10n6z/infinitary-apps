@@ -1,7 +1,8 @@
 import { realpathSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { type FolderWatcher, watchFolder } from "../folderWatch";
+import type { FolderWatcher } from "../folderWatch";
+import { watchTree } from "../treeWatch";
 import { errorText } from "./errorText";
 import { isPanelFolder } from "./liveWorkspace";
 import type { PersonalExtensionsOptions } from "./personalExtensionsOptions";
@@ -23,7 +24,9 @@ export type WorkspaceWatchHost = {
 /**
  * The watch on the personal workspace: a change rescans it after a short
  * debounce.
- * The watcher (../folderWatch.ts) can miss a save on a Mac: a new watch
+ * The watch (../treeWatch.ts) skips installed packages and `.git`, and
+ * runs on a thread of its own on Linux, where a large removal on the main
+ * thread held it for seconds. It can miss a save on a Mac: a new watch
  * hears nothing for its first moment, and the system drops changes when
  * the disk is busy without naming them. A missed save
  * would leave the old panel drawing, so for a few seconds after each
@@ -66,8 +69,7 @@ export class WorkspaceWatch {
       // The path we have is still watchable if realpath cannot resolve it.
     }
     try {
-      this.watcher = watchFolder(dir, { recursive: true }, (_event, name) => {
-        if (typeof name === "string" && name.split(/[\\/]/)[0] === ".git") return;
+      this.watcher = watchTree(dir, () => {
         this.scheduleRefresh();
         this.lookAgain();
       });
