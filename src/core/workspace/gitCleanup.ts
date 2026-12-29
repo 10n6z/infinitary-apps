@@ -113,7 +113,7 @@ function minorOf(said: string): number {
 
 /** Reads one of the project's settings as git does, or `otherwise` where it has none. */
 type Setting = (
-  type: "bool" | "int" | undefined,
+  type: "bool" | "int" | "expiry-date" | undefined,
   name: string,
   otherwise: string,
 ) => Promise<string>;
@@ -207,6 +207,8 @@ export async function cleanUp(
           ]
         : []),
     ]);
+    if (wantsGc && named && !leftOut.includes("geometric-repack"))
+      await dropStoppedWrites(gitFolder, setting);
     if (byHand)
       await holdingGcLock(gitFolder, async () => {
         for (const command of byHand.commands) await run(command);
@@ -373,6 +375,33 @@ async function packsLeftAlone(
     Number(await setting("int", "core.deltaBaseCacheLimit", "96m")) +
     Number(await setting("int", "pack.deltaCacheSize", "256m"));
   return needed < totalmem() / 2 ? [] : [largestPack.name];
+}
+
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * Removes what stopped gits left half-written among the objects, `tmp_` files
+ * and folders older than `gc.pruneExpire`, as the `git prune` of `gc` does and
+ * none of git's jobs named alone: a stopped fetch or repack leaves a pack of
+ * up to the project's whole size (INF-14069 found 3.88 GiB in one). None
+ * younger than a day goes, whatever the setting: unlike `gc` this runs after
+ * every fetch, beside gits that may still be writing theirs.
+ */
+async function dropStoppedWrites(gitFolder: string, setting: Setting): Promise<void> {
+  const objects = join(gitFolder, "objects");
+  const namesIn = (folder: string) => readdir(folder).catch((): string[] => []);
+  const folders = (await namesIn(objects)).filter((name) => /^([0-9a-f]{2}|pack)$/.test(name));
+  const unfinished: string[] = [];
+  for (const folder of [objects, ...folders.map((name) => join(objects, name))])
+    for (const name of await namesIn(folder))
+      if (name.startsWith("tmp_")) unfinished.push(join(folder, name));
+  if (unfinished.length === 0) return;
+  const expiry = Number(await setting("expiry-date", "gc.pruneExpire", "2.weeks.ago")) * 1000;
+  const before = Math.min(expiry, Date.now() - DAY_MS);
+  for (const path of unfinished) {
+    const written = await stat(path).catch(() => undefined);
+    if (written && written.mtimeMs <= before) await rm(path, { recursive: true, force: true });
+  }
 }
 
 /** The age at which git takes a `gc.pid` as left by a `gc` that died. */

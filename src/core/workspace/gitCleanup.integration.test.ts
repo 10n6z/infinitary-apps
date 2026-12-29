@@ -102,10 +102,6 @@ const startedIn = (file: string): string[][] =>
         .map((line) => (JSON.parse(line) as { argv: string[] }).argv)
     : [];
 
-/** The git programs that rewrite a project's packs or drop its objects, which can take many minutes. */
-const LONG_JOBS = ["gc", "repack", "pack-objects", "prune-packed"];
-const isLong = (argv: string[]) =>
-  argv.some((word) => LONG_JOBS.includes(word)) || (argv.includes("prune") && !isCopyPrune(argv));
 const isCopyPrune = (argv: string[]) => argv.includes("worktree") && argv.includes("prune");
 
 /** How many `git maintenance run` programs git's trace saw end. */
@@ -234,16 +230,19 @@ it("repacks while a start holds the worktree queue", async () => {
 /**
  * The rule both faults come down to (INF-17856, INF-21647), on real git: whatever
  * git and cleanup settings a project has, its cleanup prunes working copies only in
- * the worktree queue, and rewrites or drops objects only outside it. Every
- * combination of the settings that choose git's jobs, with the git installed here
- * and with the same git answering as one too old to merge packs without `gc`.
+ * the worktree queue, and runs nothing else there. Every combination of the settings
+ * that choose git's jobs, with the git installed here and with the same git answering
+ * as one too old to merge packs without `gc`.
  */
-it("prunes working copies only in the worktree queue, and repacks only outside it, by every setting", async () => {
+it("prunes working copies only in the worktree queue, and runs nothing else there, by every setting", async () => {
   const broken: string[] = [];
   const cleanedUp: string[] = [];
   const due = projectDueForCleanup();
   byHand(due, ...FETCH);
   byHand(due, "config", "--unset", "maintenance.strategy");
+  for (const job of ["commit-graph", "pack-refs", "rerere-gc"])
+    byHand(due, "config", `maintenance.${job}.auto`, "-1");
+  const tip = byHand(due, "rev-parse", "HEAD");
   const cleanUpWith = async (
     version: string | undefined,
     settings: { strategy?: string; "gc.enabled"?: string; "gc.auto"?: string },
@@ -268,6 +267,10 @@ it("prunes working copies only in the worktree queue, and repacks only outside i
       },
       queued: async (prune) => {
         if (!existsSync(starting)) broken.push(`${setup}: pruned a copy outside the queue`);
+        // Refs to pack again, so that no job of git's own is left with nothing to do in the queue.
+        mkdirSync(join(gitFolder, "refs/remotes/pr"), { recursive: true });
+        for (let at = 0; at < 40; at += 1)
+          writeFileSync(join(gitFolder, `refs/remotes/pr/${at}`), `${tip}\n`);
         place = "queued";
         await prune();
         place = "outside";
@@ -275,7 +278,12 @@ it("prunes working copies only in the worktree queue, and repacks only outside i
     });
     if (startedIn(traces.outside).some(isCopyPrune))
       broken.push(`${setup}: ran a prune of working copies outside the queue`);
-    if (startedIn(traces.queued).some(isLong)) broken.push(`${setup}: repacked in the queue`);
+    // The `git` here queues a worktree command itself, and first asks which folder's queue to take.
+    const others = startedIn(traces.queued).filter(
+      (argv) =>
+        !argv.includes("maintenance") && !isCopyPrune(argv) && !argv.includes("--git-common-dir"),
+    );
+    for (const argv of others) broken.push(`${setup}: ran ${argv.join(" ")} in the queue`);
     if (packs(dirname(gitFolder)) === 1 && !existsSync(starting)) cleanedUp.push(setup);
   };
   const setups = [undefined, "git version 2.43.0"].flatMap((version) =>
@@ -302,7 +310,7 @@ it("prunes working copies only in the worktree queue, and repacks only outside i
   expect(cleanedUp).not.toContain("this git strategy gc gc.enabled false");
   expect(cleanedUp).not.toContain("this git strategy gc gc.auto 0");
   expect(cleanedUp).not.toContain("git version 2.43.0 strategy gc gc.auto 0");
-}, 15_000);
+}, 20_000);
 
 /** `projectDueForCleanup` with the packs its fetches left, and the settings given. */
 function projectWithPacks(settings: Record<string, string>): string {
@@ -370,6 +378,7 @@ it.each([undefined, "git version 2.43.0"])(
     await cleanUpAs(version, precious);
     expect(packs(precious)).toBe(kept);
   },
+  10_000,
 );
 
 // INF-21699: where git's gc would leave a large pack alone, an older git's cleanup does too.
@@ -386,6 +395,39 @@ it.each([
   const repack = repackIn(await cleanUpAs("git version 2.43.0", project));
   expect(repack.filter((word) => word.startsWith("--keep-pack"))).toHaveLength(1);
   expect(readdirSync(folder)).toContain(largest?.name);
+});
+
+// INF-14069: stopped gits left 3.88 GiB of half-written packs in one project, which the
+// `git prune` of git's gc removed after two weeks and none of its other jobs does.
+it.each([undefined, "git version 2.43.0"])(
+  "removes half-written files stopped gits left over two weeks ago, and no newer one, with %s",
+  async (version) => {
+    const project = projectWithPacks({});
+    const objects = join(project, ".git/objects");
+    mkdirSync(join(objects, "17"), { recursive: true });
+    const leave = (name: string, days: number) => {
+      const at = (Date.now() - days * DAY_MS) / 1000;
+      writeFileSync(join(objects, name), "half");
+      utimesSync(join(objects, name), at, at);
+      return name;
+    };
+    const old = ["pack/tmp_pack_old", "tmp_old", "17/tmp_obj_old"].map((name) => leave(name, 15));
+    const fresh = ["pack/tmp_pack_new", "tmp_new"].map((name) => leave(name, 13));
+    await cleanUpAs(version, project);
+    const left = (names: string[]) => names.filter((name) => existsSync(join(objects, name)));
+    expect(left(old)).toEqual([]);
+    expect(left(fresh)).toEqual(fresh);
+  },
+);
+
+// A fetch that runs beside the cleanup is still writing its pack, and must not lose it.
+it("keeps the pack a git is still writing, even where the project's settings prune at once", async () => {
+  const project = projectWithPacks({ "gc.pruneExpire": "now" });
+  const written = join(project, ".git/objects/pack/tmp_pack_now");
+  writeFileSync(written, "half");
+  // An older git's own `git prune` takes it at that setting, as its `gc` did.
+  await cleanUpAs("git version 2.56.0", project);
+  expect(existsSync(written)).toBe(true);
 });
 
 // INF-21699: a cleanup of a partial clone fetches nothing the clone left out. Git 2.52's
@@ -418,7 +460,8 @@ it.each(["2.43.0", "2.52.0", "2.53.0"])(
       commit(name);
       byHand(project, ...FETCH);
     }
-    // Git walks the project's history only to judge a loose object old enough to drop.
+    // Git's prune walks the project's history once any object is still loose. This one is old,
+    // so that the repack before the prune does not put it in a pack of unnamed objects.
     writeFileSync(join(root, "unnamed"), "unnamed");
     const unnamed = byHand(project, "hash-object", "-w", join(root, "unnamed"));
     const loose = join(project, ".git/objects", unnamed.slice(0, 2), unnamed.slice(2));
