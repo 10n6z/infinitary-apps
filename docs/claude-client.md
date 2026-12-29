@@ -89,7 +89,7 @@ The client's own file and command tools would then work on the wrong side, so su
   Edit,
   Write and Bash call through a tool of the app's in-process server `inside` (`CLAUDE_INSIDE_ALIASES`),
   in the session and in its helper agents.
-  Claude is still served the client's own definitions of the four, and the app's are never listed beside them.
+  Claude is still served the client's own definitions of the four.
 - **The app's tools answer as the client's** (`ClaudeInsideTools`).
   They work over the driver's exec stream, and keep what the client would have:
   a file is changed only after a read of it as it is, by the same agent;
