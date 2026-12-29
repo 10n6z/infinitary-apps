@@ -848,7 +848,11 @@ export class TaskPlacement {
     const device = settled ? (record.deviceId ?? null) : this.placementOf(record);
     const place = device ? this.options.machines?.placeOf(device) : undefined;
     return place
-      ? { kind: "computer", label: place.label, place: runsOnPlaceOf(place.said.label) }
+      ? {
+          kind: "computer",
+          label: place.label,
+          place: runsOnPlaceOf(place.said.label, place.label),
+        }
       : { kind: "here" };
   }
 

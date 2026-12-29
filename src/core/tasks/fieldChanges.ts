@@ -1,9 +1,9 @@
 import type { DecisionCards } from "@shared/decisionCards";
-import type { RunningAsFact } from "@shared/devices";
 import { englishOf, type Said, type SaidPart, said, saidList, saidPart } from "@shared/i18n/said";
 import type { Reasoning } from "@shared/reasoning";
 import type { RepoDelivery } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
+import type { PlaceFact } from "@shared/signIns";
 
 /**
  * What a task's field edit changed, as its record's note says it (docs/i18n.md,
@@ -97,10 +97,12 @@ export type RunsOnPlace =
   | { kind: "named"; name: string }
   | { kind: "as"; user: string };
 
-export function runsOnPlaceOf(label: string | RunningAsFact): RunsOnPlace {
-  return typeof label === "string"
-    ? { kind: "named", name: label }
-    : { kind: "as", user: label.a.user };
+export function runsOnPlaceOf(label: string | PlaceFact, english: string): RunsOnPlace {
+  if (typeof label === "string") return { kind: "named", name: label };
+  if (label.m === "placeRunningAs") return { kind: "as", user: label.a.user };
+  if (label.m === "placeOn") return { kind: "named", name: label.a.computer };
+  // No change message words this place, so the list item names it as the row did.
+  return { kind: "named", name: english };
 }
 
 export function runsOnChange(
