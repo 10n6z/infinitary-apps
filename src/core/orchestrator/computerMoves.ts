@@ -751,7 +751,7 @@ export class ComputerMoves {
           out = { head: home.head, branch: home.branch, repoDir: home.repoDir };
         } else if (move.from === RUNS_ON_THIS_MAC) {
           const cwd = record.worktreeDir || "";
-          await bringTaskBranch(cwd);
+          await bringTaskBranch(cwd, { whole: true });
           const { manifest } = await packWork(
             cwd,
             record.branch || "",
@@ -785,7 +785,7 @@ export class ComputerMoves {
       if (move.to === RUNS_ON_THIS_MAC) {
         const model = this.eligibility.modelOfTask(record);
         const selecting = model
-          ? this.options.accounts?.selectForSpawn(taskId, model.provider)
+          ? this.options.accounts?.selectForSpawn(taskId, model.provider, { model: model.id })
           : undefined;
         accountId = selecting instanceof Promise ? await selecting : selecting;
         if (model && this.options.accounts && !accountId)
