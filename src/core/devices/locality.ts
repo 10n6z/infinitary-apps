@@ -8,10 +8,11 @@ import { everyUsersFolder } from "../platform";
  * "Where a computer joins from"). A connection forwarded through SSH reaches
  * the home from its own loopback, so where the socket says it dialed from
  * cannot tell; the home asks before the link exists instead. It leaves a
- * fresh token in a file under `/tmp`, which only this Mac has and which every
- * user on this Mac can read, and the look over SSH reads that path there:
- * the token read back means the other end is this Mac, as the captain's user
- * or another one; anything else is another Mac. The file goes once read.
+ * fresh token in a file under a folder only this computer has and every user
+ * on it can read (`everyUsersFolder`: `/tmp`, or the shared app data folder on
+ * Windows), and the look over SSH reads that path there: the token read back
+ * means the other end is this Mac, as the captain's user or another one;
+ * anything else is another Mac. The file goes once read.
  *
  * The token is no secret, and nothing is kept that names this Mac's hardware.
  * It tells a mistake - adding the captain's own user on this Mac - from

@@ -28,6 +28,8 @@ Before each command of a task on a computer that runs work, the bare one include
   `src/core/files/sameDisk.ts`).
   A computer that lists it runs on the home's machine as another user, and its task has that user's reach.
   One with nothing there is a computer of its own, and its task keeps the full reach.
+  So is a Mac or Linux computer that asks for a full path when a home on Windows names its folder:
+  a Windows path is none of its own.
 - Any other answer, and none, says neither: nothing is read, and the task is told to ask again.
   So is a task on a computer whose own person has yet to say yes to file orders (`docs/managed-policy.md`, "A yes on this computer").
 

@@ -781,7 +781,11 @@ The window asks its first mate for the step with `JoinAtOptions.reach`, and besi
 
 Whether a computer joins from this Mac itself is this Mac's own finding, never the device's word (`onThisMac`, below, "The saved list").
 A connection forwarded through SSH reaches this Mac from its own loopback, so for a Mac added by its address the socket cannot tell; the look tells instead, before the link exists (`placeLocalityChallenge`, `src/core/devices/locality.ts`).
-This Mac leaves a fresh token in a file of its own under `/tmp`, which only this Mac has and which every user on this Mac can read, and the look reads that path there.
+This Mac leaves a fresh token in a file of its own under `/tmp`,
+or a Windows PC in its shared app data folder (`everyUsersFolder`,
+`src/core/platform.ts`),
+which only this computer has and which every user on it can read,
+and the look reads that path there.
 The token read back means the other end is this Mac, as the captain's user or another one; anything else is another Mac.
 The file goes once the look ends, holds no secret, and nothing names this Mac's hardware.
 The files command leaves the same folder for a computer that runs work to list (`docs/files/another-user.md`, "How the home knows").
