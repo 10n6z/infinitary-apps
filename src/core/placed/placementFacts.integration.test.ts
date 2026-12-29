@@ -2,10 +2,7 @@ import { createServer, type Socket } from "node:net";
 import { HERE } from "@shared/deviceNames";
 import type { DeviceView } from "@shared/devices";
 import { PROTOCOL_VERSION } from "@shared/ipc";
-import {
-  AUTOMATIC_COMPUTER,
-  PLACEMENT_FACTS_ORDER,
-} from "@shared/placement";
+import { AUTOMATIC_COMPUTER, PLACEMENT_FACTS_ORDER } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
 import { RESOURCE_ORDER, type ResourceObservation } from "@shared/resources";
 import type { ComputerSignIns } from "@shared/signIns";
