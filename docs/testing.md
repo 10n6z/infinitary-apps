@@ -788,27 +788,15 @@ So each action that keeps a download in the Actions cache names it to the cache 
 Each action removes `.actions-cache` before it ends, so no later step finds it in the checkout and git needs no rule for it.
 `tests/pnpm-action.test.ts`, `tests/electron-builder-tools.test.ts`, `tests/demo-encoder-action.test.ts` and `tests/linux-check-image-action.test.ts` save through each action on one kind of runner's folders and restore on another kind's, through a stand-in for the Actions cache (`tests/helpers/actionsCacheStandIn.ts`) that ties an entry to its paths as `actions/cache` does.
 
-## GitHub refusing a job's token
+## A checkout GitHub refuses or leaves hanging
 
-Every checkout in main's check and in a release waits while GitHub refuses the job's token, then checks out once more.
-A release once lost seven of its eight Linux package checks at `actions/checkout`: GitHub answered "Repository not found." to every job's token for about three minutes, while its status page reported no incident.
-The action's own retry is three tries about 12 to 20 seconds apart, which cannot be changed, and a failed main check is never run again, so one such refusal there held the alpha until the next merge.
-A job's first checkout cannot use a local action, since nothing of the project is on disk yet, so each checkout carries its patience in three steps of its own:
-
-1. The checkout, with an `id` and `continue-on-error: true`.
-2. "Wait until GitHub takes the job's token", which runs only after the checkout failed.
-   It asks the address the checkout's fetch reads (`info/refs?service=git-upload-pack`) with the job's token, as the checkout sends it, every 15 seconds for up to 10 minutes, naming each answer in the log.
-   The token reaches curl on its input, never its command line.
-   A failure the token did not cause, such as a missing commit, gets an answer at once, so the checkout is tried again at once.
-   Once its patience is spent it leaves a warning and lets the checkout try anyway.
-   In a job whose default working directory is its checkout, it runs from the runner's temporary folder.
-3. The same checkout again, under the same condition and with the same inputs (YAML aliases of the first's `with`, or its `env` and `run` for a plain Git checkout), without `continue-on-error`, so a second refusal still fails the job.
-
-Ten minutes is over three times the one refusal seen, and fits inside every job's time limit.
-The wait's script is a YAML anchor in each workflow file (`&wait-for-token`), the same text in every file.
-The rule covers `main.yml`, `release.yml` and every workflow they reach through a call, whatever else calls it: `verify.yml`, `source-journeys.yml`, `mac-installer.yml`, `linux-startup.yml`, `linux-packages.yml`, `mac-update.yml` and `windows.yml`.
-Workflows outside that reach, such as a branch's own check (`ci.yml`), the swept batch's own jobs (`batch-checks.yml`) and the phone release (`ios-release.yml`), still check out once.
-`tests/workflow-hygiene.test.ts` holds every checkout of those workflows to the three steps, and `tests/checkout-patience.test.ts` runs the wait against a stand-in for GitHub's git address that refuses first.
+Every checkout in every workflow is three steps (`docs/testing/a-failed-checkout.md`):
+the checkout with a time limit of its own,
+a wait until GitHub takes the job's token,
+and the same checkout once more,
+the last two only after the first failed.
+A second failure fails the job.
+`tests/workflow-hygiene.test.ts` holds every checkout to them.
 A test that reads a job's steps in order reads them through `firstTry` (`tests/helpers/releaseWorkflows.ts`), the steps that run when every checkout passes the first time.
 
 ## GitHub not answering an artifact fetch
@@ -816,7 +804,7 @@ A test that reads a job's steps in order reads them through `firstTry` (`tests/h
 Every build in a release that packages the release notes catalog fetches it with patience: the Mac signing job (`release.yml`), both Linux package builds (`linux-packages.yml`) and the Windows installer build (`windows.yml`).
 An alpha once lost its ARM64 Linux build at the catalog fetch: its GitHub-hosted runner could not reach GitHub for about four minutes, while the same run's other builds fetched the same catalog.
 `actions/download-artifact` failed with "Failed to ListArtifacts: Unable to make request: ETIMEDOUT", since its client tries a server error again but sends a request once when the connection itself fails.
-So each catalog fetch carries its patience in three steps, as a checkout does ("GitHub refusing a job's token"):
+So each catalog fetch carries its patience in three steps, as a checkout does ("A checkout GitHub refuses or leaves hanging"):
 
 1. The fetch, with an `id` and `continue-on-error: true`.
 2. "Wait until GitHub's artifact service answers", which runs only after the fetch failed.
@@ -2122,7 +2110,7 @@ and the base step the older ones later steps read (`docs/testing/older-files.md`
 It is a plain `git fetch` of those refs, the same step in each job, since `actions/checkout` fetches either every branch or a shallow history.
 The journey chooser and Mac selected journeys, every Linux source journey part, and the Android chooser use the same narrow ref set with the requested version in place of the pushed commit.
 They also fetch a named comparison base if that first fetch does not hold it, leaving an unreadable base to the selector's own refusal or fallback.
-The Linux source jobs still check that a branch holds a manually requested version before checking it out, and wait and retry if GitHub refuses the token.
+The Linux source jobs still check that a branch holds a manually requested version before checking it out.
 A pull request fetches two commits, never asks for earlier batch versions or practice versions, since a fork's commits could carry one, and so always starts at its merge commit's base parent.
 Each push of a task's branch starts `ci.yml`: one named `inf/...`, as the built-in naming runbook names a task's branch, or `fm/task-*`, as every task branch was named before (`docs/architecture.md`, "A task's branch").
 So a task's change is checked with no pull request of its own, which is how a change reaches a batch (INF-3759's plan, piece 3; "The swept batch").
