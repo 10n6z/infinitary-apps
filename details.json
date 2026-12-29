@@ -1,4 +1,5 @@
 {"version":1,"items":[
 {"id":"infinitary-panel-computers","commit":"d768aa43de771dea143fed7307e12057beed7ea5","skills":0,"cardParts":0,"panels":1,"pictures":[{"path":"preview-dark.png","sha256":"a7362d0f04cfa37faa08e8fd5d97c20c0932e9151f2bb958174bd21eee3023de","bytes":54488,"width":640,"height":512},{"path":"preview-light.png","sha256":"9302d61d21eecf35d701ed66bbeaacdbaf6744f562375c40ea55e3f8bc23feab","bytes":54238,"width":640,"height":512}]},
-{"id":"knowledge-on-decisions","commit":"8c8dc784ff86b899326395ccda8e8ede3bcb528f","skills":0,"cardParts":0,"panels":0}
+{"id":"knowledge-on-decisions","commit":"8c8dc784ff86b899326395ccda8e8ede3bcb528f","skills":0,"cardParts":0,"panels":0},
+{"id":"ship-status","commit":"bbe0f3184024bfa08cb108c7640e9e470c3bd5fe","skills":0,"cardParts":0,"panels":1,"pictures":[]}
 ]}

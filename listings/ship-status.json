@@ -1,0 +1,17 @@
+{
+  "id": "ship-status",
+  "kind": "panel",
+  "name": "Ship status",
+  "description": "See task counts, computer availability and load, provider limits, and decisions waiting for you in one panel.",
+  "author": "DrCrinkle",
+  "repository": "https://github.com/DrCrinkle/ship-status",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "bbe0f3184024bfa08cb108c7640e9e470c3bd5fe",
+      "listedOn": "2026-12-29"
+    }
+  ],
+  "repositoryId": 1516011850
+}
