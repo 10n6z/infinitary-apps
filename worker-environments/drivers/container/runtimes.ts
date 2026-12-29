@@ -88,8 +88,9 @@ export class Questions {
     return this.#ended;
   }
 
+  /** To be asked again, as of a runtime that did not answer: otherwise a container it was asked for reads as gone. */
   refuseEnded(): void {
-    if (this.#ended) throw providerFailed("the questions to container runtimes have ended", false);
+    if (this.#ended) throw providerFailed("the questions to container runtimes have ended", true);
   }
 
   /** The program's answer, refused once the questions have ended. `kill` ends the program and what it started. */

@@ -23,7 +23,7 @@ import {
 } from "../../../tests/helpers/containersHere";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
-import { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
+import { Questions, RUNTIMES } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { carryServices } from "../../../worker-environments/lib/carry.ts";
 import { sweepHomeContainers } from "../homeMove/joinedContainers";
 import { configureGitRoute } from "../hostEnv";
@@ -551,6 +551,46 @@ exec cat "${join(root, "bin", "info.txt")}"
       await swept;
       expect((await runtimeFactAmong(own.questions)("podman")).state).toBe("stopped");
       expect(asked()).toEqual(SWEEP.slice(0, at + 1));
+    },
+    20_000,
+  );
+
+  // docs/worker-environments.md: a task's container is found again after a restart. A question the
+  // quit ends while one is opened again says nothing of the container.
+  it.each([0, 1])(
+    "leaves a task's container alone when the quit cuts question %i of its opening again",
+    async (at) => {
+      gitRouteHere(await freePort(), join(root, "key"));
+      const one = task("t1");
+      const before = environments();
+      await before.open(one);
+      await before.dispose();
+      const kept = [...computer.containers.keys()];
+      expect(kept).toHaveLength(1);
+
+      standIn("docker", at);
+      const questions = new Questions(200);
+      const docker = RUNTIMES.docker(() => process.env, questions);
+      const runtime = Object.assign(computer.runtime("app"), { host: () => docker.host() });
+      const again = environments({
+        questions,
+        hostOf: () =>
+          new DriverHost({
+            driver: { command: "/bin/sh", args: [] },
+            owner: here.options.owner,
+            connect: () => inProcess(new ContainerDriver(runtime, computer.ledger())),
+          }),
+      });
+      const reopened = again.open(one).then(
+        () => "opened",
+        (error: Error) => error.message,
+      );
+      await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
+      await again.dispose();
+      expect(await reopened).toContain("have ended");
+      expect([...computer.containers.keys()]).toEqual(kept);
+      // What the driver says of itself, then the opening's own question.
+      expect(asked()).toEqual(["docker info", "docker info"].slice(0, at + 1));
     },
     20_000,
   );
