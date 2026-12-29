@@ -222,12 +222,7 @@ export function App() {
           store.showList();
         } else if (store.recording) {
           store.abandonRecording();
-        } else if (
-          // An open removal question keeps Settings, even when this Escape is for a
-          // notice above it, whose listener runs after this one.
-          store.view === "settings" &&
-          !document.querySelector("[data-ambient-own-question]")
-        ) {
+        } else if (store.view === "settings") {
           store.setView("home");
         } else if (!event.defaultPrevented && !event.isComposing && !store.recordingKeys) {
           leaveMessageField();

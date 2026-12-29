@@ -129,7 +129,7 @@ and Remove while a style of the person's own is chosen;
 the row's description then says their styles are on every computer.
 Remove only asks and deletes nothing: the row names the style, says it goes from every computer and cannot be undone, and offers Cancel, which has the focus, beside a danger Remove.
 Only that danger Remove deletes the style from every computer, so each one playing it plays Infinitary.
-Cancel or Escape keeps the style and returns the focus to the first Remove; Escape leaves Settings open wherever the focus has gone.
+Cancel, or Escape while the focus is on the question, keeps the style and returns the focus to the first Remove.
 Another style picked here or in another window closes the question.
 After the danger Remove the focus moves to the Style picker, and a removal the home refuses keeps the style and says why in the row.
 
