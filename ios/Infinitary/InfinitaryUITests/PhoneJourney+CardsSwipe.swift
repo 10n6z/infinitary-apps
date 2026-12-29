@@ -682,13 +682,15 @@ extension PhoneJourney {
     }
 
     /// Reads the card down in slow drags until `button` shows, which steps the top bar and the bottom row aside. A flick
-    /// carries this card to its end, which brings them back.
+    /// carries this card to its end, which brings them back, and so does a drag that lets go in its last stretch: each drag
+    /// goes no further than `button` needs to stand just above the screen's edge.
     private func readDown(to button: XCUIElement, in card: XCUIElement) {
         for _ in 0..<3 {
             waitForSteadyTarget(button)
             if button.isHittable, button.frame.midY < app.frame.maxY - 16 { break }
             let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: 200))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -350)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            let left = button.frame.midY - (app.frame.maxY - 60)
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -min(left, 350))), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(app.staticTexts["card-head-count"].waitForPresence(timeout: 5), "Reading must step the row aside: \(app.debugDescription)")
     }
