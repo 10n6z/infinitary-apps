@@ -58,7 +58,7 @@ vi.mock("../src/core/storage/db.ts", async (importOriginal) => {
         : actual.openInMemoryDatabase(throughVersion),
   };
 });
-// Its cases build real git projects (docs/test-cohorts.md, "Budgets").
+// Its cases build real git projects (docs/test-cohorts/served-commands-eval.md).
 vi.setConfig({ testTimeout: 10_000 });
 vi.mock("../src/core/utilityQos", async (importOriginal) =>
   (await import("./helpers/unclampedQos")).unclampedQos(importOriginal),
