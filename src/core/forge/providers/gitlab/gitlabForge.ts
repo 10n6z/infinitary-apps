@@ -205,7 +205,11 @@ export class GitLabForge implements Forge {
     this.place = forgePlace({ kind: "gitlab", host: this.host }) ?? this.host;
     this.client = new GitLabClient(this.host, options);
     this.projects = new GitLabProjects(this.host, options);
-    this.workflows = new GitLabWorkflows(this.client, () => this.projectPath());
+    this.workflows = new GitLabWorkflows(
+      this.client,
+      () => this.projectPath(),
+      () => this.defaultBranch(),
+    );
     const project = location.owner && location.name ? `${location.owner}/${location.name}` : null;
     this.api = {
       place: this.place,
