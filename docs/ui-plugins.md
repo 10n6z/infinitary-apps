@@ -1164,6 +1164,11 @@ Settings' tabs run down a column on its left (the design skill's `components/cor
 
 `Rail.tsx` measures the rail’s available height, excluding padding and the create-panel invitation, and reads the minimum from the design skill’s `--rail-body-min-height` token.
 `railRoom.ts` folds panels nearest the middle first, keeping an explicit expand (the existing false collapse record) until unpinned panels fold.
+The rail's newest explicit expand folds after every other panel,
+older expands included,
+so the panel just expanded opens and another folds in its place;
+`collapsedPanels` keeps its keys in the order they were last pressed,
+which is how a relaunch still knows the newest (`railStore.ts`).
 Top and bottom groups keep their anchored ends; equal distances fold the top panel first.
 Bodies with less than four rows of content need only their full content height.
 A fold never writes collapse or visibility settings, and room returning restores the panel.
