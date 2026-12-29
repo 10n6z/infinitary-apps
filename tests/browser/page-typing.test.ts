@@ -96,7 +96,7 @@ it.for([
   },
 );
 
-it("counts no character the page sends into a frame as it hears the key down", async () => {
+it("counts no character when the page moves the focus into a frame as it hears the key down", async () => {
   const { field } = drawn("<input><iframe></iframe>");
   const inside = document.querySelector("iframe")?.contentDocument?.body;
   if (!inside) throw new Error("no frame");

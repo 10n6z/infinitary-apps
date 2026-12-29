@@ -689,7 +689,9 @@ In the field's own document, a key does something only in the field the ref name
 - A control that is not an editable text field, a password field and a human check's field are refused with nothing typed.
   `fill` still fills a password field on a page of the crewmate's own project.
 - A field the page turns into a password field as it gets the focus, or while it is typed into, gets no character after that.
-- Typing stops twenty seconds after its command began, reading the page and waiting for its frames included, and says how far it got, so it never runs past its command's bound.
+- No new character starts once twenty seconds have passed since the command began, reading the page and waiting for its frames included.
+  The key up of the last one still goes.
+  Ten seconds of the command's bound are left for it and for the answer, which says how far the typing got.
 
 Once the captain has held the page, the field reads as the crewmate's own only when all it held before was: empty, or just what the crewmate had typed.
 
@@ -1920,14 +1922,16 @@ and reading back after a handback only a field the crewmate typed all of.
 and no key,
 a key up included,
 once the field lost the focus,
-went with its page,
-became a password field or ran past its time.
+went with its page or became a password field.
+It also holds that no new character starts past the time given,
+while the key up of the last one still goes.
 `tests/browser/page-typing.test.ts` runs that typing on a real Chromium page:
 a key sent just after the focus moved does nothing and is not counted,
 a space sent just after it moved into a frame,
 or out of the field's own,
 presses no button there,
-a character whose key press the page sends into a frame is not counted and one the page puts in itself is,
+a character is not counted when the page moves the focus into a frame as it hears the key down,
+and one the page puts in itself is,
 the page's keys go again once the typing has ended,
 a field in closed shadow roots takes its text,
 so does one on a page with a form or frame named `host`,

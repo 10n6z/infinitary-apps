@@ -512,8 +512,9 @@ export type HostBrowserPage = {
    * the field has lost the focus does nothing, unless the page moved the focus
    * into another document, such as a frame, as the key was sent: then its key
    * down or its key up goes there, never both. No key follows a key down that
-   * missed the field or comes after `withinMs`. Answers how many characters'
-   * keys reached the field. A password field gets none.
+   * missed the field. No new character starts after `withinMs`, while the key
+   * up of the last one still goes. Answers how many characters' keys reached
+   * the field. A password field gets none.
    */
   typeKeys: (target: number, text: string, withinMs: number) => Promise<HostTyped>;
   press: (key: BrowserKey) => Promise<void>;

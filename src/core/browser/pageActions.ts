@@ -50,7 +50,7 @@ const SOFT_NAV_POLLS = 16;
 const CLICK_NAV_POLLS = 8;
 /** Polls after the address or title changes, for the page to finish drawing. */
 const POST_NAV_POLLS = 2;
-/** How long after its command began typing at the cursor may go on: the command's bound, less the time its answer takes. */
+/** How long after its command began typing at the cursor may start a character: the command's bound, less the time the last key and the answer take. */
 const TYPE_KEYS_MS = TASK_BROWSER_COMMAND_MS - 10_000;
 /** Characters that are keys of their own: a line break is Enter, which can send a form, and a tab moves on. */
 const CONTROL_KEYS = /[\p{Cc}\u2028\u2029]/u;

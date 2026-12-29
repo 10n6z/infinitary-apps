@@ -87,12 +87,12 @@ describe("typing at a field's cursor", () => {
     expect(keys.map((key) => key.key)).toEqual(["a", "a", "b", "b"]);
   });
 
-  it("sends no key past its time", async () => {
+  it("starts no new key past its time, and still lets go of the last one", async () => {
     const { keys, type } = field(() => {
-      vi.advanceTimersByTime(250);
+      vi.advanceTimersByTime(300);
       return { landed: true };
     });
-    // The page answers once before the first key and twice for each character: the second is in at 1,250 ms.
+    // The page answers once before the first key and twice for each character: the second goes down at 900 ms and up at 1,200 ms.
     expect(await type(7, "abcdef", 1_000)).toEqual({ typed: 2, stopped: "time" });
     expect(keys).toHaveLength(4);
   });

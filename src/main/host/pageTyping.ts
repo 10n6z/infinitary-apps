@@ -66,9 +66,9 @@ const DRAWN = `function () {
  * `end`: each of the browser's key events there that is not the field's own is
  * cancelled before the control it was meant for hears it. `next` says why the
  * next key must wait, if it must, and whether a character has reached the field
- * since it was last asked: by its key press, which goes elsewhere when the page
- * moves the focus as it hears the key down, or by a key down the page answers
- * itself, which it cancels and no key press follows.
+ * since it was last asked: by its key press, which the field does not get when
+ * the page moves the focus as it hears the key down, or by a key down the page
+ * answers itself, which it cancels and no key press follows.
  * At the window an event names the outermost element that holds the field's
  * shadow root, so the field's own root says which of its elements has the
  * focus.
