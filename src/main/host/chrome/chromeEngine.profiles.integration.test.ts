@@ -12,10 +12,13 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { chromiumTempEnv } from "../../../../tests/helpers/browserChromiumTemp";
 import {
   chrome,
+  engine,
   engines,
+  guarded,
   local,
   NO_CLIPBOARD,
   opening,
+  PUBLIC_NAME,
   press,
   serveChromeEngineSite,
   textOf,
@@ -266,6 +269,68 @@ describe.skipIf(!chrome)("one browser's own Chrome under the managed key", () =>
     const page = await made.open({ ...open, kept: true, installedOnly: true });
     expect(page.engine?.kind).toBe("chrome");
     page.close();
+  });
+});
+
+/**
+ * How Chrome signs in to its connection guard as it opens (outside issue
+ * #2235; docs/task-browser.md, "Installed browser engines"). Chrome's own
+ * sign-in preferences, written in a scratch profile, stand in for an
+ * organization's policy, which would change the computer for every Chrome on
+ * it: installedBrowserPolicy.integration.test.ts writes a real one on a
+ * throwaway machine.
+ */
+describe.skipIf(!chrome)("Chrome's sign-in to its connection guard", () => {
+  const PROFILES = [
+    ["an empty context", undefined],
+    ["the kept profile", { kept: true }],
+  ] as const;
+
+  function engineAllowing(auth: Record<string, unknown>, kept?: { kept: true }): ChromeEngine {
+    const dir = scratchDir("chrome-sign-in-");
+    mkdirSync(join(dir, "profile"));
+    writeFileSync(join(dir, "profile", "Local State"), JSON.stringify({ auth }));
+    return engine(dir, kept);
+  }
+
+  it.each(PROFILES)("opens pages with Basic over plain http off, in %s", async (_name, kept) => {
+    const { open } = await opening();
+    const page = await engineAllowing({ basic_over_http_enabled: false }, kept).open({
+      ...open,
+      ...kept,
+    });
+    // A backslash is one Chrome escapes in its answer's address.
+    expect(await page.load(local("/facts?q=a\\b"))).toMatchObject({ ok: true });
+    guarded.length = 0;
+    // The stand-in site speaks no TLS, so only the guard's own tunnel can be seen.
+    await page.load(`https://${PUBLIC_NAME}/`);
+    expect(guarded.length).toBeGreaterThan(0);
+    page.close();
+  });
+
+  it.each(PROFILES)(
+    "declines a Chrome that answers no sign-in the guard offers, in %s",
+    async (_name, kept) => {
+      const { open } = await opening();
+      await expect(
+        engineAllowing({ schemes: "ntlm,negotiate" }, kept).open({ ...open, ...kept }),
+      ).rejects.toMatchObject({ reason: "sign-in-off" });
+    },
+  );
+
+  // Outside issue #2334: a kept site's service worker answered the browser's
+  // first page, and a worker's request answers no sign-in challenge.
+  it("loads a first page a kept site's service worker answers", async () => {
+    const dir = scratchDir("chrome-worker-");
+    const before = engine(dir, { kept: true });
+    const first = await opening();
+    const page = await before.open({ ...first.open, kept: true });
+    await page.load(local("/worker-answers"));
+    await until(() => textOf(page, "the worker answers"));
+    await before.stop();
+    const { open } = await opening();
+    const again = await engine(dir, { kept: true }).open({ ...open, kept: true });
+    expect(await again.load(local("/worker-answers"))).toMatchObject({ ok: true });
   });
 });
 

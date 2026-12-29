@@ -26,6 +26,7 @@ export function crewmateEngineRefusal(refused: HostEngineRefused): string {
     "too-old": `${browser} on the computer that runs this task is too old to drive`,
     "would-not-start": `${browser} on the computer that runs this task did not start`,
     "debugging-off": `the organization's own policy for ${browser} turns off the remote debugging this browser is driven through (RemoteDebuggingAllowed)`,
+    "sign-in-off": `the organization's own policy for ${browser} lets it answer no sign-in this browser's connection guard offers (BasicAuthOverHttpEnabled or AuthSchemes; allowing digest in AuthSchemes is enough)`,
     "extension-missing": `the extension ${refused.extension ?? ""} that the organization's policy installs in ${browser} did not start in time`,
   }[refused.reason];
   // i18n-exempt: the crewmate's tool answer, served only to a model
@@ -44,6 +45,8 @@ export function captainEngineRefusal(refused: HostEngineRefused): string {
       return m.cardBrowserEngineWouldNotStart({ browser });
     case "debugging-off":
       return m.cardBrowserEngineDebuggingOff({ browser });
+    case "sign-in-off":
+      return m.cardBrowserEngineSignInOff({ browser });
     case "extension-missing":
       return m.cardBrowserEngineExtensionMissing({ browser, extension: refused.extension ?? "" });
   }

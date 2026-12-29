@@ -9,6 +9,7 @@ import type {
   HostBrowserCookies,
   HostBrowserOpen,
   HostBrowserPage,
+  HostBrowserProxy,
   HostChromeFallback,
   HostCookie,
   HostDownloadTarget,
@@ -1211,6 +1212,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         });
         const page = await ready;
         await minimize(running, targetId);
+        await signInToGuard(running, input.proxy);
         return page;
       }
       const running = await ensure();
@@ -1266,6 +1268,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       });
       const page = await ready;
       await minimize(running, targetId);
+      await signInToGuard(running, input.proxy, browserContextId);
       return page;
     })();
     // The whole open is bounded: Chrome's start and then its page each get
@@ -1433,13 +1436,17 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   };
 
   /** A blank page of the engine's own, held before anything runs in it. */
-  const ownPage = async (state: Running): Promise<{ targetId: string; sessionId: string }> => {
+  const ownPage = async (
+    state: Running,
+    browserContextId?: string,
+  ): Promise<{ targetId: string; sessionId: string }> => {
     const address = `${OWN_PAGE}${randomUUID()}`;
     const lent = new Promise<string>((resolve) => state.ownPages.set(address, resolve));
     let targetId: string | undefined;
     try {
       ({ targetId } = await state.pipe.send<{ targetId: string }>("Target.createTarget", {
         url: address,
+        ...(browserContextId ? { browserContextId } : {}),
         newWindow: true,
         background: true,
         ...hidden,
@@ -1454,6 +1461,77 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     }
     await state.pipe.send("Target.closeTarget", { targetId }).catch(() => undefined);
     throw new Error("Chrome lent the engine no page of its own");
+  };
+
+  /**
+   * The browser signs in to its guard once before the core has it, from a
+   * blank page of the engine's own, or it is declined: an organization's
+   * policy may leave it no sign-in the guard offers, and then every page
+   * would fail. Asked for from script, since a policy's URLBlocklist refuses
+   * a page's address and never a request its script makes. Signed in here,
+   * Chrome sends the sign-in with every later connection, those it answers no
+   * challenge for among them, such as a service worker's (outside issue #2334).
+   */
+  const signInToGuard = async (
+    state: Running,
+    proxy: HostBrowserProxy,
+    browserContextId?: string,
+  ): Promise<void> => {
+    const check = proxy.checkSignIn?.();
+    if (!check) return;
+    let close: (() => Promise<unknown>) | undefined;
+    let timer: NodeJS.Timeout | undefined;
+    let stopHearing: (() => void) | undefined;
+    try {
+      const { targetId, sessionId } = await ownPage(state, browserContextId);
+      close = () => state.pipe.send("Target.closeTarget", { targetId });
+      const send = (method: string, params: Record<string, unknown> = {}): Promise<unknown> =>
+        state.pipe.send(method, params, sessionId);
+      stopHearing = state.pipe.on((method, params, from) => {
+        if (from !== sessionId) return;
+        const { requestId } = params;
+        if (method === "Fetch.requestPaused") {
+          void send("Fetch.continueRequest", { requestId }).catch(() => undefined);
+        } else if (method === "Fetch.authRequired") {
+          void send("Fetch.continueWithAuth", {
+            requestId,
+            authChallengeResponse: {
+              response: "ProvideCredentials",
+              username: proxy.username,
+              password: proxy.password,
+            },
+          }).catch(() => undefined);
+        }
+      });
+      await send("Fetch.enable", { handleAuthRequests: true, patterns: [{ urlPattern: "*" }] });
+      await send("Runtime.runIfWaitingForDebugger");
+      // The guard answers with no tunnel, so the request ends in an error, as it should.
+      const asked = send("Runtime.evaluate", {
+        expression: `fetch(${JSON.stringify(check.url)}, { mode: "no-cors" }).catch(() => undefined)`,
+        awaitPromise: true,
+      });
+      asked.catch(() => undefined);
+      await Promise.race([
+        asked,
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, START_MS);
+        }),
+      ]);
+      const answer = check.answer();
+      if (answer === "signed-in") return;
+      throw new ChromeUnavailable(
+        answer === "unanswered" ? "sign-in-off" : "would-not-start",
+        // i18n-exempt: a log detail; the person reads the catalog words for its reason
+        answer === "unanswered"
+          ? `${name} answered no sign-in its connection guard offers (BasicAuthOverHttpEnabled, AuthSchemes)`
+          : `${name} never reached its connection guard`,
+      );
+    } finally {
+      clearTimeout(timer);
+      stopHearing?.();
+      check.end();
+      await close?.().catch(() => undefined);
+    }
   };
 
   /** The page Chrome's own clipboard is read and written through, at an address the engine answers itself. */

@@ -1305,6 +1305,7 @@ export class TaskBrowsers {
           port: guard.port,
           username: guard.username,
           password: guard.password,
+          checkSignIn: guard.checkSignIn,
         },
         ...(kept ? { kept: true as const } : {}),
         ...(!kept && browser.contained ? { guardsLoopback: true as const } : {}),
