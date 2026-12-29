@@ -41,6 +41,7 @@ import {
   withdraw,
   withdrawnFix,
 } from "./line";
+import { withoutPushing } from "./pushing";
 import { BATCH_WORDS } from "./words";
 
 /** Why a repair's declaration that the held version's failed checks passed was refused. */
@@ -315,8 +316,9 @@ export async function declarePassedAnswer(
       }),
       passed: { head, checks },
     };
-    // The declared pass is what the batch waits on now: a combine asked earlier would push over it.
-    const passed = wentUp({ ...record, repairSet: nextRs });
+    // The declared pass is what the batch waits on now: a combine asked earlier, or its push kept
+    // after a cut, would push over it.
+    const passed = wentUp(withoutPushing({ ...record, repairSet: nextRs }));
     const next = by ? repaired(passed, by) : passed;
     return declareFix ? declared(next, declareFix, at) : next;
   };

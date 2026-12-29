@@ -5,17 +5,18 @@ import { failed, REPO, setup } from "../../../tests/helpers/batchesHarness";
 // Intent: INF-20166 lets answers to a held batch overlap while one of them combines it, so what
 // goes up must not depend on how they interleave. The rules, in plain words:
 // 1. The last answer the app took decides what goes up: Try again carries the batch's changes
-//    not sent back; a send-back carries the rest, unless the batch waits for a fix a send-back
-//    declared; a send-back that declares its own fix, or a repair's declared pass, carries
-//    nothing, and the batch stays held at its version.
+//    not sent back; a send-back carries the rest; a send-back that declares its own fix, or a
+//    repair's declared pass, carries nothing, and the batch stays held at its version.
 // 2. It goes up once, however a combine was cut, a push lost or the app restarted between.
 // 3. Once nothing runs, nothing is left asked to go up.
 // 4. A version carrying a change sent back never merges.
 //
 // Bounded check: every sequence of up to `BOUND` events below, on the real `Batches` over its
-// saved record and stand-in host, from a batch of two held for a failed build, with every
-// combine kept waiting until the sequence ends or the app restarts, so answers land while one
-// combines.
+// saved record and stand-in host, from a batch of two held for a failed build. Every combine
+// waits until the sequence ends, the app restarts or a push is lost, which lets the waiting
+// combine go on and loses its push, so answers land while one combines and after a push is
+// kept. An answer the app closed on before answering may or may not have been saved, so a
+// sequence with one is judged by rules 2 and 3 alone.
 
 const PARSER: BatchChange = {
   taskId: "t-parser",
@@ -111,8 +112,10 @@ async function play(sequence: readonly Event[]): Promise<string[]> {
         });
         break;
       case "a lost push":
-        // The push and the one try after it in the same turn.
+        // The push and the one try after it in the same turn, from the combine waiting now.
         home.cutPushes("lost", "lost");
+        letGo();
+        letGo = home.slowRead("combine");
         break;
       case "restart":
         letGo();
@@ -128,8 +131,8 @@ async function play(sequence: readonly Event[]): Promise<string[]> {
   for (let pass = 0; pass <= sequence.length + 2; pass++) await home.pass().catch(() => {});
   for (let hop = 0; hop < 5; hop++) await settle();
 
-  // Answered once everything settled: a refusal in words, anything else taken. An answer the app
-  // closed on before it was heard may or may not have been saved, so no order is judged by it.
+  // Answered once everything settled: a refusal in words, anything else taken, a push cut after
+  // the answer was saved included.
   const unheard = answers.filter(({ out }) => !out.done);
   if (unheard.some(({ app }) => app === restarts))
     broken.push(`2: ${unheard[0]?.answer} was never answered`);
@@ -138,8 +141,7 @@ async function play(sequence: readonly Event[]): Promise<string[]> {
     .map(({ answer }) => answer);
   const last = taken.at(-1);
   const sentBack = taken.some((answer) => answer.startsWith("send-back"));
-  const awaitsFix = taken.includes("send-back with its fix");
-  const goesUp = last === "try-again" || (last === "send-back" && !awaitsFix);
+  const goesUp = last === "try-again" || last === "send-back";
   const went = home.heard.pushes.length - pushes;
   if (went > 1) broken.push(`2: it went up ${went} times`);
   if (unheard.length) {
@@ -181,7 +183,11 @@ describe("answers to a held batch, across every short order", () => {
         for (const words of await play(sequence)) failures.push(`${sequence.join(", ")}: ${words}`);
       }
     vi.restoreAllMocks();
-    expect(failures.slice(0, 10)).toEqual([]);
+    // A few of each rule's, so one rule's many cannot hide another's.
+    const shown = ["1", "2", "3", "4"].flatMap((rule) =>
+      failures.filter((failure) => failure.includes(`: ${rule}: `)).slice(0, 3),
+    );
+    expect(shown).toEqual([]);
     expect(tried).toBe(8 + 8 ** 2 + 8 ** 3);
   }, 300_000);
 });

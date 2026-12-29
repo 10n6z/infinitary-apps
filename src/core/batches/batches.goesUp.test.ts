@@ -255,6 +255,23 @@ describe("a later answer while Try again combines", () => {
     expect(home.record().repairSet?.passed?.head).toBe(head);
   });
 
+  it("drops Try again's push kept after a cut when a repair then declares the held version passed, so it is never sent over it", async () => {
+    const home = await held();
+    const { head } = home.open();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const pushes = home.heard.pushes.length;
+    home.cutPushes("lost", "lost");
+    await expect(home.batches.answer(REPO, { action: "try-again", head })).rejects.toThrow();
+    expect(home.record().pushing).toBeDefined();
+
+    expect(await home.batches.declarePassed(REPO, head)).toBeUndefined();
+    expect(home.record().pushing).toBeUndefined();
+    await home.pass();
+    expect(home.heard.pushes).toHaveLength(pushes);
+    expect(home.open().head).toBe(head);
+    expect(home.record().repairSet?.passed).toMatchObject({ head, checks: ["build"] });
+  });
+
   it("records a repair's fix declaration at once while Try again combines, and Try again still goes up", async () => {
     const home = await held();
     const { head } = home.open();
