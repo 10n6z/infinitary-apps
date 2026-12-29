@@ -28,7 +28,7 @@ import { onResync } from "../reads/resync";
 import { cardBinaryBytes } from "./cardBinary";
 import { pressPageForSound } from "./frameActivation";
 import { FrameController, type FrameMountSpec } from "./frameController";
-import { focusFrame, trackFrame } from "./frameFocus";
+import { focusFrame, focusIsIn, trackFrame } from "./frameFocus";
 import { expectPresses, hearPresses, holdsAdmittedFocus } from "./framePress";
 import { frameStylesheet, panelStylesheet } from "./frameStylesheet";
 import { type FramePage, PAGE_SETTLE_MOST_MS, PageSettling } from "./pageSettling";
@@ -197,7 +197,10 @@ export function useFrameController(
       if (reportFrame) reportFrameTyping(reportFrame, undefined);
       reportFrame = null;
     };
-    const settling = new PageSettling(() => controller.heard());
+    const settling = new PageSettling(
+      () => controller.heard(),
+      () => frameRef.current,
+    );
     const port = {
       post: (message: HostMessage, transfer: Transferable[] = []) => {
         settling.toPage(message);
@@ -253,7 +256,7 @@ export function useFrameController(
         onReady: () => specRef.current.onReady?.(),
         onBorn: () => specRef.current.onBorn?.(),
         onInteraction: () => specRef.current.onInteraction?.(),
-        onPressed: () => specRef.current.onPressed?.(),
+        onPressed: () => specRef.current.onPressed?.(frameRef.current),
         onLiveChange: () => specRef.current.onLiveChange?.(),
         onLink: (href) => specRef.current.onLink?.(href),
         onDraft: (text, starter) => specRef.current.onDraft?.(text, starter),
@@ -487,12 +490,17 @@ type ServedPage = {
 type ServedPages = {
   shown: ServedPage | null;
   next: ServedPage | null;
+  /** A newer document is asked for and not served yet. */
+  asked?: true;
   /**
-   * The view state the shown page keeps once the next one is born. A press
-   * handed down as view state (`asks`) must be acted on once, by the page
-   * that stays.
+   * The view state both pages keep from the next one's birth until it is
+   * shown. A press handed down as view state (`asks`) must be acted on once,
+   * by the page that stays, and counts as the captain's only once that page
+   * has the focus the old one held.
    */
   held?: { state: unknown };
+  /** The page now shown takes the focus the one it replaced held. */
+  takesFocus?: boolean;
 };
 
 const NO_PAGES: ServedPages = { shown: null, next: null };
@@ -517,7 +525,6 @@ export function FrameMount({
   const [failure, setFailure] = useState<MountFailure | null>(null);
   const [height, setHeight] = useState(minAutoHeight);
   const shownFrame = useRef<HTMLIFrameElement | null>(null);
-  const focusAfterSwap = useRef(false);
   // A watchdog-armed mount that stopped answering, and the retry that
   // remounts it: a fresh document, from the same source. The first stop
   // after each start remounts on its own; a second shows Retry (INF-936).
@@ -566,7 +573,7 @@ export function FrameMount({
     const keptAs = keepsRef.current;
     setPages(({ shown }) =>
       shown !== null && keptAs !== undefined && shown.keptAs === keptAs
-        ? { shown, next: null }
+        ? { shown, next: null, asked: true }
         : NO_PAGES,
     );
     setFailure(null);
@@ -652,16 +659,13 @@ export function FrameMount({
   };
 
   /** The next page has drawn: it takes the shown one's place, and the focus that page held. */
-  const swap = (page: ServedPage) => {
-    if (shownFrame.current !== null && document.activeElement === shownFrame.current)
-      focusAfterSwap.current = true;
-    setPages((now) => (now.next === page ? { shown: page, next: null } : now));
+  const swap = async (page: ServedPage) => {
+    const takesFocus = await focusIsIn(shownFrame.current);
+    setPages((now) => (now.next === page ? { shown: page, next: null, takesFocus } : now));
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the iframe on screen changes with pages
+  // A layout effect, so focus is there before the press that waited in `held` is pushed.
   useLayoutEffect(() => {
-    if (!focusAfterSwap.current) return;
-    focusAfterSwap.current = false;
-    focusFrame(shownFrame.current);
+    if (pages.takesFocus) focusFrame(shownFrame.current);
   }, [pages]);
 
   if (wedged) {
@@ -716,7 +720,7 @@ export function FrameMount({
       </div>
     );
   }
-  const { shown, next, held } = pages;
+  const { shown, next, asked, held } = pages;
   if (!shown)
     return (
       <div data-frame-mount-pending="" style={{ height: layout === "fill" ? "100%" : height }} />
@@ -731,9 +735,10 @@ export function FrameMount({
         key={page.mount.mountId}
         page={page}
         waits={waits}
+        renewing={asked === true || next !== null}
         frame={waits ? undefined : shownFrame}
         title={title}
-        spec={!waits && held ? { ...spec, state: held.state } : spec}
+        spec={held ? { ...spec, state: held.state } : spec}
         theme={theme}
         layout={layout}
         startHeight={height}
@@ -755,7 +760,7 @@ export function FrameMount({
           spec.onSteady?.();
         }}
         onUnresponsive={() => onUnresponsive(page)}
-        onSwap={() => swap(page)}
+        onSwap={() => void swap(page)}
       />,
     ];
   });
@@ -770,6 +775,7 @@ export function FrameMount({
 function MountedPage({
   page: { mount, box },
   waits,
+  renewing,
   frame: shownRef,
   title,
   spec,
@@ -789,6 +795,8 @@ function MountedPage({
 }: {
   page: ServedPage;
   waits: boolean;
+  /** A newer page is on its way, which a picture of the panel waits for (panelCapture.ts). */
+  renewing: boolean;
   /** Set to the iframe while it is the one on screen. */
   frame: React.RefObject<HTMLIFrameElement | null> | undefined;
   title: string;
@@ -908,6 +916,7 @@ function MountedPage({
       inert={waits}
       data-frame-mount={mount.mountId}
       data-frame-waits={waits ? "" : undefined}
+      data-frame-renewing={renewing ? "" : undefined}
       data-frame-drawn={drawn ? "" : undefined}
       data-frame-scrolls={scrolls ? "" : undefined}
       data-frame-steady={steady ? "" : undefined}

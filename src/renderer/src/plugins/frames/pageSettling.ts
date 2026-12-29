@@ -15,6 +15,8 @@ const PAUSE_MS = COALESCE_MS + 10;
 export type FramePage = {
   /** Where it comes among the window's pages, a later one higher. */
   readonly born: number;
+  /** Its iframe, whose focus alone makes a gesture of the page the captain's; null once it left. */
+  readonly frame: () => HTMLIFrameElement | null;
   /**
    * Resolves true once the page has drawn what it was first handed: everything
    * it asked for is answered and it has answered two pings since with nothing
@@ -41,7 +43,10 @@ export class PageSettling implements FramePage {
   private settling: Promise<boolean> | undefined;
 
   /** `heard` pings the page and resolves with whether it answered. */
-  constructor(private readonly heard: () => Promise<boolean>) {}
+  constructor(
+    private readonly heard: () => Promise<boolean>,
+    readonly frame: () => HTMLIFrameElement | null = () => null,
+  ) {}
 
   /** A message from the page, before its host acts on it. */
   fromPage(message: unknown): void {

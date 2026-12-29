@@ -128,7 +128,8 @@ export type FrameMountSpec = DocumentSpec & {
    * Its answer, when it is plain data, goes back to the frame as the
    * action's result (a panel's `cards.emit` answers the card's id). A mount
    * (`FrameMount`) adds the page that made it, for an answer that depends on
-   * whether that page has drawn what it asked for (`../panelRail.ts`).
+   * whether that page holds focus (`../panelActions.ts`) or has drawn what it
+   * asked for (`../panelRail.ts`).
    */
   onAction: (actionId: string, value: unknown, frame?: DOMRect, page?: FramePage) => unknown;
   /**
@@ -144,9 +145,10 @@ export type FrameMountSpec = DocumentSpec & {
   /**
    * A press began in the frame, by pointer or key, as its bridge says.
    * The frame's own script could say it too: whether it was the captain's
-   * is the caller's call (`whenFrameHeld`).
+   * is the caller's call (`whenFrameHeld`). A mount (`FrameMount`) adds the
+   * frame it began in.
    */
-  onPressed?: () => void;
+  onPressed?: (frame?: HTMLIFrameElement | null) => void;
   onLiveChange?: () => void;
   onLink?: (href: string) => void;
   /**

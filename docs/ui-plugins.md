@@ -202,7 +202,11 @@ laid out transparent,
 has settled (`PageSettling`,
 `src/renderer/src/plugins/frames/pageSettling.ts`:
 everything it first asked for is answered and it has drawn since) or ten seconds have passed (`PAGE_SETTLE_MOST_MS`).
-Focus in the old page moves to the new one, and view state sent once the new page is born, such as a header press, goes to the new page alone.
+Focus moves to the new page only when it really is in the old one (`focusIsIn`),
+and view state sent once the new page is born, such as a header press, waits for the swap and goes to the new page alone.
+A page's gestures count by its own frame's focus (`framePanelActions`),
+so a page out of sight acts on nothing.
+A picture of a docked panel (`capture_panel`) waits for the swap (`data-frame-renewing`) and leaves the waiting page out.
 Two pages are never kept on:
 one the watchdog stopped,
 whose script may still be running away,

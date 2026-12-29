@@ -8,7 +8,8 @@ A computer with no good reading yet, such as one just joined, shows its reason a
 What decides on a reading is handed the missing one at once: Automatic placement, the load line and the pressure watch.
 `ComputerResourceFeed` (`src/core/placed/computerResourceFeed.ts`) keeps the two views apart:
 `read`,
-`readForUse` and the push carry the kept reading;
+`readForUse` and the push carry the kept reading,
+and so does the first mate's own `computers` read (`src/core/pi/appReads.ts`), which states its age;
 `readCurrent`,
 `readNext`,
 `readAtRest` and the second view `emit` hands never do.
