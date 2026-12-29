@@ -30,8 +30,8 @@ vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
 
-/** Short enough for a case; a real signer gets the local merge's 60 s. */
-const WAIT_MS = 1_500;
+/** The limit for the signer that never answers alone; a signer that answers gets the wait people get. */
+const UNANSWERED_WAIT_MS = 1_500;
 
 const PERSON = { name: "Ada Lovelace", email: "ada@example.com" };
 
@@ -49,7 +49,8 @@ afterEach(() => {
 });
 
 const SETTINGS = ["true", "false", "unset"] as const;
-const SIGNERS = ["signs", "has no key", "never answers"] as const;
+/** "ends git" kills the git that asked it, as Windows ends git at the time limit, leaving git's locks behind. */
+const SIGNERS = ["signs", "has no key", "never answers", "ends git"] as const;
 type Setting = (typeof SETTINGS)[number];
 type Signer = (typeof SIGNERS)[number];
 
@@ -71,7 +72,13 @@ function personsGit(options: {
     `#!/bin/sh
 case "$*" in *"-Y sign"*)
   echo asked >> '${asked}'
-  ${options.signer === "never answers" ? "exec sleep 600" : ""}
+  ${
+    options.signer === "never answers"
+      ? "exec sleep 600"
+      : options.signer === "ends git"
+        ? "kill -9 $PPID; exit 1"
+        : ""
+  }
 esac
 exec ssh-keygen "$@"
 `,
@@ -111,9 +118,11 @@ describe("a new project's first commit, when the person's git signs", () => {
     "commit.gpgsign $setting, name $named, email $addressed, signer $signer",
     async (one) => {
       const { askedSigner } = personsGit(one);
-      const registry = new RepoRegistry(freshDatabase(), scratchDir("infinitary-fleet-"), {
-        signingWaitMs: WAIT_MS,
-      });
+      const registry = new RepoRegistry(
+        freshDatabase(),
+        scratchDir("infinitary-fleet-"),
+        one.signer === "never answers" ? { signingWaitMs: UNANSWERED_WAIT_MS } : {},
+      );
 
       const result = await registry.setup({ kind: "init", name: "observatory" });
 
@@ -167,9 +176,7 @@ describe("every first commit a setup writes", () => {
     "%s is the person's and signed when their git signs",
     async (setup) => {
       personsGit({ setting: "true", named: true, addressed: true, signer: "signs" });
-      const registry = new RepoRegistry(freshDatabase(), scratchDir("infinitary-fleet-"), {
-        signingWaitMs: WAIT_MS,
-      });
+      const registry = new RepoRegistry(freshDatabase(), scratchDir("infinitary-fleet-"));
 
       const result = await SETUPS[setup](registry);
 

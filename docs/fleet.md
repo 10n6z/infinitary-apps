@@ -39,12 +39,14 @@ with their signing program asking in its own window for at most 60 seconds,
 the time a local merge gives it (`docs/architecture.md`,
 §2,
 `MergeSigner`).
+It is signed off to the side (`git commit-tree`), and HEAD moves to it only while no commit is there yet, so a git the time limit ends leaves no index lock behind.
 A signature that fails or never comes still adds the project:
 the commit is written unsigned under the name Infinitary,
 and Activity says which of the two it was (`projectsFirstCommitNotSigned`,
 `projectsFirstCommitSigningUnanswered`).
 A refusal would leave the folder made and the project not added, and the next try would meet that folder as already there.
 Anyone else's first commit is the app's own, unsigned, under the name Infinitary, as every other commit the app writes for itself.
+A folder without git copied from another computer arrives with its files already in a first commit of its own, "The folder's files", unsigned under the name Infinitary ("A folder on another computer"); it gets no empty commit, and nothing says it is unsigned.
 
 ## A folder inside a git checkout
 

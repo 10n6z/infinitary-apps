@@ -1,7 +1,7 @@
 import { type SaidLine, said, saidLine } from "@shared/i18n/said";
 import type { RepoSetupResult } from "@shared/repos";
 import { APP_GIT_IDENTITY, git } from "./git";
-import { SIGNING_WAIT_MS, signingFailure, signsCommits } from "./signedMerge";
+import { MergeNotSigned, MergeSigner, SIGNING_WAIT_MS } from "./signedMerge";
 
 // i18n-exempt: a git commit message, the same in every project
 const FIRST_COMMIT_MESSAGE = "initialize fleet project";
@@ -36,22 +36,31 @@ export async function writeFirstCommit(
   waitMs: number = SIGNING_WAIT_MS,
 ): Promise<FirstCommit> {
   if (await hasHistory(dir)) return { created: false };
-  // --allow-empty permits an empty commit but still includes the index.
-  // --only with no paths ignores it, including when HEAD is unborn.
-  const args = ["commit", "--only", "--allow-empty", "-m", FIRST_COMMIT_MESSAGE];
   let notSigned: NotSigned | undefined;
-  if (await signsAsThePerson(dir)) {
+  const signer = new MergeSigner(dir, () => {}, waitMs);
+  if (await signsAsThePerson(dir, signer)) {
     try {
-      // Not under `GIT_SAYS_ENGLISH`: the signer's own window speaks the person's language.
-      await git(dir, [...args, "-S"], { timeoutMs: waitMs });
+      // Signed off to the side, so a git the time limit ends leaves no index lock behind
+      // for the unsigned commit below; HEAD moves only while no commit is there yet.
+      const empty = await git(dir, ["mktree"], { input: "" });
+      const commit = await signer.commitTree(empty, [], FIRST_COMMIT_MESSAGE);
+      await git(dir, ["update-ref", "-m", FIRST_COMMIT_MESSAGE, "HEAD", commit, ""]);
       return { created: true };
     } catch (caught) {
-      // The time limit can end git after it wrote the signed commit.
-      if (await hasHistory(dir)) return { created: true };
-      notSigned = { unanswered: signingFailure(caught).unanswered };
+      if (!(caught instanceof MergeNotSigned)) throw caught;
+      notSigned = { unanswered: caught.unanswered };
     }
   }
-  await git(dir, [...APP_GIT_IDENTITY, ...args]);
+  await git(dir, [
+    ...APP_GIT_IDENTITY,
+    "commit",
+    // --allow-empty permits an empty commit but still includes the index.
+    // --only with no paths ignores it, including when HEAD is unborn.
+    "--only",
+    "--allow-empty",
+    "-m",
+    FIRST_COMMIT_MESSAGE,
+  ]);
   return { created: true, ...(notSigned ? { notSigned } : {}) };
 }
 
@@ -63,16 +72,14 @@ function hasHistory(dir: string): Promise<boolean> {
 }
 
 /** Signing set, and a name and email of the person's own to sign as; any failed read is not. */
-async function signsAsThePerson(dir: string): Promise<boolean> {
+async function signsAsThePerson(dir: string, signer: MergeSigner): Promise<boolean> {
   const set = (name: string) =>
     git(dir, ["config", "--get", name]).then(
       (value) => value.length > 0,
       () => false,
     );
   return (
-    (await signsCommits(dir).catch(() => false)) &&
-    (await set("user.name")) &&
-    (await set("user.email"))
+    (await signer.signs().catch(() => false)) && (await set("user.name")) && (await set("user.email"))
   );
 }
 
