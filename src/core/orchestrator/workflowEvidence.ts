@@ -755,7 +755,11 @@ type RunSource = {
   logsOf: string | undefined;
 };
 /** Where a task's runs are read: its project, then the fork a run missing there is tried in. */
-type RunContext = RunSource & { forkSource?: () => RunSource | undefined };
+type RunContext = RunSource & {
+  forge: Forge;
+  project: ReturnType<typeof publicationPlace>;
+  forkSource?: () => RunSource | undefined;
+};
 
 function logKey(logsOf: string, runId: number, jobId: number): string {
   return [logsOf, runId, jobId].join("\n");
