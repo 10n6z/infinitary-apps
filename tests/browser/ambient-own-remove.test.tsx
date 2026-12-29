@@ -145,4 +145,14 @@ test("Remove asks in its row before an own style goes from every computer", asyn
   expect(others).toEqual(before);
   expect(ambientStyle).toBe(DEFAULT_AMBIENT_STYLE);
   expect(ambientOwnStyles?.map((style) => style.id)).toEqual([RAINY_DESK]);
+
+  // Outside the question Escape is Settings' own, as beside every other row question.
+  await userEvent.selectOptions(picker(), RAINY_DESK);
+  await userEvent.click(remove());
+  await expect.poll(cancel).toBeTruthy();
+  await userEvent.keyboard("{Tab}{Tab}");
+  expect(document.activeElement).toBe(row("ambient-volume").querySelector("input"));
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => row("ambient-own")).toBeNull();
+  expect(removals).toEqual([{ kind: "style", id: LATE_SHIFT }]);
 });
