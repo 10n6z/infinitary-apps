@@ -52,11 +52,11 @@ import {
   shown,
   signedIn,
   siteOf,
+  tellPages,
   titleOf,
   toldApp,
 } from "./browserRecord";
 import { CaptainInput } from "./captainInput";
-import type { CertificateAsker } from "./certificateAsk";
 import { type ConnectionGuardHandle, startConnectionGuard } from "./connectionGuard";
 import {
   type BrowserAnswer,
@@ -210,11 +210,6 @@ function reachesOrigin(browser: Browser, host: string, port: number): boolean {
       [...(browser.reachAllowed ?? [])].some((pair) => pair.endsWith(` ${key}`))
     );
   });
-}
-
-/** Each of a browser's pages waiting for this site ends its load, since nobody answers its question. */
-function tellPages(browser: Browser, asker: CertificateAsker): void {
-  for (const entry of browser.pages) entry.page?.certificateAsked?.(asker);
 }
 
 const reopenGone = () => ({ ok: false as const, text: "This task has no browser to open again." });
@@ -742,19 +737,12 @@ export class TaskBrowsers {
             stoppedFirst,
           );
         }
-        const no = refusal();
-        if (no) return queued(async () => no);
-        const found = this.turns.stop(taskId);
-        const stop = async (): Promise<BrowserAnswer> => {
-          const held = refusal();
-          if (held) return held;
-          const open = this.browsers.has(taskId);
-          const answer = await commands.close(taskId);
-          // An open still starting its browser ends itself, so the next one never starts beside it.
-          if (open) this.turns.release(taskId);
-          return found.ended && !open ? stoppedOpening() : answer;
-        };
-        return found.now ? stop() : queued(stop);
+        return this.turns.stop(taskId, queued, {
+          refusal,
+          open: () => this.browsers.has(taskId),
+          close: () => commands.close(taskId),
+          opening: stoppedOpening,
+        });
       },
       pages: () => ask(true, () => commands.pages(taskId)),
     };

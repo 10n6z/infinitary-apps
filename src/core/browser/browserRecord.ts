@@ -20,6 +20,7 @@ import type {
   HostLoadOutcome,
 } from "../host";
 import { hideKeys } from "../keyFormats";
+import type { CertificateAsker } from "./certificateAsk";
 import type { ConnectionGuardHandle, GuardRefusal } from "./connectionGuard";
 import type { CrewmateCommands } from "./crewmateCommands";
 import { opensAnotherApp, originKey, type PageRequest, type pageBlock } from "./destinations";
@@ -732,4 +733,9 @@ export function heldRefusal(browser: Browser, refusal: GuardRefusal): boolean {
   if (browser.control !== "captain") return false;
   if (refusal.kind === "private") browser.heldPrivate.add(refusal.host);
   return true;
+}
+
+/** Each of a browser's pages waiting for this site ends its load, since nobody answers its question. */
+export function tellPages(browser: Browser, asker: CertificateAsker): void {
+  for (const entry of browser.pages) entry.page?.certificateAsked?.(asker);
 }

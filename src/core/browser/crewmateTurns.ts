@@ -14,8 +14,16 @@ type Held = CrewmateTurn & { running: boolean; stop: () => void; cut: () => void
 /** Puts a command's work on its task's queue. */
 type Wait<T> = (work: () => Promise<T>) => Promise<T>;
 
+/** The browser a stop closes: why it may not, whether it is open, its close, and what is said when none had opened yet. */
+type Stopping<T> = {
+  refusal: () => T | undefined;
+  open: () => boolean;
+  close: () => Promise<T>;
+  opening: () => T;
+};
+
 /** What a crewmate's stop found: whether it ended a command, and whether that one was running. */
-export type StopFound = { ended: boolean; now: boolean };
+type StopFound = { ended: boolean; now: boolean };
 
 /**
  * The commands of each task's crewmate in the order it asked, so its stop
@@ -101,11 +109,28 @@ export class CrewmateTurns {
   }
 
   /**
-   * The crewmate's stop: every command asked before it ends, but one already
-   * running that must finish. `now` is whether the running one is ended, so
-   * the stop need not wait for the queue.
+   * The crewmate's stop: it ends every command asked before it but one already
+   * running that must finish, then closes the browser. It waits on the queue
+   * unless the running command is one it ended. `opening` is its answer when
+   * it ended an open whose browser had not started.
    */
-  stop(taskId: string): StopFound {
+  async stop<T>(taskId: string, wait: Wait<T>, browser: Stopping<T>): Promise<T> {
+    const no = browser.refusal();
+    if (no) return wait(async () => no);
+    const found = this.end(taskId);
+    const stop = async (): Promise<T> => {
+      const held = browser.refusal();
+      if (held) return held;
+      const open = browser.open();
+      const answer = await browser.close();
+      // An open still starting its browser ends itself, so the next one never starts beside it.
+      if (open) this.release(taskId);
+      return found.ended && !open ? browser.opening() : answer;
+    };
+    return found.now ? stop() : wait(stop);
+  }
+
+  private end(taskId: string): StopFound {
     const found = { ended: false, now: false };
     for (const turn of this.held.get(taskId) ?? []) {
       if (turn.running && !turn.ends) continue;
@@ -117,7 +142,7 @@ export class CrewmateTurns {
   }
 
   /** The browser a stopped command was using is gone: it is answered without waiting for its page. */
-  release(taskId: string): void {
+  private release(taskId: string): void {
     for (const turn of this.held.get(taskId) ?? []) if (turn.stopped()) turn.cut();
   }
 }
