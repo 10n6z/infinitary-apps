@@ -1,5 +1,6 @@
 import type { CrewCounts, FmEvent } from "@shared/events";
-import { type WorkPosture, waitsForTime } from "@shared/workPosture";
+import type { WorkPosture } from "@shared/workPosture";
+import { waitsForTime } from "@shared/workPostureWords";
 import type { TaskRecord } from "../storage/taskRecords";
 import { presentationForPass, type TaskProtocol, taskChangeTriggers } from "./taskProtocol";
 import type { TaskService } from "./taskService";

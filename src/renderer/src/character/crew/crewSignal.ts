@@ -1,10 +1,10 @@
 import { type CenterNode, centerCues, crewedWaits } from "@shared/dependencyVisual";
 import type { FmEvent } from "@shared/events";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import type { Slot } from "@shared/modelSlots";
 import { nowGroupOf } from "@shared/nowPanel";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import type { TaskBoard, TaskView } from "@shared/tasks";
-import { waitsForTime } from "@shared/workPosture";
+import { waitsForTime } from "@shared/workPostureWords";
 import { requestFirstmateFlicker, tokenIntensity, usageTotal } from "../flicker";
 import { prefersReducedMotion } from "../reducedMotion";
 import { stageNow } from "../stageClock";

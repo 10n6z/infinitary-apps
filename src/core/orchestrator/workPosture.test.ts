@@ -1,7 +1,7 @@
 import type { CutOff } from "@shared/authFailure";
 import { BATCH_CHECK, BATCH_STATUS_WORDS, BATCH_WAITING_WORDS } from "@shared/batches";
 import { type NowGroupInput, workingCountsOf } from "@shared/nowPanel";
-import { type RecordBarInput, recordBarOf } from "@shared/recordBar";
+import { type RecordBarInput, recordBarOf } from "@shared/recordBarRule";
 import { type TaskStatusInput, taskStatusOf } from "@shared/taskPresentation";
 import { threadWaitWords } from "@shared/threadWait";
 import { describe, expect, it } from "vitest";
@@ -391,7 +391,7 @@ describe("the wait facts of background work", () => {
         projectedFact: (_record: unknown, _key: symbol, read: () => unknown) => read(),
         graph: { flagsOf: () => ({ blocked: false }) },
       },
-      inbox: { stuck: () => false, outage: () => ({ failures: 0 }) },
+      inbox: { holds: { stuck: () => false, outage: () => ({ failures: 0 }) } },
       hasRunningJobs: () => host.running === true,
       oldestRunningJob: () =>
         host.running ? { jobId: "j1", command: "pnpm test", startedAt: hostStart } : undefined,
@@ -503,7 +503,7 @@ describe("a held model group's wait words", () => {
         projectedFact: (_record: unknown, _key: symbol, read: () => unknown) => read(),
         graph: { flagsOf: () => ({ blocked: false }) },
       },
-      inbox: { stuck: () => false, outage: () => ({ failures: 0 }) },
+      inbox: { holds: { stuck: () => false, outage: () => ({ failures: 0 }) } },
       serveability: { providerName: () => "Antigravity" },
     } as unknown as CrewSupervisorOptions;
     return new WorkPostures(options, {
@@ -565,7 +565,10 @@ describe("a task that only waits for a time", () => {
       const record = tasks.get("t");
       if (!record) throw new Error("missing fixture task");
       const postures = new WorkPostures(
-        { tasks, inbox: { stuck: () => false, outage: () => ({ failures: 0 }) } } as never,
+        {
+          tasks,
+          inbox: { holds: { stuck: () => false, outage: () => ({ failures: 0 }) } },
+        } as never,
         {
           now: () => now,
           witnesses: () => ({ timedWait: !putOff }),
