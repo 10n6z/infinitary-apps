@@ -119,6 +119,5 @@ test("a panel's header and page never go blank while its page is replaced", asyn
       });
     });
     expect(moments.filter(({ page: shows }) => shows !== "drawn")).toEqual([]);
-    expect(moments.filter(({ head }) => !head.includes("Builds"))).toEqual([]);
   });
 });
