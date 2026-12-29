@@ -1,0 +1,17 @@
+{
+  "id": "workflow-timeline",
+  "kind": "panel",
+  "name": "Workflow timeline",
+  "description": "Shows each project's tasks on a timeline by workflow phase, from Set up to Improve, with lines for the tasks that block others.",
+  "author": "ammfed",
+  "repository": "https://github.com/ammfed/workflow-timeline",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "5f5d9b0dfe7adaab03e2ce7be82b8dcdd2b88546",
+      "listedOn": "2026-12-29"
+    }
+  ],
+  "repositoryId": 1516472071
+}
