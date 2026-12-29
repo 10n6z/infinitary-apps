@@ -216,6 +216,18 @@
   min-width: 86px;
 }
 
+/* A tile's foot holds both, its adds at the start and how it stands at the end; with no adds known, that starts it. */
+.fm-shared-tile-foot > .fm-shared-side {
+  flex: 1 1 100%;
+  justify-content: space-between;
+  max-width: none;
+  padding-block: 0;
+}
+
+.fm-shared-tile-foot .fm-shared-stands {
+  min-width: 0;
+}
+
 /* Which kind on one side, the order on the other; on a narrow window one above the other. */
 .fm-shared-asks {
   display: flex;

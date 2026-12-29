@@ -32,7 +32,7 @@ The chevron points at the item's page and never turns.
 
 **A panel's tile.**
 The same box as a row, `ROW_GAP` apart, three across the settings column and two in the smallest window, never under 256 px wide.
-One button holds the panel's picture, edge to edge from its top in a 4:3 space, on `--bg-0` where a short one ends, with a `--line-1` hairline under it, then the name, author and version and the line as a row says them; Add, Update or the quiet word stands under it.
+One button holds the panel's picture, edge to edge from its top in a 4:3 space, on `--bg-0` where a short one ends, with a `--line-1` hairline under it, then the name, author and version and the line as a row says them; Under it the item's adds stand quiet at `--text-sm` at one end and Add, Update or the quiet word at the other.
 The picture is the one for the window's theme, and nothing marks it as still being read.
 With no picture, the same space is `--bg-2` with the panel's name at `--text-sm` / `--fg-3`: no icon, no words about why.
 

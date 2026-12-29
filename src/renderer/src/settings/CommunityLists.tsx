@@ -353,7 +353,7 @@ function SharedRow({
   );
 }
 
-/** A panel as its picture, with who made it, its line and Add under it. */
+/** A panel as its picture, with who made it, its line, its adds and Add under it. */
 function SharedTile({
   listing,
   reading,
@@ -379,7 +379,7 @@ function SharedTile({
         <bdi className="fm-shared-line">{listing.description}</bdi>
       </button>
       <div className="fm-shared-tile-foot">
-        {control}
+        <ListedSide adds={listing.adds}>{control}</ListedSide>
         {error}
       </div>
     </li>
