@@ -1068,10 +1068,11 @@ describe("a run's card listing only what its run found", () => {
     });
     const other = await h.ask(1, ALPHA);
     h.supervisor.cardActions.replyToCard(merge, "why does an answer need to be so specific?");
+    await tick();
+    const spec = h.specs.find((each) => each.taskId === taskId);
+    spec?.onReply?.({ cardId: merge, text: "It need not be; a small model could read it." });
     const asked = `card-${taskId}-score`;
-    await h.specs
-      .find((spec) => spec.taskId === taskId)
-      ?.onCard?.({ ...question(0), title: "Score it on Jev?", id: asked } as never);
+    await spec?.onCard?.({ ...question(0), title: "Score it on Jev?", id: asked } as never);
     await reportTurn(crewmate, taskId, "I asked whether to score it.");
     expect(rowsOf(h)).toEqual([other.cardId]);
     expect(stands(h, asked)).toBe(true);
@@ -1081,6 +1082,8 @@ describe("a run's card listing only what its run found", () => {
     const h = await crew(1);
     const { taskId, cardId, crewmate } = await h.ask(0, RUN);
     h.supervisor.cardActions.replyToCard(RUN_CARD, "take the short one from now on");
+    await h.supervisor.steer.steerCrewmate(taskId, "Ask about the next issue.", "firstmate");
+    await tick();
     const next = `card-${taskId}-next`;
     await h.specs
       .find((spec) => spec.taskId === taskId)
