@@ -495,6 +495,18 @@ export function isCheckout(step: { uses?: string; run?: string }): boolean {
 }
 
 /**
+ * Whether a step's failure fails its job: a checkout that goes on after one
+ * does through its second try (tests/workflow-hygiene.test.ts).
+ */
+export function failsJob(step: {
+  uses?: string;
+  run?: string;
+  "continue-on-error"?: boolean;
+}): boolean {
+  return !step["continue-on-error"] || isCheckout(step);
+}
+
+/**
  * A job's steps when GitHub takes its token at every checkout: a checkout's
  * wait and its second try run only once it failed, so they are left out
  * (docs/testing.md, "A checkout GitHub refuses or leaves hanging";

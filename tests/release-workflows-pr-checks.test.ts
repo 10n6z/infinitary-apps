@@ -30,9 +30,9 @@ import {
   chooserInputs,
   chooserSteps,
   ciJobs,
+  failsJob,
   firstTry,
   interpolated,
-  isCheckout,
   loadCi,
   loadYamlFile,
   root,
@@ -48,6 +48,7 @@ import { scratchDir } from "./helpers/scratchDirs";
 
 // Preserve the original release-contract budget; discovery keeps its explicit budget.
 vi.setConfig({ testTimeout: 10_000 });
+const GATE_JOBS = [...BRANCH_CHECK, PARTS, WIDE, "journeys-list"];
 
 /** The pull request's checks and main's sweep jobs (ci.yml). */
 
@@ -132,9 +133,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     // three jobs that run side by side": the branch check is three jobs,
     // whose steps together are the one gate a change passes, with the later
     // parts of a wide change's tests in two more (INF-5493).
-    const gate = [...BRANCH_CHECK, PARTS, WIDE, "journeys-list"].flatMap((id) =>
-      firstTry(ci.jobs[id]?.steps ?? []),
-    );
+    const gate = GATE_JOBS.flatMap((id) => firstTry(ci.jobs[id]?.steps ?? []));
     // INF-2414 (captain: "why can't we catch release note problems before
     // merge?"): the pull request's notes step (docs/release-notes.md, "The
     // release check").
@@ -203,9 +202,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     // stable tags and the pushed commit in branch-check and docs site jobs,
     // instead of all 969 branches"). "the change's base (ci.yml)" below runs
     // the second.
-    const checkouts = [...BRANCH_CHECK, PARTS, WIDE, "journeys-list"].map((id) =>
-      firstTry(ci.jobs[id]?.steps ?? []).slice(0, 2),
-    );
+    const checkouts = GATE_JOBS.map((id) => firstTry(ci.jobs[id]?.steps ?? []).slice(0, 2));
     const [[pullRequestCheckout, branchCheckout] = []] = checkouts;
     for (const pair of checkouts) expect(pair).toEqual([pullRequestCheckout, branchCheckout]);
     expect(pullRequestCheckout?.uses).toMatch(/^actions\/checkout@/);
@@ -458,11 +455,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       expect(job["continue-on-error"], id).toBeFalsy();
       expect(
         firstTry(job.steps).every(
-          (step) =>
-            // A failed checkout's second try fails the job in its place
-            // (tests/workflow-hygiene.test.ts).
-            (!step["continue-on-error"] || isCheckout(step)) &&
-            (gated.includes(step) || step === evidence || !step.if),
+          (step) => failsJob(step) && (gated.includes(step) || step === evidence || !step.if),
         ),
         id,
       ).toBe(true);
@@ -793,7 +786,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       "node-headers",
       "electron-download",
     ];
-    for (const id of [...BRANCH_CHECK, PARTS, WIDE, "journeys-list"]) {
+    for (const id of GATE_JOBS) {
       const steps = loadCi().jobs[id]?.steps ?? [];
       const ran = steps.filter(
         (step) =>
@@ -866,9 +859,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const notes = loadYamlFile(".github/workflows/batch-checks.yml") as {
       jobs: Record<string, { steps?: Step[] }>;
     };
-    expect(
-      firstTry(notes.jobs.notes?.steps ?? []).flatMap((step) => (step.run ? [step.run] : [])),
-    ).toEqual([
+    expect(firstTry(notes.jobs.notes?.steps ?? []).flatMap((step) => step.run ?? [])).toEqual([
       'node scripts/release-notes.ts batch --base "$BASE"',
       'node scripts/phone-contract-flag.ts --base "$BASE"',
     ]);
