@@ -471,12 +471,14 @@ export class HostCalls {
     const shape = shapeOf(call.method, call.path);
     const now = this.now();
     const window = this.windowFor(signIn, shape);
+    if (signIn && call.run && !call.kept) {
+      const held = bulkHold(this.current(signIn, now).windows, call.caller, call.run.item);
+      if (held) throw new CallsHeld(bulkRefusal(held, call.caller, call.place));
+    }
     if (window) {
       const headed = headedPast(window, now);
       window.sharing ||= headed;
       if (!call.kept) {
-        if (call.run && bulkWaits(window, call.caller, call.run.item))
-          throw new CallsHeld(bulkRefusal(window, call.caller, call.place));
         const caller = callerIn(window, call.caller, now);
         if (headed && caller.sent >= shareOf(window, now))
           throw new CallsHeld(refusal(window, call.place));
@@ -621,16 +623,34 @@ function headedPast(window: Window, now: number): boolean {
 }
 
 /**
- * Whether a caller past `BULK_READS_LIMIT` waits for the next window before
- * it reads one more finished run or log: once the window has used
- * `BULK_CEILING` of what other programs on the account may use, and never
- * before. The captain chose that line alone: an earlier wait, for what
+ * The window a caller past `BULK_READS_LIMIT` waits for before it reads one
+ * more finished run or log, the last to end of several. Every count of the
+ * sign-in is asked, not the call's own alone: GitHub counts a job's record on
+ * one and its log's download on another, so a log refused only at its download
+ * would already have spent a call. A read under way on any count goes on.
+ */
+function bulkHold(
+  windows: ReadonlyMap<string, Window>,
+  caller: string,
+  item: string,
+): Window | undefined {
+  let held: Window | undefined;
+  for (const window of windows.values()) {
+    if (window.runsRead.get(caller)?.has(item)) return undefined;
+    if (bulkWaits(window, caller) && (!held || window.resetAt > held.resetAt)) held = window;
+  }
+  return held;
+}
+
+/**
+ * Whether a caller past `BULK_READS_LIMIT` has this window to wait for: once
+ * it has used `BULK_CEILING` of what other programs on the account may use,
+ * and never before. The captain chose that line alone: an earlier wait, for what
  * everyone else was still to call in the hour, stopped a day's review at
  * about 100 logs an hour.
  */
-function bulkWaits(window: Window, caller: string, item: string): boolean {
-  const read = window.runsRead.get(caller);
-  if (!read || read.size <= BULK_READS_LIMIT || read.has(item)) return false;
+function bulkWaits(window: Window, caller: string): boolean {
+  if ((window.runsRead.get(caller)?.size ?? 0) <= BULK_READS_LIMIT) return false;
   return window.used + window.going >= Math.floor(window.most * BULK_CEILING);
 }
 

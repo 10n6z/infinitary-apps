@@ -1174,14 +1174,15 @@ A task has no fixed number of calls: how many it may make follows how many the s
   A count is kept by sign-in, resource and reset time.
   GitHub keeps two hourly REST counts and names both `core`:
   one holds runs,
-  jobs,
+  a run's list of jobs,
   checks,
   logs,
   issues and a pull request's changed files,
   the other pull requests,
   commits,
   compares,
-  artifacts and releases.
+  artifacts,
+  releases and a job's own record (`/actions/jobs/{id}`), though the download of its log is on the first.
   Only their reset times tell them apart, and only an answer says which one a path is on, so each path's shape remembers the count its last answer named.
   A path not answered yet in this window goes, and its answer places it.
 - **When tasks are held.**
@@ -1213,6 +1214,7 @@ A task has no fixed number of calls: how many it may make follows how many the s
   A task that has read more than 100 finished runs or logs in the hour (`BULK_READS_LIMIT`) waits for the next one before it reads another,
   once 4,000 calls are used (`BULK_CEILING`,
   four fifths of those 5,000).
+  Each of the sign-in's counts is asked before the read's first call that would count, whichever count that call is on, so a refused run or log has spent nothing on either.
   The refusal says when reads return.
   Ordinary work goes on after that, so a busy hour can still pass 5,000 and stop `gh`:
   the hour this rule is measured on ends near 6,000 of the sign-in's 15,000 with it, where it used them all without.
@@ -1261,7 +1263,7 @@ both `core` counts,
 GitLab's minute and a server's hour,
 Bitbucket's hour and the log,
 who waits and who goes on past the bulk line on each host,
-and an hour of 3,300 runs and 3,000 logs beside ordinary work that stays under 5,000).
+and an hour of 3,300 runs and 3,000 logs beside ordinary work that ends near 6,000).
 
 ### A write that asks
 

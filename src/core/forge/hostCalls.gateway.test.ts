@@ -626,13 +626,23 @@ const BULK_HOSTS: Record<keyof typeof HOSTS, BulkHost> = {
   },
 };
 
-/** A host whose runs, jobs and logs can be read, each answer tagged where the host tags them; `failed` runs have ended so. */
-function runsHost(kind: keyof typeof HOSTS, count: Count, failed = new Set<number>()) {
+/**
+ * A host whose runs, jobs and logs can be read, each answer tagged where the
+ * host tags them; `failed` runs have ended so. GitHub counts a job's own
+ * record beside pull requests, on `jobs`, and its log's download with the
+ * runs, as read live on December 28.
+ */
+function runsHost(
+  kind: keyof typeof HOSTS,
+  runs: Count,
+  { failed = new Set<number>(), jobs = count(0, 40, runs.limit) } = {},
+) {
   const host = BULK_HOSTS[kind];
   return (path: string, init: RequestInit | undefined): Response => {
     if (path === "/user")
       return Response.json({ login: "octo", username: "octo", nickname: "octo", id: 1 });
     const log = /\/(?:logs|trace|log)$/.test(path);
+    const count = kind === "github" && /\/actions\/jobs\/\d+$/.test(path) ? jobs : runs;
     const id = Number(/(?:runs|pipelines)\/(?:%7Brun-)?(\d+)/.exec(path)?.[1]);
     // A job names its run by its own number, 100,000 past it.
     const run = id || Number(/\/jobs\/(\d+)/.exec(path)?.[1]) - 100_000;
@@ -656,10 +666,11 @@ it.each(["github", "gitlab", "bitbucket"] as const)(
   async (kind) => {
     const host = BULK_HOSTS[kind];
     const used = count(0, host.minutesLeft, host.limit);
+    const jobs = count(0, 40, host.limit);
     const heardAt = Date.now();
     const { ctx, evidence, forges, gateway, read, readRun, sent } = await home(
       kind,
-      runsHost(kind, used),
+      runsHost(kind, used, { jobs }),
       3,
     );
     used.used = 0;
@@ -693,6 +704,11 @@ it.each(["github", "gitlab", "bitbucket"] as const)(
       "finished runs and logs on this count",
     );
     expect(sent).toEqual([]);
+
+    // A new log of a run it already read is refused before it spends a call on either count.
+    const spent = [used.used, jobs.used];
+    expect((await readRun("task-1", 2, host.job(2))).held).toBe(true);
+    expect([used.used, jobs.used]).toEqual(spent);
 
     // What it already read, a log the app kept, a run it watches and its other reads go on.
     expect((await readRun("task-1", 1)).answered).toBe(true);
@@ -737,7 +753,7 @@ it.each(["github", "gitlab", "bitbucket"] as const)(
     const failed = new Set<number>();
     const { ctx, evidence, gateway, read, readRun } = await home(
       kind,
-      runsHost(kind, used, failed),
+      runsHost(kind, used, { failed }),
       2,
     );
     used.used = 0;
@@ -788,9 +804,11 @@ it("holds two reviews reading 3,300 runs and 3,000 logs once their hour has used
   // reviews ask for theirs in half an hour, eight at a time. The captain chose
   // the 4,000 line alone, knowing that such an hour then ends near 6,000.
   const hour = count(0, 60, 15_000);
+  const jobs = count(0, 60, 15_000);
+  jobs.resetAt += 5 * MINUTE;
   const { ctx, forges, read, readRun, callsLog } = await home(
     "github",
-    runsHost("github", hour),
+    runsHost("github", hour, { jobs }),
     12,
   );
   hour.used = 0;
