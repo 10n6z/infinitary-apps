@@ -1056,6 +1056,7 @@ async function activity(args: AxiArguments, connection: CaptainConnection): Prom
     "inf:feed:recent",
   );
   const taskKey = args.flags["--task"];
+  // The feed comes oldest first; newest first, `--limit` keeps the newest lines.
   const rows = lines
     .filter((line) => typeof taskKey !== "string" || line.taskKey === taskKey)
     .map((line) => ({
@@ -1063,7 +1064,8 @@ async function activity(args: AxiArguments, connection: CaptainConnection): Prom
       kind: line.kind,
       text: line.text,
       task: line.taskKey ?? "",
-    }));
+    }))
+    .reverse();
   return printed(
     args,
     listed("activity", rows, ["when", "kind", "text", "task"], args, "0 lines"),
