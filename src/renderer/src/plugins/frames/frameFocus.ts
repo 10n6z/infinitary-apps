@@ -335,7 +335,7 @@ export function frameHoldsFocus(frame: () => HTMLIFrameElement | null): Promise<
     if (!provesFocus() && !holdsAdmittedFocus(frame()))
       chromiumFocusIn(frame()).then(
         (held) => {
-          if (held) resolve(true);
+          resolve(true);
         },
         // The ask after the frames answers for both.
         () => {},
