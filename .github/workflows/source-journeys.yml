@@ -18,7 +18,7 @@ env:
 
 jobs:
   group:
-    name: Whole parallel group 6/6 on machine ${{ matrix.machine }}
+    name: Hang-up check ${{ matrix.machine }}
     strategy:
       fail-fast: false
       matrix:
@@ -228,6 +228,9 @@ jobs:
       - uses: ./Application Support/firstmate/.github/actions/demo-encoder
         with:
           working-directory: Application Support/firstmate
+      - name: Take the keeper main ships
+        if: startsWith(matrix.machine, 'old')
+        run: git show origin/main:scripts/task-keeper.c > scripts/task-keeper.c
       - run: pnpm build
       - name: Give the recorder this run's upload address
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
@@ -249,13 +252,25 @@ jobs:
         timeout-minutes: 35
         run: |
           set -o pipefail
-          on_screen() { $OWN scripts/on-screen.sh "$@" 2>&1 | tee "$RUNNER_TEMP/journeys.log"; }
-          on_screen node scripts/journey-groups.ts --platform linux --lane parallel --group 6/6 -- --no-deps --project=styles --project=renderer --project=application --reporter=list
+          case "$MACHINE" in
+            rule)
+              git show origin/main:scripts/task-keeper.c > "$RUNNER_TEMP/old.c"
+              cc -O2 -Wall -Wextra -Werror -o "$RUNNER_TEMP/old-keeper" "$RUNNER_TEMP/old.c"
+              cc -O2 -Wall -Wextra -Werror -o "$RUNNER_TEMP/new-keeper" scripts/task-keeper.c
+              setsid --wait scripts/diag-rule.sh "$RUNNER_TEMP/old-keeper" "$RUNNER_TEMP/new-keeper"
+              for i in 1 2 3; do setsid --wait pnpm exec vitest run src/core/taskKeeper.integration.test.ts 2>&1 | tail -25; done
+              ;;
+            old-* | new-*) scripts/diag-loop.sh ;;
+            *)
+              on_screen() { scripts/on-screen.sh "$@" 2>&1 | tee "$RUNNER_TEMP/journeys.log"; }
+              on_screen node scripts/journey-groups.ts --platform linux --lane parallel --group 6/6 -- --no-deps --project=styles --project=renderer --project=application --reporter=list
+              ;;
+          esac
         env:
           INFINITARY_SOURCE_EVIDENCE: ${{ runner.temp }}/source-desktop-evidence
           PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/source-results.json
           DIAG_PIDS: ${{ runner.temp }}/diag/pids.log
-          OWN: ${{ startsWith(matrix.machine, 'own') && 'setsid --wait' || '' }}
+          MACHINE: ${{ matrix.machine }}
           SCREEN: 2560x1600x24
       - name: Show what the recorder saw
         if: always()

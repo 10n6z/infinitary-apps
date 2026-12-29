@@ -14,7 +14,7 @@ const note = (line) => appendFileSync(join(out, "notes.log"), `${new Date().toIS
 const T = "/sys/kernel/tracing";
 const set = (file, text) => { try { writeFileSync(join(T, file), text); } catch (error) { note(`trace ${file}: ${error.message}`); } };
 const RUNNER = 'comm ~ "Runner*" || comm ~ "hosted*" || comm ~ "provjobd*"';
-set("events/signal/signal_generate/filter", `sig == 19 || sig == 9 || sig == 15 || ${RUNNER}`);
+set("events/signal/signal_generate/filter", `sig == 19 || sig == 9 || sig == 15 || sig == 1 || ${RUNNER}`);
 set("events/signal/signal_generate/enable", "1");
 set("events/sched/sched_process_exit/filter", `${RUNNER} || comm == "systemd"`);
 set("events/sched/sched_process_exit/enable", "1");
@@ -23,7 +23,7 @@ set("events/syscalls/sys_enter_kill/enable", "1");
 set("events/oom/mark_victim/enable", "1");
 const into = (file) => ["ignore", openSync(join(out, file), "a"), "ignore"];
 spawn("cat", [join(T, "trace_pipe")], { stdio: into("trace.log") });
-spawn("journalctl", ["-f", "-n", "50", "-o", "short-iso-precise"], { stdio: into("journal.log") });
+spawn("bash", ["-c", "journalctl -f -n 50 -o short-iso-precise | grep --line-buffered -vE 'node\\[|diag-ship'"], { stdio: into("journal.log") });
 
 const PARTS = [["agent", /hosted-compute-agent$/], ["listener", /bin\/Runner\.Listener run/], ["worker", /bin\/Runner\.Worker/]];
 function runner() {
@@ -37,6 +37,23 @@ function runner() {
     } catch {}
   }
   return found;
+}
+// While a program of the runner's group is stopped: which it is, and each one there whose parent leads another group of the session.
+function held(group) {
+  const rows = new Map();
+  for (const pid of readdirSync("/proc")) {
+    if (!/^\d+$/.test(pid)) continue;
+    try {
+      const text = readFileSync(`/proc/${pid}/stat`, "utf8");
+      const [state, parent, pg, sid] = text.slice(text.lastIndexOf(")") + 2).split(" ");
+      rows.set(pid, { name: text.slice(text.indexOf("(") + 1, text.lastIndexOf(")")), state, parent, pg, sid });
+    } catch {}
+  }
+  const inside = [...rows].filter(([, row]) => row.pg === group);
+  const stopped = inside.filter(([, row]) => row.state === "T");
+  if (!stopped.length) return;
+  const links = inside.filter(([, row]) => { const above = rows.get(row.parent); return above && above.pg !== group && above.sid === row.sid; });
+  appendFileSync(join(out, "held.log"), `${new Date().toISOString()} stopped=${stopped.map(([pid, row]) => `${row.name}:${pid}`)} links=${links.map(([pid, row]) => `${row.name}:${pid}<${rows.get(row.parent).name}`)}\n`);
 }
 const reach = (host) => new Promise((done) => {
   const socket = connect({ host, port: 443, timeout: 5000 }, () => { socket.destroy(); done("yes"); });
@@ -69,6 +86,7 @@ for (let tick = 0; ; tick++) {
   const free = Math.round(Number(/MemAvailable:\s+(\d+)/.exec(mem)[1]) / 1024);
   if (tick % 3 === 0 || free < 2000)
     appendFileSync(join(out, "watch.log"), `${new Date().toISOString()} free=${free}MB load=${readFileSync("/proc/loadavg", "utf8").trim()} runner=${JSON.stringify(seen)}\n`);
+  if (first.agent) held(first.agent.slice(0, -1));
   const keys = JSON.stringify(Object.keys(seen));
   if (keys !== was) {
     note(`runner programs changed from ${was} to ${keys}`);

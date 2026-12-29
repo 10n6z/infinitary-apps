@@ -292,21 +292,17 @@ int main(int argc, char **argv) {
   if (outer == 0) {
     close(report[0]);
     close(go[1]);
-    setpgid(0, 0);
     prctl(PR_SET_CHILD_SUBREAPER, 1);
     pid_t self = getpid();
     pid_t inner = fork();
     if (inner < 0) { perror("fork"); _exit(126); }
     if (inner == 0) {
-      setpgid(0, 0);
       prctl(PR_SET_CHILD_SUBREAPER, 1);
       prctl(PR_SET_PDEATHSIG, SIGUSR1);
       pid_t child = fork();
       if (child < 0) { perror("fork"); _exit(126); }
       if (child == 0) {
-        setpgid(0, group);
         *program = getpid();
-        tell_front(report[1], STARTED);
         char word;
         if (read(go[0], &word, 1) != 1) _exit(126);
         sigaction(SIGCHLD, &was, NULL);
@@ -317,12 +313,18 @@ int main(int argc, char **argv) {
         _exit(failed == ENOENT ? 127 : 126);
       }
       *program = child;
+      /* A session of its own, not only a group: as a program ends whose parent is in
+       * another group of the same session, Linux may hang up the program's whole group,
+       * the app with it, if any process there is stopped. */
+      setsid();
+      tell_front(report[1], STARTED);
       let_go(words, length);
       /* A signal of its own, for an outer that ended before it could be told of. */
       if (getppid() != self) raise(SIGUSR1);
       keep(report[1], self);
     }
     below = inner;
+    setsid();
     let_go(words, length);
     keep(report[1], 0);
   }
