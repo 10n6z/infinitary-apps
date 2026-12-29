@@ -475,7 +475,7 @@ export class CrewSupervisor {
           jobRunning: (taskId) => this.holdReadable && this.ladder.jobInBound(taskId, this.now()),
           witnesses: (taskId) =>
             this.holdReadable ? this.ladder.witnesses(taskId, this.now()) : undefined,
-          stuck: (taskId) => options.inbox.stuck(taskId) !== undefined,
+          stuck: (taskId) => options.inbox.holds.stuck(taskId) !== undefined,
           waitsForUpdate: (taskId) => this.updates.waitsForUpdateThere(taskId),
         }),
       readAfterTurn: (taskId) => {
