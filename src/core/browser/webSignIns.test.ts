@@ -239,7 +239,8 @@ describe("the site a sign-in covers (INF-6279's plan: key each entry by the site
 // INF-21959: Remove clears what a site stored inside other sites' pages, which
 // Chrome does only for a page it is told of, so the list says which were shown.
 describe("the sites the kept profile showed", () => {
-  const shownIn = async (root: string) => [...(await new WebSignIns(root).shownSites())].sort();
+  const shownBy = async (store: WebSignIns) => [...(await store.shownSites()).sites].sort();
+  const shownIn = (root: string) => shownBy(new WebSignIns(root));
   /** A run that showed one site's page and ended once its name was written. */
   const showing = async (root: string, site: string) => {
     const store = new WebSignIns(root);
@@ -262,7 +263,7 @@ describe("the sites the kept profile showed", () => {
       ["shop.example:8443", "page"],
       ["widget.club.example", "frame"],
     ];
-    expect([...(await store.shownSites())].sort()).toEqual(expected);
+    expect(await shownBy(store)).toEqual(expected);
     expect(await shownIn(root)).toEqual(expected);
     // The signed-in sites stay their own list, and Remove's entry takes no name out of this one.
     expect(store.records().map((record) => record.site)).toEqual(["club.example"]);
@@ -295,7 +296,7 @@ describe("the sites the kept profile showed", () => {
     chmodSync(root, 0o500);
     try {
       store.shown("club.example", "page");
-      expect([...(await store.shownSites())]).toEqual([["club.example", "page"]]);
+      expect(await shownBy(store)).toEqual([["club.example", "page"]]);
       expect(readdirSync(root)).toEqual([]);
     } finally {
       chmodSync(root, 0o700);

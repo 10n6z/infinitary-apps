@@ -49,8 +49,8 @@ export type SignedInSite = {
   via?: string[];
   /**
    * Other names under the site that task browsers opened with this sign-in,
-   * by site: Remove clears their page storage too, since page storage is
-   * kept per origin and cannot be cleared for a whole site at once.
+   * in an entry written before the kept profile's own list (`shown`) held
+   * them. Nothing adds to it; Remove still reads it.
    */
   opened?: string[];
   /** When a crewmate last said this sign-in did not sign its page in; absent while none has. */
@@ -158,8 +158,11 @@ export function namesPage(shown: string, page: string): boolean {
   );
 }
 
-/** Whether a page at `site` lies at an entry's site or under it (`idmsa.apple.com` under `apple.com`). */
-function atOrUnder(site: string, entry: string): boolean {
+/**
+ * Whether a page at `site` lies at an entry's site or under it
+ * (`idmsa.apple.com` under `apple.com`), whatever the ports of both.
+ */
+export function atOrUnder(site: string, entry: string): boolean {
   const name = siteHostname(site);
   const above = siteHostname(entry);
   return name === above || name.endsWith(`.${above}`);
@@ -269,21 +272,6 @@ export class WebSignIns {
   }
 
   /**
-   * A task browser opened `site` with the entry `id`: a name under the
-   * entry's own that neither it nor its pages passed through name yet joins
-   * its opened names. False when that entry was removed or replaced since.
-   */
-  opened(id: string, site: string): boolean {
-    const key = signInSite(site);
-    const record = this.records().find((one) => one.id === id);
-    if (!record) return false;
-    if (key === record.site || !atOrUnder(key, record.site)) return true;
-    if ([...(record.via ?? []), ...(record.opened ?? [])].includes(key)) return true;
-    this.write({ ...record, opened: [...(record.opened ?? []), key] });
-    return true;
-  }
-
-  /**
    * A crewmate said the sign-in it was given did not sign its page in: the
    * entry keeps the mark, with when, until the captain signs in again.
    * False when that entry was removed or replaced since.
@@ -324,12 +312,20 @@ export class WebSignIns {
     this.shownWork = this.shownWork.then(() => this.writeShown()).catch(() => {});
   }
 
-  /** Every site the kept profile showed since it was last emptied, a page's own rather than a frame's where it was both. */
-  async shownSites(): Promise<Map<string, ShownAs>> {
+  /**
+   * Every site the kept profile showed since it was last emptied, a page's own
+   * rather than a frame's where it was both. `unread` when a file of them
+   * cannot be read: the sites are then only those this run showed.
+   */
+  async shownSites(): Promise<{ sites: Map<string, ShownAs>; unread: boolean }> {
     await this.shownWork;
-    const sites = await this.readShown();
+    let unread = false;
+    const sites = await this.readShown().catch(() => {
+      unread = true;
+      return new Map<string, ShownAs>();
+    });
     for (const [site, as] of this.shownNow) if (sites.get(site) !== "page") sites.set(site, as);
-    return sites;
+    return { sites, unread };
   }
 
   /** The kept profile was emptied: nothing any site stored is left in it. */

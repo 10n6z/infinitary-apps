@@ -13,3 +13,7 @@ Where that page's site is shown again before the Remove, it is named by then.
 The built-in browser clears a site inside every page without the file,
 and needs it only for the other names under the removed site.
 An older build reads only the `.json` files there and leaves this one alone, and adds no names while it runs.
+It kept the names a task opened under a signed-in site in that site's own entry (`opened`), which this build reads and carries but never adds to,
+so an older build started after this one misses the names opened since in its Remove.
+
+Where the file cannot be read, Remove clears what the entries and the running app still name, then says that some may be left and that Remove all clears it.

@@ -1463,12 +1463,21 @@ A browser the captain held while Remove took a site off the list reopens out of 
 Every Return control from the kept profile then leaves the browser only the sign-in pages its entries name (`SavedSignInGrants.reconcileReturned`), so after one that kept nothing - an abandoned sign-in, a site that holds nothing, a page that changed sites or a failed read - none of the pages the captain passed through, a shared sign-in service included, opens in the kept profile again; outside that reopen the page it was left on stays, never reloaded, since it may be a sign-in's one-time return address.
 
 **Where the list lives.**
-`WebSignIns` (`src/core/browser/webSignIns.ts`) is the one writer over `userData/web-sign-ins/`: a 0700 folder with one 0600 file per site, named by a digest of the site, holding the site, when the captain signed in there, which entry it is (`id`), its optional `automatic` rule, the sign-in pages passed through (`via`), the other names under its site that task browsers opened with it (`opened`) and its optional `failedAt`.
+`WebSignIns` (`src/core/browser/webSignIns.ts`) is the one writer over `userData/web-sign-ins/`:
+a 0700 folder with one 0600 file per site,
+named by a digest of the site,
+holding the site,
+when the captain signed in there,
+which entry it is (`id`),
+its optional `automatic` rule,
+the sign-in pages passed through (`via`) and its optional `failedAt`.
+An entry from before also names what task browsers opened under its site (`opened`), which Remove still reads and nothing adds to.
 It holds no cookie and no page storage.
 Beside them,
 one 0600 text file per computer that kept the profile (`shown-<id>.txt`) names every site the kept profile loaded as a page or in a page's frame (`WebSignIns.shown`),
 one line each,
 never an address,
+a page its site's own service worker answered included,
 whoever drove the browser and whether or not the site is signed in, until Remove all.
 Remove needs it, since a browser keeps what a site stored inside another site's page apart and Chrome never tells whose page that was (`docs/saved-data/sites-shown.md`).
 A file from before, a copy of a site's cookies and page storage (version 1), retires: the list deletes it unread the first time it meets it, and Settings never shows it.
@@ -1540,8 +1549,9 @@ and leaving a browser the captain holds until Return control),
 and clears the site in that computer's kept profile - its cookies,
 its own origins' page storage,
 on its own pages and inside every other site's,
-and those of the sign-in pages it passed through and the other names under its site the kept profile showed,
-where no other entry names them - so every browser using it is signed out at once,
+and those of the sign-in pages it passed through and the other names under both the kept profile showed,
+whatever their port,
+unless another entry names or covers them (one that covers the removed site too claims nothing) - so every browser using it is signed out at once,
 a line goes on each such task's timeline,
 and each crewmate is told on its next command.
 Under each computer's list, Remove all (`inf:browser:sign-ins:remove-all`, `SavedSignInGrants.removeAll`) signs that computer out of every site, including sign-ins in the kept profile that never reached the list, such as a site whose sign-in the captain abandoned or one passed through on the way: it empties the list and takes every browser's allowances at once, before anything waits, so no open finds its way back in, reopens every browser in the kept profile in an empty context of its own, signed out, then empties the kept profile - the built-in engine's partition of every cookie and every origin's site data, and Chrome's by stopping its kept Chrome and deleting its profile folder, by its path when Chrome is not switched on - and each crewmate whose browser could use a sign-in is told on its next command.
@@ -2304,7 +2314,10 @@ and which cookies make up a site's sign-in.
 the question names the whole site,
 the entry is kept under it (or under the page's name when the question named only that),
 later tasks stopped on the sign-in page or a sibling page find it,
-Remove clears a sibling page's storage and what the site and the names under it stored inside every page the kept profile showed,
+Remove clears a sibling page's storage,
+at any port and where a service worker answered the page,
+and what the site and the names under it stored inside every page the kept profile showed,
+keeping a name another entry covers and clearing what it still knows where the list of names cannot be read,
 and a task keeps what it may use across its crewmate's stop,
 the idle stop,
 a restart and the captain's page from the project,

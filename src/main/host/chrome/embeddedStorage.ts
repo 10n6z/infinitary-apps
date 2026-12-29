@@ -7,7 +7,7 @@
  * them, so the caller says which sites' pages the profile showed.
  */
 
-/** What Chrome keeps apart so. Its word `all` clears the same and takes a hundred times as long. */
+/** What Chrome keeps apart so. Its word `all` clears the same and takes far longer: 4.8 s against 0.2 s for a thousand keys. */
 const KINDS = "local_storage,indexeddb,cache_storage,service_workers,file_systems,storage_buckets";
 
 /**

@@ -945,9 +945,11 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     },
   );
 
-  // INF-21959's rule, over every way four sites' pages can hold each other two
-  // frames deep: whichever pages a document was inside, Remove takes what the
-  // removed site and the names under it stored there, and nothing else.
+  // INF-21959's rule, over every way three sites' pages can hold four sites'
+  // frames up to two deep: told the removed site's names and the pages shown,
+  // the clearing takes what those names stored, whichever pages they were
+  // inside, and nothing else. `SavedSignInGrants.remove` picks both, which
+  // `taskBrowsers.signInSites.test.ts` covers by example.
   it("clears everything a removed site stored and nothing another did, whichever pages it was inside", {
     timeout: 60_000,
   }, async () => {
