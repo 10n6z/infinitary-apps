@@ -426,6 +426,7 @@ struct PhoneCardPane: View {
         .onDisappear { CardSound.shared.stop(card: card.id) }
         // A same-offer answer keeps the drawn body and local drafts, but reports its new released identity.
         .onChange(of: card.currentUpdateID) { _, _ in connectHost(); markSeen() }
+        .onChange(of: card.value["ended"]) { _, _ in connectHost() }
         .onChange(of: shown ? PhoneSwipeCardVersion(card) : nil) { _, _ in discardOffer = nil; carefulOffer = nil }
         .onChange(of: showsBack) { _, _ in discardOffer = nil; carefulOffer = nil }
         // INF-1919: a reply that lands while the face shows lights the latest line and never turns the card.
@@ -483,6 +484,7 @@ struct PhoneCardPane: View {
     static let replyRest = "card-reply-rest"
     static let contentEnd = "card-content-end"
     static let noteReveal = "card-note-reveal"
+    static let captureRow = "card-capture-row"
     /// INF-3746: the part an open note points at, and the note editor with the margin under it.
     static let notePart = "card-note-part"
     static let noteRest = "card-note-rest"
@@ -578,6 +580,8 @@ struct PhoneCardPane: View {
             if !card.isPast { desk.place = (offer, PhoneReadPlace(fromTop: at.offset - at.top, wordsTop: wordsTop)) }
             return
         }
+        // A revision that asks for the camera or microphone as it loads keeps its ask in view, not the place read before it.
+        if host.capture?.asking != nil { placeToKeep = nil; return }
         let place = kept.scroll(wordsTop: wordsTop)
         guard at.end - at.top >= place else { return }
         placeToKeep = nil
@@ -721,6 +725,9 @@ struct PhoneCardPane: View {
                     // While the face's reply types, its caret's rest sets the offset: a turn of the phone moves the top too, and
                     // a hold then carried the words on to their end, past the field.
                     guard tucked, replyFocus != .face, !showsBack || backScroll.offset < backScroll.end - 1 else { return }
+                    // A bar that returns pushes a capture's row down with it: held, the words went up under the bar's room and
+                    // took the row's words, light and time out of sight, as after a tap on the card's head.
+                    if shift.by > 0, let capture = host.capture, capture.shows, capture.rowSeen { return }
                     messageContext.chromeSettles()
                     (showsBack ? backHold : frontHold).hold(by: shift.by, follows: !messageContext.chromeBarMoving,
                                                                   for: messageContext.chromeSeconds(hiding: shift.by < 0) + 0.1) {
@@ -778,6 +785,13 @@ struct PhoneCardPane: View {
                 }
                 .onChange(of: messageContext.chromeEndRoom) { keepQuestion() }
                 .onChange(of: questionMoves) { if !pinsFrame { scroller.scrollTo(Self.contentEnd, anchor: .bottom) } }
+                // A card read down its body still shows the ask its code just made, once the row has its place.
+                .onChange(of: host.capture?.asking) { _, asking in
+                    guard asking != nil, shown else { return }
+                    DispatchQueue.main.async {
+                        withAnimation(reduceMotion ? nil : PhoneTheme.surfaceMove) { scroller.scrollTo(Self.captureRow, anchor: nil) }
+                    }
+                }
                 .onChange(of: replyGrew) {
                     if !pinsFrame { scroller.scrollTo(restsWithChoices ? Self.contentEnd : Self.replyRest, anchor: .bottom) }
                 }
@@ -969,8 +983,10 @@ struct PhoneCardPane: View {
                     connectHost(); retry += 1
                 }.buttonStyle(PhoneChoiceStyle(.secondary)).disabled(host.changing).accessibilityIdentifier("retry-card")
             } else {
+                if let capture = host.capture, capture.shows { CardCaptureRow(capture: capture, facing: shown && !showsBack).id(Self.captureRow) }
                 ZStack(alignment: .top) {
                     CardWebView(host: host).frame(height: host.height).id(retry)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).minY } action: { _ in host.bodyMoved() }
                         // INF-3296's phone piece: where a note revealed from the thread sits, for the scroller to bring in.
                         .overlay(alignment: .top) {
                             if let revealedNote {
