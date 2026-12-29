@@ -1865,15 +1865,14 @@ its own spare memory,
 only the room set aside for other tasks starting (`HELD_ROOM_WAIT`),
 read from its capacity before those are taken off,
 or its one task at a time (`ONE_TASK_ROOM_WAIT`).
-Otherwise it names each computer's own reasons, in the words of the "Compared computers at start" lines, as one list with an item for each computer and reason, each naming its computer ("Mac mini: out of reach, Mac mini: not enough spare memory and This computer: project access could not be checked").
-Out of reach reads connecting, updating or restarting as those lines read it.
+Otherwise it names each computer's own reasons, in the words of the "Compared computers at start" lines.
 A computer whose project read ran out of time while room also refused it counts as refused only for room (`waitRejections`).
 Each comparison's readings can change those words, so each wait also has a kind (`PlacementWaitKind`): a model, room on a computer, or another reason.
 Room covers spare processing capacity, spare memory, room set aside for other starts and a wait not yet compared, since under load one quarter-second processor reading to the next can trade them.
 Start now's answer and Task Details' Computer choice row carry the latest words.
 Activity says a wait once and again only when its kind changes, since every line about a task is a row in its Activity; the record's Now line keeps the words of the line that said that kind.
 Before the computers have been compared, it waits for a compatible computer with room (`UNCOMPARED_WAIT`).
-Each wait is saved as a fact beside its English, so its tile, its Activity line and Details read it in the person's language (docs/i18n.md, "Saved facts").
+Each wait is saved as a fact beside its English, so its tile, its Activity line and Details read it in the person's language (docs/i18n.md, "Saved facts"; `docs/helper/placement-reasons.md`).
 The latest wait is stored on the record (`placement_wait`), so a restart keeps those words for Details and Start now, and Activity does not say the line again.
 A comparison never chooses for a task that changed while the computers were compared (`stillCurrent`); one whose model or basis changed is compared again at once on its record as it now stands, never told to wait for room (INF-83).
 One set to run elsewhere meanwhile starts where it now runs, also never told to wait for room (INF-409).
