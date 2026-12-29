@@ -257,7 +257,7 @@ export function takenFromBox(s: ShellState, key: string): Partial<ShellState> {
     replyFiles: withoutKey(s.replyFiles, key),
     replyImages: withoutKey(s.replyImages, key),
     replyNotices: withoutKey(s.replyNotices, key),
-    sendingReplies: { ...s.sendingReplies, [key]: true },
+    sendingReplies: s.sendingReplies,
     replyErrors: withoutKey(s.replyErrors, key),
   };
 }

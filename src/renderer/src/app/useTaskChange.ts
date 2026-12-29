@@ -37,10 +37,9 @@ export function useTaskChange(): TaskChange {
       const answer = await sendChange(send);
       if (answer.ok || pressed.kept) return answer;
       sayElsewhere(wordedLine({ text: "", ...answer }));
-      return { ok: false, text: "" };
+      return answer;
     } catch (caught) {
       if (pressed.kept) throw caught;
-      sayElsewhere(caught instanceof Error ? caught.message : String(caught));
       return { ok: false, text: "" };
     }
   }, []);
