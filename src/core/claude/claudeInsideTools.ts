@@ -257,7 +257,7 @@ export class ClaudeInsideTools {
     if (bytes.subarray(0, 8192).includes(0)) {
       const kind = /\.[^./]+$/.exec(path)?.[0];
       throw refused(
-        `This tool cannot read binary files. The file appears to be a binary ${kind ? `${kind} ` : ""}file. Please use appropriate tools for binary file analysis.`,
+        `This tool cannot read binary files. The file appears to be a binary ${kind ? `${kind} ` : ""}file. Use a skill for this file type if one is available, or a shell command or script that can read the format.`,
       );
     }
     const text = bytes.toString("utf8").replace(/^\uFEFF/, "");

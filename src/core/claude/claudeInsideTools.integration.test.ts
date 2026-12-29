@@ -67,7 +67,8 @@ type Result = { text: string; error: boolean; picture: boolean };
 /**
  * An answer without what the client adds to it by itself: its count of tokens,
  * its note of a changed folder or of its task list, and, at the first failure
- * of a tool it did not serve, that tool's parameters.
+ * of a tool it did not serve, that tool's parameters. Its advice after refusing
+ * a binary file is left out too: 2.1.234 and 2.1.358 word it differently.
  */
 const answerAlone = (text: string) =>
   text
@@ -75,6 +76,7 @@ const answerAlone = (text: string) =>
       /<system-reminder>\s*(?:<total_tokens>|# Environment update|The task tools)[\s\S]*?<\/system-reminder>/g,
       "",
     )
+    .replace(/(The file appears to be a binary \S+ file\.) [^<]*/, "$1")
     .replace(/\n\nThis tool's input schema was not in your prompt[\s\S]*$/, "")
     .trimEnd();
 
