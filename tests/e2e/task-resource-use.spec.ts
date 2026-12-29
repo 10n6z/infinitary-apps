@@ -2,7 +2,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { taskResourceWords } from "../../src/shared/resources";
+import { RESOURCE_MAX_AGE_MS, taskResourceWords } from "../../src/shared/resources";
 import { launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
@@ -91,7 +91,10 @@ test("a task record shows its real background process share and clears it after 
         throw new Error("Isolated unavailable resource read");
       };
     });
-    await expect(row).toHaveText(m.uiTaskResourceUseUnavailable());
+    // Windows keep the last good reading until it is too old (docs/helper/last-good-reading.md).
+    await expect(row).toHaveText(m.uiTaskResourceUseUnavailable(), {
+      timeout: RESOURCE_MAX_AGE_MS + 5_000,
+    });
   } finally {
     if (work) writeFileSync(join(work, RESOURCE_USE_RELEASE), "done");
     await app.close();
