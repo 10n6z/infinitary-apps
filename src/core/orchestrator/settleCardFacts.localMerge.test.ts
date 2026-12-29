@@ -1,4 +1,4 @@
-import type { TaskDeliveryMode } from "@shared/tasks";
+import type { RepoDelivery } from "@shared/repos";
 import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { openInMemoryDatabase } from "../storage/db";
@@ -11,7 +11,7 @@ import { SettleFacts } from "./settleCardFacts";
 // the local merge card names that pull request and says the merge closes it.
 describe("a local merge card's pull request kept from before the move", () => {
   const now = Date.parse("2026-12-28T18:00:00Z");
-  const change = (delivery: TaskDeliveryMode, prNumber?: number) => {
+  const change = (delivery: RepoDelivery, prNumber?: number) => {
     const tasks = new TaskService({ db: openInMemoryDatabase(), strict: true, now: () => now });
     seedTask(tasks, { id: "t1", title: "Keep the meter's reading", status: "completed" });
     seedDelivery(tasks, "t1", {
