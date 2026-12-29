@@ -4,4 +4,4 @@ This row belongs to the table of budgets in `docs/test-cohorts.md`; the behavior
 
 | File | Depends on | Budget |
 | --- | --- | --- |
-| `src/main/installedCopy.integration.test.ts` | a copy of `cat`, signed ad hoc, moved away, replaced and deleted as it runs, and the kernel's answer for which file it runs (macOS only) | 5 s default |
+| `src/main/installedCopy.integration.test.ts` | a copy of Node's own program moved away, replaced and deleted as it runs, and the kernel's answer for which file it runs (macOS only) | 5 s default |
