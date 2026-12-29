@@ -18,6 +18,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import {
   haiku,
+  LOCAL,
   opus,
   type SpentReading,
   spentClaudeRouter,
@@ -35,9 +36,13 @@ const HOUR = 60 * 60 * 1000;
 const CARD = spentStartCardId("local", "high");
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 
-function world(resetIn = 3 * HOUR, extras: Parameters<typeof setup>[1] = {}) {
+function world(
+  resetIn = 3 * HOUR,
+  extras: Parameters<typeof setup>[1] = {},
+  local?: SpentReading["local"],
+) {
   const resetsAt = Date.now() + resetIn;
-  const reading: SpentReading = { resetsAtMs: resetsAt };
+  const reading: SpentReading = { resetsAtMs: resetsAt, ...(local ? { local } : {}) };
   const harness = setup(fakeCrewmate(), {
     accountlessServes: () => false,
     ...extras,
@@ -97,17 +102,32 @@ describe("a start a spent allowance stops", () => {
 
   // INF-20903, the captain's pick "Wait for a placed model": a model Not in use is never picked
   // on its own, and a spent allowance keeps its own card.
-  it("stops with that card, over a model this Mac's runtime serves with no account, once the person set the levels", async () => {
-    const { commission, card, reading, sessionSpecs, tasks } = world(3 * HOUR, {
-      accountlessServes: () => true,
-    });
-    reading.own = true;
+  it("stops with that card, over a models.json model Not in use, once the person set the levels", async () => {
+    const { commission, card, sessionSpecs, tasks } = world(
+      3 * HOUR,
+      { accountlessServes: () => true },
+      { "llama-8": null },
+    );
     const stopped = await commission("Rework the sync engine");
     await stopped.started;
     await tick();
     expect(sessionSpecs).toEqual([]);
     expect(card()?.body).toContain("Rework the sync engine");
     expect(tasks.get(stopped.taskId)?.shape?.placement_wait).toBeUndefined();
+  });
+
+  // INF-20903: such a model is in use once it sits in a level, so it takes the work while the
+  // others are spent, by name, since the runtime's own default could be the one Not in use.
+  it("starts on the models.json model the person placed instead of stopping", async () => {
+    const { commission, card, sessionSpecs } = world(
+      3 * HOUR,
+      { accountlessServes: () => true },
+      { "llama-8": null, "llama-9": "medium" },
+    );
+    await (await commission("Rework the sync engine")).started;
+    await tick();
+    expect(sessionSpecs.map((spec) => spec.model)).toEqual([{ provider: LOCAL, id: "llama-9" }]);
+    expect(card()).toBeUndefined();
   });
 
   // INF-17071's approved plan: the captain's Wait on that provider's card wins over carrying work on.

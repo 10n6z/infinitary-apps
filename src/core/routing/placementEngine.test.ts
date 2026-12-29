@@ -328,6 +328,33 @@ describe("placementWait names the check that refused a start", () => {
     expect(waitFor([levelsEmpty, elsewhere])).toEqual(MODEL_WAIT);
   });
 
+  // INF-20903: the runtime's own default never takes work the person's levels leave no model for.
+  // A spent allowance is let through, since the start itself shows its card.
+  it("starts on the runtime default only where the person's own levels leave it a model or a spent allowance", () => {
+    const { result, ...preview } = thisMac.model as RoutePreview;
+    const { choice: _choice, ...unrouted } = result;
+    const refused = (extra: Partial<RoutePreview["result"]>) =>
+      evaluatePlacement({
+        requirements: standard,
+        candidates: [
+          {
+            ...thisMac,
+            runtimeDefault: true,
+            model: { ...preview, result: { ...unrouted, ...extra } },
+          },
+        ],
+        reservations: [],
+      }).candidates[0]?.rejections;
+    expect(refused({ ownLevels: true })).toEqual(["model-unavailable"]);
+    expect(refused({ runtimeModel: { provider: "local-lab", id: "llama-9" } })).toEqual([]);
+    expect(
+      refused({
+        ownLevels: true,
+        spent: { providers: ["anthropic-claude"], room: [], withRoom: [] },
+      }),
+    ).toEqual([]);
+  });
+
   // INF-7765: a wait reads in the person's chosen language wherever it is
   // shown, from the fact saved beside its English.
   it("words the wait in the person's chosen language", () => {

@@ -535,8 +535,7 @@ export class CrewStarts {
       // Before the runtime's own default could stand in for the person's levels.
       if (spec.routed?.levelsWait) throw new LevelsWait();
       // Without a routed model or a model the local runtime serves in its
-      // own right, do not open a session that cannot take the task. That
-      // runtime's model never stands in for levels the person set.
+      // own right, do not open a session that cannot take the task.
       if (
         spec.routed &&
         !spec.routed.choice &&
@@ -692,12 +691,13 @@ export class CrewStarts {
       cwd ??= task.workspace?.cwd ?? "";
       const routed = spec.routed;
       const routedModel = routed?.choice;
-      // Routing placed it on no model here: a model its user named that this
-      // Mac's account-less runtime serves is the one it runs on.
+      // Routing placed it on no model here: a model its user named, or placed
+      // in a level, that this Mac's account-less runtime serves is the one it
+      // runs on.
       const namedHere = record?.shape?.override_model_id?.trim();
       const accountless = namedHere
         ? this.core.placement.accountlessNamed(namedHere, machine, routed)
-        : undefined;
+        : routed?.runtimeModel;
       // Never silently downgrade intelligence (P7): a task served from a
       // lesser bucket than it called for says so in the feed.
       if (routed?.servedBucket && isDowngrade(routed.bucket, routed.servedBucket)) {
@@ -1498,6 +1498,7 @@ export class CrewStarts {
       if (
         routed &&
         !routed.choice &&
+        !routed.runtimeModel &&
         !selected &&
         target === null &&
         !this.core.tasks.has(taskId) &&

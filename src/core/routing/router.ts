@@ -34,6 +34,7 @@ import {
   isDowngrade,
   type PiModelRef,
   type PreferenceMissKind,
+  placedRuntimeModel,
   preferenceMiss,
   preferenceMissKind,
   type RoutingInput,
@@ -82,10 +83,16 @@ export type RouteResult = {
    */
   levelsWait?: true;
   /**
-   * Set when nothing was chosen among levels the person set themselves,
-   * whatever left them empty, a spent allowance included: the runtime's own
-   * default, a model Not in use, never takes the work. Never beside a model
-   * the task names.
+   * The models.json model to open on when nothing was chosen among levels the
+   * person set themselves and they placed one there (`placedRuntimeModel`).
+   * Opened by name: the runtime's own default could be one Not in use.
+   */
+  runtimeModel?: PiModelRef;
+  /**
+   * Set when the levels the person set themselves leave this work no model at
+   * all, whatever emptied them, a spent allowance included: no `choice` and
+   * no `runtimeModel`, so it starts on nothing. Never beside a model the task
+   * names.
    */
   ownLevels?: true;
   /** The policy row that asked for this tier (S2), for the record. */
@@ -653,6 +660,14 @@ export class Router {
         `${withheld.provider}/${withheld.id} would serve ${decision.bucket} but its account is withheld (${withheld.reason})`,
       );
     }
+    const emptied = ownLevels && !decision.choice;
+    // A computer that runs work serves only its own subscriptions.
+    const runtimeModel = emptied && !options.pool ? placedRuntimeModel(input) : undefined;
+    if (runtimeModel)
+      decision.reasons.push(
+        // i18n-exempt: a routing record's reason, read by the first mate's model, never shown as is.
+        `no signed-in model can take it; opening ${runtimeModel.provider}/${runtimeModel.id}, placed in a level and served without an account`,
+      );
     const picturesUnread = !withheld && decision.picturesUnread === true;
     if (picturesUnread) {
       decision.reasons.push(
@@ -719,7 +734,8 @@ export class Router {
         ? { useOnOnly: true as const }
         : {}),
       ...(levelsWait && !decision.choice ? { levelsWait: true as const } : {}),
-      ...(ownLevels && !decision.choice ? { ownLevels: true as const } : {}),
+      ...(runtimeModel ? { runtimeModel } : {}),
+      ...(emptied && !runtimeModel ? { ownLevels: true as const } : {}),
       ...(spent ? { spent } : {}),
     };
     // A named model first, then saved pins in their order, then the existing

@@ -127,7 +127,8 @@ export type PlacementCandidate = {
    * This computer starts a task its routing names no model for on its own
    * runtime default, as a This computer project's task starts. The caller
    * declares it; absent, a computer needs a model its own sign-ins serve,
-   * and so does one where Use on alone leaves none (`keptByUseOn`).
+   * and so does one where Use on alone (`keptByUseOn`) or the person's own
+   * levels (`RouteResult.ownLevels`) leave none.
    */
   runtimeDefault?: boolean;
 };
@@ -275,7 +276,9 @@ export function evaluatePlacement(input: {
         ? !Number.isFinite(candidate.model.preferenceRank)
         : !candidate.runtimeDefault ||
           keptByUseOn(candidate.model) ||
-          candidate.model.result.levelsWait
+          candidate.model.result.levelsWait ||
+          // A spent allowance's start goes on, to show its own card there.
+          (candidate.model.result.ownLevels && !candidate.model.result.spent)
     )
       rejections.push("model-unavailable");
     else if (candidate.model.requiresReasoningWait) rejections.push("model-floor");

@@ -352,6 +352,30 @@ export function allowanceless(ref: PiModelRef): boolean {
   );
 }
 
+/**
+ * The models.json model a person placed at the nearest level this work may
+ * use: never a choice (`allowanceless`), but this Mac's own runtime serves it
+ * with no account, so it takes the work when `route` chose nothing.
+ */
+export function placedRuntimeModel(input: RoutingInput): PiModelRef | undefined {
+  const slots = slotMap(input.slotted);
+  for (const slot of BUCKET_FALLBACK[input.bucket ?? "medium"]) {
+    const found = input.available.find(
+      (ref) =>
+        !isOfferedProvider(ref.provider) &&
+        !isCustomApiProvider(ref.provider) &&
+        slots?.get(`${ref.provider}/${ref.id}`)?.includes(slot) &&
+        !capabilityMiss({
+          ref,
+          ...(input.needs ? { needs: input.needs } : {}),
+          ...(input.capabilityFor ? { capabilityFor: input.capabilityFor } : {}),
+        }),
+    );
+    if (found) return { provider: found.provider, id: found.id };
+  }
+  return undefined;
+}
+
 function slotMap(slotted: SlottedRef[] | undefined): Map<string, Slot[]> | undefined {
   if (!slotted) return undefined;
   const map = new Map<string, Slot[]>();

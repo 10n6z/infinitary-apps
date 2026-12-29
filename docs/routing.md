@@ -121,7 +121,9 @@ turns on whether the person ever changed a level themselves (`own` in the `model
 
 A model named for the task, a review or a question, a Settings pin included, still runs from outside the levels.
 A spent allowance leaves an account's models available, so it never reaches this and keeps its own rules ("A start a spent allowance stops" below).
-Whatever leaves routing with no choice among levels the person set (`RouteResult.ownLevels`), the runtime's own default, such as a model from their models.json, never takes the work.
+Routing never chooses a model from the person's own models.json, whose allowance nobody reads.
+So when it chose nothing among levels the person set, work on this computer opens by name on one they placed at a level it may use (`RouteResult.runtimeModel`).
+With none there it does not start (`RouteResult.ownLevels`): the runtime's own default could be a model Not in use.
 What each use does while it waits:
 
 | Use | While it waits |
