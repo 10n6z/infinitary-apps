@@ -32,7 +32,7 @@ it("refuses the first-launch rules that slowed typing, naming each and the mark 
   expect(rootHasProblems({ [SHEET]: css }, [])[0]).toContain("mark the thing itself");
 });
 
-it("refuses the same question behind :root, an attribute, a list, a media query and :is", () => {
+it("refuses the same question behind :root, an attribute, a list, a media query, :is and :not", () => {
   expect(refused(":root:has(.gate) .box { opacity: 0; }")).toHaveLength(1);
   expect(refused('html[data-theme="dark"]:has(.gate) { --a: 1px; }')).toHaveLength(1);
   expect(refused(".box,\nhtml:has(.gate) .box { opacity: 0; }")).toEqual([
@@ -42,6 +42,8 @@ it("refuses the same question behind :root, an attribute, a list, a media query 
     1,
   );
   expect(refused(":is(html:has(.gate)) .box { opacity: 0; }")).toHaveLength(1);
+  expect(refused("html:not(:has(.gate)) .box { opacity: 0; }")).toHaveLength(1);
+  expect(refused("html:is(.dark, :has(.gate)) .box { opacity: 0; }")).toHaveLength(1);
 });
 
 it("accepts :has on a part of the page, a mark on the root, and words about either", () => {
@@ -52,6 +54,7 @@ it("accepts :has on a part of the page, a mark on the root, and words about eith
         "[data-prompt-dock][data-gate-up] > * { visibility: hidden; }",
         "html[data-gate-up] .row:has(+ .row) { margin: 0; }",
         "html .row:has(.open) { margin: 0; }",
+        "html:not(.dark) .row:has(.open) { margin: 0; }",
         '.row[title="html:has(.gate)"] { margin: 0; }',
       ].join("\n"),
     ),

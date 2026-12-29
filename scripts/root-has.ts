@@ -32,8 +32,11 @@ export const KEPT: readonly string[] = [
   `${STYLES}: ${rail("right")}`,
 ];
 
-/** The page's root element, then attributes, classes and pseudo-classes of its own, then :has(. */
-const ROOT_HAS = /(?<![\w.#-])(?:html|:root)(?:\[[^\]]*\]|[.#][\w-]+|:[\w-]+(?:\([^()]*\))?)*:has\(/gi;
+/**
+ * The page's root element, then :has( before any space or combinator, in an
+ * open bracket too: html:not(:has(.gate)) asks the page the same question.
+ */
+const ROOT_HAS = /(?<![\w.#-])(?:html|:root)(?![\w-])(?:\[[^\]]*\]|\([^(){}]*\)|\([^(){}]*|[^\s>+~,{}()[\]])*:has\(/gi;
 
 const blank = (text: string) => text.replace(/[^\n]/g, " ");
 
