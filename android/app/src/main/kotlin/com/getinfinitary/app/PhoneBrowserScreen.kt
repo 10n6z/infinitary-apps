@@ -558,28 +558,24 @@ private fun PhoneBrowserSurface(
     KeyboardLeaves(up = keyboardUp, wanted = held && keyboard) { onKeyboard(false) }
 }
 
-/** How long a keyboard asked for while the last one was still closing may take to come. It comes within 0.7 s on a slow tablet. */
+/** How long a wanted keyboard that left may take to come back. A slow tablet's is back within 0.7 s. */
 internal const val KEYBOARD_RETURNS_MS = 2_000L
 
 /**
  * Tells [left] once the person hid the wanted keyboard, with Back or the keyboard's own key: that hide reaches the app
- * only as the keyboard leaving. The app's own hide is heard the same way, and late, so with the keyboard asked for again
- * by then its leaving is that hide's end, and only a keyboard that does not come back counts as left.
+ * only as the keyboard leaving. Two others read the same: the app's own hide, heard after the keyboard was asked for
+ * again, and Android calling a keyboard hidden for a moment while it opens. So only one that does not come back left.
  */
 @Composable
 internal fun KeyboardLeaves(up: Boolean, wanted: Boolean, left: () -> Unit) {
     val wants by rememberUpdatedState(wanted)
     val tell by rememberUpdatedState(left)
     var wasUp by remember { mutableStateOf(false) }
-    var closing by remember { mutableStateOf(false) }
-    LaunchedEffect(wanted) { if (!wanted && up) closing = true }
     LaunchedEffect(up) {
         val leaves = wasUp && !up
         wasUp = up
-        if (!leaves) return@LaunchedEffect
-        val ours = closing
-        closing = false
-        if (ours && wants) delay(KEYBOARD_RETURNS_MS)
+        if (!leaves || !wants) return@LaunchedEffect
+        delay(KEYBOARD_RETURNS_MS)
         if (wants) tell()
     }
 }

@@ -50,9 +50,20 @@ class PhoneBrowserKeyboardTest {
         assertTrue("The last hide turned the keyboard off again", wanted)
     }
 
+    @Test fun aKeyboardCalledHiddenWhileItOpensIsStillWanted() {
+        shown()
+        then { up = false }
+        then { up = true }
+        compose.mainClock.advanceTimeBy(2 * KEYBOARD_RETURNS_MS)
+        compose.waitForIdle()
+        assertTrue("A keyboard still opening was taken for one the person hid", wanted)
+    }
+
     @Test fun aKeyboardThePersonHidIsNoLongerWanted() {
         shown()
         then { up = false }
+        compose.mainClock.advanceTimeBy(2 * KEYBOARD_RETURNS_MS)
+        compose.waitForIdle()
         assertFalse("The button still offers to hide a keyboard the person hid", wanted)
     }
 
