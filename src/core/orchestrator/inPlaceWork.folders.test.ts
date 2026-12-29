@@ -271,7 +271,14 @@ describe("a merge that leaves the project's folder behind (INF-549, real git)", 
       {
         branch: "",
         change: "another commit checked out on no branch",
-        make: (folder: string) => run(folder, "commit", "--allow-empty", "-m", "wip: a rebased step"),
+        make: (folder: string) =>
+          run(folder, "commit", "--allow-empty", "-m", "wip: a rebased step"),
+      },
+      {
+        branch: "",
+        change: "a branch named for the commit checked out on no branch",
+        make: async (folder: string) =>
+          run(folder, "switch", "-c", await git(folder, ["rev-parse", "HEAD"])),
       },
     ])("a later merge files a repair after $change", async ({ branch, make }) => {
       const h = await cancelledRepair(branch);

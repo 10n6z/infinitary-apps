@@ -204,11 +204,13 @@ export class ManagedCheckout {
         if (stat?.isDirectory()) return undefined;
         edits.push([entry, stat?.size, stat?.mtimeMs, stat?.ctimeMs]);
       }
-      const checkedOut =
-        (await this.folderCheckedOut(repoDir)) || (await resolveCommit(repoDir, "HEAD"));
+      const checkedOut = await this.folderCheckedOut(repoDir);
+      const commit = checkedOut ? null : await resolveCommit(repoDir, "HEAD");
+      if (!checkedOut && !commit) return undefined;
       const tip = await resolveCommit(repoDir, `refs/heads/${branch}`);
+      // The commit is keyed, since a branch can be named for one.
       return createHash("sha256")
-        .update(JSON.stringify([repoDir, checkedOut, branch, tip, edits]))
+        .update(JSON.stringify([repoDir, checkedOut || { commit }, branch, tip, edits]))
         .digest("hex");
     } catch {
       return undefined;
