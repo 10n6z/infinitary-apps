@@ -30,6 +30,11 @@ describe("the HTML of an email that names a website", () => {
       html: 'Join at <a href="https://meet.example.com/i/kq3_">https://meet.example.com/i/kq3_</a>, see `<a href="https://ada-park.com/a">https://ada-park.com/a</a>`, _<a href="https://ada-park.com/b">https://ada-park.com/b</a>_ or <a href="https://en.wikipedia.org/wiki/Rubik\'s_Cube">https://en.wikipedia.org/wiki/Rubik\'s_Cube</a>.',
     },
     {
+      name: "leaves out the marks Arabic, Russian and German write right after an address",
+      body: "الصور على https://ada-park.com/oct، وهل وصلت إلى https://ada-park.com/nov؟\n«Смотри https://ada-park.com/oct».\n„Siehe https://ada-park.com/oct“",
+      html: 'الصور على <a href="https://ada-park.com/oct">https://ada-park.com/oct</a>، وهل وصلت إلى <a href="https://ada-park.com/nov">https://ada-park.com/nov</a>؟<br>«Смотри <a href="https://ada-park.com/oct">https://ada-park.com/oct</a>».<br>„Siehe <a href="https://ada-park.com/oct">https://ada-park.com/oct</a>“',
+    },
+    {
       name: "links no file's name, mailbox or sentence that follows a full stop at once",
       body: "README.md and build.sh are done.It took a day. Ask ada.park@example.com, not www.ada-park.com.",
       html: 'README.md and build.sh are done.It took a day. Ask ada.park@example.com, not <a href="http://www.ada-park.com">www.ada-park.com</a>.',

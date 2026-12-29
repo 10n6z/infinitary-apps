@@ -23,7 +23,9 @@ export function webAddresses(text: string): string[] {
   );
 }
 
-const ENDS_A_SENTENCE = /[.,;:!?'")\]}>*…。，、；：！？）」』”’]$/u;
+/** The marks any language ends a sentence or a quote with, by Unicode's classes, which leave out the last two. */
+const SENTENCE_MARKS = String.raw`\p{Terminal_Punctuation}\p{Quotation_Mark}*…`;
+const ENDS_A_SENTENCE = new RegExp(String.raw`[${SENTENCE_MARKS}\p{Close_Punctuation}>]$`, "u");
 /** Words written without spaces can follow an address at once: 见example.com吧. */
 const UNSPACED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u;
@@ -153,12 +155,11 @@ function endsASite(ending: string): boolean {
 
 /**
  * An address without the marks of the sentence around it: those every link
- * of the app leaves out, a closing quote, an ellipsis or an asterisk, and an
- * underscore where one also opens it (`emphasized`), since an address of its
- * own can end in one.
+ * of the app leaves out, those of any language, and an underscore where one
+ * also opens it (`emphasized`), since an address of its own can end in one.
  */
 function withoutSentenceEnd(found: string, emphasized: boolean): string {
-  const closing = emphasized ? /[*_”’…]+$/u : /[*”’…]+$/u;
+  const closing = new RegExp(`[${SENTENCE_MARKS}${emphasized ? "_" : ""}]+$`, "u");
   for (let words = found; ; ) {
     const shorter = trimTrailingUrlPunctuation(words).url.replace(closing, "");
     if (shorter === words) return words;
