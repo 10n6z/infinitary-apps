@@ -1427,6 +1427,8 @@ It runs inside the arrive, after the record is placed and before the first mate 
 
 1. The service stops each conversation it holds where nothing is lost, as before an update (`saveForHandOver`, `src/core/helper/updateSaves.ts`), and from then on loads none and answers only the move's orders.
 2. Its sign-ins move into the first mate's stores (`src/core/homeMove/handOverSignIns.ts`): each subscription keeps its account id and folder, so its Claude folder and saved password item still match; where both stores hold the same provider and login, the first mate's account stays, and the service's id is answered as it.
+   A row's login is what its own side's reads last saved there: a Claude login's digest, and for Codex a hash of the ChatGPT account and user ids its token names, saved by each allowance read (`codexLoginHash`, `src/core/quota/providers/codex.ts`).
+   A row with no login, such as a Codex sign-in whose allowance was never read, is never the same as another, so both rows stay.
    A host where projects live both hold keeps the first mate's sign-in; the service's goes aside with the rest of its folder.
    Its kept browser profiles move where the first mate lacks one, and with them the records of the sites signed in there.
    No sign-in's contents are read: only the account list's rows, which hold none.
