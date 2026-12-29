@@ -18,8 +18,8 @@ fakeClockEachTest();
  * A bounded check on the real agent, its lane and its database: after a
  * message its account refused once, every order of four steps out of the seven
  * below. The expected tries are counted here from the rule's sentence (`acts`).
- * Orders that make the same acts share one run: an order costs about 80 ms on
- * GitHub's Linux machines, and one run for each took the test past its limit.
+ * Orders that make the same acts share one run: a run for every order took the
+ * test past its limit on GitHub's Linux machines.
  */
 type Step = {
   name: string;
