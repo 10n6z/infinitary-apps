@@ -1,0 +1,17 @@
+{
+  "id": "projects",
+  "kind": "panel",
+  "name": "Projects",
+  "description": "Shows your open projects with their tasks in order of what waits on what, each with its phase, and flags tasks that have stalled.",
+  "author": "ammfed",
+  "repository": "https://github.com/ammfed/projects",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "1452f4dc2fe382995fa05aa32beb05a89c619a51",
+      "listedOn": "2026-12-29"
+    }
+  ],
+  "repositoryId": 1516472007
+}
