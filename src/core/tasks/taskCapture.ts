@@ -40,6 +40,7 @@ import { readConversationWindow } from "../storage/conversationWindow";
 import { steerReceipt } from "../storage/sentFiles";
 import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
 import type { TaskCoverageFields, TaskRecord } from "../storage/taskRecords";
+import type { TaskReferenceKind } from "../storage/taskReferenceFields";
 import { AskThreads, CARRIED_VIA, type ThreadCoverage } from "./askThreads";
 import { capturedGate, liveGate, liveGates } from "./taskHolds";
 import {
@@ -186,11 +187,16 @@ export class TaskCapture {
    * line and what the captain already allowed (`sameWorkLineage`) read it.
    */
   handedOver(taskId: string): string[] {
+    return this.workFrom(taskId, ["retry-of", "branch-source"]);
+  }
+
+  /** The tasks this one took over (`replaced-by`), then those its references of these kinds name. */
+  private workFrom(taskId: string, kinds: readonly TaskReferenceKind[]): string[] {
     return [
       ...this.writer.links.listTo(taskId, "replaced-by").map((link) => link.fromId),
       ...this.writer.references
         .list(taskId)
-        .filter((entry) => entry.kind === "retry-of" || entry.kind === "branch-source")
+        .filter((entry) => kinds.includes(entry.kind))
         .flatMap((entry) => this.tasks.graph.referenceTarget(entry)?.id ?? []),
     ];
   }
@@ -469,8 +475,10 @@ export class TaskCapture {
    * up a change of its own: filed after that task's report, or found by its
    * crewmate outside that work. A report or a find of a change is about the
    * change, no longer about what the automation run it keeps
-   * (`automationRunKept`) had found. A program's part comes from what its
-   * program came from: it is a step of the program's own work.
+   * (`automationRunKept`) had found. A task that replaces or retries the one
+   * it was filed from does the same work, so that one's change is its own.
+   * A task Start again made came from what its dropped task came from, and a
+   * program's part from what its program did: it is a step of that work.
    */
   cameFromAChange(id: string): boolean {
     const seen = new Set<string>();
@@ -479,8 +487,11 @@ export class TaskCapture {
       seen.add(taskId);
       const reporter = this.reportOrigin(taskId);
       const from = [...(reporter ? [reporter] : []), ...this.foundOn(taskId)];
-      if (from.some((source) => this.ownChange(source) || walk(source))) return true;
-      const task = this.writer.store.get(taskId);
+      const sameWork = new Set(this.workFrom(taskId, ["retry-of"]));
+      if (from.some((source) => (!sameWork.has(source) && this.ownChange(source)) || walk(source)))
+        return true;
+      const [task, dropped] = this.tasks.graph.startAgainLine(taskId);
+      if (dropped && walk(dropped.id)) return true;
       return !!task?.shape?.program_part && !!task.parentId && walk(task.parentId);
     };
     return walk(id);

@@ -239,7 +239,10 @@ export class CardService {
       task: (id) => host.tasks.get(id),
       runOf: (taskId) => host.tasks.capture.automationRunKept(taskId),
       cameFromAChange: (taskId) => host.tasks.capture.cameFromAChange(taskId),
-      captainRepliedOn: (taskId, by) => host.cardStore.captainRepliedOn(taskId, by),
+      captainRepliedOn: (taskId, by) =>
+        host.tasks.graph
+          .startAgainLine(taskId)
+          .some((task) => host.cardStore.captainRepliedOn(task.id, by)),
       validationCard: (task, cardId) =>
         task.delivery?.liveValidation?.permissions.some((item) => item.decision?.card === cardId) ??
         false,

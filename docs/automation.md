@@ -500,7 +500,7 @@ Each rule whose runs led to the crew's own work shows the captain one card while
 Its id is `card-run-<rule id>`,
 its title the rule's name and the time its earliest run still asking fired (`schedule_runs.fired_at`,
 or when the task kept the run once that record is gone),
-with the date once that day is over (`runTime`,
+with the date once that day is over (`waitRecordedTime`,
 redrawn after midnight by the ticker's `run-card-days`),
 and the card service keeps it in step with the stack each time it pushes it.
 A card is a row when its task is the crew's own work a run led to (`shape.internal_step` and a run from `TaskCapture.automationRunKept`) and the captain answers it with one of its buttons and the fields of its own body: a crewmate's decision, a question with its own choices or a kept write, or the app's approval card of a task's held calls, offer rows included.
@@ -513,6 +513,7 @@ It also does when its task came,
 however many steps back,
 out of the report or the crewmate's find of a task that put up a change of its own (`TaskCapture.cameFromAChange`):
 that work is about the change.
+A task that replaces or retries the one it was filed from does the same work, so that task's change is its own, and a task Start again made is read with the dropped one it came from for both facts.
 Neither fact tells work that the first mate files straight from a run though it is about something else, so its question stays listed under the rule until a change lies between them.
 Each row names the task that asks, draws the card's body as written and its buttons as one choice, marked with the crew's pick.
 A question's own fields - choices, ticks, selects, a written-in answer - are drawn in its row, read with the host's HTML parser as the card's frame reads them (`rowForm`, `src/core/orchestrator/runRowForm.ts`): a control disabled by its own attribute or inside a template asks nothing, a disabled fieldset's or option's still does, and any quoting reads.

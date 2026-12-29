@@ -41,6 +41,7 @@ import {
 import { builtinOfferRow } from "../../../tests/helpers/readerOffers";
 import type { IntegrationAskTaken } from "../integrations";
 import type { TaskRecord } from "../storage/taskRecordTypes";
+import { seedTask } from "../tasks/seedTask";
 import type { AutomationOrigin, SavedOrigin } from "../tasks/taskOrigin";
 import { seedProject } from "../workspace/seedProject";
 import type { WriteAskSent } from "./githubGateway";
@@ -1090,6 +1091,89 @@ describe("a run's card listing only what its run found", () => {
       ?.onCard?.({ ...question(1), id: next } as never);
     await reportTurn(crewmate, taskId, "I asked about the next issue.");
     expect(rowsOf(h)).toEqual([cardId, next]);
+  });
+
+  it("lists a question of the task that took over a pushed fix, filed from that fix's report", async () => {
+    const h = await crew(2);
+    const fix = await h.ask(0, ALPHA);
+    putsUpChange(h, fix.taskId);
+    const takeover = await h.ask(1, fromReportOf(fix.taskId));
+    h.tasks.graph.link(fix.taskId, takeover.taskId, "replaced-by", "firstmate");
+    h.supervisor.cards.flushBroadcast();
+    expect(rowsOf(h)).toEqual([fix.cardId, takeover.cardId]);
+  });
+
+  it("reads a retry of a pushed fix as the same work, and a retry of other work as other work", async () => {
+    const h = await crew(2);
+    const fix = await h.ask(0, ALPHA);
+    putsUpChange(h, fix.taskId);
+    const next = await h.ask(1, fromReportOf(fix.taskId));
+    putsUpChange(h, next.taskId);
+    const retry = (id: string, of: string) => {
+      const attempt = h.tasks.get(of);
+      seedTask(h.tasks, {
+        id,
+        title: "Take the failed release again",
+        status: "running",
+        shape: { kind: "implement", internal_step: true, escalate_from: attempt?.key },
+      });
+      h.tasks.capture.saveOrigin(id, fromReportOf(of));
+      return h.tasks.capture.cameFromAChange(id);
+    };
+    expect(retry("fix-retry", fix.taskId)).toBe(false);
+    expect(retry("next-retry", next.taskId)).toBe(true);
+  });
+
+  /** A dropped task made again by Start again, with the question its new crewmate asks. */
+  const askedAgain = (h: Harness, taskId: string, id: string) => {
+    h.tasks.close(taskId, { status: "dropped", reason: "discarded", actor: "captain" });
+    h.tasks.starts.startAgain(taskId, {
+      id,
+      shape: { kind: "implement", internal_step: true },
+      actor: "firstmate",
+    });
+    const cardId = `card-${id}-ask`;
+    h.supervisor.cards.put({
+      ...question(2),
+      id: cardId,
+      taskId: id,
+      author: "crewmate",
+      meta: "crewmate",
+      status: "ready",
+      priority: 30,
+      createdAt: Date.now(),
+    });
+    h.supervisor.cards.flushBroadcast();
+    return cardId;
+  };
+
+  it("leaves other work's question on its own card once that work is started again", async () => {
+    const h = await crew(3);
+    const run = await h.ask(0, ALPHA);
+    const fix = await h.ask(1, fromReportOf(run.taskId));
+    putsUpChange(h, fix.taskId);
+    const next = await h.ask(2, fromReportOf(fix.taskId));
+    const asked = askedAgain(h, next.taskId, "next-again");
+    expect(h.tasks.capture.automationRun("next-again")).toMatchObject({ run: 3719 });
+    expect(rowsOf(h)).not.toContain(asked);
+    expect(stands(h, asked)).toBe(true);
+    // The run's own work started again is still about what the run found.
+    const again = askedAgain(h, run.taskId, "run-again");
+    expect(rowsOf(h)).toContain(again);
+  });
+
+  it("leaves a question on its own card when the captain had replied before the task was started again", async () => {
+    const h = await crew(2);
+    const replied = await h.ask(0, ALPHA, {
+      ...question(0),
+      body: '<p>The fix is ready.</p><button type="button">Show the diff</button>',
+    });
+    const other = await h.ask(1, ALPHA);
+    h.supervisor.cardActions.replyToCard(replied.cardId, "try it another way");
+    await tick();
+    const asked = askedAgain(h, replied.taskId, "replied-again");
+    expect(rowsOf(h)).toEqual([other.cardId]);
+    expect(stands(h, asked)).toBe(true);
   });
 
   it("counts no row as finished when it leaves for a card of its own", async () => {

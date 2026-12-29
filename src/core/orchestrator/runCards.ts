@@ -12,9 +12,9 @@ import {
   isPlayableBody,
   onStage,
 } from "@shared/cards";
-import { formatDateTime, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { FRAME_TEMPLATE_MAX_BYTES } from "@shared/plugins/frameDocument";
+import { waitRecordedTime } from "@shared/taskPresentation";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { AutomationOrigin } from "../tasks/taskOrigin";
 import { TaskService } from "../tasks/taskService";
@@ -128,7 +128,7 @@ export type RunCardsHost = {
   runOf(taskId: string): { run: AutomationOrigin; at: number } | undefined;
   /** Whether a task's work came out of another task's own change (`TaskCapture.cameFromAChange`). */
   cameFromAChange(taskId: string): boolean;
-  /** Whether the captain had replied on one of the task's cards by then (`CardStore.captainRepliedOn`). */
+  /** Whether the captain had replied by then on a card of the task or of one it was started again from (`CardStore.captainRepliedOn`). */
   captainRepliedOn(taskId: string, by: number): boolean;
   /** Whether a captain's validation question is this card (`LiveValidation`): it keeps its own card. */
   validationCard(task: TaskRecord, cardId: string): boolean;
@@ -210,7 +210,7 @@ function crewPick(card: Pick<Card, "actions">): CardAction | undefined {
  * (`reconcile`), so no card is ever out of sight without a card that shows it.
  */
 export class RunCards {
-  /** Rows that left each rule's card while it stood, newest last; gone with the card. */
+  /** Rows whose question ended while each rule's card stood, newest last; gone with the card. */
   private readonly finished = new Map<string, FinishedRow[]>();
   /** The cards each rule's card last listed, to tell a row that left from one never shown. */
   private readonly listed = new Map<string, Map<string, ListedRow>>();
@@ -224,7 +224,7 @@ export class RunCards {
   private reconciling = false;
   /** Each listed card's run card, as the last reconcile published it. */
   private shownIn = new Map<string, string>();
-  /** The day the last reconcile wrote each title for (`runTime`). */
+  /** The day the last reconcile wrote each title for. */
   private drawnOn = "";
   /** When a run fired (`schedule_runs.fired_at`), bound once the Scheduler's store exists. */
   private firedAt: ((runId: number) => number | undefined) | undefined;
@@ -353,7 +353,8 @@ export class RunCards {
   /**
    * Bring each rule's card in step with its rows: raised with its first
    * row, revised in place as rows come and go, and taken down once none is
-   * left. A row that left since the card last drew is counted as finished.
+   * left. A row that left since the card last drew is counted as finished,
+   * unless its question is still open on its own card.
    * Answers the ids of the cards an open run card lists, which the stack
    * draws only there: none is hidden without a card that shows it.
    */
@@ -460,17 +461,9 @@ function dayOf(at: number): string {
   return new Date(at).toDateString();
 }
 
-/** When a run fired, as its card's title says it: the time, with the date once that day is over. */
-function runTime(at: number, now: number): string {
-  const time = { hour: "numeric", minute: "2-digit" } as const;
-  return dayOf(at) === dayOf(now)
-    ? formatTime(at, time)
-    : formatDateTime(at, { month: "short", day: "numeric", ...time });
-}
-
 /**
  * A rule's card and the rows it draws: its name and the time of its
- * earliest run still asking (`runTime`), one row per card it lists - the task that
+ * earliest run still asking, with the date once that day is over, one row per card it lists - the task that
  * asks, its card's title and body under the row's aliases, and its buttons
  * as one choice with the crew's pick chosen - the rows past what one card
  * may hold or send (`RUN_CARD_ROWS`, `fits`) named in a fold to answer
@@ -552,7 +545,7 @@ function composed(
     id: runCardIdOf(ruleId),
     author: "host" as const,
     priority: Math.max(...rows.map((row) => row.card.priority)),
-    title: m.cardRunTitle({ rule, time: runTime(at, now) }),
+    title: m.cardRunTitle({ rule, time: waitRecordedTime(at, now) }),
     meta: m.cardRunMeta(),
     answeredBy: "firstmate" as const,
     body: [
