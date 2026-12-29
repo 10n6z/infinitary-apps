@@ -359,13 +359,9 @@ export class PlacedSession implements ModelSession {
       images,
       undefined,
     );
-    let kept = false;
     let keep = () => {};
     const keeping = new Promise<"kept">((resolve) => {
-      keep = () => {
-        kept = true;
-        resolve("kept");
-      };
+      keep = () => resolve("kept");
     });
     const asked = this.send(
       "inf:session:steer",
@@ -376,16 +372,26 @@ export class PlacedSession implements ModelSession {
       // last, and the turn's end here gives them back.
       if (!delivered) this.undelivered.push(text);
     });
-    // The turn's end waits for a kept steer too, so its words are not lost to that end.
     this.steering.add(asked);
+    let outcome: "kept" | undefined;
+    try {
+      outcome = await Promise.race([asked, keeping]);
+    } catch (error) {
+      this.steering.delete(asked);
+      throw error;
+    }
+    if (outcome !== "kept") {
+      this.steering.delete(asked);
+      return;
+    }
+    // The turn's end waits for a kept steer too, so its words are not lost to that end.
     void asked
       .catch(() => {
         // Refused once back, after its caller stopped waiting: the turn's end gives the words back.
-        if (kept && !this.disposed) this.undelivered.push(text);
+        if (!this.disposed) this.undelivered.push(text);
       })
       .finally(() => this.steering.delete(asked));
-    const outcome = await Promise.race([asked.then(() => "sent" as const), keeping]);
-    if (outcome === "kept") throw new KeptUntilBack(this.link.task);
+    throw new KeptUntilBack(this.link.task);
   }
 
   /**
