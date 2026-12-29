@@ -2484,7 +2484,10 @@ The save that records its push's result ends the mark (`combined`),
 and so does a combine that pushes nothing or a record that no longer answers it,
 such as a held batch whose checks passed on a rerun meanwhile,
 or a batch Start now formed.
-A later answer that holds the batch for something else ends it too: a send-back that declares its own fix, or a repair that declares the held version passed, which also drops a push kept for the earlier answer.
+A later answer that holds the batch for something else ends it too:
+a send-back that declares its own fix,
+or a repair that declares the held version passed,
+which also drops a push kept for the earlier answer.
 A declared pass is refused while the held version still carries a change sent back, as it is while the batch waits for a fix, since crediting that version would merge the change.
 So answers that overlap while one combines go up as the last one taken says,
 and once:
@@ -3583,7 +3586,16 @@ and Try again or a moved default branch still combines the batch with its approv
 A repair may also judge that a rerun already passed the held version or the early run's version, such as a step of the batch's own run that runs the failed tests again while the host still reads the first attempt's jobs failed, and declare it with `check_change`'s `batch.passed`, naming that version (`Batches.declarePassed`, `repairSet.passed`).
 At that version only the failed checks named there read as passed (a second declaration at the same version adds its failed checks to those already answered), and any other check still counts, one that fails later included: at the held version the batch merges once the rest passed, and at the early run's version the held version stays held with its own failed checks while the credited early run stands as passed and merges at the fix's approval (`followTrial`, `promoted`).
 A fix declared beside a pass on the held version, or approved meanwhile, goes to the next batch, so the flaky test stays on the default branch until then (the captain's pick in the daily velocity review: "Merge a held batch once its version passes, even on a rerun, and send a test-only fix declared meanwhile to the next batch").
-The declaration is refused for any other version (naming both the held version and, when present, the early run's version), for a batch held for something other than its checks, when no failed checks are recorded yet at that version, beside a send-back, beside `batch.fix` `false` for the fix that owns that early run, and at the held version while the batch waits for a fix after one, or after a send-back whose combine has not gone up yet, since its held version still carries the changes sent back.
+The declaration is refused for any other version (naming both the held version and,
+when present,
+the early run's version),
+for a batch held for something other than its checks,
+when no failed checks are recorded yet at that version,
+beside a send-back,
+beside `batch.fix` `false` for the fix that owns that early run,
+and at the held version while the batch waits for a fix after one,
+or after a send-back whose combine has not gone up yet,
+since its held version still carries the changes sent back.
 A combine at a new version drops it.
 Each held batch says who has its next step,
 in one rule the Batches panel and Settings share (`batchHoldState`,
