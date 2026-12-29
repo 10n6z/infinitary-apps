@@ -18,7 +18,7 @@ A hung-up step fails at once with exit 129 and a killed one with 137, each with 
 - `.github/actions/batch-confirm`, which Macs run too, puts `setsid --wait` before its Linux command, since macOS has no `setsid`.
 - A step whose tests run in a container (`share-page.yml`) needs none of this: its programs have process groups of their own.
 
-A cancel and a time limit still end such a step: GitHub signals the step's own process, then kills what it started by parent, not by group.
+A cancel and a time limit end such a step as they end any other: GitHub's runner signals the step's own process, then kills that process alone, never its group.
 
 ## Their time limits
 
