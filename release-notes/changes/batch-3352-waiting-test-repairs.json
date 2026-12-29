@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "batch-3352-waiting-test-repairs",
-      "reason": "Changes only one of the project's own tests and the list that picks which journeys a change runs: a crewmate's retried first prompt is compared whole, and a change to the card stack's owners also runs the card presses journey. Nothing in the app changes."
+      "reason": "Changes only one of the project's own tests: a crewmate's retried first prompt is compared whole. Nothing in the app changes."
     }
   ]
 }
