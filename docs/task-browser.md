@@ -234,8 +234,8 @@ The first mate never adds one: when a crewmate's report names a private site the
 
 The home keeps the list in one file (`PrivateSites`, `src/core/browser/privateSites.ts`, `private-sites.json`) and is its one writer.
 The list is one for every computer: a computer that runs work asks the home for it (`inf:work:private-sites`) before each of its crewmate's opens and keeps no copy, and while the home does not answer, the last list it read stands, empty at first.
-A browser here reads the same file before each open.
-Each add or Remove reaches open browsers at once (`PrivateSites.onChange`):
+A browser here reads the same file before each open and after each change.
+Word of each add or Remove goes out at once (`PrivateSites.onChange`):
 the home gives its own browsers the new list and sends it to each computer with an open task browser,
 or that asked for the list,
 since a browser starting there is not heard open yet (`inf:task-browser:private-sites`,
@@ -250,10 +250,12 @@ so a computer that runs work takes an answer whole only when it asked after ever
 `src/core/browser/homeAnswers.ts`).
 Until then a list that arrives only takes sites away (`privateSitesOnBoth`,
 `src/shared/privateSites.ts`),
-and the computer asks again at once:
+and the computer asks again at once, for a task with an open browser or else for the task it last asked for,
+whose browser may still be starting:
 a removed site stays blocked whichever arrives first,
 and an added one is reached a round trip after its order.
-`src/core/browser/privateSites.arrivals.bounded.test.ts` checks this over every order in which two changes and one open, or one change and two opens, can cross.
+`src/core/browser/privateSites.arrivals.bounded.test.ts` checks this over every order in which two changes and one open, or one change and two opens, can cross,
+and over every point at which a first browser's engine can finish starting among two changes.
 Every computer admitted to work on the current contract includes this order; an older computer must update before it can run work.
 
 A listed name is still resolved and checked by the guard.

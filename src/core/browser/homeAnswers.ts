@@ -15,6 +15,12 @@ export class HomeAnswers {
   private asked = 0;
   /** The question whose answer is the newest word; 0 once a change was heard after it was asked. */
   private kept = 0;
+  private lastTask: string | undefined;
+
+  /** The task the home was last asked for, whose browser may still be starting on that answer. */
+  get askedFor(): string | undefined {
+    return this.lastTask;
+  }
 
   /** The home said it changed: an answer to a question asked before now may be older. */
   changed(): void {
@@ -23,16 +29,18 @@ export class HomeAnswers {
   }
 
   /**
-   * Asks the home until its newest word is kept: by `keep` here, or already by
+   * Asks the home for `task` until its newest word is kept: by `keep` here, or already by
    * a later question's. An answer a change crossed may be older or newer than
    * that change, so it goes to `crossed` and the home is asked again. Rejects
    * as `ask` does, with what was kept left as it is.
    */
   async newest<T>(
+    task: string,
     ask: () => Promise<T>,
     keep: (answer: T) => void,
     crossed?: (answer: T) => void,
   ): Promise<void> {
+    this.lastTask = task;
     for (;;) {
       const question = ++this.asked;
       const changes = this.changes;

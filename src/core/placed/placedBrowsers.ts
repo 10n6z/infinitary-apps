@@ -1107,7 +1107,7 @@ export class PlacedBrowsers implements PlacedBrowserSink {
 
   /**
    * The captain changed the private sites list: each computer that holds it
-   * takes the new one at once (`inf:task-browser:private-sites`), and one
+   * hears the new one at once (`inf:task-browser:private-sites`), and one
    * out of reach takes it when it is heard from again (`reached`); one that
    * opens its first browser later reads it then.
    */

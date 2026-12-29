@@ -368,6 +368,7 @@ export class TaskBrowsers {
     if (!read) return;
     try {
       await this.siteAnswers.newest(
+        taskId,
         async () => read(taskId),
         (sites) => this.takeSites(sites),
         (sites) => this.takeSites(privateSitesOnBoth(this.sites, sites)),
@@ -385,9 +386,8 @@ export class TaskBrowsers {
   privateSitesChanged(sites: readonly string[]): void {
     this.siteAnswers.changed();
     this.takeSites(privateSitesOnBoth(this.sites, sites));
-    // With no browser open, the next open reads the list itself.
-    const [open] = this.browsers.keys();
-    if (open !== undefined) void this.readSites(open);
+    const [task = this.siteAnswers.askedFor] = this.browsers.keys();
+    if (task !== undefined) void this.readSites(task);
   }
 
   /** Checks every name against `sites` from now on, and ends each connection to one no longer listed. */

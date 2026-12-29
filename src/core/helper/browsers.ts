@@ -188,8 +188,6 @@ export class ComputerBrowsers {
   private homeKeyRead = false;
   private homeKeyHeld: HomeKey | undefined;
   private readonly homeKeyAnswers = new HomeAnswers();
-  /** The task the home's keys were last asked for, whose browser may still be starting. */
-  private homeKeyAskedFor: string | undefined;
   private readonly unsubscribePolicy: (() => void) | undefined;
   private readonly unsubscribeShell: (() => void) | undefined;
   readonly browsers: TaskBrowsers;
@@ -358,9 +356,9 @@ export class ComputerBrowsers {
       this.keepHomeKey({ installedOnly: false, rules: null });
       return false;
     }
-    this.homeKeyAskedFor = task;
     try {
       await this.homeKeyAnswers.newest(
+        task,
         async () =>
           workRequests["inf:work:browser-policy"].response.parse(
             await this.options.tell("inf:work:browser-policy", [{ task }]),
@@ -401,7 +399,7 @@ export class ComputerBrowsers {
     this.homeKeyAnswers.changed();
     const task =
       [...this.known].find((each) => this.browsers.fact(each)?.state === "open") ??
-      this.homeKeyAskedFor;
+      this.homeKeyAnswers.askedFor;
     if (task === undefined) return;
     if ((await this.askHome(task)) !== undefined) this.policyChanged();
   }

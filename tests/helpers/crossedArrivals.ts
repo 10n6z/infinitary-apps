@@ -41,6 +41,11 @@ export class CrossedWire {
     });
   }
 
+  /** Something at the computer that ends in its own time, such as its engine opening a browser. */
+  there(): Promise<void> {
+    return new Promise((resolve) => this.answers.push(resolve));
+  }
+
   /** What can arrive at the home now. */
   homeCanHear(): boolean {
     return this.toHome.length > 0;
