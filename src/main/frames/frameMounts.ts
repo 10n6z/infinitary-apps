@@ -25,13 +25,13 @@ import {
   type FrameLibPins,
   frameLibUrl,
   isFrameLibPath,
+  panelCardViewModule,
 } from "@shared/plugins/frameLib";
 import {
   FRAME_VOTE_AUTHOR_SCRIPT,
   FRAME_VOTE_AUTHOR_SHA256,
 } from "@shared/plugins/frameVoteScript";
 import { guardScript } from "@shared/plugins/frameWebRtc";
-import { panelCardViewModule } from "@shared/plugins/panelCards";
 import { cardLibraryTexts } from "./cardLibraries";
 import { panelMountLimit } from "./panelMountLimit";
 
@@ -70,7 +70,11 @@ import { panelMountLimit } from "./panelMountLimit";
 
 /** Template documents this registry will hold at once before refusing the next. */
 export const FRAME_MOUNT_CAP = 32;
-/** Scripted card documents held at once; the stack shows one card at a time. */
+/**
+ * Scripted card documents held at once: a window's shown, leaving, prepared and
+ * parked ones, and the few pressed ones the stage keeps (`WAITING_LIMIT`,
+ * src/renderer/src/cards/stageSlots.ts), with room for the card overlay's.
+ */
 export const CARD_MOUNT_CAP = 8;
 /**
  * The panel mount limit a registry is given when it is given none: this

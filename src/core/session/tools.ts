@@ -1,4 +1,5 @@
 import type { AfterMergeShown } from "@shared/afterMerge";
+import type { AllowsMark } from "@shared/captainAllowances";
 import type { CardFile } from "@shared/cardFiles";
 import type { CardEffect, CardMutation, CardPicture, LiveAttachment } from "@shared/cards";
 import type { CheckChangeInput } from "@shared/checkRepair";
@@ -46,6 +47,7 @@ import type { TaskIntegrations } from "../integrations";
 import type { RecordInput } from "../knowledge/writes";
 import type { PanelCaptureResult, PanelPlaceResult } from "../personal/personalExtensions";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
+import type { BatchLine } from "../prompts/batchLines";
 import type { SecretsCatalog, UseComputer } from "../secrets/requests";
 import type { AgentSqlInput } from "../sql/agentSql";
 import type { CardRefusal, CardRefusalReason } from "../storage/taskRecords";
@@ -98,7 +100,6 @@ export type EmittedAction = {
   declines?: true;
   /** The care the captain's click sets on the task; the host's own, never declared. */
   care?: Rigor;
-  confirmDiscard?: true;
   /** Critique on a ready plan card; the host's own, never declared. */
   critique?: true;
   /** Advise on a reviewer's own Review finding card; the host's own, never declared. */
@@ -186,9 +187,9 @@ export type EmittedCardInput = {
    * The ordinary action whose click the app keeps as the captain's yes, and
    * what that yes covers (`allows`, INF-3170 piece 2); `gate` names the
    * action key of a call the action gate stopped, which the yes lets run
-   * once (docs/action-gate.md).
+   * once (docs/action-gate.md), and `when` the answers that mean yes.
    */
-  allows?: { action: string; covers: string; gate?: string };
+  allows?: AllowsMark;
   /**
    * The standing yes the host offers beside a kept write's send, and the
    * project direction's words it asks the first mate to keep (`standing`,
@@ -249,10 +250,7 @@ export type EmittedCardInput = {
  * is told to declare no labels and its schema asks for none (FI3-249); the
  * host refuses any action it keeps that has no words.
  */
-export type DeclaredAction = Omit<
-  EmittedAction,
-  "label" | "care" | "critique" | "advise" | "confirmDiscard"
-> & {
+export type DeclaredAction = Omit<EmittedAction, "label" | "care" | "critique" | "advise"> & {
   label?: string;
 };
 
@@ -439,6 +437,12 @@ export type CrewmateToolDelegate = {
   }) => void;
   taskId?: string;
   cwd?: string;
+  /**
+   * Its prompt names the crewmate's guides and leaves their text to the
+   * `guide` command (`crewGuides.ts`). Absent, the prompt carries each text
+   * whole and the command is not bound.
+   */
+  guides?: true;
   /** The task's temporary folder, where a tool may write a file the crewmate asked for (`sql`'s `out`). */
   tempDir?: string;
   /**
@@ -456,7 +460,7 @@ export type CrewmateToolDelegate = {
   cardBodiesDir?: string;
   /**
    * This task's evidence folder (`crewmates/<taskId>/evidence`), named in the
-   * crewmate's instructions; a card may name a picture inside it by absolute
+   * crewmate's messages; a card may name a picture inside it by absolute
    * path.
    */
   evidenceDir?: string;
@@ -573,6 +577,7 @@ export type CrewmateToolDelegate = {
     rows: TaskQueryRow[];
     total: number;
     projects?: TaskQueryProject[];
+    batches?: BatchLine[];
     order?: string[];
     /** A review window's first page (`TaskQueryInput.since`). */
     summary?: TaskWindowSummary;
@@ -602,6 +607,15 @@ export type CrewmateToolDelegate = {
   onLintPanel?: (input: { id?: string }) => Promise<string>;
   onPlacePanel?: (input: { id?: string }) => Promise<PanelPlaceResult>;
   onCapturePanel?: (input: { id: string }, signal?: AbortSignal) => Promise<PanelCaptureResult>;
+  /**
+   * `capture_panel`'s other side, for a share (docs/listing-share.md, "A panel's pictures"): a copied
+   * panel drawn from made-up answers alone. Handed on this computer to a task with no project, and to one
+   * on the personal workspace.
+   */
+  onPreviewPanel?: (
+    input: { folder: string; samples: string },
+    signal?: AbortSignal,
+  ) => Promise<import("../listings/panelPreview").PanelPreviewResult>;
   /**
    * The pair where the project lives (git integration PR 1.2), handed to a
    * crewmate whose task ships a change: offer the branch as a proposed
@@ -643,6 +657,8 @@ export type CrewmateToolDelegate = {
       action: string;
       input?: Record<string, unknown>;
       reason?: string;
+      /** The task's own waiting ask this call takes the place of. */
+      replaces?: string;
     },
     signal?: AbortSignal,
   ) => Promise<string>;
@@ -785,6 +801,8 @@ export type BoundTool<N extends string = string, T extends TObject = TObject> = 
   label: string;
   description: string;
   parameters: T;
+  /** Host-only field constraints must leave fields added by tool wrappers intact. */
+  validationFields?: TObject["properties"];
   run: ToolRun;
   /**
    * Words a schema refusal adds, by top-level parameter, when the check
@@ -808,6 +826,7 @@ export function boundTool<const N extends string, T extends TObject>(spec: {
   label: string;
   description: string;
   parameters: T;
+  validationFields?: TObject["properties"];
   run: (params: Static<T>, signal?: AbortSignal) => ToolOutput | Promise<ToolOutput>;
   refusalHints?: Readonly<Record<string, string>>;
 }): BoundTool<N, T> {
@@ -816,6 +835,7 @@ export function boundTool<const N extends string, T extends TObject>(spec: {
     label: spec.label,
     description: spec.description,
     parameters: spec.parameters,
+    ...(spec.validationFields ? { validationFields: spec.validationFields } : {}),
     ...(spec.refusalHints ? { refusalHints: spec.refusalHints } : {}),
     run: async (params, signal) => {
       try {

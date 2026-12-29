@@ -249,6 +249,7 @@ async function start(): Promise<void> {
       controlOff = true;
       push("inf:devices:this-mac", thisMac());
     },
+    notSent: () => m.phoneCardsSwipeNotSentOutOfReach({ computer: thisMac().name }),
   });
   const notifications = new PageNotifications((channel, args) => link.invoke(channel, args));
   const presence = new PagePresence((here) => link.invoke("inf:window:someone-here", [here]));
@@ -293,8 +294,8 @@ async function start(): Promise<void> {
         if (here) return here.value;
         if (isBrowserWatchChannel(channel)) return watches.view(channel, args, thisWindow);
         if (channel === "inf:call:start")
-          return calls.start(() => link.invoke(channel, args), thisWindow);
-        return link.invoke(channel, args);
+          return calls.start(() => link.ask(channel, args), thisWindow);
+        return link.ask(channel, args);
       },
       on: (channel, handler) => {
         const set = handlers.get(channel) ?? new Set();
@@ -303,8 +304,12 @@ async function start(): Promise<void> {
       },
       off: (channel, handler) => handlers.get(channel)?.delete(handler),
     },
-    // A browser's file has no path on any disk: the window reads its bytes instead.
-    { pathForFile: () => "" },
+    {
+      // A browser's file has no path on any disk: the window reads its bytes instead.
+      pathForFile: () => "",
+      // Only the captain's own press counts in a browser: no page can give itself one.
+      pressForSound: () => {},
+    },
   );
   const frozen = Object.freeze(api);
   Object.assign(window, { infinitary: frozen, firstmate: frozen });
