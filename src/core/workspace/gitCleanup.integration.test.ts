@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -139,6 +140,17 @@ function cleanups(): Cleanup[] {
       project: argv[argv.indexOf("-C") + 1] ?? "",
       byTheFetch: sid.includes("/"),
     }));
+}
+
+/** Runs one cleanup, with the git here or with the same git answering as `version`, and answers what it started. */
+async function cleanUpAs(version: string | undefined, project: string): Promise<string[][]> {
+  const before = startedIn(trace).length;
+  await cleanUp(join(project, ".git"), {
+    run: async (args) =>
+      version && args[0] === "version" ? version : git(join(project, ".git"), args),
+    queued: (prune) => prune(),
+  });
+  return startedIn(trace).slice(before);
 }
 
 /** The project's git folder once for each of the two passes one cleanup runs. */
@@ -290,7 +302,134 @@ it("prunes working copies only in the worktree queue, and repacks only outside i
   expect(cleanedUp).not.toContain("this git strategy gc gc.enabled false");
   expect(cleanedUp).not.toContain("this git strategy gc gc.auto 0");
   expect(cleanedUp).not.toContain("git version 2.43.0 strategy gc gc.auto 0");
-}, 60_000);
+}, 15_000);
+
+/** `projectDueForCleanup` with the packs its fetches left, and the settings given. */
+function projectWithPacks(settings: Record<string, string>): string {
+  const project = projectDueForCleanup();
+  byHand(project, ...FETCH);
+  for (const [name, value] of Object.entries(settings)) byHand(project, "config", name, value);
+  return project;
+}
+
+/** The arguments of the one repack among `started`. */
+function repackIn(started: string[][]): string[] {
+  const repacks = started.filter((argv) => argv.includes("repack"));
+  expect(repacks).toHaveLength(1);
+  return repacks[0] ?? [];
+}
+
+// INF-21699: a git too old to know geometric-repack gets another way, which has to be one that
+// git knows: `repack --cruft` came with 2.37, and git's gc uses it unasked from 2.41.
+it.each([
+  ["2.34.1", {}, "--unpack-unreachable=2.weeks.ago"],
+  ["2.34.1", { "gc.cruftPacks": "true" }, "--unpack-unreachable=2.weeks.ago"],
+  ["2.40.0", {}, "--unpack-unreachable=2.weeks.ago"],
+  ["2.40.0", { "gc.cruftPacks": "true" }, "--cruft"],
+  ["2.43.0", {}, "--cruft"],
+  ["2.43.0", { "gc.cruftPacks": "false" }, "--unpack-unreachable=2.weeks.ago"],
+  ["2.43.0", { "gc.pruneExpire": "now" }, "-a"],
+])(
+  "merges packs on git %s with %o by an option that git's gc uses",
+  async (version, settings, option) => {
+    const project = projectWithPacks(settings);
+    const repack = repackIn(await cleanUpAs(`git version ${version}`, project));
+    const choices = ["--unpack-unreachable=2.weeks.ago", "--cruft", "-a"];
+    expect(repack.filter((word) => choices.includes(word))).toEqual([option]);
+    expect(packs(project)).toBe(1);
+  },
+);
+
+// INF-21699: the cleanup does as the project's own settings ask, as git's gc did.
+it.each([undefined, "git version 2.43.0"])(
+  "leaves out what the project's settings keep gc from, with %s",
+  async (version) => {
+    const jobs = (started: string[][]) =>
+      ["pack-refs", "commit-graph", "repack"].filter((job) =>
+        started.some((argv) => argv.includes(job)),
+      );
+    // Git's own two jobs wait for enough to do: here new commits, unless told not to, and loose refs.
+    const busyProject = (settings: Record<string, string> = {}) => {
+      const project = projectWithPacks({ "maintenance.commit-graph.auto": "-1", ...settings });
+      for (let at = 0; at < 40; at += 1)
+        byHand(project, "update-ref", `refs/remotes/pr/${at}`, "HEAD");
+      return project;
+    };
+    expect(jobs(await cleanUpAs(version, busyProject()))).toEqual([
+      "pack-refs",
+      "commit-graph",
+      "repack",
+    ]);
+    const settled = busyProject({
+      "gc.packRefs": "false",
+      "gc.writeCommitGraph": "false",
+    });
+    expect(jobs(await cleanUpAs(version, settled))).toEqual(["repack"]);
+    const precious = projectWithPacks({ "extensions.preciousObjects": "true" });
+    const kept = packs(precious);
+    await cleanUpAs(version, precious);
+    expect(packs(precious)).toBe(kept);
+  },
+);
+
+// INF-21699: where git's gc would leave a large pack alone, an older git's cleanup does too.
+it.each([
+  ["at the size the project names", { "gc.bigPackThreshold": "1" }],
+  ["that would take half the computer's memory", { "core.deltaBaseCacheLimit": "1048576g" }],
+])("leaves the largest pack alone on an older git %s", async (_, settings) => {
+  const project = projectWithPacks(settings);
+  const folder = join(project, ".git/objects/pack");
+  const [largest] = readdirSync(folder)
+    .filter((name) => name.endsWith(".pack"))
+    .map((name) => ({ name, size: statSync(join(folder, name)).size }))
+    .sort((a, b) => b.size - a.size);
+  const repack = repackIn(await cleanUpAs("git version 2.43.0", project));
+  expect(repack.filter((word) => word.startsWith("--keep-pack"))).toHaveLength(1);
+  expect(readdirSync(folder)).toContain(largest?.name);
+});
+
+// INF-21699: a cleanup of a partial clone fetches nothing the clone left out. Git 2.52's
+// geometric-repack always fails there, and 2.53's can fetch.
+it.each(["2.43.0", "2.52.0", "2.53.0"])(
+  "cleans up a partial clone on git %s without fetching what it left out",
+  async (version) => {
+    const root = realpathSync(scratchDir("infinitary-cleanup-"));
+    const [origin, project] = [join(root, "origin"), join(root, "project")];
+    byHand(root, "init", "--quiet", "--initial-branch=main", origin);
+    byHand(origin, "config", "uploadpack.allowFilter", "true");
+    byHand(origin, "config", "uploadpack.allowAnySHA1InWant", "true");
+    const commit = (name: string) => {
+      writeFileSync(join(origin, name), name);
+      byHand(origin, "add", name);
+      byHand(origin, "commit", "--quiet", "-m", name);
+    };
+    commit("first");
+    byHand(
+      root,
+      ...["clone", "--quiet", "--no-checkout", "--filter=tree:0", `file://${origin}`, project],
+    );
+    for (const [name, value] of [
+      ["fetch.unpackLimit", "1"],
+      ["gc.autoPackLimit", "1"],
+      ["maintenance.strategy", "gc"],
+    ] as const)
+      byHand(project, "config", name, value);
+    for (const name of ["second", "third"]) {
+      commit(name);
+      byHand(project, ...FETCH);
+    }
+    // Git walks the project's history only to judge a loose object old enough to drop.
+    writeFileSync(join(root, "unnamed"), "unnamed");
+    const unnamed = byHand(project, "hash-object", "-w", join(root, "unnamed"));
+    const loose = join(project, ".git/objects", unnamed.slice(0, 2), unnamed.slice(2));
+    const longAgo = (Date.now() - 30 * DAY_MS) / 1000;
+    utimesSync(loose, longAgo, longAgo);
+    const started = await cleanUpAs(`git version ${version}`, project);
+    expect(started.filter((argv) => argv.includes("fetch"))).toEqual([]);
+    expect(repackIn(started).filter((word) => word.startsWith("--geometric"))).toEqual([]);
+    expect(existsSync(loose)).toBe(false);
+  },
+);
 
 // INF-21647: nothing recorded what the waiting starts and closes had waited for.
 it("logs what held the worktree queue for five seconds or more, and nothing shorter", async () => {
@@ -394,35 +533,35 @@ it("removes an empty lock a stopped git left days ago, so the cleanup drops old 
 });
 
 // INF-17710: a project with more unnamed loose objects than git's limit was
-// cleaned up again at every fetch, each time to no effect, for hours.
-it("does not clean up again at the next fetch when only objects nothing names are left loose", async () => {
-  const root = realpathSync(scratchDir("infinitary-cleanup-"));
-  const [origin, project] = [join(root, "origin"), join(root, "project")];
-  byHand(root, "init", "--quiet", "--initial-branch=main", origin);
-  byHand(origin, "commit", "--quiet", "--allow-empty", "-m", "first");
-  byHand(root, "clone", "--quiet", origin, project);
-  byHand(project, "config", "maintenance.strategy", "gc");
-  byHand(project, "config", "gc.auto", "256");
-  // What an amended commit or a dropped stash leaves: 1,500 file versions nothing names.
-  const files = Array.from({ length: 1_500 }, (_, at) => join(root, `version-${at}`));
-  for (const [at, file] of files.entries()) writeFileSync(file, `unnamed ${at}`);
-  const versions = execFileSync("git", ["-C", project, "hash-object", "-w", "--stdin-paths"], {
-    encoding: "utf8",
-    input: files.join("\n"),
-    env: { ...process.env, GIT_TRACE2_EVENT: "0" },
-  })
-    .trim()
-    .split("\n");
-  expect(await tooManyLooseObjects(join(project, ".git"), 256)).toBe(true);
+// cleaned up again at every fetch, each time to no effect, for hours. An older git's repack
+// leaves those objects loose, and only the step after it packs them; a newer git's packs them.
+it.each([undefined, "git version 2.43.0"])(
+  "does not clean up again when only objects nothing names are left loose, with %s",
+  async (version) => {
+    const root = realpathSync(scratchDir("infinitary-cleanup-"));
+    const [origin, project] = [join(root, "origin"), join(root, "project")];
+    byHand(root, "init", "--quiet", "--initial-branch=main", origin);
+    byHand(origin, "commit", "--quiet", "--allow-empty", "-m", "first");
+    byHand(root, "clone", "--quiet", origin, project);
+    byHand(project, "config", "maintenance.strategy", "gc");
+    byHand(project, "config", "gc.auto", "256");
+    // What an amended commit or a dropped stash leaves: 1,500 file versions nothing names.
+    const files = Array.from({ length: 1_500 }, (_, at) => join(root, `version-${at}`));
+    for (const [at, file] of files.entries()) writeFileSync(file, `unnamed ${at}`);
+    const versions = execFileSync("git", ["-C", project, "hash-object", "-w", "--stdin-paths"], {
+      encoding: "utf8",
+      input: files.join("\n"),
+      env: { ...process.env, GIT_TRACE2_EVENT: "0" },
+    })
+      .trim()
+      .split("\n");
+    expect(await tooManyLooseObjects(join(project, ".git"), 256)).toBe(true);
 
-  await fetched(project);
-  await cleanupsSettled();
-  const collected = () => startedIn(trace).filter((argv) => argv.includes("repack")).length;
-  expect(collected()).toBe(1);
-
-  await fetched(project);
-  await cleanupsSettled();
-  expect(collected()).toBe(1);
-  expect(byHand(project, "cat-file", "-p", versions[0] ?? "")).toBe("unnamed 0");
-  expect(byHand(project, "cat-file", "-p", versions[1_499] ?? "")).toBe("unnamed 1499");
-});
+    expect(repackIn(await cleanUpAs(version, project))).toContain("-d");
+    expect(await tooManyLooseObjects(join(project, ".git"), 256)).toBe(false);
+    const again = await cleanUpAs(version, project);
+    expect(again.filter((argv) => argv.includes("repack"))).toEqual([]);
+    expect(byHand(project, "cat-file", "-p", versions[0] ?? "")).toBe("unnamed 0");
+    expect(byHand(project, "cat-file", "-p", versions[1_499] ?? "")).toBe("unnamed 1499");
+  },
+);

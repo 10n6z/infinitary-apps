@@ -1,5 +1,5 @@
 import { readdir, rm, stat, writeFile } from "node:fs/promises";
-import { hostname } from "node:os";
+import { hostname, totalmem } from "node:os";
 import { join } from "node:path";
 import { removeLeftOverLocks } from "./gitLeftOverLocks";
 
@@ -91,15 +91,32 @@ const enabled = (value: boolean, tasks: readonly string[]): string[] =>
 
 /** The first git whose `git maintenance` can merge packs without `gc`. */
 const GEOMETRIC_REPACK_SINCE = 52;
+/**
+ * The first git whose `geometric-repack` can work in a partial clone: 2.52's
+ * always fails there, and 2.53's can fetch what the clone left out.
+ */
+const GEOMETRIC_REPACK_PARTIAL_SINCE = 54;
 /** The first git whose own default strategy is `geometric`, not `gc`. */
 const GEOMETRIC_DEFAULT_SINCE = 54;
+/** The first git with `repack --cruft`, and the first whose `gc` uses it unasked. */
+const CRUFT_SINCE = 37;
+const CRUFT_DEFAULT_SINCE = 41;
+/** The first git whose `gc` reads `gc.maxCruftSize` and `gc.repackFilter`. */
+const CRUFT_SIZE_AND_FILTER_SINCE = 43;
 
-/** The y of a git 2.y; a version it cannot read counts as the oldest, whose commands every git has. */
+/** The y of a git 2.y; a version it cannot read counts as the oldest, whose options every later git still takes. */
 function minorOf(said: string): number {
   const [, major, minor] = /^git version (\d+)\.(\d+)/.exec(said) ?? [];
   if (Number(major) > 2) return Number.POSITIVE_INFINITY;
   return Number(minor ?? 0);
 }
+
+/** Reads one of the project's settings as git does, or `otherwise` where it has none. */
+type Setting = (
+  type: "bool" | "int" | undefined,
+  name: string,
+  otherwise: string,
+) => Promise<string>;
 
 /**
  * Cleans a project up as its own settings ask, in two passes.
@@ -114,8 +131,9 @@ function minorOf(said: string): number {
  * Git's `gc` does both, so it runs in neither pass. Where the project's
  * settings ask for it, as those of the git the app brings do, its jobs are
  * named one by one instead, under the limit `gc` keeps (`gc.auto`, where 0 or
- * less turns it off). A git too old to merge packs by such a job gets the
- * commands its `gc --auto` would have run.
+ * less turns it off) and without those its settings keep `gc` from. A git too
+ * old to merge packs by such a job gets the commands its `gc --auto` would
+ * have run.
  */
 export async function cleanUp(
   gitFolder: string,
@@ -129,7 +147,7 @@ export async function cleanUp(
     queued: (prune: () => Promise<void>) => Promise<void>;
   },
 ): Promise<void> {
-  const setting = async (type: "bool" | "int" | undefined, name: string, otherwise: string) =>
+  const setting: Setting = async (type, name, otherwise) =>
     (
       await run([
         "config",
@@ -142,18 +160,21 @@ export async function cleanUp(
   // Git reads this setting only where a command of its own starts the cleanup.
   if ((await setting("bool", "maintenance.auto", "true")) === "false") return;
   const minor = minorOf(await run(["version"]));
-  const named = minor >= GEOMETRIC_REPACK_SINCE;
-  const strategy = named
-    ? await setting(
-        undefined,
-        "maintenance.strategy",
-        minor >= GEOMETRIC_DEFAULT_SINCE ? "geometric" : "gc",
-      )
-    : "gc";
+  const strategy =
+    minor >= GEOMETRIC_REPACK_SINCE
+      ? await setting(
+          undefined,
+          "maintenance.strategy",
+          minor >= GEOMETRIC_DEFAULT_SINCE ? "geometric" : "gc",
+        )
+      : "gc";
   const limit = Number(await setting("int", "gc.auto", "6700"));
   const byDefault = String(strategy.toLowerCase() !== "geometric");
   const wantsGc =
     limit > 0 && (await setting("bool", "maintenance.gc.enabled", byDefault)) === "true";
+  const partial = wantsGc && PROMISOR_SETTING.test(await run(["config", "--name-only", "--list"]));
+  const named = minor >= (partial ? GEOMETRIC_REPACK_PARTIAL_SINCE : GEOMETRIC_REPACK_SINCE);
+  const leftOut = wantsGc ? await jobsGcLeavesOut(setting) : [];
 
   // Before git 2.47 the cleanup puts itself in the background unless told not to, and says nothing of how it ended.
   const maintain = (settings: readonly string[]) =>
@@ -169,14 +190,21 @@ export async function cleanUp(
     ]);
   const byHand =
     wantsGc && !named
-      ? await olderGc(gitFolder, limit, (name, otherwise) => setting(undefined, name, otherwise))
+      ? await olderGc(gitFolder, { run, setting, minor, limit, partial, leftOut })
       : undefined;
 
   await clearingLocks(gitFolder, async () => {
     await maintain([
       ...enabled(false, ["worktree-prune"]),
       ...(wantsGc && named
-        ? [...enabled(true, GC_JOBS), "-c", `maintenance.geometric-repack.auto=${limit}`]
+        ? [
+            ...enabled(
+              true,
+              GC_JOBS.filter((job) => !leftOut.includes(job)),
+            ),
+            "-c",
+            `maintenance.geometric-repack.auto=${limit}`,
+          ]
         : []),
     ]);
     if (byHand)
@@ -211,34 +239,140 @@ async function clearingLocks(gitFolder: string, pass: () => Promise<void>): Prom
   }
 }
 
+/** The names of the settings by which git takes a project for a partial clone, in lower case as git lists them. */
+const PROMISOR_SETTING = /^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$/m;
+
+/** The jobs of `GC_JOBS` that `git gc` leaves out by the project's settings, which the jobs named alone do not read. */
+async function jobsGcLeavesOut(setting: Setting): Promise<string[]> {
+  const off = async (name: string) => (await setting("bool", name, "true")) === "false";
+  const packsNoRefs =
+    (await setting(undefined, "gc.packRefs", "true")) === "notbare"
+      ? (await setting("bool", "core.bare", "false")) === "true"
+      : await off("gc.packRefs");
+  return [
+    ...(packsNoRefs ? ["pack-refs"] : []),
+    ...((await off("gc.writeCommitGraph")) ? ["commit-graph"] : []),
+    // Git refuses every repack that drops a pack there, and `gc` runs none.
+    ...((await setting("bool", "extensions.preciousObjects", "false")) === "true"
+      ? ["geometric-repack"]
+      : []),
+  ];
+}
+
+type OlderGc = {
+  run: (args: string[]) => Promise<string>;
+  setting: Setting;
+  minor: number;
+  limit: number;
+  partial: boolean;
+  leftOut: string[];
+};
+
 /**
- * What `git gc --auto` runs on a git before 2.52, in its order, with its prune
- * of working copies apart; undefined while it is not due. Like it, too many
- * packs become one, and too many loose objects alone become one more pack.
+ * What `git gc --auto` runs where git cannot merge packs by a job of its own,
+ * in its order (`cmd_gc` in its `builtin/gc.c`), with its prune of working
+ * copies apart; undefined while it is not due. Like it, too many packs become
+ * one, and too many loose objects alone become one more pack.
  */
 async function olderGc(
   gitFolder: string,
-  limit: number,
-  setting: (name: string, otherwise: string) => Promise<string>,
+  { run, setting, minor, limit, partial, leftOut }: OlderGc,
 ): Promise<{ commands: string[][]; prune: string[] } | undefined> {
-  const manyPacks = await tooManyPacks(gitFolder, Number(await setting("gc.autoPackLimit", "50")));
+  const packLimit = Number(await setting("int", "gc.autoPackLimit", "50"));
+  const manyPacks = await tooManyPacks(gitFolder, packLimit);
   if (!manyPacks && !(await tooManyLooseObjects(gitFolder, limit))) return undefined;
-  const expiry = await setting("gc.pruneExpire", "2.weeks.ago");
-  const copyExpiry = await setting("gc.worktreePruneExpire", "3.months.ago");
+  const expiry = await setting(undefined, "gc.pruneExpire", "2.weeks.ago");
+  const copyExpiry = await setting(undefined, "gc.worktreePruneExpire", "3.months.ago");
+  const merge = async () => [
+    ...(await mergeOptions(setting, minor, expiry)),
+    ...(await packsLeftAlone(gitFolder, packLimit, run, setting)).map(
+      (name) => `--keep-pack=${name}`,
+    ),
+  ];
+  const unless = (job: string, ...commands: string[][]) => (leftOut.includes(job) ? [] : commands);
   return {
     commands: [
-      ["pack-refs", "--all", "--prune"],
+      ...unless("pack-refs", ["pack-refs", "--all", "--prune"]),
       ["reflog", "expire", "--all"],
-      [
-        ...["repack", "-d", "-l", "--quiet"],
-        ...(manyPacks ? ["--cruft", `--cruft-expiration=${expiry}`] : ["--no-write-bitmap-index"]),
-      ],
-      ["prune", `--expire=${expiry}`],
+      ...unless(
+        "geometric-repack",
+        [
+          ...["repack", "-d", "-l", "--quiet"],
+          ...(manyPacks ? await merge() : ["--no-write-bitmap-index"]),
+        ],
+        // Without the last option a prune of a partial clone fetches what the clone left out.
+        ["prune", `--expire=${expiry}`, ...(partial ? ["--exclude-promisor-objects"] : [])],
+      ),
       ["rerere", "gc"],
-      ["commit-graph", "write", "--reachable", "--no-progress"],
+      ...unless("commit-graph", ["commit-graph", "write", "--reachable", "--no-progress"]),
     ],
     prune: ["worktree", "prune", `--expire=${copyExpiry}`],
   };
+}
+
+/** How `gc` has a repack of every pack treat the objects nothing names (`add_repack_all_option`). */
+async function mergeOptions(setting: Setting, minor: number, expiry: string): Promise<string[]> {
+  const cruft =
+    minor >= CRUFT_SINCE &&
+    (await setting("bool", "gc.cruftPacks", String(minor >= CRUFT_DEFAULT_SINCE))) === "true";
+  const readsMore = minor >= CRUFT_SIZE_AND_FILTER_SINCE;
+  const cruftSize = cruft && readsMore ? await setting("int", "gc.maxCruftSize", "0") : "0";
+  const filter = readsMore ? await setting(undefined, "gc.repackFilter", "") : "";
+  const filterTo = readsMore ? await setting(undefined, "gc.repackFilterTo", "") : "";
+  return [
+    ...(expiry === "now"
+      ? ["-a"]
+      : cruft
+        ? [
+            "--cruft",
+            `--cruft-expiration=${expiry}`,
+            ...(cruftSize === "0" ? [] : [`--max-cruft-size=${cruftSize}`]),
+          ]
+        : ["-A", `--unpack-unreachable=${expiry}`]),
+    ...(filter ? [`--filter=${filter}`] : []),
+    ...(filterTo ? [`--filter-to=${filterTo}`] : []),
+  ];
+}
+
+/** About what git holds in memory for each object of a repack, in bytes (`estimate_repack_memory`). */
+const REPACK_BYTES_PER_OBJECT = 170;
+
+/**
+ * The packs `gc --auto` keeps out of its repack: those of `gc.bigPackThreshold`
+ * or more, or, without that setting, the largest one where repacking it would
+ * take half the computer's memory (`need_to_gc`).
+ */
+async function packsLeftAlone(
+  gitFolder: string,
+  packLimit: number,
+  run: OlderGc["run"],
+  setting: Setting,
+): Promise<string[]> {
+  const folder = join(gitFolder, "objects", "pack");
+  const names = new Set(await readdir(folder));
+  const sizeOf = async (name: string) =>
+    (await stat(join(folder, name)).catch(() => undefined))?.size ?? 0;
+  const packs = await Promise.all(
+    [...names]
+      .filter((name) => name.endsWith(".pack") && !names.has(name.replace(/pack$/, "mtimes")))
+      .map(async (name) => ({ name, size: await sizeOf(name) })),
+  );
+  const largest = packs.toSorted((a, b) => b.size - a.size).slice(0, 1);
+  const threshold = Number(await setting("int", "gc.bigPackThreshold", "0"));
+  if (threshold > 0) {
+    const big = packs.filter(({ size }) => size >= threshold);
+    return (big.length < packLimit ? big : largest).map(({ name }) => name);
+  }
+  const objects = Number(/^in-pack: (\d+)$/m.exec(await run(["count-objects", "-v"]))?.[1] ?? 0);
+  const [largestPack] = largest;
+  if (!largestPack) return [];
+  const needed =
+    largestPack.size +
+    (await sizeOf(largestPack.name.replace(/pack$/, "idx"))) +
+    objects * REPACK_BYTES_PER_OBJECT +
+    Number(await setting("int", "core.deltaBaseCacheLimit", "96m")) +
+    Number(await setting("int", "pack.deltaCacheSize", "256m"));
+  return needed < totalmem() / 2 ? [] : [largestPack.name];
 }
 
 /** The age at which git takes a `gc.pid` as left by a `gc` that died. */
@@ -291,15 +425,16 @@ export async function tooManyLooseObjects(gitFolder: string, limit: number): Pro
 }
 
 /**
- * Packs the loose objects a cleanup that ended well left behind. Git's
- * automatic cleanup packs only what a branch or a history still names, and
- * keeps every other loose object for two weeks. Once those alone pass its
- * limit, each cleanup ends well, changes nothing, and is due again at the
- * next fetch (INF-17710). Git's own day-long wait for this case is noted only
- * by a cleanup git itself puts in the background, never by one the app or
- * `git maintenance` runs. Packing keeps every object: the second command
- * removes only loose copies a pack holds, and the old ones go when git next
- * repacks the whole project.
+ * Packs the loose objects a cleanup that ended well left behind, where no
+ * `geometric-repack` ran, which packs them all: with the commands an older git
+ * gets, and where the project's settings leave that job out. Those pack only
+ * what a branch or a history still names, and keep every other loose object
+ * for two weeks. Once those alone pass git's limit, each cleanup ends well,
+ * changes nothing, and is due again at the next fetch (INF-17710). Git's own
+ * day-long wait for this case is noted only by a cleanup git itself puts in
+ * the background, never by one the app or `git maintenance` runs. Packing
+ * keeps every object: the second command removes only loose copies a pack
+ * holds, and the old ones go when git next repacks the whole project.
  */
 async function packLeftLooseObjects(
   gitFolder: string,

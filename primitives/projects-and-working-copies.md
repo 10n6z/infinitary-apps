@@ -58,6 +58,8 @@ and nothing else runs there,
 since every start and close of the project's tasks waits in that queue.
 Git's `gc` does both, so it runs in neither: where the project's settings ask for it, its other jobs run outside the queue by name, under the limit `gc.auto` sets.
 A git before 2.52 cannot merge packs by such a job, so it gets the commands its `gc --auto` would have run, when that would have been due.
+A partial clone gets them before git 2.54, whose job of that name is the first that works there.
+Either way `gc.packRefs` and `gc.writeCommitGraph` still turn their jobs off, and those commands keep `gc`'s other settings, such as `gc.bigPackThreshold`, too.
 A step that holds the queue for five seconds or more is logged with what it was and how long it took (`withWorktreeFiles` in `src/core/workspace/git.ts`).
 After a cleanup that fails, the next one there waits at least an hour, then twice as long after each further failure in a row, up to a day; a restart of the app forgets the wait.
 A cleanup that fails first removes each lock on a ref or its history that a stopped git left, an empty file at least an hour old at `HEAD.lock` or under `refs/` or `logs/`, in the git folder or a working copy's own, and runs once more when it removed one; only a cleanup that still fails starts that wait (`removeLeftOverLocks` in `src/core/workspace/gitLeftOverLocks.ts`).
