@@ -69,7 +69,7 @@ struct PhoneCommunityItemPage: View {
         }
     }
 
-    /// The adds, then the item's button or the word in place of one, and why the last press came to nothing.
+    /// The item's button or the word in place of one, then its adds, and why the last press came to nothing.
     @ViewBuilder private func stands(_ ring: PhoneStopRing) -> some View {
         if item.adds != nil || item.state != nil || !item.presses.isEmpty {
             PhoneFlowRow(spacing: PhoneTheme.space3, wrapOversize: true) {

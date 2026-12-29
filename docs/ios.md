@@ -2208,7 +2208,7 @@ Its rows and words come from the same script as the pages above (`phoneCommunity
 
 - **Find** asks the computer's one search (`inf:settings:listings:find`), 20 rows an ask, one kind at a time once a kind is picked.
   It asks only once the side opens, since the first ask reaches the public list on GitHub from the computer.
-  Order beside the search opens on Newest and takes the computer's other orders, and while words are typed Best match takes Newest's place.
+  Order under the search opens on Newest and takes the computer's other orders, and while words are typed Best match takes Newest's place.
   Panels are tiles of their pictures, two across on an iPhone and more on an iPad, or one where the text is set large; a panel with no picture shows its name in the picture's place.
   Add sends `inf:settings:listings:add`, and the computer raises the consent card every add raises.
 - **Added** lists what the person added, with Update, Turn back on for one that was stopped, and Remove, which asks first.
