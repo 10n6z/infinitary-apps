@@ -475,11 +475,13 @@ function admitByTab(tab: Tab, frame?: HTMLIFrameElement): void {
   const unsaid = spoken && lasts(spoken.stay) ? undefined : tab.unsaid;
   const first = begun.length === 0 ? unsaid : tab.reached?.frame;
   // Its document may have gone since, and the next one is not where the Tab went.
-  const to = first?.isConnected && channels.has(first) ? first : from;
-  // The frame Tab was pressed in has focus again: its own taking, unless Tabs surely led back there.
-  const tookBack = from !== null && first !== from && channels.get(from)?.stay !== tab.stay;
-  if (to === from) admitted = tookBack ? null : from;
-  else if (to && to !== admitted) {
+  const reached = first?.isConnected && channels.has(first) ? first : null;
+  // Focus the frame Tab was pressed in has again is its own taking, unless Tabs surely led back there.
+  const stayed = from && channels.get(from)?.stay === tab.stay ? from : null;
+  const to = reached ?? stayed;
+  // Only `admit` ends a doubt about the frame's focus.
+  if (!to) admitted = null;
+  else if (to !== admitted) {
     if (to === frameInFocus()) admitFrame(to, tab.at);
     else admit(to, tab.at);
   }

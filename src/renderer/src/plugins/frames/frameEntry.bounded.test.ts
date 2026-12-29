@@ -737,6 +737,25 @@ const TAKES_BACK_AFTER_THREE_TABS: Act[] = [
     },
   },
 ];
+/** The window doubts the card's focus until the panel's words come, and no key typed there since counts against the card. */
+const LED_BACK: Act[] = [
+  pressIt,
+  {
+    name: "Tab from the card to the panel and back 3 ms later, the panel's words last",
+    run: ({ frames: [card, panel] }) => {
+      panel.port.say("kept", 9);
+      card.port.say("tab", 1);
+      page.move(panel, "inside");
+      clock.advance(3);
+      panel.port.say("tab", 1);
+      page.move(card, "inside");
+    },
+    means: () => {},
+  },
+  act("type a key"),
+  act("press the message box"),
+  pressIt,
+];
 /** Out to the browser's own controls by Tab and back the same way, which no page hears. */
 const ROUND_BY_TAB: Act[] = [
   pressIt,
@@ -1197,6 +1216,7 @@ const TABS: Act[][] = [
   tabbedWhileStalled(false),
   ...[0, 3, 20].map(takesBack),
   TAKES_BACK_AFTER_THREE_TABS,
+  LED_BACK,
   thirdTakes("card"),
   thirdTakes("panel"),
   PANEL_TAKES_PAGE_TAB,
