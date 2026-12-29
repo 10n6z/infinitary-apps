@@ -39,6 +39,7 @@ import { adoptTaskBranch } from "../workspace/adoptTaskBranch";
 import { writeArtifact } from "../workspace/artifacts";
 import { bundleRef, commitOf, sha256Of, takeBundle } from "../workspace/bundles";
 import { changeFileStats } from "../workspace/changeFileStats";
+import { seededReviewBase } from "../workspace/changeReading";
 import { cloneProject, objectFormatOf, originAnswers } from "../workspace/clone";
 import { copyKeeper } from "../workspace/copyKeeper";
 import {
@@ -850,7 +851,8 @@ export class WorkingCopies {
     const head = headSha ?? (await this.workspace.branchHead(workspace.repoDir, workspace.branch));
     if (!head) throw new Error("The task has no committed revision here.");
     // A task that followed its project to a new address reads that address's
-    // default branch; the clone's own origin stays the former one's.
+    // default branch; the clone's own origin stays the former one's. One with
+    // no project reads the commit the home sent.
     const base =
       (await this.workspace.routedReviewBase(workspace.repoDir, workspace.branch, workingBranch)) ??
       (workingBranch
@@ -859,7 +861,7 @@ export class WorkingCopies {
             workingBranch,
             freshReading === true,
           )
-        : undefined);
+        : await seededReviewBase(workspace.repoDir, head));
     if (fileStats) {
       const files = await changeFileStats(workspace.repoDir, base, head, batchBases);
       return { headSha: head, changedFiles: files.map((f) => f.path), fileStats: files };
