@@ -208,7 +208,7 @@ internal fun CommunityPicture(
     val shape = RoundedCornerShape(PhoneTheme.controlRadius)
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         Box(
-            Modifier.then(if (whole) Modifier.widthIn(max = 360.dp) else Modifier).fillMaxWidth().aspectRatio(ratio).clip(shape)
+            Modifier.then(if (whole) Modifier.widthIn(max = 440.dp) else Modifier).fillMaxWidth().aspectRatio(ratio).clip(shape)
                 .background(palette.surface).border(1.dp, palette.line, shape)
                 .onGloballyPositioned { if (!seen) seen = it.boundsInWindow().run { width > 0 && height > 0 } },
             contentAlignment = Alignment.Center,

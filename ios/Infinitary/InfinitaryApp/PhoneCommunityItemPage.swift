@@ -256,7 +256,7 @@ struct PhoneCommunityPicture: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: PhoneTheme.controlRadius, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: PhoneTheme.controlRadius, style: .continuous).strokeBorder(PhoneTheme.line) }
-                .frame(maxWidth: whole ? 360 : .infinity, alignment: .leading)
+                .frame(maxWidth: whole ? 440 : .infinity, alignment: .leading)
             if whole, image != nil, let caption = pictures.caption {
                 PhoneNoteLine(caption).accessibilityIdentifier("community-picture-caption")
             }
