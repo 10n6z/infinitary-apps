@@ -461,12 +461,13 @@ const recording = {
   // INF-1109's phone approvals: the owned simulator's Face ID, through its own enrollment and match signals.
   // A face stays in view while the system's prompt looks for it, so the match signal repeats until the
   // journey looks away; one signal sent before the prompt opens would be a face the prompt never saw.
-  biometry: async (step: "enroll" | "face-in-view" | "face-away") => {
+  biometry: async (step: "enroll" | "face-in-view" | "face-unknown" | "face-away") => {
     if (!simulator) throw new Error("No owned simulator exists");
     const owned = simulator;
     if (step === "enroll") {
-      await run("xcrun", ["simctl", "spawn", owned, "notifyutil", "-s", "com.apple.BiometricKit.enrollmentChanged", "1"]);
-      await run("xcrun", ["simctl", "spawn", owned, "notifyutil", "-p", "com.apple.BiometricKit.enrollmentChanged"]);
+      await faceEnrolled(owned, true);
+    } else if (step === "face-unknown") {
+      await run("xcrun", ["simctl", "spawn", owned, "notifyutil", "-p", "com.apple.BiometricKit_Sim.pearl.nomatch"]);
     } else if (step === "face-in-view") {
       if (faceInView) return;
       let looking = true;
@@ -486,6 +487,10 @@ const recording = {
   },
 };
 let faceInView: { stop(): Promise<void> } | undefined;
+const faceEnrolled = async (owned: string, enrolled: boolean) => {
+  await run("xcrun", ["simctl", "spawn", owned, "notifyutil", "-s", "com.apple.BiometricKit.enrollmentChanged", enrolled ? "1" : "0"]);
+  await run("xcrun", ["simctl", "spawn", owned, "notifyutil", "-p", "com.apple.BiometricKit.enrollmentChanged"]);
+};
 let fixture: Awaited<ReturnType<typeof import("../tests/helpers/phoneHome").startPhoneHome>> | undefined;
 // INF-2125 piece 3: the Swift packages' fetched repositories, which the package tests and Xcode share. CI keeps
 // them outside the gate's scratch folder, restored from the nightly check of main; otherwise they stay in it.
@@ -566,8 +571,8 @@ const installedApps = async (owned: string): Promise<Record<string, unknown>> =>
   return JSON.parse(await run("plutil", ["-convert", "json", "-o", "-", listed]));
 };
 // Every part starts from a clean app on the device: the previous part's app and test runner, Keychain,
-// permission answers, appearance, type size and hardware keyboard are gone, as on a new simulator, and its Face ID
-// interface runs.
+// permission answers, appearance, type size, hardware keyboard and enrolled face are gone, as on a new simulator, and its
+// Face ID interface runs.
 const readyForPart = async (lane: Lane, name: string) => {
   const { owned, device } = lane;
   const state = await simulatorState(owned);
@@ -589,6 +594,8 @@ const readyForPart = async (lane: Lane, name: string) => {
   await run("xcrun", ["simctl", "ui", owned, "appearance", "light"]);
   await run("xcrun", ["simctl", "ui", owned, "content_size", "large"]);
   await run("xcrun", hardwareKeyboardArguments(owned, false));
+  // A face an earlier part enrolled makes iOS ask with Face ID, which has no Cancel, where a part expects the passcode.
+  await faceEnrolled(owned, false);
   // Apple's own pictures show this status bar; a store picture shows no simulator's clock or carrier.
   if (storeSizes) await run("xcrun", ["simctl", "status_bar", owned, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active",
     "--wifiBars", "3", "--cellularMode", "active", "--cellularBars", "4", "--batteryState", "charged", "--batteryLevel", "100"]);
@@ -792,6 +799,7 @@ const onePart = async () => {
   // INF-3563: only the parts that read the phone's Settings pages start their computer with accounts, projects,
   // recorded usage, automations and Community's list; every other part's computer stays as it was.
   fixture = await startPhoneHome(root, recording, { settings: values.part![0]!.startsWith("settings-"), call: values.part![0] === "call",
+    browser: values.part![0] === "browser",
     launch: values.test?.includes(PHONE_STORE_TEST) });
   writeFileSync(join(evidence, "published-client.json"), JSON.stringify(await fixture.checkPublishedClient(), null, 2));
   const destination = ["-parallel-testing-enabled", "NO", "-destination", `platform=iOS Simulator,id=${owned}`,
