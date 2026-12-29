@@ -230,7 +230,7 @@ describe("the jobs the captain asked to keep, at a close on a computer that runs
                 remove: KEEP.remove,
                 folder: KEEP.folder,
                 task: TASK,
-                key: tasks.get(TASK)?.key,
+                key: tasks.get(TASK)?.key ?? TASK,
                 at: 1_000,
                 ...(scenario.open ? { untilClose: true } : {}),
               },
