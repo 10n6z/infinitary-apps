@@ -890,7 +890,16 @@ export class CardActions {
               reason: "cancelled",
               actor: "captain",
             });
-          else this.core.options.tasks.delivery.deferCaptainAction(card.taskId);
+          else
+            // Every other choice closes the offer as a deferral too, but only
+            // Not now puts the step off, so only it writes the timeline's
+            // put-off line; a given state is silent (`deferCaptainAction`).
+            this.core.options.tasks.delivery.deferCaptainAction(
+              card.taskId,
+              effect?.kind === "host" && effect.op === "defer-required-action"
+                ? undefined
+                : { state: "deferred" },
+            );
         }
       });
     } catch (error) {
