@@ -351,6 +351,7 @@ node kit/run.ts -- node "$PWD/drivers/container/main.ts" --runtime docker
 The driver's command follows `--`.
 The kit needs git here and an image with a shell, git and BusyBox inside, and `--image` names another than its own.
 It prints a report, `--report PATH` writes it to a file, and it exits with 1 when a check failed.
+A check fails when it has not ended after ten minutes.
 
 | Level | What it holds |
 | --- | --- |
