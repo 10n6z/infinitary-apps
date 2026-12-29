@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SavedItem } from "../scripts/intake/owed-items.mjs";
 import { owedItems, readSaved, readsToSave } from "../scripts/intake/owed-items.mjs";
-import { item, PERMISSIONS, printedRead } from "./helpers/savedReads";
+import { crew, item, PERMISSIONS, printedRead } from "./helpers/savedReads";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -37,6 +37,35 @@ describe("an accepted pull request the timer closed", () => {
       });
     expect(list()).toMatchObject({ batches: [[32]], timedOut: [32] });
     expect(list([32])).toMatchObject({ batches: [], timedOut: [] });
+  });
+
+  // The page's rule for an item in flight ("What a round lists"): another live task holds it until a
+  // crew reply newer than that task's marking, such as one answer of a round's task still open for others.
+  it("lists one a live task still names once a crew reply is newer than its marking", () => {
+    const list = (markedAt: string | null) =>
+      owedItems({
+        since: "2026-12-04T00:00:00Z",
+        closed: [
+          item(32, "2026-11-01T08:00:00Z", {
+            closed: "2026-12-04T03:00:00Z",
+            pull: true,
+            labels: ["accepted", "waiting on author", "closed by timer"],
+          }),
+        ],
+        comments: [crew(32, "2026-12-04T02:00:00Z")],
+        inFlight: [
+          {
+            number: 32,
+            key: "TASK-1",
+            markedAt: markedAt === null ? null : Date.parse(markedAt),
+            waiting: false,
+          },
+        ],
+        permissions: PERMISSIONS,
+      });
+    expect(list("2026-12-04T01:00:00Z")).toMatchObject({ batches: [[32]], timedOut: [32] });
+    for (const held of ["2026-12-04T04:00:00Z", null])
+      expect(list(held)).toMatchObject({ batches: [], timedOut: [], skipped: { inFlight: 1 } });
   });
 
   // The review of this change: the 100 closed items updated last pushed such a pull request out of the

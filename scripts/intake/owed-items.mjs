@@ -223,11 +223,9 @@ export function owedItems({
   const timedOut = [];
   const consider = (item, isClosed) => {
     const labels = labelsOf(item);
-    if (isClosed && closedByTimer(item) && !flying.has(item.number)) {
-      timedOut.push(item.number);
-      return follow.push({ number: item.number, key: at(item.closed_at), act: at(item.closed_at) });
-    }
-    const never = neverListed(item, canWrite, baseOf.get(item.number));
+    // It keeps `waiting on author`, which would leave any other item out.
+    const timed = isClosed && closedByTimer(item);
+    const never = timed ? null : neverListed(item, canWrite, baseOf.get(item.number));
     if (never) return skipped[never]++;
     const seen = byItem.get(item.number) ?? [];
     const handedOver = HANDOFF_LABELS.some((name) => labels.includes(name));
@@ -251,6 +249,10 @@ export function owedItems({
       const replied = hold.until === -Infinity || (newestCrew !== null && newestCrew > hold.until);
       const actedSince = lastOutside > (newestCrew ?? -Infinity);
       if (!replied || (hold.waiting && !actedSince)) return skipped.inFlight++;
+    }
+    if (timed) {
+      timedOut.push(item.number);
+      return follow.push({ number: item.number, key: at(item.closed_at), act: at(item.closed_at) });
     }
     if (!isClosed && resting.has(item.number)) {
       rested.push(item.number);
