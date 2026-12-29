@@ -148,8 +148,9 @@ describe("files one task hands another", () => {
         fs: heldFs,
         chunkBytes: 4,
       });
-      // Three passes of ten reads, at 40 ms each, are well past the 300 ms limit.
-      expect(performance.now() - started).toBeGreaterThan(900);
+      // The source is read twice, ten reads each at 40 ms, so the keep runs well past the
+      // 300 ms limit; the copy's own read-back is not slow.
+      expect(performance.now() - started).toBeGreaterThan(750);
       expect(readFileSync(join(out, kept?.file ?? ""))).toEqual(readFileSync(source));
       expect(readdirSync(out)).toEqual([kept?.file]);
     });
