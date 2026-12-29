@@ -21,6 +21,7 @@ import {
   claudeClientIssueText,
   claudeEnvFor,
   compareVersions,
+  extractAuthUrl,
   parseClaudeVersion,
   pasteCodeLink,
   primeClaudeExecutable,
@@ -497,6 +498,33 @@ describe("pasteCodeLink", () => {
     expect(pasteCodeLink(`visit: ${CODE_PAGE.slice(0, 60)}`)).toBeUndefined();
     expect(pasteCodeLink(`visit: ${CODE_PAGE}`)).toBeUndefined();
     expect(pasteCodeLink(`visit: ${CODE_PAGE}\n`)).toBe(CODE_PAGE);
+  });
+
+  // Issue #472: what Claude Code 2.1.335 prints into a pipe when it inherits
+  // TERM=xterm-kitty or TERM_PROGRAM=ghostty.
+  it("reads the plain address out of a terminal hyperlink", () => {
+    const link = "https://claude.ai/oauth/authorize?B-E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+    const printed = `If the browser didn't open, visit: \x1b]8;;${link}\x07${link}\x1b]8;;\x07\n`;
+    expect(pasteCodeLink(printed)).toBe(link);
+    expect(extractAuthUrl(printed)).toBe(link);
+  });
+});
+
+// Issue #472: the client wraps its sign-in link for a terminal's variables
+// even into a pipe, unless FORCE_HYPERLINK, which it reads first, says no.
+describe("a run started from a terminal that draws links", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("tells the client to print plain links", async () => {
+    const executable = join(tree(), "claude");
+    writeFileSync(executable, `#!/bin/sh\nprintf '%s' "$TERM $FORCE_HYPERLINK"\n`, {
+      mode: 0o755,
+    });
+    vi.stubEnv("INFINITARY_CLAUDE_CLI", executable);
+    vi.stubEnv("TERM", "xterm-kitty");
+    vi.stubEnv("FORCE_HYPERLINK", "1");
+    const ran = await runClaude(["auth", "login", "--claudeai"], "unused");
+    expect(ran.stdout).toBe("xterm-kitty 0");
   });
 });
 

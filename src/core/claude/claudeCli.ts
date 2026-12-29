@@ -525,7 +525,10 @@ export const runClaude: RunClaude = async (args, configDir, options = {}) => {
     claudeEnvFor(hostEnv(), configDir),
     await readClaudeNetwork(),
   );
-  const env = withoutAwsEnvironment({ ...clientEnv, ...options.env });
+  // An inherited terminal variable (TERM=xterm-kitty, TERM_PROGRAM=ghostty)
+  // makes the client wrap its links in escape sequences even into a pipe; it
+  // reads FORCE_HYPERLINK ahead of all of them (Claude Code 2.1.335).
+  const env = withoutAwsEnvironment({ ...clientEnv, FORCE_HYPERLINK: "0", ...options.env });
   const shown = withoutProxyAddresses(env);
   return new Promise<ClaudeRunResult>((resolve, reject) => {
     const child = spawn(executable, args, {
@@ -592,9 +595,16 @@ export const runClaude: RunClaude = async (args, configDir, options = {}) => {
   });
 };
 
+/**
+ * A link ends at a control character as well as at a space: a terminal
+ * hyperlink (OSC 8) is the address, a control character, then the address
+ * again, and reading past the first one opens a doubled, broken page.
+ */
+const PRINTED_LINK = /https:\/\/[^\s\p{Cc}"'<>]+/u;
+const WHOLE_PRINTED_LINK = new RegExp(`${PRINTED_LINK.source}(?=[\\s\\p{Cc}])`, "gu");
+
 export function extractAuthUrl(text: string): string | undefined {
-  const match = text.match(/https:\/\/[^\s"'<>]+/);
-  return match ? match[0] : undefined;
+  return text.match(PRINTED_LINK)?.[0];
 }
 
 /**
@@ -603,7 +613,7 @@ export function extractAuthUrl(text: string): string | undefined {
  * to this Mac's own loopback (the one the client hands its browser opener).
  */
 export function pasteCodeLink(output: string): string | undefined {
-  const whole = [...output.matchAll(/https:\/\/[^\s"'<>]+(?=\s)/g)].map((match) => match[0]);
+  const whole = [...output.matchAll(WHOLE_PRINTED_LINK)].map((match) => match[0]);
   return whole.find((link) => {
     try {
       new URL(link);

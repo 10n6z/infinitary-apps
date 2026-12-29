@@ -97,6 +97,9 @@ For sign-in, `claudeAuth.ts` lets the client open the browser.
 Its first step, "Checking Claude Code...", goes before the client check, the organization settings read and the store's lease, so the screen leaves Connecting at once and offers Cancel while they run; a Cancel pressed meanwhile starts no login.
 A `claude auth login` that prints no sign-in link within 30 seconds (`LOGIN_IDLE_MS`) is stopped and the person told to update Claude Code and try again, rather than waiting out the five-minute limit.
 Every run starts with `windowsHide`, so a status, sign-in or sign-out run opens no console window on Windows.
+Every run sets `FORCE_HYPERLINK=0`, and the link reader ends an address at a control character.
+Without them, a client that inherits a terminal's variables (kitty, Ghostty, iTerm2) wraps its sign-in link in a terminal hyperlink even into a pipe,
+and the app opens the address doubled.
 The app does not open that page again on its own; the person can, and can paste a code the page shows or cancel.
 One Claude sign-in runs at a time.
 Connect never uses a login already there, on this computer or on a computer that runs work, where the code is pasted back: it signs in afresh into the account's own folder ("Each Claude account's own folder", below).

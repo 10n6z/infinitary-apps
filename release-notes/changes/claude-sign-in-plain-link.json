@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "claude-sign-in-plain-link",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Claude sign-in opens the right page when Infinitary starts from a terminal",
+      "body": "When Infinitary was started from a terminal that draws clickable links, such as kitty, Ghostty or iTerm2, signing in to Claude could open a broken address with the sign-in link in it twice. It now opens and shows the plain link.",
+      "noPicture": "The sign-in screen looks the same; what changes is the address it opens.",
+      "noDocsSite": "The docs site describes signing in to Claude as it now works; the broken address was never described.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}
