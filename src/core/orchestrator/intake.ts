@@ -1004,7 +1004,7 @@ export class TaskIntake {
    * lane and cards go with it; and the worktree retires like every closed
    * task's (2026-09-22), its work always saved on the kept ref the fresh
    * attempt's brief names. Nothing here waits for that: the fresh attempt's
-   * start does (`CrewStarts.sourcesPutAway`).
+   * start does (`sourcesPutAway`).
    *
    * The close's own feed line is suppressed: the `escalated` line already
    * says this row was replaced and names its successor.

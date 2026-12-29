@@ -1019,7 +1019,7 @@ saving its work and removing the copy can take minutes on a busy computer.
   Each reason is told once until the task is dropped again, though every start tries the copy again.
   A start names every copy whose work it could not save in one feed line of its own, so that task's line stays off the feed then.
 - **Work that builds on it waits.**
-  A start whose task branches from, combines, continues or retries a closed task waits until that task's copy has gone or stayed (`CrewStarts.sourcesPutAway`), so it finds the saved work.
+  A start whose task branches from, combines, continues or retries a closed task waits until that task's copy has gone or stayed (`sourcesPutAway`), so it finds the saved work.
   It looks again before it takes that work or its brief names it,
   since the task can close while the start is under way.
   A retry is filed without waiting,

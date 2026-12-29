@@ -63,7 +63,7 @@ import { ReasoningHolds } from "./reasoningHolds";
 import { RequestedStarts } from "./requestedStarts";
 import { readsVersion } from "./reviewCopy";
 import { RoomRetries } from "./roomRetries";
-import { sourceCommitHere } from "./sourceCommit";
+import { sourceCommitHere, sourcesPutAway } from "./sourceCommit";
 import { heldForSourceHome, SourceNotHome, stopForSourceHome } from "./sourceHomeHold";
 import { noModelHere, noModelThere, SpentStarts } from "./spentStarts";
 import { StartFailure, StartSettle, startFailureReason } from "./startSettle";
@@ -428,27 +428,6 @@ export class CrewStarts {
   }
 
   /**
-   * Waits while the working copy of a closed task this one builds on is
-   * still being saved and removed (`TaskClosing.putAway`): until then its
-   * uncommitted work is on no ref, and a brief would name a folder and a
-   * branch about to go.
-   */
-  private async sourcesPutAway(taskId: string): Promise<void> {
-    const { tasks } = this.core.options;
-    const { closing } = this.core.settling;
-    const shape = tasks.get(taskId)?.shape;
-    const named = [shape?.branch_from, shape?.basis, ...(shape?.merge_from ?? [])];
-    const sources = [
-      ...named.flatMap((ref) => (ref ? (tasks.resolve(ref.trim())?.id ?? []) : [])),
-      ...tasks.graph.replacedPredecessors(taskId).map((previous) => previous.id),
-      ...tasks.graph.escalatedFrom(taskId),
-    ].filter((source) => closing.puttingAway(source));
-    // Nothing under way costs no turn of the event loop.
-    if (sources.length > 0)
-      await Promise.all(sources.map((source) => closing.workspaceRetired(source)));
-  }
-
-  /**
    * Start (or dispatch) one task: worktree, routing, account, session,
    * first turn. Shared by immediate commissions and the ready sweep.
    */
@@ -485,7 +464,7 @@ export class CrewStarts {
   }): Promise<{ taskId: string; crewmate: string }> {
     const { taskId, title, brief } = spec;
     if (spec.repoId) await this.core.hostOps.projectChange?.inspect(spec.repoId);
-    await this.sourcesPutAway(taskId);
+    await sourcesPutAway(this.core, taskId);
     const repoDir = spec.repoId ? this.core.options.repos.get(spec.repoId)?.path : undefined;
     if (spec.repoId && !repoDir) {
       throw new Error(`The repository for task ${taskId} is no longer registered.`);
@@ -876,7 +855,7 @@ export class CrewStarts {
         spec.messageFiles ?? [],
       );
       // The brief names each source's work, and one can have closed since this start began.
-      await this.sourcesPutAway(taskId);
+      await sourcesPutAway(this.core, taskId);
       minted = await this.core.briefs.mintBrief(
         taskId,
         typeof brief === "string" ? brief : brief(),

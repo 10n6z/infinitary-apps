@@ -1,6 +1,7 @@
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
 import { resolveCommit } from "../workspace/changeReading";
+import type { CrewCore } from "./crewCore";
 import { branchFromSource } from "./workShape";
 
 /** The ref that names a source's work here, and its commit unless the ref names none. */
@@ -30,6 +31,27 @@ export async function sourceCommitHere(
   // A copy that stays keeps the ref asked about, which can be another branch its crewmate committed on.
   const ref = now.task.workspaceState === "present" ? source.ref : now.ref;
   return { task: now.task, ref, sha: await commitAt(repoDir, ref) };
+}
+
+/**
+ * Waits while the working copy of a closed task this one builds on is
+ * still being saved and removed (`TaskClosing.putAway`): until then its
+ * uncommitted work is on no ref, and a brief would name a folder and a
+ * branch about to go.
+ */
+export async function sourcesPutAway(core: CrewCore, taskId: string): Promise<void> {
+  const { tasks } = core.options;
+  const { closing } = core.settling;
+  const shape = tasks.get(taskId)?.shape;
+  const named = [shape?.branch_from, shape?.basis, ...(shape?.merge_from ?? [])];
+  const sources = [
+    ...named.flatMap((ref) => (ref ? (tasks.resolve(ref.trim())?.id ?? []) : [])),
+    ...tasks.graph.replacedPredecessors(taskId).map((previous) => previous.id),
+    ...tasks.graph.escalatedFrom(taskId),
+  ].filter((source) => closing.puttingAway(source));
+  // Nothing under way costs no turn of the event loop.
+  if (sources.length > 0)
+    await Promise.all(sources.map((source) => closing.workspaceRetired(source)));
 }
 
 /** A branch is read as one, since git reads a bare name as a tag first. */
