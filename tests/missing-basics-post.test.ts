@@ -22,7 +22,7 @@ import { SETTING_FILE } from "../scripts/intake/sending.mjs";
 import { FROM_DISCORD } from "../scripts/intake-labels.mjs";
 import { applyMark } from "../scripts/triage-mark.mjs";
 import { tick } from "../scripts/waiting-on-author.mjs";
-import { loadYamlFile, workflowValue } from "./helpers/releaseWorkflows";
+import { firstTry, loadYamlFile, workflowValue } from "./helpers/releaseWorkflows";
 import { scriptsReached } from "./helpers/scriptsReached";
 import {
   AUTHOR,
@@ -428,7 +428,13 @@ describe("an author's reply on a pull request the timer closed", () => {
 });
 
 describe("missing-basics.yml", () => {
-  type Step = { uses?: string; if?: string; run?: string; with?: Record<string, unknown> };
+  type Step = {
+    id?: string;
+    uses?: string;
+    if?: string;
+    run?: string;
+    with?: Record<string, unknown>;
+  };
   const workflow = loadYamlFile(".github/workflows/missing-basics.yml") as {
     permissions: Record<string, string>;
     jobs: Record<
@@ -453,7 +459,9 @@ describe("missing-basics.yml", () => {
     expect(runs("refs/heads/inf/a-branch", false)).toBe(false);
     for (const job of [read!, writer!]) {
       expect(job["runs-on"]).toBe("ubuntu-24.04");
-      const checkouts = job.steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+      const checkouts = firstTry(job.steps).filter((step) =>
+        step.uses?.startsWith("actions/checkout@"),
+      );
       expect(checkouts).toHaveLength(1);
       expect(checkouts[0]!.with).toMatchObject({ "persist-credentials": false });
       expect(checkouts[0]!.with).not.toHaveProperty("ref");
@@ -461,7 +469,9 @@ describe("missing-basics.yml", () => {
       for (const step of job.steps) expect(String(step.with?.script ?? "")).not.toContain("${{");
     }
     // Nothing is installed: the one command is the project's own reader.
-    expect([...read!.steps, ...writer!.steps].flatMap((step) => step.run ?? [])).toEqual([
+    expect(
+      [read!, writer!].flatMap((job) => firstTry(job.steps).flatMap((step) => step.run ?? [])),
+    ).toEqual([
       'node scripts/intake/basics.ts --pulls "$RUNNER_TEMP/pulls.json" --out "$RUNNER_TEMP/basics.json"',
     ]);
   });
