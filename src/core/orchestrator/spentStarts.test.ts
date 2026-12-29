@@ -39,9 +39,9 @@ function world(resetIn = 3 * HOUR, extras: Parameters<typeof setup>[1] = {}) {
   const resetsAt = Date.now() + resetIn;
   const reading: SpentReading = { resetsAtMs: resetsAt };
   const harness = setup(fakeCrewmate(), {
+    accountlessServes: () => false,
     ...extras,
     realRouter: (db) => spentClaudeRouter(db, reading),
-    accountlessServes: () => false,
     accounts: {
       selectForSpawn: () => "acct_claude",
       reselectForResume: () => ({ changed: false }),
@@ -93,6 +93,21 @@ describe("a start a spent allowance stops", () => {
     expect(spentWakes()[0]).toContain("Claude Haiku 5.5");
     expect(spentWakes()[0]).toContain('"Rework the sync engine"');
     expect(spentWakes()[0]).toContain('"Port the settings screen"');
+  });
+
+  // INF-20903, the captain's pick "Wait for a placed model": a model Not in use is never picked
+  // on its own, and a spent allowance keeps its own card.
+  it("stops with that card, over a model this Mac's runtime serves with no account, once the person set the levels", async () => {
+    const { commission, card, reading, sessionSpecs, tasks } = world(3 * HOUR, {
+      accountlessServes: () => true,
+    });
+    reading.own = true;
+    const stopped = await commission("Rework the sync engine");
+    await stopped.started;
+    await tick();
+    expect(sessionSpecs).toEqual([]);
+    expect(card()?.body).toContain("Rework the sync engine");
+    expect(tasks.get(stopped.taskId)?.shape?.placement_wait).toBeUndefined();
   });
 
   // INF-17071's approved plan: the captain's Wait on that provider's card wins over carrying work on.

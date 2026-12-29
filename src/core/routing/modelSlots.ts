@@ -159,6 +159,8 @@ type RoutableLevels = {
   models: SlottedRef[];
   note: string;
   placed?: true;
+  /** The person set the levels themselves (`ModelSlotsState.own`), so nothing outside them stands in. */
+  own?: true;
   /** What routing stands on: the person's placed models, a wait for one, or the fallback rung. */
   rung: RoutingRung;
 };
@@ -256,18 +258,21 @@ export class ModelSlots {
 
   private ladder(available: PiModelRef[]): RoutableLevels {
     const assigned = this.slottedOf(available);
+    const own = this.read().own ? { own: true as const } : {};
     if (assigned.length > 0) {
       return {
         models: assigned,
         placed: true,
+        ...own,
         rung: "placed",
         note: `${assigned.length} of ${available.length} available models have a slot`,
       };
     }
-    if (this.read().own) {
+    if (own.own) {
       return {
         models: [],
         placed: true,
+        ...own,
         rung: "waiting",
         // i18n-exempt: a routing reason, kept on the routing record
         note: "no model in the person's own levels is available; waiting for one",

@@ -194,11 +194,12 @@ export class TaskPlacement {
    * Whether a start with this routing finds a model where it runs, as the
    * start itself decides (`starts.ts`): a routed model, or with none, this
    * Mac's runtime serving without an account; never a computer that runs
-   * work, nor the runtime's default while the person's levels wait.
+   * work, nor the runtime's default in place of levels the person set.
    */
   startFindsModel(machine: string | null, routed: RouteResult | undefined): boolean {
     if (!routed || routed.choice) return true;
-    if (routed.levelsWait || (machine !== null && machine !== LOCAL_MACHINE_ID)) return false;
+    if (routed.levelsWait || routed.ownLevels || (machine !== null && machine !== LOCAL_MACHINE_ID))
+      return false;
     return this.options.accountlessServes?.() !== false;
   }
 

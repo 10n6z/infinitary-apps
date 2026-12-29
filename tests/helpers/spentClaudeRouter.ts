@@ -18,6 +18,8 @@ export type SpentReading = {
   more?: { id: string; label: string }[];
   /** Whether Use on leaves the task an account serving the model; every account is on All projects when unset. */
   servesProject?: (taskId: string | undefined, modelId: string | undefined) => boolean;
+  /** The person set these levels themselves, so no model outside them stands in. */
+  own?: true;
 };
 
 /**
@@ -78,6 +80,7 @@ export function spentClaudeRouter(db: AppDatabase, reading: SpentReading) {
       routable: (available: { provider: string; id: string }[]) => ({
         models: available.flatMap((model) => slotsOf(model).map((slot) => ({ ...model, slot }))),
         note: "",
+        ...(reading.own ? { own: true } : {}),
       }),
       slotsOf,
       listedAmong: (served: { provider: string; id: string }[]) =>

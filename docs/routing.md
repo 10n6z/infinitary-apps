@@ -120,7 +120,8 @@ turns on whether the person ever changed a level themselves (`own` in the `model
   A level switched on or off is a change; **Reset to defaults** for every provider takes it back, and a reset of one provider does not.
 
 A model named for the task, a review or a question, a Settings pin included, still runs from outside the levels.
-A spent allowance leaves an account's models available, so it never reaches this and keeps its own rules.
+A spent allowance leaves an account's models available, so it never reaches this and keeps its own rules ("A start a spent allowance stops" below).
+Whatever leaves routing with no choice among levels the person set (`RouteResult.ownLevels`), the runtime's own default, such as a model from their models.json, never takes the work.
 What each use does while it waits:
 
 | Use | While it waits |

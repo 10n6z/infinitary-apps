@@ -535,12 +535,13 @@ export class CrewStarts {
       // Before the runtime's own default could stand in for the person's levels.
       if (spec.routed?.levelsWait) throw new LevelsWait();
       // Without a routed model or a model the local runtime serves in its
-      // own right, do not open a session that cannot take the task.
+      // own right, do not open a session that cannot take the task. That
+      // runtime's model never stands in for levels the person set.
       if (
         spec.routed &&
         !spec.routed.choice &&
         !placed &&
-        this.core.options.accountlessServes?.() === false
+        (spec.routed.ownLevels || this.core.options.accountlessServes?.() === false)
       ) {
         throw noModelHere(spec.routed);
       }
