@@ -16,6 +16,7 @@ import {
   type DraftCheck,
   type GmailDraft,
   namedChanges,
+  plainAddress,
 } from "./draftCheck";
 import { entitiesRead, htmlText } from "./mailHtml";
 import { GoogleAsksToConfirm, type GoogleTool, GoogleToolRefused } from "./mcp";
@@ -277,11 +278,6 @@ function textOf(message: Message): string {
     .trim();
 }
 
-/** An address as Gmail's MCP server takes it: Ada Park <ada@example.com> is ada@example.com. */
-function plainAddress(address: string): string {
-  return (/<([^<>]*)>\s*$/.exec(address)?.[1] ?? address).trim();
-}
-
 /** A new message's fields as create_draft and send_message take them. */
 function outgoing(input: Outgoing): Record<string, unknown> {
   return {
@@ -343,8 +339,8 @@ async function readBack(
   });
   const check = checkDraft(
     {
-      to: email.to.map(plainAddress),
-      ...(email.cc ? { cc: email.cc.map(plainAddress) } : {}),
+      to: email.to,
+      ...(email.cc ? { cc: email.cc } : {}),
       ...(email.subject !== undefined ? { subject: email.subject } : {}),
       body: email.body,
       reply: email.reply_to !== undefined,

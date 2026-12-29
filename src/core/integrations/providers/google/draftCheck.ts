@@ -10,7 +10,7 @@ import { entitiesRead, htmlAddresses, htmlText, withoutQuote } from "./mailHtml"
  * address in its HTML part with those the approved text holds.
  */
 
-/** The email as it was approved, its addresses plain. */
+/** The email as it was approved. */
 export type ApprovedEmail = {
   to: readonly string[];
   cc?: readonly string[];
@@ -69,13 +69,18 @@ export function checkDraft(approved: ApprovedEmail, draft: GmailDraft): DraftChe
   return { changes, quoted };
 }
 
+/** An address without the name beside it: Ada Park <ada@example.com> is ada@example.com. */
+export function plainAddress(address: string): string {
+  return (/<([^<>]*)>\s*$/.exec(address)?.[1] ?? address).trim();
+}
+
 function listChange(
   where: "to" | "cc" | "bcc",
   approved: readonly string[] = [],
   stored: readonly string[] = [],
 ): DraftChange[] {
   const same = (list: readonly string[]) =>
-    [...new Set(list.map((address) => address.toLowerCase()))].sort().join(", ");
+    [...new Set(list.map((address) => plainAddress(address).toLowerCase()))].sort().join(", ");
   return same(approved) === same(stored)
     ? []
     : [{ where, approved: approved.join(", "), stored: stored.join(", ") }];

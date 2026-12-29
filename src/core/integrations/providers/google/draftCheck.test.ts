@@ -232,7 +232,7 @@ describe("over generated emails", () => {
   };
   const passes = ({ changes }: DraftCheck) => changes.length === 0;
 
-  it(`passes each of ${CASES} emails Gmail stored as written, whatever ends its lines, with its quote under a reply`, () => {
+  it(`passes each of ${CASES} emails Gmail stored as written, whatever ends its lines or names its recipients, with its quote under a reply`, () => {
     const draw = draws(SEED);
     const wrong: unknown[] = [];
     for (let n = 0; n < CASES; n += 1) {
@@ -240,6 +240,9 @@ describe("over generated emails", () => {
       const email = drawn(draw, false, quoting.quotes !== undefined);
       const draft = held(email, quoting);
       if (draw.below(2)) draft.plaintextBody = draft.plaintextBody?.replace(/\n/g, "\r\n");
+      // Google's reference reads its lists from the mail's headers, where a name can stand beside an address.
+      if (draw.below(2))
+        draft.toRecipients = draft.toRecipients?.map((address) => `"Ortiz, Lena" <${address}>`);
       const check = checkDraft(email, draft);
       if (!passes(check)) wrong.push({ email, changes: check.changes });
     }
