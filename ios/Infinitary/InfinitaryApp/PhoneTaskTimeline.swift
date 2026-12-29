@@ -25,18 +25,12 @@ struct PhoneTaskTimelineView: View {
                 + Text(whole.after).foregroundStyle(PhoneTheme.secondary))
                 .font(PhoneFont.summary).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("task-time-whole")
-            HStack(spacing: PhoneTheme.space2) {
-                // A task longer than a day names each end's date too, more than half the track holds at large sizes,
-                // so each end wraps rather than end in an ellipsis.
-                HStack(alignment: .top) {
-                    Text(time.moment(time.from)).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: PhoneTheme.space2)
-                    Text(time.end()).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("task-time-clock-end")
-                }.font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
-                // The clock's ends sit over the track, so they stop where the totals' column starts.
+            ClockEnds {
+                Text(time.moment(time.from))
+                Text(time.end()).multilineTextAlignment(.trailing).accessibilityIdentifier("task-time-clock-end")
                 if !stacked { totals(nil).frame(height: 0) }
-            }.padding(.leading, trackStart).padding(.trailing, 4)
+            }.font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+                .padding(.leading, trackStart).padding(.trailing, 4)
                 .accessibilityHidden(true)
             VStack(spacing: 0) {
                 ForEach(time.lanes, id: \.lane) { lane in row(lane) }
@@ -165,5 +159,44 @@ private struct NameAndTotal: Layout {
         let named = CGSize(width: room, height: name.sizeThatFits(.init(width: room, height: nil)).height)
         let under = CGSize(width: room, height: total.sizeThatFits(.init(width: room, height: nil)).height)
         return [CGRect(origin: .zero, size: named), CGRect(origin: CGPoint(x: 0, y: named.height + 4), size: under)]
+    }
+}
+
+/// The clock's two ends, then, beside the track, the totals' column laid out unseen. The end sits over the track's end.
+/// Where the two ends do not fit over the track, as a long language's Now beside a small phone's narrow track, or a
+/// ten-day task's two dates, the end reaches over the totals' column rather than break a word, and a date that is still
+/// too long wraps between its words. Android's is the clock's `Layout` in `TimelineContent` (TaskTimeline.kt).
+private struct ClockEnds: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(room: proposal.width, subviews)
+        return CGSize(width: proposal.width ?? frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        // The room it was measured in, not `bounds`, whose rounding could leave a date a hair less than it was measured in.
+        for (view, frame) in zip(subviews, frames(room: proposal.width ?? bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    /// The start's frame, the end's, then the totals' column's when it is there.
+    private func frames(room: CGFloat?, _ subviews: Subviews) -> [CGRect] {
+        guard subviews.count >= 2 else { return [] }
+        let start = subviews[0], end = subviews[1], gap = PhoneTheme.space2
+        let column = subviews.count > 2 ? subviews[2].sizeThatFits(.unspecified).width : 0
+        let first = start.sizeThatFits(.unspecified), last = end.sizeThatFits(.unspecified)
+        guard let room else {
+            return [CGRect(origin: .zero, size: first), CGRect(x: first.width + gap, y: 0, width: last.width, height: last.height)]
+                + (subviews.count > 2 ? [CGRect(x: first.width + gap + last.width + gap, y: 0, width: column, height: 0)] : [])
+        }
+        let track = column > 0 ? room - gap - column : room
+        // Each end keeps at least half the room, so a date wraps between its words before a word breaks.
+        let endWidth = min(last.width, max(room / 2, room - gap - first.width))
+        let endSize = CGSize(width: endWidth, height: end.sizeThatFits(.init(width: endWidth, height: nil)).height)
+        let startWidth = min(first.width, room - gap - endWidth)
+        let startSize = CGSize(width: startWidth, height: start.sizeThatFits(.init(width: startWidth, height: nil)).height)
+        let right = startWidth + gap + endWidth <= track ? track : room
+        return [CGRect(origin: .zero, size: startSize), CGRect(x: right - endWidth, y: 0, width: endWidth, height: endSize.height)]
+            + (subviews.count > 2 ? [CGRect(x: room - column, y: 0, width: column, height: 0)] : [])
     }
 }

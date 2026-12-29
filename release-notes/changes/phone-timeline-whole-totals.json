@@ -5,7 +5,7 @@
       "kind": "fix",
       "area": "devices",
       "title": "Phone timelines show each lane's whole total",
-      "body": "On a task's Timeline in the iPhone, iPad and Android apps, a lane's total now shows whole in every language. Before, a longer total such as French's 1 h 0 min or Polish's poniżej 1 min lost its end. The totals' column now grows to fit the longest total, and every lane's track still ends at the same place. On the iPhone and iPad, the clock's start and end above the tracks wrap onto a second line instead of losing their end when a task runs longer than a day, and at the largest text sizes a total too long to sit beside its lane's name goes under it.",
+      "body": "On a task's Timeline in the iPhone, iPad and Android apps, a lane's total now shows whole in every language. Before, a longer total such as French's 1 h 0 min or Polish's poniżej 1 min lost its end. The totals' column now grows to fit the longest total, and every lane's track still ends at the same place. The clock's start and end above the tracks keep their words whole too: where they do not fit over a narrow track, the end reaches over the totals. On the iPhone and iPad, at the largest text sizes a total too long to sit beside its lane's name goes under it.",
       "picture": {
         "dark": "phone-timeline-whole-totals-dark.webp",
         "light": "phone-timeline-whole-totals-light.webp",

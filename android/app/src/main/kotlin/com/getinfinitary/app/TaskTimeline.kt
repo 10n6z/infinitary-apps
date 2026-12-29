@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -82,12 +83,28 @@ internal fun TimelineContent(time: PhoneTaskTime) {
         val trackStart = if (stacked) 4.dp else LABEL + PhoneTheme.space2 + 4.dp
         val column = totalsColumn(time)
         val trackEnd = if (stacked) 4.dp else column + PhoneTheme.space2 + 4.dp
-        Row(
-            Modifier.fillMaxWidth().padding(start = trackStart, end = trackEnd).clearAndSetSemantics {},
-            horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
-        ) {
-            Text(time.moment(time.from), style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.weight(1f))
-            Text(time.end(), style = PhoneFonts.mono, color = palette.muted)
+        // The clock's end sits over the track's end. Where the two ends do not fit over the track, as a long language's
+        // Now beside a small phone's narrow track, or a ten-day task's two dates, the end reaches over the totals' column
+        // rather than break a word, and a date that is still too long wraps between its words. `ClockEnds` is the iPhone's.
+        Layout(
+            content = {
+                Text(time.moment(time.from), style = PhoneFonts.mono, color = palette.muted)
+                Text(time.end(), style = PhoneFonts.mono, color = palette.muted, textAlign = TextAlign.End)
+            },
+            modifier = Modifier.fillMaxWidth().padding(start = trackStart, end = 4.dp).clearAndSetSemantics {},
+        ) { (from, end), constraints ->
+            val reach = constraints.maxWidth
+            val gap = PhoneTheme.space2.roundToPx()
+            val track = reach - (trackEnd - 4.dp).roundToPx()
+            val loose = constraints.copy(minWidth = 0)
+            // Each end keeps at least half the room, so a date wraps between its words before a word breaks.
+            val last = end.measure(loose.copy(maxWidth = max(reach / 2, reach - gap - from.maxIntrinsicWidth(constraints.maxHeight)).coerceIn(0, reach)))
+            val first = from.measure(loose.copy(maxWidth = (reach - gap - last.width).coerceAtLeast(0)))
+            val right = if (first.width + gap + last.width <= track) track else reach
+            layout(reach, max(first.height, last.height)) {
+                first.placeRelative(0, 0)
+                last.placeRelative(right - last.width, 0)
+            }
         }
         Column(Modifier.fillMaxWidth().semantics { contentDescription = PhoneMessages.taskTimeTitle() }) {
             for (lane in time.lanes) {
