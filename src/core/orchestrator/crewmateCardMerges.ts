@@ -1,10 +1,11 @@
 import { type Card, type MergeEffect, mergeEffectOf } from "@shared/cards";
 import { readyPresentation } from "@shared/changePresentation";
-import type { SaidPart } from "@shared/i18n/said";
+import { type SaidPart, saidPart } from "@shared/i18n/said";
 import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import { currentChange } from "../storage/changeProjection";
 import type { MergeReceipt } from "../storage/decisionStore";
 import type { CompletionOffer, MergeAuthorization } from "../storage/taskRecords";
+import { TaskGraph } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
 import type { CrewmateCardsHost } from "./crewmateCards";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
@@ -187,6 +188,18 @@ export class CrewmateCardMerges {
   private restoreButtons(taskId: string, shown: Card): void {
     const current = this.takenCard(taskId, shown.id, shown.lifecycleId);
     if (current) this.putBack(taskId, shown, shown.offerId);
+  }
+
+  /**
+   * A policy edit that turns merging on its own off ends the app's own
+   * approval inside the edit, as invalidated (`taskFieldEdits`), so it never
+   * reaches `KeptApproval.endAuthorization`; the version still on offer goes
+   * back to the captain here once the supervisor hears the edit.
+   */
+  giveBackAfterPolicy(taskId: string, ended: MergeAuthorization | undefined): void {
+    if (ended?.status !== "invalidated" || ended.issuer === "captain") return;
+    if (ended.approvedHead !== TaskGraph.newestApproved(ended)) return;
+    this.giveBack(taskId, ended, saidPart("recordNoteMergeWhyNotOwnMerge"));
   }
 
   /**

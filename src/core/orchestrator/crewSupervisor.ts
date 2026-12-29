@@ -63,7 +63,7 @@ import { InPlaceWork } from "./inPlaceWork";
 import { TaskIntake } from "./intake";
 import { IntegrationAsks } from "./integrationAsks";
 import { boundJob, crewJob } from "./jobWakes";
-import { candidateHead, mergeHold, standingAuthorization } from "./mergeAuthorization";
+import { mergeHold, standingAuthorization } from "./mergeAuthorization";
 import { MergeDirections } from "./mergeDirections";
 import { approvalOwner } from "./mergeIssuerWords";
 import { momentsUnsaid } from "./momentsUnsaid";
@@ -1443,16 +1443,7 @@ export class CrewSupervisor {
           ended,
           saidPart("recordNoteMergeWhyPolicyChanged"),
         );
-      // The edit itself ended the app's own approval (`taskFieldEdits`), so
-      // the version still on offer goes back to the captain on the card the
-      // app took it from; a delivery change leaves that card's merge behind.
-      if (
-        edits.delivery === undefined &&
-        ended?.status === "invalidated" &&
-        ended.issuer !== "captain" &&
-        ended.approvedHead === candidateHead(ended)
-      )
-        this.crewmateCards.giveBack(taskId, ended, saidPart("recordNoteMergeWhyNotOwnMerge"));
+      if (edits.delivery === undefined) this.crewmateCards.giveBackAfterPolicy(taskId, ended);
     }
     // A native running turn hears the change now. Other sessions keep it on
     // their durable lane until work next continues, including after a quit.
