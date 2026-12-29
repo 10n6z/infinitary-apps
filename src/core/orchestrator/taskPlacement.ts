@@ -691,27 +691,36 @@ export class TaskPlacement {
     if (!record.deviceId && !record.repoId && !this.ownRunsOn(record)) return undefined;
     const settled = TaskService.isClosed(record) || this.placeSettled(record);
     const device = settled ? (record.deviceId ?? null) : this.placementOf(record);
+    const waiting = !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER;
+    const automatic = !record.placement && waiting;
+    const wait = record.shape?.placement_wait ?? UNCOMPARED_WAIT;
+    const reason: { text: string; said?: Said | undefined } | undefined = record.placement
+      ? saidLine(placementReasonSaid(record.placement.snapshot))
+      : !waiting
+        ? undefined
+        : record.startPolicy === "when-ready"
+          ? { text: waitWords(wait), said: wait.said }
+          : {
+              text: "Your first mate chooses a computer when this task starts. It stays there.",
+              said: said("recordRunsOnAutomaticReason"),
+            };
     return {
-      label:
-        !record.placement && !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER
-          ? AUTOMATIC_WORD
-          : device
-            ? machines.placeOf(device).label
-            : HERE.This,
+      label: automatic ? AUTOMATIC_WORD : device ? machines.placeOf(device).label : HERE.This,
+      ...(automatic
+        ? { labelSaid: said("recordRunsOnAutomatic") }
+        : device
+          ? {}
+          : { labelSaid: said("recordRunsOnThisComputer") }),
       source: this.ownRunsOn(record)?.from ?? "project",
-      ...(record.placement
+      ...(reason
         ? {
-            reason: wordedLine(saidLine(placementReasonSaid(record.placement.snapshot))),
-            candidates: placementCandidateLines(record.placement.snapshot),
+            reason: record.placement ? wordedLine(reason) : reason.text,
+            ...(reason.said ? { reasonSaid: reason.said } : {}),
           }
-        : !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER
-          ? {
-              reason:
-                record.startPolicy === "when-ready"
-                  ? waitWords(record.shape?.placement_wait ?? UNCOMPARED_WAIT)
-                  : "Your first mate chooses a computer when this task starts. It stays there.",
-            }
-          : {}),
+        : {}),
+      ...(record.placement
+        ? { candidates: placementCandidateLines(record.placement.snapshot) }
+        : {}),
     };
   }
 
