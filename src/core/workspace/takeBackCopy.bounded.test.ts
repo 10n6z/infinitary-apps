@@ -253,8 +253,12 @@ async function cutAddCopyFor(
   }
   if (c.written === "some") rmSync(join(cwd, "src", "main.ts"));
   if (c.operation === "bisect") await git(cwd, ["bisect", "start"]);
-  mkdirSync(join(cwd, "node_modules", "dep"), { recursive: true });
-  writeFileSync(join(cwd, "node_modules", "dep", "index.js"), "module.exports = 1;\n");
+  // Before any file, `.gitignore` is not there to ignore a dependency tree,
+  // and no install has run in a copy whose checkout never began.
+  if (c.written !== "none") {
+    mkdirSync(join(cwd, "node_modules", "dep"), { recursive: true });
+    writeFileSync(join(cwd, "node_modules", "dep", "index.js"), "module.exports = 1;\n");
+  }
   if (c.edited) writeFileSync(join(cwd, "README.md"), "# edited by the task\n");
   if (c.untracked) writeFileSync(join(cwd, "notes.txt"), "untracked\n");
   if (c.ignored) writeFileSync(join(cwd, ".env"), "SECRET=1\n");
@@ -402,7 +406,7 @@ describe("a start takes back a copy at its task's path only when switching it lo
             );
             expect(await git(cwd, ["rev-parse", "HEAD"]), cutAddNamed(c)).toBe(main);
             expect(await git(cwd, ["status", "--porcelain", "--ignored"]), cutAddNamed(c)).toBe(
-              "!! node_modules/",
+              c.written === "none" ? "" : "!! node_modules/",
             );
             expect(existsSync(join(gitDir, "locked")), cutAddNamed(c)).toBe(false);
           } else {
