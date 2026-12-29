@@ -1231,7 +1231,8 @@ while the reach line shows,
 the top bar stays and only the bottom row steps aside.
 VoiceOver and Switch Control still get the rest row, the pill beside the short box.
 While the pill is away the card's head shows the pager's count whole;
-the computer's name gives it the room, and so does a task's key that would not fit whole beside it.
+the computer's name gives it the room, and so do the card's kind and a task's key that would not fit whole beside it.
+The head never asks for more than the card's width, which at a large text size widened the card and wrapped its body anew mid-scroll.
 The words being read keep their place on screen while the edges move:
 as the top bar leaves or returns,
 Home's top inset moves (`PhoneMessageContext.topShift`) and the side of the card that shows scrolls by as far as its scroller's top moves on screen,
