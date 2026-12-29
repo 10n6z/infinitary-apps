@@ -997,7 +997,7 @@ export class TaskBrowsers {
     return !served && startMissing(this.options.starts, taskId, this.fact(taskId)?.url);
   }
 
-  /** A turn of the task's crewmate began or ended: a build the host started lives through it. */
+  /** A turn of the task's crewmate began or ended, still told to older computers on the same protocol. */
   turn(taskId: string, running: boolean): void {
     if (!this.disabled()) this.options.starts?.turn(taskId, running, this.browsers.has(taskId));
   }

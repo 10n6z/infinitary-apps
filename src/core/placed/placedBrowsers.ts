@@ -88,7 +88,7 @@ const SIGN_IN_OFFERED = contractChange("saved-sign-in-offered");
 const BROWSER_ASKS = contractChange("browser-asks");
 /** A page's named places, for the captain's Point at (`card-note-places.md`). */
 const CARD_NOTE_PLACES = contractChange("card-note-places");
-/** A page's saved start there, which lives through its crewmate's turn (`page-start.md`). */
+/** A page's saved start there, whose turn messages older computers on the same protocol still follow (`page-start.md`). */
 const PAGE_START = contractChange("page-start");
 /** An address the captain typed in the view's address field (`browser-typed-address.md`). */
 const TYPED_ADDRESS = contractChange("browser-typed-address");

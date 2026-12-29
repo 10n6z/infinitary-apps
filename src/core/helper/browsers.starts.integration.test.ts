@@ -168,29 +168,29 @@ describe("a page's saved start on a computer that runs work", () => {
     expect(home.fact("t1")).not.toHaveProperty("starting");
     expect(told).toEqual([]);
 
-    // A stop during the crewmate's turn leaves the build until that turn ends at the home.
+    // A stop during the crewmate's turn stops the build at once at the work computer.
     home.turn("t1", true);
     await expect.poll(() => turnHeard, { timeout: 5_000 }).toBe(1);
     expect(await home.stopByCaptain("t1")).toEqual({ ok: true });
-    expect(await answers()).toBe("answered");
-    home.turn("t1", false);
     await expect.poll(answers, { timeout: 5_000 }).toBe("refused");
+    home.turn("t1", false);
+    await expect.poll(() => turnHeard, { timeout: 5_000 }).toBe(2);
 
-    // A turn that computer heard begin from a home that since restarted: the home's next end still reaches it.
+    // The work computer still hears turns after the home forgot them; this build stops at once either way.
     const started = async () => {
       expect(await home.reopen("t1")).toEqual({ ok: true });
       await expect.poll(answers, { timeout: 5_000 }).toBe("answered");
       await computer?.answer("inf:task-browser:turn", [{ task: "t1", running: true }]);
       expect(await home.stopByCaptain("t1")).toEqual({ ok: true });
-      expect(await answers()).toBe("answered");
+      await expect.poll(answers, { timeout: 5_000 }).toBe("refused");
     };
     await started();
     home.turn("t1", false);
-    await expect.poll(answers, { timeout: 5_000 }).toBe("refused");
-    // An end lost while it was out of reach: coming back in reach says the turn's state again.
+    await expect.poll(() => turnHeard, { timeout: 5_000 }).toBe(3);
+    // A turn's end said again when the computer comes back in reach.
     await started();
     inReach();
-    await expect.poll(answers, { timeout: 5_000 }).toBe("refused");
+    await expect.poll(() => turnHeard, { timeout: 5_000 }).toBe(4);
 
     // The build breaks: the next press's start fails, and the crewmate hears how, at the home.
     expect(await home.reopen("t1")).toEqual({ ok: true });

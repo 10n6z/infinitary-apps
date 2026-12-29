@@ -16,6 +16,7 @@ import { hostEnv } from "../hostEnv";
 import { killGroup } from "../jobs/jobManager";
 import { windowsBash } from "../pi/windowsBash";
 import { processRoots } from "../placed/processRoots";
+import { windowsJobs } from "../placed/windowsProcesses";
 import { hostPlatform } from "../platform";
 import { asTaskProgram } from "../taskPrograms";
 import { atUtilityQos } from "../utilityQos";
@@ -65,6 +66,8 @@ export type StartOutcome =
 type Running = {
   child: ChildProcess;
   windows: boolean;
+  /** The birth of the Windows job this start's shell leads, when it leads one. */
+  led?: string;
   origin: string;
   outcome: Promise<StartOutcome>;
   /** Ends its wait now, with this outcome, and clears its timers. */
@@ -92,10 +95,6 @@ export type PageStartsOptions = {
 
 export class PageStarts {
   private readonly running = new Map<string, Running>();
-  /** Tasks whose crewmate's turn runs now: a build started for them is left alone. */
-  private readonly turns = new Set<string>();
-  /** Tasks whose browser stopped during that turn: the build stops at its end. */
-  private readonly afterTurn = new Set<string>();
 
   constructor(private readonly options: PageStartsOptions) {}
 
@@ -185,10 +184,14 @@ export class PageStarts {
       return Promise.resolve({ kind: "failed", exit: null, log });
     }
     const release = child.pid ? processRoots.add(child.pid, taskId, true) : () => undefined;
+    // On Windows a job ends exactly the programs this start launched, even
+    // after the shell itself exited, without taskkill /T's stale PID tree (#2088).
+    const led = windows && child.pid ? windowsJobs.lead(child.pid) : undefined;
     const probe = answerProbeOf(this.options, taskId);
     const run: Running = {
       child,
       windows,
+      ...(led === undefined ? {} : { led }),
       origin: start.origin,
       stopped: false,
       answered: false,
@@ -208,8 +211,11 @@ export class PageStarts {
       // A shell that never started (its folder gone) ends the run as an exit does, saying why.
       const ended = (code: number | null, error?: Error) => {
         release();
-        if (this.running.get(taskId) === run) this.running.delete(taskId);
         if (error) writeLog(log, `${error.message}\n`);
+        // An answered program keeps its record and job until the host stops
+        // it: the shell may exit while the listener it left still serves.
+        if (run.answered && !run.stopped) return;
+        if (this.running.get(taskId) === run) this.running.delete(taskId);
         settle(run.stopped ? { kind: "stopped" } : { kind: "failed", exit: code, log });
       };
       child.once("error", (error) => ended(null, error));
@@ -233,7 +239,6 @@ export class PageStarts {
 
   /** Stop the program the host started for this task, if one runs; never anything else. */
   stop(taskId: string, signal: NodeJS.Signals = "SIGTERM"): void {
-    this.afterTurn.delete(taskId);
     const run = this.running.get(taskId);
     if (!run) return;
     run.stopped = true;
@@ -243,32 +248,26 @@ export class PageStarts {
   }
 
   /**
-   * The task's browser stopped: the build stops with it, unless its
-   * crewmate's turn runs now, when it stops at that turn's end instead.
+   * The task's browser stopped: the build stops with it at once, even while
+   * its crewmate's turn runs, so a reopened page never meets the old listener
+   * (docs/task-browser.md, "Starting a page again").
    */
   stopWithBrowser(taskId: string): void {
-    if (this.turns.has(taskId) && this.running.has(taskId)) this.afterTurn.add(taskId);
-    else this.stop(taskId);
+    this.stop(taskId);
   }
 
   /**
-   * A turn of the task's crewmate began or ended. At its end, a build whose
-   * browser stopped during it stops, unless the browser is open again.
+   * A turn of the task's crewmate began or ended. No stop waits for a turn's
+   * end now: a start stops with its browser at once, and the order is kept
+   * for computers on an older build of the same protocol.
    */
-  turn(taskId: string, running: boolean, browserOpen: boolean): void {
-    if (running) {
-      this.turns.add(taskId);
-      return;
-    }
-    this.turns.delete(taskId);
-    if (!this.afterTurn.delete(taskId)) return;
-    if (!browserOpen) this.stop(taskId);
+  turn(_taskId: string, _running: boolean, _browserOpen: boolean): void {
+    // Accepted for callers and older computers on the same protocol; a stop no longer waits for a turn.
   }
 
   /** The task closed: its program stops and its kept start goes. */
   forget(taskId: string): void {
     this.stop(taskId);
-    this.turns.delete(taskId);
     const folder = this.options.folderOf(taskId);
     if (!folder) return;
     try {
