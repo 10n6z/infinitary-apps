@@ -63,6 +63,7 @@ import { InPlaceWork } from "./inPlaceWork";
 import { TaskIntake } from "./intake";
 import { IntegrationAsks } from "./integrationAsks";
 import { boundJob, crewJob } from "./jobWakes";
+import { messageHoldingAnswer } from "./keepsOpen";
 import { mergeHold, standingAuthorization } from "./mergeAuthorization";
 import { MergeDirections } from "./mergeDirections";
 import { approvalOwner } from "./mergeIssuerWords";
@@ -229,6 +230,7 @@ export class CrewSupervisor {
   private readonly stopDirectionWatch: () => void;
   private readonly stopMergeUseWatch: (() => void) | undefined;
   private readonly stopReportsHeard: () => void;
+  private readonly stopAnswerNotes: () => void;
   /** Takes a sign-in card where projects live down once nothing waits on it (#2089). */
   readonly forgeSignInWaits: ForgeSignInWaits;
   /** Tasks an organization keeps from starting, their cards and the recheck that ends them. */
@@ -452,6 +454,7 @@ export class CrewSupervisor {
       },
       closeAnsweredTask: (card, resolved, by, carried) =>
         this.settling.declared.closeAnsweredTask(card, resolved, by, carried),
+      messageHolding: (taskId, answered) => messageHoldingAnswer(options.inbox, taskId, answered),
       settleFacts: (taskId, part, target) => this.settleFacts.strip(taskId, part, target),
       theirMark: (card) => this.settleFacts.theirMark(card),
       withTheirStory: (card) =>
@@ -742,6 +745,7 @@ export class CrewSupervisor {
     const clock = { now: this.now, disposed: () => this.disposed };
     this.forgeSignInWaits = forgeSignInWaitsOf(options, this, clock);
     this.organizationWaits = organizationWaitsOf(options, this, clock);
+    this.stopAnswerNotes = options.inbox.onChange(() => this.cards.recheckAnswerNotes());
     this.stopReportsHeard = options.inbox.onHandled((rows) => {
       for (const { recipient, facts } of rows)
         if (
@@ -1736,6 +1740,7 @@ export class CrewSupervisor {
     this.cards.dispose();
     this.stopAllowedLinks();
     this.stopReportsHeard();
+    this.stopAnswerNotes();
     this.stopDirectionWatch();
     this.stopMergeUseWatch?.();
     this.forgeSignInWaits.dispose();
