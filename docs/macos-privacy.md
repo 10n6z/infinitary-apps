@@ -126,7 +126,10 @@ Some programs are only shown, never ended:
 
 Everything else a crewmate runs can be ended, also where the app starts it without naming the task:
 a search by a Pi crewmate's own `grep` or `find` wherever it looks, a command run with a protected secret, and the saved start command of a page.
-Pi starts those searches itself and hands over no process number, so the session runs both tools as its own: Node's `child_process` channel names each program as it starts, and the app keeps it as the task's until it exits (`src/core/pi/ownedSearch.ts`).
+Pi starts those searches itself and hands over no process number,
+so the session runs both tools as its own:
+Node's `child_process` channel names each program as it starts,
+and the app keeps it as the task's until it exits (`src/core/pi/ownedSearch.ts`).
 While someone uses that Mac, only the task's line stands.
 
 The waits travel in that computer's load reading (`privacyWaits`), with the program's file name and never a path, and stay there for ten minutes after they end.
