@@ -81,7 +81,7 @@ A part of the window that looks different while something else is on the page we
 the message box's dock wears `data-gate-up` while the first launch's gate shows (`useGateUp`, `src/renderer/src/app/FirstRunGate.tsx`).
 A selector that hangs `:has()` on `html` or `:root` instead makes the browser search the whole page and work out styles again at every change to it, even while what it looks for is not there.
 Every typed letter and every word a crewmate streams is such a change.
-`scripts/root-has.ts` refuses one in the window's and the panels' stylesheets;
+`scripts/root-has.ts` refuses one in the stylesheets of the window, the app's own panels and the built-in runbooks' panels;
 its list keeps the three rules that reserve room for open side panels and the one that tints the translucent window behind Settings, and only shrinks.
 
 ## Task record and content-panel sizing

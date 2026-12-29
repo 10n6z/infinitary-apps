@@ -32,16 +32,16 @@ it("refuses the first-launch rules that slowed typing, naming each and the mark 
   expect(rootHasProblems({ [SHEET]: css }, [])[0]).toContain("mark the thing itself");
 });
 
-it("refuses the same question behind :root, an attribute, a list, a media query and nesting", () => {
+it("refuses the same question behind :root, an attribute, a list, a media query and :is", () => {
   expect(refused(":root:has(.gate) .box { opacity: 0; }")).toHaveLength(1);
   expect(refused('html[data-theme="dark"]:has(.gate) { --a: 1px; }')).toHaveLength(1);
   expect(refused(".box,\nhtml:has(.gate) .box { opacity: 0; }")).toEqual([
-    `html:has(.gate) .box @ ${SHEET}:2:`,
+    `.box, html:has(.gate) .box @ ${SHEET}:1:`,
   ]);
   expect(refused("@media (max-height: 700px) {\n  html:has(.gate) { --a: 1px; }\n}")).toHaveLength(
     1,
   );
-  expect(refused("html {\n  color: red;\n  &:has(.gate) .box { opacity: 0; }\n}")).toHaveLength(1);
+  expect(refused(":is(html:has(.gate)) .box { opacity: 0; }")).toHaveLength(1);
 });
 
 it("accepts :has on a part of the page, a mark on the root, and words about either", () => {
@@ -59,7 +59,7 @@ it("accepts :has on a part of the page, a mark on the root, and words about eith
 });
 
 it("keeps only the listed rules, and refuses a listed one that is gone", () => {
-  const kept = [`${SHEET}: html:has([data-rail] > .panel)`];
+  const kept = [`${SHEET}: html:has( [data-rail] > .panel )`];
   expect(
     rootHasProblems({ [SHEET]: "html:has(\n  [data-rail] > .panel\n) { --a: 1px; }" }, kept),
   ).toEqual([]);
