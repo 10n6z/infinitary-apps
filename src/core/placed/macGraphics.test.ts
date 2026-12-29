@@ -88,6 +88,8 @@ const WRONG: Value<never>[] = [
   { value: "21" },
   { value: [21] },
   { value: { API: 21 } },
+  { value: Buffer.from([21, 0, 0, 0, 0, 0, 0, 0]) },
+  { value: new Date("2026-12-29T00:00:00Z") },
 ];
 const BUSY: Value<number>[] = [
   ...WRONG,
@@ -195,8 +197,8 @@ function wrong({ driver, busy, spent }: Case, answer: GraphicsAnswer | undefined
 
 // The rule, from INF-17878's plan and docs/helper/graphics-use.md: whatever values the driver hands
 // over, each figure is what the driver counted or is absent, never 0 in its place, and the program
-// goes on. Every type at every place it reads, a connection with up to two uses, and up to four
-// connections in every order while their list changes up to three times.
+// goes on. Every type a property list holds at every place it reads, a connection with up to two
+// uses, and up to four connections in every order while their list changes up to three times.
 it.skipIf(process.platform !== "darwin")(
   "a figure is what the driver counted or absent, whatever types it hands over",
   async () => {
@@ -204,7 +206,7 @@ it.skipIf(process.platform !== "darwin")(
     const heard = await answers(all.map(({ driver }) => driver));
     const failed = all.map((one, at) => wrong(one, heard[at])).filter(Boolean);
     expect(failed.slice(0, 5)).toEqual([]);
-    expect(all.length).toBe(1 + 5 + 11 + 11 * 162 + 1_555 * 4);
+    expect(all.length).toBe(1 + 7 + 13 + 13 * 280 + 1_555 * 4);
   },
 );
 

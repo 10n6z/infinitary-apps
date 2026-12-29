@@ -1177,7 +1177,9 @@ absent where the chip does not answer.
 through the program that reads them,
 beside `ioreg`,
 which prints them;
-`src/core/placed/macGraphics.test.ts` hands that program every type of value at every place it reads.
+`src/core/placed/macGraphics.test.ts` hands that program every type of value a property list holds,
+raw data and dates among them,
+at every place it reads.
 `src/core/placed/graphicsReader.integration.test.ts` ends a stand-in for that program in the middle of a read,
 and hangs it there,
 and holds that the process list still comes back without graphics figures;

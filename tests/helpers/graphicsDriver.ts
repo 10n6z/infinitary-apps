@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync } from "node:fs";
+import { copyFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { scratchDir } from "./scratchDirs";
 
@@ -10,6 +10,23 @@ export type DriverReading = {
   changes?: number;
   fault?: "ends" | "hangs";
 };
+
+const escaped = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+
+/** Written here since plutil's JSON has no raw data and no dates, which the driver could hand over. */
+function plist(value: unknown): string {
+  if (typeof value === "string") return `<string>${escaped(value)}</string>`;
+  if (typeof value === "boolean") return `<${value}/>`;
+  if (typeof value === "number")
+    return Number.isInteger(value) ? `<integer>${value}</integer>` : `<real>${value}</real>`;
+  if (value instanceof Uint8Array) return `<data>${Buffer.from(value).toString("base64")}</data>`;
+  if (value instanceof Date) return `<date>${value.toISOString().slice(0, 19)}Z</date>`;
+  if (Array.isArray(value)) return `<array>${value.map(plist).join("")}</array>`;
+  if (typeof value !== "object" || value === null)
+    throw new TypeError(`a property list cannot hold ${String(value)}`);
+  const entries = Object.entries(value).filter(([, held]) => held !== undefined);
+  return `<dict>${entries.map(([key, held]) => `<key>${escaped(key)}</key>${plist(held)}`).join("")}</dict>`;
+}
 
 let built: string | undefined;
 
@@ -27,8 +44,7 @@ export function graphicsProgramOver(readings: readonly DriverReading[]): string 
   }
   const own = join(scratchDir("infinitary-graphics-driver-"), "program");
   copyFileSync(built, own);
-  execFileSync("/usr/bin/plutil", ["-convert", "xml1", "-o", `${own}.plist`, "-"], {
-    input: JSON.stringify(readings.map((reading) => ({ connections: [], ...reading }))),
-  });
+  const entries = readings.map((reading) => ({ connections: [], ...reading }));
+  writeFileSync(`${own}.plist`, `<plist version="1.0">${plist(entries)}</plist>`);
   return own;
 }
