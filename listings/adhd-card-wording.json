@@ -1,0 +1,17 @@
+{
+  "id": "adhd-card-wording",
+  "kind": "runbook",
+  "name": "ADHD-friendly card wording",
+  "description": "Plainer card wording for people who find long cards hard to read. Only the words change; the app's card design stays.",
+  "author": "siddhanthpranavrao",
+  "repository": "https://github.com/siddhanthpranavrao/adhd-card-wording",
+  "repositoryId": 1516796703,
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.2.0",
+      "commit": "1d272388e324d0c3da160989fd657c98ddb94b88",
+      "listedOn": "2026-12-29"
+    }
+  ]
+}
