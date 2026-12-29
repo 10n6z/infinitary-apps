@@ -801,7 +801,9 @@ A panel must declare that read in its manifest; the frame controller and persona
 An authenticated paired view may read it, but a work connection cannot ask it.
 Its `computers` array contains the home (`computerId: null`) and each paired work computer, with a label and the shared `ComputerResourceReading` shape from `src/shared/resources.ts`.
 Each label is the computer's own name, the home's included, since every window and panel draws the same readings: a window on another computer would read this computer as itself (`startHomeDevices`, `src/core/devices/homeDevices.ts`).
-Control-only devices are absent; an unreachable or older work computer stays present with an explicit unknown reason, which windows and panels are given once its last good reading is ten seconds old (`docs/helper/last-good-reading.md`).
+Control-only devices are absent;
+an unreachable or older work computer stays present with an explicit unknown reason,
+which windows and panels are given once its last good reading is ten seconds old (`docs/helper/last-good-reading.md`).
 A fresh reading carries receiver-owned `ageMs`, the one memory-used figure when the reading has one, CPU idle fraction and logical CPU count, and the OS's separate memory observations.
 A fresh reading’s optional `disks` lists only named startup and working-copy volumes that answered in the current round, never the disk watch’s retained warning evidence.
 Each entry carries `name`, `freeBytes` and `totalBytes`; a missing list or disk means unknown.
@@ -824,7 +826,9 @@ Four seconds stays inside the sampler's five-second reuse window, so each round 
 Every reading stays inside the ten-second freshness allowance, and each push carries its own receiver-owned age.
 A window sends the argument only to a home whose welcome lists `task-use-readings` (`taskUseReadArgsFor`, `src/main/view/taskUseReadings.ts`), both the window on the first mate's own computer and one controlling it from another computer, so an older home is read without it and keeps its two-second cadence, and an older window's plain read keeps two seconds on a newer home.
 Just before it asks for new readings it calls its `onSample` listeners, so what a listener notes there happened before every sample those readings carry; Automatic placement witnesses running tasks there (below, "Automatic starts").
-A contact change immediately publishes the invalidated state to what decides on a reading, while windows and panels keep the last good reading for up to ten seconds (`docs/helper/last-good-reading.md`); old pending replies cannot fill a new connection's cache.
+A contact change immediately publishes the invalidated state to what decides on a reading,
+while windows and panels keep the last good reading for up to ten seconds (`docs/helper/last-good-reading.md`);
+old pending replies cannot fill a new connection's cache.
 A task change publishes only when it starts crew work or moves a computer's declared runs, so a run waiting in the line shows at once while other task writes send nothing (INF-2420).
 Each round sets the next one before it publishes and refreshes, so a task change heard inside it, such as the note that keeps an ended heavy run on its task, joins that round instead of starting a second loop; `src/core/placed/computerResourceFeed.rounds.test.ts` checks on the real feed, task record and loads that at most one round waits, one while anything asks, and every round asks every computer not sampled since it was due, in every order of its steps up to its bound.
 A slow computer cannot hold another computer's completed reading back.
