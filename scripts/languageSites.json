@@ -723,7 +723,9 @@
       {
         "on": [
           "ar-XB home/crew-summary-tags",
-          "pl home/crew-summary-tags"
+          "ar-XB home/record-closed-before-answer",
+          "pl home/crew-summary-tags",
+          "pl home/record-closed-before-answer"
         ],
         "issues": [
           "data-character-frame horizontal overflow",
@@ -1475,7 +1477,8 @@
       },
       {
         "on": [
-          "en-XA home/crew-summary-tags"
+          "en-XA home/crew-summary-tags",
+          "en-XA home/record-closed-before-answer"
         ],
         "issues": [
           "data-character-frame horizontal overflow",
