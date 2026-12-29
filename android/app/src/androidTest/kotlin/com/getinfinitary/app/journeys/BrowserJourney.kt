@@ -109,6 +109,7 @@ class BrowserJourney : SecretsJourney() {
         typed(password)
         tap(By.res("browser-keyboard"))
         eventually("The keyboard never came back for the password") { imeUp() }
+        keyboardProbe()
         device.executeShellCommand("input keyevent 66")
         val asksCode = page("the code's page") { it.optString("path") == "/code" && box("code", it) != null }
         tapOnPage("code", asksCode)
@@ -484,6 +485,41 @@ class BrowserJourney : SecretsJourney() {
     }
 
     private fun typed(words: String) { page("holding ${words.length} characters") { it.optInt("typed") == words.length } }
+
+    private fun probe(words: String) { android.util.Log.i("KBPROBE", "JOURNEY $words") }
+
+    private fun cycle(name: String, waits: Boolean, frozenMs: Long) {
+        val button = By.res("browser-keyboard")
+        tap(button)
+        if (waits) CardNodes.waitUntil(10_000) { !imeUp() }
+        val ime = device.executeShellCommand("su 0 pidof com.google.android.inputmethod.latin").trim()
+        if (frozenMs > 0) device.executeShellCommand("su 0 kill -STOP $ime")
+        val asked = SystemClock.uptimeMillis()
+        tap(button)
+        if (frozenMs > 0) {
+            SystemClock.sleep(frozenMs)
+            device.executeShellCommand("su 0 kill -CONT $ime")
+        }
+        // A quick press can still read the old keyboard as up, so it counts only once it has had time to leave.
+        if (!waits) SystemClock.sleep(1_500)
+        val came = CardNodes.waitUntil(8_000) { imeUp() }
+        val took = SystemClock.uptimeMillis() - asked
+        SystemClock.sleep(2_500)
+        val stays = imeUp()
+        probe("$name ime=$ime frozen=$frozenMs came=$came in=$took stays=$stays button=${device.findObject(button)?.contentDescription}")
+        if (!stays) {
+            tap(button)
+            probe("$name pressed again came=${CardNodes.waitUntil(10_000) { imeUp() }}")
+        }
+    }
+
+    private fun keyboardProbe() {
+        repeat(12) { cycle("natural", waits = true, frozenMs = 0) }
+        repeat(8) { cycle("quick", waits = false, frozenMs = 0) }
+        for (ms in listOf(1_000L, 3_000L, 3_000L, 5_000L)) cycle("frozen", waits = true, frozenMs = ms)
+        for (ms in listOf(1_000L, 3_000L, 3_000L)) cycle("quick-frozen", waits = false, frozenMs = ms)
+        eventually("The keyboard was not up after the probe") { imeUp() }
+    }
 
     private companion object {
         val PAGE = By.res("browser-page")
