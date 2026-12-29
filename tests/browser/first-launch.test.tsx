@@ -93,9 +93,9 @@ test("a gate that reopens over a conversation keeps its words and chips clear of
       Math.round(dock.getBoundingClientRect().bottom - lane.getBoundingClientRect().bottom),
     )
     .toBe(LAST_TURN_GAP);
-  // Under the last turn's own words, which take presses, only the dock could.
+  // The last turn takes presses for half the gap under it (lastTurn.css), so only the dock could take one at its own foot.
   const box = dock.getBoundingClientRect();
-  const pressed = document.elementFromPoint(box.x + box.width / 2, box.bottom - LAST_TURN_GAP / 2);
+  const pressed = document.elementFromPoint(box.x + box.width / 2, box.bottom - 2);
   expect(pressed?.closest("[data-prompt-dock]") ?? null).toBeNull();
 
   // Section: the band stays clear of the last turn at each window size.
