@@ -266,7 +266,7 @@ export class FileRouter {
     try {
       return { machine, anotherUser: await this.options.readsThisDisk(machine) };
     } catch (error) {
-      const name = listed?.name ?? "its computer";
+      const name = listed?.name ?? "its computer"; // i18n-exempt: served to a crewmate in English
       const why = wordsOf(error).replace(/\.$/, "");
       throw new Refused(
         // i18n-exempt: served to a crewmate in English
