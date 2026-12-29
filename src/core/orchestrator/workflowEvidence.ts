@@ -25,7 +25,7 @@ import { isUnder, packedBytes, type ZipEntry, zipEntries, zipOf } from "../forge
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import { evidenceDirectory, writeEvidenceFile } from "../tasks/evidenceFile";
 import { sha256OfFile } from "../tasks/handoverFiles";
-import { ownedBranches } from "../tasks/ownedBranches";
+import { ownedBranches, ownedChangeNumbers } from "../tasks/ownedBranches";
 import { TaskService } from "../tasks/taskService";
 import { ArtifactFolderError, writeArtifact } from "../workspace/artifacts";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -87,6 +87,12 @@ export class WorkflowEvidenceService {
        * by any name (`GitEndpoint.createdBy`): a run on one is the task's own.
        */
       createdBranches?: (taskId: string) => readonly string[];
+      /**
+       * Whether that computer's crewmate is told a short read watches only its
+       * own runs and may ask with `watch` (`read-workflow-watch.md`). One that
+       * is not asks for every run it reads, as its tool still promises.
+       */
+      asksRunWatchElsewhere?: (deviceId: string) => boolean;
       now?: () => number;
     },
   ) {}
@@ -113,8 +119,12 @@ export class WorkflowEvidenceService {
       if (input.jobId === undefined) {
         const { run, workflows } = await this.resolveRun(context, runId);
         const list = await workflows.jobs(runId);
-        const read = { run, list };
-        return `${formatShortRunRead(run, list)}\n${this.observe(taskId, read, input.watch === true)}`;
+        const { deviceId } = context;
+        const asked =
+          input.watch === true ||
+          (deviceId !== undefined && this.options.asksRunWatchElsewhere?.(deviceId) === false);
+        const created = deviceId ? (input.created ?? []) : [];
+        return `${formatShortRunRead(run, list)}\n${this.observe(taskId, { run, list }, { asked, created })}`;
       }
       const jobId = integer(input.jobId, "jobId");
       const offset = integer(input.offset ?? 1, "offset");
@@ -305,15 +315,17 @@ export class WorkflowEvidenceService {
    * any other only when the read asks, so a look at another task's run never
    * keeps this one waiting or wakes it for that run (INF-17847).
    */
-  private observe(taskId: string, { run, list }: RunReading, asked: boolean): string {
+  private observe(
+    taskId: string,
+    { run, list }: RunReading,
+    { asked, created }: { asked: boolean; created: readonly string[] },
+  ): string {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return "The task is closed; no watch was started.";
     recordRunFailures(this.options.tasks, taskId, { run, list });
     const watches = task.delivery?.runWatches ?? [];
     const existing = watches.find((w) => w.runId === run.id);
     const now = (this.options.now ?? Date.now)();
-    if (!existing && !asked && !runFinished(run) && !this.ownRun(task, run))
-      return this.notWatched(task, run);
     if (runFinished(run)) {
       if (existing) {
         recordRunChecks(this.options.tasks, taskId, run, now);
@@ -328,6 +340,7 @@ export class WorkflowEvidenceService {
       }
       return "The run has ended; no wake will come for this reading.";
     }
+    if (!existing && !asked && !this.ownRun(task, run, created)) return this.notWatched(task, run);
     if (!existing && watches.length >= RUN_WATCH_LIMIT) {
       return "The task already watches 5 runs; this run is not watched. No wake will come for it until a slot is free and you read it again.";
     }
@@ -355,14 +368,23 @@ export class WorkflowEvidenceService {
     return "The app watches this run for up to 3 hours, not counting time it waits in its CI's queue behind another run of the project and never past 24 hours, and wakes you once on its first failed job and once when it ends. A failure you already read sends no early wake. End your turn and wait; never sleep or loop on reads.";
   }
 
-  /** A run on a branch the task owns, pushed or created, or one it started or ran again. */
-  private ownRun(task: TaskRecord, run: WorkflowRun): boolean {
+  /**
+   * A run on a branch the task owns, pushed or created here or on the
+   * computer it runs on (`createdThere`), a GitLab pipeline of its own merge
+   * request, or one it started or ran again.
+   */
+  private ownRun(task: TaskRecord, run: WorkflowRun, createdThere: readonly string[]): boolean {
     if (task.delivery?.startedRuns?.includes(run.id)) return true;
     if (!run.branch) return false;
+    // GitLab names a merge request pipeline's ref by the request's number, not its branch.
+    const request = /^refs\/merge-requests\/(\d+)\/head$/.exec(run.branch)?.[1];
+    if (request)
+      return ownedChangeNumbers(this.options.tasks, task.id, "mr").includes(Number(request));
     const own = new Set([
       ...ownedBranches(this.options.tasks, task.id),
       ...(task.delivery?.formerBranches ?? []).map((former) => former.branch),
       ...(this.options.createdBranches?.(task.id) ?? []),
+      ...createdThere,
     ]);
     return own.has(run.branch);
   }
@@ -382,7 +404,7 @@ export class WorkflowEvidenceService {
       ? `branch ${run.branch}, ${owner ? `${owner.key}'s branch` : "no branch of this task"}`
       : "no branch of this task";
     // i18n-exempt: served to the crew in English
-    return `Not watched: this run is on ${where}, and this task did not start it, so your work does not wait on it and no wake will come for it. If your work does wait for it to end, such as a batch, release or default-branch run, read it again with watch true and the app watches it for you.`;
+    return `Not watched: this run is on ${where}, and this task did not start it, so the app does not watch it and no wake will come for it. If your work does wait for it to end, such as a batch, release or default-branch run, read it again with watch true and the app watches it for you.`;
   }
 
   async download(taskId: string, input: DownloadArtifactInput): Promise<string> {
