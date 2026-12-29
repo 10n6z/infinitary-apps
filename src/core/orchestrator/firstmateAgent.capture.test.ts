@@ -296,6 +296,7 @@ describe("FirstmateAgent capture", () => {
       title: "Pin the second workstream",
       goal: "The second workstream has its own parent.",
       parent: "group",
+      kind: "implement",
     });
     const part = tasks.list().find((task) => task.title === "Pin the second workstream");
     expect(tasks.capture.originAbout(part?.id ?? "")).toMatchObject({ text: groupWords });
