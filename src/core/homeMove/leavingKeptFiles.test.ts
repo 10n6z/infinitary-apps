@@ -4,8 +4,9 @@ import { deviceGrantSchema } from "@shared/devices";
 import { describe, expect, it } from "vitest";
 import { seedKeptFiles } from "../../../tests/e2e/keptFilesFixtures";
 import { leftComputer, MOVE, writeJson } from "../../../tests/helpers/leftComputer";
-import { createKeyIdentity, ownHomePin } from "../devices/identity";
+import { createKeyIdentity } from "../devices/identity";
 import { JoinedHome } from "../devices/joinedHome";
+import { readKeptIndex } from "../tasks/keptFilesFolder";
 import { KeptFilesStore } from "../tasks/keptFilesStore";
 import { ARRIVING_FILE, HOME_ARRIVING_DIR } from "./arriving";
 import { JOINING_FILE } from "./joinHere";
@@ -76,7 +77,9 @@ describe("the kept files a first mate left", () => {
     const store = new KeptFilesStore(join(at.workDir, "kept-files"), "", async () => []);
     const brought = store.list().find(({ key }) => key === "INF-2-2");
     expect(brought).toMatchObject({ closedAt: 2_000 });
-    expect(store.list().find(({ key }) => key === "INF-1")).toMatchObject({ keptAt: 1_500 });
+    expect(readKeptIndex(join(at.workDir, "kept-files")).get("INF-1")).toMatchObject({
+      keptAt: 1_500,
+    });
     expect(existsSync(join(at.workDir, "kept-files", "INF-2-2", "evidence", "after.png"))).toBe(
       true,
     );
@@ -123,10 +126,9 @@ describe("the kept files a first mate left", () => {
 
   it("stay where the work now runs for another home", async () => {
     const at = leftWithKeptFiles();
-    const other = ownHomePin(join(at.homeData, MOVED_AWAY_DIR, MOVE));
-    setAsideWork(at.homeData, EARLIER, "another-home-pin", ["INF-3"]);
-    const elsewhere = { ...at, homeKey: `${other}-not` };
-
+    const another = leftComputer().homeKey;
+    setAsideWork(at.homeData, EARLIER, another, ["INF-3"]);
+    const elsewhere = { ...at, homeKey: leftComputer().homeKey };
     expect(await takeKeptFilesLeftHere({ ...elsewhere, log: () => {} })).toEqual({ kind: "none" });
     expect(await keptFilesNeed(at.workDir, EARLIER, at.homeKey)).toBe(false);
     expect(listedByWork(at.workDir)).toEqual([]);
