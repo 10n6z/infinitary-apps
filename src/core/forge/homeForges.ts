@@ -270,7 +270,7 @@ export function startHomeForges(options: {
     const signIn = () => signInOf(location, forgeHost);
     return keyed(
       new GitHubForge(location, {
-        fetch: hostCalls.hearing("github", signIn, apiBaseUrl, githubReads),
+        fetch: hostCalls.hearing("github", signIn, apiBaseUrl, githubReads, githubReads.settled),
         watchFacts,
         firstReads,
         ...through(location, forgeHost),
