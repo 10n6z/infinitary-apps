@@ -430,7 +430,7 @@ export function FramedPanelBody({ content }: { content: FramedPanelContent }) {
           reads: grants.reads,
           grant: grants.grant,
           actions: page.actions,
-          onAction: (actionId, value) => page.onAction(actionId, value),
+          onAction: (actionId, value, _box, made) => page.onAction(actionId, value, made),
           store,
           state,
           onBorn: () => setBorn(true),
@@ -452,6 +452,8 @@ export function FramedPanelBody({ content }: { content: FramedPanelContent }) {
         minAutoHeight={0}
         maxAutoHeight={FRAME_PANEL_MAX_AUTO_HEIGHT}
         soundHandedDown={pressed.handedDown}
+        // A draft is photographed as soon as a page of it has drawn, which must be its newest.
+        {...(draft ? {} : { keepsPage: id })}
       />
     </div>
   );
@@ -590,6 +592,7 @@ function FramedCard({
         layout={fill ? "fill" : "auto"}
         minAutoHeight={0}
         maxAutoHeight={Number.POSITIVE_INFINITY}
+        keepsPage={`${id}:${cardId}`}
         onDrawn={onDrawn}
         onMountError={onDrawn}
       />

@@ -24,7 +24,7 @@ import {
   PANEL_POINT_ACTIONS,
   panelPoint,
 } from "./panelPoint";
-import { frameRailAction, PANEL_RAIL_ACTIONS } from "./panelRail";
+import { frameRailAction, PANEL_RAIL_ACTIONS, type RailPage } from "./panelRail";
 import { frameSettingsAction, PANEL_SETTINGS_ACTION } from "./panelSettingChange";
 import { panelSettings } from "./panelSettings";
 import { frameTasksAction, PANEL_TASKS_ACTIONS, panelTasks } from "./panelTasks";
@@ -117,7 +117,7 @@ const never = async () => false;
 
 export function framePanelActions(page: FramePanelPage): {
   actions: readonly string[];
-  onAction: (id: string, value: unknown) => Promise<unknown>;
+  onAction: (id: string, value: unknown, made?: RailPage) => Promise<unknown>;
 } {
   const { panel, frame, card, draft } = page;
   // The captain's own click or key holds this page only while its frame holds the window's focus.
@@ -158,7 +158,7 @@ export function framePanelActions(page: FramePanelPage): {
   ];
   return {
     actions,
-    onAction: async (id, value) => {
+    onAction: async (id, value, made) => {
       if (id === PANEL_SERVER_ACTION && server) {
         const call = serverCallSchema.parse(value);
         return server(call.action, call.input);
@@ -185,7 +185,7 @@ export function framePanelActions(page: FramePanelPage): {
       if (id.startsWith("point.")) return point(id, value);
       if (id.startsWith("tasks.")) return tasks(id, value);
       if (id === PANEL_SETTINGS_ACTION && changes) return settings(value);
-      if (id.startsWith("rail.")) return rail(id, value);
+      if (id.startsWith("rail.")) return rail(id, value, made);
       return cardActions(id, value);
     },
   };
