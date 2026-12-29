@@ -96,16 +96,24 @@ it("windows get a computer's last good reading until it is ten seconds old, and 
   const heard = ["answered", "missing", "out-of-reach"] as const;
   const waits = [2_000, 5_000];
   const steps = heard.flatMap((reading) => waits.map((wait) => ({ reading, wait })));
-  for (let order = 0; order < steps.length ** LOOKS; order += 1) {
+  const wrong: string[] = [];
+  for (let order = 0; order < steps.length ** LOOKS && wrong.length === 0; order += 1) {
     let now = 1_000;
     let answeredAt: number | undefined;
     let current: ComputerResourceReading = { status: "unknown", reason: "missing" };
+    let contact = () => {};
+    let pushed: (ComputerResourceReading | undefined)[] = [];
     const feed = new ComputerResourceFeed({
       resources: { read: () => current, refresh: async () => current, sampledAt: () => undefined },
       computers: () => [{ computerId: "laptop", label: "Work laptop" }],
       onComputers: () => () => {},
-      onContact: () => () => {},
-      emit: () => {},
+      onContact: (listener) => {
+        contact = () => listener({ deviceId: "laptop" });
+        return () => {};
+      },
+      emit: (view, decided) => {
+        pushed = [view.computers[0]?.reading, decided.computers[0]?.reading];
+      },
       now: () => now,
       setTimer: () => () => {},
     });
@@ -126,13 +134,18 @@ it("windows get a computer's last good reading until it is ten seconds old, and 
         age !== undefined && age <= 10_000
           ? { status: "fresh", ageMs: age }
           : { status: "unknown", reason: reading };
-      if (drawn?.status !== expected.status || !matches(drawn, expected))
-        expect.fail(`${seen.join(", ")}: drew ${JSON.stringify(drawn)}`);
-      if (feed.snapshot().computers[0]?.reading !== current)
-        expect.fail(`${seen.join(", ")}: a decision read a kept figure`);
+      contact();
+      const [pushedView, decided] = pushed;
+      for (const reading of [drawn, pushedView]) {
+        if (reading === undefined || !matches(reading, expected))
+          wrong.push(`${seen.join(", ")}: drew ${JSON.stringify(reading)}`);
+      }
+      if (decided !== current || feed.snapshot().computers[0]?.reading !== current)
+        wrong.push(`${seen.join(", ")}: a decision read a kept figure`);
     }
     feed.dispose();
   }
+  expect(wrong).toEqual([]);
 });
 
 const SAMPLE: Extract<ResourceObservation, { status: "sampled" }> = {

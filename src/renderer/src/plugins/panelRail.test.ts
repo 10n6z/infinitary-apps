@@ -178,7 +178,8 @@ describe("what a panel's next page says before it has read anything", () => {
     const events = [0, 1, 2].flatMap((of) =>
       (["words", "nothing", "settles"] as const).map((what) => ({ of, what })),
     );
-    for (let order = 0; order < events.length ** 5; order += 1) {
+    const wrong: string[] = [];
+    for (let order = 0; order < events.length ** 5 && wrong.length === 0; order += 1) {
       const pages = [page(), page(), page()];
       const said: (string | null | undefined)[] = [undefined, undefined, undefined];
       const settled = [false, false, false];
@@ -213,9 +214,10 @@ describe("what a panel's next page says before it has read anything", () => {
           drawn = said[of] ?? null;
           drew ||= drawn !== null;
         }
-        if (text() !== drawn) expect.fail(`${log.join(", ")}: drew ${text()}, not ${drawn}`);
+        if (text() !== drawn) wrong.push(`${log.join(", ")}: drew ${text()}, not ${drawn}`);
       }
       panelRail.forget("desk");
     }
+    expect(wrong).toEqual([]);
   });
 });
