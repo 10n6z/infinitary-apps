@@ -24,7 +24,8 @@ shift 3
 ORIGIN=$(git remote get-url origin) || exit 1
 SHARED=$(git rev-parse --path-format=absolute --git-path objects) || exit 1
 
-SCRATCH=$(mktemp -d) || exit 1
+# Named in full: a Mac's own `mktemp -d` ignores TMPDIR.
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/branch-conflicts.XXXXXX") || exit 1
 export LINES_DIR="$SCRATCH/lines"
 job=
 
