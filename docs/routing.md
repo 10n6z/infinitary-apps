@@ -369,6 +369,7 @@ It also holds a premium ask that computer cannot serve on the premium reset, and
 
 Only in-reach, work-enabled computers with matching platform, known tools, project access, a model choice and fresh valid resources qualify.
 A computer whose project host refused its read for want of a sign-in the app makes reads project access unavailable, naming that host; when no computer qualifies, the task waits on that sign-in rather than on the comparison (`signInHold`, `docs/forge.md`).
+An organization that stops the sign-in reads and waits the same way (`projectBlock`, `docs/forge.md`, "An organization that blocks the app").
 A preview with no choice still qualifies a computer whose caller declares a runtime default (`runtimeDefault`); `AutomaticPlacement` declares it for the home only, which starts such a task as a This computer task starts.
 A computer where Use on alone leaves no model (`keptByUseOn`) never qualifies on its runtime default,
 so the comparison ends in the Use on wait (`leftOutHold`) with no computer chosen,
