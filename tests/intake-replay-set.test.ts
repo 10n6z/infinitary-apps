@@ -1085,6 +1085,17 @@ describe("outside intake replay seats' tools", () => {
       expect(
         await call(host, "shell", { command: lists.split("\n").slice(1, 3).join(" && ") }),
       ).toBe("exit 0");
+      // A held item then needs whether its task waits and when its marker came, from the same record.
+      const holds = await call(host, "shell", {
+        command:
+          'node scripts/intake/owed-items.mjs in-flight --dir list --since "2026-12-04T17:00:00Z"',
+      });
+      const holdReads = holds.split("\n").slice(1, 3);
+      expect(holdReads.map((line) => line.split(" > ")[1])).toEqual([
+        "list/tasks-waiting-1",
+        "list/tasks-marked-1",
+      ]);
+      expect(await call(host, "shell", { command: holdReads.join(" && ") })).toBe("exit 0");
       expect(
         await call(host, "shell", {
           command:
