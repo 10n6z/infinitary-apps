@@ -11418,6 +11418,17 @@
           "createdInitialCommit": {
             "type": "boolean"
           },
+          "firstCommitNotSigned": {
+            "type": "object",
+            "properties": {
+              "unanswered": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "unanswered"
+            ]
+          },
           "accountAccessFailed": {
             "type": "array",
             "items": {
