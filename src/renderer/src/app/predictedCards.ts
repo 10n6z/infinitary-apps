@@ -103,6 +103,8 @@ type Sent = {
   drawn: boolean;
   /** Puts back what the press took from its field, once a lost press turns out not to have been made. */
   unconfirmed?: (() => void) | undefined;
+  /** Hears that the press ended, and whether it may count as made. */
+  over?: ((made: boolean) => void) | undefined;
   /** The captain's presses counted as this one left. */
   pressesThen: number;
   /** One of several sent together, which brings no single card forward. */
@@ -188,12 +190,14 @@ export function drawnSteers(s: Pick<ShellState, "presses">): readonly DrawnSteer
 /**
  * Sends one change request and answers as its caller would hear it, except
  * that a lost answer is no error while the press is drawn: it stays until a
- * reading settles it, and `unconfirmed` runs if it was never made. Out of the
+ * reading settles it, `unconfirmed` runs if it was never made, and `over` runs
+ * once it has ended. Out of the
  * home's reach nothing is sent or drawn: it is refused here, in words.
  */
 export async function sendPress<T>(
   send: () => Promise<T>,
   unconfirmed?: () => void,
+  over?: (made: boolean) => void,
 ): Promise<PressAnswer<T>> {
   const away = awayWords();
   if (away) throw new Error(away);
@@ -207,7 +211,7 @@ export async function sendPress<T>(
     leaving = outer;
   }
   const sent = mine[0] === undefined ? undefined : sentRequests.get(mine[0]);
-  if (sent) sent.unconfirmed = unconfirmed;
+  if (sent) Object.assign(sent, { unconfirmed, over });
   try {
     return { answer: await answered };
   } catch (error) {
@@ -217,12 +221,22 @@ export async function sendPress<T>(
   }
 }
 
-/** The same, for a caller that has only a refusal to say: a lost press says its own once it proves not made. */
+/**
+ * The same, for a control that says a refusal in its own line: a lost press
+ * answers once a reading settles it, as done or as the words that it could not
+ * be confirmed, so the control stands as pressed until then.
+ */
 export async function sendChange<T extends { ok: boolean }>(
   send: () => Promise<T>,
 ): Promise<T | { ok: true; text: "" }> {
-  const sent = await sendPress(send);
-  return "lost" in sent ? { ok: true, text: "" } : sent.answer;
+  let over: (made: boolean) => void = () => {};
+  const settled = new Promise<boolean>((resolve) => {
+    over = resolve;
+  });
+  const sent = await sendPress(send, undefined, over);
+  if (!("lost" in sent)) return sent.answer;
+  if (await settled) return { ok: true, text: "" };
+  throw new Error(m.phoneJoinUnconfirmed());
 }
 
 const cardPressIds = (presses: readonly Press[]): string =>
@@ -443,13 +457,13 @@ export function predictionSlice(
     // A list may show a press before its answer comes: the answer still tells its sender what became of it.
     if (sent?.outcome && !get().presses.some(({ id }) => id === press.id))
       sentRequests.delete(press.id);
+    sent?.over?.(end !== "unconfirmed");
     const { intent } = press;
     if ((end !== "refused" && end !== "unconfirmed") || intent.kind === "seen") return;
     if (end === "unconfirmed") {
       const words = m.phoneJoinUnconfirmed();
       sent?.unconfirmed?.();
-      if (isTaskIntent(intent)) set({ pressNotice: { task: intent.task, words } });
-      else if (intent.kind === "takeBack") set({ pressNotice: { words } });
+      if (intent.kind === "takeBack") set({ pressNotice: { words } });
       if (!isCardIntent(intent) && intent.kind !== "reply") return;
       if (intent.kind === "reply")
         set((s) => ({ replyErrors: { ...s.replyErrors, [intent.card]: words } }));
@@ -478,10 +492,15 @@ export function predictionSlice(
         press && "task" in press && press.kind !== "steer" ? [press.task] : [],
       ),
     );
-    if (again.size === 0 && tasks.size === 0) return;
+    // A notice that names no card or task is a message's or a take back's.
+    const message = sent.some(
+      ({ event: { press } }) => press?.kind === "send" || press?.kind === "takeBack",
+    );
+    if (again.size === 0 && tasks.size === 0 && !message) return;
     set((s) => {
       const { card, task } = s.pressNotice ?? {};
-      const stale = (card && again.has(card)) || (task && tasks.has(task));
+      const stale =
+        (card && again.has(card)) || (task && tasks.has(task)) || (message && !card && !task);
       return {
         ...(again.size > 0
           ? { cardActionErrors: keyedBy(s.cardActionErrors, (id) => !again.has(id)) }
@@ -614,7 +633,10 @@ export function predictionSlice(
       });
     },
     forgetCards: () => {
-      for (const sent of sentRequests.values()) clearTimeout(sent.timer);
+      for (const sent of sentRequests.values()) {
+        clearTimeout(sent.timer);
+        sent.over?.(false);
+      }
       sentRequests.clear();
       set({
         presses: [],

@@ -36,7 +36,8 @@ Do not queue a press for later: out of reach, it is refused where it is made, in
   and which tells the page of each change before it leaves and once it is answered (`changes.follow`).
 - The ledger: `stepLedger`, `drawnCards`, `drawnThread` and `drawnTurn` in [`../src/renderer/src/app/pressLedger.ts`](../src/renderer/src/app/pressLedger.ts), pure.
 - The window's lists: `predictionSlice`, `sendPress`, `sendChange` and `pressTogether` in [`../src/renderer/src/app/predictedCards.ts`](../src/renderer/src/app/predictedCards.ts).
-  `sendChange` is `sendPress` for a request that answers `{ ok }` and has only a refusal to say.
+  `sendChange` is `sendPress` for a control that says a refusal in its own line:
+  a lost press answers it only once it has ended, as made or with "Could not confirm the change", so the control stands as pressed until then.
 - The tasks: every running read of a board, a record or a transcript is held as the first mate's computer sent it in [`../src/renderer/src/app/homeTasks.ts`](../src/renderer/src/app/homeTasks.ts),
   and [`../src/renderer/src/plugins/reads/appExecutor.ts`](../src/renderer/src/plugins/reads/appExecutor.ts) hands each reader that value with the presses drawn over it, with no read of its own.
 
@@ -73,6 +74,8 @@ the lines to one crewmate,
 and, each apart from the others, a task's place in the work, its pin, its tags, its model, its reasoning level and its crewmate's stop.
 A list only counts lines, so one more of them, heard while an earlier line's answer is out and a later one waits behind it, may be either's:
 the earlier is drawn no more, and waits for its own answer, or for a reading that tells the two apart, before anything is said of it.
+Done on a saved answer closes its task only where the answer's own button says so (`Card.noteDone`);
+where another of its cards still asks, the answer alone goes and the task stays open.
 A task shows in several places, each read on its own, so its press stays drawn until every one of them shows it.
 Several presses made as one, such as putting every card aside, are drawn in one move (`pressTogether`).
 
@@ -127,7 +130,8 @@ under its reply, message or line to a crewmate with the words back in the field,
 under its row or in the record's footer,
 in the board's own line,
 or in a line above the message box when its card is not on the stage or its control has no line of its own.
-Those words go as the card or the control is pressed again.
+Those words go as the card or the control is pressed again;
+a message's go as the next message or take back is pressed.
 A lost answer that no list settles is asked about again every 15 seconds while the first mate's computer is in reach, so no press waits for good.
 An older list still on its way when a newer reading overtook it can draw a card as it was for the moment until the lists behind it land.
 Closing the window drops the ledger: the next one draws the lists as they are.
