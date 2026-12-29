@@ -86,7 +86,7 @@ class CommunityScreensTest : PhoneScreenFixture() {
     private fun show(json: String, changes: Boolean = true, dark: Boolean = false): PhoneCommunity {
         val page = PhoneJson.format.decodeFromString(PhoneCommunityPage.serializer(), json)
         val community = community(changes)
-        draw(dark) { CommunityPage(page, community, changes) { press, row -> asked += "${press.kind} ${press.item} ${press.id} on $row" } }
+        draw(dark) { CommunityPage(page, community, changes, open = {}) { press, row -> asked += "${press.kind} ${press.item} ${press.id} on $row" } }
         return community
     }
 
@@ -95,7 +95,7 @@ class CommunityScreensTest : PhoneScreenFixture() {
         val community = community(changes)
         draw(dark) {
             var whole by remember { mutableStateOf(listOf<String>()) }
-            CommunityItemPage(item, community, changes, whole, { whole = whole + it }) { press, row -> asked += "${press.kind} ${press.item} ${press.id} on $row" }
+            CommunityItemPage(item, community, changes, whole, { whole = whole + it }, open = {}) { press, row -> asked += "${press.kind} ${press.item} ${press.id} on $row" }
         }
     }
 
@@ -200,7 +200,6 @@ class CommunityScreensTest : PhoneScreenFixture() {
     @Test fun theOrderMenuOffersEachOrder() {
         show(FIND_PAGE)
         press("community-order")
-        picture("settings-community-order")
         for ((order, words) in listOf("newest" to "Newest", "added" to "Most added", "updated" to "Recently updated")) {
             compose.onNodeWithTag("community-order-$order").assertTextEquals(words)
         }

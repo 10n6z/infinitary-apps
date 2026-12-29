@@ -425,15 +425,20 @@ fun SettingsSheet(
                         scope.launch { community.press(press, row)?.let { card -> if (page == SettingsPage.Community) openCard(card) } }
                         Unit
                     }
+                    // The sheet's own scope again: the page an item is opened from leaves as it opens, and its scope would end the read.
+                    val open = { item: PhoneCommunityPage.Open ->
+                        scope.launch { community.open(item) }
+                        Unit
+                    }
                     when {
                         sharedFile != null -> CommunityFilePage(sharedFile)
                         sharedItem != null -> key(sharedItem.id) {
-                            CommunityItemPage(sharedItem, community, changes = changesOff == null, whole, { whole = whole + it }, press)
+                            CommunityItemPage(sharedItem, community, changes = changesOff == null, whole, { whole = whole + it }, open, press)
                         }
                         else -> communityPage?.let { shown ->
                             Heading(PhoneMessages.`panelSettingsCommunity`())
                             // The words typed stay while an item's page shows.
-                            sides.SaveableStateProvider("side") { CommunityPage(shown, community, changes = changesOff == null, press) }
+                            sides.SaveableStateProvider("side") { CommunityPage(shown, community, changes = changesOff == null, open, press) }
                         }
                     }
                 }

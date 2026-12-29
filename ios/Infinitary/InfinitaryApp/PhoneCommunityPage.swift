@@ -35,7 +35,7 @@ struct PhoneCommunityView: View {
         for section in page.sections {
             for row in section.rows {
                 if let item = row.open { stops.append(PhoneStop(id: Self.stop(row), press: { open(item) })) }
-                stops += row.presses.map { press in PhoneStop(id: Self.stop(row, press), press: { self.press(row, press) }) }
+                stops += row.presses.map { press in PhoneStop(id: Self.stop(row, press), press: { self.press(row.id, press) }) }
             }
             if section.more != nil { stops.append(PhoneStop(id: "community-more-\(section.id)", press: { more(section) })) }
         }

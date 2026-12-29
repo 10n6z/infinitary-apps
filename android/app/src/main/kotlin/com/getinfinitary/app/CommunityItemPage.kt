@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun CommunityItemPage(
     item: PhoneCommunityPage.Item, community: PhoneCommunity, changes: Boolean, whole: List<String>, openWhole: (String) -> Unit,
-    press: (PhoneCommunityPage.Press, String) -> Unit,
+    open: (PhoneCommunityPage.Open) -> Unit, press: (PhoneCommunityPage.Press, String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val palette = LocalPalette.current
@@ -66,9 +66,9 @@ internal fun CommunityItemPage(
     // A phone with no app for https links makes openUri throw; the press then does nothing.
     val browser = LocalUriHandler.current
     fun visit(url: String) { runCatching { browser.openUri(url) } }
-    fun open(door: PhoneCommunityPage.Door) {
+    fun enter(door: PhoneCommunityPage.Door) {
         door.file?.let { community.read(file = it); return }
-        door.open?.let { scope.launch { community.open(it) } }
+        door.open?.let(open)
     }
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -100,7 +100,7 @@ internal fun CommunityItemPage(
             Modifier.testTag("community-part-${part.id}"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
         ) {
             SectionLabel(part.label)
-            Rows(part.facts) { fact -> CommunityFact(fact, whole = fact.id in whole, { openWhole(fact.id) }, ::open, ::visit) }
+            Rows(part.facts) { fact -> CommunityFact(fact, whole = fact.id in whole, { openWhole(fact.id) }, ::enter, ::visit) }
             part.note?.let { NoteLine(it, tag = "community-item-note") }
         }
         item.report?.let { report -> PhoneButton(report.label, tag = "community-report", spoken = report.name) { visit(report.url) } }
@@ -108,7 +108,7 @@ internal fun CommunityItemPage(
             val rest = more.rest.takeIf { "more" !in whole }
             Column(Modifier.testTag("community-more-by"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                 SectionLabel(more.label)
-                Rows(more.doors.upTo(rest)) { DoorRow(it, PhoneTheme.space4, ::open) }
+                Rows(more.doors.upTo(rest)) { DoorRow(it, PhoneTheme.space4, ::enter) }
                 rest?.let { PhoneButton(it.label, tag = "community-show-more-by") { openWhole("more") } }
             }
         }

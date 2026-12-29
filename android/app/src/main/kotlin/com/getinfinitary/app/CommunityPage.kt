@@ -53,12 +53,14 @@ import kotlinx.coroutines.launch
 /**
  * Settings → Community on the phone, the iPhone's `PhoneCommunityView` (docs/android/community.md): a switch between Find,
  * what people share, Added, what this person took, and Mine, what they made, each kind its own section with its rows'
- * presses, and the project's pages under Find. A shared item opens on its own page ([CommunityItemPage]). `press` sends a row's press, whose card its owner shows on Home. `changes`
+ * presses, and the project's pages under Find. A shared item opens on its own page ([CommunityItemPage]). `press` sends a row's press, whose card its owner shows on Home, and `open` opens an
+ * item, which takes this page away before the item's files are read. `changes`
  * is off while this phone may only read or its computer is out of reach.
  */
 @Composable
 internal fun CommunityPage(
-    page: PhoneCommunityPage, community: PhoneCommunity, changes: Boolean, press: (PhoneCommunityPage.Press, String) -> Unit,
+    page: PhoneCommunityPage, community: PhoneCommunity, changes: Boolean, open: (PhoneCommunityPage.Open) -> Unit,
+    press: (PhoneCommunityPage.Press, String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val palette = LocalPalette.current
@@ -96,7 +98,7 @@ internal fun CommunityPage(
         }
         page.none?.let { NoteLine(it, tag = "community-none") }
         for (section in page.sections) CommunitySection(
-            section, community, enabled = { changes && it !in pressing }, open = { scope.launch { community.open(it) } },
+            section, community, enabled = { changes && it !in pressing }, open = open,
             press = { one, row -> if (one.ask != null) asking = row to one else press(one, row) },
         ) { scope.launch { community.more(section) } }
         page.links?.let { CommunityLinks(it) }

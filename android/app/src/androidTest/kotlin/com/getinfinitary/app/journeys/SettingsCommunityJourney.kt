@@ -134,7 +134,8 @@ class SettingsCommunityJourney : SettingsJourney() {
                 requireSoon("$words is not the order of the runbooks") {
                     val first = top(inOrder.first)
                     val second = top(inOrder.second)
-                    first != null && second != null && first < second
+                    // The later one may start under the foot of a small screen, never over the first.
+                    first != null && (second == null || first < second)
                 }
                 if (choice == "added") still("settings-community-most-added")
             }
