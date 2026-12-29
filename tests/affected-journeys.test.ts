@@ -1515,6 +1515,27 @@ describe("complete journey selection", () => {
     },
   );
 
+  // INF-22089 split these files out of inboxStore.ts with no test lost: each journey an edit to
+  // the store requests stays requested for them.
+  it.each(["laneHolds.ts", "placeholders.ts"])(
+    "requests every journey the inbox store requests when %s changes",
+    (split) => {
+      const pick = (file: string) => [
+        ...requested(
+          select({
+            changed: [`src/core/storage/${file}`],
+            sourceDiff: "",
+            specs: actualSpecs,
+            read: readRepository,
+          }),
+        ).keys(),
+      ];
+      const store = pick("inboxStore.ts");
+      expect(store).toContain("tests/e2e/priority-notice.spec.ts");
+      expect(pick(split)).toEqual(expect.arrayContaining(store));
+    },
+  );
+
   // The stage view took these imports out of cardService.ts (INF-21008), which these journeys
   // import to seed their record.
   it.each([

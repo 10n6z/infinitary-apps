@@ -917,7 +917,7 @@ export class ComputerMoves {
       this.options.tasks.get(taskId)?.backlogSince == null &&
       this.host.runtime(taskId)?.turn.stage !== "stopped" &&
       !this.host.laneHeld(taskId) &&
-      this.options.inbox.stuck(taskId) === undefined
+      this.options.inbox.holds.stuck(taskId) === undefined
     );
   }
 

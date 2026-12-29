@@ -52,7 +52,8 @@ export class CrewRenewals {
   ): Promise<void> {
     const move = await this.plannedMove(task.id);
     const record = this.core.options.tasks.get(task.id);
-    if (!record || TaskService.isClosed(record) || !this.core.options.inbox.stuck(task.id)) return;
+    if (!record || TaskService.isClosed(record) || !this.core.options.inbox.holds.stuck(task.id))
+      return;
     this.core.routeCrewEvent(
       task.id,
       stuckWake(
@@ -80,7 +81,7 @@ export class CrewRenewals {
   async tellCrashHeld(taskId: string): Promise<void> {
     const move = await this.plannedMove(taskId);
     const record = this.core.options.tasks.get(taskId);
-    const held = this.core.options.inbox.stuck(taskId);
+    const held = this.core.options.inbox.holds.stuck(taskId);
     if (!record || TaskService.isClosed(record) || held?.crashes === undefined) return;
     // The record's Now line says it is held, in place of the carry-on the
     // launch before wrote; written once per hold, since every boot asks again.
@@ -135,7 +136,7 @@ export class CrewRenewals {
     // The spent hold first: moving off the provider keeps no level.
     if (this.core.facts.spentHold(taskId)) return "carry-on";
     const { inbox, tasks } = this.core.options;
-    const stuck = inbox.stuck(taskId);
+    const stuck = inbox.holds.stuck(taskId);
     if (!stuck) return undefined;
     const met = tasks.turns.lastFailure(taskId)?.typed;
     return stuck.crashes !== undefined || met?.bypassWithheld || met?.replyRefused?.conversation
@@ -198,7 +199,7 @@ export class CrewRenewals {
 
   /** Every crash hold the boot found, told once each (`tellCrashHeld`). */
   tellCrashHolds(): void {
-    for (const { recipient } of this.core.options.inbox.crashHolds())
+    for (const { recipient } of this.core.options.inbox.holds.crashHolds())
       void this.tellCrashHeld(recipient);
   }
 
@@ -257,7 +258,7 @@ export class CrewRenewals {
         ...(move === "off-refused" ? { offRefused: true as const } : {}),
       });
     }
-    if (!full && !this.core.options.inbox.stuck(taskId))
+    if (!full && !this.core.options.inbox.holds.stuck(taskId))
       return {
         ok: false,
         // i18n-exempt: a tool answer served to the agent, not shown to a person
@@ -274,8 +275,8 @@ export class CrewRenewals {
         ok: false,
         text: `${handle} has no earlier conversation on its record to restart from.`,
       };
-    const crashed = !full && this.core.options.inbox.stuck(taskId)?.crashes !== undefined;
-    this.core.options.inbox.unstick(taskId);
+    const crashed = !full && this.core.options.inbox.holds.stuck(taskId)?.crashes !== undefined;
+    this.core.options.inbox.holds.unstick(taskId);
     this.core.options.tasks.note(
       taskId,
       full

@@ -33,7 +33,7 @@ export type StallCardHost = {
     effect: () => void,
   ): void;
   raiseCard(card: Card): void;
-  inbox: Pick<InboxStore, "stuck">;
+  inbox: Pick<InboxStore, "holds">;
 };
 
 /**
@@ -70,7 +70,7 @@ export function raiseStallCard(
   nudged: boolean,
   now: number,
 ): void {
-  const crashHeld = host.inbox.stuck(record.id)?.crashes !== undefined;
+  const crashHeld = host.inbox.holds.stuck(record.id)?.crashes !== undefined;
   const observed = host.tasks
     .timeline(record.id)
     .filter((event) => event.kind === "report")
