@@ -11927,7 +11927,9 @@
                     "enum": [
                       "docker",
                       "podman",
-                      "container"
+                      "container",
+                      "wsl",
+                      "hyperv"
                     ]
                   },
                   {
@@ -21428,6 +21430,69 @@
                     "ready",
                     "stopped",
                     "missing",
+                    "unsupported"
+                  ]
+                }
+              },
+              "required": [
+                "runtime",
+                "state"
+              ]
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "inf:computers:runtimes": {
+      "effect": "read",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        ],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 1
+      },
+      "response": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "runtime": {
+                  "type": "string",
+                  "enum": [
+                    "docker",
+                    "podman",
+                    "container",
+                    "wsl",
+                    "hyperv"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "stopped",
+                    "missing",
+                    "needs-access",
                     "unsupported"
                   ]
                 }
@@ -234683,7 +234748,9 @@
                       "enum": [
                         "docker",
                         "podman",
-                        "container"
+                        "container",
+                        "wsl",
+                        "hyperv"
                       ]
                     },
                     "resume": {
@@ -236792,7 +236859,9 @@
                   "enum": [
                     "docker",
                     "podman",
-                    "container"
+                    "container",
+                    "wsl",
+                    "hyperv"
                   ]
                 }
               },
@@ -236839,7 +236908,9 @@
                       "enum": [
                         "docker",
                         "podman",
-                        "container"
+                        "container",
+                        "wsl",
+                        "hyperv"
                       ]
                     },
                     "state": {
@@ -236848,6 +236919,7 @@
                         "ready",
                         "stopped",
                         "missing",
+                        "needs-access",
                         "unsupported"
                       ]
                     }
@@ -238499,7 +238571,9 @@
                   "enum": [
                     "docker",
                     "podman",
-                    "container"
+                    "container",
+                    "wsl",
+                    "hyperv"
                   ]
                 }
               },
@@ -252167,6 +252241,46 @@
                   "ready",
                   "stopped",
                   "missing",
+                  "unsupported"
+                ]
+              }
+            },
+            "required": [
+              "runtime",
+              "state"
+            ]
+          }
+        }
+      },
+      "inf:computer:runtimes": {
+        "effect": "read",
+        "request": {
+          "type": "array",
+          "items": false,
+          "maxItems": 0
+        },
+        "response": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "runtime": {
+                "type": "string",
+                "enum": [
+                  "docker",
+                  "podman",
+                  "container",
+                  "wsl",
+                  "hyperv"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "stopped",
+                  "missing",
+                  "needs-access",
                   "unsupported"
                 ]
               }
