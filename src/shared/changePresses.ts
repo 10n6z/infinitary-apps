@@ -86,7 +86,6 @@ export type TaskPress =
 function runPress([task, op]: InvokeRequest<"inf:task:run">): TaskPress | undefined {
   switch (op) {
     case "start-task":
-    case "start-anyway":
     case "continue-task":
       return { kind: "start", task, move: op };
     case "answer-done":
