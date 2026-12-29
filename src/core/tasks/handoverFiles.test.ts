@@ -133,6 +133,9 @@ describe("files one task hands another", () => {
       // The file kept before the held one is not left behind as a copy no report names.
       for (const out of outs) expect(readdirSync(out)).toEqual([]);
       expect(JSON.stringify(refusals)).not.toContain(SECRET);
+      // A held thread is never handed the next keep.
+      const [kept] = await keepHandoverFiles([source], outs[0] ?? "", { stallMs: 300, fs: heldFs });
+      expect(readFileSync(join(outs[0] ?? "", kept?.file ?? ""))).toEqual(readFileSync(source));
     });
 
     it("keeps a slow file that keeps moving, however long past the limit it takes", async () => {

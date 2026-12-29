@@ -164,16 +164,19 @@ function keepFiles(fs, crypto, joined, paths, dir, part, maxBytes, chunkBytes, m
 const THREAD = `
 const { parentPort, workerData } = require("node:worker_threads");
 const fs = require(workerData.fs);
-const w = workerData;
-try {
-  parentPort.postMessage({
-    kept: keepFiles(fs, require("node:crypto"), require("node:path").join, w.paths, w.dir, w.part, w.maxBytes, w.chunkBytes, w.moved),
-  });
-} catch (error) {
-  for (let index = 0; index < w.paths.length; index++)
-    fs.rmSync(require("node:path").join(w.dir, w.part + "-" + index + ".part"), { force: true });
-  parentPort.postMessage({ error: error && error.message ? error.message : String(error) });
-}
+const crypto = require("node:crypto");
+const { join } = require("node:path");
+parentPort.on("message", (w) => {
+  try {
+    parentPort.postMessage({
+      kept: keepFiles(fs, crypto, join, w.paths, w.dir, w.part, w.maxBytes, w.chunkBytes, w.moved),
+    });
+  } catch (error) {
+    for (let index = 0; index < w.paths.length; index++)
+      fs.rmSync(join(w.dir, w.part + "-" + index + ".part"), { force: true });
+    parentPort.postMessage({ error: error && error.message ? error.message : String(error) });
+  }
+});
 `;
 
 type KeptPart = { path: string; part: string; size: number; sha256: string };
@@ -208,6 +211,42 @@ export type KeepHandoverOptions = {
   chunkBytes?: number;
 };
 
+/**
+ * A thread whose last keep finished, by the file system module it calls,
+ * so a run of reports does not start a thread for each. One that was held
+ * is never kept here: it is ended, and a later keep starts another.
+ */
+const idleThreads = new Map<string, Worker>();
+
+function keepThread(fsModule: string): Worker {
+  const idle = idleThreads.get(fsModule);
+  if (idle) {
+    idleThreads.delete(fsModule);
+    idle.removeAllListeners("exit");
+    idle.ref();
+    return idle;
+  }
+  return new Worker(`${CORE}\n${THREAD}`, {
+    eval: true,
+    env: hostEnv(),
+    workerData: { fs: fsModule },
+  });
+}
+
+/** Keep a thread for the next keep, or end it when one already waits. */
+function rest(fsModule: string, thread: Worker): void {
+  if (idleThreads.has(fsModule)) {
+    void thread.terminate();
+    return;
+  }
+  idleThreads.set(fsModule, thread);
+  thread.once("exit", () => {
+    if (idleThreads.get(fsModule) === thread) idleThreads.delete(fsModule);
+  });
+  // An idle thread keeps no process alive, as no pending file read would.
+  thread.unref();
+}
+
 /** The keep on a thread of its own, given up when no file call returns for `stallMs`. */
 function keepOnThread(
   paths: readonly string[],
@@ -215,29 +254,24 @@ function keepOnThread(
   options: KeepHandoverOptions,
 ): Promise<KeptPart[]> {
   const stallMs = options.stallMs ?? FOLDER_READ_LIMIT_MS;
+  const fsModule = options.fs ?? "node:fs";
   const moved = new Int32Array(new SharedArrayBuffer(8));
   const part = `.keep-${randomUUID()}`;
   return new Promise((resolve, reject) => {
-    const thread = new Worker(`${CORE}\n${THREAD}`, {
-      eval: true,
-      env: hostEnv(),
-      workerData: {
-        fs: options.fs ?? "node:fs",
-        paths,
-        dir,
-        part,
-        maxBytes: HANDOVER_FILE_BYTES,
-        chunkBytes: options.chunkBytes ?? CHUNK_BYTES,
-        moved,
-      },
-    });
+    const thread = keepThread(fsModule);
     let seen = 0;
     let since = performance.now();
     let settled = false;
+    const onError = (error: Error) => settle(() => reject(error));
+    const onExit = () =>
+      // i18n-exempt: a tool answer served to a crewmate, not shown to a person
+      settle(() => reject(new Error("The thread keeping the handed files stopped; report again.")));
     const settle = (finish: () => void) => {
       if (settled) return;
       settled = true;
       clearInterval(watch);
+      thread.off("error", onError);
+      thread.off("exit", onExit);
       finish();
     };
     const watch = setInterval(
@@ -251,6 +285,7 @@ function keepOnThread(
         if (performance.now() - since < stallMs) return;
         const held = paths[Atomics.load(moved, 1)] ?? dir;
         settle(() => {
+          thread.removeAllListeners("message");
           void thread.terminate();
           const removeParts = () =>
             Promise.all(
@@ -265,15 +300,22 @@ function keepOnThread(
       Math.max(10, stallMs / 8),
     );
     thread.once("message", (answer: { kept?: KeptPart[]; error?: string }) =>
-      settle(() =>
-        answer.error === undefined ? resolve(answer.kept ?? []) : reject(new Error(answer.error)),
-      ),
+      settle(() => {
+        rest(fsModule, thread);
+        if (answer.error === undefined) resolve(answer.kept ?? []);
+        else reject(new Error(answer.error));
+      }),
     );
-    thread.once("error", (error) => settle(() => reject(error)));
-    thread.once("exit", () =>
-      // i18n-exempt: a tool answer served to a crewmate, not shown to a person
-      settle(() => reject(new Error("The thread keeping the handed files stopped; report again."))),
-    );
+    thread.once("error", onError);
+    thread.once("exit", onExit);
+    thread.postMessage({
+      paths,
+      dir,
+      part,
+      maxBytes: HANDOVER_FILE_BYTES,
+      chunkBytes: options.chunkBytes ?? CHUNK_BYTES,
+      moved,
+    });
   });
 }
 
