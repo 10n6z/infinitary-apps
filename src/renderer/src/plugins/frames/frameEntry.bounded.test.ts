@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 /**
  * Which frame counts as holding focus in a paired browser, from the captain's
@@ -53,6 +53,59 @@ const ACTIVATION_MS = 5_000;
  * task after the page heard that its window lost it (measured in Firefox 153, 162 and 164).
  */
 const BROWSERS = ["chromium", "firefox"] as const;
+
+/**
+ * The time the guards, the page and the frames read. Vitest's own fake timers take six times as long for the millions
+ * of timers played here, which a check that runs on every change has no room for.
+ */
+class Clock {
+  /** The wall clock, which `jump` moves alone: the page and its frames hear nothing in between. */
+  private wall = 0;
+  private passed = 0;
+  private latest = 0;
+  private readonly timers = new Map<number, { at: number; run: () => void }>();
+  private readonly set = (run: () => void, ms = 0): number => {
+    this.latest += 1;
+    this.timers.set(this.latest, { at: this.passed + ms, run });
+    return this.latest;
+  };
+  private readonly clear = (timer: number): void => {
+    this.timers.delete(timer);
+  };
+  readonly globals = {
+    Date: { now: () => this.wall },
+    performance: { now: () => this.passed },
+    setTimeout: this.set,
+    clearTimeout: this.clear,
+    requestAnimationFrame: (run: () => void) => this.set(run, 16),
+    cancelAnimationFrame: this.clear,
+  };
+  jump(ms: number) {
+    this.wall += ms;
+  }
+  advance(ms: number) {
+    const end = this.passed + ms;
+    for (let due = this.next(end); due; due = this.next(end)) {
+      this.timers.delete(due.timer);
+      this.pass(due.at);
+      due.run();
+    }
+    this.pass(end);
+  }
+  /** The first timer due by `end`; of two due at once, the one set first. */
+  private next(end: number) {
+    let first: { timer: number; at: number; run: () => void } | undefined;
+    for (const [timer, { at, run }] of this.timers)
+      if (at <= end && (!first || at < first.at)) first = { timer, at, run };
+    return first;
+  }
+  private pass(until: number) {
+    this.wall += until - this.passed;
+    this.passed = until;
+  }
+}
+// One for every test: the guards keep the time of the last act from one to the next.
+const clock = new Clock();
 
 type Told = {
   timeStamp?: number;
@@ -232,7 +285,7 @@ class Page {
     const inFrame = this.at instanceof FakeFrame ? this.at : null;
     if (inFrame) this.tellWord(inFrame, "blur");
     else this.pageLeaves();
-    vi.advanceTimersByTime(PAUSE_BEHIND_MS);
+    clock.advance(PAUSE_BEHIND_MS);
     click();
     if (!inFrame) {
       this.window.tell("focus");
@@ -246,7 +299,7 @@ class Page {
   /** Another program takes focus from the page, and `frame`'s script takes the window's while it is behind. */
   takenBehind(frame: FakeFrame) {
     this.pageLeaves();
-    vi.advanceTimersByTime(AWAY_MS);
+    clock.advance(AWAY_MS);
     this.at = frame;
     this.document.activeElement = frame;
     this.tellWord(frame, "focus", this.setup.saysScript);
@@ -337,7 +390,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
         page.pressed();
         page.goBehind(() => {
           frames[at].port.say("press", 1);
-          vi.advanceTimersByTime(1);
+          clock.advance(1);
         });
         page.move(frames[at], "inside");
       },
@@ -352,7 +405,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
         page.goBehind(
           () => {
             frames[at].port.say("press", 1);
-            vi.advanceTimersByTime(1);
+            clock.advance(1);
           },
           { pageTakesFocus: true },
         );
@@ -384,7 +437,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
       name: `press in ${name}, said only after the window moved focus on to the other frame`,
       run: ({ frames }) => {
         pressIn(frames[at], LATE_MS);
-        vi.advanceTimersByTime(1);
+        clock.advance(1);
         frames[1 - at]?.focus();
       },
       means: (held, { frames }) => {
@@ -397,7 +450,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
       name: `press in ${name}, said only after a press in the message box`,
       run: ({ frames, box }) => {
         pressIn(frames[at], LATE_MS);
-        vi.advanceTimersByTime(1);
+        clock.advance(1);
         page.window.tell("pointerdown");
         page.move(box, "inside");
       },
@@ -494,7 +547,7 @@ const ACTS: Act[] = [
       if (held.by instanceof FakeFrame && held.takers.has(held.by)) held.by = null;
     },
   },
-  { name: "wait 6 seconds", run: () => vi.advanceTimersByTime(PAUSE_MS), means: () => {} },
+  { name: "wait 6 seconds", run: () => clock.advance(PAUSE_MS), means: () => {} },
   ...inFrame(0, "the card"),
   ...inFrame(1, "the panel"),
 ];
@@ -529,7 +582,7 @@ const firstKey = (late: number | "before"): Act => ({
   run: (world) => {
     const pressedAt = Date.now();
     const { port } = world.frames[0];
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     if (late === "before") port.say("key", 0, pressedAt);
     act("the card's script takes focus").run(world);
     if (late !== "before") setTimeout(() => port.say("key", 0, pressedAt), late);
@@ -543,9 +596,9 @@ const firstKeyThenMoved: Act = {
   name: "the card's script takes focus and a waiting key, and says so after the window moved focus into the card",
   run: (world) => {
     firstKey(20).run(world);
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     act("press the message box").run(world);
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     world.frames[0].focus();
   },
   means: (held, { frames }) => {
@@ -573,9 +626,9 @@ const OWN_KEY: Act[] = [
     name: "type a key in the card, press the message box, the card's script takes focus and says the key only then",
     run: (world) => {
       const pressedAt = Date.now();
-      vi.advanceTimersByTime(20);
+      clock.advance(20);
       act("press the message box").run(world);
-      vi.advanceTimersByTime(1);
+      clock.advance(1);
       take.run(world);
       setTimeout(() => world.frames[0].port.say("key", 0, pressedAt), 10);
     },
@@ -598,9 +651,9 @@ const leftWhileStalled = (by: "press" | "Tab"): Act[] => [
       const { port } = world.frames[0];
       const leftAt = Date.now();
       const timeStamp = performance.now();
-      vi.advanceTimersByTime(5);
+      clock.advance(5);
       const pressedAt = Date.now();
-      vi.advanceTimersByTime(50);
+      clock.advance(50);
       if (by === "press") page.window.tell("pointerdown", { timeStamp });
       else port.say("tab", 1, leftAt);
       page.move(world.box, "inside");
@@ -651,7 +704,7 @@ const ROUND_BY_TAB: Act[] = [
       const { port } = world.frames[0];
       port.say("tab", 1);
       port.say("blur", 1);
-      vi.advanceTimersByTime(400);
+      clock.advance(400);
       port.say("focus", 1);
     },
     means: () => {},
@@ -740,7 +793,7 @@ const thirdThenPress = (later: number): Act[] => [
       page.move(panel, "inside");
       other.port.say("kept", later + LATE_MS);
       takeNext(other);
-      vi.advanceTimersByTime(later);
+      clock.advance(later);
       page.pressed();
       other.port.say("press");
     },
@@ -761,10 +814,10 @@ const hadItBefore = (from: "card" | "message box"): Act[] => [
     run: ({ box, frames: [card, panel, other] }) => {
       other.port.say("kept", 9);
       page.move(other, "script");
-      vi.setSystemTime(Date.now() + 5);
+      clock.jump(5);
       if (from === "card") page.move(card, "script");
       else page.move(box, "own");
-      vi.setSystemTime(Date.now() + 5);
+      clock.jump(5);
       if (from === "card") card.port.say("tab", 1);
       else pageKey("Tab");
       page.move(from === "card" ? panel : card, "inside");
@@ -799,7 +852,7 @@ const TWO_TABS: Act[] = [
       panel.port.say("kept", 4);
       card.port.say("tab", 1);
       page.move(panel, "inside");
-      vi.advanceTimersByTime(3);
+      clock.advance(3);
       panel.port.say("tab", 1);
       page.move(other, "inside");
     },
@@ -836,7 +889,7 @@ const TAKEN_BEFORE_THE_TAB_IS_SAID: Act[] = [
       card.port.say("kept", 4);
       card.port.say("tab", 1);
       page.move(panel, "inside");
-      vi.advanceTimersByTime(1);
+      clock.advance(1);
       for (let handed = 0; handed < 5; handed++) {
         page.move(other, "script");
         page.move(panel, "script");
@@ -859,7 +912,7 @@ const LATEST_SAYS_FIRST: Act[] = [
       card.port.say("kept", 6);
       panel.port.say("kept", 3);
       // The page is stalled: time passes and it hears nothing.
-      const later = () => vi.setSystemTime(Date.now() + 1);
+      const later = () => clock.jump(1);
       page.move(card, "inside");
       later();
       page.move(panel, "script");
@@ -880,7 +933,7 @@ const PASSED_ON: Act[] = [
       card.port.say("kept", 4);
       pageKey("Tab");
       page.move(card, "inside");
-      vi.advanceTimersByTime(1);
+      clock.advance(1);
       takeNext(other);
       page.move(panel, "script");
     },
@@ -899,9 +952,9 @@ const PASSED_BACK: Act[] = [
       panel.port.say("kept", 9);
       card.port.say("tab", 1);
       page.move(panel, "inside");
-      vi.setSystemTime(Date.now() + 1);
+      clock.jump(1);
       takeNext(other);
-      vi.advanceTimersByTime(1);
+      clock.advance(1);
       page.move(card, "script");
     },
     sureByScript: true,
@@ -939,27 +992,17 @@ const as = (frame: FakeFrame) => frame as unknown as HTMLIFrameElement;
 vi.mock("../../app/focusRecovery", () => ({ available: () => true }));
 
 beforeAll(async () => {
-  vi.stubGlobal("HTMLElement", FakeElement);
-  vi.stubGlobal("HTMLIFrameElement", FakeFrame);
-  vi.stubGlobal("requestAnimationFrame", (run: () => void) => setTimeout(run, 16));
-  vi.stubGlobal("cancelAnimationFrame", (timer: ReturnType<typeof setTimeout>) =>
-    clearTimeout(timer),
-  );
   entry = await import("./frameEntry");
   focus = await import("./frameFocus");
   activation = await import("./frameActivation");
   press = await import("./framePress");
 });
-// The guards keep the time of the last act from one test to the next.
-let startsAt = 0;
 beforeEach(() => {
-  vi.useFakeTimers({ now: startsAt });
+  vi.stubGlobal("HTMLElement", FakeElement);
+  vi.stubGlobal("HTMLIFrameElement", FakeFrame);
+  for (const [name, value] of Object.entries(clock.globals)) vi.stubGlobal(name, value);
 });
 afterEach(() => {
-  startsAt = Date.now();
-  vi.useRealTimers();
-});
-afterAll(() => {
   vi.unstubAllGlobals();
 });
 
@@ -973,10 +1016,10 @@ async function settle(ms: number) {
   // A frame's words arrive a few milliseconds apart.
   // The window may ask again after what the first answers said.
   for (const step of [2, LATE_MS, 5, 5, ms - LATE_MS - 12]) {
-    vi.advanceTimersByTime(step);
+    clock.advance(step);
     await answers();
   }
-  vi.advanceTimersByTime(SETTLE_MS);
+  clock.advance(SETTLE_MS);
 }
 
 /** Plays the acts in a fresh window; what first differs from what they make of it, or null. */
@@ -1054,7 +1097,7 @@ const quickly = (acts: Act[], pace: number, taken: boolean): Act => ({
   run: async (world) => {
     for (const each of acts) {
       each.run(world);
-      vi.advanceTimersByTime(pace);
+      clock.advance(pace);
       await answers();
     }
     if (taken) page.move(world.frames[2], "script");
