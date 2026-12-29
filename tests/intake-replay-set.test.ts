@@ -1090,12 +1090,14 @@ describe("outside intake replay seats' tools", () => {
         command:
           'node scripts/intake/owed-items.mjs in-flight --dir list --since "2026-12-04T17:00:00Z"',
       });
-      const holdReads = holds.split("\n").slice(1, 3);
-      expect(holdReads.map((line) => line.split(" > ")[1])).toEqual([
+      const [waitingRead, markedRead] = holds.split("\n").slice(1, 3);
+      expect([waitingRead, markedRead].map((line) => line?.split(" > ")[1])).toEqual([
         "list/tasks-waiting-1",
         "list/tasks-marked-1",
       ]);
-      expect(await call(host, "shell", { command: holdReads.join(" && ") })).toBe("exit 0");
+      expect(await call(host, "shell", { command: waitingRead! })).toBe("exit 0");
+      // The seat's record serves no SQL read, so the marking stays unknown and the hold keeps #117.
+      await call(host, "shell", { command: markedRead! });
       expect(
         await call(host, "shell", {
           command:
