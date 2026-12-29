@@ -46,8 +46,8 @@ import { guidanceMarkOf, guidanceOf, laneTurnText, RESTART_REPLAY_NOTE, renderWa
 
 fakeCrewTimersEachTest();
 // Each case spies on its own supervisor's approvals, and a spy left in place keeps the object it
-// replaced a method on: here the whole case, with every frame-sized order it relayed, for every
-// later file its shared worker runs.
+// replaced a method on: here the whole case, with every frame-sized order it relayed, through
+// every later case.
 afterEach(() => {
   vi.restoreAllMocks();
 });
