@@ -2224,7 +2224,9 @@ It holds what the desktop page holds (`docs/personal-panels.md`, "An item's page
 A skill, card part or file opens over the page as plain text that never runs, and another item by the same person opens in the page's place.
 Report and the repository open in the phone's browser.
 
-The computer reads every page and picture (`inf:settings:listings:look`, `inf:settings:listings:picture`) and hands over a picture only once its fingerprint is the one listed, so a phone never asks GitHub or the add counter.
+The computer reads every page and picture (`inf:settings:listings:look`,
+`inf:settings:listings:picture`) and hands over a picture only once its fingerprint is the one listed,
+so a phone never asks GitHub or the add counter.
 An add from a phone is that computer's own, which counts it once.
 A picture is asked for as its tile comes into view, in the phone's theme alone, and the 60 read last are kept until the phone changes computer.
 A late answer never covers a newer one or an item opened since.
