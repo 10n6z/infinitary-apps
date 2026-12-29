@@ -9,7 +9,7 @@
       "picture": {
         "dark": "merge-card-approval-ended-dark.webp",
         "light": "merge-card-approval-ended-light.webp",
-        "alt": "A merge card for a meter fix with its Merge and Discard buttons; above them, one quiet line says the app's approval of this merge ended because the task no longer merges on its own."
+        "alt": "A merge card for a meter fix with Merge when checks pass and Discard buttons; its last line says the app's approval of this merge ended because the task no longer merges on its own."
       },
       "noDocsSite": "No page describes what a merge card shows after the app's own approval of it ends.",
       "provenance": { "origin": "change" }
