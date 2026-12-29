@@ -442,10 +442,11 @@ extension PhoneJourney {
         _ = try await ask(words, takenBack: false)
         let interrupt = app.buttons["interrupt-first-mate"]
         XCTAssertTrue(interrupt.waitForPresence(timeout: 15), "A turn that reads the message offers Interrupt: \(app.debugDescription)")
-        focusForPhoneTyping(input, in: app)
+        focusBoxForLastTurn()
         try await appearances("interrupt-offered", showing: interrupt, typing: boxShowingLastTurn)
+        focusForPhoneTyping(input, in: app)
         let oneLine = input.frame.height
-        focusForPhoneTyping(input, in: app); input.typeText(draft)
+        input.typeText(draft)
         XCTAssertLessThan(interrupt.frame.maxX, app.buttons["send-message"].frame.minX + 1, "Interrupt stands before Send")
         picture("interrupt-draft")
         tapOnPhone(interrupt)
