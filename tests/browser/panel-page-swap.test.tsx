@@ -28,14 +28,21 @@ const onScreen = () =>
   frames()
     .filter((frame) => getComputedStyle(frame).opacity !== "0" && frame.offsetHeight > 0)
     .map((frame) => frame.dataset.frameMount);
-/** Runs `script` in the page of `mount`, found by the name its iframe has. */
-function inPage(mount: string | undefined, script: string): Promise<unknown> {
+/**
+ * Runs `script` in the page of `mount`. Its iframe is titled apart from the
+ * other's for the call: the two share the panel's title, and an address that
+ * serves nothing here leaves the frame without its name.
+ */
+async function inPage(mount: string | undefined, script: string): Promise<void> {
   const frame = frames().find((each) => each.dataset.frameMount === mount);
-  if (!frame) throw new Error(`no page ${mount}`);
-  return commands.evaluateInFrame(frame.name, script);
+  if (!frame || !mount) throw new Error(`no page ${mount}`);
+  const { title } = frame;
+  frame.title = mount;
+  await commands.evaluateInFrame({ title: mount }, script);
+  frame.title = title;
 }
 
-/** The page is born, answers pings from then on, and asks for one stored value. */
+/** The page is born, and answers pings from then on. */
 const born = (mount: string | undefined) =>
   inPage(
     mount,
@@ -44,13 +51,13 @@ const born = (mount: string | undefined) =>
       addEventListener("message", ({ data }) => {
         if (data?.type === "ping" && !window.stuck) say({ type: "pong", seq: data.seq });
       });
-      say({ type: "ready", document: name });
+      say({ type: "ready", document: "page" });
     }`,
   );
 const draws = (mount: string | undefined, height: number) =>
   inPage(
     mount,
-    `() => say({ type: "resize", document: name, height: ${height}, width: 200, initialized: true })`,
+    `() => say({ type: "resize", document: "page", height: ${height}, width: 200, initialized: true })`,
   );
 
 test("a panel's page stays on screen until the page that replaces it has drawn", async () => {
