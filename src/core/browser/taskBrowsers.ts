@@ -1484,7 +1484,7 @@ export class TaskBrowsers {
       if (browser.saved.size === 0) this.allowed.delete(taskId);
       else this.allowed.set(taskId, new Map(browser.saved));
     }
-    // A build the host started stops with its browser, after a running turn; a crewmate's own never does.
+    // A build the host started stops with its browser at once; a crewmate's own never does.
     this.options.starts?.stopWithBrowser(taskId);
     browser.cancelIdle?.();
     browser.feed?.end();

@@ -215,32 +215,6 @@ describe("a page's saved start", () => {
     expect(body).toBe("preview v2");
   });
 
-  it("still stops a listener the start's shell left behind after it exits", async () => {
-    const folders = scratchDir("infinitary-page-starts-");
-    const starts = startsIn(folders);
-    const port = await freePort();
-    const target = answerTarget(`http://127.0.0.1:${port}/`);
-    if (!target) throw new Error("no target");
-    const ready = join(folders, "ready");
-    const releaseShell = join(folders, "release-shell");
-    const script = join(folders, "leftover-server.cjs");
-    writeFileSync(
-      script,
-      `const http = require("node:http");\nhttp.createServer((q, s) => s.end("ok")).listen(${port}, "127.0.0.1", () => {\n  console.log("listening");\n  require("node:fs").writeFileSync(${JSON.stringify(ready)}, "");\n});\n`,
-    );
-    const command = `${shellQuote(shellPath(process.execPath))} ${shellQuote(shellPath(script))} & while [ ! -f ${shellQuote(shellPath(ready))} ]; do sleep 0.05; done; while [ ! -f ${shellQuote(shellPath(releaseShell))} ]; do sleep 0.05; done`;
-    const start = startFor(port, command, 20_000, folders);
-    expect((await starts.run("t1", start, target)).kind).toBe("answered");
-    // The shell exits after its listener answered, while the listener keeps serving.
-    writeFileSync(releaseShell, "");
-    await expect
-      .poll(() => [...processRoots.read()].find(([, owner]) => owner === "t1"), { timeout: 5_000 })
-      .toBeUndefined();
-    expect(await probeLoopback("127.0.0.1", port)).toBe("answered");
-    starts.stop("t1");
-    await expect.poll(() => probeLoopback("127.0.0.1", port), { timeout: 5_000 }).toBe("refused");
-  });
-
   it("stops at once when its browser stops with no turn running, or when its task closes mid-turn", async () => {
     const folders = scratchDir("infinitary-page-starts-");
     const starts = startsIn(folders);

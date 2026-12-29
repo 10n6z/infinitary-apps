@@ -1119,7 +1119,9 @@ export type CrewSupervisorOptions = {
         markSavedSignInFailed?: (taskId: string, site: string) => boolean;
         /**
          * A turn of the task's crewmate began or ended (docs/task-browser.md,
-         * "Starting a page again"): a build the host started lives through it.
+         * "Starting a page again"): still told to older builds whose started
+         * build stops deferred; this build stops a started build with its
+         * browser at once.
          */
         turn?: (taskId: string, running: boolean) => void;
         /** The task's browser shows a page this computer serves with no saved start for it. */

@@ -212,9 +212,12 @@ export class PageStarts {
       const ended = (code: number | null, error?: Error) => {
         release();
         if (error) writeLog(log, `${error.message}\n`);
-        // An answered program keeps its record and job until the host stops
-        // it: the shell may exit while the listener it left still serves.
-        if (run.answered && !run.stopped) return;
+        // On Windows an answered program keeps its record and job until the
+        // host stops it: the shell may exit while the listener it left still
+        // serves, and the job's birth keeps a reused PID out of it. Elsewhere
+        // the record goes on shell exit, so a later stop never signals a
+        // recycled process-group id.
+        if (run.windows && run.answered && !run.stopped) return;
         if (this.running.get(taskId) === run) this.running.delete(taskId);
         settle(run.stopped ? { kind: "stopped" } : { kind: "failed", exit: code, log });
       };

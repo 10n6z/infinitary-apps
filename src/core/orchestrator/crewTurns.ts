@@ -521,7 +521,7 @@ export class CrewTurns {
     if (!isQuietTurn(task)) this.moveOn(task, inboxIds);
     this.core.facts.broadcastCrewCounts();
     this.core.options.tasks.turns.setActivity(task.id, "running");
-    // A build the host started for its page is left alone while the turn runs.
+    // Still told to older builds whose started build stops delayed; this build stops at once.
     this.core.options.browsers?.turn?.(task.id, true);
   }
 
@@ -1523,9 +1523,10 @@ export class CrewTurns {
   }
 
   /**
-   * The turn is over, wherever it goes idle: a build whose browser stopped
-   * during it stops now (docs/task-browser.md, "Starting a page again"),
-   * and a waiting client counts from here (`letGoIdleClients`).
+   * The turn is over, wherever it goes idle: older builds end a started build
+   * whose browser stopped during it, while this build stopped it at once
+   * (docs/task-browser.md, "Starting a page again"); a waiting client counts
+   * from here (`letGoIdleClients`).
    */
   private turnEnded(taskId: string): void {
     const task = this.core.tasks.get(taskId);

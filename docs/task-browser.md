@@ -1138,6 +1138,9 @@ so stopping it ends exactly the programs it started,
 even after the shell that started them exited,
 without `taskkill /T` reaching an unrelated program that reused a PID (`docs/windows.md`,
 "Task programs under one memory ceiling").
+On other systems the host drops its record when the shell exits,
+as before,
+so a stop signals only a process group whose shell it still holds and never a process-group id the system reused for an unrelated program.
 The crew's turn owner still tells the task's browsers when each turn begins and wherever it goes idle,
 an ongoing personal turn included (`CrewTurns`,
 through the supervisor's `browsers.turn`),
@@ -2245,7 +2248,6 @@ and a wait that runs out stopping its group,
 and a start whose folder is gone failing at once with the reason in its log,
 the corrected start then running;
 a build stopped at once when its browser stops during a turn and a fresh build serving changed content when it starts again,
-a listener stopped even after its shell exited,
 and one stopped at once with no turn running or at a close mid-turn.
 `pageStarts.windows.integration.test.ts` runs the same start on Windows in the Windows check's tests job:
 a real Node loopback listener under Git Bash,
