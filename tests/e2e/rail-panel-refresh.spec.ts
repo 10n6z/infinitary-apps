@@ -9,14 +9,12 @@ import { type LaunchedApp, launchApp } from "./launch";
 import { recordPanel } from "./panelRecorder";
 
 /**
- * A rail panel keeps what it shows while its page is replaced (INF-21957).
- * The captain: "my left rail would occasionally flash for a split second. it
- * feels like a panel rendered itself empty briefly and quickly refreshed. we
- * need to avoid this".
+ * INF-21957: a rail panel must never show empty for a moment while it
+ * refreshes, so it keeps what it shows while its page is replaced.
  *
- * Data: two panels of the captain's own in a fresh data folder, each saying
- * what its store holds, and null before its first read, as the captain's
- * panels do. Tally is folded; Builds is open. Done when no frame drawn while
+ * Data: two personal panels in a fresh data folder, each saying
+ * what its store holds, and null before its first read, as
+ * personal panels do. Tally is folded; Builds is open. Done when no frame drawn while
  * Tally's page is born again, or while Builds takes a saved file, lost the
  * header's words or the page. Portable: the same window on Linux and the Mac.
  * Shared resources: none.

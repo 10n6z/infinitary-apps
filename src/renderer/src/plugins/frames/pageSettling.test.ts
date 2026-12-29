@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PageSettling } from "./pageSettling";
 
 /**
- * INF-21957, the captain: "it feels like a panel rendered itself empty briefly and quickly refreshed. we need to
- * avoid this". A page is taken for current only once it has drawn what it first asked for.
+ * INF-21957: a rail panel must never show empty for a moment while it refreshes.
+ * A page is taken for current only once it has drawn what it first asked for.
  */
 beforeEach(() => {
   vi.useFakeTimers();

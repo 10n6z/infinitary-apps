@@ -128,8 +128,8 @@ describe("what a panel keeps for its next page", () => {
 });
 
 /**
- * INF-21957, the captain: "my left rail would occasionally flash for a split second. it feels like a panel rendered
- * itself empty briefly and quickly refreshed. we need to avoid this". A page born again says it holds nothing before
+ * INF-21957: a rail panel must never show empty for a moment while it refreshes.
+ * A page born again says it holds nothing before
  * its first read, so its words wait until it has settled, and are then taken as they are.
  */
 describe("what a panel's next page says before it has read anything", () => {

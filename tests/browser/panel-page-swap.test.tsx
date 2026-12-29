@@ -7,9 +7,8 @@ import { NOTES, notesFailedText, notesWindow } from "./notesPanel";
 import { openSize, openWindow } from "./window";
 
 /**
- * INF-21957, the captain: "my left rail would occasionally flash for a split
- * second. it feels like a panel rendered itself empty briefly and quickly
- * refreshed. we need to avoid this". A panel's old page was dropped as its new
+ * INF-21957: a rail panel must never show empty for a moment while it refreshes.
+ * A panel's old page was dropped as its new
  * one was asked for, so its place stood blank until the new one had drawn.
  *
  * Data: the Notes panel, its version changed as a saved file changes it. Each

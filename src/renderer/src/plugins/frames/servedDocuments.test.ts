@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { ServedDocuments } from "./servedDocuments";
 
-// Intent: a bug in the page swap (docs/ui-plugins.md): a page mounted again
+// INF-21957, a bug in the page swap (docs/ui-plugins.md): a page mounted again
 // after a stop stayed blank, its document ended before it could load.
 test("a document served before an older commit's effect runs is not ended by it", () => {
   const ended: string[] = [];

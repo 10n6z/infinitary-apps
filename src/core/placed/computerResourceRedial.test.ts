@@ -10,8 +10,8 @@ import { ComputerResources } from "./computerResources";
 import type { WorkDevices } from "./workDevices";
 
 /**
- * INF-21957, the captain: "my left rail would occasionally flash for a split second. it feels like a panel rendered
- * itself empty briefly and quickly refreshed. we need to avoid this". A paired computer whose connection is replaced,
+ * INF-21957: a rail panel must never show empty for a moment while it refreshes.
+ * A paired computer whose connection is replaced,
  * or drops and is dialed again a second later, keeps its last figures on every push while they are under 10 s old.
  */
 it("a paired computer's figures stay on every push while its connection is replaced", async () => {
