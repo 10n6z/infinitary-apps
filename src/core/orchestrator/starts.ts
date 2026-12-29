@@ -63,7 +63,7 @@ import { ReasoningHolds } from "./reasoningHolds";
 import { RequestedStarts } from "./requestedStarts";
 import { readsVersion } from "./reviewCopy";
 import { RoomRetries } from "./roomRetries";
-import { sourceCommitHere } from "./sourceCommit";
+import { sourceCommitHere, sourcesPutAway } from "./sourceCommit";
 import { heldForSourceHome, SourceNotHome, stopForSourceHome } from "./sourceHomeHold";
 import { noModelHere, noModelThere, SpentStarts } from "./spentStarts";
 import { StartFailure, StartSettle, startFailureReason } from "./startSettle";
@@ -180,8 +180,8 @@ export type DispatchOptions = {
   };
   message?: { attachments: readonly AttachmentRef[]; files: readonly MessageFile[] };
   /**
-   * Work this start waits for before it reads the record: the retirement of
-   * the attempt a stronger-model retry replaces. Its claim on the task is
+   * Work this start waits for before it reads the record: the close of the
+   * attempt a stronger-model retry replaces. Its claim on the task is
    * held meanwhile, so a ready sweep passes over the row, asking for no go
    * and waiting for none of that work, and the start runs by itself once
    * the work is done. When that work fails, nothing starts and no go is kept.
@@ -464,6 +464,7 @@ export class CrewStarts {
   }): Promise<{ taskId: string; crewmate: string }> {
     const { taskId, title, brief } = spec;
     if (spec.repoId) await this.core.hostOps.projectChange?.inspect(spec.repoId);
+    await sourcesPutAway(this.core, taskId);
     const repoDir = spec.repoId ? this.core.options.repos.get(spec.repoId)?.path : undefined;
     if (spec.repoId && !repoDir) {
       throw new Error(`The repository for task ${taskId} is no longer registered.`);
@@ -853,6 +854,8 @@ export class CrewStarts {
         spec.attachments ?? [],
         spec.messageFiles ?? [],
       );
+      // The brief names each source's work, and one can have closed since this start began.
+      await sourcesPutAway(this.core, taskId);
       minted = await this.core.briefs.mintBrief(
         taskId,
         typeof brief === "string" ? brief : brief(),
