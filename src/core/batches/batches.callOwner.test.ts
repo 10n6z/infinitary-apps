@@ -21,11 +21,19 @@ it("counts what a pass asks the host as the batch line's, and nothing after it",
   home.approve(PARSER);
   await home.pass();
   const tally = emptyTally();
+  // Work the pass sets off keeps its async context after the pass has settled.
+  let settle = () => {};
+  const settled = new Promise<void>((done) => {
+    settle = done;
+  });
+  let after = Promise.resolve();
   home.host.duringPull = () => {
     countOwn(tally);
+    after = settled.then(() => countOwn(tally));
   };
   await home.pass();
   expect(tally).toMatchObject({ batchLine: 1, app: 0 });
-  countOwn(tally);
+  settle();
+  await after;
   expect(tally).toMatchObject({ batchLine: 1, app: 1 });
 });

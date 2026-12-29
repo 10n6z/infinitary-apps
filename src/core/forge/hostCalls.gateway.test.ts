@@ -18,7 +18,9 @@ import {
 } from "../integrations";
 import { integrationGateway } from "../integrations/integrationGateway";
 import { GithubGatewayService } from "../orchestrator/githubGateway";
+import { RunWatcher } from "../orchestrator/runWatch";
 import { WorkflowEvidenceService } from "../orchestrator/workflowEvidence";
+import { ownRunsWith } from "../tasks/ownRuns";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 import { callsByBatchLine } from "./callOwners";
@@ -491,8 +493,9 @@ it("counts Bitbucket's calls itself, since it names the hour's limit alone, and 
  */
 
 const HEAD = "a".repeat(40);
-/** Runs from here on have not finished; a run's one job is numbered 100,000 past it. */
+/** Runs from here on have not finished until a test ends them; a run's one job is numbered 100,000 past it. */
 const GOING = 90_000;
+type RunState = "going" | "passed" | "failed";
 const jobOf = (run: number) => run + 100_000;
 
 type BulkHost = {
@@ -500,11 +503,14 @@ type BulkHost = {
   limit: number;
   waitsFrom: number;
   minutesLeft: number;
-  answer: (path: string, going: boolean) => unknown;
+  answer: (path: string, state: RunState) => unknown;
   headers: (count: Count) => Record<string, string>;
   job: (run: number) => number;
   rawRun: (run: number) => string;
   other: string;
+  start: { path: string; body: string };
+  /** A comment on another project, which waits for the captain's click. */
+  comment: { path: string; body: string };
 };
 
 const githubHeaders = (count: Count) => ({
@@ -515,10 +521,11 @@ const githubHeaders = (count: Count) => ({
   "x-ratelimit-resource": "core",
 });
 
-function githubRunAnswer(path: string, going: boolean): unknown {
-  const state = going
-    ? { status: "in_progress", conclusion: null }
-    : { status: "completed", conclusion: "success" };
+function githubRunAnswer(path: string, reached: RunState): unknown {
+  const state =
+    reached === "going"
+      ? { status: "in_progress", conclusion: null }
+      : { status: "completed", conclusion: reached === "passed" ? "success" : "failure" };
   const id = Number(/(\d+)(?:\/jobs)?$/.exec(path)?.[1]);
   const shared = { head_sha: HEAD, run_attempt: 1, ...state };
   const job = (run: number) => ({ id: jobOf(run), run_id: run, name: "Tests", ...shared });
@@ -538,14 +545,19 @@ const BULK_HOSTS: Record<keyof typeof HOSTS, BulkHost> = {
     job: jobOf,
     rawRun: (run) => `${RUNS}/${run}`,
     other: "/repos/octo/meter/issues",
+    start: {
+      path: "/repos/octo/meter/actions/workflows/verify.yml/dispatches",
+      body: '{"ref":"fm/task-1","return_run_details":true}',
+    },
+    comment: { path: "/repos/octo/gauge/issues/1/comments", body: '{"body":"Done."}' },
   },
   gitlab: {
     limit: 2000,
     waitsFrom: 1600,
     minutesLeft: 1,
-    answer: (path, going) => {
+    answer: (path, state) => {
       const id = Number(/(\d+)(?:\/jobs)?$/.exec(path)?.[1]);
-      const status = going ? "running" : "success";
+      const status = { going: "running", passed: "success", failed: "failed" }[state];
       const job = (run: number) => ({
         id: jobOf(run),
         name: "tests",
@@ -566,16 +578,22 @@ const BULK_HOSTS: Record<keyof typeof HOSTS, BulkHost> = {
     job: jobOf,
     rawRun: (run) => `/projects/octo%2Fmeter/pipelines/${run}`,
     other: "/projects/octo%2Fmeter/issues",
+    start: { path: "/projects/octo%2Fmeter/pipeline", body: '{"ref":"fm/task-1"}' },
+    comment: { path: "/projects/octo%2Fgauge/issues/1/notes", body: '{"body":"Done."}' },
   },
   bitbucket: {
     // A paid workspace's limit, which Bitbucket scales up to this.
     limit: 10_000,
     waitsFrom: 8000,
     minutesLeft: 60,
-    answer: (path, going) => {
-      const state = going
-        ? { name: "IN_PROGRESS" }
-        : { name: "COMPLETED", result: { name: "SUCCESSFUL" } };
+    answer: (path, reached) => {
+      const state =
+        reached === "going"
+          ? { name: "IN_PROGRESS" }
+          : {
+              name: "COMPLETED",
+              result: { name: reached === "passed" ? "SUCCESSFUL" : "FAILED" },
+            };
       if (path.endsWith("/steps") || path.endsWith("/steps/"))
         return { values: [{ uuid: "{step-1}", name: "Tests", state }] };
       const id = Number(/\/pipelines\/(\d+)$/.exec(path)?.[1]);
@@ -597,18 +615,29 @@ const BULK_HOSTS: Record<keyof typeof HOSTS, BulkHost> = {
     job: () => 1,
     rawRun: (run) => `/repositories/octo/meter/pipelines/${run}`,
     other: "/repositories/octo/meter/refs/branches",
+    start: {
+      path: "/repositories/octo/meter/pipelines",
+      body: '{"target":{"type":"pipeline_ref_target","ref_type":"branch","ref_name":"fm/task-1"}}',
+    },
+    comment: {
+      path: "/repositories/octo/gauge/issues/1/comments",
+      body: '{"content":{"raw":"Done."}}',
+    },
   },
 };
 
-/** A host whose runs, jobs and logs can be read, each answer tagged where the host tags them. */
-function runsHost(kind: keyof typeof HOSTS, count: Count) {
+/** A host whose runs, jobs and logs can be read, each answer tagged where the host tags them; `failed` runs have ended so. */
+function runsHost(kind: keyof typeof HOSTS, count: Count, failed = new Set<number>()) {
   const host = BULK_HOSTS[kind];
   return (path: string, init: RequestInit | undefined): Response => {
     if (path === "/user")
       return Response.json({ login: "octo", username: "octo", nickname: "octo", id: 1 });
     const log = /\/(?:logs|trace|log)$/.test(path);
     const id = Number(/(?:runs|pipelines)\/(?:%7Brun-)?(\d+)/.exec(path)?.[1]);
-    const etag = `"${path}"`;
+    // A job names its run by its own number, 100,000 past it.
+    const run = id || Number(/\/jobs\/(\d+)/.exec(path)?.[1]) - 100_000;
+    const state = failed.has(run) ? "failed" : run >= GOING ? "going" : "passed";
+    const etag = `"${path} ${state}"`;
     const headers = () => ({
       ...host.headers(count),
       ...(kind === "github" && !log ? { etag } : {}),
@@ -618,7 +647,7 @@ function runsHost(kind: keyof typeof HOSTS, count: Count) {
     count.used += 1;
     return log
       ? new Response("12 tests passed", { headers: headers() })
-      : Response.json(host.answer(path, id >= GOING) ?? [], { headers: headers() });
+      : Response.json(host.answer(path, state) ?? [], { headers: headers() });
   };
 }
 
@@ -628,7 +657,11 @@ it.each(["github", "gitlab", "bitbucket"] as const)(
     const host = BULK_HOSTS[kind];
     const used = count(0, host.minutesLeft, host.limit);
     const heardAt = Date.now();
-    const { evidence, gateway, read, readRun, sent } = await home(kind, runsHost(kind, used), 3);
+    const { ctx, evidence, forges, gateway, read, readRun, sent } = await home(
+      kind,
+      runsHost(kind, used),
+      3,
+    );
     used.used = 0;
     const log = await readRun("task-1", 1, host.job(1));
     expect(log.text).toContain("12 tests passed");
@@ -672,10 +705,71 @@ it.each(["github", "gitlab", "bitbucket"] as const)(
     expect((await readRun("task-2", 301)).answered).toBe(true);
     expect((await readRun("task-2", 302)).held).toBe(true);
     expect((await readRun("task-3", 102)).answered).toBe(true);
+    // And the batch line's read, a run's start, and a write the captain clicks.
+    const forge = forges.forgeFor(ctx.repos.get("repo-1"));
+    const line = await callsByBatchLine(
+      () => forge.api?.call("GET", host.rawRun(104)) ?? expect.fail("no gateway"),
+    );
+    expect(line.status).toBe(200);
+    sent.length = 0;
+    await gateway.write("task-1", { method: "POST", ...host.start });
+    expect(sent).toContain(`POST ${host.start.path}`);
+    sent.length = 0;
+    await gateway.write("task-1", { method: "POST", ...host.comment });
+    expect(sent).toEqual([]);
+    const ask = ctx.tasks.get("task-1")?.delivery?.writeAsks?.at(-1)?.id ?? "";
+    expect(await gateway.sendAsk("task-1", ask)).toMatchObject({ ok: true });
+    expect(sent).toEqual([`POST ${host.comment.path}`]);
 
     vi.setSystemTime(back + 1000);
     Object.assign(used, count(0, 60, host.limit));
     expect((await readRun("task-1", 102)).answered).toBe(true);
+  },
+);
+
+it.each(["github", "gitlab", "bitbucket"] as const)(
+  "lets a task past the line read the failed logs of the %s runs it watched and of its change's failed checks",
+  async (kind) => {
+    // The plan's careful note: "A hold set wrong would stop crewmates from reading the checks
+    // they are waiting for." A watch ends as its run does, and only then is the log asked for.
+    const host = BULK_HOSTS[kind];
+    const used = count(0, host.minutesLeft, host.limit);
+    const failed = new Set<number>();
+    const { ctx, evidence, gateway, read, readRun } = await home(
+      kind,
+      runsHost(kind, used, failed),
+      2,
+    );
+    used.used = 0;
+    const watched = [GOING, GOING + 1];
+    for (const run of watched) expect((await readRun("task-1", run)).answered).toBe(true);
+    for (let run = 1; run <= 101; run++) await readRun("task-1", run);
+    used.used = Math.max(used.used, host.waitsFrom - 1);
+    await read("task-2", host.other);
+
+    for (const run of watched) failed.add(run);
+    const watcher = new RunWatcher({
+      tasks: ctx.tasks,
+      inbox: { woken: () => false },
+      read: (taskId, run) => evidence.readWatched(taskId, run),
+      steer: async () => {},
+    });
+    await watcher.poll(Date.now() + MINUTE);
+    expect(ctx.tasks.get("task-1")?.delivery?.runWatches).toEqual([]);
+
+    expect((await readRun("task-1", 102)).held).toBe(true);
+    for (const run of watched) {
+      expect((await readRun("task-1", run)).answered, `run ${run}`).toBe(true);
+      expect((await readRun("task-1", run, host.job(run))).text).toContain("12 tests passed");
+      expect(await gateway.read("task-1", { path: host.rawRun(run) })).toContain('"status": 200');
+    }
+    // A run that a failed check of its change ran in is its own too, though never watched.
+    failed.add(103);
+    ctx.tasks.delivery.recordChangeEvidence("task-1", {
+      ownRuns: ownRunsWith(ctx.tasks.get("task-1")?.delivery, [103]),
+    });
+    expect((await readRun("task-1", 103, host.job(103))).text).toContain("12 tests passed");
+    expect((await readRun("task-1", 102)).held).toBe(true);
   },
 );
 
@@ -688,10 +782,11 @@ it("counts no run that has not finished as bulk reading", async () => {
   expect((await readRun("task-1", 7)).answered).toBe(true);
 });
 
-it("keeps an hour of two reviews reading 3,300 runs and 3,000 logs under 5,000 calls, with no ordinary read refused", async () => {
-  // INF-18531's hour, 5:16 to 6:16 on December 28: it used all 15,000, about
-  // 2,700 of them by the ordinary work the hour before had alone. Here the
-  // ordinary work is 45 calls a minute, and the reviews ask for theirs in half an hour.
+it("holds two reviews reading 3,300 runs and 3,000 logs once their hour has used 4,000 calls, with no ordinary read refused", async () => {
+  // INF-18531's hour, 5:16 to 6:16 on December 28: it used all 15,000, beside
+  // ordinary work of 2,736 calls, as many as the hour before made alone. The
+  // reviews ask for theirs in half an hour, eight at a time. The captain chose
+  // the 4,000 line alone, knowing that such an hour then ends near 6,000.
   const hour = count(0, 60, 15_000);
   const { ctx, forges, read, readRun, callsLog } = await home(
     "github",
@@ -716,8 +811,8 @@ it("keeps an hour of two reviews reading 3,300 runs and 3,000 logs under 5,000 c
   for (let minute = 0; minute < 60; minute++) {
     vi.setSystemTime(start + minute * MINUTE);
     for (let watch = 0; watch < 10; watch++) await forRound(() => call(fresh()));
-    for (let step = 0; step < 6; step++) await callsByBatchLine(() => call(fresh()));
-    hour.used += 6; // gh, on the same account
+    for (let step = 0; step < 7; step++) await callsByBatchLine(() => call(fresh()));
+    hour.used += minute % 5 < 3 ? 7 : 6; // gh, on the same account: 396 in the hour
     for (const task of ordinary)
       for (let ask = 0; ask < 2; ask++) {
         const answer = await read(task, fresh());
@@ -727,24 +822,32 @@ it("keeps an hour of two reviews reading 3,300 runs and 3,000 logs under 5,000 c
     const own = await readRun("task-3", 50_000 + minute);
     if (!own.answered) refused.push(own.text);
     if (minute < 3 || minute >= 33) continue;
-    for (const [index, task] of ["task-1", "task-2"].entries())
-      for (let ask = 0; ask < 55; ask++) {
-        const run = 1 + index * 1650 + (minute - 3) * 55 + ask;
-        const reads = [await readRun(task, run)];
-        if (ask < 50) reads.push(await readRun(task, run, jobOf(run)));
-        for (const answer of reads) {
-          bulk += 1;
-          if (answer.answered) continue;
-          heldBulk += 1;
-          refusal ||= answer.text;
-        }
+    const asked = ["task-1", "task-2"].flatMap((task, index) =>
+      Array.from({ length: 55 }, (_, ask) => 1 + index * 1650 + (minute - 3) * 55 + ask).flatMap(
+        (run, ask) => [
+          { task, run, job: undefined },
+          ...(ask < 50 ? [{ task, run, job: jobOf(run) }] : []),
+        ],
+      ),
+    );
+    const reader = async () => {
+      for (let read = asked.shift(); read; read = asked.shift()) {
+        const answer = await readRun(read.task, read.run, read.job);
+        bulk += 1;
+        if (answer.answered) continue;
+        heldBulk += 1;
+        // Past the even share first (INF-18690), and by the plan's line from 4,000 on.
+        refusal = answer.text;
       }
+    };
+    await Promise.all(Array.from({ length: 8 }, reader));
   }
   expect(bulk).toBe(6300);
   expect(refused).toEqual([]);
-  expect(hour.used).toBeLessThan(5000);
-  // The reviews had what the ordinary work leaves, not nothing.
-  expect(bulk - heldBulk).toBeGreaterThan(700);
+  // All the reviews' calls came under the line, but for the few already on their way at it.
+  expect(hour.used - 2736).toBeLessThan(4000);
+  expect(hour.used).toBeLessThan(6500);
+  expect(bulk - heldBulk).toBeGreaterThan(1000);
   expect(refusal).toContain(`can be read at ${new Date(hour.resetAt).toISOString()}`);
 
   const high = hour.used;
@@ -755,11 +858,11 @@ it("keeps an hour of two reviews reading 3,300 runs and 3,000 logs under 5,000 c
   // The hour's line accounts for every call of it.
   const line = callsLog().trim();
   expect(line).toContain(`${ended} github.example.com core: highest ${high} of 15000 in the hour`);
-  expect(line).toContain("watches 600, batch line 360, other app work 0, ");
-  expect(line).toContain("outside the app 360, ");
+  expect(line).toContain("watches 600, batch line 420, other app work 0, ");
+  expect(line).toContain("outside the app 396, ");
   const [, tasks, first, second, third] =
     /tasks (\d+) \(task-(?:1|2) (\d+), task-(?:1|2) (\d+), task-3 (\d+), /.exec(line) ?? [];
-  expect(Number(tasks)).toBe(high - 600 - 360 - 360);
+  expect(Number(tasks)).toBe(high - 600 - 420 - 396);
   expect(Number(third)).toBe(240);
   // Beside the two reviews, ten tasks' two reads a minute and one's run, which is two calls.
   expect(Number(first) + Number(second)).toBe(Number(tasks) - 10 * 2 * 60 - 2 * 60);

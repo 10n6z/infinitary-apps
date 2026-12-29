@@ -1210,16 +1210,20 @@ A task has no fixed number of calls: how many it may make follows how many the s
 - **Bulk reading waits.**
   Other programs on the account, `gh` among them, stop at 5,000 calls an hour where the app's own sign-in may go on to 15,000,
   so one task reading old runs and logs could stop them all.
-  A task that has read more than 100 finished runs or logs in the hour (`BULK_READS_LIMIT`) waits for the next one before it reads another:
-  once 4,000 calls are used (`BULK_CEILING`, four fifths of those 5,000),
-  and before that while everyone else's calls, at the last ten minutes' rate, would take the hour to 4,500 by its end (`CALLS_CEILING`).
+  A task that has read more than 100 finished runs or logs in the hour (`BULK_READS_LIMIT`) waits for the next one before it reads another,
+  once 4,000 calls are used (`BULK_CEILING`,
+  four fifths of those 5,000).
   The refusal says when reads return.
-  The earlier wait is needed because ordinary work goes on after bulk reading stops:
-  the hour this rule is measured on had about 2,000 such calls still to come when bulk reading alone reached 4,000.
+  Ordinary work goes on after that, so a busy hour can still pass 5,000 and stop `gh`:
+  the hour this rule is measured on ends near 6,000 of the sign-in's 15,000 with it, where it used them all without.
+  The captain chose this over an earlier wait, which kept such an hour under 5,000 but held a day's review of 1,100 to 1,900 logs to about 100 an hour.
   Runs and logs count alike whether `read_workflow` or `github_read` names them; lists of runs do not count, nor does a run `read_workflow` finds unfinished.
-  Nobody else waits for this rule: a task under 100, a run the task watches, one it already read this hour, the watches, a run's start, the batch line and what the captain clicks go on.
+  Nobody else waits for this rule: a task under 100, the task's own runs, one it already read this hour, the watches, a run's start, the batch line and what the captain clicks go on.
+  A task's own runs are those it watches or watched, and those its change's failed checks ran in (`ownRuns`, `src/core/tasks/ownRuns.ts`):
+  a watch ends as its run does, and its wake then asks for the failed log.
+  They are told by the run's number, so `github_read` of a job by its own path, which names no run, counts as any other log, and the refusal names `read_workflow`.
   A read a kept answer settles is never held, since it costs nothing: a log in `KeptJobLogs`, and a finished run or job whose kept answer GitHub confirms with a 304 (`ConditionalGets.settled`).
-  On GitLab the count is its minute or a server's period, and on Bitbucket its hour, each with four fifths and nine tenths of the whole limit.
+  On GitLab the count is its minute or a server's period, and on Bitbucket its hour, each with four fifths of the whole limit.
 - **Each host.**
   GitLab counts by the minute, or by the period a server's administrator set, and is shared within it.
   Its `RateLimit-Limit` is scaled to a minute whatever the period, so the limit is the calls observed and remaining together (`gitlabLimitIn`).

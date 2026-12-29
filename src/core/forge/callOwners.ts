@@ -40,16 +40,12 @@ export type CallTally = {
 
 export const emptyTally = (): CallTally => ({ batchLine: 0, app: 0, tasks: new Map(), free: 0 });
 
-/** Counts one call for whoever is making it; answers the task's id when a task is. */
-export function countOwn(tally: CallTally): string | undefined {
+/** Counts one call for whoever is making it. */
+export function countOwn(tally: CallTally): void {
   const owner = owners.getStore();
   if (!owner?.open) tally.app += 1;
   else if (owner.task === undefined) tally.batchLine += 1;
-  else {
-    tally.tasks.set(owner.task, (tally.tasks.get(owner.task) ?? 0) + 1);
-    return owner.task;
-  }
-  return undefined;
+  else tally.tasks.set(owner.task, (tally.tasks.get(owner.task) ?? 0) + 1);
 }
 
 export function addTally(into: CallTally, more: CallTally): void {

@@ -52,6 +52,7 @@ import { ANSWER_WHOLE_MAX_CHARACTERS } from "../session/answerFiles";
 import { fitsWhole } from "../session/answerPages";
 import { progressCounter } from "../session/requestLimit";
 import { storyLedgers } from "../storage/changeProjection";
+import { isOwnRun } from "../tasks/ownRuns";
 import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import {
@@ -1548,10 +1549,10 @@ export class GithubGatewayService {
       try {
         const call = () => this.callBy(taskId, api, { method, path }, body);
         if (!read) return await call();
-        const watches = this.options.tasks.get(taskId)?.delivery?.runWatches ?? [];
-        const watched = watches.some((watch) => watch.runId === read.run);
+        const own =
+          read.run !== undefined && isOwnRun(this.options.tasks.get(taskId)?.delivery, read.run);
         return await readingRun(
-          { caller: taskId, place: api.place, item: watched ? undefined : read.item },
+          { caller: taskId, place: api.place, item: own ? undefined : read.item },
           async () => {
             const value = await call();
             return { value, finished: value.status < 300 };

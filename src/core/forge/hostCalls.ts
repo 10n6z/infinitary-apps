@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ChangeRequestKind } from "@shared/forgeKinds";
 import { servedNumber } from "@shared/i18n/format";
+import { appTool } from "../axi/appToolWords";
 import {
   addTally,
   type CallTally,
@@ -171,8 +172,7 @@ const SAID: Record<ChangeRequestKind, (headers: Headers) => Said | undefined> = 
 /** One caller in a window: when it last asked, and what it sent since the sharing began. */
 type Caller = { last: number; sent: number };
 
-/** `tasks` is what each task had spent by then. */
-type Reading = { at: number; used: number; rounds: number; tasks: Map<string, number> };
+type Reading = { at: number; used: number; rounds: number };
 
 type Window = {
   resource: string;
@@ -267,8 +267,6 @@ export class CallsHeld extends ForgeError {
 export type RunRead = {
   /** Names the run or log, so reading it again is no second one. */
   item: string;
-  /** Its first counted call was let go, so the rest of the same read is not held as bulk. */
-  begun?: boolean;
   /** The windows this read added its item to. */
   added?: Window[];
 };
@@ -297,7 +295,6 @@ export async function readingRun<T>(
   };
   let finished = false;
   try {
-    // `bulkWaits` tells everyone else's rate by leaving out what bulk readers spent as their own.
     const answer = await callsByTask(caller, () => asking.run(store, run));
     finished = answer.finished;
     return answer.value;
@@ -454,7 +451,6 @@ export class HostCalls {
         at: now,
         used: window.used,
         rounds: window.rounds,
-        tasks: new Map(window.tally.tasks),
       });
     // The last reading before the rate's reach stays: the count the rate starts from.
     while ((window.readings[1]?.at ?? now) <= now - RATE_MS) window.readings.shift();
@@ -479,7 +475,7 @@ export class HostCalls {
       const headed = headedPast(window, now);
       window.sharing ||= headed;
       if (!call.kept) {
-        if (call.run && !call.run.begun && bulkWaits(window, call.caller, call.run.item, now))
+        if (call.run && bulkWaits(window, call.caller, call.run.item))
           throw new CallsHeld(bulkRefusal(window, call.caller, call.place));
         const caller = callerIn(window, call.caller, now);
         if (headed && caller.sent >= shareOf(window, now))
@@ -579,15 +575,12 @@ function spend(window: Window, counted: boolean): void {
     if (window.resource === "graphql") round.points = window;
     return;
   }
-  const task = countOwn(window.tally);
-  if (task !== undefined)
-    window.readings.at(-1)?.tasks.set(task, window.tally.tasks.get(task) ?? 0);
+  countOwn(window.tally);
 }
 
 /** Notes that a caller reads this run or log in the window; `readingRun` takes one back that is not finished. */
 function runIn(window: Window, caller: string, run: RunRead | undefined): void {
   if (!run) return;
-  run.begun = true;
   const read = window.runsRead.get(caller) ?? new Set();
   window.runsRead.set(caller, read);
   if (read.has(run.item)) return;
@@ -610,11 +603,11 @@ function rateBase(window: Window, now: number): { base: Reading; over: number } 
   const from = now - RATE_MS;
   const startedAt = window.resetAt - HOUR_MS;
   const first = window.readings.findLast((reading) => reading.at <= from) ??
-    window.readings[0] ?? { at: now, used: window.used, rounds: window.rounds, tasks: new Map() };
+    window.readings[0] ?? { at: now, used: window.used, rounds: window.rounds };
   // An hour that began within the reach began at no calls, whenever the app first heard of it.
   const base =
     window.hourly && first.at > from && startedAt >= from && startedAt < first.at
-      ? { at: startedAt, used: 0, rounds: 0, tasks: new Map() }
+      ? { at: startedAt, used: 0, rounds: 0 }
       : first;
   return { base, over: Math.min(RATE_MS, Math.max(RATE_LEAST_MS, now - base.at)) };
 }
@@ -627,41 +620,25 @@ function headedPast(window: Window, now: number): boolean {
   return projected >= ceilingOf(window);
 }
 
-const readsInBulk = (window: Window, caller: string) =>
-  (window.runsRead.get(caller)?.size ?? 0) > BULK_READS_LIMIT;
-
-/** Whether bulk reading has had its part of the window: `BULK_CEILING` of what other programs on the account may use. */
-const bulkSpent = (window: Window) =>
-  window.used + window.going >= Math.floor(window.most * BULK_CEILING);
-
 /**
  * Whether a caller past `BULK_READS_LIMIT` waits for the next window before
- * it reads one more finished run or log: once `bulkSpent`, and before that
- * while everyone else's calls, at the last ten minutes' rate, would take the
- * window to `CALLS_CEILING` of what other programs on the account may use.
- * The second keeps the rest of the hour's ordinary work under that line: the
- * hour in INF-18531's plan had about 2,000 such calls left to make when bulk
- * reading alone reached 4,000.
+ * it reads one more finished run or log: once the window has used
+ * `BULK_CEILING` of what other programs on the account may use, and never
+ * before. The captain chose that line alone: an earlier wait, for what
+ * everyone else was still to call in the hour, stopped a day's review at
+ * about 100 logs an hour.
  */
-function bulkWaits(window: Window, caller: string, item: string, now: number): boolean {
-  if (!readsInBulk(window, caller) || window.runsRead.get(caller)?.has(item)) return false;
-  if (bulkSpent(window)) return true;
-  const { base, over } = rateBase(window, now);
-  let bulk = 0;
-  for (const [task, calls] of window.tally.tasks)
-    if (readsInBulk(window, task)) bulk += calls - (base.tasks.get(task) ?? 0);
-  const others = Math.max(0, window.used - base.used - bulk) / over;
-  const projected = window.used + window.going + others * (window.resetAt - now);
-  return projected >= Math.floor(window.most * CALLS_CEILING);
+function bulkWaits(window: Window, caller: string, item: string): boolean {
+  const read = window.runsRead.get(caller);
+  if (!read || read.size <= BULK_READS_LIMIT || read.has(item)) return false;
+  return window.used + window.going >= Math.floor(window.most * BULK_CEILING);
 }
 
 /** Why one more finished run or log was not read, and when it can be. */
 function bulkRefusal(window: Window, caller: string, place: string): string {
   const back = new Date(window.resetAt).toISOString();
   // i18n-exempt: served to the crewmate as a tool answer
-  const sooner = bulkSpent(window) ? "" : ", or sooner if the others call less";
-  // i18n-exempt: served to the crewmate as a tool answer
-  return `Not sent: you have read ${servedNumber(window.runsRead.get(caller)?.size ?? 0)} finished runs and logs on this count, and ${servedNumber(window.used)} of the ${servedNumber(window.most)} calls to ${place} that every program on this sign-in can share are used, so the rest is kept for other work. More finished runs and logs can be read at ${back}${sooner}. Runs and logs you already read, a run you watch and your other calls do not wait for this.`;
+  return `Not sent: you have read ${servedNumber(window.runsRead.get(caller)?.size ?? 0)} finished runs and logs on this count, and ${servedNumber(window.used)} calls to ${place} are used on this sign-in. Past ${servedNumber(Math.floor(window.most * BULK_CEILING))}, the rest is kept for other work. More finished runs and logs can be read at ${back}. Runs and logs you already read, runs you watch or watched, those your change's failed checks ran in and your other calls do not wait for this. Read such a run's log with ${appTool("read_workflow")} by its run and job: a job's own path does not say which run it is in.`;
 }
 
 /**
@@ -746,9 +723,8 @@ export function runReadIn(path: string): { item: string; run?: number } | undefi
       path,
     ) ?? [];
   if (!project || !build) return undefined;
-  return step
-    ? { item: logItem(step, `${project}:${build}`) }
-    : { item: runItem(build, project), run: Number(build) };
+  const item = step ? logItem(step, `${project}:${build}`) : runItem(build, project);
+  return { item, run: Number(build) };
 }
 
 /** Names a run for `RunRead.item`; `within` is where its number is its own, if not the whole host. */

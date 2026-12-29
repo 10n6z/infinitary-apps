@@ -25,6 +25,7 @@ import { zipFile } from "../forge/zipFile";
 import { isUnder, packedBytes, type ZipEntry, zipEntries, zipOf } from "../forge/zipParts";
 import { evidenceDirectory, writeEvidenceFile } from "../tasks/evidenceFile";
 import { sha256OfFile } from "../tasks/handoverFiles";
+import { isOwnRun } from "../tasks/ownRuns";
 import { TaskService } from "../tasks/taskService";
 import { ArtifactFolderError, writeArtifact } from "../workspace/artifacts";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -149,7 +150,7 @@ export class WorkflowEvidenceService {
 
   /**
    * One read of a run, or of a job's log, as the task's own calls, each asking
-   * before it is sent (`readingRun`). A run the task watches and a log already
+   * before it is sent (`readingRun`). The task's own run and a log already
    * kept are no part of its bulk reading.
    */
   private asking<T>(
@@ -160,9 +161,7 @@ export class WorkflowEvidenceService {
     read: () => Promise<{ value: T; finished: boolean }>,
   ): Promise<T> {
     const { forge, project, logsOf, forkSource } = context;
-    const watched = this.options.tasks
-      .get(taskId)
-      ?.delivery?.runWatches?.some((watch) => watch.runId === runId);
+    const own = isOwnRun(this.options.tasks.get(taskId)?.delivery, runId);
     const kept =
       jobId !== undefined &&
       [logsOf, forkSource?.()?.logsOf].some(
@@ -176,7 +175,7 @@ export class WorkflowEvidenceService {
       {
         caller: taskId,
         place: forge.place ?? forge.host ?? "",
-        item: watched || kept ? undefined : item,
+        item: own || kept ? undefined : item,
       },
       read,
     );
