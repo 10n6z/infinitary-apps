@@ -13,7 +13,6 @@ extension PhoneJourney {
         let merge = try await home("merge-card")
         XCTAssertTrue(cardHeading(try XCTUnwrap(merge["title"] as? String)).waitForPresence(timeout: 10), app.debugDescription)
         waitForShownBodyRevealed()
-        waitForShownBodyRevealed(facts: true)
         var failures: [String] = []
         let box = keyboardInput("message-box"), reply = keyboardInput("card-reply")
         let scroll = app.scrollViews["card-scroll"].firstMatch

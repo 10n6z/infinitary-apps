@@ -567,7 +567,11 @@ Until the body reports drawn, its web view is a 48-point placeholder that clips 
 The page itself never hides the body: on iOS 27.0, a frame hidden from accessibility inside the page stays hidden after it is shown (INF-1651).
 Native code reveals the body from the web view's own layout once its bounds hold the drawn height, never from the SwiftUI update that reads it, which runs before that layout; the footer choices and a note's one button enable at the same moment (INF-1574, INF-14163).
 The shown pane publishes `frame-drawn` for journeys from `CardWebHost.cardReady`, the same value its buttons, answers count and swipes read.
-`waitForShownBodyRevealed` requires that marker, or the separate facts host's `facts-drawn` for a merge card's strip.
+`waitForShownBodyRevealed` requires that marker and, while the shown card holds a merge card's facts strip, the strip's own `facts-drawn`.
+The strip is a second page that draws after the body,
+and its height can move the choices from the foot into the scroller,
+which builds each of them again,
+so a step that presses a choice before then can find it with no tap point.
 A revision of the card being read,
 such as another row joining an approval card,
 builds its pane again,
