@@ -391,17 +391,14 @@ struct PhonePlanProgress: View {
     let age: String?
 
     var body: some View {
-        PhonePlanProgressRow {
-            Text(count).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize().layoutValue(key: PhonePlanProgressRole.self, value: .count)
-            if let skipped {
-                Text(skipped).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize().layoutValue(key: PhonePlanProgressRole.self, value: .count)
-            }
-            Text("·").foregroundStyle(PhoneTheme.muted).fixedSize().accessibilityHidden(true).layoutValue(key: PhonePlanProgressRole.self, value: .dot)
-            Text(step).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("crew-summary-plan")
-                .layoutValue(key: PhonePlanProgressRole.self, value: .step)
-            Text(PhonePlanProgressRow.least(step)).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
-                .layoutValue(key: PhonePlanProgressRole.self, value: .least)
-            if let age { PhoneFactAge(words: age).layoutValue(key: PhonePlanProgressRole.self, value: .age) }
+        HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
+            Text(count).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize()
+            if let skipped { Text(skipped).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize() }
+            Text("·").foregroundStyle(PhoneTheme.muted)
+            Text(step).lineLimit(1).accessibilityIdentifier("crew-summary-plan")
+            Text(PhonePlanProgressRow.least(step)).lineLimit(1).fixedSize().hidden().frame(width: 0).offset(x: -10_000)
+            Spacer(minLength: 0)
+            if let age { PhoneFactAge(words: age) }
         }
     }
 }
