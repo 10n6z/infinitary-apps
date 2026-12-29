@@ -9,6 +9,7 @@ What the first mate is now told:
 - `spawn_crewmate` and `create_task` refuse a filing that names neither a kind nor the read-only or operation constraint, and an `unclear` kind counts as none. The refusal, `undeclaredWorkRefusal` (`src/core/orchestrator/intentBrief.ts`), is the rule's one home: it says the read-only constraint is for work told to post or change nothing, and names the ways that pass. A review, an outside action, the first mate's own work and a panel need no kind.
 - The `kind` field says when it may be left out.
 - The one-call template for a plain fix or change carries `shape.kind`, so its first call passes.
+  On commands the template reads as one line, its shape as `--shape '{"kind":"…"}'` (`inSeatCommands`, `src/core/axi/appToolWords.ts`).
 - The sequences guide says a parent declares its kind too.
 
 The first mate's fixed context grows by about 25 tokens.

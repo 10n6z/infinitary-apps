@@ -478,7 +478,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
             title: "Teach working colors",
             goal: "First run teaches the working and idle colors",
             user_words: "start the color lesson with a fable crewmate",
-            shape: { override_model_id: "claude-fable-5-1" },
+            shape: { kind: "implement", override_model_id: "claude-fable-5-1" },
           },
           undefined,
           undefined,
@@ -1569,6 +1569,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
         title: "Fix the meter",
         goal: "The meter keeps its reading",
         user_words: "fix the meter",
+        kind: "fix",
         // INF-143: this existing independent-work case now declares that it has no blockers.
         blocked_by: [],
         start_policy: "when-ready",

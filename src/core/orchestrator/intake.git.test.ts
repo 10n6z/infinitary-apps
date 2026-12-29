@@ -797,6 +797,7 @@ describe("typed results and branch_from (INF-799 piece 1)", () => {
           constraints: [],
           repo_id: h.repoId,
           branch_from: h.first.key,
+          shape: { kind: "implement" },
         });
         const next = await vi.waitFor(() => {
           const task = h.tasks.list().find((entry) => entry.title === title);
