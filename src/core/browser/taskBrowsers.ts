@@ -1328,6 +1328,7 @@ export class TaskBrowsers {
             return false;
           }
           if ("reach" in decision) browser.reached.add(decision.reach);
+          if (kept && (request.topLevel || request.frame)) this.grants.shownKept(request);
           page("opened");
           return true;
         },
