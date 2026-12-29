@@ -2,8 +2,7 @@ import { inLanguage } from "@shared/i18n/current";
 import { loadLanguage } from "@shared/i18n/load";
 import { said } from "@shared/i18n/said";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { ReadMoveOptions } from "../orchestrator/computerMoves";
-import { taskMoveRefusal } from "./taskRefusal";
+import { type TaskMoveOptions, taskMoveRefusal } from "./taskRefusal";
 import { HOME_MOVE_WORDS } from "./words";
 
 beforeAll(() => loadLanguage("de"));
@@ -73,7 +72,7 @@ describe("the Ready list's words", () => {
 
 describe("a started task's reason in the Ready list", () => {
   it("words a computer's refusal from its saved fact", () => {
-    const read: ReadMoveOptions = {
+    const read: TaskMoveOptions = {
       ok: true,
       from: "This computer",
       destinations: [
@@ -97,7 +96,7 @@ describe("a started task's reason in the Ready list", () => {
 
   it("words a task's own refusal from its saved fact", () => {
     const text = `${HANDLE} stays on Mac mini: Mac mini is out of reach. This computer holds none of its commits, so nothing could continue elsewhere. Wait for Mac mini to be back, or drop the task.`;
-    const read: ReadMoveOptions = {
+    const read: TaskMoveOptions = {
       ok: false,
       text,
       said: said("crewmateMoveNoCommits", { task: HANDLE, computer: "Mac mini" }),
@@ -110,7 +109,7 @@ describe("a started task's reason in the Ready list", () => {
   });
 
   it("says a computer it may not move to cannot take it, and keeps one that stopped answering apart", () => {
-    const read: ReadMoveOptions = {
+    const read: TaskMoveOptions = {
       ok: true,
       from: "This computer",
       destinations: [
@@ -134,7 +133,7 @@ describe("a started task's reason in the Ready list", () => {
   });
 
   it("shows a reason an older computer sent without its fact as it was given", () => {
-    const read: ReadMoveOptions = {
+    const read: TaskMoveOptions = {
       ok: true,
       from: "This computer",
       destinations: [{ id: "mini", name: "Mac mini", unavailable: "Mac mini is busy." }],
@@ -145,7 +144,7 @@ describe("a started task's reason in the Ready list", () => {
   });
 
   it("moves a task the computer can take", () => {
-    const read: ReadMoveOptions = {
+    const read: TaskMoveOptions = {
       ok: true,
       from: "This computer",
       destinations: [{ id: "mini", name: "Mac mini" }],

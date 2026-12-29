@@ -1,8 +1,15 @@
 import * as m from "@shared/i18n/messages.generated";
 import { wordedLine } from "@shared/i18n/said";
-import type { ReadMoveOptions } from "../orchestrator/computerMoves";
+import type { MoveDestination, MoveOptions } from "@shared/tasks";
 import type { LocalTask } from "./outgoing";
 import { HOME_MOVE_WORDS } from "./words";
+
+/** A task's move options as the core reads them, each destination marked `unanswered` when it did not answer. */
+export type TaskMoveOptions =
+  | Extract<MoveOptions, { ok: false }>
+  | (Omit<Extract<MoveOptions, { ok: true }>, "destinations"> & {
+      destinations: (MoveDestination & { unanswered?: true })[];
+    });
 
 /**
  * Whether a started task moves to `to` with the first mate, as its own move
@@ -13,7 +20,7 @@ import { HOME_MOVE_WORDS } from "./words";
  */
 export function taskMoveRefusal(
   handle: string,
-  options: ReadMoveOptions,
+  options: TaskMoveOptions,
   to: string,
 ): Pick<LocalTask, "movable" | "refusal" | "unanswered"> {
   if (!options.ok) return { movable: false, refusal: wordedLine(options) };
