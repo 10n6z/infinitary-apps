@@ -7,9 +7,9 @@ import {
   seedAccountStore,
 } from "../../../tests/e2e/accountFixtures";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { absentKeychain } from "../host";
 import { HandOverJournal } from "../homeMove/handOverJournal";
 import { handOverAccounts, REGISTRY_FILE } from "../homeMove/handOverSignIns";
+import { absentKeychain } from "../host";
 import { servedStartersFile } from "../models/servedStarters";
 import { PiAccountBackend } from "../pi/piAccountBackend";
 import type { QuotaHttp } from "../quota/http";
@@ -90,9 +90,9 @@ async function readAllowance(dataDir: string, mayAsk: boolean): Promise<void> {
 const registryText = (dataDir: string) =>
   readFileSync(join(dataDir, "accounts", REGISTRY_FILE), "utf8");
 const loginOf = (dataDir: string, id: string): unknown =>
-  (JSON.parse(registryText(dataDir)) as { accounts: { id: string; login?: unknown }[] }).accounts.find(
-    (row) => row.id === id,
-  )?.login;
+  (
+    JSON.parse(registryText(dataDir)) as { accounts: { id: string; login?: unknown }[] }
+  ).accounts.find((row) => row.id === id)?.login;
 
 afterEach(() => {
   vi.unstubAllEnvs();

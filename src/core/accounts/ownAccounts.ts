@@ -6,8 +6,8 @@ import {
 import type { CutOff } from "@shared/authFailure";
 import { REFRESH_TOKEN_LAPSED } from "@shared/credentialHealth";
 import { isCustomApiProvider } from "@shared/customApi";
-import { CODEX_PROVIDER_ID } from "@shared/providers";
 import * as m from "@shared/i18n/messages.generated";
+import { CODEX_PROVIDER_ID } from "@shared/providers";
 import {
   KEYCHAIN_VALUE_FAILURE_THERE,
   learnsCredits,
@@ -50,13 +50,13 @@ import {
 } from "../quota/fetchQuota";
 import type { ProviderOutcome } from "../quota/outcome";
 import { claudeAccessOutcome } from "../quota/outcome";
+import { codexLoginHash } from "../quota/providers/codex";
 import {
   type PushedQuotaStore,
   pushedCredits,
   withPushedCredits,
   withRejectedReadings,
 } from "../quota/pushedQuota";
-import { codexLoginHash } from "../quota/providers/codex";
 import type { QuotaRefresh } from "../quota/quotaService";
 import {
   latestSpentWindow,
