@@ -149,6 +149,7 @@ Every reader takes the installed map ("The installed map"), never the catalog's 
 | `firstmate.reply`, Open the conversation | window, run by the shell page | none: chosen by name (conversation, chat, history, reply, message and cards find it too), or a press on a round above the message box, or Enter or Space on its reply line or a card round's name |
 | `call.toggle`, Call your first mate or end the call | window, run by the shell page | ⌥⌘C (voice, talk, phone, speak and hang up find it too); starts a call on the live voice model picked in Settings → Intelligence, or ends the one on (`docs/live-voice.md`) |
 | `call.mute`, Mute or unmute yourself on a call | window, run by the shell page | none: chosen by name (microphone, mic, silence, quiet and voice find it too), or the Mute button, or a tap of the dictation key, during a call (`docs/live-voice.md`, "Mute"); with cards over other apps on, the call's mute key (Control+Shift+M) does the same from any app (`docs/live-voice/mute-key.md`) |
+| `firstmate.interrupt`, Interrupt your first mate | window, run by the shell page | none: chosen by name (stop, cancel, end, stuck and hung find it too), or ⌃C in the message box (Ctrl+C elsewhere, with nothing selected), or the Interrupt button there |
 | `message.take-back`, Revert your last message | window, run by the shell page | none: chosen by name (revert, undo, take back, unsend, retract and message find it too), or the revert icon beside the newest message |
 | `settings.runbooks`, Open Runbooks; `runbooks.open-folder`, Open your runbooks folder | window, run by the shell page | none: chosen by name |
 | `settings.community`, Open Community | window, run by the shell page | none: chosen by name (star, discord, twitter and chat find it too) |
@@ -446,6 +447,8 @@ The main process's own commands, the size keys, are never refused by the page.
   The Help menu's Send Feedback… tells the page the same command.
 - `firstmate.reply`, Open the conversation, goes home and shows the conversation, the stage's third view, at its newest round, or back over the card one of its tiles opened, as a press on the newest round above the input does, after the lines have faded too and before anything has been said (`docs/composer.md` "The conversation").
   It works from Settings too, and before anything has been said it opens the conversation empty.
+- `firstmate.interrupt`, Interrupt your first mate, ends the first mate's turn, as the message box's Interrupt does (`docs/composer.md`, "Interrupting your first mate").
+  It refuses while the first mate is not working, and on a view of another computer whose changes are off or whose app is too old.
 - `message.take-back`, Revert your last message, takes back the newest message while it may be, as the revert icon beside it does (`docs/composer.md` "Taking back").
   It refuses past one minute after the message was sent, once it is taken back, and on a view of another Mac whose changes are off.
 - `settings.community`,
@@ -1188,7 +1191,17 @@ The empty reply field shows Go to the card's reply at its far end until it has f
 A panel's own page shows its commands' keys from `PanelProps.keys` the same ways: the task board's empty Find shows Find on task board's key at its far end until it has focus or words, its Backlog, Done · 7d and Dropped show Show the backlog's, Show done tasks' and Show dropped tasks' inside them after their counts, and a tile's ⋯ names Move the selected task's in its label (`RowMenu`'s `keys`).
 Each names the key in `aria-keyshortcuts` and hides the drawn key from the accessible name.
 A menu's row shows its command's key at its far end the same way (`RowMenu`'s `keys`): the card menu's Find in this card (`cards.find`) and Share… (`cards.share`).
-A key the app holds fixed shows the same way (`fixedKeys`): Esc on Close the viewer, Back from Settings, Restore card (when Maximize or restore card has no key of its own), Abandon a recording, a model's Close in Settings → Intelligence, Close search and Close the project row; ← and → on Previous picture and Next picture; Enter on the message box's Submit; and Ctrl+W on Close window where the app draws its own window buttons.
+A key the app holds fixed shows the same way (`fixedKeys`):
+Esc on Close the viewer,
+Back from Settings,
+Restore card (when Maximize or restore card has no key of its own),
+Abandon a recording,
+a model's Close in Settings → Intelligence,
+Close search and Close the project row;
+← and → on Previous picture and Next picture;
+Enter on the message box's Submit;
+⌃C on its Interrupt (Ctrl+C away from a Mac);
+and Ctrl+W on Close window where the app draws its own window buttons.
 Settings → Appearance's Size row writes the keys Make everything larger and Make everything smaller have now (`sizeKeysWords`).
 The app menu shows the size keys, Check for Updates…'s, Settings…'s, Keyboard Settings…'s and What’s New's keys through `menuAccelerator`.
 Every hint reads the installed map, the same keys the window resolves.
