@@ -40,9 +40,9 @@ const RUNS = [
   ...STATES.map((state) => ({ state, width: 1440, height: 900, suffix: "" })),
   ...STATES.filter((state) => ["revised", "not-run"].includes(state.name)).map((state) => ({
     state,
-    width: 800,
+    width: 960,
     height: 700,
-    suffix: "-800",
+    suffix: "-960",
   })),
 ];
 
