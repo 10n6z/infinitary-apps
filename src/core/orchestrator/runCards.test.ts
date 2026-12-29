@@ -1033,6 +1033,12 @@ describe("a run's card listing only what its run found", () => {
       changeLabel: "inf/merge-approvals-end-when-a-direction-reads-unsure",
     });
 
+  /** Ask for the redraw first: a link write asks for none, and a flush with none asked draws nothing. */
+  const redraw = (h: Harness) => {
+    h.supervisor.cards.scheduleBroadcast();
+    h.supervisor.cards.flushBroadcast();
+  };
+
   it("leaves a question that came out of a fix's report on its own card, and lists the run's own work and what its reports led to", async () => {
     const h = await crew(3);
     const reproduce = await h.ask(0, ALPHA);
@@ -1051,7 +1057,7 @@ describe("a run's card listing only what its run found", () => {
     putsUpChange(h, fix.taskId);
     const found = await h.ask(1, ALPHA);
     h.tasks.graph.insertLink(found.taskId, fix.taskId, "discovered-from", "crewmate", 1);
-    h.supervisor.cards.flushBroadcast();
+    redraw(h);
     expect(rowsOf(h)).toEqual([fix.cardId]);
     expect(stands(h, found.cardId)).toBe(true);
   });
@@ -1099,7 +1105,7 @@ describe("a run's card listing only what its run found", () => {
     putsUpChange(h, fix.taskId);
     const takeover = await h.ask(1, fromReportOf(fix.taskId));
     h.tasks.graph.link(fix.taskId, takeover.taskId, "replaced-by", "firstmate");
-    h.supervisor.cards.flushBroadcast();
+    redraw(h);
     expect(rowsOf(h)).toEqual([fix.cardId, takeover.cardId]);
   });
 
@@ -1143,7 +1149,7 @@ describe("a run's card listing only what its run found", () => {
       priority: 30,
       createdAt: Date.now(),
     });
-    h.supervisor.cards.flushBroadcast();
+    redraw(h);
     return cardId;
   };
 
@@ -1158,7 +1164,7 @@ describe("a run's card listing only what its run found", () => {
     expect(rowsOf(h)).not.toContain(asked);
     expect(stands(h, asked)).toBe(true);
     // The run's own work started again is still about what the run found.
-    const again = askedAgain(h, run.taskId, "run-again");
+    const again = askedAgain(h, run.taskId, "own-again");
     expect(rowsOf(h)).toContain(again);
   });
 
@@ -1183,7 +1189,7 @@ describe("a run's card listing only what its run found", () => {
     const next = await h.ask(2, fromReportOf(fix.taskId));
     expect(rowsOf(h)).toEqual([run.cardId, fix.cardId, next.cardId]);
     putsUpChange(h, fix.taskId);
-    h.supervisor.cards.flushBroadcast();
+    redraw(h);
     expect(stands(h, next.cardId)).toBe(true);
     expect(rowsOf(h)).toEqual([run.cardId, fix.cardId]);
     expect(runCardOf(h.cards())?.body).not.toContain("inf-run-finished");
