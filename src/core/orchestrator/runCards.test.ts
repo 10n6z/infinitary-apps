@@ -63,7 +63,7 @@ const RUN_CARD = runCardIdOf("r-intake");
 const question = (n: number) => ({
   title: `Which reply goes on issue #${130 + n}?`,
   body: `<p>Issue #${130 + n} has two drafted replies.</p>`,
-  asking: true,
+  asking: true as const,
   actions: [
     { id: "short", label: "Post the short reply", default: true },
     { id: "long", label: "Post the long reply" },
