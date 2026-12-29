@@ -220,4 +220,36 @@ describe("a held story note whose approval the app gave itself ends before the m
     );
     expect(at.supervisor.cards.place(noteId)).toEqual({ place: "on_stack" });
   });
+
+  it("gets its buttons back when the captain's words turn merging on its own off through a policy edit", async () => {
+    const at = await ready("green", true, {
+      mergePullRequest: async () => ({
+        ok: false,
+        text: "Cannot merge yet - a check is still running.",
+        notGreen: true,
+        stop: "checks",
+      }),
+    });
+    vi.mocked(at.supervisor.facts.taskAutonomy).mockReturnValue(true);
+    await at.call({ id: "merge-meter" });
+    await tick();
+    const approval = () => at.tasks.get(at.taskId)?.delivery?.mergeAuthorization;
+    const noteId = approval()?.card.id ?? "";
+    await endTurn(at.crewmate, at.taskId);
+    expect(at.supervisor.cards.get(noteId)?.body).toContain("Merges on its own");
+
+    const record = at.tasks.get(at.taskId);
+    const before = record ? at.tasks.policiesOf(record) : null;
+    at.tasks.updateFields(at.taskId, { policies: { autonomy: false } }, "firstmate");
+    at.supervisor.policiesChanged(at.taskId, { autonomy: false }, before);
+    await tick();
+    expect(approval()).toMatchObject({ status: "invalidated", issuer: "autonomy" });
+    const card = at.supervisor.cards.get(noteId);
+    expect(card?.actions.some((action) => action.effect?.kind === "merge")).toBe(true);
+    expect(card?.body).not.toContain("Merges on its own");
+    expect(card?.body).toContain(
+      "The app's approval of this merge ended: this task no longer merges on its own.",
+    );
+    expect(at.supervisor.cards.place(noteId)).toEqual({ place: "on_stack" });
+  });
 });

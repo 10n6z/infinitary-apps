@@ -340,7 +340,8 @@ a hold,
 or the direction no longer approving the version still on offer.
 The card loses its merging line, gets back the buttons its approved offer showed,
 ends with one muted line saying why the approval ended,
-and reads its checks again (`CrewmateCardMerges.giveBack`, which `KeptApproval.endAuthorization` calls through `appApprovalEnded`).
+and reads its checks again (`CrewmateCardMerges.giveBack`, which `KeptApproval.endAuthorization` calls through `appApprovalEnded`,
+and `CrewSupervisor.policiesChanged` calls when a policy edit that turns merging on its own off ended the approval itself).
 A newer version still gets a new card, and a card its crewmate already replaced stays as it is.
 Its Activity line names the hold that refused it in the reader's language, for a local merge and for one where the project lives alike (`mergeHoldSaid` and `plainProblem`'s merge hold rules, #1408).
 Any other refusal carries its reason as a fact (`PrOutcome.plainSaid`),
