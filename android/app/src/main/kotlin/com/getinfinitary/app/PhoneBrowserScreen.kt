@@ -559,7 +559,10 @@ private fun PhoneBrowserSurface(
     KeyboardLeaves(up = keyboardUp, wanted = held && keyboard, asked = asked) { onKeyboard(false) }
 }
 
-/** How long a wanted keyboard that left may take to come back. The slowest return seen on a hosted emulator took 1.7 s. */
+/**
+ * How long a wanted keyboard that left may take to come back. The slowest on a hosted tablet emulator took 1.8 s,
+ * and one whose keyboard app had been frozen for 3 s took longer.
+ */
 internal const val KEYBOARD_RETURNS_MS = 2_000L
 
 /**
