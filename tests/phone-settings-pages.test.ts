@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import vm from "node:vm";
 import { computeNextFire } from "@core/orchestrator/scheduleTimes";
 import type { AutomationList } from "@shared/automation";
@@ -7,6 +5,7 @@ import type { MineItem, ShareStart } from "@shared/listingShare";
 import type { ListedAddAnswer, ListedAsk, ListedFound } from "@shared/listings";
 import type { RunbookView } from "@shared/runbooks";
 import { expect, test, vi } from "vitest";
+import { phoneFile } from "./helpers/phoneFiles";
 import { startPhoneHome } from "./helpers/phoneHome";
 import {
   morningSpec,
@@ -124,13 +123,7 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
   });
   try {
     const context = vm.createContext({});
-    vm.runInContext(
-      readFileSync(
-        join(import.meta.dirname, "../ios/Infinitary/InfinitaryApp/SettingsWords.generated.js"),
-        "utf8",
-      ),
-      context,
-    );
+    vm.runInContext(phoneFile("ios/Infinitary/InfinitaryApp/SettingsWords.generated.js"), context);
     const build = vm.runInContext("PhoneSettingsWords.page", context) as (
       name: string,
       input: string,
