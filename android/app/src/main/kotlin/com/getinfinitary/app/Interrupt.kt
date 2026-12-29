@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
@@ -79,12 +77,12 @@ internal fun QuietNotice(session: PhoneSession, canChange: Boolean) {
 
 /** Beside a reply that says Interrupted: puts that message back to the first mate. A phone that may change nothing draws none. */
 @Composable
-internal fun TryAgain(session: PhoneSession, ask: String, style: TextStyle) {
+internal fun TryAgain(session: PhoneSession, ask: String, style: TextStyle, size: Modifier = Modifier) {
     val off by session.changesOff.collectAsState()
     if (off != null) return
     Text(
         PhoneMessages.`shellTryAgain`(), style = style, color = LocalPalette.current.accent, maxLines = 1, softWrap = false,
-        modifier = Modifier.clickable(role = Role.Button) { session.launch { tryAgain(ask) } }.heightIn(min = 24.dp).wrapContentHeight().testTag("try-again"),
+        modifier = Modifier.clickable(role = Role.Button) { session.launch { tryAgain(ask) } }.then(size).testTag("try-again"),
     )
 }
 

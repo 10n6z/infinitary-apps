@@ -372,7 +372,7 @@ fun MessageBox(
         if (!onItsSide) {
             LastRounds(
                 strip, session.call, turnsLeaving, sending != null, busy, cardUp || onTop, openConversation, revertible,
-                stopping = mateTurn?.stopping == true, tryAgain = { ask -> TryAgain(session, ask, PhoneFonts.subheadline) },
+                stopping = mateTurn?.stopping == true, tryAgain = { ask -> TryAgain(session, ask, PhoneFonts.subheadline, Modifier.heightIn(min = 24.dp).wrapContentHeight()) },
                 revert = { ask -> session.launch { takeBack(ask) } }, edit = ::edit, report = { reportingReply = true },
             )
         }
