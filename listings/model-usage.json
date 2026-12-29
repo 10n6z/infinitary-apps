@@ -1,0 +1,17 @@
+{
+  "id": "model-usage",
+  "kind": "panel",
+  "name": "Model usage",
+  "description": "A ring per account and quota window: percent left, reset time and pace. Ship status sums up tasks, computers, limits and decisions; this one covers account limits only, window by window.",
+  "author": "leo1oel",
+  "repository": "https://github.com/leo1oel/model-usage",
+  "repositoryId": 1516064088,
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.1",
+      "commit": "f14a79b1de6cad511632615b7b4b950f84eaa964",
+      "listedOn": "2026-12-29"
+    }
+  ]
+}
