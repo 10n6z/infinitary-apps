@@ -4,10 +4,7 @@ import type { DeviceView } from "@shared/devices";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import {
   AUTOMATIC_COMPUTER,
-  PLACEMENT_DEMANDS,
   PLACEMENT_FACTS_ORDER,
-  type PlacementWait,
-  placementWait,
 } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
 import { RESOURCE_ORDER, type ResourceObservation } from "@shared/resources";
@@ -157,11 +154,13 @@ describe("Automatic placement when the project host is slow to answer", () => {
         status: "queued",
       });
       const answer = await placement.choose(record, ledger, record.title, { kind: "fix" });
-      const expected: PlacementWait = placementWait(
-        [{ name: HERE.This, rejections: ["project-unknown"], capacity: null }],
-        PLACEMENT_DEMANDS.standard,
-      );
-      expect(answer).toMatchObject({ wait: expected });
+      expect(answer).toMatchObject({
+        wait: {
+          kind: "other",
+          words: `${HERE.This}: project access could not be checked`,
+          said: { m: "[list]", a: { "0": "placeReasonProjectUnknownHere" } },
+        },
+      });
     } finally {
       placement.dispose();
       feed.dispose();
@@ -295,14 +294,20 @@ describe("Automatic placement when a computer that runs work finds the project h
         status: "queued",
       });
       const answer = await placement.choose(record, ledger, record.title, { kind: "fix" });
-      const expected: PlacementWait = placementWait(
-        [
-          { name: HERE.This, rejections: ["project-unknown"], capacity: null },
-          { name: macMini.name, rejections: ["project-unknown"], capacity: null },
-        ],
-        PLACEMENT_DEMANDS.standard,
-      );
-      expect(answer).toMatchObject({ wait: expected });
+      expect(answer).toMatchObject({
+        wait: {
+          kind: "other",
+          words: `${HERE.This}: project access could not be checked and Mac mini: project access could not be checked`,
+          said: {
+            m: "[list]",
+            a: {
+              "0": "placeReasonProjectUnknownHere",
+              "1": "placeReasonProjectUnknown",
+              "1.computer": "Mac mini",
+            },
+          },
+        },
+      });
     } finally {
       placement.dispose();
       feed.dispose();
