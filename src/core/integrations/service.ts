@@ -1,6 +1,7 @@
 import type { ReviewVerdict } from "@shared/actionGate";
 import type { ApprovalMode } from "@shared/approvalMode";
 import * as m from "@shared/i18n/messages.generated";
+import { said } from "@shared/i18n/said";
 import {
   INTEGRATION_KIND_NAMES,
   INTEGRATION_NOTICES,
@@ -82,7 +83,7 @@ import {
   sendingRef,
 } from "./connectionRows";
 import { answerWithMedia, saveDeliveredFile } from "./deliveredFile";
-import { eventShown, eventView } from "./eventViews";
+import { eventListen, eventShown, eventView } from "./eventViews";
 import { DENIED_TOOL_WORDS, heldFacts } from "./heldWords";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm, withRan } from "./keptAsks";
 import { KeyHandOver } from "./keyHandOver";
@@ -395,29 +396,11 @@ export class IntegrationsService {
     if (!("connection" in row)) return undefined;
     const spec = row.connection.events?.find((entry) => entry.name === event);
     if (!spec) return undefined;
-    return {
-      integration: row.connection.id,
-      connection: row.ref,
+    return eventListen(row, spec, {
       name: this.names.rowName(row),
-      event: spec.name,
-      label: spec.label,
-      every: spec.every,
-      ...(spec.shared ? { shared: true } : {}),
-      ...(spec.filters ? { filters: [...spec.filters] } : {}),
-      ...(spec.checkFilter ? { checkFilter: spec.checkFilter } : {}),
-      ...(spec.atOnce ? { atOnce: true } : {}),
-      ...(row.settings.paused ? { paused: true } : {}),
       ...this.useOn.listen(row),
-      ...(spec.watches
-        ? {
-            watch: {
-              signIn: row.connection.forgeSignIn ?? row.ref,
-              consent: (filter: Record<string, string> | undefined) =>
-                this.watchConsent(row, spec.name, filter),
-            },
-          }
-        : {}),
-    };
+      consent: (filter) => this.watchConsent(row, spec.name, filter),
+    });
   }
 
   /** Whether a watch may make the read its filter names (`watchConsent`). */
@@ -510,10 +493,26 @@ export class IntegrationsService {
       return audit(asks(named.words), checked, "none", "asked");
     }
     const at = placed ?? { row, view, spec };
-    const { answer, unknown } = await this.run(at.row, at.view.name, at.spec.name, parsed, caller);
+    const { answer: ended, unknown } = await this.run(
+      at.row,
+      at.view.name,
+      at.spec.name,
+      parsed,
+      caller,
+    );
+    const { heldBack, ...answer } = ended;
     audit(answer, at, yes ?? "job", callOutcome(answer, unknown));
     if (placed && caller.kind === "task")
       this.options.jobs?.note(caller.taskId, placedLine(placed, answer, unknown));
+    if (heldBack && caller.kind === "task")
+      this.options.jobs?.note(
+        caller.taskId,
+        said("recordNoteSendHeldBack", {
+          place: at.view.name,
+          call: at.spec.name,
+          why: spansLeftOut(answer.text),
+        }),
+      );
     if (answer.confirm)
       return keepConfirm(
         {

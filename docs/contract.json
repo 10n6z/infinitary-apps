@@ -1539,10 +1539,123 @@
         "properties": {
           "busy": {
             "type": "boolean"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "offered": {
+                    "type": "boolean"
+                  },
+                  "quietMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "stopping": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "offered"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "busy"
+        ]
+      }
+    },
+    "inf:firstmate:interrupt": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "object",
+            "properties": {
+              "turnId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "turnId"
+            ]
+          }
+        ],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 1
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "interrupted",
+              "over"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      }
+    },
+    "inf:firstmate:try-again": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "object",
+            "properties": {
+              "askId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "askId"
+            ]
+          }
+        ],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 1
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "trying",
+              "gone"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
         ]
       }
     },
@@ -3255,6 +3368,7 @@
               "dismiss-question",
               "start-task",
               "start-again",
+              "start-anyway",
               "stop-task",
               "continue-task",
               "drop-task",
@@ -11416,6 +11530,17 @@
           },
           "createdInitialCommit": {
             "type": "boolean"
+          },
+          "firstCommitNotSigned": {
+            "type": "object",
+            "properties": {
+              "unanswered": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "unanswered"
+            ]
           },
           "accountAccessFailed": {
             "type": "array",
@@ -43540,6 +43665,7 @@
                               "decline-move-back",
                               "decline-offer",
                               "retry-firstmate",
+                              "interrupt-firstmate",
                               "try-again",
                               "keep-going-on-credits",
                               "use-saved-reset",
@@ -45700,6 +45826,7 @@
                                 "decline-move-back",
                                 "decline-offer",
                                 "retry-firstmate",
+                                "interrupt-firstmate",
                                 "try-again",
                                 "keep-going-on-credits",
                                 "use-saved-reset",
@@ -52990,6 +53117,7 @@
                                   "decline-move-back",
                                   "decline-offer",
                                   "retry-firstmate",
+                                  "interrupt-firstmate",
                                   "try-again",
                                   "keep-going-on-credits",
                                   "use-saved-reset",
@@ -78792,6 +78920,7 @@
               "google",
               "discord",
               "mcp",
+              "panel",
               "inbox",
               "stand-in"
             ]
@@ -78824,6 +78953,7 @@
                     "google",
                     "discord",
                     "mcp",
+                    "panel",
                     "inbox",
                     "stand-in"
                   ]
@@ -79387,6 +79517,7 @@
                     "google",
                     "discord",
                     "mcp",
+                    "panel",
                     "inbox",
                     "stand-in"
                   ]
@@ -79595,6 +79726,7 @@
                   "google",
                   "discord",
                   "mcp",
+                  "panel",
                   "inbox",
                   "stand-in"
                 ]
@@ -100213,7 +100345,8 @@
                   "busy",
                   "failed",
                   "provider-closed",
-                  "listener-gone"
+                  "listener-gone",
+                  "limited"
                 ]
               }
             },
@@ -100405,7 +100538,8 @@
                     "type": "string",
                     "enum": [
                       "lit",
-                      "missing"
+                      "missing",
+                      "unlit"
                     ]
                   }
                 },
@@ -105901,6 +106035,38 @@
                         }
                       ]
                     },
+                    "start-anyway": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "ok"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "text"
+                          ]
+                        }
+                      ]
+                    },
                     "stop-task": {
                       "oneOf": [
                         {
@@ -106372,6 +106538,27 @@
                       },
                       "required": [
                         "m"
+                      ]
+                    },
+                    "startNow": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "string"
+                        },
+                        "short": {
+                          "type": "string",
+                          "enum": [
+                            "critical",
+                            "warning",
+                            "memory",
+                            "processor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "short"
                       ]
                     }
                   },
@@ -108657,6 +108844,38 @@
                   }
                 ]
               },
+              "start-anyway": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "text"
+                    ]
+                  }
+                ]
+              },
               "stop-task": {
                 "oneOf": [
                   {
@@ -109128,6 +109347,27 @@
                 },
                 "required": [
                   "m"
+                ]
+              },
+              "startNow": {
+                "type": "object",
+                "properties": {
+                  "computer": {
+                    "type": "string"
+                  },
+                  "short": {
+                    "type": "string",
+                    "enum": [
+                      "critical",
+                      "warning",
+                      "memory",
+                      "processor"
+                    ]
+                  }
+                },
+                "required": [
+                  "computer",
+                  "short"
                 ]
               }
             },
@@ -111320,6 +111560,38 @@
                         }
                       ]
                     },
+                    "start-anyway": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "ok"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "text"
+                          ]
+                        }
+                      ]
+                    },
                     "stop-task": {
                       "oneOf": [
                         {
@@ -111791,6 +112063,27 @@
                       },
                       "required": [
                         "m"
+                      ]
+                    },
+                    "startNow": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "string"
+                        },
+                        "short": {
+                          "type": "string",
+                          "enum": [
+                            "critical",
+                            "warning",
+                            "memory",
+                            "processor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "short"
                       ]
                     }
                   },
@@ -113956,6 +114249,38 @@
                         }
                       ]
                     },
+                    "start-anyway": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "ok"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "text"
+                          ]
+                        }
+                      ]
+                    },
                     "stop-task": {
                       "oneOf": [
                         {
@@ -114427,6 +114752,27 @@
                       },
                       "required": [
                         "m"
+                      ]
+                    },
+                    "startNow": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "string"
+                        },
+                        "short": {
+                          "type": "string",
+                          "enum": [
+                            "critical",
+                            "warning",
+                            "memory",
+                            "processor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "short"
                       ]
                     }
                   },
@@ -114952,6 +115298,10 @@
                 }
               },
               "oneTask": {
+                "type": "boolean",
+                "const": true
+              },
+              "anyway": {
                 "type": "boolean",
                 "const": true
               },
@@ -118948,6 +119298,11 @@
                   "returned": {
                     "type": "boolean",
                     "const": true
+                  },
+                  "hold": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   },
                   "own": {
                     "type": "boolean",
@@ -127613,6 +127968,38 @@
                     }
                   ]
                 },
+                "start-anyway": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "const": false
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "text"
+                      ]
+                    }
+                  ]
+                },
                 "stop-task": {
                   "oneOf": [
                     {
@@ -128084,6 +128471,27 @@
                   },
                   "required": [
                     "m"
+                  ]
+                },
+                "startNow": {
+                  "type": "object",
+                  "properties": {
+                    "computer": {
+                      "type": "string"
+                    },
+                    "short": {
+                      "type": "string",
+                      "enum": [
+                        "critical",
+                        "warning",
+                        "memory",
+                        "processor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "computer",
+                    "short"
                   ]
                 }
               },
@@ -130298,6 +130706,38 @@
                     }
                   ]
                 },
+                "start-anyway": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "const": false
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "text"
+                      ]
+                    }
+                  ]
+                },
                 "stop-task": {
                   "oneOf": [
                     {
@@ -130769,6 +131209,27 @@
                   },
                   "required": [
                     "m"
+                  ]
+                },
+                "startNow": {
+                  "type": "object",
+                  "properties": {
+                    "computer": {
+                      "type": "string"
+                    },
+                    "short": {
+                      "type": "string",
+                      "enum": [
+                        "critical",
+                        "warning",
+                        "memory",
+                        "processor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "computer",
+                    "short"
                   ]
                 }
               },
@@ -132985,6 +133446,38 @@
                         }
                       ]
                     },
+                    "start-anyway": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "ok"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "text"
+                          ]
+                        }
+                      ]
+                    },
                     "stop-task": {
                       "oneOf": [
                         {
@@ -133456,6 +133949,27 @@
                       },
                       "required": [
                         "m"
+                      ]
+                    },
+                    "startNow": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "string"
+                        },
+                        "short": {
+                          "type": "string",
+                          "enum": [
+                            "critical",
+                            "warning",
+                            "memory",
+                            "processor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "short"
                       ]
                     }
                   },
@@ -185409,6 +185923,7 @@
                                     "decline-move-back",
                                     "decline-offer",
                                     "retry-firstmate",
+                                    "interrupt-firstmate",
                                     "try-again",
                                     "keep-going-on-credits",
                                     "use-saved-reset",
@@ -188498,6 +189013,9 @@
                   "projects": {
                     "type": "boolean"
                   },
+                  "batches": {
+                    "type": "boolean"
+                  },
                   "tag": {
                     "type": "string"
                   },
@@ -188583,6 +189101,28 @@
               "required": [
                 "key",
                 "name"
+              ]
+            }
+          },
+          "batches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "project": {
+                  "type": "string"
+                },
+                "part": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "project",
+                "part",
+                "text"
               ]
             }
           },
@@ -188857,6 +189397,16 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "runIds": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
                   },
                   "jobId": {
                     "type": "integer",
@@ -202846,6 +203396,11 @@
                             "type": "boolean",
                             "const": true
                           },
+                          "hold": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
                           "own": {
                             "type": "boolean",
                             "const": true
@@ -209850,6 +210405,49 @@
         ]
       }
     },
+    "inf:firstmate:turn": {
+      "payload": {
+        "type": "object",
+        "properties": {
+          "turn": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "offered": {
+                    "type": "boolean"
+                  },
+                  "quietMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "stopping": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "offered"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "turn"
+        ]
+      }
+    },
     "inf:cards": {
       "payload": {
         "type": "array",
@@ -210785,6 +211383,7 @@
                               "decline-move-back",
                               "decline-offer",
                               "retry-firstmate",
+                              "interrupt-firstmate",
                               "try-again",
                               "keep-going-on-credits",
                               "use-saved-reset",
@@ -215680,6 +216279,38 @@
                         }
                       ]
                     },
+                    "start-anyway": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "ok"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "text"
+                          ]
+                        }
+                      ]
+                    },
                     "stop-task": {
                       "oneOf": [
                         {
@@ -216151,6 +216782,27 @@
                       },
                       "required": [
                         "m"
+                      ]
+                    },
+                    "startNow": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "string"
+                        },
+                        "short": {
+                          "type": "string",
+                          "enum": [
+                            "critical",
+                            "warning",
+                            "memory",
+                            "processor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "short"
                       ]
                     }
                   },
@@ -218387,6 +219039,38 @@
                         }
                       ]
                     },
+                    "start-anyway": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "ok"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "text"
+                          ]
+                        }
+                      ]
+                    },
                     "stop-task": {
                       "oneOf": [
                         {
@@ -218858,6 +219542,27 @@
                       },
                       "required": [
                         "m"
+                      ]
+                    },
+                    "startNow": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "string"
+                        },
+                        "short": {
+                          "type": "string",
+                          "enum": [
+                            "critical",
+                            "warning",
+                            "memory",
+                            "processor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "short"
                       ]
                     }
                   },
@@ -231017,7 +231722,8 @@
                   "busy",
                   "failed",
                   "provider-closed",
-                  "listener-gone"
+                  "listener-gone",
+                  "limited"
                 ]
               }
             },
@@ -235717,6 +236423,40 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "leftWith": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "stops": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "keeps": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "stops",
+                      "keeps"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -245468,6 +246208,11 @@
                           "returned": {
                             "type": "boolean",
                             "const": true
+                          },
+                          "hold": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
                           },
                           "own": {
                             "type": "boolean",
