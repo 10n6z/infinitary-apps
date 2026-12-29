@@ -115,10 +115,6 @@ export const CHANGE_PRESSES: { [C in ViewInvokeChannel]?: PressClass<C> } = {
     shows: "nothing",
     why: "An open: the task's browser says whether it takes the page",
   },
-  "inf:card-links:post-switch": {
-    shows: "nothing",
-    why: "The share panel's own switch moves at the press, and moves back if the press fails",
-  },
 };
 
 /**
@@ -212,6 +208,7 @@ export const NOT_YET_MOVED: ReadonlySet<ViewInvokeChannel> = new Set<ViewInvokeC
   "inf:card-links:update",
   "inf:card-links:end",
   "inf:card-links:show-decision",
+  "inf:card-links:post-switch",
   "inf:card-link-input:remove",
   "inf:auth:install-client",
   "inf:auth:prompt-reply",
