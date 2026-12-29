@@ -112,6 +112,7 @@ import { openWindowStandIn } from "./host/openWindowStandIn";
 import { followWindowHiding } from "./host/outsideWords";
 import { chooseSecretRecoveryPaths } from "./host/secretRecoveryDialogs";
 import { sessionScreen } from "./host/sessionScreen";
+import { followInstall, startInstalledCopy } from "./installedCopy";
 import { broadcast, registerIpc } from "./ipc";
 import { KeyReminderStore } from "./keyReminders";
 import { launchMarks } from "./launchMarks";
@@ -1606,6 +1607,12 @@ export async function startApp(
       if (desktop.closeToIcon && !quitsWithWindow) showTrayIcon(reopen);
 
       deferCoreDisposal(app, () => shell.dispose());
+      // Only once a quit stops the first mate in order: an earlier restart would read as a crash
+      // to the next start. An install that already moved this copy away is seen just the same.
+      followInstall(() => {
+        startInstalledCopy(process.argv.slice(1));
+        app.quit();
+      });
     });
     // The window's start leaves a failure to the process's own handlers
     // (./processErrors.ts); a run that could not start ends with its reason,

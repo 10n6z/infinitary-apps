@@ -275,6 +275,9 @@ const isolatedUnit = [
   // worker may already hold unmocked, with no clipboard, through another file's
   // import, such as reset/screen.test.ts's through windows.ts and taskBrowser.ts.
   "src/main/host/pageClipboard.test.ts",
+  // Its electron, platform and native-call mocks must reach installedCopy.ts, which a shared
+  // worker may already hold unmocked through app code that imports it.
+  "src/main/installedCopy.test.ts",
   "src/main/voice/voiceHelper.test.ts",
   "src/main/voice/voiceProtocol.test.ts",
   // Its electron mock must reach windows.ts, which a shared worker may already
