@@ -27,7 +27,16 @@ type Kept = { etag: string; body: string; headers: [string, string][]; bytes: nu
 /** Headers a replayed answer never takes from the kept one or the 304: the body is already decoded. */
 const BODY_FRAMING = new Set(["content-length", "content-encoding", "transfer-encoding"]);
 
-export function conditionalGets(base: typeof fetch = fetch): typeof fetch {
+export type ConditionalGets = typeof fetch & {
+  /**
+   * Whether the kept answer to this request is a finished run, a finished job
+   * or a run's jobs all finished: only a rerun changes one, so asking again
+   * is a 304 that costs nothing.
+   */
+  settled(input: RequestInfo | URL, init?: RequestInit): boolean;
+};
+
+export function conditionalGets(base: typeof fetch = fetch): ConditionalGets {
   const kept = new Map<string, Kept>();
   let total = 0;
   const forget = (key: string) => {
@@ -81,8 +90,26 @@ export function conditionalGets(base: typeof fetch = fetch): typeof fetch {
       });
     return response;
   };
-  return wrapped as typeof fetch;
+  const settled: ConditionalGets["settled"] = (input, init) => {
+    const key = keyOf(input, init);
+    const entry = key === undefined ? undefined : kept.get(key);
+    return entry !== undefined && finishedIn(entry.body);
+  };
+  return Object.assign(wrapped as typeof fetch, { settled });
 }
+
+function finishedIn(body: string): boolean {
+  try {
+    const answer = JSON.parse(body) as { status?: unknown; jobs?: { status?: unknown }[] } | null;
+    const jobs = answer?.jobs;
+    if (Array.isArray(jobs)) return jobs.length > 0 && jobs.every(isCompleted);
+    return isCompleted(answer);
+  } catch {
+    return false;
+  }
+}
+
+const isCompleted = (entry: { status?: unknown } | null) => entry?.status === "completed";
 
 /**
  * Which kept answer a request may reuse: a plain GET with no range and no

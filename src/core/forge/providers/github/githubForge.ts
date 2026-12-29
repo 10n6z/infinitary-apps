@@ -45,6 +45,7 @@ import {
   type WhichChange,
   whichOf,
 } from "../../forge";
+import { CallsHeld } from "../../hostCalls";
 import { waysUnderRules } from "../../mergeWays";
 import { answerOfResponse } from "./answers";
 import { GitHubAttachments, githubStoryDestination } from "./attachments";
@@ -1695,6 +1696,7 @@ export class GitHubForge implements Forge {
         ...requestAbort(),
       });
     } catch (caught) {
+      if (caught instanceof CallsHeld) throw caught;
       const message = caught instanceof Error ? caught.message : String(caught);
       throw new ForgeError("transient", `could not reach ${this.place}: ${message}`);
     }
