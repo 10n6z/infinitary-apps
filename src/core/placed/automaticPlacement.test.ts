@@ -217,7 +217,7 @@ describe("AutomaticPlacement's words for a computer out of reach", () => {
       const waited = await w.start(footer);
       expect(waited).toMatchObject({ wait: { kind: "other" } });
       expect(waited && "wait" in waited ? waited.wait.words : "").toContain(
-        `${HERE.This}: project unavailable. Mac mini: ${words}; `,
+        `${HERE.This}: project unavailable, Mac mini: ${words}, `,
       );
     } finally {
       w.dispose();
@@ -237,7 +237,7 @@ describe("AutomaticPlacement's words for a computer out of reach", () => {
       const footer = w.task("footer", "Fix the ledger footer");
       const waited = await w.start(footer);
       expect(waited && "wait" in waited ? waited.wait.words : "").toContain(
-        `${HERE.This}: project unavailable. Mac mini: restarting; `,
+        `${HERE.This}: project unavailable, Mac mini: restarting, `,
       );
     } finally {
       w.dispose();
