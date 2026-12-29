@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
-import { access, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { access, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { git } from "./git";
@@ -450,7 +450,7 @@ export async function clearCutMarks(dir: string): Promise<void> {
   ).split("\n");
   if (lock) await rm(lock, { force: true });
   // Only a linked copy's own folder holds a `locked` mark; a repository's main folder never does.
-  if (own && (await commonDir(dir)) !== realpathSync(own))
+  if (own && (await commonDir(dir)) !== (await realpath(own)))
     await rm(join(own, "locked"), { force: true });
 }
 
