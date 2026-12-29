@@ -189439,6 +189439,10 @@
                         }
                       ]
                     }
+                  },
+                  "baseMeasured": {
+                    "type": "boolean",
+                    "const": true
                   }
                 },
                 "required": [
@@ -190887,6 +190891,10 @@
                             }
                           ]
                         }
+                      },
+                      "baseMeasured": {
+                        "type": "boolean",
+                        "const": true
                       }
                     },
                     "required": [
