@@ -42,6 +42,7 @@ import { startHomeSignIns } from "./forge/signInValues";
 import { startHomeAccounts } from "./homeAccountStartup";
 import { sweepHomeContainers } from "./homeMove/joinedContainers";
 import { clearHomeSignIns } from "./homeMove/ownSignIns";
+import { removeLeftStores } from "./homeMove/setAsideTasks";
 import { startHomeNotifier } from "./homeNotifier";
 import { attachHomeProjectGit, homeProjectWorkspace, openHomeProjectGit } from "./homeProjectGit";
 import { startHomeProjects } from "./homeProjects";
@@ -81,7 +82,7 @@ import { printSlowPass } from "./orchestrator/ticker";
 import type { TypedWake } from "./orchestrator/wakes";
 import { WatchGate } from "./orchestrator/watchGate";
 import { initOverflowDir } from "./overflow";
-import { appPathsFor, crewmateCardPicturesDir } from "./paths";
+import { appPathsFor, crewmateCardPicturesDir, crewmateSessionsDir } from "./paths";
 import { watchHomeLaunch } from "./personal/homeLaunchWatch";
 import { homePanelFiles, startHomePersonal } from "./personal/homePersonal";
 import { PanelOutsideData } from "./personal/panelOutsideData";
@@ -94,6 +95,7 @@ import { startHomeComputerWatches } from "./placed/homeComputerWatches";
 import { servePlacedToCrew } from "./placed/homePlacedCrew";
 import { startHomePlacedSessions } from "./placed/homePlacedSessions";
 import type { PlacedBrowsers } from "./placed/placedBrowsers";
+import { removeInterruptedReturns } from "./placed/recordCopy";
 import { startHomePlugins } from "./plugins/homePlugins";
 import { createMediatedFetch } from "./plugins/mediatedFetch";
 import { actionGateAtHome } from "./policy/actionGateAtHome";
@@ -130,6 +132,7 @@ import { DecisionStore } from "./storage/decisionStore";
 import { usageReads } from "./storage/homeUsage";
 import { readLiveTasksAhead } from "./storage/liveTasksAhead";
 import { OnDisk } from "./storage/onDisk";
+import { tasksWithPendingAwayCopies } from "./storage/savedWork";
 import { startReadsAhead } from "./storage/startReads";
 import { startHomeTailscale } from "./tailscale/homeTailscale";
 import { CrewLiveText } from "./tasks/crewTranscript";
@@ -176,6 +179,7 @@ async function buildServices(
   assertSavedDataCompatible(paths.userData);
   startTimings.mark("saved-data-check");
   options.accepted?.();
+
   // A message-length cap that truncates spills its full text here (2026-09-04
   // captain decision) rather than just dropping it - wire the app-scoped dir
   // before anything can call capWithOverflow.
@@ -588,6 +592,15 @@ async function buildServices(
   // The browsers of tasks there, composed below with this Mac's own.
   let browsersThere: PlacedBrowsers | undefined;
   const homeOwn = openHomeHooks(settings, paths.userData, repos, ticker.now, policy);
+  try {
+    await removeInterruptedReturns(
+      tasksWithPendingAwayCopies(db).map((taskId) => crewmateSessionsDir(paths, taskId)),
+      (error) =>
+        console.warn("[record copy] could not remove interrupted returning history:", error),
+    );
+  } catch (error) {
+    console.warn("[record copy] could not find interrupted returns:", error);
+  }
   const placed = startHomePlacedSessions({
     tasks,
     paths,
@@ -595,7 +608,7 @@ async function buildServices(
     onDisk,
     homeDevices,
     browsers: () => browsersThere,
-    leftRecordHome: (...left) => savedOutsideData.leftRecordHome(...left),
+    copyReturnedRecord: (...record) => savedOutsideData.copyReturnedRecord(...record),
     sessionFactories,
     repos,
     workspace,
@@ -956,6 +969,8 @@ async function buildServices(
     classifier,
     workspace,
     gitCreated: gitRoute.endpoint,
+    prepareReturnedFiles: (taskId, restore) =>
+      savedOutsideData.prepareReturnedFiles(taskId, restore),
     repos,
     crewRecords,
     ...taskReads,
@@ -1365,6 +1380,7 @@ async function buildServices(
     ticker,
     broadcast: broadcastEvent,
   });
+  void removeLeftStores(paths.userData, (line) => console.warn(`[infinitary] ${line}`));
   const savedOutsideData = startHomeSavedOutsideData({
     paths,
     outsideReads,
@@ -1376,7 +1392,6 @@ async function buildServices(
     firstmate,
     supervisor,
     placed,
-    setAside: homeDevices.setAsideWords(ticker.now, () => settings.getFirstmateClaudeSession()),
     scheduleStore,
     inbox,
     jobs,
