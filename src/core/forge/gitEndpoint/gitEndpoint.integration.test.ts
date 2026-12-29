@@ -1070,31 +1070,34 @@ describe("a stop a closed task left", () => {
     const taskFolder = join(run.dir, "task");
     // Its git reads the run's own home, never the person's.
     const git = `HOME='${run.home}' GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL='${join(run.home, ".gitconfig")}' git`;
+    // What git said, for a failure's message: a stop's own output goes nowhere.
+    const said = join(run.dir, "stops.err");
     const stops = taskStopsCommand(taskFolder, () => 0);
     stops.add({
       label: "the check-only branch",
-      command: `${git} push origin --delete tmp/check-made`,
+      command: `${git} push origin --delete tmp/check-made 2>> '${said}'`,
       cwd: run.client,
     });
     stops.add({
       label: "another task's branch",
-      command: `${git} push origin --delete someone-else || true`,
+      command: `${git} push origin --delete someone-else 2>> '${said}' || true`,
       cwd: run.client,
     });
     // The record closes before the sweep: its key opens nothing from here on.
     route.endpoint.revoke(TASK);
     const report = await sweepLeftovers({ taskId: TASK, taskFolder, folders: [] });
+    const gitSaid = existsSync(said) ? readFileSync(said, "utf8") : "";
+    // Newest first, as the close runs them.
+    expect(report.stops, gitSaid).toEqual([
+      { label: "another task's branch", outcome: "failed" },
+      { label: "the check-only branch", outcome: "ran" },
+    ]);
     const remoteRefs = gitSync(
       ["for-each-ref", "--format=%(refname)"],
       join(run.dir, "host", "o", "r.git"),
     );
-    expect(remoteRefs).not.toContain("refs/heads/tmp/check-made");
+    expect(remoteRefs, gitSaid).not.toContain("refs/heads/tmp/check-made");
     expect(remoteRefs).toContain("refs/heads/someone-else");
-    // Newest first, as the close runs them.
-    expect(report.stops).toEqual([
-      { label: "another task's branch", outcome: "failed" },
-      { label: "the check-only branch", outcome: "ran" },
-    ]);
     expect(logs.join("\n")).toContain(
       "refused: the closed task did not create someone-else, so its stop may not delete it",
     );
