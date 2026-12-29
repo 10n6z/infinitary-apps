@@ -400,7 +400,11 @@ async function dropStoppedWrites(gitFolder: string, setting: Setting): Promise<v
   const before = Math.min(expiry, Date.now() - DAY_MS);
   for (const path of unfinished) {
     const written = await stat(path).catch(() => undefined);
-    if (written && written.mtimeMs <= before) await rm(path, { recursive: true, force: true });
+    if (!written || written.mtimeMs > before) continue;
+    // As git's prune does: a file the app may not delete must not keep the project's copies from being pruned.
+    await rm(path, { recursive: true, force: true }).catch((caught: unknown) =>
+      console.warn(`[workspace] ${path}, left by a stopped git, stays: ${String(caught)}`),
+    );
   }
 }
 

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -240,7 +241,8 @@ it("prunes working copies only in the worktree queue, and runs nothing else ther
   const due = projectDueForCleanup();
   byHand(due, ...FETCH);
   byHand(due, "config", "--unset", "maintenance.strategy");
-  for (const job of ["commit-graph", "pack-refs", "rerere-gc"])
+  // Always due, so that one let into the queue starts there even after the first pass ran it.
+  for (const job of ["geometric-repack", "commit-graph", "pack-refs", "rerere-gc"])
     byHand(due, "config", `maintenance.${job}.auto`, "-1");
   const tip = byHand(due, "rev-parse", "HEAD");
   const cleanUpWith = async (
@@ -267,7 +269,7 @@ it("prunes working copies only in the worktree queue, and runs nothing else ther
       },
       queued: async (prune) => {
         if (!existsSync(starting)) broken.push(`${setup}: pruned a copy outside the queue`);
-        // Refs to pack again, so that no job of git's own is left with nothing to do in the queue.
+        // Refs to pack again, since pack-refs counts them even where it is always due.
         mkdirSync(join(gitFolder, "refs/remotes/pr"), { recursive: true });
         for (let at = 0; at < 40; at += 1)
           writeFileSync(join(gitFolder, `refs/remotes/pr/${at}`), `${tip}\n`);
@@ -417,6 +419,29 @@ it.each([undefined, "git version 2.43.0"])(
     const left = (names: string[]) => names.filter((name) => existsSync(join(objects, name)));
     expect(left(old)).toEqual([]);
     expect(left(fresh)).toEqual(fresh);
+  },
+);
+
+// INF-21699: git's own prune only warns of a file it may not delete, such as one in a folder
+// `sudo git` made, and the copies are still pruned after it. Root may delete any file.
+it.skipIf(process.getuid?.() === 0)(
+  "goes on to prune working copies where a half-written file cannot be deleted",
+  async () => {
+    const project = projectWithPacks({});
+    const folder = join(project, ".git/objects/17");
+    mkdirSync(folder, { recursive: true });
+    const stuck = join(folder, "tmp_obj_old");
+    writeFileSync(stuck, "half");
+    const at = (Date.now() - 15 * DAY_MS) / 1000;
+    utimesSync(stuck, at, at);
+    chmodSync(folder, 0o555);
+    onTestFinished(() => chmodSync(folder, 0o755));
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const started = await cleanUpAs("git version 2.56.0", project);
+    // The second is the pass in the queue, which prunes the copies.
+    expect(started.filter((argv) => argv.includes("maintenance"))).toHaveLength(2);
+    expect(existsSync(stuck)).toBe(true);
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining(stuck));
   },
 );
 
