@@ -105,6 +105,7 @@ beforeEach(() => {
     login: () => AUTHOR.login,
     github: () => new ShareGitHub(hub),
     held: async () => listed,
+    facts: async () => ({ adds: null, of: () => ({}) }),
     tasks,
     now: Date.now,
   });
