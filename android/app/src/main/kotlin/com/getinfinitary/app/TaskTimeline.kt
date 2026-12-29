@@ -82,7 +82,10 @@ internal fun TimelineContent(time: PhoneTaskTime) {
         val trackStart = if (stacked) 4.dp else LABEL + PhoneTheme.space2 + 4.dp
         val column = totalsColumn(time)
         val trackEnd = if (stacked) 4.dp else column + PhoneTheme.space2 + 4.dp
-        Row(Modifier.fillMaxWidth().padding(start = trackStart, end = trackEnd).clearAndSetSemantics {}) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = trackStart, end = trackEnd).clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
+        ) {
             Text(time.moment(time.from), style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.weight(1f))
             Text(time.end(), style = PhoneFonts.mono, color = palette.muted)
         }
