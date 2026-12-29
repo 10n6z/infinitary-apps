@@ -239,6 +239,9 @@ describe("over generated emails", () => {
       const quoting = stores[n % 2] as Stores;
       const email = drawn(draw, false, quoting.quotes !== undefined);
       const draft = held(email, quoting);
+      // A real account stored an email without the spaces at its lines' ends and its last empty line.
+      if (draw.below(2))
+        draft.plaintextBody = draft.plaintextBody?.replace(/[^\S\n]+$/gm, "").trimEnd();
       if (draw.below(2)) draft.plaintextBody = draft.plaintextBody?.replace(/\n/g, "\r\n");
       // Google's reference reads its lists from the mail's headers, where a name can stand beside an address.
       if (draw.below(2))

@@ -1033,6 +1033,7 @@ in a link,
 a picture or the words,
 which must be one the approved text holds.
 Line endings, spaces at a line's end and empty lines at the text's end are not a difference, since mail carries them its own way.
+Only `get_draft` reads a draft: Gmail's server refuses one to `get_message`, and refuses a reply to one.
 The same draft is then sent by its id, which Google's reference says goes out as it is.
 On a difference nothing is sent:
 the refusal names the approved words Gmail changed and the draft's page in Gmail as the app's own words,

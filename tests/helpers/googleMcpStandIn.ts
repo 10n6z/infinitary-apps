@@ -25,7 +25,8 @@
  *
  * A draft and a send store the mail as Google's server writes it, from what
  * its users published (google/mcp#69, google/mcp#70,
- * anthropics/claude-code#66010, #94247 and #119768): the body it is handed
+ * anthropics/claude-code#66010, #94247 and #119768) and an email sent to
+ * oneself and read back, whose links it stored in this same shape: the body it is handed
  * becomes a plain part and an HTML part it adds, each website's name in both
  * is a Google redirect link that ends a day later, an email address stays,
  * and on some accounts a reply carries a quote of the mail it answers under
