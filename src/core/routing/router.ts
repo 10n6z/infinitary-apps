@@ -86,6 +86,7 @@ export type RouteResult = {
    * The models.json model to open on when nothing was chosen among levels the
    * person set themselves and they placed one there (`placedRuntimeModel`).
    * Opened by name: the runtime's own default could be one Not in use.
+   * `servedBucket` says the level it sits at when that is not the one asked.
    */
   runtimeModel?: PiModelRef;
   /**
@@ -647,6 +648,19 @@ export class Router {
         `passed over the preferred ${shape.review_model}: ${decision.preferPassed}`,
       );
     }
+    const emptied = ownLevels && !decision.choice;
+    // A computer that runs work serves only its own subscriptions.
+    const runtime = emptied && !options.pool ? placedRuntimeModel(input) : undefined;
+    const runtimeModel = runtime?.model;
+    if (runtime) {
+      // Before the withheld cause below, which explains a drop in level.
+      decision.unserveable = undefined;
+      if (runtime.slot !== decision.bucket) decision.servedBucket = runtime.slot;
+      decision.reasons.push(
+        // i18n-exempt: a routing record's reason, read by the first mate's model, never shown as is.
+        `no signed-in model can take it; opening ${runtime.model.provider}/${runtime.model.id}, placed at ${runtime.slot} and served without an account`,
+      );
+    }
     // The withheld accounts where the task runs: this Mac's, or the pool's own.
     const withheld =
       decision.servedBucket && isDowngrade(decision.bucket, decision.servedBucket)
@@ -660,14 +674,6 @@ export class Router {
         `${withheld.provider}/${withheld.id} would serve ${decision.bucket} but its account is withheld (${withheld.reason})`,
       );
     }
-    const emptied = ownLevels && !decision.choice;
-    // A computer that runs work serves only its own subscriptions.
-    const runtimeModel = emptied && !options.pool ? placedRuntimeModel(input) : undefined;
-    if (runtimeModel)
-      decision.reasons.push(
-        // i18n-exempt: a routing record's reason, read by the first mate's model, never shown as is.
-        `no signed-in model can take it; opening ${runtimeModel.provider}/${runtimeModel.id}, placed in a level and served without an account`,
-      );
     const picturesUnread = !withheld && decision.picturesUnread === true;
     if (picturesUnread) {
       decision.reasons.push(

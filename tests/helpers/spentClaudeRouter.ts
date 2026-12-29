@@ -28,6 +28,8 @@ export type SpentReading = {
    * each with the level they placed it at, or null for Not in use.
    */
   local?: Record<string, Slot | null>;
+  /** Set by the router over `local`: the person moves one of those models to this level. */
+  place?: (id: string, level: Slot | null) => void;
 };
 
 /**
@@ -64,6 +66,10 @@ export function spentClaudeRouter(db: AppDatabase, reading: SpentReading) {
     for (const model of [opus, haiku, ...local])
       for (const slot of SLOTS)
         own.setSlotMembership(offeringKey(model), slot, placed(model).includes(slot));
+    reading.place = (id, level) => {
+      for (const slot of SLOTS)
+        own.setSlotMembership(offeringKey({ provider: LOCAL, id }), slot, slot === level);
+    };
     return own;
   };
   // The ranked row as the placed-work ranking leaves it, with the reading's reset.

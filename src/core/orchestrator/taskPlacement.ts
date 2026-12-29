@@ -254,16 +254,17 @@ export class TaskPlacement {
    * that the allowance is back before its reset (`SpentStarts.allowanceRead`).
    * With `taskId`, it routes as that task's start would, among the accounts
    * whose Use on names its project too. False with no routing or an unread
-   * computer.
+   * computer, and for a placed models.json model, which shows no allowance back.
    */
   async routesOnLadder(deviceId: string, shape: WorkShape, taskId?: string): Promise<boolean> {
-    return (await this.ladderChoice(deviceId, shape, taskId)) !== undefined;
+    return (await this.onLadder(deviceId, shape, taskId))?.choice !== undefined;
   }
 
   /**
    * The model, as `provider/id`, that work of this shape would route to on
    * its usual ladder where it runs now, by the same dry run as
-   * `routesOnLadder`; undefined when nothing would take it. A failed start's
+   * `routesOnLadder`, or the placed models.json model it would open on
+   * (`RouteResult.runtimeModel`); undefined when nothing would take it. A failed start's
    * retry reads it as the room it would start on (`RoomRetries`).
    */
   async ladderChoice(
@@ -271,11 +272,19 @@ export class TaskPlacement {
     shape: WorkShape,
     taskId?: string,
   ): Promise<string | undefined> {
+    const result = await this.onLadder(deviceId, shape, taskId);
+    const model = result?.choice ?? result?.runtimeModel;
+    return model ? `${model.provider}/${model.id}` : undefined;
+  }
+
+  private async onLadder(
+    deviceId: string,
+    shape: WorkShape,
+    taskId?: string,
+  ): Promise<RouteResult | undefined> {
     const route = taskId === undefined ? {} : { taskId };
     const prepared = await this.prepared(deviceId === LOCAL_MACHINE_ID ? null : deviceId, route);
-    const choice = prepared?.router.preview("", shape, { ...prepared.options, ...route }).result
-      .choice;
-    return choice ? `${choice.provider}/${choice.id}` : undefined;
+    return prepared?.router.preview("", shape, { ...prepared.options, ...route }).result;
   }
 
   /**

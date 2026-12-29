@@ -78,6 +78,8 @@ function home(offerings = OFFERINGS) {
       choice: string | undefined;
       /** The models.json model it opens on, with no choice. */
       runtime: string | undefined;
+      /** The level it is served from. */
+      served: string;
       /** Nothing at all may take it. */
       stops: boolean;
       waits: boolean;
@@ -102,6 +104,7 @@ function home(offerings = OFFERINGS) {
             named,
             choice: result.choice && offeringKey(result.choice),
             runtime: result.runtimeModel && offeringKey(result.runtimeModel),
+            served: result.servedBucket ?? result.bucket,
             stops: result.ownLevels === true,
             waits: result.levelsWait === true,
             label: JSON.stringify({ available, intelligence, named }),
@@ -149,12 +152,12 @@ describe("a person's own levels, across every bounded case", () => {
     expect(waited).toBe(512);
   });
 
-  it("opens on a models.json model of theirs only when no other of theirs can take it, and stops with none", () => {
+  it("opens on a models.json model of theirs, at its own level, only when no other of theirs can take it, and stops with none", () => {
     const { keys, each, placements } = home(WITH_LOCAL);
     const local = offeringKey(LOCAL);
     let opened = 0;
     for (const placed of placements())
-      each(({ on, named, choice, runtime, stops, label }) => {
+      each(({ on, named, choice, runtime, served, stops, label }) => {
         if (named !== undefined) return;
         const at = `${JSON.stringify(placed)} ${label}`;
         const theirs = keys.filter((_, index) => placed[index] && on[index]);
@@ -162,7 +165,9 @@ describe("a person's own levels, across every bounded case", () => {
         expect(signedIn.length > 0 ? signedIn : [undefined], at).toContain(choice);
         expect(runtime, at).toBe(theirs.length === 1 && theirs[0] === local ? local : undefined);
         expect(stops, at).toBe(theirs.length === 0);
-        if (runtime) opened++;
+        if (!runtime) return;
+        opened++;
+        expect(served, at).toBe(placed[keys.indexOf(local)]);
       });
     // The local one placed and served in 2 of its 6 combinations, the other two in 4 each, x 2 asks.
     expect(opened).toBe(64);

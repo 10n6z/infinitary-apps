@@ -119,7 +119,7 @@ describe("a start a spent allowance stops", () => {
   // INF-20903: such a model is in use once it sits in a level, so it takes the work while the
   // others are spent, by name, since the runtime's own default could be the one Not in use.
   it("starts on the models.json model the person placed instead of stopping", async () => {
-    const { commission, card, sessionSpecs } = world(
+    const { commission, card, events, sessionSpecs } = world(
       3 * HOUR,
       { accountlessServes: () => true },
       { "llama-8": null, "llama-9": "medium" },
@@ -128,6 +128,10 @@ describe("a start a spent allowance stops", () => {
     await tick();
     expect(sessionSpecs.map((spec) => spec.model)).toEqual([{ provider: LOCAL, id: "llama-9" }]);
     expect(card()).toBeUndefined();
+    // It sits at Normal and the task asked for Hard, which Activity says (P7, docs/routing.md).
+    expect(JSON.stringify(events)).toContain(
+      "is a hard task on a model for normal tasks. Your models for hard tasks have used up their allowance right now.",
+    );
   });
 
   // INF-17071's approved plan: the captain's Wait on that provider's card wins over carrying work on.
