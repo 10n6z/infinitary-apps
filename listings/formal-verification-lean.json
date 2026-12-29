@@ -1,0 +1,17 @@
+{
+  "id": "formal-verification-lean",
+  "kind": "runbook",
+  "name": "Formal verification with Lean",
+  "description": "Machine-checks the rules a code change must always keep, with Lean 4 proofs or TLA+ specs where they apply. Experimental.",
+  "author": "rojcarranza",
+  "repository": "https://github.com/rojcarranza/formal-verification-lean",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "148a2b7fad70c90eb451ea7080aeee5008625c6c",
+      "listedOn": "2026-12-29"
+    }
+  ],
+  "repositoryId": 1517052550
+}
