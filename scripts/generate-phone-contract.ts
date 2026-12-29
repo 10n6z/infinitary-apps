@@ -77,6 +77,8 @@ const requests = {
   callMoved: "inf:call:moved",
   // INF-16277's plan, part iphone-call-speaker: where the phone plays the voice, for the call-start trace (docs/live-voice.md, "From a phone").
   callOutput: "inf:call:output",
+  // The call that is on, whichever device holds it, which this phone shows and may end (docs/live-voice.md, "From a phone").
+  callNow: "inf:call:now",
   // A phone that has not chosen its own crew grouping starts from the computer's, once (docs/ios.md, "Grouping the crew").
   crewGrouping: "inf:settings:crew-grouping:get",
   // INF-6888's part 3: the person's own color themes worked out, which the phone draws under Yours (docs/themes.md).
@@ -223,6 +225,8 @@ try {
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${phonePushWithdrawChange}.md`))) throw new Error(`No contract change ${phonePushWithdrawChange}`);
   // The phone asks whether calls are offered only of a home that lists this change, and offers none without its yes.
   const callsOfferedChange = "calls-offered";
+  // The phone asks which call is on, and shows one on another device, only of a home that lists this change.
+  const callElsewhereChange = "call-on-another-device";
   // The phone lists it, so its home says the picked voice is ready whichever provider it comes from.
   const liveVoiceSourcesChange = "live-voice-sources";
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${liveVoiceSourcesChange}.md`))) throw new Error(`No contract change ${liveVoiceSourcesChange}`);
@@ -242,7 +246,7 @@ try {
   // The phone lists it, so its home names a call that ended on the account's limit as `limited`.
   const callEndLimitedChange = "call-end-limited";
   for (const change of [callVoiceMovesChange, callVoiceHeldPressesChange, callOutputChange, callVoiceCardIdsChange,
-    callVoiceSectionsChange, callBetweenPartsChange, callTurnsChange, callEndLimitedChange])
+    callVoiceSectionsChange, callBetweenPartsChange, callTurnsChange, callElsewhereChange, callEndLimitedChange])
     if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${change}.md`))) throw new Error(`No contract change ${change}`);
   const voiceMoves = await runner.import<typeof import("../src/shared/voiceMoves.ts")>(join(REPO_ROOT, "src/shared/voiceMoves.ts"));
   // The voice's English refusals: a word for each, and a function's sample words for its one argument. A refusal
@@ -258,7 +262,8 @@ try {
       : `    public static let ${name} = ${JSON.stringify(words)}`).join("\n")}\n}\n`;
   const { CALL_TURNS_KEPT } = await runner.import<typeof import("../src/shared/callShare.ts")>(join(REPO_ROOT, "src/shared/callShare.ts"));
   const callLive = "inf:call:live";
-  if (!contract.pushes[callLive]) throw new Error(`The home pushes no ${callLive}`);
+  for (const push of [callLive, requests.callNow])
+    if (!contract.pushes[push]) throw new Error(`The home pushes no ${push}`);
   // The phone asks for pictures at its own pace only of a home that lists the first, and lists the second itself, so
   // its home holds a page's dialog for the person's answer.
   const browserPicturesChange = "paced-browser-pictures";
@@ -484,6 +489,7 @@ public enum PhoneContract {
     public static let callOutput = ${JSON.stringify(callOutputChange)}
     public static let callBetweenParts = ${JSON.stringify(callBetweenPartsChange)}
     public static let callTurns = ${JSON.stringify(callTurnsChange)}
+    public static let callElsewhere = ${JSON.stringify(callElsewhereChange)}
     public static let callTurnsKept = ${CALL_TURNS_KEPT}
     public static let callEndLimited = ${JSON.stringify(callEndLimitedChange)}
     public static let voiceCardActs: Set<String> = ${JSON.stringify(voiceMoves.VOICE_CARD_ACTS)}
@@ -786,6 +792,7 @@ ${Object.entries(browserFacts).map(([name, value]) => `    public static let ${n
     ktConst("connectionPort", CONNECTION_PORT),
     ...Object.entries({
       callsOffered: callsOfferedChange, liveVoiceSources: liveVoiceSourcesChange, callVoiceMoves: callVoiceMovesChange,
+      callVoiceHeldPresses: callVoiceHeldPressesChange, callOutput: callOutputChange, callVoiceCardIds: callVoiceCardIdsChange, callBetweenParts: callBetweenPartsChange, callTurns: callTurnsChange, callElsewhere: callElsewhereChange, callTurnsKept: CALL_TURNS_KEPT, callLive, callAudioInRate: CALL_AUDIO_IN_RATE, callAudioOutRate: CALL_AUDIO_OUT_RATE,
       callVoiceHeldPresses: callVoiceHeldPressesChange, callOutput: callOutputChange, callVoiceCardIds: callVoiceCardIdsChange, callVoiceSections: callVoiceSectionsChange, callBetweenParts: callBetweenPartsChange, callTurns: callTurnsChange, callTurnsKept: CALL_TURNS_KEPT, callEndLimited: callEndLimitedChange, callLive, callAudioInRate: CALL_AUDIO_IN_RATE, callAudioOutRate: CALL_AUDIO_OUT_RATE,
       takeBackMessage: takeBackChange, ownThemesWorked: ownThemesChange, themeLooks: themeLooksChange, crewGrouping: crewGroupingChange, crewGroupingNone: crewGroupingNoneChange,
       automationSeveralTimes: automationSeveralTimesChange, automationPreviewRule: automationPreviewRuleChange,
