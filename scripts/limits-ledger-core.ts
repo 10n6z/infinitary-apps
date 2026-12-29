@@ -941,12 +941,14 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     ),
   },
   "src/core/storage/inboxStore.ts": {
-    INBOX_BACKOFF_CEILING_MS: record("retried every 15 minutes, forever, until the provider answers"),
     // The captain's "after the third identical failure" (INF-3714, direction A).
     STUCK_REFUSAL_LIMIT: {
       rests: "consent",
       way: "the lane stops retrying and the first mate is told once: a steer, a fresh conversation or another model goes on",
     },
+  },
+  "src/core/storage/laneHolds.ts": {
+    INBOX_BACKOFF_CEILING_MS: record("retried every 15 minutes, forever, until the provider answers"),
     // INF-9988 part 6: "a lane whose turn was running at two unexpected ends in a row" is held.
     CRASH_HOLD_LIMIT: {
       rests: "consent",
