@@ -125,7 +125,13 @@ describe("the first mate's merge_from", () => {
     const gauge = tasks.get("t-gauge")!;
     const count = tasks.list().length;
     const file = (tool: string, extra: Record<string, unknown>) =>
-      text(tool, { title: "Combine", goal: "Combine.", user_words: "combine", ...extra });
+      text(tool, {
+        title: "Combine",
+        goal: "Combine.",
+        user_words: "combine",
+        ...(tool === "create_task" ? { kind: "fix" } : { shape: { kind: "fix" } }),
+        ...extra,
+      });
     for (const tool of ["create_task", "spawn_crewmate"]) {
       expect(await file(tool, { merge_from: [meter.key] }), tool).toContain(
         "merge_from names two or more tasks.",

@@ -278,6 +278,7 @@ describe("FirstmateAgent capture", () => {
       goal: "Relaunch, typing and memory are fixed, then the private sitting runs again.",
       parent: "group",
       basis: "sitting",
+      kind: "fix",
     };
     await expect(
       createTask?.execute("unknown", { ...fixes, origin: "card-other" }),
@@ -396,7 +397,11 @@ describe("FirstmateAgent capture", () => {
     await drained(session, 1);
     expect(session.prompts[0]).toContain(`[user]\n${parkedWords}`);
     const spawn = toolsOf(specs).get("spawn_crewmate");
-    const later = { ...round, at_time: new Date(Date.now() + 60_000).toISOString() };
+    const later = {
+      ...round,
+      at_time: new Date(Date.now() + 60_000).toISOString(),
+      shape: { kind: "chore" },
+    };
     await expect(spawn?.execute("unnamed", later)).rejects.toThrow(
       /message b23eddbc and an automation's run: name the one this work answers, the message with ask_id or the run with origin, one of 91e2cfe0#1277 \("Outside intake"\)/,
     );
@@ -554,7 +559,8 @@ describe("FirstmateAgent capture", () => {
         goal: "A plan for an entry point to Wrapped people find without opening Usage.",
         user_words: words,
         origin: card.id,
-        shape: { kind: "fix" },
+        constraints: [{ kind: "read-only" }],
+        shape: { kind: "plan" },
       });
     const started = tasks.list().find((task) => task.title.startsWith("Plan a more prominent"));
     expect(tasks.capture.savedOrigin(started?.id ?? "")).toEqual({
@@ -949,6 +955,7 @@ describe("FirstmateAgent capture", () => {
       goal: "Make the flaky test deterministic.",
       user_words: "queue up the flaky test fix for later",
       at_time: new Date(Date.now() + 60_000).toISOString(),
+      shape: { kind: "fix" },
     });
     const taskId = queued?.content[0]?.text?.match(/Queued task (\w+)/)?.[1] ?? "";
     expect(tasks.get(taskId)?.kind).toBe("work");
