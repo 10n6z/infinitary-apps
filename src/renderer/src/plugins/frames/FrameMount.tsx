@@ -33,6 +33,7 @@ import { expectPresses, hearPresses, holdsAdmittedFocus } from "./framePress";
 import { frameStylesheet, panelStylesheet } from "./frameStylesheet";
 import { type FramePage, PAGE_SETTLE_MOST_MS, PageSettling } from "./pageSettling";
 import { postToFrame } from "./postToFrame";
+import { ServedDocuments } from "./servedDocuments";
 
 /**
  * A template mounted in the frame vehicle (docs/ui-plugins.md, phase 1):
@@ -540,25 +541,18 @@ export function FrameMount({
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by content above
   const panelSource = useMemo(() => panel, [panelKey]);
 
-  // The main process serves each document until its page is off the screen,
-  // which for a page being replaced is later than the change that replaces it.
-  const served = useRef(new Set<string>());
-  useEffect(() => {
-    for (const mountId of served.current) {
-      if (mountId === pages.shown?.mount.mountId || mountId === pages.next?.mount.mountId) continue;
-      served.current.delete(mountId);
-      void window.infinitary.plugins.unmountFrame(mountId).catch(() => {});
-    }
-  }, [pages]);
-  useEffect(() => {
-    const mountIds = served.current;
-    return () => {
-      for (const mountId of mountIds) {
+  const [served] = useState(
+    () =>
+      new ServedDocuments((mountId) => {
         void window.infinitary.plugins.unmountFrame(mountId).catch(() => {});
-      }
-      mountIds.clear();
-    };
-  }, []);
+      }),
+  );
+  useEffect(() => {
+    served.committed(
+      [pages.shown, pages.next].flatMap((page) => (page ? [page.mount.mountId] : [])),
+    );
+  }, [served, pages]);
+  useEffect(() => () => served.endAll(), [served]);
 
   // One mount per template: the theme at mount time seeds the served
   // document, and every later theme is pushed over the bridge rather than
@@ -609,7 +603,7 @@ export function FrameMount({
           void window.infinitary.plugins.unmountFrame(mount.mountId).catch(() => {});
           return;
         }
-        served.current.add(mount.mountId);
+        served.add(mount.mountId);
         const old = shownFrame.current;
         const box = old ? { width: old.offsetWidth, height: old.offsetHeight } : undefined;
         setPages(({ shown }) =>
