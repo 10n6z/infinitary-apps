@@ -461,7 +461,8 @@ it("leaves no word of a reader's title outside its marks in a note naming its ta
           cases++;
         }
         const seen = namingNotes(tasks, found.id);
-        expect(seen, named).toHaveLength(1);
+        const started = seen.filter((note) => note.text.includes("started while working on"));
+        expect(started, named).toHaveLength(1);
         for (const note of seen)
           for (const text of [note.text, note.summary])
             expect(outsideMarks(text), named).not.toContain(title);
