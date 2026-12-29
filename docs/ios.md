@@ -2720,6 +2720,8 @@ SpringBoard decides whether each touch is a system gesture before the app's own 
 The talk-tasks part therefore opens a task row's actions with a slow drag that rests before the lift, which is still touching when SpringBoard decides and opens the row by its distance (INF-6073).
 A list's pull counts only from SpringBoard's decision, so even a handed-over swipe can leave Tasks too little of its 200 points to pass the 48 that open search; the talk-tasks and fold parts pull Tasks down to its search with `pullDownOnPhone`, a slow drag across 40% of the list that rests before the lift (INF-6231).
 The card row's pan gets no action until SpringBoard has decided, so the cards parts swipe the row with `swipeRowLeft`, a fast drag across 55% of the card's title held 1.2 seconds before the lift; the row slides on by the distance it reads from the finger's own samples (INF-12059).
+A card's scroller starts no scroll before SpringBoard has decided either,
+so the keyboard-scrolling part scrolls the card under the keyboard with a drag at 75 points a second that rests before the lift.
 A switch sends no action for a touch whose touch-down and lift a busy app handles one right after the other,
 however soon SpringBoard decides,
 as Tailscale in this app's switch did in the tailscale part and a runbook's switch in the settings-pages part.
