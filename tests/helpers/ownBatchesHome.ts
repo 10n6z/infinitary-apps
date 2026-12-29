@@ -237,6 +237,7 @@ export function home(
     });
   };
   return {
+    db,
     tasks,
     repos,
     forge,

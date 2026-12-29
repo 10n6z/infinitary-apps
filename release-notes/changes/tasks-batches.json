@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "tasks-batches",
+      "reason": "Internal: the first mate and the crew can read what the Batches panel shows with a command they already hold. No screen, setting or permission changes."
+    }
+  ]
+}
