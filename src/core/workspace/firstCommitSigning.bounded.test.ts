@@ -24,7 +24,7 @@ import { RepoRegistry } from "./repoRegistry";
  */
 
 // Integration budget (docs/test-cohorts.md): real git on every case.
-vi.setConfig({ testTimeout: 15_000 });
+vi.setConfig({ testTimeout: 10_000 });
 
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
@@ -102,6 +102,8 @@ exec ssh-keygen "$@"
   writeFileSync(config, `${lines.join("\n")}\n`);
   vi.stubEnv("GIT_CONFIG_GLOBAL", config);
   vi.stubEnv("HOME", keys);
+  // git writes what it asks to be signed under TMPDIR, and a git ended mid-signature leaves it there.
+  vi.stubEnv("TMPDIR", keys);
   return { askedSigner: () => existsSync(asked) };
 }
 

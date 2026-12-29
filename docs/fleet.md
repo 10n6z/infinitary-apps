@@ -46,7 +46,11 @@ and Activity says which of the two it was (`projectsFirstCommitNotSigned`,
 `projectsFirstCommitSigningUnanswered`).
 A refusal would leave the folder made and the project not added, and the next try would meet that folder as already there.
 Anyone else's first commit is the app's own, unsigned, under the name Infinitary, as every other commit the app writes for itself.
-A folder without git copied from another computer arrives with its files already in a first commit of its own, "The folder's files", unsigned under the name Infinitary ("A folder on another computer"); it gets no empty commit, and nothing says it is unsigned.
+A folder without git copied from another computer arrives with its files already in a first commit of its own,
+"The folder's files",
+unsigned under the name Infinitary ("A folder on another computer");
+it gets no empty commit,
+and nothing says it is unsigned.
 
 ## A folder inside a git checkout
 

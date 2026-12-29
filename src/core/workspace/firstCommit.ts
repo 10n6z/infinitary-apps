@@ -79,7 +79,9 @@ async function signsAsThePerson(dir: string, signer: MergeSigner): Promise<boole
       () => false,
     );
   return (
-    (await signer.signs().catch(() => false)) && (await set("user.name")) && (await set("user.email"))
+    (await signer.signs().catch(() => false)) &&
+    (await set("user.name")) &&
+    (await set("user.email"))
   );
 }
 
