@@ -380,8 +380,6 @@ describe("a tile's one dim word", () => {
   });
 });
 
-// A bug left the lane headings and a tile's held and blocked in English while
-// the rest of the board followed the language picked in Settings.
 describe("the board's words in the chosen language", () => {
   const LANES: BoardLane[] = ["waiting", "backlog", "queued", "working", "landed"];
   const flags = task().flags;
