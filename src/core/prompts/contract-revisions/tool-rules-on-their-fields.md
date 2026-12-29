@@ -10,15 +10,16 @@ Every word is still served: in the tool's schema, in the command's `--help --ful
 
 - `check_change`: what a declaration may say and how a repair settles sit on `declaration`, the evidence an absence of checks needs on `absentChecks`, and where a merge past branch rules names its review on `pull`.
 - `open_change`: the read-back of a replaced description sits on `body`, and what replacing a saved story keeps on `around`.
-- `github_read`: the path's format, the size limits and the next page's path sit on `path`.
+- `github_read`: the size limits and the next page's path sit on `fields`, which makes an answer smaller.
+  Its description keeps the path's format, so `path` stays the example alone, which a command's short help shows whole.
 - `github_write`: the shape of your project's paths sits on `path`.
 - `download_artifact`: `list`, `files`, `file` and `offset` each say their own part of one long sentence.
 - `report`: how long an ask may be sits on `needs_firstmate`.
 
 The first mate's prompt and its own tools are unchanged.
 
-The list measures 16,411 where it measured 16,954, which leaves 589 under the same ceiling of 17,000.
-By tool: `check_change` 1,284 to 1,096, `github_read` 442 to 337, `github_write` 647 to 553, `download_artifact` 365 to 301, `report` 865 to 813, `open_change` 413 to 373.
+The list measures 16,437 where it measured 16,954, which leaves 563 under the same ceiling of 17,000.
+By tool: `check_change` 1,284 to 1,096, `github_read` 442 to 363, `github_write` 647 to 553, `download_artifact` 365 to 301, `report` 865 to 813, `open_change` 413 to 373.
 
 ## Altered sentences
 
@@ -42,19 +43,20 @@ In `open_change`'s description:
 - Before: body replaces the description and is read back.
   After: removed.
   Kept: in `body`'s description, "on an open change it replaces the description and is read back."
+- Before, in `body`'s description: The description, on a host that keeps one; on an open change it replaces the description.
+  After: The description, on a host that keeps one; on an open change it replaces the description and is read back.
+  Kept: whole, with the sentence above added.
 - Before: Saved-story replacement preserves surrounding text (edit with around).
   After: removed.
   Kept: in `around`'s description, "Saved-story replacement preserves that surrounding text."
 
 In `github_read`'s description:
 
-- Before: path is relative; give no host, token or header.
-  JSON REST only: no GraphQL.
-  Requests and answers are capped at 256 KiB, per_page (pagelen on Bitbucket, limit on Bitbucket Data Center) at 100.
+- Before: Requests and answers are capped at 256 KiB, per_page (pagelen on Bitbucket, limit on Bitbucket Data Center) at 100.
   Oversized answers are refused, a list cut to the largest page that fits.
   nextPath, when given, is the next page's path.
   After: removed.
-  Kept: all five word for word in `path`'s description; `github_write`'s description still says they apply there.
+  Kept: all three word for word in `fields`' description; `github_write`'s description still says they apply there.
 
 In `github_write`'s description:
 

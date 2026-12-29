@@ -650,9 +650,9 @@ export const DOWNLOAD_ARTIFACT_TOOL = crewmateTool({
     })),
 });
 
-/** The read's path, format and limit rules, on its path field; the write points here. */
-const GITHUB_GATEWAY_RULES =
-  "path is relative; give no host, token or header. JSON REST only: no GraphQL. Requests and answers are capped at 256 KiB, per_page (pagelen on Bitbucket, limit on Bitbucket Data Center) at 100. Oversized answers are refused, a list cut to the largest page that fits. nextPath, when given, is the next page's path.";
+/** Said on the read's fields, the way to a smaller answer; its path keeps the example alone, which concise help shows whole. */
+const GITHUB_SIZE_RULES =
+  "Requests and answers are capped at 256 KiB, per_page (pagelen on Bitbucket, limit on Bitbucket Data Center) at 100. Oversized answers are refused, a list cut to the largest page that fits. nextPath, when given, is the next page's path.";
 
 const GITHUB_READ_SCOPE =
   "Reads reach what the sign-in can read: repositories (/repos/{owner}/{repo}/..., issues, pull requests, contents and Actions), account, organizations, notifications and search. Tasks without a project API (local, plain Git or no project) use the github.com sign-in.";
@@ -670,16 +670,16 @@ function githubWriteScope(): string {
 export const GITHUB_READ_TOOL = crewmateTool({
   name: "github_read",
   label: "Read where the project lives",
-  description: `Read where your project lives with GET or HEAD - GitHub's API, or GitLab's or Bitbucket's on a project there. ${GITHUB_READ_SCOPE} ${GITLAB_READ_SCOPE} ${BITBUCKET_READ_SCOPE} Tasks share the calls a sign-in has left; a refusal says when they return.`,
+  description: `Read where your project lives with GET or HEAD - GitHub's API, or GitLab's or Bitbucket's on a project there. ${GITHUB_READ_SCOPE} ${GITLAB_READ_SCOPE} ${BITBUCKET_READ_SCOPE} path is relative; give no host, token or header. JSON REST only: no GraphQL. Tasks share the calls a sign-in has left; a refusal says when they return.`,
   parameters: Type.Object({
     path: Type.String({
-      description: `e.g. /repos/owner/repo/pulls/12/comments?per_page=50 or /search/repositories?q=meter+in:name. ${GITHUB_GATEWAY_RULES}`,
+      description:
+        "e.g. /repos/owner/repo/pulls/12/comments?per_page=50 or /search/repositories?q=meter+in:name",
     }),
     method: Type.Optional(stringEnum(["GET", "HEAD"])),
     fields: Type.Optional(
       Type.Array(Type.String(), {
-        description:
-          "Keep only these fields of a successful answer's body, as dot paths such as state, labels.name or user.login; a list keeps them in each item, and the rest never reaches you.",
+        description: `Keep only these fields of a successful answer's body, as dot paths such as state, labels.name or user.login; a list keeps them in each item, and the rest never reaches you. ${GITHUB_SIZE_RULES}`,
       }),
     ),
   }),
