@@ -751,7 +751,7 @@ The registry branch holds two more files beside `index.json`, both written by th
 
 - `adds.json` is how many times each item was added, in all and in the last 30 days, rounded down to two figures.
   An item added fewer than ten times has no line, and fewer than ten in the last 30 days reads 0.
-- `details.json` is how many skills, card parts and panels each runbook holds at the commit it lists.
+- `details.json` is how many skills, card parts and panels each runbook holds at the commit it lists, and what each panel's pictures are ("A panel's picture").
 
 `ListingFacts` (`src/core/plugins/listingFacts.ts`) reads both as the list is read,
 whenever Find asks for the newest and at most once a day otherwise,
@@ -759,7 +759,7 @@ and keeps each last answer in `cache/listing-facts/`.
 A file that is missing, out of reach or of a version this app does not know leaves the last answer standing, and with none the lists show no adds or no contents.
 Contents counted at another commit than the one an add takes are left out.
 
-A row and an item's page say "Fewer than 10 adds" or the rounded total, and the page adds the last 30 days when they are ten or more.
+A row, a panel's tile and an item's page say "Fewer than 10 adds" or the rounded total, and the page adds the last 30 days when they are ten or more.
 Mine says the same of each shared item of the person's own.
 
 What is counted is a first add that finished, by its listing, of an item someone else made (`addsCounted`, `src/core/plugins/listedCount.ts`), and only while Diagnostics is on.
