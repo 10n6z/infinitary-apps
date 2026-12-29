@@ -125,6 +125,8 @@ export const CHANGE_PRESSES: { [C in ViewInvokeChannel]?: PressClass<C> } = {
 export const NOT_YET_MOVED: ReadonlySet<ViewInvokeChannel> = new Set<ViewInvokeChannel>([
   "inf:converse",
   "inf:conversation:take-back",
+  "inf:firstmate:interrupt",
+  "inf:firstmate:try-again",
   "inf:task:abort",
   "inf:task:delete",
   "inf:task:steer",
