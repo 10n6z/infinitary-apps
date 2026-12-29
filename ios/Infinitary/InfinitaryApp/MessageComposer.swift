@@ -160,6 +160,7 @@ struct MessageComposer: View {
                         // With a Pencil in hand the box reserves four lines, as Apple's own handwriting fields do.
                         .lineLimit(messageContext.pencilRoom ? 4...4 : besideRest ? 1...1 : 1...(compact ? 2 : 4)).focused($focused)
                         .fittingHint(hints) { hint = $0 }
+                        .measuresAtItsWidth()
                         .padding(.vertical, PhoneTheme.space3).frame(minHeight: 48)
                         // Without the photo glyph the words start 16 points in, where the glyph would.
                         .padding(.leading, besideRest ? PhoneTheme.space4 : 3)

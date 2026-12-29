@@ -85,3 +85,51 @@ private struct PhoneFittingHint: PreferenceKey {
     static let defaultValue: String? = nil
     static func reduce(value: inout String?, nextValue: () -> String?) { value = value ?? nextValue() }
 }
+
+extension View {
+    /// Gives a field of several lines its height again when its width changes. SwiftUI measures the UITextView it draws
+    /// the field with before giving it the new width, and measures again only at the next typed letter, so a draft kept
+    /// the lines it had beside Interrupt.
+    func measuresAtItsWidth() -> some View { background { PhoneFieldMeasure() } }
+}
+
+private struct PhoneFieldMeasure: UIViewRepresentable {
+    func makeUIView(context: Context) -> Watch { Watch() }
+    func updateUIView(_ watch: Watch, context: Context) {}
+
+    final class Watch: UIView {
+        private var width: CGFloat = 0
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.width != width else { return }
+            width = bounds.width
+            // The field takes its own new width later in this same layout.
+            Task { [weak self] in self?.field()?.invalidateIntrinsicContentSize() }
+        }
+
+        /// The text view drawn over this view, found from the nearest ancestor that holds one.
+        private func field() -> UITextView? {
+            var place = superview
+            while let at = place {
+                if let field = held(in: at) { return field }
+                place = at.superview
+            }
+            return nil
+        }
+
+        private func held(in view: UIView) -> UITextView? {
+            if let field = view as? UITextView {
+                return bounds.contains(field.convert(CGPoint(x: field.bounds.midX, y: field.bounds.midY), to: self)) ? field : nil
+            }
+            for child in view.subviews { if let field = held(in: child) { return field } }
+            return nil
+        }
+    }
+}

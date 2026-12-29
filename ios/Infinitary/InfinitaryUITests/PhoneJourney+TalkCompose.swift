@@ -444,6 +444,7 @@ extension PhoneJourney {
         XCTAssertTrue(interrupt.waitForPresence(timeout: 15), "A turn that reads the message offers Interrupt: \(app.debugDescription)")
         focusForPhoneTyping(input, in: app)
         try await appearances("interrupt-offered", showing: interrupt, typing: boxShowingLastTurn)
+        let oneLine = input.frame.height
         focusForPhoneTyping(input, in: app); input.typeText(draft)
         XCTAssertLessThan(interrupt.frame.maxX, app.buttons["send-message"].frame.minX + 1, "Interrupt stands before Send")
         picture("interrupt-draft")
@@ -452,6 +453,8 @@ extension PhoneJourney {
         XCTAssertTrue(tryAgain.waitForPresence(timeout: 15), "The interrupted message offers Try again: \(app.debugDescription)")
         XCTAssertTrue(interrupt.waitForAbsence(timeout: 10), "The button leaves with its turn")
         XCTAssertEqual(input.value as? String, draft, "The press keeps the draft")
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in abs(input.frame.height - oneLine) < 1 }, object: input, timeout: 5), .completed,
+                       "The draft that fits one line again gets one line: \(input.frame), \(oneLine) before")
         picture("interrupted")
         tapOnPhone(tryAgain)
         let answered = app.buttons["last-turn-reply"]
