@@ -19,6 +19,7 @@ Der Tab hat zwei Listen.
 **Wo deine Projekte liegen** hat eine Gruppe für jeden deiner Computer, den Computer deines ersten Offiziers zuerst.
 Jede Gruppe zeigt die Anmeldungen dieses Computers bei GitHub, GitLab, GitHub Enterprise oder Bitbucket und unter jeder Anmeldung **Commits als**: den Namen und die E-Mail-Adresse, die neue Aufgaben-Commits dort tragen.
 **Verbindungen** enthält alles andere, was dein erster Offizier und deine Crew erreichen, von jedem Computer aus.
+Ein Panel, um das du gebeten hast und das deiner Crew Aktionen anbietet, hat dort ebenfalls eine Zeile (siehe [Panels](/de/panels/#let-your-crew-use-a-panel)).
 
 Jede Zeile ist eine Verbindung.
 Sie zeigt den Namen der Verbindung, als wer sie angemeldet ist oder wo sie läuft und wie viele ihrer Aktionen eingeschaltet sind.
