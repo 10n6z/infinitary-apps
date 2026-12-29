@@ -33,8 +33,8 @@ async function served(heard: boolean) {
   return tools;
 }
 
-// INF-18981's goal has the hooks after a call hear what the client's own tool answers. That can
-// hold a whole file, and a review of the change found each one kept for the session's life.
+// INF-18981's goal has the hook after a call hear what the client's own tool answers. That can
+// hold a whole file, so it is kept only until that hook has it.
 it("gives a call's answer to the hook after it once, and keeps none where no hook follows", async () => {
   const tools = await served(true);
   expect(tools.answered("toolu_1")).toMatchObject({ stdout: "made", interrupted: false });

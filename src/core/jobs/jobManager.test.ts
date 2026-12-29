@@ -111,8 +111,8 @@ describe("JobManager (R2: the exit is the wake)", () => {
     expect(exits[0]).toMatchObject({ command: "make", tail: "/" });
   });
 
-  // INF-18981: a crewmate inside an environment reads its shell's folder off a line of its
-  // command's own, and a review of that change found the line in the ends of its jobs.
+  // INF-18981: a crewmate inside an environment reads its shell's folder off a line the app
+  // adds to its command. The command never printed it, so nobody told of the output may see it.
   it("keeps the caller's marked line out of what a command and a job printed, and out of its file", async () => {
     const { jobs, exits } = manager();
     const run = { ownerId: "t1", command: "make", cwd: "/tmp", mark: "mark-1" };
