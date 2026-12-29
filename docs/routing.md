@@ -130,6 +130,7 @@ What each use does while it waits:
 | A critique of a plan, advice on a review's findings | Not run, with "no model can take it now" on the card, which offers it again. |
 | A running task whose model is in no level | Its next conversation waits ("A model that left every level" below). |
 | A decision question | Unanswered (`no-model`), as when nothing is signed in, so the work that asked goes on by its own rule for no answer; Settings → Intelligence → Decisions says why (`docs/decision-models.md`). |
+| A program's `ask()` | Answers `null` at once, as it does when no model can answer, and a line on the program's timeline says no model in the levels is available (`docs/programs.md`). |
 | The first mate | Answers still, on the fallback above (`ModelSlots.firstmateRoutable`), since without a model it could not say why the work waits. |
 
 Automatic placement says `LEVELS_WAIT` when every computer it asked was refused for its model and each for this reason, and otherwise the model wait.

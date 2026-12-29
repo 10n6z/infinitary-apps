@@ -63,6 +63,7 @@ export function startHomeQuestions({
   };
   const selectQuestionAccount = (taskId: string, piProviderId: string) =>
     accounts.selectForSpawn(taskId, piProviderId);
+  const levelsWait = () => slots.routable(routing.availableModels()).rung === "waiting";
   const { decisions, moveKeys: moveDecisionKeys } = startHomeDecisions({
     paths,
     standIns,
@@ -73,7 +74,7 @@ export function startHomeQuestions({
     adapted: {
       ...questionModels,
       namedModels: () => decisionNamedModels(),
-      levelsWait: () => slots.routable(routing.availableModels()).rung === "waiting",
+      levelsWait,
     },
     selectAccount: selectQuestionAccount,
     mergeUseOff,
@@ -88,6 +89,7 @@ export function startHomeQuestions({
     vault,
     baseRuntime: auth.modelRuntime,
     models: questionModels,
+    levelsWait,
     selectAccount: selectQuestionAccount,
     recordUsage,
   });

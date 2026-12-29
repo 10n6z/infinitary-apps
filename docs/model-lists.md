@@ -25,7 +25,11 @@ The three raw-pool fallbacks read the listed set too, so an unslotted catalog's 
 - the candidate walk's tail;
 - the first mate model's derivation.
 
-If nothing listed is available either, routing falls back to the whole pool rather than routing nothing.
+If nothing listed is available either,
+routing falls back to the whole pool for a person who never changed a level;
+for one who did,
+work waits for a model in their levels (`docs/routing.md`,
+"The fallback").
 
 Families are data, beside `STARTER_SLOTS` in `src/shared/modelSlots.ts`:
 
