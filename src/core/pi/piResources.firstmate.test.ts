@@ -389,7 +389,10 @@ describe("FIRSTMATE_PROMPT_CORE (contract v1.5 and v1.6, cards/tasks/agents P0 a
     expect(core).not.toContain('labeled "Merge PR"');
     expect(core).not.toMatch(/native action id/);
     expect(core).not.toMatch(/reserved/);
-    expect(core).not.toMatch(/\bkind\b/);
+    // A card has no kind; the one-call spawn names the work's, which its tool requires (#3364).
+    const workKind = '"shape": {"kind": "<fix, implement or chore>"}';
+    expect(core).toContain(workKind);
+    expect(core.replace(workKind, "")).not.toMatch(/\bkind\b/);
   });
 
   it("triages a crewmate's filings from its report, never from a message per filing", () => {

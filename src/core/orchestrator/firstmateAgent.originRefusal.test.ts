@@ -302,6 +302,7 @@ describe("an origin the turn cannot name is refused with every source and the ca
         title: text,
         goal: "It is tidy",
         ask_id: earlier.at(-1),
+        shape: { kind: "fix" },
       });
       await tick();
     }

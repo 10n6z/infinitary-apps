@@ -1085,6 +1085,7 @@ describe("a task's branch name", { timeout: 60_000 }, () => {
         goal: "Name each task's branch from the naming runbook's words.",
         user_words: "name work branches inf/<semantic-desc-slug>",
         constraints: [],
+        kind: "implement",
         repo_id: repo.id,
       });
 
