@@ -131,8 +131,11 @@ export function withJobStop<Load extends object>(
 }
 
 export type BashOutcome =
-  /** `file` holds the whole output when it was longer than what it gives. */
-  | { kind: "done"; exitCode: number | null; output: string; file?: string }
+  /**
+   * `file` holds the whole output when it was longer than what it gives, and
+   * `marked` what the line of the caller's `mark` said.
+   */
+  | { kind: "done"; exitCode: number | null; output: string; file?: string; marked?: string }
   | { kind: "job"; jobId: string; tail: string };
 
 /** The captain's synchronous cap (R2, round-2 decision): 3 seconds. */
@@ -288,6 +291,11 @@ export class JobManager {
     command: string;
     /** What the shell runs for it, where that is more than the command its records and its owner name. */
     script?: string;
+    /**
+     * A word that begins a line `script` prints for the caller alone, after a
+     * newline of its own. The line is no output: no answer, row or file has it.
+     */
+    mark?: string;
     cwd: string;
     background?: boolean;
     capMs?: number;
@@ -399,11 +407,21 @@ export class JobManager {
       ...(command.kept ? { kept: true } : {}),
       output: { text: "", truncated: false },
     };
+    let marked: string | undefined;
+    const takeMarked = () => {
+      const lead = `\n${input.mark} `;
+      const at = job.output.text.lastIndexOf(lead);
+      const end = at < 0 ? -1 : job.output.text.indexOf("\n", at + 1);
+      if (end < 0) return;
+      marked = job.output.text.slice(at + lead.length, end);
+      job.output.text = job.output.text.slice(0, at) + job.output.text.slice(end + 1);
+    };
     const append = (chunk: Buffer) => {
       // Nobody hears an ended owner's command, and a purge has removed the
       // overflow files: its last output would write one again.
       if (job.stoppedBy === "owner") return;
       job.output.text += chunk.toString("utf8");
+      if (input.mark) takeMarked();
       if (job.output.text.length > OUTPUT_CAP) {
         // The live buffer only ever holds the tail (memory, not information,
         // is the constraint here); what falls off the front is not lost -
@@ -480,6 +498,7 @@ export class JobManager {
             exitCode: code,
             output: renderOutput(job.output),
             ...file(),
+            ...(marked === undefined ? {} : { marked }),
           });
           return;
         }

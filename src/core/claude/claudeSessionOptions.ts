@@ -575,7 +575,13 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
                     coding ? undefined : CLAUDE_FIRSTMATE_TOOL_RESULT_CHARACTERS,
                   )
                 : {}),
-              ...(inside ? { [CLAUDE_INSIDE_TOOL_SERVER]: inside.server() } : {}),
+              ...(inside
+                ? {
+                    [CLAUDE_INSIDE_TOOL_SERVER]: inside.server(
+                      attachment.actionGate?.after !== undefined,
+                    ),
+                  }
+                : {}),
             },
             allowedTools: [
               ...(spec.tools.length > 0 ? [CLAUDE_TOOL_SERVER_RULE] : []),

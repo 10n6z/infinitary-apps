@@ -335,6 +335,20 @@ describe.skipIf(process.platform === "win32")("a Claude crewmate with its work i
     expect(readFileSync(page, "utf8")).toBe("on this computer\n");
   });
 
+  // The two clients differ here: 2.1.234 gives the whole file one ending, 2.1.358 leaves the lines
+  // an edit does not touch, so this case stands beside the comparison below, not in it.
+  it("leaves the endings of the lines an edit does not touch, in a file that mixes them", async () => {
+    const crew = await crewmate({ inside: true });
+    const at = join(crew.cwd, "mixed.txt");
+    crew.put(crew.inside(at), "one\r\ntwo\r\n(three)\nfour\r\n");
+    await crew.calls([
+      ["Read", { file_path: at }],
+      ["Edit", { file_path: at, old_string: "two\n(three)", new_string: "2\n$&" }],
+    ]);
+    await crew.end();
+    expect(readFileSync(crew.inside(at), "utf8")).toBe("one\r\n2\r\n$&\nfour\r\n");
+  });
+
   it("refuses by name what would run on the computer", async () => {
     const crew = await crewmate({ inside: true });
     const marker = join(crew.root, "ran-here");
@@ -381,6 +395,9 @@ describe.skipIf(process.platform === "win32")("a Claude crewmate with its work i
       ["Read", { file_path: secret }],
     ]);
     const [long] = await crew.calls([["Bash", { command: "seq 1 40000" }]]);
+    // A command that moves its shell and outlasts its limit: the line that says where stays out.
+    await crew.calls([["Bash", { command: "cd src; sleep 1; echo moved", timeout: 300 }]]);
+    await vi.waitFor(() => expect(crew.ends).toHaveLength(2), 10_000);
     const whole = /full output: ([^\]]+)\]/.exec(long?.text ?? "")?.[1] ?? "";
     const [start] = await crew.calls([["Read", { file_path: whole, limit: 2 }]]);
     await crew.end();
@@ -390,7 +407,7 @@ describe.skipIf(process.platform === "win32")("a Claude crewmate with its work i
     expect(picture?.picture).toBe(true);
     expect(notebook?.text).toContain('<cell id="cell-0">1+1</cell id="cell-0">\n2');
     expect(job?.text).toMatch(/job/i);
-    expect(crew.ends).toEqual(["waited"]);
+    expect(crew.ends).toEqual(["waited", "moved"]);
     expect(other).toMatchObject({ error: true });
     expect(other?.text).toContain("does not exist");
   });
@@ -409,6 +426,7 @@ describe.skipIf(process.platform === "win32")(
           "src/page.ts": "one\ntwo\nthree\n",
           "crlf.txt": "one\r\ntwo\r\nthree\r\n",
           "quotes.txt": "it\u2019s \u201Cfine\u201D\nend\n",
+          "said.txt": "\u201Cwe\u2019re in\u201D\n\u2018so\u2019\n",
           "twice.txt": "same\nsame\n",
           "last.txt": "keep\ndrop\n",
           "empty.txt": "",
@@ -426,6 +444,20 @@ describe.skipIf(process.platform === "win32")(
           ["Read", { file_path: at("none.txt") }],
           ["Read", { file_path: at("crlf.txt") }],
           ["Edit", { file_path: at("crlf.txt"), old_string: "one\ntwo", new_string: "1\n2" }],
+          // Several lines for one, and one taken away.
+          ["Edit", { file_path: at("crlf.txt"), old_string: "three", new_string: "3\n4\n5" }],
+          ["Edit", { file_path: at("crlf.txt"), old_string: "4", new_string: "" }],
+          // A file's curly quotes stay in the words that replace them.
+          ["Read", { file_path: at("said.txt") }],
+          [
+            "Edit",
+            {
+              file_path: at("said.txt"),
+              old_string: `"we're in"`,
+              new_string: `"it's on" ("don't 'go'")`,
+            },
+          ],
+          ["Edit", { file_path: at("said.txt"), old_string: "'so'", new_string: `'as "is"'` }],
           ["Read", { file_path: at("quotes.txt") }],
           ["Edit", { file_path: at("quotes.txt"), old_string: `it's "fine"`, new_string: "good" }],
           ["Read", { file_path: at("twice.txt") }],

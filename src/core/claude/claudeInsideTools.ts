@@ -116,13 +116,15 @@ export class ClaudeInsideTools {
     return {};
   };
 
-  /** What the client's own tool would have handed the hooks after this call. */
+  /** What the client's own tool would have handed the one hook after this call, which takes it: it can hold a whole file. */
   answered(callId: string): unknown {
-    return this.#responses.get(callId);
+    const response = this.#responses.get(callId);
+    this.#responses.delete(callId);
+    return response;
   }
 
-  /** The tools as a server beside the app's own, never always-loaded: the client serves its own four in their place. */
-  server(): McpSdkServerConfigWithInstance {
+  /** The tools as a server beside the app's own, never always-loaded: the client serves its own four in their place. `heard`: a hook after each call takes its answer. */
+  server(heard: boolean): McpSdkServerConfigWithInstance {
     const answers: Record<ClaudeInsideTool, (input: never, call: Call) => Promise<Answer>> = {
       Read: (input, call) => this.#read(input, call),
       Edit: (input, call) => this.#alone(() => this.#edit(input, call)),
@@ -168,7 +170,7 @@ export class ClaudeInsideTools {
           checked.data as never,
           { id: callId, agent, signal: extra.signal },
         );
-        if (callId) keep(this.#responses, callId, response);
+        if (callId && heard) keep(this.#responses, callId, response);
         // A picture comes alone: the provider refuses an empty text beside it.
         const content = toolContent(output).filter((one) => one.type !== "text" || one.text);
         return { content };
@@ -305,14 +307,23 @@ export class ClaudeInsideTools {
       throw refused(
         "File is a Jupyter Notebook. Change its JSON with a short script in Bash, since NotebookEdit does not work inside this task's container.",
       );
-    const text = this.#asSeen(agent, path, bytes);
-    const found = findIn(text, old, fresh);
+    const whole = this.#asSeen(agent, path, bytes);
+    const text = linesAlike(whole);
+    const found = findIn(text, old);
     if (!found) throw refused(`String to replace not found in file.\nString: ${old}`);
     if (found.count > 1 && !all)
       throw refused(
         `Found ${found.count} matches of the string to replace, but replace_all is false. To replace all occurrences, set replace_all to true. To replace only one occurrence, please provide more context to uniquely identify the instance.\nString: ${old}`,
       );
-    await this.#put(agent, path, text.split(goneWithLine(text, found)).join(found.fresh));
+    await this.#put(
+      agent,
+      path,
+      replaced(
+        whole,
+        goneWithLine(text, found.actual, fresh),
+        inQuotesOf(found.actual, old, fresh),
+      ),
+    );
     return answer(
       text,
       all
@@ -384,6 +395,7 @@ export class ClaudeInsideTools {
       cwd,
       shell: this.shell,
       background,
+      mark,
       // A helper agent hears of no job's end, so its command keeps the whole limit it asked for.
       capMs: main ? Math.min(timeout, HOLDS_TURN_MS) : timeout,
       ...(signal ? { signal } : {}),
@@ -399,7 +411,7 @@ export class ClaudeInsideTools {
       ...more,
     });
     if (outcome.kind === "job") {
-      const { tail } = takeFolder(outcome.tail, mark);
+      const { tail } = outcome;
       const words = backgroundJobReceipt(outcome.jobId, tail, this.spec.load !== undefined);
       return {
         text: main
@@ -409,8 +421,8 @@ export class ClaudeInsideTools {
       };
     }
     if (outcome.file) this.#outputs.add(outcome.file);
-    const { tail, folder } = takeFolder(outcome.output, mark);
-    const said = tail.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
+    const folder = outcome.marked;
+    const said = outcome.output.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
     if (outcome.exitCode !== 0)
       throw new Error(
         [
@@ -459,16 +471,6 @@ const carried = (command: string, folder: string, mark: string) =>
     folder,
     `workenv_from=$PWD; trap '[ "$?" -ne 0 ] || [ "$PWD" = "$workenv_from" ] || printf "\\n${mark} %s\\n" "$PWD"' EXIT\n${command}`,
   );
-
-/** An output without that line, and the folder it named. */
-function takeFolder(output: string, mark: string): { tail: string; folder?: string } {
-  const at = output.lastIndexOf(`${mark} `);
-  if (at < 0) return { tail: output };
-  const end = output.indexOf("\n", at);
-  const line = output.slice(at + mark.length + 1, end < 0 ? undefined : end);
-  const before = output.slice(0, at).replace(/\n$/, "");
-  return { tail: end < 0 ? before : `${before}\n${output.slice(end + 1)}`, folder: line };
-}
 
 /**
  * The client's own places on the computer for one conversation: the folder
@@ -581,38 +583,53 @@ function notebookText(text: string): string | undefined {
     .join("\n");
 }
 
+/** A text as the client's own Edit matches words in it: Read shows no line's carriage return. */
+const linesAlike = (text: string) => text.replaceAll("\r\n", "\n");
+
+/**
+ * The file with those words replaced everywhere, in place, so each other line
+ * keeps its own ending. New lines get the one most lines of the file's start
+ * have, as the client's own Edit gives them.
+ */
+function replaced(whole: string, actual: string, fresh: string): string {
+  const words = actual.replace(/[$()*+.?[\\\]^{|}]/g, "\\$&").replaceAll("\n", "\\r?\\n");
+  const start = whole.slice(0, 4096);
+  const crlf = start.split("\r\n").length - 1;
+  const bare = start.split("\n").length - 1 - crlf;
+  const said = crlf > bare ? linesAlike(fresh).replaceAll("\n", "\r\n") : fresh;
+  return whole.replace(new RegExp(words, "g"), () => said);
+}
+
 const straight = (text: string) =>
   text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
 
-/**
- * The words to replace as the file has them: Read shows a line without its
- * carriage return, and a model writes a curly quote straight.
- */
-function findIn(
-  text: string,
-  old: string,
-  fresh: string,
-): { old: string; fresh: string; count: number } | undefined {
-  const crlf = (words: string) => words.replace(/\r?\n/g, "\r\n");
-  for (const [from, to] of [
-    [old, fresh],
-    [crlf(old), crlf(fresh)],
-  ] as const) {
-    const count = text.split(from).length - 1;
-    if (count > 0) return { old: from, fresh: to, count };
-    const at = straight(text).indexOf(straight(from));
-    if (at < 0) continue;
-    const actual = text.slice(at, at + from.length);
-    return { old: actual, fresh: to, count: text.split(actual).length - 1 };
-  }
-  return undefined;
+/** The words to replace as the file has them: a model writes a curly quote straight. */
+function findIn(text: string, old: string): { actual: string; count: number } | undefined {
+  const at = text.includes(old) ? text.indexOf(old) : straight(text).indexOf(straight(old));
+  if (at < 0) return undefined;
+  const actual = text.slice(at, at + old.length);
+  return { actual, count: text.split(actual).length - 1 };
+}
+
+/** New words with the file's own curly quotes, where the words they replace had them and the model wrote them straight. */
+function inQuotesOf(actual: string, old: string, fresh: string): string {
+  if (actual === old) return fresh;
+  const letters = [...fresh];
+  const opens = (at: number) => at === 0 || /[ \t\n\r([{\u2014\u2013]/.test(letters[at - 1] ?? "");
+  const double = /[\u201C\u201D]/.test(actual);
+  const single = /[\u2018\u2019]/.test(actual);
+  return letters
+    .map((one, at) => {
+      if (one === '"' && double) return opens(at) ? "\u201C" : "\u201D";
+      if (one === "'" && single) return opens(at) ? "\u2018" : "\u2019";
+      return one;
+    })
+    .join("");
 }
 
 /** Words replaced by nothing take the end of their line with them, as the client's own Edit has it. */
-function goneWithLine(text: string, { old, fresh }: { old: string; fresh: string }): string {
-  if (fresh !== "" || old.endsWith("\n")) return old;
-  return ["\n", "\r\n"].map((end) => old + end).find((line) => text.includes(line)) ?? old;
-}
+const goneWithLine = (text: string, actual: string, fresh: string) =>
+  fresh === "" && !actual.endsWith("\n") && text.includes(`${actual}\n`) ? `${actual}\n` : actual;
 
 /** The tools of a session whose working copy is inside an environment, or none for any other. */
 export function insideToolsOf(

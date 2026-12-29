@@ -111,7 +111,7 @@ the conversation's own folder and scratch,
 and this session's long command outputs.
 Nothing can write them.
 
-The client does not apply a managed policy's rules about single calls to a call it sends on (measured on 2.1.234 and 2.1.358),
+For a call it sends on, the client skips a managed policy's rules with content, and its hooks hear the app's tool name (measured on 2.1.234 and 2.1.358),
 so a session does not open under a policy that has any (`docs/harness-policies.md`).
 A session in a working copy, or in a container that shares its folder, keeps the client's own tools with none of this.
 
@@ -120,6 +120,11 @@ What differs from the client's own tools:
 - A PDF is refused with how to turn it into text or pictures, since the client saves a tool's PDF as a file on the computer.
 - A file longer than one answer comes as a page and says where the next begins.
 - After a restart of the app, a file has to be read again before a change, and the shell starts in the working copy.
+- An edit of a file that changed since its read is refused, where the client makes it if the words are still there once and adds a note.
+- In a file whose lines do not all end alike,
+  an edit leaves every line it does not touch as it is,
+  where 2.1.234 gives the whole file one ending and 2.1.358 may change the ending of a line it touches.
+- An edit whose words match only once a `\uXXXX` escape is read as its character is refused as not found, where the client finds them.
 - A script that comes with a skill is on the computer, so it can be read there and not run.
 - After the first failed call of each tool, the client adds that tool's parameters and an offer to load it (measured on 2.1.358).
   That client serves these tools only on request; 2.1.234 lists them beside its own, so each one's description names the client's tool to call.

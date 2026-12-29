@@ -44,9 +44,12 @@ export type ClaudeModePolicy = {
   shellPrefix?: true;
   /**
    * A rule about single calls of the client's file or command tools, a hook
-   * asked about its calls, or a sandbox it runs every command in. The client
-   * applies none of them to a call it sends on to a tool of the app's
-   * (`toolAliases`; measured on 2.1.234 and 2.1.358 for a rule with content).
+   * asked about its calls, or a sandbox it runs every command in. For a call
+   * it sends on to a tool of the app's (`toolAliases`), the client applies no
+   * rule or hook condition with content and no sandbox, and runs every other
+   * hook but names it the app's tool, `mcp__inside__Bash`, which a hook that
+   * reads the name does not know (measured on 2.1.234 and 2.1.358; the
+   * sandbox follows from the command running elsewhere).
    */
   judgesCalls?: true;
 };

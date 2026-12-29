@@ -69,7 +69,8 @@ const NO_WAY_IN =
  * Refuses a container's task a client whose managed policy its calls would
  * escape: one that runs every command through a program of its own, or, with
  * the working copy inside, one that judges single calls, since the client
- * does not ask it about a call the app's tools run.
+ * skips its rules about a call the app's tools run and gives its hooks
+ * another tool's name for it.
  */
 export function refusePolicyEscape(
   shell: Pick<TaskShell, "path" | "enter" | "inside"> | undefined,
@@ -85,7 +86,7 @@ const POLICY_PREFIX =
 
 // i18n-exempt: why a session did not open, said to the first mate
 const POLICY_JUDGES =
-  "A Claude Code policy on this computer has rules, hooks or a sandbox for single file and command calls, and Claude's client does not apply them to calls that run inside this task's container. Start this task with another provider's model, or set its project to run in a working copy.";
+  "A Claude Code policy on this computer has rules, hooks or a sandbox for single file and command calls, and Claude's client skips some of them for calls that run inside this task's container and gives the hooks another tool's name. Start this task with another provider's model, or set its project to run in a working copy.";
 
 /** The shell the Claude client picks first for its commands, in its own order. */
 function crewClientShell(
