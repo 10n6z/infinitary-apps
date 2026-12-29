@@ -35,11 +35,11 @@ export function useTaskChange(): TaskChange {
       useShellStore.getState().showPressNotice({ task, words });
     try {
       const answer = await sendChange(send);
-      if (answer.ok || pressed.kept) return answer;
+      if (answer.ok || !pressed.kept) return answer;
       sayElsewhere(wordedLine({ text: "", ...answer }));
       return { ok: false, text: "" };
     } catch (caught) {
-      if (pressed.kept) throw caught;
+      if (!pressed.kept) throw caught;
       sayElsewhere(caught instanceof Error ? caught.message : String(caught));
       return { ok: false, text: "" };
     }
