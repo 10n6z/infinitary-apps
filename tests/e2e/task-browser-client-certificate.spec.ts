@@ -41,7 +41,7 @@ test("a site that asks for a client certificate is refused in words and the brow
     outfile: bundle,
   });
   const members = await clientCertificateSite();
-  const launched = await launchApp({ prepareHome: holdStandInCertificate });
+  const launched = await launchApp({ prepareHome: holdStandInCertificate(members.tls) });
   try {
     await launched.app.evaluate(
       ({ app }, input) => {

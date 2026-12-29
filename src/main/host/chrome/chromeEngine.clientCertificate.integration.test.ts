@@ -1,5 +1,5 @@
 import { TaskBrowsers } from "@core/browser/taskBrowsers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { chromiumTempEnv } from "../../../../tests/helpers/browserChromiumTemp";
 import { chrome, engine, serveChromeEngineSite } from "../../../../tests/helpers/chromeEngineSite";
 import {
@@ -7,6 +7,9 @@ import {
   holdStandInCertificate,
 } from "../../../../tests/helpers/clientCertificateSite";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
+
+// It starts its own Chrome and makes its certificates (docs/test-cohorts/client-certificate.md).
+vi.setConfig({ testTimeout: 15_000 });
 
 serveChromeEngineSite();
 
@@ -23,7 +26,7 @@ describe.skipIf(!chrome || process.platform !== "linux")(
     it("is refused in words, sent no certificate, and leaves a browser that opens and stops", async () => {
       const members = await clientCertificateSite();
       const home = scratchDir("chrome-certificate-home-");
-      holdStandInCertificate(home);
+      holdStandInCertificate(members.tls)(home);
       const chromeEngine = engine(undefined, undefined, undefined, undefined, () => ({
         ...chromiumTempEnv(),
         HOME: home,
