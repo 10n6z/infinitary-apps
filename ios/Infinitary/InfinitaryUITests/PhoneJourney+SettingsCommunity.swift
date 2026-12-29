@@ -105,10 +105,12 @@ extension PhoneJourney {
     private func settingsCommunityOwn() async throws {
         tapOnPhone(app.buttons["phone-settings"], repeatDiscarded: false)
         let community = app.buttons["phone-settings-community"], sides = app.segmentedControls["community-sides"]
-        // Settings opens again on the page the card took it from, or on its list.
+        // Settings opens again on the page the card took it from, or on its list: whichever shows ends the wait, since on a
+        // busy Mac a wait for the page alone runs a minute before it says the list is up.
         XCTAssertTrue(app.buttons["close-phone-settings"].waitForPresence(timeout: 20), app.debugDescription)
-        if !sides.waitForPresence(timeout: 5) {
-            XCTAssertTrue(community.waitForPresence(timeout: 10), app.debugDescription)
+        let opened = NSPredicate { _, _ in sides.exists || community.exists }
+        XCTAssertEqual(waitForPhonePredicate(opened, object: nil, timeout: 15), .completed, app.debugDescription)
+        if !sides.exists {
             waitForSteadyTarget(community)
             tapOnPhone(community, repeatDiscarded: false)
         }
