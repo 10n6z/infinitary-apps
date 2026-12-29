@@ -186,7 +186,8 @@ describe("the jobs the captain asked to keep, at a close on a computer that runs
       keeps: boolean;
       open: boolean;
     }[] = [
-      { name: "record gone", seed: () => {}, keeps: false, open: false },
+      // A task this home holds no record of keeps them too: its record of kept jobs lists them under that computer for good.
+      { name: "record gone", seed: () => {}, keeps: true, open: false },
       {
         name: "open",
         seed: (tasks) => started(tasks, TASK, "open"),
