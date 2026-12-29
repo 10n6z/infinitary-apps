@@ -499,8 +499,7 @@ export class AxiChannel {
     const platform = this.options.platform ?? hostPlatform();
     const bash = platform === "win32" ? (this.options.windowsBash ?? windowsBash)() : undefined;
     const noPage =
-      platform === "linux" &&
-      (this.options.ownDisplay ?? (() => getWorkDisplay() !== undefined))()
+      platform === "linux" && (this.options.ownDisplay ?? (() => getWorkDisplay() !== undefined))()
         ? join(this.options.binDir, NO_PAGE_DIR)
         : undefined;
     return {

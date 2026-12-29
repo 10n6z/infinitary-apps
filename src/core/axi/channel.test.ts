@@ -1653,12 +1653,15 @@ describe("a crewmate's page opener on the app's hidden display", () => {
   it.each([
     ["linux", false],
     ["darwin", true],
-  ] as const)("leaves the system's opener on %s with a display of its own: %s", async (platform, own) => {
-    const system = systemOpeners();
-    const granted = await grantOn(platform, own);
-    expect(granted.env.BROWSER).toBeUndefined();
-    const ran = run(granted, system.dir, `xdg-open ${ADDRESS}`);
-    expect(ran.status).toBe(0);
-    expect(readFileSync(system.started, "utf8")).toBe(`xdg-open ${ADDRESS}\n`);
-  });
+  ] as const)(
+    "leaves the system's opener on %s with a display of its own: %s",
+    async (platform, own) => {
+      const system = systemOpeners();
+      const granted = await grantOn(platform, own);
+      expect(granted.env.BROWSER).toBeUndefined();
+      const ran = run(granted, system.dir, `xdg-open ${ADDRESS}`);
+      expect(ran.status).toBe(0);
+      expect(readFileSync(system.started, "utf8")).toBe(`xdg-open ${ADDRESS}\n`);
+    },
+  );
 });

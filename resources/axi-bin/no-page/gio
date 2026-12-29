@@ -1,7 +1,7 @@
 #!/bin/sh
 # What a crewmate's shell runs in place of a page opener while the app works
 # in the background on Linux, on a display of its own that nobody sees
-# (docs/axi-commands.md, "No page from the background"). The person's own
+# (docs/axi-commands/no-page-from-the-background.md). The person's own
 # browser opened there would show them nothing and then keep their desktop's
 # browser from opening, so no page opens and no browser starts: the command
 # is told so and where to go instead. Every opener in this folder is a copy
