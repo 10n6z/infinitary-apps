@@ -11,7 +11,7 @@ import { type ProtocolPage, protocolCommands, protocolState } from "./pageProtoc
 
 type Standing = { landed: boolean; stops?: "focus" | "password" };
 
-/** A page with one field, numbered 7; `standing` is its guard's word before the first key and after each. */
+/** A page with one field, numbered 7; `standing` is its guard's word before the first key and after each half of one. */
 function field(standing: (asked: number) => Standing | Error) {
   const keys: Record<string, unknown>[] = [];
   let asked = 0;
@@ -61,25 +61,38 @@ describe("typing at a field's cursor", () => {
   });
 
   it.for([
-    // The field took "b", then lost the cursor before "c".
-    ["lost the cursor after its key", { landed: true, stops: "focus" }, 2, "focus"],
+    // The field took "b", then lost the cursor before the key up.
+    ["lost the cursor after its key down", { landed: true, stops: "focus" }, 2, "focus"],
     // "b" came after the field lost the cursor, so it did nothing.
-    ["lost the cursor before its key", { landed: false, stops: "focus" }, 1, "focus"],
+    ["lost the cursor before its key down", { landed: false, stops: "focus" }, 1, "focus"],
     ["lost the cursor and got it back", { landed: false }, 1, "focus"],
     ["became a password field", { landed: true, stops: "password" }, 2, "password"],
     ["went with its page", new Error("Cannot find context with specified id"), 1, "focus"],
-  ] as const)("sends no key once the field %s", async ([, after, typed, stopped]) => {
-    const { keys, type } = field((asked) => (asked < 2 ? { landed: true } : after));
+  ] as const)("sends no key up and no key once the field %s", async ([, after, typed, stopped]) => {
+    const { keys, type } = field((asked) => (asked < 3 ? { landed: true } : after));
     expect(await type(7, "abcd", 1_000)).toEqual({ typed, stopped });
+    expect(keys.map((key) => `${key.key} ${key.type}`)).toEqual([
+      "a keyDown",
+      "a keyUp",
+      "b keyDown",
+    ]);
+  });
+
+  it("sends no key once the field lost the cursor after a key up", async () => {
+    // A key up never counts: the guard's word after it says only whether to stop.
+    const { keys, type } = field((asked) =>
+      asked < 4 ? { landed: true } : { landed: false, stops: "focus" },
+    );
+    expect(await type(7, "abcd", 1_000)).toEqual({ typed: 2, stopped: "focus" });
     expect(keys.map((key) => key.key)).toEqual(["a", "a", "b", "b"]);
   });
 
   it("sends no key past its time", async () => {
     const { keys, type } = field(() => {
-      vi.advanceTimersByTime(400);
+      vi.advanceTimersByTime(250);
       return { landed: true };
     });
-    // The page answers at 400 ms, 800 ms and 1,200 ms.
+    // The page answers once before the first key and twice for each character: the second is in at 1,250 ms.
     expect(await type(7, "abcdef", 1_000)).toEqual({ typed: 2, stopped: "time" });
     expect(keys).toHaveLength(4);
   });

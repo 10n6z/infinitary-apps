@@ -7,8 +7,10 @@ import type { ProtocolSend } from "./wheelScroll";
  * arrives, and a page may move the focus at any moment, so a guard inside
  * the field's own document answers for each key as it arrives: one that
  * would land elsewhere in that document does nothing. A space on a focused
- * Pay button would press it. One key can still land in another document,
- * such as a frame's, when the page moves the focus there as it is sent.
+ * Pay button would press it. The guard hears no key of another document, such
+ * as a frame's, so a key up is sent only once its key down reached the field:
+ * when the page moves the focus there, a key down or a key up can still land
+ * there on its own, and never the two that press a button.
  */
 
 /** Shift, in the protocol's bit field of the modifier keys held. */
@@ -20,6 +22,9 @@ const SHIFT = 8;
  */
 const DRAWN_WAIT_MS = 5_000;
 
+/** One half of a key, as the page's key event. */
+type KeyInput = Record<string, unknown>;
+
 /** One key down and one key up, as the page's key events. */
 export function keyInputs({
   key,
@@ -27,7 +32,7 @@ export function keyInputs({
   keyCode,
   shift,
   text,
-}: KeyStroke): Record<string, unknown>[] {
+}: KeyStroke): [down: KeyInput, up: KeyInput] {
   const base = {
     key,
     code,
@@ -60,7 +65,10 @@ const DRAWN = `function () {
  * field rather than replacing it, then guards the document's keys until
  * `end`: each of the browser's key events there that is not the field's own is
  * cancelled before the control it was meant for hears it. `next` says why the
- * next key must wait, if it must, and whether the last one reached the field.
+ * next key must wait, if it must, and whether a character has reached the field
+ * since it was last asked: by its key press, which goes elsewhere when the page
+ * moves the focus as it hears the key down, or by a key down the page answers
+ * itself, which it cancels and no key press follows.
  * At the window an event names the outermost element that holds the field's
  * shadow root, so the field's own root says which of its elements has the
  * focus.
@@ -80,11 +88,13 @@ const GUARD = `function () {
   };
   const selection = view.getSelection();
   if (!stops() && selection.type === "Range") selection.modify("move", "forward", "character");
-  let landed = false;
+  let down;
+  let pressed = false;
   const guard = (event) => {
     if (!event.isTrusted) return;
     const lands = event.target === outer && !stops();
-    if (event.type !== "keyup") landed = lands;
+    if (event.type === "keydown") down = lands ? event : undefined;
+    if (event.type === "keypress") pressed = lands;
     if (lands) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -93,9 +103,10 @@ const GUARD = `function () {
   for (const kind of kinds) view.addEventListener(kind, guard, true);
   return {
     next: () => {
-      const last = landed;
-      landed = false;
-      return { landed: last, stops: stops() };
+      const landed = pressed || down?.defaultPrevented === true;
+      down = undefined;
+      pressed = false;
+      return { landed, stops: stops() };
     },
     end: () => {
       for (const kind of kinds) view.removeEventListener(kind, guard, true);
@@ -109,7 +120,8 @@ export async function typeKeys(
   page: {
     /** Asks the session the field's document is in. */
     sendTo: ProtocolSend;
-    strike: (stroke: KeyStroke) => Promise<void>;
+    /** Sends one half of a key to whatever has the page's focus. */
+    strike: (half: KeyInput) => Promise<void>;
     alive: () => boolean;
   },
   field: { node: number; objectId: string | undefined },
@@ -136,19 +148,27 @@ export async function typeKeys(
   ]);
   clearTimeout(waited);
   const guard = (await run<{ objectId?: string }>(field.objectId, GUARD, {}))?.objectId;
-  // A page that moved on took the field and its guard with it: asking then fails.
-  const next = (): Promise<Standing | undefined> =>
-    // i18n-exempt: code the page runs
-    ask<Standing>(guard, "function () { return this.next(); }").catch(() => undefined);
+  // A page that moved on took the field and its guard with it: asking then
+  // fails. One that a key closed cannot be asked, and that key reached it.
+  const look = async (): Promise<Standing | undefined> =>
+    page.alive()
+      ? // i18n-exempt: code the page runs
+        ask<Standing>(guard, "function () { return this.next(); }").catch(() => undefined)
+      : { landed: true, stops: "focus" };
   try {
     const characters = Array.from(text);
-    let standing = await next();
+    let standing = await look();
     for (const [typed, character] of characters.entries()) {
       if (Date.now() > until) return { typed, stopped: "time" };
       if (!standing || standing.stops) return { typed, stopped: standing?.stops ?? "focus" };
-      await page.strike(strokeOf(character));
-      standing = page.alive() ? await next() : { landed: true, stops: "focus" };
+      const [down, up] = keyInputs(strokeOf(character));
+      await page.strike(down);
+      standing = await look();
       if (!standing?.landed) return { typed, stopped: standing?.stops ?? "focus" };
+      // This character counts, and the top of the loop ends the typing.
+      if (standing.stops) continue;
+      await page.strike(up);
+      standing = await look();
     }
     return { typed: characters.length };
   } finally {

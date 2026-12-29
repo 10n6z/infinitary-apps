@@ -1,11 +1,10 @@
 import { afterEach, expect, it } from "vitest";
 import { cdp } from "vitest/browser";
-import type { KeyStroke } from "../../src/core/browser/keys";
 import { keyInputs, typeKeys } from "../../src/main/host/pageTyping";
 
 /**
  * Typing at a field's cursor (docs/task-browser.md, "Typing at the cursor";
- * issue #2335, part 1, and the review of #2728), by the host's own code on a
+ * issue #2335, part 1, and the reviews of #2728), by the host's own code on a
  * real Chromium page: what the host asks runs in this page, and its keys are
  * the browser's own. A focus that moves between the host's look at the field
  * and its key, which a page's timer does only sometimes, moves here just
@@ -20,7 +19,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** Types into the field, calling `before` with each character as its key is about to be sent. */
+/** Types into the field, calling `before` with each character as its key down is about to be sent. */
 function type(field: HTMLElement, text: string, before?: (character: string) => void) {
   const page = {
     alive: () => true,
@@ -31,9 +30,9 @@ function type(field: HTMLElement, text: string, before?: (character: string) => 
       const value = await code.call(params.objectId);
       return { result: { value, objectId: value } } as T;
     },
-    strike: async (stroke: KeyStroke) => {
-      before?.(stroke.key);
-      for (const input of keyInputs(stroke)) await session.send("Input.dispatchKeyEvent", input);
+    strike: async (half: Record<string, unknown>) => {
+      if (half.type !== "keyUp") before?.(String(half.key));
+      await session.send("Input.dispatchKeyEvent", half);
     },
   };
   // The page's own object stands for the number the browser gives it.
@@ -67,6 +66,57 @@ it("does nothing with a key that comes once the focus left the field, and counts
     paid: 0,
     heard: 0,
   });
+});
+
+it.for([
+  ["a frame", "section", "iframe"],
+  ["the page around the field's frame", "iframe", "section"],
+] as const)(
+  "presses no button in %s when the focus moves there just before a space",
+  async ([, fieldIn, payIn]) => {
+    document.body.innerHTML = "<section></section><iframe></iframe>";
+    const placed = (where: "section" | "iframe", html: string) => {
+      const found = document.querySelector(where);
+      const holder = found instanceof HTMLIFrameElement ? found.contentDocument?.body : found;
+      if (!holder) throw new Error(`no ${where}`);
+      holder.innerHTML = html;
+      return holder.firstElementChild;
+    };
+    const field = placed(fieldIn, "<input>") as HTMLInputElement;
+    const pay = placed(payIn, "<button>Pay</button>") as HTMLButtonElement;
+    let paid = 0;
+    pay.addEventListener("click", () => {
+      paid += 1;
+    });
+    const typed = await type(field, "ab c", (key) => {
+      if (key === " ") pay.focus();
+    });
+    expect(typed).toEqual({ typed: 2, stopped: "focus" });
+    expect({ value: field.value, paid }).toEqual({ value: "ab", paid: 0 });
+  },
+);
+
+it("counts no character the page sends into a frame as it hears the key down", async () => {
+  const { field } = drawn("<input><iframe></iframe>");
+  const inside = document.querySelector("iframe")?.contentDocument?.body;
+  if (!inside) throw new Error("no frame");
+  inside.innerHTML = "<input>";
+  field.addEventListener("keydown", (event) => {
+    if (event.key === "c") inside.querySelector("input")?.focus();
+  });
+  expect(await type(field, "abcd")).toEqual({ typed: 2, stopped: "focus" });
+  expect(field.value).toBe("ab");
+});
+
+it("counts a character the page puts in itself as it hears the key down", async () => {
+  const { field } = drawn("<input>");
+  field.addEventListener("keydown", (event) => {
+    if (event.key !== "b") return;
+    event.preventDefault();
+    field.value += "B";
+  });
+  expect(await type(field, "abc")).toEqual({ typed: 3 });
+  expect(field.value).toBe("aBc");
 });
 
 it("lets the page's keys go again once the typing has ended", async () => {

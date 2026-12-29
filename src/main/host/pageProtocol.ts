@@ -1321,7 +1321,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         {
           sendTo: (method, params) => sendTo(method, params, sessionId),
           // Keys go to the page's own session, which sends them to the focused frame.
-          strike: (stroke) => act("Input.dispatchKeyEvent", keyInputs(stroke)),
+          strike: (half) => act("Input.dispatchKeyEvent", [half]),
           alive: page.alive,
         },
         { node, objectId },

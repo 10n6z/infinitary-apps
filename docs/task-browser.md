@@ -671,15 +671,19 @@ In the field's own document, a key does something only in the field the ref name
   So while the typing runs, and only then, a listener on the page's window hears each key before the page's own controls and cancels one that is not going to the field.
 - A character counts as typed only when its key reached the field.
   Typing stops at the first that did not, and before the next key once the field no longer has the focus; the answer says how many characters went in.
-  A key that makes the page move on is not counted, since the listener went with that page.
-- That listener hears only the keys of the field's own document.
-  When the page moves the focus into another document,
-  such as a frame,
-  or from a framed field to the page around it,
-  just as a key is sent,
-  that one key goes there:
-  it is not counted,
-  and no other follows.
+  A key down that makes the page move on is not counted, since the listener went with that page.
+- That listener hears only the keys of the field's own document,
+  and the page may move the focus into another one just as a key is sent:
+  into a frame,
+  or from a framed field to the page around it.
+  A button there needs both halves of a space to be pressed,
+  so the host looks after each half,
+  and sends the key up only once the key down reached the field and the field still has the focus.
+  What stays open is one half on its own in the other document.
+  A key down there is not counted and no key follows it,
+  but it can still add its character to a field,
+  or set off a control that acts on the key down itself.
+  A key up there can set off only a control that acts on the key up alone.
 - A page whose own script stops keys at the window before that listener hears them gets one character, which is not counted, and the typing stops.
 - A line break, a tab or another control character is refused before any key: as a key it is Enter, which can send a form, or Tab.
 - A control that is not an editable text field, a password field and a human check's field are refused with nothing typed.
@@ -1913,11 +1917,17 @@ saying how far it got when it stopped,
 its twenty seconds counted from the command's start,
 and reading back after a handback only a field the crewmate typed all of.
 `pageProtocol.typing.test.ts` holds the key events of each character against a stand-in engine,
-and no key once the field lost the focus,
+and no key,
+a key up included,
+once the field lost the focus,
 went with its page,
 became a password field or ran past its time.
 `tests/browser/page-typing.test.ts` runs that typing on a real Chromium page:
 a key sent just after the focus moved does nothing and is not counted,
+a space sent just after it moved into a frame,
+or out of the field's own,
+presses no button there,
+a character whose key press the page sends into a frame is not counted and one the page puts in itself is,
 the page's keys go again once the typing has ended,
 a field in closed shadow roots takes its text,
 so does one on a page with a form or frame named `host`,
