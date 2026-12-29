@@ -3,7 +3,7 @@
  * from only lists the task on that change's card. The rule: it never changes
  * what either task waits on, whether it may start, or whether it may close.
  *
- * Bound: every pair of the five states a change and a finding can be in, with
+ * Bound: every pair of the seven states a change and a finding can be in, with
  * the finding filed for the change or already there, and with no wait between
  * them or one in either direction.
  */
@@ -13,13 +13,29 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { type LegacyTaskStatus, seedTask } from "./seedTask";
 import { TaskService } from "./taskService";
 
-const STATES: { status: LegacyTaskStatus; startPolicy?: TaskRecord["startPolicy"] }[] = [
+type State = { status: LegacyTaskStatus | "done"; startPolicy?: TaskRecord["startPolicy"] };
+
+const STATES: State[] = [
   { status: "queued", startPolicy: "on-request" },
   { status: "queued", startPolicy: "when-ready" },
+  { status: "running" },
   { status: "idle" },
+  { status: "done" },
   { status: "cancelled" },
   { status: "failed" },
 ];
+
+/** A task in one of the states; a done one closed as its merge closes it. */
+function put(tasks: TaskService, id: string, title: string, { status, startPolicy }: State) {
+  seedTask(tasks, {
+    id,
+    title,
+    status: status === "done" ? "idle" : status,
+    ...(startPolicy ? { startPolicy } : {}),
+  });
+  if (status === "done") tasks.close(id, { status: "done", reason: "merged", actor: "host" });
+}
+
 const WAITS = ["none", "change waits on finding", "finding waits on change"] as const;
 
 describe("naming the change a finding came from", () => {
@@ -30,8 +46,8 @@ describe("naming the change a finding came from", () => {
         for (const wait of WAITS)
           for (const filed of [true, false]) {
             const tasks = new TaskService({ db: freshDatabase(), strict: true });
-            seedTask(tasks, { id: "change", title: "Change", ...change });
-            seedTask(tasks, { id: "finding", title: "Finding", ...finding });
+            put(tasks, "change", "Change", change);
+            put(tasks, "finding", "Finding", finding);
             if (wait === "change waits on finding")
               tasks.graph.link("finding", "change", "blocks", "firstmate");
             if (wait === "finding waits on change")
@@ -54,6 +70,6 @@ describe("naming the change a finding came from", () => {
             expect(holds(), label).toEqual(before);
             cases += 1;
           }
-    expect(cases).toBe(150);
+    expect(cases).toBe(7 * 7 * 3 * 2);
   });
 });
