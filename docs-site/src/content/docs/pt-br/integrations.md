@@ -145,6 +145,9 @@ O próprio Google pergunta a você antes que seu imediato ou sua tripulação le
 Por isso as leituras e alterações do Google começam em **Google pergunta**: o Infinitary não pergunta, e a pergunta do Google é a única.
 Marcadores, rascunhos e alterações nos seus próprios eventos, documentos e planilhas então seguem sem pergunta.
 Enviar um e-mail ou uma mensagem do Google Chat continua começando em **Pergunta a você**, então o Infinitary pergunta antes de cada envio.
+Depois do seu sim, o Infinitary salva um e-mail como rascunho, relê o que o Gmail guardou e envia esse rascunho só se quem recebe vir as palavras que você aprovou.
+O nome de um site sai como um link com essas mesmas palavras, e um clique nele abre primeiro uma página de aviso do Google, que leva ao endereço: o servidor do Gmail para agentes de IA coloca essa página atrás de cada link, e o cartão de aprovação avisa isso.
+Se o Gmail mudou qualquer outra coisa, nada é enviado: a tarefa diz quais palavras mudaram e onde está o rascunho, e você corrige no Gmail e envia de lá.
 Coloque qualquer ação em **Pergunta a você** para o Infinitary perguntar antes também; aí **Permitir nesta tarefa** vale para um documento ou uma planilha.
 Em uma mensagem do Google Chat, **Permitir nesta tarefa** vale para um espaço ou uma pessoa.
 

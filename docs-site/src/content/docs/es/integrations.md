@@ -145,6 +145,9 @@ Google te pregunta por su cuenta antes de que tu primer oficial o tu tripulació
 Por eso las lecturas y los cambios de Google empiezan en **Pregunta Google**: Infinitary no pregunta, y la pregunta de Google es la única.
 Las etiquetas, los borradores y los cambios en tus propios eventos, documentos y hojas se hacen entonces sin preguntar.
 Enviar un correo o un mensaje de Google Chat sigue empezando en **Te pregunta**, así que Infinitary pregunta antes de cada envío.
+Después de tu sí, Infinitary guarda un correo como borrador, lee lo que Gmail conservó y envía ese borrador solo si quien lo recibe verá las palabras que aprobaste.
+El nombre de un sitio web sale como un enlace con esas mismas palabras, y un clic en él abre primero una página de aviso de Google, que lleva a la dirección: el servidor de Gmail para agentes de IA pone esa página detrás de cada enlace, y la tarjeta de aprobación lo dice.
+Si Gmail cambió cualquier otra cosa, no se envía nada: la tarea dice qué palabras cambiaron y dónde está el borrador, y tú lo corriges en Gmail y lo envías desde allí.
 Pon cualquier acción en **Te pregunta** para que Infinitary también pregunte antes; entonces **Permitir para esta tarea** abarca un documento o una hoja.
 En un mensaje de Google Chat, **Permitir para esta tarea** abarca un espacio o una persona.
 
