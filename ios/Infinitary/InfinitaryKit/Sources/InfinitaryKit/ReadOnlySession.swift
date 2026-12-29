@@ -92,7 +92,7 @@ import Observation
         didSet { if cardDrafts.cards(syncedCards) { readDrafts() } }
     }
     @ObservationIgnored private var syncedThreads: [String: PhoneJSON] = [:]
-    @ObservationIgnored private var syncedBoard: PhoneBoard?
+    @ObservationIgnored private(set) var syncedBoard: PhoneBoard?
     @ObservationIgnored private var syncedTurn: PhoneLastTurn?
     /// The captain's changes this phone already shows and its computer has not yet confirmed, in the order sent.
     public internal(set) var ledger = PhoneIntentLedger()
@@ -119,6 +119,7 @@ import Observation
     public private(set) var sceneGeneration = 0
     @ObservationIgnored private var sceneObservations = false
     public private(set) var workRevision = 0
+    public let asks = PhoneSessionAsks()
     /// Runs once for each Secrets change the home announces and each time contact comes back, so this phone reads its
     /// approvals again (`PhoneSecrets.changed`). It is called here, never through a view: SwiftUI drops a `.task(id:)`
     /// restart when its id moves twice in one frame, and the last of several changes that arrived together went unread.
@@ -632,6 +633,7 @@ import Observation
     private func clearContent() {
         computers = []
         held = nil; boardAwaitsRead = false; _ = moving.drain()
+        asks.clear()
         syncedCards = []; activity = []; syncedBoard = nil; syncedTurn = nil; notice = nil; firstmateBusy = false; firstmateObserved = false; firstmateFolding = false
         syncedThreads = [:]; pastCards = []; showCardID = nil; raisedCardID = nil; threadRevisions = [:]; seenCards = []
         stripPage = nil; stripReadAt = nil; stripFocus = nil; conversationReadable = true
@@ -1238,6 +1240,7 @@ import Observation
             homeTakesUsage = homeMajor >= PhoneContract.phoneDiagnosticsSince
                 || homeChanges.contains(PhoneDiagnosticEvent.change)
             homeTakesSignInReturn = folded || homeChanges.contains(PhoneGoogleWords.signInReturn)
+            asks.welcomed(homeChanges)
             homeLeavesClosed = folded || homeChanges.contains(PhoneContract.boardWithoutClosed)
             homeReadsSkips = homeChanges.contains(PhoneContract.cardAnswerSkipped)
             homeKeepsDrafts = homeChanges.contains(PhoneContract.cardDrafts)
@@ -1389,6 +1392,7 @@ import Observation
                 if type == "user_turn" || type == "firstmate_reply" {
                     try await refresh(PhoneRequest.lastTurn.rawValue, on: socket)
                 }
+                asks.heard(type)
                 if ["task_changed", "task_event", "turn_end", "tool_execution_end"].contains(type) {
                     if holding { held?.work = true } else { workRevision += 1 }
                 }
