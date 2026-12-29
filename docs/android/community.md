@@ -11,4 +11,4 @@ on a real session over a stand-in computer,
 that no press leaves a phone that may only read,
 is out of reach or is joined to a computer too old for that side,
 and that a page or a picture is asked only of a computer that answers it.
-The settings-community journey drives the three sides, Find's orders and the item pages on the home the settings-pages journey uses, on a phone and the tablet.
+The settings-community journey drives the three sides and the settings-items journey Find's orders and the item pages, both on the home the settings-pages journey uses, on a phone and the tablet.
