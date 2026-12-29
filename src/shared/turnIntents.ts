@@ -155,7 +155,6 @@ export function foldTurn(turn: LastTurn | null, intents: readonly TurnIntent[]):
       continue;
     }
     if (intent.kind === "tryAgain") {
-      shown = markedTriedAgain(shown, intent.ask, true);
       continue;
     }
     const before = intent.replaces ? markedTakenBack(shown, intent.replaces) : shown;
