@@ -27,6 +27,7 @@ import type { ElectronHttpExecutor } from "electron-updater/out/electronHttpExec
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider";
 import { runsReplacedCopy, startInstalledCopy } from "../installedCopy";
 import { readMacInstallation } from "./macInstallation";
+import { StagingLimit } from "./macStagingLimit";
 
 /**
  * Where electron-updater keeps a random per-install ID, in the data folder, to place a copy in a
@@ -99,6 +100,7 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
   let nativeReady: string | undefined;
   /** The version whose archive the last download finished and checked, the only one Squirrel can stage. */
   let archive: string | undefined;
+  const stagingLimit = new StagingLimit();
   let queue: Promise<unknown> = Promise.resolve();
   // The library shares the checked offer with downloadUpdate. Serialize checks so an older
   // channel request can never replace a newer request's provider or download target.
@@ -297,9 +299,12 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
       // code signature for running application"), and then answers no check at all. So a copy
       // replaced under this process starts the installed one, which updates.
       const replaced = runsReplacedCopy();
-      if (!replaced && nativeReady !== version)
+      const stages = !replaced && nativeReady !== version;
+      if (stages) stagingLimit.refuseAnother(version);
+      if (stages)
         await new Promise<void>((resolve, reject) => {
           const cleanup = () => {
+            stopLimit();
             autoUpdater.removeListener("error", failed);
             autoUpdater.removeListener("update-downloaded", ready);
           };
@@ -310,9 +315,14 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
           };
           const ready = () => {
             nativeReady = version;
+            stagingLimit.answered();
             cleanup();
             resolve();
           };
+          const stopLimit = stagingLimit.start(version, (error) => {
+            cleanup();
+            reject(error);
+          });
           autoUpdater.once("error", failed);
           autoUpdater.once("update-downloaded", ready);
           try {
