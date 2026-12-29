@@ -203,9 +203,9 @@ test("the open merge card lists the task filed for a finding and the task that a
   await stageAtRest(page);
   const evidence =
     test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
+  await openGroup(page, "backlog");
   if (evidence) {
     await regionShot(shownCard(page, FOUND_STORY_TITLE), join(evidence, "found-tasks-card.png"));
-    await openGroup(page, "backlog");
     await regionShot(nowRow(page, filed.key), join(evidence, "found-task-row.png"));
   }
   const rows = cardBody(page, FOUND_STORY_TITLE).locator("[data-followup]");

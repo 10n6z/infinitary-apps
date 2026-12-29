@@ -75,15 +75,18 @@ const mergeCard = (flag: string, story: object) =>
  */
 function answerFindings(body: string, asked: string): ScriptedCall[] {
   const change = asked.match(/found_on ([\w-]+)/)?.[1];
-  const found = change ? { found_on: change } : {};
   const holder = body.match(/Planned ([\w-]+) \\+"Rotate the meter/)?.[1];
   if (!holder) throw new Error("The first mate never filed the task that holds a finding.");
   return [
     {
       name: "create_task",
-      args: { title: FOUND_NEW_TASK, goal: "The needle moves after a restart.", ...found },
+      args: {
+        title: FOUND_NEW_TASK,
+        goal: "The needle moves after a restart.",
+        ...(change ? { found_on: change } : {}),
+      },
     },
-    ...(change ? [{ name: "update_task", args: { task: holder, ...found } }] : []),
+    ...(change ? [{ name: "update_task" as const, args: { task: holder, found_on: change } }] : []),
   ];
 }
 
