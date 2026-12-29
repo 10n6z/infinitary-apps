@@ -76,6 +76,7 @@ import { branchWhereProjectLives } from "./branchWhereProjectLives";
 import { cloneProject } from "./clone";
 import { FolderArrivals } from "./folderArrivals";
 import { APP_GIT_IDENTITY, git, isGitRepo } from "./git";
+import { HELD, heldFoldersWords, pathKindWithin } from "./heldReads";
 import { RepoAccounts } from "./repoAccounts";
 import { forgetBatch, readBatch, saveBatchText } from "./repoBatches";
 import {
@@ -701,13 +702,9 @@ export class RepoRegistry {
     }
     if (spec.computer !== undefined) return this.checkThere(spec.computer, spec, lives);
     const abs = resolve(spec.path.trim());
-    let isDirectory = false;
-    try {
-      isDirectory = statSync(abs).isDirectory();
-    } catch {
-      isDirectory = false;
-    }
-    if (!isDirectory) throw new Error(`No folder exists at ${abs}.`);
+    const kind = await pathKindWithin(abs);
+    if (kind === HELD) throw new Error(heldFoldersWords([abs]));
+    if (kind !== "folder") throw new Error(`No folder exists at ${abs}.`);
     const left = this.inFleetRoot(abs);
     const here = left ? this.ownerOf(left) : this.atPath(abs);
     if (here) return { existing: here };
@@ -940,6 +937,16 @@ export class RepoRegistry {
             // i18n-exempt: SQL, never shown
             .prepare("UPDATE repos SET decision_cards = ? WHERE id = ?")
             .run(changes.decisionCards, id);
+        if (changes.mergeNotes !== undefined)
+          this.db
+            // i18n-exempt: SQL, never shown
+            .prepare("UPDATE repos SET merge_notes = ? WHERE id = ?")
+            .run(changes.mergeNotes ? 1 : 0, id);
+        if (changes.runsIn !== undefined)
+          this.db
+            // i18n-exempt: SQL, never shown
+            .prepare("UPDATE repos SET runs_in = ? WHERE id = ?")
+            .run(changes.runsIn, id);
         // An account belongs to its host: a project that moves to another host leaves its own
         // behind and takes the one chosen for the new host with the move, if any.
         const account =
@@ -1020,8 +1027,7 @@ export class RepoRegistry {
       ownFolder = path;
       if (this.list().some((other) => other.id !== id && other.path === path))
         throw new Error("That folder already belongs to another project.");
-      if (path !== repo.path && existsSync(repo.path))
-        throw new Error("Move the project's folder first; changing its folder never moves files.");
+      if (path !== repo.path && existsSync(repo.path)) throw new Error(m.projectsFolderMoveFirst());
     }
     // The delivery the project would have, against the host it would live on:
     // a new address can move a queue-pr project off GitHub too.
@@ -1144,7 +1150,9 @@ export class RepoRegistry {
       // The captain's pause holds with nothing in line, so the next approval waits too.
       !normalized.paused;
     const json = empty ? null : JSON.stringify(batchRecordSchema.parse(normalized));
-    if (json === (repo.batch ? JSON.stringify(repo.batch) : null)) return repo;
+    // The saved record, never the row's: the row reads a filed repair the record may still lack.
+    const { batch: saved } = readBatch(this.db, id);
+    if (json === (saved ? JSON.stringify(saved) : null)) return repo;
     saveBatchText(this.db, id, json);
     this.projection?.delete(id);
     const next = this.get(id) as RepoView;
@@ -1153,14 +1161,14 @@ export class RepoRegistry {
   }
 
   /**
-   * A project's saved batch controls (docs/forge.md, "Batch controls"), written by `Batches`
-   * alone and apart from its batch record, which a running pass saves whole. The batch
-   * listeners hear a change.
+   * A project's saved batch controls (docs/forge.md, "Batch controls") and the repair filed for
+   * its held batch, written by `Batches` alone and apart from its batch record, which a running
+   * pass saves whole. The batch listeners hear a change.
    */
   recordBatchAsks(id: string, asks: BatchAsks): void {
     const repo = this.get(id);
     if (!repo) return;
-    const empty = asks.waiting.length === 0 && !asks.failed;
+    const empty = asks.waiting.length === 0 && !asks.failed && !asks.repair;
     const json = empty ? null : JSON.stringify(batchAsksSchema.parse(asks));
     if (json === (repo.batchAsks ? JSON.stringify(repo.batchAsks) : null)) return;
     // i18n-exempt: SQL, never shown

@@ -71,7 +71,7 @@ import type { Locality } from "./locality";
 import type { OwnKey } from "./ownKey";
 import { PairingAbilities } from "./pairingAbilities";
 import { PairingAdded } from "./pairingAdded";
-import { PairingAddresses } from "./pairingAddresses";
+import { type BrowserDoorPort, PairingAddresses } from "./pairingAddresses";
 import { PairingFarewells } from "./pairingFarewells";
 import { PairingHostTrust } from "./pairingHostTrust";
 import { PairingHours } from "./pairingHours";
@@ -272,6 +272,7 @@ export class DevicePairing implements PairedDevices {
       port: this.port,
       addsByAddress: options.addsByAddress ?? true,
       lookAtFirewall: options.firewall ?? null,
+      lookAtBrowserFirewall: options.browserFirewall ?? null,
       interfaces: () => this.interfaces(),
       now: () => this.now(),
       repeat: (ms, run) => this.repeat(ms, run),
@@ -471,6 +472,10 @@ export class DevicePairing implements PairedDevices {
 
   checkFirewall(): Promise<void> {
     return this.whereFound.checkFirewall();
+  }
+
+  offerBrowserDoor(door: BrowserDoorPort): void {
+    this.whereFound.offerBrowserDoor(door);
   }
 
   address(): string | undefined {
@@ -1249,6 +1254,11 @@ export class DevicePairing implements PairedDevices {
   /** Whether `abilities.json` could not be read, so each device reads as its saved, narrower kind. */
   abilitiesUnreadable(): boolean {
     return this.abilities.unreadable();
+  }
+
+  /** Whether a computer that `list` does not show running work is off the list, not left out by a file nobody could read. */
+  knowsComputers(): boolean {
+    return this.readable() && !this.abilitiesUnreadable();
   }
 
   /** Whether the first mate may place a new task on a device on the list: its Can take work is on. */

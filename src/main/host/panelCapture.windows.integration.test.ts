@@ -41,6 +41,12 @@ type Shot = {
   colour?: number[];
   scale?: number;
 };
+type PluginBuild = {
+  onResolve: (
+    options: { filter: RegExp },
+    resolve: () => { path: string; external: boolean },
+  ) => void;
+};
 type Held = typeof globalThis & {
   __panelProbe: {
     capture: (input: { panelId: string; theme: "dark" | "light" }) => Promise<unknown>;
@@ -69,6 +75,21 @@ describe.runIf(process.platform === "win32")("a docked panel's pictures on Windo
       platform: "node",
       format: "cjs",
       external: ["electron"],
+      // A CommonJS bundle leaves import.meta.url empty, and the app's modules
+      // make their require from it as they load (plainFs.ts).
+      define: { "import.meta.url": JSON.stringify(import.meta.url) },
+      // koffi finds its native addon from its own folder, so a copy inside the
+      // bundle throws as it loads; the app too leaves it in node_modules.
+      plugins: [
+        {
+          name: "koffi-in-place",
+          setup: (bundler: PluginBuild) =>
+            bundler.onResolve({ filter: /^koffi$/ }, () => ({
+              path: require.resolve("koffi"),
+              external: true,
+            })),
+        },
+      ],
       tsconfig: "tsconfig.node.json",
       outfile: bundle,
     });

@@ -264,7 +264,7 @@ A computer that does not list the change would run its crewmate with full access
 | Kind | What it allows |
 | --- | --- |
 | `phones` | A phone's link and the phone door, a phone's connection, built-in Tailscale for a phone away, and the phone push relay (`docs/phone-push.md`). |
-| `computer-windows` | Another computer's window controlling this first mate, and this app as a view of another (`docs/view.md`). |
+| `computer-windows` | Another computer's window controlling this first mate, a paired browser on this computer or over Tailscale, its browser door and the cards sent to notify it (`docs/browser-door.md`), and this app as a view of another (`docs/view.md`). |
 | `work-computers` | Another computer that runs work, paired by a link, a command or its address, its work connection, Bonjour, built-in Tailscale, standby copies, take-over and moving the home (`docs/helper.md`, `docs/devices.md`). |
 | `this-computer-users` | Another account on this computer running work, from this computer itself (its loopback or its own address), so it alone opens no network listener; from anywhere else its work counts as `work-computers`. |
 
@@ -351,7 +351,19 @@ One owner keeps it on every computer, `LocalYes` (`src/core/policy/localYes.ts`)
 What waits for it:
 
 - a home's order to a computer that runs work, read in `startHelper`'s `onInvoke` before it reaches its owner (`gateHomeOrder`, `src/core/policy/localYesOrders.ts`): opening a crew conversation and giving it words (`inf:session:open`, `prompt`, `steer`), every file order but letting a copy go, and each of the four update orders;
-- a home's update over Remote Login (`update --from-home`, `docs/helper.md`, "Started by the home"), which asks through the running work's door with the version the home sent, on Ubuntu before the home saves the work there or installs the package, and refuses `local-yes-waiting` or `local-yes-refused` until its one update is allowed, or `local-yes-no-run` while no Infinitary runs there to ask; the home says the same words as for an order, or that Infinitary must be started there first (`remoteLoginWords.localYes`); the question is asked by the program the home brings - the copy it sends a Mac, the `--ask` a home of this version runs on Ubuntu - so a home from before this rule updates such a computer, or puts an older version on it, without asking;
+- a home's update over Remote Login (`update --from-home`,
+  `docs/helper.md`,
+  "Started by the home"),
+  which asks through the running work's door with the version the home sent,
+  on Ubuntu before the home saves the work there or installs the package,
+  and refuses `local-yes-waiting` or `local-yes-refused` until its one update is allowed,
+  or `local-yes-no-run` while no Infinitary runs there to ask;
+  the home says the same words as for an order,
+  or that Infinitary must be started there first (`remoteLoginSaid.localYes`);
+  the question is asked by the program the home brings - the copy it sends a Mac,
+  the `--ask` a home of this version runs on Ubuntu - so a home from before this rule updates such a computer,
+  or puts an older version on it,
+  without asking;
 - a paired window or phone controlling this computer's first mate, read where Can control your first mate is read (`waitsForLocalYes` and `mayNoLongerControl`, `src/core/connection/controlOff.ts`): one that connects without a yes raises the ask and is cut as control-off, as is one whose yes ended or ran out.
 
 Every other order runs as it did.
@@ -393,6 +405,9 @@ A conversation already open keeps what it read until it opens again.
 
 - `disablePersonalResources`: `crewSessions.ts` opens every crew session without personal resources, and a computer that runs work reads neither the home's kept copy nor its own home folder when its own policy sets the key (`sessionHostOpen.ts`).
   `PersonalSync` sends a computer nothing while the key holds for it.
+  It waits for this contact's policy report from a computer that lists `managed-policy` (`SaidPolicies.reportedInContact`), and that report sends the set it held back.
+  A computer whose own policy sets the key refuses `inf:session:personal`.
+  It removes the set it kept at once and at each change of its policy (`followPersonalPolicy`).
   Global instructions and skills in Settings > Intelligence is a locked row (see "In Settings"); turning it on, from Settings or the first mate's `personal-resources` action, is refused with `PolicyLocked`.
   The person's own runbooks stop serving: each one's row in Settings > Runbooks is a locked row that also says a built-in its copy replaced is used, and a built-in that a turned-on copy replaced serves in its place, unless a runbook the policy locks on replaces it too (`Runbooks`).
   Copying a built-in is refused.
@@ -473,6 +488,7 @@ An npm package also needs one registry that every such source allows it from.
 
 `PluginInstaller` judges an add before it fetches anything, and again when the person presses Add it on the consent card, since the policy may have changed in between.
 A git address is judged as written and again as the address the person's git settings send it to (`url.<base>.insteadOf`, read with `git ls-remote --get-url`).
+An add by a public listing is judged as the GitHub repository the listing names (`docs/personal-panels.md`, "Adding a listed one"), never as the list it was found on.
 An npm pack names the chosen registry on its command line, for the package's scope too, so the person's own npm settings cannot send it elsewhere, and a pack that returns another package is refused.
 A refusal names the key and every entry the sources list, in the tool's answer or in a note when the click is refused.
 The registry an npm item was packed from is kept with its record (`plugins.registry`).

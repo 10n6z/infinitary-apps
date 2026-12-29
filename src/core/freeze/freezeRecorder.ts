@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { GCProfiler } from "node:v8";
 import type { Worker } from "node:worker_threads";
 import { forgeOf } from "@shared/forge";
@@ -5,7 +6,9 @@ import { type SourceIdentity, sourceIdentitySchema } from "@shared/selfSource";
 import { z } from "zod";
 import releaseConfig from "../../../packaging/release-source.json" with { type: "json" };
 import type { TypedWake } from "../orchestrator/wakes";
+import { unpackedAsarPath } from "../plainFs";
 import type { VersionSummary } from "./freezeTally";
+import { closeKoffi, newKoffiGate } from "./koffiGate";
 import { MemoryRecorder, type ProgramMemory } from "./memoryRecorder";
 import type { PassSteps, RunEnded, StepMark } from "./passSteps";
 import { type SystemMemory, systemMemorySchema } from "./systemMemory";
@@ -181,6 +184,24 @@ const gcSchema = z.object({
 });
 export type GcReading = z.infer<typeof gcSchema>;
 
+/**
+ * How long the main thread was ready to run and had no processor
+ * (`./readyTime.ts`): `ms` of the `overMs` it was read in, from `samples`
+ * readings, all inside the stall. The readings start once the stall is
+ * noticed, so `overMs` is shorter than `wallMs`. With no such time the line
+ * says why, never zero: `system`, this system gives no such reading;
+ * `failed`, it should have and did not; `missed`, fewer than two readings
+ * fell inside the stall.
+ */
+const readySchema = z.union([
+  z.object({
+    ms: z.number().int().nonnegative(),
+    overMs: z.number().int().nonnegative(),
+    samples: z.number().int().min(2),
+  }),
+  z.object({ unavailable: z.enum(["system", "failed", "missed"]) }),
+]);
+
 const frameSchema = z.object({
   name: z.string(),
   file: z.string(),
@@ -247,6 +268,8 @@ export const freezeLineSchema = z.object({
   paging: pagingSchema.optional(),
   // Optional for old records.
   waits: waitsSchema.optional(),
+  // Optional for old records only.
+  ready: readySchema.optional(),
   // Optional for old records and stalls with no collection in them.
   gc: gcSchema.optional(),
   // Optional for old records, hosts with no such reading, and stalls before the first one.
@@ -343,12 +366,29 @@ export type TallyKeeper = {
 export const TALLY_WRITE_MS = 60_000;
 
 /**
- * How long stopping waits for the recorder's writers to end once told to. A
- * physical bound, not a judgment: a terminated thread ends within
- * milliseconds unless the system holds it in a file call, and one held
- * there never holds the app's quit longer than this.
+ * How long the recorder's stop and the process's end wait, together, for its
+ * ready thread to leave koffi and its writers to end once told to. A physical
+ * bound, not a judgment: it takes milliseconds unless the system holds a
+ * thread in a file call, and one held there holds the app's quit no longer
+ * than this, after the tally's own wait for its last write
+ * (`STOP_WAIT_MS`, ./freezeTally.ts).
  */
 const WRITERS_END_WAIT_MS = 2_000;
+
+/**
+ * koffi's entry for the ready thread: a thread cannot load a native module
+ * from inside app.asar, so it takes the unpacked copy. None where the recorder
+ * runs without its packages: that costs a Mac's lines their ready time, which
+ * then reads as `failed`, and never the recorder.
+ */
+function koffiEntry(): string | undefined {
+  try {
+    const resolved = createRequire(import.meta.url).resolve("koffi");
+    return unpackedAsarPath(resolved) ?? resolved;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * The recorder's main-thread half: it takes the watchdog (`./watchdog.ts`),
@@ -364,6 +404,10 @@ const WRITERS_END_WAIT_MS = 2_000;
  */
 export class FreezeRecorder {
   private worker: Worker | undefined;
+  /** What the ready thread uses koffi through, closed before anything ends that thread. */
+  private koffiGate = newKoffiGate();
+  /** When the wait for the recorder's threads runs out, set as it begins. */
+  private endBy: number | undefined;
   private beat: ReturnType<typeof setInterval> | undefined;
   /** V8's collection profiler on the main thread, read and started again at each heartbeat. */
   private collections: GCProfiler | undefined;
@@ -481,6 +525,14 @@ export class FreezeRecorder {
     // watchdog reads without a message, and a slot it writes for its sampler
     // (./watchdog.ts, BEAT_SLOT).
     const beatClock = new BigInt64Array(new SharedArrayBuffer(8 * 4));
+    // A process that ends with the watchdog still running ends its threads too, with none of
+    // the watchdog's own code run first.
+    const koffiGate = newKoffiGate();
+    this.koffiGate = koffiGate;
+    this.endBy = undefined;
+    const beforeProcessEnds = () => closeKoffi(koffiGate, this.endWaitMs());
+    process.on("exit", beforeProcessEnds);
+    worker.once("exit", () => process.off("exit", beforeProcessEnds));
     worker.postMessage({
       record: {
         path: this.options.recordPath,
@@ -491,6 +543,8 @@ export class FreezeRecorder {
         passMaxLines: PASS_RECORD_MAX_LINES,
         childEnv: this.options.childEnv,
         beatClock,
+        koffiPath: koffiEntry(),
+        koffiGate,
       },
     });
     // The watchdog hears each mark, for a stall it sees while it lasts. The
@@ -629,6 +683,13 @@ export class FreezeRecorder {
     };
   }
 
+  /** What is left of `WRITERS_END_WAIT_MS`, counted from the first time this is asked. */
+  private endWaitMs(): number {
+    const now = performance.now();
+    this.endBy ??= now + WRITERS_END_WAIT_MS;
+    return Math.max(0, this.endBy - now);
+  }
+
   private addRunning(): void {
     const now = performance.now();
     this.options.tally?.ran(now - this.ranUntil);
@@ -658,7 +719,9 @@ export class FreezeRecorder {
     const tally = this.options.tally?.stop();
     const worker = this.worker;
     this.worker = undefined;
-    const watchdog = worker?.terminate();
+    // A ready thread still in koffi when the wait runs out is left running with its watchdog:
+    // ending it there could abort the process.
+    const watchdog = closeKoffi(this.koffiGate, this.endWaitMs()) ? worker?.terminate() : undefined;
     let bound: ReturnType<typeof setTimeout> | undefined;
     return Promise.race([
       Promise.all([memory, tally, watchdog]).then(
@@ -666,7 +729,7 @@ export class FreezeRecorder {
         () => undefined,
       ),
       new Promise<void>((resolve) => {
-        bound = setTimeout(resolve, WRITERS_END_WAIT_MS);
+        bound = setTimeout(resolve, this.endWaitMs());
       }),
     ]).finally(() => clearTimeout(bound));
   }

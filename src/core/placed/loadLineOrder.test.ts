@@ -276,7 +276,9 @@ ${pid}  ${pid - 1}  ${pid} 0:00.03  3100 Tue Nov  3 21:25:10 2026
     expect(c).toMatchObject({ state: "waiting", ahead: 0, reason: "capacity", priority: 0 });
     // The record's Run row says so first; a normal run's line says nothing of priority.
     expect(loadRunWords(c, "Mac mini")).toMatch(
-      new RegExp(`^Waiting in line to run on Mac mini · ${m.uiTaskResourceRunUrgent()} · `),
+      new RegExp(
+        `^Waiting in line to run on \u2068Mac mini\u2069 · ${m.uiTaskResourceRunUrgent()} · `,
+      ),
     );
     expect(loadRunWords(b, "Mac mini")).not.toContain(m.uiTaskResourceRunUrgent());
     expect(f.line.snapshot().runs.find((run) => run.taskId === "B")).toMatchObject({
@@ -412,6 +414,7 @@ ${pid}  ${pid - 1}  ${pid} 0:00.03  3100 Tue Nov  3 21:25:10 2026
       ["Y", 0],
     ]);
     before.line.dispose();
+    await before.line.written();
 
     const after = line(
       () => rows,
@@ -714,6 +717,7 @@ ${pid}  ${pid - 1}  ${pid} 0:00.03  3100 Tue Nov  3 21:25:10 2026
           // Restart LoadLine on the same holds file. Every run that could have been first,
           // the first waiting run of each priority, has no passing window left.
           activeLine.line.dispose();
+          await activeLine.line.written();
           lapsed.clear();
           activeLine = open();
           const restored = activeLine.line.snapshot().runs;
