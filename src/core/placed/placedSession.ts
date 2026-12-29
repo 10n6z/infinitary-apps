@@ -373,14 +373,14 @@ export class PlacedSession implements ModelSession {
       if (!delivered) this.undelivered.push(text);
     });
     this.steering.add(asked);
-    let outcome: "kept" | undefined;
+    let kept: boolean;
     try {
-      outcome = await Promise.race([asked, keeping]);
+      kept = (await Promise.race([asked, keeping])) === "kept";
     } catch (error) {
       this.steering.delete(asked);
       throw error;
     }
-    if (outcome !== "kept") {
+    if (!kept) {
       this.steering.delete(asked);
       return;
     }
