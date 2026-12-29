@@ -30,6 +30,7 @@ import type { PlacedCopies } from "./placedCopies";
 import { PlacedSession } from "./placedSession";
 import type { PlacedSessionsOptions } from "./placedSessions";
 import {
+  appCommandsRefusal,
   approvalNow,
   approvalRefusal,
   askedSpec,
@@ -134,6 +135,12 @@ export class PlacedOpens {
         deviceId,
         PROJECT_RUNS_IN,
       );
+    const behind = appCommandsRefusal(
+      spec,
+      { deviceId, name: this.reach.nameOf(deviceId) },
+      (change) => this.reach.listsChange(deviceId, change),
+    );
+    if (behind) throw behind;
     if (spec.runbookSkills?.length && !this.options.devices.takesCurrentWork(deviceId))
       throw new Error(
         `Update Infinitary on ${this.reach.nameOf(deviceId)} before it can receive this task's runbook skills.`,
@@ -170,6 +177,8 @@ export class PlacedOpens {
     if (spec.personalResources) await this.reach.personal?.bring(deviceId);
     const task = spec.owner;
     const placed = this.reach.load(task, deviceId);
+    // The reports it gives the conversation once open (`replays`).
+    await placed.ledgerRead;
     const refresh = this.options.browsers?.()?.legacyRefreshRequired?.(deviceId, task);
     if (refresh && placedSpec.reattach) throw new NeedsNewConversation(task);
     if (refresh)
