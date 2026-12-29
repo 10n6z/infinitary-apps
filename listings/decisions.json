@@ -1,0 +1,17 @@
+{
+  "id": "decisions",
+  "kind": "panel",
+  "name": "Decisions",
+  "description": "Counts the decisions you make on cards each day, shows what waits for your click, and suggests which clicks you could save. Tells kinds of cards apart in English and Slovak.",
+  "author": "m-moravcik",
+  "repository": "https://github.com/m-moravcik/decisions",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "d4c1b0dfa792be358dacf4031cf1060b70974367",
+      "listedOn": "2026-12-29"
+    }
+  ],
+  "repositoryId": 1517055730
+}
