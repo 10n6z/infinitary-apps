@@ -1064,7 +1064,7 @@ describe("a stop a closed task left", () => {
   // which only fetches, so each recorded deletion of a check-only branch
   // the task had pushed failed, and one ending in `|| true` read as done.
   it("deletes the branches the task created, and fails plainly on any other", async () => {
-    const run = prepare("closed task's stop", "endpoint");
+    const run = prepare("closed task stop", "endpoint");
     const made = await inClient(run, ["push", "origin", `${OWNED}:refs/heads/tmp/check-made`]);
     expect(made.code).toBe(0);
     const taskFolder = join(run.dir, "task");
