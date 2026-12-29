@@ -148,7 +148,7 @@ const PULL = {
   strategy: "Fits: it adds no new concept.",
 };
 const withPull = (part: object) => ({ kind: "pull", reading: "pull", pull: { ...PULL, ...part } });
-type Kept = typeof ISSUE & { pull: Record<string, unknown> };
+type Kept = Omit<typeof ISSUE, "pull"> & { pull: Record<string, unknown> };
 
 /** Every text the reader writes: its field, its limit, an item holding `text` there and where the digest keeps it. */
 const TEXTS: [string, number, (text: string) => object, (kept: Kept) => unknown][] = [
