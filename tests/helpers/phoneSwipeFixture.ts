@@ -6,7 +6,9 @@ import {
   reviewAdviceOf,
   withReviewAdvice,
 } from "@core/orchestrator/reviewAdvices";
+import { drawnWithCritique } from "@core/orchestrator/planCritiqueDraw";
 import type { EmittedAction } from "@core/session/tools";
+import type { PlanCritiqueRun } from "@core/storage/taskRecordTypes";
 import { seedTask } from "@core/tasks/seedTask";
 import { textOf } from "@shared/cardHeadings";
 import { REVIEW_CAREFULLY_WORDS } from "@shared/vocabulary";
@@ -462,6 +464,85 @@ async function seedSwipeFindingFixture(core: Core): Promise<Record<string, strin
   return { finding: reviewer.title, behind: reviewer.behind.title, ...(await reviewMenu(core)) };
 }
 
+/** Two critiqued plan cards for proof pictures: one revised after its findings, and one whose critique did not run. */
+async function seedCritiquePictures(core: Core): Promise<Record<string, string>> {
+  await clearPhoneCards(core);
+  const actions = [
+    { id: "defer", label: "Save and defer" },
+    { id: "approve", label: "Approve and build", default: true },
+  ];
+  const ids = new Map<string, string>();
+  const raise = (
+    id: string,
+    title: string,
+    body: string,
+    version: string,
+    run: Partial<PlanCritiqueRun>,
+  ) => {
+    const drawn = drawnWithCritique(
+      { title, body, actions },
+      {
+        cardId: id,
+        version: "one",
+        state: "done",
+        model: "Claude Opus 5.6",
+        at: Date.now(),
+        ...run,
+      },
+      version,
+      true,
+    );
+    ids.set(
+      id,
+      core.services.supervisor.addFirstmateCard({ id, title, body: drawn.body, actions }),
+    );
+  };
+  raise(
+    "critique-found",
+    "Plan: post the tide board each morning",
+    "<p>The plan posts the next day's tides on the harbour board every morning at six, and says so when the tide service gives none.</p><details><summary>Critique findings</summary><ul><li>Took the first: the board says when it has no tides.</li></ul></details>",
+    "two",
+    {
+      toldVersion: "one",
+      findings: [
+        {
+          id: "f1",
+          seriousness: "serious",
+          where: "Part 1",
+          sentence:
+            "A morning when the tide service is down leaves yesterday's tides on the board with no sign they are old.",
+          instead: "Say on the board that today's tides are missing.",
+          way: "change-plan",
+          evidence: "Part 1 names no failure.",
+        },
+        {
+          id: "f2",
+          seriousness: "worth-raising",
+          where: "Part 2",
+          sentence: "Six is after the first boats leave in summer.",
+          instead: "Ask whether five suits the summer months.",
+          way: "ask-captain",
+          evidence: "The ask names no time.",
+        },
+      ],
+    },
+  );
+  raise(
+    "critique-not-run",
+    "Plan: move the fuel dock's hours",
+    "<p>The plan moves the fuel dock's opening an hour earlier from May.</p>",
+    "one",
+    { state: "not-run", notRun: "stopped" },
+  );
+  seededCardIds.set(core, ids);
+  core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  core.services.supervisor.cards.flushBroadcast();
+  return {
+    found: "Plan: post the tide board each morning",
+    notrun: "Plan: move the fuel dock's hours",
+  };
+}
+
 /** A merge card with Review carefully, worded as the host words it, since this task has no project to name its care (INF-562). */
 async function seedSwipeCarefulFixture(core: Core): Promise<Record<string, string>> {
   await clearPhoneCards(core);
@@ -744,6 +825,7 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
   if (route === "POST swipe-stopped-note-fixture") return await seedSwipeStoppedNoteFixture(core);
   if (route === "GET swipe-plan-critique") return swipePlanCritique(core);
   if (route === "POST swipe-finding-fixture") return await seedSwipeFindingFixture(core);
+  if (route === "POST critique-pictures-fixture") return await seedCritiquePictures(core);
   if (route === "GET swipe-finding-advice") return swipeFindingAdvice(core);
   if (route === "POST swipe-careful-fixture") return await seedSwipeCarefulFixture(core);
   if (route === "GET swipe-review-presses") return reviewPresses.get(core) ?? {};
