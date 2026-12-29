@@ -310,6 +310,7 @@
     "many": "{count} de plus",
     "other": "{count} de plus"
   },
+  "recordFolderHoldsMount": "{folder} reste en place, car un disque ou un dossier y est peut-être encore monté.",
   "recordFromCommand": "{words} Depuis {command}.",
   "recordFromCommandStop": "{words}. Depuis {command}.",
   "recordFromPanel": "{words} Depuis le panneau {panel}.",
@@ -394,6 +395,8 @@
     "other": "connaissances : {count}"
   },
   "recordMoreValidation": "validation en direct",
+  "recordMountsStill": "un disque ou un dossier y est encore monté",
+  "recordMountsUnread": "l’app n’a pas pu déterminer si un disque ou un dossier y est monté",
   "recordMoveCancel": "Annuler le déplacement",
   "recordMoveCancelling": "Annulation du déplacement : elle reste sur {computer} dès que {computer} le confirme. Les messages qui lui sont adressés attendent jusque-là.",
   "recordMoveCancellingHere": "Annulation du déplacement : elle reste sur cet ordinateur dès que cet ordinateur le confirme. Les messages qui lui sont adressés attendent jusque-là.",
@@ -435,6 +438,7 @@
   "recordMovedToProject": "déplacée vers {project} sous {key} (auparavant {was})",
   "recordMovedUnder": "fait désormais partie de « {title} » ({key})",
   "recordNotOnDisk": "Cette modification est faite, mais le disque n’a pas confirmé son enregistrement. Une coupure de courant pourrait l’annuler.",
+  "recordNoteCopyKeptMounts": "copie de travail conservée : {why}",
   "recordNoteCrewAnotherComputer": "un autre ordinateur",
   "recordNoteCrewAnsweredAskAgain": "a répondu « redemander » à {tool} pour l’équipier : l’appel restait sans réponse depuis {waited}",
   "recordNoteCrewAnsweringAgain": {
@@ -735,6 +739,7 @@
   "recordNoteTaskBacklogFirstmateWhy": "Votre second a remis cette tâche démarrée dans la réserve. Son travail est conservé, et elle attend votre feu vert. {why}",
   "recordNoteTaskBacklogYou": "Vous avez remis cette tâche démarrée dans la réserve. Son travail est conservé, et elle attend votre feu vert.",
   "recordNoteTaskBacklogYouWhy": "Vous avez remis cette tâche démarrée dans la réserve. Son travail est conservé, et elle attend votre feu vert. {why}",
+  "recordNoteTaskCachesMounts": "caches de build conservés : {why}",
   "recordNoteTaskCaptainStop": "Votre second a noté que vous avez demandé que cette tâche attende. Elle reste arrêtée jusqu’à ce qu’elle redémarre.",
   "recordNoteTaskConfirmationCorrected": "Le capitaine a corrigé la confirmation précédente. Cela n’annule pas le travail qui s’est déjà poursuivi.",
   "recordNoteTaskConversationFolded": "sa conversation a été repliée en un résumé",
@@ -787,6 +792,7 @@
   "recordNoteTaskLeftoverUnnamedProgramSurvived": "un programme ({pid}) tourne toujours",
   "recordNoteTaskLeftoversAtClose": "Restes à la fermeture : {part}.",
   "recordNoteTaskLeftoversAtCloseKept": "À la fermeture : {part}.",
+  "recordNoteTaskLeftoversMounts": "fichiers restants conservés : {why}",
   "recordNoteTaskLeftoversRemoved": {
     "plural": "count",
     "one": "fichiers restants supprimés : {count} chose laissée par son équipier, {size}",

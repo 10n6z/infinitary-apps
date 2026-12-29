@@ -41,6 +41,11 @@ export const KEPT_KEYS = {
     "tempRemoved",
     "tempKept",
     "tempPending",
+    // What of a task's stays because something is mounted in it, said once for
+    // each reason (`folderMounts.ts`).
+    "copyMounts",
+    "leftoverMounts",
+    "cacheMounts",
     // A closed task's other files, which another computer reports again after
     // the home restarts (`ClosedTaskFiles`).
     "keptFiles",

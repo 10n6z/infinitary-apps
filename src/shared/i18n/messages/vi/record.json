@@ -292,6 +292,7 @@
     "plural": "count",
     "other": "Còn {count} mục nữa"
   },
+  "recordFolderHoldsMount": "{folder} được giữ nguyên tại chỗ, vì có thể vẫn còn ổ đĩa hoặc thư mục được gắn kết ở đó.",
   "recordFromCommand": "{words} Từ {command}.",
   "recordFromCommandStop": "{words}. Từ {command}.",
   "recordFromPanel": "{words} Từ bảng {panel}.",
@@ -370,6 +371,8 @@
     "other": "kiến thức {count}"
   },
   "recordMoreValidation": "kiểm chứng trực tiếp",
+  "recordMountsStill": "vẫn còn ổ đĩa hoặc thư mục được gắn kết ở đó",
+  "recordMountsUnread": "ứng dụng không xác định được có ổ đĩa hoặc thư mục nào được gắn kết ở đó hay không",
   "recordMoveCancel": "Hủy chuyển",
   "recordMoveCancelling": "Đang hủy việc di chuyển: tác vụ sẽ ở lại trên {computer} sau khi {computer} xác nhận. Tin nhắn gửi cho nó sẽ chờ đến lúc đó.",
   "recordMoveCancellingHere": "Đang hủy việc di chuyển: tác vụ sẽ ở lại trên máy tính này sau khi máy tính này xác nhận. Tin nhắn gửi cho nó sẽ chờ đến lúc đó.",
@@ -407,6 +410,7 @@
   "recordMovedToProject": "đã chuyển sang dự án {project} thành {key} (trước đây là {was})",
   "recordMovedUnder": "giờ nằm dưới “{title}” ({key})",
   "recordNotOnDisk": "Thay đổi này đã được thực hiện, nhưng ổ đĩa chưa xác nhận là đã lưu. Mất điện có thể làm mất thay đổi này.",
+  "recordNoteCopyKeptMounts": "đã giữ lại bản sao làm việc: {why}",
   "recordNoteCrewAnotherComputer": "một máy tính khác",
   "recordNoteCrewAnsweredAskAgain": "đã trả lời {tool} bằng “hỏi lại” thay cho thủy thủ: sau {waited} vẫn chưa có câu trả lời",
   "recordNoteCrewAnsweringAgain": {
@@ -693,6 +697,7 @@
   "recordNoteTaskBacklogFirstmateWhy": "Thuyền phó của bạn đã chuyển tác vụ đã bắt đầu này về Kho chờ. Công việc của nó được giữ lại, và tác vụ chờ lệnh của bạn. {why}",
   "recordNoteTaskBacklogYou": "Bạn đã chuyển tác vụ đã bắt đầu này về Kho chờ. Công việc của nó được giữ lại, và tác vụ chờ lệnh của bạn.",
   "recordNoteTaskBacklogYouWhy": "Bạn đã chuyển tác vụ đã bắt đầu này về Kho chờ. Công việc của nó được giữ lại, và tác vụ chờ lệnh của bạn. {why}",
+  "recordNoteTaskCachesMounts": "đã giữ lại bộ nhớ đệm bản dựng: {why}",
   "recordNoteTaskCaptainStop": "Thuyền phó của bạn đã ghi nhận rằng bạn yêu cầu tác vụ này chờ. Tác vụ vẫn dừng cho đến khi được bắt đầu lại.",
   "recordNoteTaskConfirmationCorrected": "Thuyền trưởng đã sửa lại xác nhận trước đó. Việc này không đảo ngược công việc đã tiếp tục.",
   "recordNoteTaskConversationFolded": "cuộc trò chuyện của nó đã được thu gọn thành một bản tóm tắt",
@@ -741,6 +746,7 @@
   "recordNoteTaskLeftoverUnnamedProgramSurvived": "một chương trình ({pid}) vẫn đang chạy",
   "recordNoteTaskLeftoversAtClose": "Phần còn sót lại khi đóng: {part}.",
   "recordNoteTaskLeftoversAtCloseKept": "Khi đóng: {part}.",
+  "recordNoteTaskLeftoversMounts": "đã giữ lại tệp còn lại: {why}",
   "recordNoteTaskLeftoversRemoved": {
     "plural": "count",
     "other": "đã xóa tệp còn lại: {count} mục mà thủy thủ của nó để lại, {size}"

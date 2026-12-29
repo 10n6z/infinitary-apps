@@ -141,6 +141,8 @@ export class TaskClosing {
   ) {}
 
   private readonly retirements = new Map<string, Promise<"removed" | "kept" | "none">>();
+  /** Closed tasks whose copy here stayed at its last try because something is mounted in it. */
+  readonly keptByMounts = new Set<string>();
 
   /**
    * The first mate's closing sentence for a task it is closing now
@@ -820,8 +822,8 @@ export class TaskClosing {
    * task closes, its worktree gets cleaned up period. no exceptions"): a
    * done or dropped row never keeps `present`. What it holds that never
    * landed is saved on the task's hidden kept ref first
-   * (`WorkspaceService.retireTaskWorktree`), so nothing is destroyed; the
-   * one exception is a save that fails, which keeps the tree and says so.
+   * (`WorkspaceService.retireTaskWorktree`), so nothing is destroyed; a
+   * save that fails, or something mounted in the tree, keeps it and says so.
    */
   retireWorkspace(
     taskId: string,
@@ -885,8 +887,9 @@ export class TaskClosing {
   /**
    * A closed record's working copy at the home goes by the rule every
    * computer's does (`retireClosedCopy`): what never merged is saved first,
-   * an answer task's work included, and a copy whose save fails stays and
-   * the feed says so, unless `force`, the person's own discard, removes it.
+   * an answer task's work included, and a copy whose save fails, or that
+   * something is mounted in, stays and the feed says so; `force`, the
+   * person's own discard, removes the first and is refused by the second.
    */
   private async retireClosedCopyOf(
     record: TaskRecord,
@@ -918,6 +921,8 @@ export class TaskClosing {
         ...(options.noteKept === false ? { noteKept: false } : {}),
       },
     );
+    if (closed.outcome === "kept" && closed.mounts) this.keptByMounts.add(record.id);
+    else this.keptByMounts.delete(record.id);
     return closed.outcome;
   }
 

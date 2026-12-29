@@ -7,8 +7,9 @@ import { preparedPublicationRemote } from "@shared/contributions";
 import { HERE } from "@shared/deviceNames";
 import { computerForgeName } from "@shared/deviceSetup";
 import type { FmEvent } from "@shared/events";
+import type { UnremovedMounts } from "@shared/folderMounts";
 import { forgeOf, withoutSignIn } from "@shared/forge";
-import { said, saidLine, saidPart } from "@shared/i18n/said";
+import { englishOf, said, saidLine, saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import type { AwayCopy } from "@shared/placement";
 import { moveOutOfReachSaid } from "@shared/recordBar";
@@ -41,6 +42,7 @@ import { DeviceOutOfReachError } from "../connection/connection";
 import { ComputerBehindError, contractChange, listsChange } from "../connection/contractChanges";
 import { runtimeRefusal } from "../environments/runtimeFacts";
 import { writePiece } from "../files/pieces";
+import { mountsSaid } from "../folderMounts";
 import { KeyedTurns } from "../keyedTurns";
 import { type AppPaths, crewmatePlacedDir } from "../paths";
 import { TaskService } from "../tasks/taskService";
@@ -199,6 +201,8 @@ export class PlacedCopies {
   private readonly saidLeftover = new Set<string>();
   /** Closed tasks whose copy the feed said stays there at its close: said once. */
   private readonly saidKept = new Set<string>();
+  /** Closed tasks whose copy there stayed at its last try because something is mounted in it. */
+  private readonly mountsThere = new Set<string>();
   /** Closed tasks whose kept copy a contact listed: listed once while this Mac runs, as its own are at boot. */
   private readonly listedKept = new Set<string>();
 
@@ -863,15 +867,17 @@ export class PlacedCopies {
         if (sha !== kept.sha) throw new Error("The kept work that arrived is not what was kept.");
       },
       retire: async (taskId, kept) => {
+        let mounts: UnremovedMounts | undefined;
         try {
-          await this.ask(deviceId, "inf:working-copy:retire", [
-            { orderId: `retire:${taskId}`, task: taskId, kept },
-          ]);
+          ({ mounts } = await this.ask(deviceId, "inf:working-copy:retire", [
+            { orderId: `retire:${taskId}`, task: taskId, kept, sayMounts: true },
+          ]));
         } catch (caught) {
           // A link that went proves nothing about the copy: the next contact tries again.
           if (caught instanceof DeviceOutOfReachError) throw caught;
           throw new CopyKeptThere(messageOf(caught));
         }
+        if (mounts) throw new CopyKeptThere(englishOf(mountsSaid(mounts)), mounts);
       },
       checkFiles: (taskId, files) => this.checkFiles(deviceId, taskId, files),
       discard: async (taskId) => {
@@ -960,8 +966,10 @@ export class PlacedCopies {
             }),
           { noteKept, there: { deviceId, name: this.options.deviceName(deviceId) } },
         );
+        this.mountsThere.delete(taskId);
         if (closed.outcome === "kept") {
-          if (noteKept) this.saidKept.add(taskId);
+          if (closed.mounts) this.mountsThere.add(taskId);
+          else if (noteKept) this.saidKept.add(taskId);
           // i18n-exempt: the developer log
           this.options.log(`kept ${taskId}'s working copy there: ${closed.reason}`);
           return "kept";
@@ -1021,10 +1029,13 @@ export class PlacedCopies {
   /**
    * The closed tasks' copies a contact with that computer found kept there,
    * named in one feed line the first time this Mac meets each, as a boot
-   * names this Mac's own (`CrewWatch.reconcileFleetHygiene`).
+   * names this Mac's own (`CrewWatch.reconcileFleetHygiene`). One kept
+   * because of its mounts has said so itself (`retireClosedCopy`).
    */
   listKept(deviceId: string, taskIds: readonly string[]): void {
-    const fresh = taskIds.filter((taskId) => !this.listedKept.has(taskId));
+    const fresh = taskIds.filter(
+      (taskId) => !this.listedKept.has(taskId) && !this.mountsThere.has(taskId),
+    );
     if (fresh.length === 0) return;
     for (const taskId of fresh) this.listedKept.add(taskId);
     const titles = fresh.map((taskId) => `"${this.options.tasks.get(taskId)?.title ?? taskId}"`);

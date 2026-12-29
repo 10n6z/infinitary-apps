@@ -1,17 +1,19 @@
+import type { UnremovedMounts } from "@shared/folderMounts";
 import { said } from "@shared/i18n/said";
+import { noteMounts } from "../tasks/mountNotes";
 import type { TaskService } from "../tasks/taskService";
 import { type KeptWork, keptWorkSaid } from "../workspace/workspaceService";
 import type { CopyRetirement } from "./copies";
 
 /** What a closed task's copy retirement keeps in step on the task record. */
-export type CopyCloseRecord = Pick<TaskService, "get" | "note"> & {
+export type CopyCloseRecord = Pick<TaskService, "get" | "hasNoteWith" | "note"> & {
   placement: Pick<TaskService["placement"], "markWorkspaceRemoved" | "releasePlacement">;
 };
 
 export type ClosedCopy =
   | { outcome: "removed" }
   /** It stays as it was, and `reason` says why; the record still names it. */
-  | { outcome: "kept"; reason: string }
+  | { outcome: "kept"; reason: string; mounts?: UnremovedMounts }
   /** The record no longer names a copy: another close removed it meanwhile. */
   | { outcome: "none" };
 
@@ -19,7 +21,8 @@ export type ClosedCopy =
  * A closed task's working copy goes by the one rule (`retireCopy`, through
  * `retire`) wherever it is, and the task record follows the same way on
  * every computer: removed, with a quiet note naming what was saved first;
- * kept, with a feed line unless `noteKept` is false. `discard`, the
+ * kept, with a feed line unless `noteKept` is false, or because of its
+ * mounts, which its record says once whoever tries again. `discard`, the
  * person's own discard, removes a copy the rule kept. `there` names the
  * computer that runs work holding it, which the note names and whose
  * placement ends with its copy.
@@ -49,6 +52,12 @@ export async function retireClosedCopy(
     }
     // Git was awaited: a concurrent close may have removed it meanwhile.
     if (tasks.get(taskId)?.workspaceState !== "present") return { outcome: "none" };
+    if (retired.outcome === "kept" && retired.mounts) {
+      const { mounts } = retired;
+      const note = { news: true, feed: true, data: { kept: true, reason } } as const;
+      noteMounts(tasks, taskId, "copyMounts", mounts, note);
+      return { outcome: "kept", reason, mounts };
+    }
     if (options.noteKept !== false)
       tasks.note(taskId, said("recordNoteHostCopyKept"), {
         news: true,

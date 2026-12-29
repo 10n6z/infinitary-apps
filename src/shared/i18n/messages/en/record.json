@@ -301,6 +301,7 @@
     "one": "{count} more",
     "other": "{count} more"
   },
+  "recordFolderHoldsMount": "{folder} stays where it is, because a disk or folder may still be mounted in it.",
   "recordFromCommand": "{words} From {command}.",
   "recordFromCommandStop": "{words}. From {command}.",
   "recordFromPanel": "{words} From the {panel} panel.",
@@ -382,6 +383,8 @@
     "other": "knowledge {count}"
   },
   "recordMoreValidation": "live validation",
+  "recordMountsStill": "a disk or folder is still mounted there",
+  "recordMountsUnread": "the app could not tell whether a disk or folder is mounted there",
   "recordMoveCancel": "Cancel move",
   "recordMoveCancelling": "Cancelling the move: it stays on {computer} once {computer} confirms. Messages to it wait until then.",
   "recordMoveCancellingHere": "Cancelling the move: it stays on this computer once this computer confirms. Messages to it wait until then.",
@@ -421,6 +424,7 @@
   "recordMovedToProject": "moved to {project} as {key} (was {was})",
   "recordMovedUnder": "now under \"{title}\" ({key})",
   "recordNotOnDisk": "This change is made, but the disk did not confirm it was saved. A power cut could undo it.",
+  "recordNoteCopyKeptMounts": "working copy kept: {why}",
   "recordNoteCrewAnotherComputer": "another computer",
   "recordNoteCrewAnsweredAskAgain": "answered {tool} \"ask again\" for the crewmate: it had no answer for {waited}",
   "recordNoteCrewAnsweringAgain": {
@@ -714,6 +718,7 @@
   "recordNoteTaskBacklogFirstmateWhy": "Your first mate moved this started task back to the backlog. Its work is kept, and it waits for your word. {why}",
   "recordNoteTaskBacklogYou": "You moved this started task back to the backlog. Its work is kept, and it waits for your word.",
   "recordNoteTaskBacklogYouWhy": "You moved this started task back to the backlog. Its work is kept, and it waits for your word. {why}",
+  "recordNoteTaskCachesMounts": "build caches kept: {why}",
   "recordNoteTaskCaptainStop": "Your first mate recorded that you asked for this task to wait. It stays stopped until it starts again.",
   "recordNoteTaskConfirmationCorrected": "The captain corrected the earlier confirmation. This does not reverse work that already continued.",
   "recordNoteTaskConversationFolded": "its conversation was folded into a summary",
@@ -764,6 +769,7 @@
   "recordNoteTaskLeftoverUnnamedProgramSurvived": "a program ({pid}) is still running",
   "recordNoteTaskLeftoversAtClose": "Leftovers at close: {part}.",
   "recordNoteTaskLeftoversAtCloseKept": "At close: {part}.",
+  "recordNoteTaskLeftoversMounts": "leftover files kept: {why}",
   "recordNoteTaskLeftoversRemoved": {
     "plural": "count",
     "one": "leftover files removed: {count} thing its crewmate left, {size}",

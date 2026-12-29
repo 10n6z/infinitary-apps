@@ -204,6 +204,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | Models (Settings section) | Modele | |
 | Models board | Tablica modeli | The board of models under Inteligencja in Settings. |
 | mount (a FUSE file system's, on Linux) | zamontowanie | "limit zamontowań" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | zamontowany | A disk or folder attached inside another folder. |
 | move (a task or a project to another computer) | przeniesienie / przenieść | |
 | Move to a computer (the button on a task's record) | Przenieś na komputer | Opens the picker beside Przenieś na; its confirm button is Przenieś. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Przenieś bez tego | The record's button beside Cancel move; "it" is what stays behind on the other computer. |

@@ -292,6 +292,7 @@
     "plural": "count",
     "other": "ほか{count}件"
   },
+  "recordFolderHoldsMount": "{folder} はそのまま残します。ディスクまたはフォルダがまだマウントされている可能性があるためです。",
   "recordFromCommand": "{words}（{command} から）",
   "recordFromCommandStop": "{words}（{command} から）",
   "recordFromPanel": "{words}（{panel} パネルから）",
@@ -370,6 +371,8 @@
     "other": "ナレッジ{count}件"
   },
   "recordMoreValidation": "実地検証",
+  "recordMountsStill": "ディスクまたはフォルダがまだそこにマウントされています",
+  "recordMountsUnread": "そこにディスクまたはフォルダがマウントされているかどうかをアプリが確認できませんでした",
   "recordMoveCancel": "移動をキャンセル",
   "recordMoveCancelling": "移動を取り消しています。{computer} が確認すると {computer} に残ります。それまでメッセージは待機します。",
   "recordMoveCancellingHere": "移動を取り消しています。このコンピューターが確認すると、このコンピューターに残ります。それまでメッセージは待機します。",
@@ -407,6 +410,7 @@
   "recordMovedToProject": "{key} として {project} に移動しました（以前は {was}）",
   "recordMovedUnder": "「{title}」（{key}）の配下になりました",
   "recordNotOnDisk": "この変更は行われましたが、保存されたことをディスクが確認できませんでした。停電が起きると元に戻る可能性があります。",
+  "recordNoteCopyKeptMounts": "作業コピーを残しました：{why}",
   "recordNoteCrewAnotherComputer": "別のコンピューター",
   "recordNoteCrewAnsweredAskAgain": "乗組員に代わって {tool} に「もう一度尋ねてください」と応答しました：{waited} の間、応答がありませんでした",
   "recordNoteCrewAnsweringAgain": {
@@ -693,6 +697,7 @@
   "recordNoteTaskBacklogFirstmateWhy": "一等航海士が、開始済みのこのタスクをバックログに戻しました。作業は保存されており、あなたの指示を待ちます。{why}",
   "recordNoteTaskBacklogYou": "あなたが、開始済みのこのタスクをバックログに戻しました。作業は保存されており、あなたの指示を待ちます。",
   "recordNoteTaskBacklogYouWhy": "あなたが、開始済みのこのタスクをバックログに戻しました。作業は保存されており、あなたの指示を待ちます。{why}",
+  "recordNoteTaskCachesMounts": "ビルドキャッシュを残しました：{why}",
   "recordNoteTaskCaptainStop": "このタスクを待たせるようあなたが頼んだことを、一等航海士が記録しました。再び開始するまで停止したままです。",
   "recordNoteTaskConfirmationCorrected": "あなたが以前の確認を訂正しました。すでに進んだ作業は元に戻りません。",
   "recordNoteTaskConversationFolded": "会話を要約にまとめました",
@@ -741,6 +746,7 @@
   "recordNoteTaskLeftoverUnnamedProgramSurvived": "プログラム（{pid}）はまだ実行中です",
   "recordNoteTaskLeftoversAtClose": "終了時の残りもの：{part}。",
   "recordNoteTaskLeftoversAtCloseKept": "終了時：{part}。",
+  "recordNoteTaskLeftoversMounts": "残りのファイルを残しました：{why}",
   "recordNoteTaskLeftoversRemoved": {
     "plural": "count",
     "other": "残りのファイルを削除しました：乗組員が残した{count}件、{size}"
