@@ -1259,7 +1259,8 @@ A task has no fixed number of calls: how many it may make follows how many the s
 
 Evidence:
 `src/core/forge/hostCalls.bounded.test.ts` (the three rules in every order of five events),
-`src/core/forge/hostCalls.bulk.bounded.test.ts` (the bulk rule in every order of five events), `src/core/forge/hostCalls.manyRuns.test.ts` (that rule where one request reads many runs) and `src/core/forge/hostCalls.gateway.test.ts` (the real gateway over the home's wiring:
+`src/core/forge/hostCalls.bulk.bounded.test.ts` (the bulk rule in every order of five events),
+`src/core/forge/hostCalls.manyRuns.test.ts` (that rule where one request reads many runs) and `src/core/forge/hostCalls.gateway.test.ts` (the real gateway over the home's wiring:
 one task's 1,000 calls,
 sixty tasks' even shares,
 a check started, by a task or the first mate, and each kind of click sent in the last tenth,
