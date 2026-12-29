@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "runbook-refusal-journey-reads-page",
+      "reason": "Internal: the journey that turns off a runbook a project still uses finds its one visible refusal anywhere on the Runbooks page, with the same expected words; nothing a person sees changes."
+    }
+  ]
+}
