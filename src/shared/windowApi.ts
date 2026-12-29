@@ -80,6 +80,7 @@ import type { FeedLine } from "./feed";
 import type { FileViewAnswer } from "./fileViewer";
 import type { MoveLeave } from "./firstMateRoles";
 import type { FirstMatesView, ShowFirstMateAnswer } from "./firstMates";
+import type { FirstmateTurnView, InterruptFirstmateResult, TryAgainResult } from "./firstmateTurn";
 import type { CrewWord, FirstRunView } from "./firstRun";
 import type { GenerationSettingsApi } from "./generationSettings";
 import type { SecretAsk, ShownSecret } from "./hiddenSecrets";
@@ -369,11 +370,17 @@ export type FirstmateApi = SignInsApi & {
     /** The captain's newest message and the Firstmate's reply line beside it, or null before the first. */
     lastTurn: () => Promise<LastTurn | null>;
     /** Whether the first mate works now, for a window that missed the pushes saying so. */
-    state: () => Promise<{ busy: boolean }>;
+    state: () => Promise<{ busy: boolean; turn?: FirstmateTurnView | null | undefined }>;
     /** One page of the conversation, newest first (docs/composer.md "The conversation"). */
     thread: (request?: ConversationPageRequest) => Promise<ConversationPage>;
     /** Take back the newest message within the window (docs/task-capture.md, "Taking back a message"). */
     takeBack: (askId: string) => Promise<TakeBackResult>;
+    /** The turn this window can interrupt, whole, each time it reads differently; null once none runs. */
+    onTurn: (listener: (turn: FirstmateTurnView | null) => void) => () => void;
+    /** Interrupt the first mate's turn `turnId` names; one that has ended is `over` (docs/composer.md, "Interrupting your first mate"). */
+    interrupt: (turnId: string) => Promise<InterruptFirstmateResult>;
+    /** Serve again a message whose turn the captain interrupted. */
+    tryAgain: (askId: string) => Promise<TryAgainResult>;
     /** One picture the captain sent, by a view shape's `sent` owner and its number from 1. */
     sentPicture: (owner: SentPictureOwner, number: number) => Promise<SentPictureRead>;
   };
