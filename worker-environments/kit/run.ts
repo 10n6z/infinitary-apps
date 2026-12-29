@@ -1,4 +1,5 @@
 import { writeFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { parseArgs } from "node:util";
 import { PROTOCOL_VERSION, requireShape } from "../lib/protocol.ts";
 import { Bench, expect } from "./bench.ts";
@@ -8,7 +9,8 @@ const USAGE = "node kit/run.ts [--image REFERENCE] [--report PATH] -- DRIVER COM
 /** Has git, a shell and BusyBox's nc, which the checks run inside. Pinned, so a run tests the driver alone. */
 const IMAGE =
   "docker.io/alpine/git@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5";
-const CHECK_SECONDS = 180;
+/** Only ends a check that hangs: a driver's own limits judge its starts, and a check can hold two, of four minutes each on Hyper-V. */
+const CHECK_SECONDS = 600;
 
 type Outcome = {
   id: string;
@@ -72,7 +74,11 @@ try {
   await perform(FIRST);
   if (outcomes.get(FIRST.id)?.outcome === "passed") {
     for (const check of SHARED) await perform(check);
-    await Promise.all(APART.map(perform));
+    const left = [...APART];
+    const next = async () => {
+      for (let check = left.shift(); check; check = left.shift()) await perform(check);
+    };
+    await Promise.all(Array.from({ length: availableParallelism() }, next));
     await perform(LAST);
   }
 } finally {
