@@ -71,6 +71,7 @@ async function pagePid(app: ElectronApplication, page: Page, panelId: string): P
   const src = await panelElement(page, panelId).getAttribute("src");
   expect(src, `${panelId} has a page`).toBeTruthy();
   let seen: unknown;
+  let zeros = 0;
   const find = async () => {
     const frames = await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().flatMap((win) =>
@@ -82,16 +83,25 @@ async function pagePid(app: ElectronApplication, page: Page, panelId: string): P
       ),
     );
     seen = frames;
-    return frames.find((frame) => src && frame.url.startsWith(src));
+    const found = frames.find((frame) => src && frame.url.startsWith(src));
+    if (process.env.DIAG_FORCE_ZERO && found) return { ...found, pid: 0 };
+    return found;
   };
   let match: Awaited<ReturnType<typeof find>>;
   await expect
-    .poll(async () => (match = await find()), { message: `${panelId} page process` })
-    .toBeTruthy();
+    .poll(
+      async () => {
+        match = await find();
+        if (match && match.pid <= 0) zeros++;
+        return process.env.DIAG_FORCE_ZERO ? 1 : (match?.pid ?? 0);
+      },
+      { message: `${panelId} page process` },
+    )
+    .toBeGreaterThan(0);
   if (process.env.DIAG_PIDS)
     appendFileSync(
       process.env.DIAG_PIDS,
-      `${JSON.stringify({ at: new Date().toISOString(), test: test.info().title.slice(0, 40), repeat: test.info().repeatEachIndex, worker: process.pid, panelId, src, pid: match?.pid, seen: match?.pid ? undefined : seen })}\n`,
+      `${JSON.stringify({ at: new Date().toISOString(), test: test.info().title.slice(0, 40), repeat: test.info().repeatEachIndex, worker: process.pid, panelId, src, pid: match?.pid, zeros, seen: match?.pid ? undefined : seen })}\n`,
     );
   expect(match?.pid).not.toBe(match?.windowPid);
   return match?.pid ?? -1;

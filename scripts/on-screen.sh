@@ -14,7 +14,7 @@
 set -euo pipefail
 : "${SCREEN:?SCREEN names the virtual screen, such as 2560x1600x24}"
 park="$(dirname "$0")/park-pointer.ts"
-exec xvfb-run -a -s "-screen 0 $SCREEN -noreset" sh -c '
+exec setsid --wait xvfb-run -a -s "-screen 0 $SCREEN -noreset" sh -c '
   park=$1; shift
   width=${SCREEN%%x*}; height=${SCREEN#*x}; height=${height%%x*}
   node "$park" $((width - 1)) $((height - 1)) || exit 1
