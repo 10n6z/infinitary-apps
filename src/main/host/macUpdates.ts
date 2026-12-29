@@ -25,6 +25,7 @@ import type {
 } from "electron-updater";
 import type { ElectronHttpExecutor } from "electron-updater/out/electronHttpExecutor";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider";
+import { runsReplacedCopy, startInstalledCopy } from "../installedCopy";
 import { readMacInstallation } from "./macInstallation";
 
 /**
@@ -292,7 +293,11 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
       // and only when it is the version asked for; a version staged already quits as it is.
       if (nativeReady !== version && archive !== version)
         throw new Error("The update offer changed.");
-      if (nativeReady !== version)
+      // Squirrel took no feed at the download when this program's file is deleted ("Could not get
+      // code signature for running application"), and then answers no check at all. So a copy
+      // replaced under this process starts the installed one, which updates.
+      const replaced = runsReplacedCopy();
+      if (!replaced && nativeReady !== version)
         await new Promise<void>((resolve, reject) => {
           const cleanup = () => {
             autoUpdater.removeListener("error", failed);
@@ -319,11 +324,16 @@ export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
       // Asked again once staged, before shutdown: someone who came back while Squirrel staged
       // keeps the app running. The staged version stays, so a later install of it quits with
       // no staging, and one of another version stages that one in its place.
-      if (stillWanted && !stillWanted()) return "staged";
+      if (stillWanted && !stillWanted()) return replaced ? "unstaged" : "staged";
       // Squirrel's quitAndInstall must not outrun the app's asynchronous task/session shutdown.
       const notReplaced = () => void restart.notReplaced();
       try {
-        if (!(await restart.prepare(stillWanted))) return "staged";
+        if (!(await restart.prepare(stillWanted))) return replaced ? "unstaged" : "staged";
+        if (replaced) {
+          startInstalledCopy([]);
+          app.quit();
+          return;
+        }
         // Squirrel says a relaunch it could not make as an error event, after the call returned.
         autoUpdater.once("error", notReplaced);
         current.quitAndInstall();
