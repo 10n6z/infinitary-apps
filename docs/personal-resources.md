@@ -112,7 +112,10 @@ On a Windows PC whose `HOME` names another folder, the boxed Claude client is se
 `tests/e2e/personal-resources.spec.ts` turns on the switch by keyboard, checks a crewmate's served prompt and verifies the saved choice across a restart.
 Placed-session tests hold the flag's production sender and receiver to the same contract.
 `removeWhole.windows.integration.test.ts` changes the kept set in the app's own Electron on Windows, links left by earlier sends included.
-`personalCopy.test.ts` covers keeping, replacing, filling again and refusing a set on a computer, and a plugin's files kept under its id with its other parts left out and one fingerprint on both sides.
+`personalCopy.test.ts` covers keeping,
+replacing,
+filling again and refusing a set on a computer,
+and a plugin's files kept under its id with its other parts left out and one fingerprint on both sides.
 `personalSync.test.ts` checks a computer without `personal-plugins` is sent the set without plugin files, once.
 `sessionHostPersonal.test.ts` sends the home's set through the real connection and helper, edits it on the home, and checks one fingerprint on both computers and a crewmate's served prompt with the computer's own files unread.
 It also keeps a new version while a crewmate's conversation is open and checks the skill folder named in its prompt still holds the version it opened with, until that conversation closes.
