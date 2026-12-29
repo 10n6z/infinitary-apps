@@ -298,7 +298,8 @@ A project with no address has nothing to clone from and no origin to be level wi
 At each app start, the computer that keeps the record reads every project with an address once, in the background (`InPlaceWork.checkFoldersAtStart`, `WorkspaceService.refreshAtStart`).
 A missing folder is left for the work that next needs it; a folder on another branch or on none is left alone without a fetch; one that cannot be read, git status included, or is level with or ahead of origin's default branch, is left as it is.
 A clean folder behind on its default branch is fast-forwarded, as after a merge, with one Activity line.
-One behind with edits or commits of its own gets the repair, with `noticed: "app-start"`, unless the project's latest dropped repair, cancelled or failed, closed while origin's default branch stood where it stands now.
+One behind with edits or commits of its own gets the repair, with `noticed: "app-start"`.
+It gets none while origin's default branch stands where it stood when the project's latest dropped repair closed, whether cancelled, discarded or failed.
 Once that moves on, the next start files it again, unless that repair was cancelled for edits with the same digest, as after a merge.
 
 A pull request an abandoned task could not close gets the same kind of task (INF-549's sibling).
