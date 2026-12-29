@@ -26,6 +26,7 @@ import type { ComputerCopiesSide } from "../computers/copies";
 import { nativeServing } from "../decisions/decisionModel";
 import type { EventScreenModels } from "../decisions/eventScreen";
 import { MERGE_DECISION_DEADLINE_MS, type MergeDirection } from "../decisions/mergeQuestion";
+import { KnowledgeService } from "../knowledge/knowledgeService";
 import { DecisionStore } from "../storage/decisionStore";
 import type { SettleLease } from "./settleLocks";
 
@@ -33,7 +34,9 @@ vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
 
-vi.setConfig({ testTimeout: 60_000 });
+// Integration budget (docs/test-cohorts.md): 150 merge cards in one task, five
+// times the slowest setting's fastest run on the Linux check machine (2.8 s), rounded up.
+vi.setConfig({ testTimeout: 15_000 });
 fakeCrewTimersEachTest();
 
 /** The direction a task set at its start merges under, and the one an answer names. */
@@ -46,6 +49,8 @@ const FIXES: MergeDirection = {
   scope: "meter",
 };
 const OTHER = "In meter, ask me before merging any change to the docs.";
+/** Recorded while a card waits, so the app reads it for the first time then. */
+const NEW = { id: "d-meter-new", text: "In meter, tell me what each merge changed." };
 
 const SETTINGS = ["asks first", "project merges", "set at start"] as const;
 const CARES = ["quick", "standard", "reviewed"] as const satisfies readonly Rigor[];
@@ -57,7 +62,7 @@ type Offer = {
   answer?: (typeof ANSWERS)[number];
   /** What the other direction's words say about merging. */
   other?: (typeof OTHER_WORDS)[number];
-  /** Those words are read only once `hear` is called, after the offer ran out of time. */
+  /** NEW is recorded just before, and read only once `hear` is called, after the offer ran out of time. */
   unread?: boolean;
   /** Another settle holds the task, so a merge the app takes stays its standing approval. */
   held?: boolean;
@@ -71,15 +76,27 @@ async function meterTask(setting: (typeof SETTINGS)[number]) {
   const heard = new Promise<void>((resolve) => {
     hear = resolve;
   });
-  // An id of its own for each reading, since a direction's reading is kept by its words.
+  let knowledge: KnowledgeService | undefined;
   const directions = (): MergeDirection[] => [
     FIXES,
-    { ...FIXES, id: `d-meter-${now?.other}`, text: `${OTHER} (${now?.other})` },
+    // An id of its own for each reading, since a direction's reading is kept by its words.
+    ...(now?.other
+      ? [{ ...FIXES, id: `d-meter-${now.other}`, text: `${OTHER} (${now.other})` }]
+      : []),
+    ...(knowledge?.directions.standing({ kind: "firstmate", origin: "agent", canCreate: false }) ??
+      []),
   ];
   const decide: EventScreenModels["decide"] = async (_caller, state, questions) => {
-    const other = !String(state.facts.direction ?? "").includes(FIXES.id);
-    if (now?.unread && other && !Object.hasOwn(questions, "merge")) await heard;
-    const said = wordsRead(questions, other ? now?.other : "permits");
+    const direction = String(state.facts.direction ?? "");
+    if (direction.includes(NEW.id)) await heard;
+    const said = wordsRead(
+      questions,
+      direction.includes(FIXES.id)
+        ? "permits"
+        : direction.includes(NEW.id)
+          ? "nothing"
+          : now?.other,
+    );
     if (said) return said;
     const { versions } = nativeServing(questions, "meter-decision-model");
     const failed = now?.answer === "failed";
@@ -104,6 +121,12 @@ async function meterTask(setting: (typeof SETTINGS)[number]) {
       directions,
       everyDirection: directions,
     }),
+    knowledge: (registry) => {
+      knowledge = new KnowledgeService({
+        projects: { get: (id) => registry.get(id), list: () => registry.list() },
+      });
+      return knowledge;
+    },
     copiesOf: () =>
       ({
         fileStats: async () => [{ path: "src/meter/batch.ts", status: "M", added: 6, deleted: 2 }],
@@ -145,6 +168,16 @@ async function meterTask(setting: (typeof SETTINGS)[number]) {
     // An open merge card for the same pull request would supersede the app's approval of the next.
     h.supervisor.closeCard(up, { kind: "crewmate", taskId: h.taskId }, "replaced");
     await h.supervisor.steer.steerCrewmate(h.taskId, "show the merge card again");
+    if (offer.unread) {
+      knowledge?.directions.change({
+        op: "add",
+        ...NEW,
+        scope: h.tasks.get(h.taskId)?.repoId ?? "",
+        reason: "The captain said so.",
+        heard: { from: "turn" },
+      });
+      await tick();
+    }
     settling = held ? h.supervisor.settling.locks.claim(h.taskId, "merge-pr") : undefined;
     const title = `Ready to merge the batch fix, card ${shown}`;
     const emitted = h.specs[0]?.onCard?.({
@@ -229,7 +262,8 @@ describe("Review carefully on a pull request's merge card", () => {
       ok: false,
       text: "Cannot merge: the branch cannot be merged.",
     }));
-    const { supervisor, tasks, repos, specs, cards } = setup(fakeCrewmate(), { mergePullRequest });
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks, repos, specs, cards } = setup(crewmate, { mergePullRequest });
     const { repo } = await repos.setup({
       kind: "adopt",
       path: gitRepo("meter").dir,
@@ -241,6 +275,8 @@ describe("Review carefully on a pull request's merge card", () => {
       intent: intentOf("repair the held batch"),
       repoId: repo.id,
     });
+    await tick();
+    crewmate.finishPrompt();
     await tick();
     await specs[0]?.onCard?.({
       requiredActions: [],
