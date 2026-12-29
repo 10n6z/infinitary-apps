@@ -144,7 +144,7 @@ type PhoneItem = {
       link?: { label: string; url: string };
     }[];
   }[];
-  report?: { name: string; url: string };
+  report: { name: string; url: string };
   more?: { label: string; doors: PhoneDoor[] };
   back: string;
 };
@@ -733,7 +733,10 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
     // The same page opens from Added and Mine, whose Back names them.
     const [ownAdded] = added.sections[0]?.rows ?? [];
     expect(ownAdded?.open?.id).toBe(PHONE_ADDED_RUNBOOK);
-    expect(itemOf(ownAdded?.open as PhoneOpen, null, { side: "added" }).back).toBe("Added");
+    const fromAdded = itemOf(ownAdded?.open as PhoneOpen, null, { side: "added", reach: out });
+    expect(fromAdded.back).toBe("Added");
+    // "Report is on every item's page", one whose computer answers nothing of it included.
+    expect(fromAdded.report.url).toContain(`listing=${PHONE_ADDED_RUNBOOK}&version=1.0.0`);
     const mineOpen = own.sections[0]?.rows.filter((one) => one.open).map((one) => one.name);
     expect(mineOpen).toContain("Release checklist");
     expect(mineOpen).not.toContain("Weekly budget");

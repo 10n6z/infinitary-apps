@@ -75,7 +75,8 @@ export type PhoneCommunityItem = PhoneCommunityOpen &
     /** What stands in the place of what is in it, or says why nothing can be changed. */
     notice?: { text: string; retry?: string };
     parts: { id: "inside" | "about"; label: string; facts: PhoneCommunityFact[]; note?: string }[];
-    report?: { label: string; name: string; url: string };
+    /** On every page, whatever the computer answers: the app stores ask for it on content from other people. */
+    report: { label: string; name: string; url: string };
     more?: { label: string; doors: PhoneCommunityDoor[]; rest?: PhoneCommunityRest };
     /** The side the page was opened from, which Back names. */
     back: string;
@@ -169,15 +170,11 @@ export function itemPage(
           ]
         : []),
     ],
-    ...(row
-      ? {
-          report: {
-            label: m.communityReport(),
-            name: m.communityReportNamed({ name }),
-            url: listingReportPage(row.id, row.version),
-          },
-        }
-      : {}),
+    report: {
+      label: m.communityReport(),
+      name: m.communityReportNamed({ name }),
+      url: listingReportPage(opened.id, row?.version ?? added?.version),
+    },
     ...(about && about.more.length > 0
       ? {
           more: {
