@@ -213,7 +213,7 @@ whose script may still be running away,
 and a crewmate's draft,
 whose capture must be of the newest page;
 a newer version that cannot be mounted shows its failure line at once.
-`tests/browser/panel-page-swap.test.tsx` holds the swap.
+`tests/browser/panel-page-swap.test.tsx` holds the swap, `panel-page-swap-press.test.tsx` whose press and focus count during it, and `panel-page-swap-picture.test.tsx` what a picture shows.
 
 ### The read catalog, v0
 
