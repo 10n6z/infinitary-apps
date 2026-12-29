@@ -149,7 +149,8 @@ const STORY: ShortStory = {
 
 describe("a task with no project on a computer that runs work", () => {
   // #3354: the review failed with "no merge base" before anyone read the change, since the workspace
-  // that computer made for itself shares no history with the home's.
+  // that computer made for itself shares no history with the home's. Nor could its working copy be
+  // made there, as no project was ever cloned on that computer.
   it("starts the review of a task with no project on another computer, listing and diffing that task's own changes alone", async () => {
     const at = await world();
     const home = at.home();
@@ -185,8 +186,12 @@ describe("a task with no project on a computer that runs work", () => {
       shape: { review_of: "t-list" },
     });
     await handle.started;
+    const failed = home.wakes.flatMap((wake) =>
+      wake.facts?.kind === "queued-start-failed" ? [wake.facts.error] : [],
+    );
+    expect(failed).toEqual([]);
     const review = home.tasks.get(handle.taskId);
-    expect(review?.delivery?.headSha).toBe(tip);
+    expect(review).toMatchObject({ status: "active", delivery: { headSha: tip } });
     expect(review?.prompt).toContain('- "list.md"');
     expect(review?.prompt).not.toContain('- "notes.md"');
     expect(review?.prompt).not.toContain("where the project lives now");
