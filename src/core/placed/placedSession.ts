@@ -32,7 +32,7 @@ import {
   type ThinkingLevel,
 } from "../session/session";
 import type { CrewmateToolDelegate } from "../session/tools";
-import { UseOnRefusal } from "./crewMachines";
+import { KeptUntilBack, UseOnRefusal } from "./crewMachines";
 import { nextMark } from "./placedState";
 
 /**
@@ -359,19 +359,33 @@ export class PlacedSession implements ModelSession {
       images,
       undefined,
     );
-    const asked = this.send("inf:session:steer", [
-      { ...args, ...(first ? { first: true as const } : {}) },
-    ]).then(({ delivered }) => {
+    let kept = false;
+    let keep = () => {};
+    const keeping = new Promise<"kept">((resolve) => {
+      keep = () => {
+        kept = true;
+        resolve("kept");
+      };
+    });
+    const asked = this.send(
+      "inf:session:steer",
+      [{ ...args, ...(first ? { first: true as const } : {}) }],
+      keep,
+    ).then(({ delivered }) => {
       // No turn ran there to take them: the words are left over, newest
       // last, and the turn's end here gives them back.
       if (!delivered) this.undelivered.push(text);
     });
+    // The turn's end waits for a kept steer too, so its words are not lost to that end.
     this.steering.add(asked);
-    try {
-      await asked;
-    } finally {
-      this.steering.delete(asked);
-    }
+    void asked
+      .catch(() => {
+        // Refused once back, after its caller stopped waiting: the turn's end gives the words back.
+        if (kept && !this.disposed) this.undelivered.push(text);
+      })
+      .finally(() => this.steering.delete(asked));
+    const outcome = await Promise.race([asked.then(() => "sent" as const), keeping]);
+    if (outcome === "kept") throw new KeptUntilBack(this.link.task);
   }
 
   /**
@@ -415,20 +429,29 @@ export class PlacedSession implements ModelSession {
   async abort(failure?: string): Promise<void> {
     if (this.disposed) return;
     const promptOrderId = this.running?.orderId ?? this.prompts.keys().next().value;
-    const asked = this.send("inf:session:abort", [
-      {
-        orderId: `abort:${randomUUID()}`,
-        task: this.link.task,
-        ...(failure ? { failure } : {}),
-        ...(promptOrderId ? { promptOrderId } : {}),
-      },
-    ]);
-    // Out of reach, it goes once the computer is back; nothing here waits for that.
-    if (!this.link.inReach()) {
-      void asked.catch(() => undefined);
-      return;
-    }
-    const { promptUnread } = await asked;
+    let keep = () => {};
+    const keeping = new Promise<undefined>((resolve) => {
+      keep = () => resolve(undefined);
+    });
+    const asked = this.send(
+      "inf:session:abort",
+      [
+        {
+          orderId: `abort:${randomUUID()}`,
+          task: this.link.task,
+          ...(failure ? { failure } : {}),
+          ...(promptOrderId ? { promptOrderId } : {}),
+        },
+      ],
+      keep,
+    );
+    void asked.catch(() => undefined);
+    // Out of reach, it goes once the computer is back; nothing here waits for that, also when
+    // the computer is found out of reach only after the stop was asked.
+    if (!this.link.inReach()) return;
+    const answer = await Promise.race([asked, keeping]);
+    if (!answer) return;
+    const { promptUnread } = answer;
     if (promptUnread !== undefined) {
       this.unreadPrompt = promptUnread;
       if (promptOrderId) {
@@ -752,13 +775,18 @@ export class PlacedSession implements ModelSession {
     for (const listener of [...this.listeners]) listener(event);
   }
 
-  /** One order, which waits for the computer to be back when it is out of reach. */
+  /**
+   * One order, which waits for the computer to be back when it is out of reach; `kept` hears
+   * when it starts waiting, so a caller need not wait as long.
+   */
   private send<C extends WorkOrderChannel>(
     channel: C,
     args: unknown,
+    kept?: () => void,
   ): Promise<WorkOrderResponse<C>> {
     return this.link.order(channel, args).catch((error: unknown) => {
       if (!(error instanceof DeviceOutOfReachError) || this.disposed) throw error;
+      kept?.();
       return new Promise<WorkOrderResponse<C>>((resolve, reject) => {
         this.waiting.push({
           channel,
