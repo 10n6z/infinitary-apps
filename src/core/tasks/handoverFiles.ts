@@ -138,7 +138,7 @@ function keepFiles(fs, crypto, joined, paths, dir, part, maxBytes, chunkBytes, m
     try {
       const sha256 = digest(source);
       const to = joined(dir, part + "-" + index + ".part");
-      const target = fs.openSync(to, "w", 0o600);
+      const target = fs.openSync(to, "w+", 0o600);
       step();
       try {
         copy(source, target);
@@ -250,14 +250,17 @@ function keepOnThread(
         }
         if (performance.now() - since < stallMs) return;
         const held = paths[Atomics.load(moved, 1)] ?? dir;
-        settle(() => reject(new Error(heldFileWords(held, stallMs))));
-        // A thread held in a system call ends once the call returns; its
-        // copies go then, since it can write nothing more after it.
-        thread.once("exit", () => {
-          for (const [index] of paths.entries())
-            void rm(join(dir, `${part}-${index}.part`), { force: true });
+        settle(() => {
+          void thread.terminate();
+          const removeParts = () =>
+            Promise.all(
+              paths.map((_, index) => rm(join(dir, `${part}-${index}.part`), { force: true })),
+            );
+          // The copies go before the refusal, and again once the thread ends: a thread held
+          // in a system call stops only when the call returns, and may never.
+          thread.once("exit", () => void removeParts());
+          void removeParts().finally(() => reject(new Error(heldFileWords(held, stallMs))));
         });
-        void thread.terminate();
       },
       Math.max(10, stallMs / 8),
     );
