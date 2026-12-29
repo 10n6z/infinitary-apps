@@ -20,6 +20,16 @@ describe("the HTML of an email that names a website", () => {
       html: '请看<a href="http://ada-park.com">ada-park.com</a>。照片在<a href="https://ada-park.com/oct">https://ada-park.com/oct</a>，好吗',
     },
     {
+      name: "links a name a Chinese word with a number follows at once",
+      body: "ada-park.com的3张照片",
+      html: '<a href="http://ada-park.com">ada-park.com</a>的3张照片',
+    },
+    {
+      name: "keeps an underscore or an apostrophe of an address's own, and leaves out the marks written around one",
+      body: "Join at https://meet.example.com/i/kq3_, see `https://ada-park.com/a`, _https://ada-park.com/b_ or https://en.wikipedia.org/wiki/Rubik's_Cube.",
+      html: 'Join at <a href="https://meet.example.com/i/kq3_">https://meet.example.com/i/kq3_</a>, see `<a href="https://ada-park.com/a">https://ada-park.com/a</a>`, _<a href="https://ada-park.com/b">https://ada-park.com/b</a>_ or <a href="https://en.wikipedia.org/wiki/Rubik\'s_Cube">https://en.wikipedia.org/wiki/Rubik\'s_Cube</a>.',
+    },
+    {
       name: "links no file's name, mailbox or sentence that follows a full stop at once",
       body: "README.md and build.sh are done.It took a day. Ask ada.park@example.com, not www.ada-park.com.",
       html: 'README.md and build.sh are done.It took a day. Ask ada.park@example.com, not <a href="http://www.ada-park.com">www.ada-park.com</a>.',

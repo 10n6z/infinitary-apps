@@ -1,3 +1,5 @@
+import { trimTrailingUrlPunctuation, URL_CJK_MARKS } from "@shared/linkify";
+
 /**
  * The web addresses in an email's plain words, and the redirect link
  * Google's Gmail server stores in place of one (google/mcp#69). What the app
@@ -7,11 +9,11 @@
 
 // Each pattern starts only where a run of its characters does, or reads a bounded
 // scheme, so a long text with no address in it is still read in one pass.
-/** An address with its scheme, up to a space, a quote or an angle bracket. */
-const SCHEMED = /(?<![\p{L}\p{N}])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s<>"]+/giu;
+/** An address with its scheme, up to a space, a quote, a backtick or an angle bracket. */
+const SCHEMED = /(?<![\p{L}\p{N}])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s<>"`]+/giu;
 /** A website's name with no scheme, as a mail program makes a link of it: example.com/page. */
 const NAMED_SITE =
-  /(?<![\p{L}\p{N}@/._-])(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}@-])(?::\d+)?(?:[/?#][^\s<>"]*)?/gu;
+  /(?<![\p{L}\p{N}@/._-])(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}@-])(?::\d+)?(?:[/?#][^\s<>"`]*)?/gu;
 const MAILBOX = /(?<![\w.!#$%&'*+=?^{|}~-])[\w.!#$%&'*+=?^{|}~-]+@[\p{L}\p{N}.-]+/gu;
 
 /** The web addresses a text holds, each without the punctuation that ends its sentence. */
@@ -21,7 +23,7 @@ export function webAddresses(text: string): string[] {
   );
 }
 
-const ENDS_A_SENTENCE = /[.,;:!?'")\]}>。，、；：！？）」』”’]$/u;
+const ENDS_A_SENTENCE = /[.,;:!?'")\]}>*…。，、；：！？）」』”’]$/u;
 /** Words written without spaces can follow an address at once: 见example.com吧. */
 const UNSPACED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u;
@@ -99,9 +101,13 @@ export function namesAddress(words: string, address: string): boolean {
   );
 }
 
-/** Whether Google's server may find a website's name in the text, and so rewrite it. */
+/**
+ * Whether the email may go out with a link, the app's own (`sitesIn`) or one
+ * Google's server makes of a name the app leaves as words. Its HTML and the
+ * approval card's line both ask this, so the card says it of every such email.
+ */
 export function namesASite(text: string): boolean {
-  return /https?:\/\//i.test(text) || text.search(NAMED_SITE) !== -1;
+  return /https?:\/\//i.test(text) || text.search(NAMED_SITE) !== -1 || sitesIn(text).length > 0;
 }
 
 /** A website's name or address as the words hold it, and what it opens. */
@@ -109,8 +115,11 @@ export type Site = { index: number; words: string; address: string };
 
 const CJK = String.raw`[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]`;
 const HOST_LETTER = String.raw`(?:(?!${CJK})[\p{L}\p{N}-])`;
-/** What follows a host: a page's own name may hold ideographs, never their punctuation. */
-const PAGE = String.raw`(?::\d+)?(?:[/?#][^\s<>"\u3000-\u303f\uff00-\uffef]*)?`;
+/**
+ * What follows a host, ending where the app's own links do (`URL_IN_TEXT`)
+ * except at an apostrophe, which a page's name can hold: /wiki/Rubik's_Cube.
+ */
+const PAGE = `(?::\\d+)?(?:[/?#][^\\s<>"\`${URL_CJK_MARKS}]*)?`;
 /** Neither reading stops inside a name, nor at the account before a host: http://ada:key@example.com. */
 const SITE = new RegExp(
   [
@@ -142,30 +151,25 @@ function endsASite(ending: string): boolean {
   );
 }
 
-const OPENED_BY: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
-
-/** An address without the marks of the sentence around it; a bracket it opened itself stays. */
-function withoutSentenceEnd(found: string): string {
-  const count: Record<string, number> = {};
-  for (const mark of found.match(/[()[\]{}]/g) ?? []) count[mark] = (count[mark] ?? 0) + 1;
-  let end = found.length;
-  for (; end > 0; end -= 1) {
-    const last = found[end - 1] ?? "";
-    const opener = OPENED_BY[last];
-    if (opener === undefined) {
-      if (!/[.,;:!?'"*_”’…]/u.test(last)) break;
-    } else {
-      if ((count[last] ?? 0) <= (count[opener] ?? 0)) break;
-      count[last] = (count[last] ?? 0) - 1;
-    }
+/**
+ * An address without the marks of the sentence around it: those every link
+ * of the app leaves out, a closing quote, an ellipsis or an asterisk, and an
+ * underscore where one also opens it (`emphasized`), since an address of its
+ * own can end in one.
+ */
+function withoutSentenceEnd(found: string, emphasized: boolean): string {
+  const closing = emphasized ? /[*_”’…]+$/u : /[*”’…]+$/u;
+  for (let words = found; ; ) {
+    const shorter = trimTrailingUrlPunctuation(words).url.replace(closing, "");
+    if (shorter === words) return words;
+    words = shorter;
   }
-  return found.slice(0, end);
 }
 
 /** The websites a text surely names, in order, each up to the end of its address. */
 export function sitesIn(text: string): Site[] {
   return [...text.matchAll(SITE)].flatMap(({ 0: found, index, groups }) => {
-    const words = withoutSentenceEnd(found);
+    const words = withoutSentenceEnd(found, text[index - 1] === "_");
     const ending = groups?.["ending"];
     if (ending !== undefined && !/^www\./i.test(words) && !endsASite(ending)) return [];
     return [{ index, words, address: schemed(words) }];

@@ -73,9 +73,11 @@ const THROUGH_GOOGLE = {
 };
 
 describe("an email that names a website", () => {
-  it("tells its approval card that Google's page opens behind the link, as one that names none does not", async () => {
+  it("tells its approval card that Google's page opens behind the link, even one only Google makes, as one that names none does not", async () => {
     const world = await signedIn();
+    const onlyGoogle = { ...EMAIL, body: "The frames are on allegro.pl." };
     await call(world, "send_message", EMAIL);
+    await call(world, "send_message", onlyGoogle);
     await call(world, "send_message", { ...EMAIL, body: "Paid. Write to ada@ada-park.com." });
     const asks = world.tasks.get("task-1")?.delivery?.writeAsks ?? [];
     const warned = asks.flatMap((ask) =>
@@ -83,6 +85,7 @@ describe("an email that names a website", () => {
     );
     expect(Object.fromEntries(warned)).toEqual({
       [EMAIL.body]: "google-links",
+      [onlyGoogle.body]: "google-links",
       "Paid. Write to ada@ada-park.com.": undefined,
     });
   });

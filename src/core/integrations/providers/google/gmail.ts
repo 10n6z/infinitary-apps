@@ -22,7 +22,7 @@ import {
 import { formattedEmail } from "./formattedEmail";
 import { entitiesRead, htmlText } from "./mailHtml";
 import { GoogleAsksToConfirm, type GoogleTool, GoogleToolRefused } from "./mcp";
-import { sitesIn } from "./webAddresses";
+import { namesASite } from "./webAddresses";
 
 /**
  * Gmail on the Google row (docs/integrations.md, "Google"): its actions and
@@ -116,7 +116,7 @@ type Outgoing = z.infer<typeof outgoingSchema>;
 
 /** Google's server puts its redirect page behind the email's links, which the approval card says. */
 const linksWarn = (input: unknown) =>
-  sitesIn((input as Outgoing).body).length > 0 ? ("google-links" as const) : undefined;
+  namesASite((input as Outgoing).body) ? ("google-links" as const) : undefined;
 
 const labelSchema = z.string().min(1).max(225);
 

@@ -1025,11 +1025,12 @@ No request turns the rewriting off,
 but of a hyperlink the server keeps the visible words and changes only the address behind them ([anthropics/claude-code#94247](https://github.com/anthropics/claude-code/issues/94247)).
 So an email that may name a website goes to Gmail as HTML beside its plain text (`formattedEmail.ts`),
 each address and name a hyperlink of those very words;
-a file's name, such as `README.md`, stays words.
+a name the app is not sure is a website's, such as `README.md` or `allegro.pl`, stays words,
+which Google's server may still make a link of its own.
 Any other email goes as plain text alone.
 Google's redirect opens a notice page first,
 which leads to the address the redirect names,
-and the approval card says so before the yes (`IntegrationAsk.warns`):
+and the approval card says so before the yes, of every email that goes to Gmail as HTML (`IntegrationAsk.warns`):
 on a crewmate's, the first mate's and a grouped card,
 on one asked ahead,
 and on Google's own question about a send no card of Infinitary's came before.
