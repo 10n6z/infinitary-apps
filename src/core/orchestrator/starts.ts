@@ -180,8 +180,8 @@ export type DispatchOptions = {
   };
   message?: { attachments: readonly AttachmentRef[]; files: readonly MessageFile[] };
   /**
-   * Work this start waits for before it reads the record: the retirement of
-   * the attempt a stronger-model retry replaces. Its claim on the task is
+   * Work this start waits for before it reads the record: the close of the
+   * attempt a stronger-model retry replaces. Its claim on the task is
    * held meanwhile, so a ready sweep passes over the row, asking for no go
    * and waiting for none of that work, and the start runs by itself once
    * the work is done. When that work fails, nothing starts and no go is kept.
