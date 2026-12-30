@@ -13,7 +13,6 @@ import {
   type BoardTile,
   boardChipsOf,
   boardEarlierOf,
-  boardLaneLabel,
   boardLaneOf,
   boardNavMove,
   boardPageOf,
@@ -23,6 +22,7 @@ import {
   clampPage,
   EARLIER_SEARCH_LIMIT,
   failedInBacklog,
+  laneName,
   newInBacklog,
   type TilePoint,
   tileStatusOf,
@@ -117,7 +117,7 @@ describe("the task board's lanes", () => {
   // INF-3127, the approved plan's rule that a pinned task lists in Pinned
   // and nowhere else: pinned work closed before the week is on the board
   // only for Tasks' Pinned, so no 7d list or the chips count it.
-  it("keeps pinned work closed before the week out of Done · 7d and Dropped · 7d", () => {
+  it("keeps pinned work closed before the week out of Done, 7d and Dropped, 7d", () => {
     const at = 4 * WEEK;
     const tasks = [
       task({
@@ -146,7 +146,7 @@ describe("the task board's lanes", () => {
   // The captain's answer on INF-11309's review: "Take closed plans out of Done
   // after seven days unless pinned". A plan answered weeks ago rides the board
   // as the parent of its live parts, which still name it.
-  it("keeps an unpinned parent closed before the week out of Done · 7d, its live part naming it and Find reaching it", () => {
+  it("keeps an unpinned parent closed before the week out of Done, 7d, its live part naming it and Find reaching it", () => {
     const at = 4 * WEEK;
     const plan = task({
       id: "plan",
@@ -387,7 +387,7 @@ describe("the board's words in the chosen language", () => {
   const read = (language: string) => {
     vi.stubGlobal("document", { documentElement: { lang: language } });
     return inLanguage(language, () => [
-      ...LANES.map(boardLaneLabel),
+      ...LANES.map(laneName),
       tileWordOf(task({ flags: { ...flags, held: true } }), null),
       tileWordOf(task({ flags: { ...flags, blocked: true } }), null),
     ]);
@@ -396,20 +396,20 @@ describe("the board's words in the chosen language", () => {
 
   it("names the lanes, held and blocked in Portuguese, then in English again", () => {
     expect(read("pt-BR")).toEqual([
-      "aguardando você",
-      "backlog",
-      "na fila",
-      "trabalhando",
-      "concluídas · 7 d",
+      "Aguardando você",
+      "Backlog",
+      "Na fila",
+      "Trabalhando",
+      "Concluídas, 7 d",
       "retida",
       "bloqueada",
     ]);
     expect(read("en")).toEqual([
-      "waiting on you",
-      "backlog",
-      "queued",
-      "working",
-      "done · 7d",
+      "Waiting on you",
+      "Backlog",
+      "Queued",
+      "Working",
+      "Done, 7d",
       "held",
       "blocked",
     ]);

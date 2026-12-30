@@ -1,5 +1,5 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useState } from "react";
-import { BOARD_TAG_LANES, type BoardTagChip, type BoardTagRow, boardLaneLabel } from "./boardTiles";
+import { BOARD_TAG_LANES, type BoardTagChip, type BoardTagRow, laneName } from "./boardTiles";
 import * as m from "./messages.generated";
 
 /**
@@ -105,7 +105,7 @@ export function BoardTagTable({
           </th>
           {BOARD_TAG_LANES.map((name) => (
             <th key={name} scope="col" className="fm-board-lane-label">
-              {boardLaneLabel(name)}
+              {laneName(name)}
             </th>
           ))}
         </tr>
