@@ -966,7 +966,7 @@ describe("infinitary-axi", () => {
   });
 
   // #3127: `--limit` kept a task's oldest lines, its Started line before its newest.
-  it("keeps a task's newest activity lines with --limit", async () => {
+  it("keeps a task's newest activity lines with --limit, oldest first", async () => {
     const { tasks } = core.services;
     const { key } = seedTask(tasks, {
       id: "axi-activity",
@@ -986,12 +986,14 @@ describe("infinitary-axi", () => {
     const lines = answer((await run(["activity", "--task", key])).stdout).activity as {
       when: string;
     }[];
-    // Newest first, so `--limit 1` keeps the latest pull request line, never Started.
+    // Oldest first, newest last, so `--limit 1` keeps the latest pull request line, never Started.
     const when = lines.map((line) => line.when);
-    expect(when).toEqual([...when].sort().reverse());
+    expect(when).toEqual([...when].sort());
     expect(lines).toHaveLength(3);
     const newest = answer((await run(["activity", "--task", key, "--limit", "1"])).stdout);
-    expect(newest).toEqual({ activity: [lines[0]], count: "1 of 3" });
+    expect(newest).toEqual({ activity: [lines[2]], count: "1 of 3" });
+    const lastTwo = answer((await run(["activity", "--task", key, "--limit", "2"])).stdout);
+    expect(lastTwo).toEqual({ activity: lines.slice(1), count: "2 of 3" });
   });
 
   it("says saved notes stay only while notes are kept, never after they are deleted", async () => {

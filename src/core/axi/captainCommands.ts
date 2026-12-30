@@ -147,6 +147,7 @@ function listed(
   fields: string[],
   args: AxiArguments,
   empty: string,
+  keep: "first" | "last" = "first",
 ): Record<string, unknown> {
   const limitRaw = args.flags["--limit"];
   const limit = typeof limitRaw === "string" ? Number(limitRaw) : ROWS;
@@ -158,9 +159,10 @@ function listed(
     if (all.length > 0 && !known.has(field))
       invalid(`No field ${field} on these rows`, [`Fields: ${[...known].join(", ")}`]);
   const shown = asked.length > 0 ? asked : fields;
-  const rows = all
-    .slice(0, limit)
-    .map((row) => Object.fromEntries(shown.map((field) => [field, row[field] ?? ""])));
+  const kept = keep === "last" ? all.slice(-limit) : all.slice(0, limit);
+  const rows = kept.map((row) =>
+    Object.fromEntries(shown.map((field) => [field, row[field] ?? ""])),
+  );
   return {
     [name]: rows,
     count: all.length === 0 ? empty : `${rows.length} of ${all.length}`,
@@ -1056,7 +1058,7 @@ async function activity(args: AxiArguments, connection: CaptainConnection): Prom
     "inf:feed:recent",
   );
   const taskKey = args.flags["--task"];
-  // The feed comes oldest first; newest first, `--limit` keeps the newest lines.
+  // The feed comes oldest first, and stays so: `--limit` keeps its last rows, the newest.
   const rows = lines
     .filter((line) => typeof taskKey !== "string" || line.taskKey === taskKey)
     .map((line) => ({
@@ -1064,11 +1066,10 @@ async function activity(args: AxiArguments, connection: CaptainConnection): Prom
       kind: line.kind,
       text: line.text,
       task: line.taskKey ?? "",
-    }))
-    .reverse();
+    }));
   return printed(
     args,
-    listed("activity", rows, ["when", "kind", "text", "task"], args, "0 lines"),
+    listed("activity", rows, ["when", "kind", "text", "task"], args, "0 lines", "last"),
     [],
   );
 }
