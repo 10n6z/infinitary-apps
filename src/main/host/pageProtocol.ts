@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { BrowserKey, KeyStroke } from "@core/browser/keys";
 import {
   applyDrawn,
   applyMarks,
@@ -34,7 +33,7 @@ import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument"
 import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
 import { inputsBesideStill, takeStill, WATCH_QUALITY } from "./pageStill";
-import { keyInputs, typeKeys } from "./pageTyping";
+import { KEYS, keyInputs, typeKeys } from "./pageTyping";
 import { cropPng } from "./pngCrop";
 import { POINTER_BUTTONS } from "./pointerArrival";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
@@ -50,23 +49,6 @@ import { type ProtocolSend, wheelScroll } from "./wheelScroll";
 
 /** The tallest whole-page picture, so one long page cannot make an unreadable one. */
 const FULL_PAGE_MAX_HEIGHT = 8_000;
-
-const KEYS: Record<BrowserKey, KeyStroke> = {
-  Enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
-  Tab: { key: "Tab", code: "Tab", keyCode: 9 },
-  Escape: { key: "Escape", code: "Escape", keyCode: 27 },
-  Backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
-  Delete: { key: "Delete", code: "Delete", keyCode: 46 },
-  Space: { key: " ", code: "Space", keyCode: 32, text: " " },
-  ArrowUp: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
-  ArrowDown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
-  ArrowLeft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
-  ArrowRight: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
-  PageUp: { key: "PageUp", code: "PageUp", keyCode: 33 },
-  PageDown: { key: "PageDown", code: "PageDown", keyCode: 34 },
-  Home: { key: "Home", code: "Home", keyCode: 36 },
-  End: { key: "End", code: "End", keyCode: 35 },
-};
 
 /** Select what a field holds, so the text typed next replaces it. */
 const SELECT_ALL = `function () {
