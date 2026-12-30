@@ -18,6 +18,7 @@ Where a control sits says how far it reaches (captain's pick from the three-way 
   The row wraps naturally on narrow layouts, never clipping the menu.
   Each lane names its default reasoning under its unchanged work hint.
   The menu includes Use level default and only the backend's supported choices from Low through Extra high.
+  A GPT model whose ChatGPT list offers Persistent adds Persistent after Max, saved per level as Max plus a Persistent mark so an older version reads Max; a saved Persistent the list stopped offering stays visible beside its effective Max.
   Beside it, muted mono words name the effective level and whether it is inherited or chosen, including Quick care.
   Fixed models show None or Model's own without a menu; unknown support says reasoning choices are unavailable.
   A saved choice that lost support stays visible beside its effective value, and Use level default can clear it.
@@ -43,7 +44,8 @@ Where a control sits says how far it reaches (captain's pick from the three-way 
 - The Models disclosure explains automatic choice even while closed.
   A refused Decisions write, or a failed read of Decisions, shows there too while the Decisions group is not drawn.
   When an upgrade kept dormant pins, list them in saved order and offer "Restore saved pins" without enabling them by default.
-- While a change saves, the section's controls are disabled and the disclosure's always-shown body says "Saving…" in mono `--text-xs` / `--fg-2`; once it is saved, the control pressed has focus again, with its ring when a key pressed it.
+- A level, speed, reasoning, pin or use shows at its press, with every control still on, and a refusal puts it back with why.
+- While a change only the first mate's computer can judge is out, such as a reset, a decision key or a provider's pick, the section's controls are disabled and the disclosure's always-shown body says "Saving…" in mono `--text-xs` / `--fg-2`; once it is answered, the control pressed has focus again, with its ring when a key pressed it.
 - No row menu, and no action that reaches past the lane it sits in.
 
 One pill per LISTED model per level, never one per catalog id.

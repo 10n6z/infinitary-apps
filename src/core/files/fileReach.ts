@@ -23,6 +23,7 @@ import { bundleFolder, lookFolder } from "./folderBundle";
 import {
   changedRefusal,
   FileRefusal,
+  noFileWords,
   reasonOf,
   type SetAsideAnswer,
   type SetAsideChildMessage,
@@ -307,7 +308,7 @@ export class FileReach {
 
   /** The folders this computer holds named like `name`, as locate_project finds them, none of the app's own. */
   async find(name: string): Promise<string[]> {
-    const found = locateProject(name, { managed: [], home: this.options.home });
+    const { found } = await locateProject(name, { managed: [], home: this.options.home });
     const folders: string[] = [];
     for (const one of found) if (!(await this.isProtected(one.path))) folders.push(one.path);
     return folders.slice(0, 16);
@@ -399,8 +400,7 @@ export class FileReach {
         : path.startsWith("~/")
           ? join(this.options.home, path.slice(2))
           : path;
-    if (!isAbsolute(named))
-      throw new FileRefusal(`Name ${path} by its full path, or from the home folder as ~/...`);
+    if (!isAbsolute(named)) throw new FileRefusal(noFileWords.notFull(path));
     return named;
   }
 

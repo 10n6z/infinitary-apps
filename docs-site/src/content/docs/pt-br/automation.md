@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "09458f6a717028f5"
-  "#where-automations-live":
-    "4d752cdec814c83c"
-  "#make-an-automation":
-    "668d20d1c7ca55d1"
-  "#when-it-runs":
-    "c772938584093486"
-  "#turn-it-on":
-    "9512d0298783cfe8"
-  "#pause-change-or-delete":
-    "2bb971b7ffeb666a"
-  "#automations-from-a-projects-files":
-    "b5be092a38a745e0"
-  "#when-infinitary-is-closed":
-    "75c517d6a88b9a2d"
-  "#history":
-    "2bf386bd4c89b88d"
-  "#what-its-tasks-bring-you":
-    "d3bb156750640d67"
-  "#notes":
-    "5f18c1eb44373f41"
-  "#kept-running":
-    "573c0cd70aaa461d"
-  "#the-automation-panel":
-    "1b9072414d50d0fb"
 title: Automação
 description: Dê ao seu imediato um pedido que roda em um horário marcado ou quando algo acontece, e pause, mude ou releia qualquer um deles em Ajustes.
 ---
@@ -158,6 +131,7 @@ Uma automação mostra as perguntas das tarefas dela em um único cartão, com o
 Cada linha nomeia a tarefa que pergunta, com a escolha da sua tripulação já marcada.
 Mude o que quiser e escolha **Enviar minhas escolhas**, ou **Agora não** para responder não a cada linha.
 Uma execução seguinte adiciona as linhas dela ao mesmo cartão enquanto você não o responder.
+Uma pergunta que surgiu de uma mudança separada feita por uma das tarefas, ou que uma tarefa faz depois que você responde no cartão dela, ganha um cartão próprio.
 O cartão aceita até oito respostas por vez, menos quando as perguntas são longas; o resto espera recolhido e aparece em seguida.
 
 Se quiser o resultado de uma tarefa como cartão, como um resumo da manhã, diga isso no prompt da automação.

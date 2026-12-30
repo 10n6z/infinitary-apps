@@ -8,6 +8,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { inLanguage } from "@shared/i18n/current";
+import { wordSaid } from "@shared/i18n/said";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -23,7 +25,10 @@ import {
   placedWorldHooks,
   world,
 } from "../../../tests/helpers/placedWorld";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { GitEndpoint } from "../forge/gitEndpoint/gitEndpoint";
 import { crewmateSessionsDir } from "../paths";
+import { savedSaid } from "../tasks/taskFeed";
 import { git } from "../workspace/git";
 import { awayCopyRefFor } from "../workspace/workspaceService";
 import { NO_PLACED_TASK } from "./placedWork";
@@ -133,6 +138,63 @@ describe("a task that moves between computers that run work", () => {
     );
   });
 
+  it("carries the branches a task created through each computer's git endpoint home and there again", async () => {
+    const endpoint = (name: string) =>
+      GitEndpoint.open({
+        keysDir: join(scratchDir(`infinitary-${name}-endpoint-`), "keys"),
+        createdFile: join(scratchDir(`infinitary-${name}-endpoint-`), "created.json"),
+        hosts: () => [],
+        signInFor: async () => undefined,
+        ownedBranches: () => [],
+        log: () => {},
+      });
+    const atHome = await endpoint("home");
+    const thereEndpoint = await endpoint("computer");
+    try {
+      const project = await gitProject();
+      const at = await world(() => project.forge(Buffer.from("")), {
+        runsHere: true,
+        signedInTo: [computerAccount("acct_placed_there", PROVIDER)],
+        served: [{ accountId: "acct_placed_there", models: [{ provider: PROVIDER, id: MODEL }] }],
+        homeCrew: { gitCreated: atHome },
+        computerGitCreated: thereEndpoint,
+      });
+      const home = at.home();
+      const { repo } = await adoptHere(home.repos, project.home);
+      model([{ text: "Started on the footer." }]);
+      await at.start("t-move", "Make the footer blue.", repo.id);
+      await expect.poll(() => home.tasks.get("t-move")?.activity).toBe("idle");
+      const settled = async () => {
+        await expect
+          .poll(() => home.tasks.get("t-move")?.shape?.computer_move, { timeout: 15_000 })
+          .toBeUndefined();
+      };
+      // What its pushes made there, as that computer's endpoint keeps it.
+      thereEndpoint.carryCreated("t-move", { "github.com/o/r": ["tmp/check-there"] });
+
+      expect(
+        await home.supervisor.moves.requestComputerMove("t-move", RUNS_ON_THIS_MAC, "captain"),
+      ).toMatchObject({ ok: true });
+      await settled();
+      expect(atHome.createdBy("t-move")).toEqual({ "github.com/o/r": ["tmp/check-there"] });
+      expect(atHome.createdBy("t-other")).toEqual({});
+
+      // One more made here, then there again: both go with it.
+      atHome.carryCreated("t-move", { "github.com/o/r": ["tmp/check-here"] });
+      expect(
+        await home.supervisor.moves.requestComputerMove("t-move", at.deviceId, "captain"),
+      ).toMatchObject({ ok: true });
+      await settled();
+      expect(home.tasks.get("t-move")?.deviceId).toBe(at.deviceId);
+      expect(thereEndpoint.createdBy("t-move")).toEqual({
+        "github.com/o/r": ["tmp/check-there", "tmp/check-here"],
+      });
+    } finally {
+      atHome.close();
+      thereEndpoint.close();
+    }
+  });
+
   it("moves a started task home off a computer out of reach from what this Mac holds, and keeps the copy it left there once it is back", async () => {
     // INF-4835, the captain: "Continue the same task there from what your
     // main Mac holds, after saying what stays behind".
@@ -230,6 +292,10 @@ describe("a task that moves between computers that run work", () => {
     expect(home.tasks.get("t-gone")?.shape?.away_copies?.[0]?.told).toBe(true);
     expect(home.tasks.timeline("t-gone").at(-1)?.text).toBe(
       `Mac mini is back: it stopped running this task, and the working copy it left there stays there; what it held that never merged is saved here at ${kept?.ref}`,
+    );
+    const backFact = savedSaid(home.tasks.timeline("t-gone").at(-1)?.data?.said);
+    expect(inLanguage("de", () => backFact && wordSaid(backFact))).toBe(
+      `Mac mini ist zurück: Der Computer führt diese Aufgabe nicht mehr aus, und die dort hinterlassene Arbeitskopie bleibt dort; was sie an nie Zusammengeführtem enthielt, ist hier unter ${kept?.ref} gespeichert`,
     );
     // The conversation it left there is closed: what it asks after is not this Mac's to answer.
     await expect(

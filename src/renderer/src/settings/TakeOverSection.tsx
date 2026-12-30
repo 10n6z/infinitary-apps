@@ -95,6 +95,14 @@ export function TakeOverSectionView({ alone = false, ...row }: TakeOverSectionVi
   );
 }
 
+/** The question in this computer's own system's words: what its Take over then asks. */
+function takeOverAsk(): string {
+  const desktop = thisDesktop();
+  if (desktop.windows) return m.settingsTakeOverAskWindows();
+  if (desktop.linux) return m.settingsTakeOverAskLinux();
+  return m.settingsTakeOverAsk();
+}
+
 /**
  * Take over's row: why it is offered, every other copy, and the button,
  * which asks in place. The section holds it, and so does a kept first
@@ -149,9 +157,7 @@ export function TakeOverRowView({
         )}
         {asking && (
           <>
-            <span className="fm-devices-question">
-              {thisDesktop().windows ? m.settingsTakeOverAskWindows() : m.settingsTakeOverAsk()}
-            </span>
+            <span className="fm-devices-question">{takeOverAsk()}</span>
             <span className="fm-devices-question">{m.settingsTakeOverAfter({ name })}</span>
           </>
         )}
@@ -353,8 +359,8 @@ export function KeepHomeQuestionView({
 /**
  * This Mac was the first mate's computer until a computer that kept a copy
  * took over (docs/devices.md, "An old home that returns"), under Controlling:
- * what it saved after that copy, which never reached it. Its record stays
- * set aside on this Mac.
+ * what it saved after that copy, which never reached it. Its record was set
+ * aside on this Mac, until a person removes it (`SetAsideRow`).
  */
 export function SteppedDownNote({ steppedDown, now }: { steppedDown: SteppedDown; now: number }) {
   return (

@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "09458f6a717028f5"
-  "#where-automations-live":
-    "4d752cdec814c83c"
-  "#make-an-automation":
-    "668d20d1c7ca55d1"
-  "#when-it-runs":
-    "c772938584093486"
-  "#turn-it-on":
-    "9512d0298783cfe8"
-  "#pause-change-or-delete":
-    "2bb971b7ffeb666a"
-  "#automations-from-a-projects-files":
-    "b5be092a38a745e0"
-  "#when-infinitary-is-closed":
-    "75c517d6a88b9a2d"
-  "#history":
-    "2bf386bd4c89b88d"
-  "#what-its-tasks-bring-you":
-    "d3bb156750640d67"
-  "#notes":
-    "5f18c1eb44373f41"
-  "#kept-running":
-    "573c0cd70aaa461d"
-  "#the-automation-panel":
-    "1b9072414d50d0fb"
 title: Automatización
 description: Dale a tu primer oficial una indicación que se ejecuta según un horario o cuando pasa algo, y pausa, cambia o vuelve a leer cualquiera de ellas en Configuración.
 ---
@@ -158,6 +131,7 @@ Una automatización muestra las preguntas de sus tareas en una sola tarjeta, con
 Cada fila nombra la tarea que pregunta, con la opción de tu tripulación ya marcada.
 Cambia la que quieras y elige **Enviar mis opciones**, o **Ahora no** para responder que no a cada fila.
 Una ejecución posterior añade sus filas a la misma tarjeta mientras no la hayas respondido.
+Una pregunta que surge de un cambio aparte hecho por una de sus tareas, o que una tarea hace después de que respondas en su tarjeta, tiene su propia tarjeta.
 La tarjeta acepta hasta ocho respuestas a la vez, menos cuando las preguntas son largas; el resto espera plegado y aparece después.
 
 Si quieres el resultado de una tarea como tarjeta, como un resumen de la mañana, dilo en el prompt de la automatización.

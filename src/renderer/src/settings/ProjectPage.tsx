@@ -3,6 +3,7 @@ import {
   BATCH_GAP_WORDS,
   keepsCommits,
   mergeWait,
+  pauseAfter,
   SQUASH_ONLY_WORDS,
 } from "@shared/batches";
 import { CONTRIBUTION_WORDS } from "@shared/contributions";
@@ -34,7 +35,7 @@ import {
   RIGOR_WORDS,
 } from "@shared/vocabulary";
 import { isWorkingBranchName } from "@shared/workingBranch";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, GroupedPills, Input, Switch } from "../design";
 import { useFirstMatePlace, useHereAs } from "../devices/useFirstMatePlace";
@@ -56,6 +57,7 @@ import { ProjectIntegrations } from "./ProjectIntegrations";
 import { ProjectTags } from "./ProjectTags";
 import { PROJECT_COST_WORDS } from "./projectCostWords";
 import type { GroupProject, ProjectEntry } from "./projectGroups";
+import type { PressWords } from "./projectPresses";
 import {
   BATCH_OWN_WORDS,
   batchNoHostWords,
@@ -63,18 +65,23 @@ import {
   PROJECT_ROW_WORDS,
 } from "./projectsWords";
 import { RemoveProject } from "./RemoveProject";
+import { RowTitle } from "./RowTitle";
+import { ProjectRunsIn } from "./RunsIn";
 import { RunsOnControl, runsOnDescription } from "./RunsOn";
 import { ROW_GAP, SETTINGS_TOP_PAD_PX, SettingError } from "./settingRows";
+import { useDraft } from "./useDraft";
 
 /**
  * One project's own page in Settings -> Projects (design skill
  * components/projects/ProjectPage; INF-4408 from INF-4395's plan). It
- * replaces the list while it is open: Back, the heading, a Project box with
- * the project's Name, a Tags box with the project's tags, then one framed Repositories panel whose top edge is a
- * strip of tabs, one per repository, followed by Add a repository. Inside the
- * panel sit the chosen repository's Changes, Tasks and Details, then Move
- * and Remove naming that repository. A project of one repository opens the same page
- * with one tab; the personal workspace opens its read-only rows alone.
+ * replaces the list while it is open: Back, the heading, then one framed
+ * panel of settings: Changes, Tasks and Details, then Move and Remove naming
+ * the repository. A project of one repository keeps its Tags, Accounts and
+ * Integrations rows with its Tasks, and Add a repository in its heading. A
+ * project of several gets a strip of tabs along the panel's top edge: one per
+ * repository, then Whole project, which holds the project's own Name, Tags,
+ * Accounts and Integrations, then Add a repository. The personal workspace
+ * opens its read-only rows alone.
  */
 
 const RIGOR_OPTIONS = [
@@ -88,13 +95,17 @@ export type ProjectPageActions = {
   onBack: () => void;
   onChoose: (repoId: string) => void;
   onAdding: (adding: boolean) => void;
-  onPatch: (repoId: string, changes: RepoPolicyPatch) => void;
+  /** Resolves false when it was not made, its words then beside the control. */
+  onPatch: (repoId: string, changes: RepoPolicyPatch) => Promise<boolean>;
   onRunsOn: (repoId: string, deviceId: string | null) => void;
+  /** Details' own Save, which says itself why it was not made. */
+  onDetails: (repoId: string, changes: RepoPolicyPatch) => Promise<void>;
+  onApplyFile: (repoId: string, commit: string) => void;
   onAdded: (repo: RepoView, said: string, intoProject: boolean) => void;
-  onRemoved: (repoId: string) => void;
+  onRemove: (repoId: string) => void;
   /** A repository moved from its Move line into another project. */
   onMoved: (repoId: string, moved: RepoMoveResult) => void;
-  onRenamed: (projectId: string, name: string) => void;
+  onRename: (projectId: string, name: string) => Promise<void>;
 };
 
 export function ProjectPage({
@@ -105,7 +116,9 @@ export function ProjectPage({
   repos,
   moveTargets,
   computersFor,
-  runsOnError,
+  words,
+  onWhole,
+  setOnWhole,
   actions,
 }: {
   entry: ProjectEntry;
@@ -121,7 +134,10 @@ export function ProjectPage({
   moveTargets: GroupProject[];
   /** Computers that run work for a repository, or null when Runs on is not drawn. */
   computersFor: (repo: RepoView) => DeviceSignIns[] | null;
-  runsOnError: string | null;
+  words: PressWords;
+  /** The Whole project tab is chosen, on a project of several repositories. */
+  onWhole: boolean;
+  setOnWhole: (onWhole: boolean) => void;
   actions: ProjectPageActions;
 }) {
   const several = entry.kind === "several";
@@ -129,6 +145,9 @@ export function ProjectPage({
   const project: GroupProject | null = entry.project;
   const personal = chosen.kind === "personal";
   const name = several ? entry.project.name : chosen.name;
+  // Add a repository stands in the heading while the project holds one, and
+  // after the tabs once there are tabs: one ref, so focus finds either.
+  const addButton = useRef<HTMLButtonElement>(null);
   return (
     <div data-project-page={project?.key ?? chosen.id}>
       <Button
@@ -190,6 +209,19 @@ export function ProjectPage({
             .filter(Boolean)
             .join(" · ")}
         </span>
+        {project && !several && !adding && (
+          <Button
+            variant="secondary"
+            size="sm"
+            ref={addButton}
+            data-add-repository-tab=""
+            aria-expanded={false}
+            onClick={() => actions.onAdding(true)}
+            style={{ marginInlineStart: "auto", alignSelf: "center" }}
+          >
+            {m.settingsAddRepositoryTitle()}
+          </Button>
+        )}
       </div>
       {!personal && <ProjectFileFaults repoIds={members.map((repo) => repo.id)} />}
       {personal ? (
@@ -197,75 +229,55 @@ export function ProjectPage({
           <RepositorySettings
             repo={chosen}
             computers={computersFor(chosen)}
-            runsOnError={runsOnError}
+            words={words}
             actions={actions}
             withName={false}
           />
         </Box>
       ) : (
-        <>
-          <GroupLabel>{m.settingsProjectsProjectLabel()}</GroupLabel>
-          <Box name>
-            {several ? (
-              <NameForm
-                key={entry.project.id}
-                value={entry.project.name}
-                description={m.settingsProjectsGroupNameDescription({ key: entry.project.key })}
-                surface="project-name"
-                save={async (next) => {
-                  const renamed = await window.infinitary.projects.rename(entry.project.id, next);
-                  actions.onRenamed(entry.project.id, renamed.name);
-                }}
-              />
-            ) : (
-              <NameForm
-                key={chosen.id}
-                value={chosen.name}
-                mono
-                description={m.settingsProjectsNameDescription()}
-                surface="project-name"
-                save={async (next) => {
-                  await window.infinitary.repos.configure(chosen.id, { name: next });
-                }}
-              />
-            )}
-            {project && <ProjectAccounts projectId={project.id} />}
-            {project && <ProjectIntegrations projectId={project.id} />}
-          </Box>
-          {project && (
-            <>
-              <GroupLabel>{m.settingsProjectsTagsLabel()}</GroupLabel>
-              <Box>
+        <RepositoryPanel
+          members={members}
+          chosen={chosen}
+          into={project}
+          adding={adding}
+          notice={notice}
+          repos={repos}
+          moveTargets={moveTargets}
+          computersFor={computersFor}
+          words={words}
+          addButton={addButton}
+          onWhole={onWhole}
+          setOnWhole={setOnWhole}
+          projectRows={
+            project && (
+              <>
+                {several && (
+                  <NameForm
+                    key={project.id}
+                    value={project.name}
+                    description={m.settingsProjectsGroupNameDescription({ key: project.key })}
+                    surface="project-name"
+                    save={(next) => actions.onRename(project.id, next)}
+                  />
+                )}
                 <ProjectTags projectId={project.id} projectName={project.name} />
-              </Box>
-            </>
-          )}
-          <GroupLabel>{m.settingsProjectsRepositoriesLabel()}</GroupLabel>
-          <RepositoryPanel
-            members={members}
-            chosen={chosen}
-            into={project}
-            adding={adding}
-            notice={notice}
-            repos={repos}
-            moveTargets={moveTargets}
-            computersFor={computersFor}
-            runsOnError={runsOnError}
-            withName={several}
-            actions={actions}
-          />
-        </>
+                <ProjectAccounts projectId={project.id} />
+                <ProjectIntegrations projectId={project.id} />
+              </>
+            )
+          }
+          actions={actions}
+        />
       )}
     </div>
   );
 }
 
 /** A labeled hairline box, like the list's own. */
-function Box({ children, data, name }: { children: ReactNode; data?: string; name?: boolean }) {
+function Box({ children, data }: { children: ReactNode; data: string }) {
   return (
     <div
       data-project={data}
-      data-project-box={name ? "" : undefined}
       style={{
         background: "var(--bg-1)",
         border: "1px solid var(--line-1)",
@@ -299,10 +311,13 @@ function GroupLabel({ children }: { children: ReactNode }) {
   );
 }
 
+/** The Whole project tab's place among the tabs' ids, which are repositories' otherwise. */
+const WHOLE = "whole";
+
 /**
- * The Repositories panel: its top edge is the strip of tabs, which stays at
- * the top of the view while the page scrolls, and the chosen repository's
- * settings sit inside the same frame.
+ * A project's settings in one frame. With several repositories its top edge
+ * is the strip of tabs, which stays at the top of the view while the page
+ * scrolls: each repository, then Whole project.
  */
 function RepositoryPanel({
   members,
@@ -313,8 +328,11 @@ function RepositoryPanel({
   repos,
   moveTargets,
   computersFor,
-  runsOnError,
-  withName,
+  words,
+  addButton,
+  onWhole,
+  setOnWhole,
+  projectRows,
   actions,
 }: {
   members: RepoView[];
@@ -325,11 +343,22 @@ function RepositoryPanel({
   repos: RepoView[];
   moveTargets: GroupProject[];
   computersFor: (repo: RepoView) => DeviceSignIns[] | null;
-  runsOnError: string | null;
-  withName: boolean;
+  words: PressWords;
+  addButton: RefObject<HTMLButtonElement | null>;
+  onWhole: boolean;
+  setOnWhole: (onWhole: boolean) => void;
+  /**
+   * What belongs to the whole project: a tab of its own after its
+   * repositories', or rows among the one repository's Tasks.
+   */
+  projectRows: ReactNode;
   actions: ProjectPageActions;
 }) {
   const ids = useId();
+  const several = members.length > 1;
+  // One repository has nothing to switch between, so its strip shows only while a second is added.
+  const strip = several || adding;
+  const whole = several && onWhole && !adding;
   const tabId = (id: string) => `${ids}-tab-${id}`;
   const panelId = `${ids}-panel`;
   const list = useRef<HTMLDivElement>(null);
@@ -337,30 +366,30 @@ function RepositoryPanel({
   // each render so the order of effects cannot lose it: a repository just
   // added is chosen and its confirmation shown, so focus goes to its tab;
   // closing the form without adding (Cancel, or the Add button again) puts
-  // focus back on Add a repository. Either way the keys keep working on the
+  // focus back on Add a repository, and so does opening it, since a project
+  // of one draws that button in the heading and then in the strip. Either way the keys keep working on the
   // page instead of falling to the window, where Escape would close Settings.
   const focusChosen = useRef(false);
   const seenNotice = useRef<string | null>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
   const wasAdding = useRef(adding);
   useEffect(() => {
     if (notice && notice !== seenNotice.current) focusChosen.current = true;
     seenNotice.current = notice;
-    const closed = wasAdding.current && !adding;
+    const turned = wasAdding.current !== adding;
     wasAdding.current = adding;
-    if (adding) return;
-    if (focusChosen.current) {
+    const tab = list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (focusChosen.current && !adding) {
       focusChosen.current = false;
-      list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
-    } else if (closed) addButton.current?.focus();
+      (tab ?? addButton.current)?.focus();
+    } else if (turned) addButton.current?.focus();
   });
   // A repository removed from a project of several leaves another chosen:
   // focus goes to its tab, for the same reason.
   const panelActions: ProjectPageActions = {
     ...actions,
-    onRemoved: (repoId) => {
+    onRemove: (repoId) => {
       focusChosen.current = true;
-      actions.onRemoved(repoId);
+      actions.onRemove(repoId);
     },
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -388,88 +417,111 @@ function RepositoryPanel({
         marginBottom: ROW_GAP,
       }}
     >
-      <div
-        data-repository-strip=""
-        style={{
-          position: "sticky",
-          top: -SETTINGS_TOP_PAD_PX,
-          zIndex: 1,
-          display: "flex",
-          alignItems: "flex-end",
-          flexWrap: "wrap",
-          columnGap: "var(--space-1)",
-          padding: "var(--space-1) var(--space-3) 0",
-          background: "var(--bg-1)",
-          borderBottom: "1px solid var(--line-1)",
-          borderRadius: "var(--radius-m) var(--radius-m) 0 0",
-        }}
-      >
+      {strip && (
         <div
-          ref={list}
-          role="tablist"
-          aria-label={m.settingsProjectsRepositoriesLabel()}
-          onKeyDown={onKeyDown}
+          data-repository-strip=""
           style={{
+            position: "sticky",
+            top: -SETTINGS_TOP_PAD_PX,
+            zIndex: 1,
             display: "flex",
             alignItems: "flex-end",
             flexWrap: "wrap",
             columnGap: "var(--space-1)",
-            minWidth: 0,
+            padding: "var(--space-1) var(--space-3) 0",
+            // Settings scroll under this strip, so it stays solid where the boxes are see-through.
+            background: "var(--settings-solid-bg-1, var(--bg-1))",
+            borderBottom: "1px solid var(--line-1)",
+            borderRadius: "var(--radius-m) var(--radius-m) 0 0",
           }}
         >
-          {members.map((repo) => {
-            const selected = !adding && repo.id === chosen.id;
-            return (
-              <button
-                key={repo.id}
-                id={tabId(repo.id)}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={panelId}
-                tabIndex={repo.id === chosen.id ? 0 : -1}
-                data-repository-tab={repo.id}
-                onClick={() => {
-                  if (adding) actions.onAdding(false);
-                  if (repo.id !== chosen.id) actions.onChoose(repo.id);
-                }}
-                style={stripTabStyle(selected)}
-              >
-                {repo.name}
-              </button>
-            );
-          })}
-        </div>
-        {into && (
-          <button
-            type="button"
-            ref={addButton}
-            data-add-repository-tab=""
-            aria-expanded={adding}
-            onClick={() => actions.onAdding(!adding)}
+          <div
+            ref={list}
+            role="tablist"
+            aria-label={m.settingsProjectsRepositoriesLabel()}
+            onKeyDown={onKeyDown}
             style={{
-              ...stripTabStyle(adding),
-              fontFamily: "inherit",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "var(--space-1)",
+              display: "flex",
+              alignItems: "flex-end",
+              flexWrap: "wrap",
+              columnGap: "var(--space-1)",
+              minWidth: 0,
             }}
           >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
+            {members.map((repo) => {
+              const chosenTab = !(several && onWhole) && repo.id === chosen.id;
+              const selected = !adding && chosenTab;
+              return (
+                <button
+                  key={repo.id}
+                  id={tabId(repo.id)}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={panelId}
+                  tabIndex={chosenTab ? 0 : -1}
+                  data-repository-tab={repo.id}
+                  onClick={() => {
+                    setOnWhole(false);
+                    if (adding) actions.onAdding(false);
+                    if (repo.id !== chosen.id) actions.onChoose(repo.id);
+                  }}
+                  style={stripTabStyle(selected)}
+                >
+                  {repo.name}
+                </button>
+              );
+            })}
+            {several && projectRows && (
+              <button
+                id={tabId(WHOLE)}
+                type="button"
+                role="tab"
+                aria-selected={whole}
+                aria-controls={panelId}
+                tabIndex={onWhole ? 0 : -1}
+                data-whole-project-tab=""
+                onClick={() => {
+                  if (adding) actions.onAdding(false);
+                  setOnWhole(true);
+                }}
+                style={{ ...stripTabStyle(whole), fontFamily: "inherit" }}
+              >
+                {m.settingsProjectsWholeProject()}
+              </button>
+            )}
+          </div>
+          {into && (
+            <button
+              type="button"
+              ref={addButton}
+              data-add-repository-tab=""
+              aria-expanded={adding}
+              onClick={() => actions.onAdding(!adding)}
+              style={{
+                ...stripTabStyle(adding),
+                fontFamily: "inherit",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "var(--space-1)",
+              }}
             >
-              <path d="M5 12h14M12 5v14" />
-            </svg>
-            {m.settingsAddRepositoryTitle()}
-          </button>
-        )}
-      </div>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14M12 5v14" />
+              </svg>
+              {m.settingsAddRepositoryTitle()}
+            </button>
+          )}
+        </div>
+      )}
       {adding && into ? (
         <div data-repository-add="">
           <AddProject repos={repos} into={into} onAdded={actions.onAdded} />
@@ -485,11 +537,22 @@ function RepositoryPanel({
             </Button>
           </div>
         </div>
-      ) : (
+      ) : whole && projectRows ? (
         <div
           id={panelId}
           role="tabpanel"
-          aria-labelledby={tabId(chosen.id)}
+          aria-labelledby={tabId(WHOLE)}
+          data-whole-project=""
+          style={{ padding: "0 18px 12px" }}
+        >
+          {/* The first row's hairline would double the strip's own edge. */}
+          <div style={{ marginTop: -1 }}>{projectRows}</div>
+        </div>
+      ) : (
+        <div
+          {...(several
+            ? { id: panelId, role: "tabpanel", "aria-labelledby": tabId(chosen.id) }
+            : {})}
           data-project={chosen.id}
           style={{ padding: "0 18px 12px" }}
         >
@@ -510,9 +573,10 @@ function RepositoryPanel({
             key={chosen.id}
             repo={chosen}
             computers={computersFor(chosen)}
-            runsOnError={runsOnError}
+            words={words}
             actions={panelActions}
-            withName={withName}
+            withName
+            projectRows={several ? null : projectRows}
             move={{ targets: moveTargets, ownOffered: members.length > 1 }}
           />
         </div>
@@ -549,28 +613,34 @@ function stripTabStyle(selected: boolean): React.CSSProperties {
 function RepositorySettings({
   repo,
   computers,
-  runsOnError,
+  words,
   actions,
   withName,
+  projectRows,
   move,
 }: {
   repo: RepoView;
   computers: DeviceSignIns[] | null;
-  runsOnError: string | null;
+  words: PressWords;
   actions: ProjectPageActions;
   /** Details holds the repository's own Name: in a project of several. */
   withName: boolean;
+  /** The project's own rows, for a project of one repository. */
+  projectRows?: ReactNode;
   /** Where its Move line can take it; the personal workspace has none. */
   move?: { targets: GroupProject[]; ownOffered: boolean };
 }) {
   const here = useHereAs();
   const onPatch = (changes: RepoPolicyPatch) => actions.onPatch(repo.id, changes);
+  const refusal = (key: string) => words.error(repo.id, key);
+  const runsOnRefusal = refusal("runsOn");
   const personal = repo.kind === "personal";
   // Batches of this person's own: the app combines the approved changes, with nothing to set up.
   const ownBatch = !personal && ownsBatches(repo.delivery, repo) === true;
   const held = !personal && repo.batch?.open?.hold ? repo.batch.open : undefined;
   // A merge the host took and still reads as running: shown, with Try again, while it lasts.
   const waiting = personal ? undefined : mergeWait(repo.batch?.open);
+  const paused = pauseAfter(repo.batch, repo.batchAsks);
   // A project that allows only squash merges is not offered batches.
   const squashOnly =
     !personal &&
@@ -580,21 +650,33 @@ function RepositorySettings({
   const autonomyLabel = repo.autonomy ? AUTONOMY_WORDS.putsInItself : AUTONOMY_WORDS.asksFirst;
   const changes = (
     <>
-      {!personal && <FileSettingsWaiting repo={repo} />}
-      {!personal && <ForgeAccountField repo={repo} onPatch={onPatch} />}
-      {!personal && <WorkingBranchField repo={repo} onPatch={onPatch} />}
+      {!personal && (
+        <FileSettingsWaiting
+          repo={repo}
+          working={words.working(repo.id, "file")}
+          error={refusal("file")}
+          onApply={(commit) => actions.onApplyFile(repo.id, commit)}
+        />
+      )}
+      {!personal && (
+        <ForgeAccountField repo={repo} error={refusal("forgeAccount")} onPatch={onPatch} />
+      )}
+      {!personal && (
+        <WorkingBranchField repo={repo} error={refusal("workingBranch")} onPatch={onPatch} />
+      )}
       <PolicyRow
         // The personal workspace is a workspace kind, not a posture, so
         // its first row is not a Delivery at all - naming it one is the
         // conflation this tab stopped making.
         title={PROJECT_POLICY_WORDS.deliveryTitle(personal)}
-        description={
+        note={
           personal
             ? PROJECT_POLICY_WORDS.workspace
             : PROJECT_POLICY_WORDS.delivery(
                 repo.batchesOffered !== false || repo.delivery === "queue-pr",
               )
         }
+        error={refusal("delivery")}
         control={
           personal ? (
             <span style={{ fontSize: "var(--text-sm)", color: "var(--fg-3)" }}>
@@ -617,7 +699,8 @@ function RepositorySettings({
       {!personal && repo.contribution?.fork && (
         <PolicyRow
           title={CONTRIBUTION_WORDS.target}
-          description={CONTRIBUTION_WORDS.description}
+          note={CONTRIBUTION_WORDS.description}
+          error={refusal("contributionDestination")}
           control={
             <GroupedPills
               name={CONTRIBUTION_WORDS.target}
@@ -657,11 +740,9 @@ function RepositorySettings({
       {ownBatch && (
         <PolicyRow
           title={BATCH_GAP_WORDS.title}
-          description={
-            repo.batch?.paused
-              ? `${BATCH_GAP_WORDS.description} ${BATCH_GAP_WORDS.paused(repo.batch.paused.at)}`
-              : BATCH_GAP_WORDS.description
-          }
+          note={BATCH_GAP_WORDS.description}
+          line={paused && BATCH_GAP_WORDS.paused(paused.at)}
+          error={refusal("batchGap")}
           wrapsBesideControl
           control={
             <BatchGapPicker gap={repo.batchGap} onChange={(batchGap) => onPatch({ batchGap })} />
@@ -672,13 +753,19 @@ function RepositorySettings({
       {readsPullRequestChecks(repo) && (
         <PolicyRow
           title={PROJECT_POLICY_WORDS.checksTitle}
-          description={
+          note={
+            fromFile(repo, "requireChecks") || repo.noChecks
+              ? undefined
+              : PROJECT_POLICY_WORDS.checks(undefined)
+          }
+          line={
             fromFile(repo, "requireChecks") ? (
               <FileSettingLine repo={repo} setting="requireChecks" />
             ) : (
-              PROJECT_POLICY_WORDS.checks(repo.noChecks)
+              repo.noChecks && PROJECT_POLICY_WORDS.checks(repo.noChecks)
             )
           }
+          error={refusal("requireChecks")}
           wrapsBesideControl
           control={
             fromFile(repo, "requireChecks") ? (
@@ -699,7 +786,9 @@ function RepositorySettings({
       {readsPullRequestChecks(repo) && (
         <PolicyRow
           title={PROJECT_POLICY_WORDS.reviewGateTitle}
-          description={PROJECT_POLICY_WORDS.reviewGate(repo.reviewGate)}
+          note={PROJECT_POLICY_WORDS.reviewGate(repo.reviewGate)}
+          line={PROJECT_POLICY_WORDS.reviewGateFound(repo.reviewGate)}
+          error={refusal("reviewGate")}
           wrapsBesideControl
           control={
             <Switch
@@ -712,7 +801,8 @@ function RepositorySettings({
       )}
       <PolicyRow
         title={AUTONOMY_SWITCH_NAME}
-        description={PROJECT_POLICY_WORDS.asks(personal, repo.autonomy)}
+        note={PROJECT_POLICY_WORDS.asks(personal, repo.autonomy)}
+        error={refusal("autonomy")}
         control={
           personal ? (
             <span style={{ fontSize: "var(--text-sm)", color: "var(--fg-3)" }}>
@@ -729,18 +819,27 @@ function RepositorySettings({
           )
         }
       />
+      {!personal && repo.mergeNotes !== undefined && (
+        <PolicyRow
+          title={m.settingsProjectsMergeNotes()}
+          note={m.settingsProjectsMergeNotesDescription()}
+          error={refusal("mergeNotes")}
+          wrapsBesideControl
+          control={
+            <Switch
+              checked={repo.mergeNotes}
+              aria-label={m.settingsProjectsMergeNotes()}
+              onChange={(mergeNotes) => onPatch({ mergeNotes })}
+            />
+          }
+        />
+      )}
       {!personal && repo.decisionCards !== undefined && (
         <PolicyRow
           title={DECISION_CARDS_WORDS.title}
           wrapsBesideControl
-          description={
-            <>
-              <span style={{ display: "block" }}>
-                {DECISION_CARDS_WORDS.description(decisionCardsOf(repo.decisionCards))}
-              </span>
-              <span style={{ display: "block" }}>{DECISION_CARDS_WORDS.consents}</span>
-            </>
-          }
+          note={`${DECISION_CARDS_WORDS.description(decisionCardsOf(repo.decisionCards))} ${DECISION_CARDS_WORDS.consents}`}
+          error={refusal("decisionCards")}
           control={
             <GroupedPills
               name={DECISION_CARDS_WORDS.title}
@@ -757,13 +856,9 @@ function RepositorySettings({
       )}
       <PolicyRow
         title={PROJECT_POLICY_WORDS.rigorTitle}
-        description={
-          fromFile(repo, "rigor") ? (
-            <FileSettingLine repo={repo} setting="rigor" />
-          ) : (
-            PROJECT_POLICY_WORDS.rigor(personal)
-          )
-        }
+        note={fromFile(repo, "rigor") ? undefined : PROJECT_POLICY_WORDS.rigor(personal)}
+        line={fromFile(repo, "rigor") && <FileSettingLine repo={repo} setting="rigor" />}
+        error={refusal("rigor")}
         control={
           personal ? (
             <span style={{ fontSize: "var(--text-sm)", color: "var(--fg-3)" }}>
@@ -783,17 +878,23 @@ function RepositorySettings({
         }
       />
       {!personal && repo.host && hasChangeRequests(repo.host.kind) && (
-        <ContributorDisclosure repo={repo} onPatch={onPatch} />
+        <ContributorDisclosure
+          repo={repo}
+          error={refusal("contributorDisclosure")}
+          onPatch={onPatch}
+        />
       )}
     </>
   );
   const costLimit = !personal && repo.costLimit !== undefined;
+  // A home from before containers sends no value, and would refuse one.
+  const runsIn = !personal && repo.runsIn !== undefined;
   const tasks = (
     <>
       {computers && (
         <PolicyRow
           title={m.settingsRunsOnLabel()}
-          description={here(runsOnDescription(repo))}
+          note={here(runsOnDescription(repo))}
           control={
             <RunsOnControl
               repo={repo}
@@ -803,11 +904,26 @@ function RepositorySettings({
           }
         />
       )}
-      <SettingError error={runsOnError} surface="runs-on" />
+      <SettingError error={runsOnRefusal} surface="runs-on" />
+      {runsIn && (
+        <PolicyRow
+          title={m.settingsProjectsRunsIn()}
+          note={m.settingsProjectsRunsInDescription()}
+          error={refusal("runsIn")}
+          control={
+            <ProjectRunsIn
+              repo={repo}
+              computers={computers}
+              onChoose={(runsIn) => onPatch({ runsIn })}
+            />
+          }
+        />
+      )}
       {costLimit && repo.costLimit !== undefined && (
         <PolicyRow
           title={PROJECT_COST_WORDS.title}
-          description={PROJECT_COST_WORDS.description}
+          note={PROJECT_COST_WORDS.description}
+          error={refusal("costLimit")}
           control={
             <ProjectCostLimit
               id={repo.id}
@@ -817,6 +933,7 @@ function RepositorySettings({
           }
         />
       )}
+      {projectRows}
     </>
   );
   if (personal) {
@@ -831,14 +948,18 @@ function RepositorySettings({
     <>
       <GroupLabel>{m.settingsProjectsChangesLabel()}</GroupLabel>
       {changes}
-      {(computers || costLimit || runsOnError) && (
+      {(computers || runsIn || costLimit || runsOnRefusal || projectRows) && (
         <>
           <GroupLabel>{m.settingsProjectsTasksLabel()}</GroupLabel>
           {tasks}
         </>
       )}
       <GroupLabel>{m.settingsProjectsDetailsLabel()}</GroupLabel>
-      <ProjectDetails repo={repo} withName={withName} />
+      <ProjectDetails
+        repo={repo}
+        withName={withName}
+        save={(changes) => actions.onDetails(repo.id, changes)}
+      />
       {move && (
         <MoveRepository
           repo={repo}
@@ -847,7 +968,11 @@ function RepositorySettings({
           onMoved={(moved) => actions.onMoved(repo.id, moved)}
         />
       )}
-      <RemoveProject repo={repo} onRemoved={() => actions.onRemoved(repo.id)} />
+      <RemoveProject
+        repo={repo}
+        error={refusal("remove")}
+        onRemove={() => actions.onRemove(repo.id)}
+      />
     </>
   );
 }
@@ -870,16 +995,17 @@ function NameForm({
   surface: string;
   save: (name: string) => Promise<void>;
 }) {
-  const [name, setName] = useState(value);
+  const draft = useDraft(value);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => setName(value), [value]);
-  const changed = name.trim() !== "" && name.trim() !== value;
+  const name = draft.value.trim();
+  const changed = name !== "" && name !== value;
   const submit = async () => {
     setSaving(true);
     setError(null);
     try {
       await save(name);
+      draft.made(draft.value);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -895,20 +1021,20 @@ function NameForm({
     >
       <PolicyRow
         title={m.settingsProjectsName()}
-        description={description}
+        note={description}
         control={
           <span style={{ display: "flex", gap: "var(--space-2)" }}>
             <Input
               aria-label={m.settingsProjectsNameLabel()}
               mono={mono}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
+              value={draft.value}
+              onChange={(event) => draft.type(event.target.value)}
             />
             <Button
               type="submit"
               size="sm"
               variant="secondary"
-              disabled={!changed || saving}
+              disabled={!changed}
               pending={saving}
             >
               {m.settingsProjectsFolderSave()}
@@ -921,12 +1047,27 @@ function NameForm({
   );
 }
 
-function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean }) {
+/** Details' fields end on one line down the page, beside their names. */
+const BESIDE_LABEL = { width: 640, maxWidth: "100%" } as const;
+
+function ProjectDetails({
+  repo,
+  withName,
+  save,
+}: {
+  repo: RepoView;
+  withName: boolean;
+  save: (changes: RepoPolicyPatch) => Promise<void>;
+}) {
   const place = useFirstMatePlace();
-  const [name, setName] = useState(repo.name);
-  const [scope, setScope] = useState(repo.scope ?? "");
-  const [path, setPath] = useState(repo.path);
-  const [origin, setOrigin] = useState(repo.origin ?? "");
+  const nameDraft = useDraft(repo.name);
+  const scopeDraft = useDraft(repo.scope ?? "");
+  const pathDraft = useDraft(repo.path);
+  const originDraft = useDraft(repo.origin ?? "");
+  const name = nameDraft.value;
+  const scope = scopeDraft.value;
+  const path = pathDraft.value;
+  const origin = originDraft.value;
   const [originAccount, setOriginAccount] = useState("");
   const ids = useId();
   const [error, setError] = useState<string | null>(null);
@@ -947,23 +1088,17 @@ function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean 
       forgeOf(origin, [{ host: entry.host, kind: "git" }]).host === entry.host,
   )?.host;
   const originAccounts = movedTo ? choosableAccounts(forges, movedTo) : [];
-  useEffect(() => {
-    setName(repo.name);
-    setScope(repo.scope ?? "");
-    setPath(repo.path);
-    setOrigin(repo.origin ?? "");
-  }, [repo.name, repo.scope, repo.path, repo.origin]);
   const scopeFromFile = fromFile(repo, "scope");
   const changed =
     (withName && name !== repo.name) ||
     (!scopeFromFile && (scope || null) !== (repo.scope ?? null)) ||
     path !== repo.path ||
     (origin || null) !== repo.origin;
-  const save = async () => {
+  const submit = async () => {
     setSaving(true);
     setError(null);
     try {
-      await window.infinitary.repos.configure(repo.id, {
+      await save({
         ...(withName && name !== repo.name ? { name } : {}),
         ...(!scopeFromFile && (scope || null) !== (repo.scope ?? null)
           ? { scope: scope || null }
@@ -979,6 +1114,10 @@ function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean 
             }
           : {}),
       });
+      nameDraft.made(name);
+      scopeDraft.made(scope);
+      pathDraft.made(path);
+      originDraft.made(origin);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -989,46 +1128,43 @@ function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean 
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed && !saving) void save();
+        if (changed && !saving) void submit();
       }}
     >
       {withName && (
         <PolicyRow
           title={m.settingsProjectsName()}
-          description={m.settingsProjectsNameDescription()}
+          note={m.settingsProjectsNameDescription()}
           control={
             <Input
               aria-label={m.settingsProjectsNameLabel()}
               mono
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => nameDraft.type(event.target.value)}
+              style={BESIDE_LABEL}
             />
           }
         />
       )}
       <PolicyRow
         title={m.settingsProjectsScope()}
-        description={
-          scopeFromFile ? (
-            <FileSettingLine repo={repo} setting="scope" />
-          ) : (
-            m.settingsProjectsScopeDescription()
-          )
-        }
+        note={scopeFromFile ? undefined : m.settingsProjectsScopeDescription()}
+        line={scopeFromFile && <FileSettingLine repo={repo} setting="scope" />}
         control={
           <textarea
             aria-label={m.settingsProjectsScope()}
             value={scope}
             readOnly={scopeFromFile}
-            onChange={(event) => setScope(event.target.value)}
-            rows={4}
+            onChange={(event) => scopeDraft.type(event.target.value)}
+            rows={2}
             style={{
-              width: "100%",
+              ...BESIDE_LABEL,
+              boxSizing: "border-box",
               fontFamily: "var(--font-ui)",
               fontSize: "var(--text-base)",
               color: "var(--fg-1)",
               background: "var(--surface-input)",
-              border: "1px solid var(--line-1)",
+              border: "1px solid var(--field-line, var(--line-1))",
               borderRadius: "var(--radius-m)",
               padding: "9px 14px",
               resize: "vertical",
@@ -1041,25 +1177,28 @@ function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean 
       />
       <PolicyRow
         title={m.settingsProjectsFolder()}
-        description={m.settingsProjectsFolderDescription()}
+        line={m.settingsProjectsFolderDescription()}
+        wrapsBesideControl
         control={
           <Input
             aria-label={m.settingsProjectsFolderLabel()}
             mono
             value={path}
-            onChange={(event) => setPath(event.target.value)}
+            onChange={(event) => pathDraft.type(event.target.value)}
+            style={BESIDE_LABEL}
           />
         }
       />
       <PolicyRow
         title={m.settingsProjectsOrigin()}
-        description={m.settingsProjectsOriginDescription({ place: place.this })}
+        note={m.settingsProjectsOriginDescription({ place: place.this })}
         control={
           <Input
             aria-label={m.settingsProjectsOriginLabel()}
             mono
             value={origin}
-            onChange={(event) => setOrigin(event.target.value)}
+            onChange={(event) => originDraft.type(event.target.value)}
+            style={BESIDE_LABEL}
           />
         }
       />
@@ -1074,13 +1213,7 @@ function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean 
         />
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: ROW_GAP }}>
-        <Button
-          type="submit"
-          size="sm"
-          variant="secondary"
-          disabled={!changed || saving}
-          pending={saving}
-        >
+        <Button type="submit" size="sm" variant="secondary" disabled={!changed} pending={saving}>
           {m.settingsProjectsSaveDetails()}
         </Button>
       </div>
@@ -1153,17 +1286,18 @@ function BatchGapPicker({
  */
 function WorkingBranchField({
   repo,
+  error,
   onPatch,
 }: {
   repo: RepoView;
-  onPatch: (changes: RepoPolicyPatch) => void;
+  error: string | undefined;
+  onPatch: (changes: RepoPolicyPatch) => Promise<boolean>;
 }) {
   const saved = repo.workingBranch ?? "";
   const branchFromFile = fromFile(repo, "workingBranch");
-  const [draft, setDraft] = useState(saved);
+  const draft = useDraft(saved);
   const [invalid, setInvalid] = useState(false);
-  useEffect(() => setDraft(saved), [saved]);
-  const next = draft.trim();
+  const next = draft.value.trim();
   const changed = next !== saved;
   const save = () => {
     if (!changed) return;
@@ -1172,19 +1306,18 @@ function WorkingBranchField({
       return;
     }
     setInvalid(false);
-    onPatch({ workingBranch: next === "" ? null : next });
+    const sent = draft.value;
+    void onPatch({ workingBranch: next === "" ? null : next }).then((made) => {
+      if (made) draft.made(sent);
+    });
   };
   return (
     <>
       <PolicyRow
         title={m.settingsProjectsWorkingBranch()}
-        description={
-          branchFromFile ? (
-            <FileSettingLine repo={repo} setting="workingBranch" />
-          ) : (
-            m.settingsProjectsWorkingBranchDescription()
-          )
-        }
+        note={branchFromFile ? undefined : m.settingsProjectsWorkingBranchDescription()}
+        line={branchFromFile && <FileSettingLine repo={repo} setting="workingBranch" />}
+        error={error}
         wrapsBesideControl
         control={
           branchFromFile ? (
@@ -1200,11 +1333,11 @@ function WorkingBranchField({
               <Input
                 aria-label={m.settingsProjectsWorkingBranch()}
                 data-working-branch=""
-                value={draft}
+                value={draft.value}
                 placeholder={m.settingsProjectsWorkingBranchEmpty()}
                 maxLength={250}
                 onChange={(event) => {
-                  setDraft(event.target.value);
+                  draft.type(event.target.value);
                   setInvalid(false);
                 }}
                 style={{ width: 220 }}
@@ -1232,9 +1365,11 @@ function WorkingBranchField({
  */
 function ForgeAccountField({
   repo,
+  error,
   onPatch,
 }: {
   repo: RepoView;
+  error: string | undefined;
   onPatch: (changes: RepoPolicyPatch) => void;
 }) {
   const [forges, setForges] = useState<ForgesView | null>(null);
@@ -1255,7 +1390,8 @@ function ForgeAccountField({
   return (
     <PolicyRow
       title={m.settingsProjectsForgeAccount()}
-      description={m.settingsProjectsForgeAccountDescription()}
+      note={m.settingsProjectsForgeAccountDescription()}
+      error={error}
       control={
         <select
           aria-label={m.settingsProjectsForgeAccount()}
@@ -1285,21 +1421,23 @@ function ForgeAccountField({
  */
 function ContributorDisclosure({
   repo,
+  error,
   onPatch,
 }: {
   repo: RepoView;
-  onPatch: (changes: RepoPolicyPatch) => void;
+  error: string | undefined;
+  onPatch: (changes: RepoPolicyPatch) => Promise<boolean>;
 }) {
   const line = contributorDisclosureLine(repo);
-  const [draft, setDraft] = useState(line ?? DEFAULT_CONTRIBUTOR_DISCLOSURE);
-  useEffect(() => setDraft(line ?? DEFAULT_CONTRIBUTOR_DISCLOSURE), [line]);
-  const next = draft.trim();
+  const draft = useDraft(line ?? DEFAULT_CONTRIBUTOR_DISCLOSURE);
+  const next = draft.value.trim();
   const changed = line !== undefined && next !== "" && next !== line;
   return (
     <>
       <PolicyRow
         title={PROJECT_POLICY_WORDS.disclosureTitle}
-        description={PROJECT_POLICY_WORDS.disclosure(line !== undefined)}
+        note={PROJECT_POLICY_WORDS.disclosure(line !== undefined)}
+        error={error}
         wrapsBesideControl
         control={
           <Switch
@@ -1314,17 +1452,20 @@ function ContributorDisclosure({
           style={{ display: "flex", gap: "var(--space-2)", paddingBottom: "var(--space-2)" }}
           onSubmit={(event) => {
             event.preventDefault();
-            if (changed)
-              onPatch({
-                contributorDisclosure: next === DEFAULT_CONTRIBUTOR_DISCLOSURE ? null : next,
-              });
+            if (!changed) return;
+            const sent = draft.value;
+            void onPatch({
+              contributorDisclosure: next === DEFAULT_CONTRIBUTOR_DISCLOSURE ? null : next,
+            }).then((made) => {
+              if (made) draft.made(sent);
+            });
           }}
         >
           <Input
             aria-label={PROJECT_POLICY_WORDS.disclosureLine}
-            value={draft}
+            value={draft.value}
             maxLength={300}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => draft.type(event.target.value)}
             style={{ flex: 1 }}
           />
           <Button type="submit" size="sm" variant="secondary" disabled={!changed}>
@@ -1338,12 +1479,19 @@ function ContributorDisclosure({
 
 function PolicyRow({
   title,
-  description,
+  note,
+  line,
+  error,
   control,
   wrapsBesideControl,
 }: {
   title: string;
-  description: ReactNode;
+  /** What the setting does, in the info mark beside its name. */
+  note?: string | undefined;
+  /** What a person needs before touching it, such as when it was turned off, always in view. */
+  line?: ReactNode;
+  /** Why the last press on its control was not made. */
+  error?: string | undefined;
   control: ReactNode;
   /**
    * Words that can run long wrap beside the control, which keeps its place at
@@ -1370,12 +1518,15 @@ function PolicyRow({
           ...(wrapsBesideControl ? { flex: "1 1 calc(var(--space-9) * 2)" } : {}),
         }}
       >
-        <div style={{ fontSize: "var(--text-sm)", fontWeight: 500, color: "var(--fg-1)" }}>
-          {title}
-        </div>
-        <div style={{ fontSize: "var(--text-xs)", color: "var(--fg-3)" }}>{description}</div>
+        <RowTitle title={title} note={note} />
+        {line && <div style={{ fontSize: "var(--text-xs)", color: "var(--fg-3)" }}>{line}</div>}
       </div>
       {control}
+      {error && (
+        <div style={{ flexBasis: "100%" }}>
+          <SettingError error={error} />
+        </div>
+      )}
     </div>
   );
 }

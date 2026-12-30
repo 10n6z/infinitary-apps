@@ -79,7 +79,7 @@ import { parseTasksQueryText } from "../../src/core/pi/taskTools.ts";
 import { renderWake, type WakeFacts } from "../../src/core/orchestrator/wakes.ts";
 import { FIRSTMATE_EMOTES } from "../../src/shared/emotes.ts";
 import { UNSTATED_TURN_ERROR } from "../../src/shared/events.ts";
-import { FIRSTMATE_SESSION_ID } from "../../src/shared/observe.ts";
+import { FIRSTMATE_SESSION_ID } from "../../src/shared/firstmateSession.ts";
 import { cardIdFromEmitResult } from "../dispatch-corpus/cards.ts";
 import { taskIdFromSpawnResult } from "../extract-dispatch-corpus.ts";
 import {
@@ -104,6 +104,7 @@ import {
   stringColumn,
   type TableRow,
 } from "../recorded-tables.ts";
+import { recordedAllowances } from "./allowances.ts";
 import { type PlayedTool, playedTools } from "./commandCalls.ts";
 import { CrewPlayback } from "./crew.ts";
 import { ReplayIds } from "./ids.ts";
@@ -145,6 +146,7 @@ import {
   recordedActions,
   recordedAttribution,
   recordedQuestions,
+  declareRecordedWork,
   recordedShape,
   seededShape,
 } from "./translation.ts";
@@ -235,6 +237,9 @@ export type SessionReport = {
     /** The captain's replies in card threads, and those the current host never took. */
     recorded_thread_replies: number;
     skipped_thread_replies: number;
+    /** The folds the first mate's recording holds, and those its replayed session went through. */
+    recorded_folds: number;
+    replayed_folds: number;
     settle_timeouts: number;
   };
   metrics: MetricScores;
@@ -243,9 +248,9 @@ export type SessionReport = {
     captain_turn_order: { at: string; user: string }[];
     /** Recorded choices current admission refuses; never force them through. */
     refused_card_choices: string[];
-    /** Recorded resolutions that were the emitter's own close_card, by title: never captain inputs. */
+    /** Recorded resolutions the emitter made itself (close_card, or a sign-off or settle), by title: never captain inputs. */
     withdrawn_cards: string[];
-    /** Recorded resolutions written by task retirement, by title: host output, never choices. */
+    /** Recorded resolutions the host or first mate wrote (a task's retirement, a take-down, a duplicate flag), by title. */
     retired_cards: string[];
     /** Every recorded crewmate turn the replay never played, by crewmate and turn, and why. */
     unplayed_crewmate_turns: {
@@ -292,7 +297,13 @@ export type SessionReport = {
      */
     programs: { title: string; parent: boolean; bound: number; started: boolean }[];
     /** The host-stamped task shape, for replaying deliverable declarations. */
-    task_shapes: { title: string; deliverable: string | null; kind: string | null }[];
+    task_shapes: {
+      title: string;
+      deliverable: string | null;
+      kind: string | null;
+      /** The effort named for the task, Persistent included, or null when none is. */
+      reasoning: string | null;
+    }[];
   };
 };
 
@@ -305,7 +316,8 @@ export type SessionReport = {
  * the knowledge pair answer as recorded too, and so does the integrations
  * pair, which reaches GitHub through the captain's sign-in. `check_pr_ci` is
  * retired and answers as recorded for the same reason. No call is live in a
- * replay, so `say_on_call` answers as recorded too.
+ * replay, so `say_on_call` answers as recorded too, and no heartbeat keeps its
+ * rows there, so `let_wait` does.
  */
 const RECORDED_ANSWER_TOOLS = new Set([
   "crew_status",
@@ -326,7 +338,9 @@ const RECORDED_ANSWER_TOOLS = new Set([
   "integrations",
   "use_integration",
   "ask_secret",
+  "give_secret",
   "say_on_call",
+  "let_wait",
 ]);
 
 /** The first mate's emote tool, retired when its emote became a mark in its words. */
@@ -471,6 +485,9 @@ class Replay {
   /** The captain's thread replies the replay never delivered, with the crewmate whose card they were under. */
   private readonly skippedReplies: { taskAlias: string | null; text: string }[] = [];
   private readonly opTurns: RecordedFirstmateTurn[] = [];
+  private readonly folds: number[] = [];
+  /** Folds the replayed first mate session; undefined until that session opens. */
+  private foldFirstmate: (() => void) | undefined;
   private readonly captainPlays = new Map<RecordedFirstmateTurn, PlayedTurn>();
   private readonly captainTurnOrder: RecordedFirstmateTurn[] = [];
   private readonly pendingCaptainSteers: string[] = [];
@@ -493,6 +510,8 @@ class Replay {
     skipped_card_resolutions: 0,
     recorded_thread_replies: 0,
     skipped_thread_replies: 0,
+    recorded_folds: 0,
+    replayed_folds: 0,
     settle_timeouts: 0,
   };
   private readonly observed = {
@@ -517,24 +536,24 @@ class Replay {
     recordedAnswer: (args, ids) => this.recordedAnswer(args, ids),
   });
 
-  constructor(
-    private readonly sources: ReplaySources,
-    private readonly firstmateCommands: boolean,
-  ) {}
+  constructor(private readonly sources: ReplaySources) {}
 
   async run(): Promise<SessionReport> {
-    this.load();
-    this.recorded = recordedTimeline({
-      captainTurns: this.captainTurns,
-      opTurns: this.opTurns,
-      crew: this.crew,
-      tables: this.tables,
-    });
-    this.fidelity.recorded_thread_replies = this.recorded.threadReplies;
-    const timeline = this.recorded.events;
-    const startAt = timeline[0]?.at ?? 0;
-    this.clock.install(startAt);
+    // The folder exists from construction: everything after it, the
+    // recording's read included, sits inside the try that removes it.
     try {
+      this.load();
+      this.recorded = recordedTimeline({
+        captainTurns: this.captainTurns,
+        opTurns: this.opTurns,
+        folds: this.folds,
+        crew: this.crew,
+        tables: this.tables,
+      });
+      this.fidelity.recorded_thread_replies = this.recorded.threadReplies;
+      const timeline = this.recorded.events;
+      const startAt = timeline[0]?.at ?? 0;
+      this.clock.install(startAt);
       this.wire();
       await this.seedBefore(Math.min(startAt, this.recorded.begins));
       await this.supervisor.watch.reconcileFleetHygiene();
@@ -552,8 +571,10 @@ class Replay {
       await this.flush();
       return this.report();
     } finally {
-      this.firstmate?.dispose();
-      this.supervisor?.disposeAll();
+      // An attach still opening as the run ends makes the seat's folders
+      // under `dir` again; the disposes settle it (and the crew's releases)
+      // first, so the removal comes after every write into the folder.
+      await Promise.allSettled([this.firstmate?.dispose(), this.supervisor?.disposeAll()]);
       this.clock.restore();
       rmSync(this.dir, { recursive: true, force: true });
     }
@@ -568,6 +589,8 @@ class Replay {
     const recording = readFirstmateRecording(this.sources.orchestratorFiles, window);
     this.captainTurns.push(...recording.captain);
     this.opTurns.push(...recording.op);
+    this.folds.push(...recording.folds);
+    this.fidelity.recorded_folds = this.folds.length;
     this.fidelity.recorded_captain_turns = this.captainTurns.length;
     this.fidelity.recorded_op_turns = this.opTurns.length;
     for (const [alias, files] of Object.entries(this.sources.crewmateFiles)) {
@@ -626,6 +649,7 @@ class Replay {
       },
       broadcastEvent: () => {},
       broadcastCards: () => {},
+      ...recordedAllowances(this.tables, { settings: this.settings, decisions: this.ledger }),
     };
     const selfSourceDir = join(this.dir, "self-source");
     mkdirSync(selfSourceDir, { recursive: true });
@@ -647,7 +671,9 @@ class Replay {
       // services.ts wires it, so the duplicate metric counts it.
       flagDuplicate: (input) => this.supervisor.flagDuplicate(input),
       seats: { pi: sessions },
-      appToolCommands: () => this.firstmateCommands,
+      // Each recorded report had a turn of its own, and a captain turn plays no
+      // answer to a report it carries: a held one would lose what it led to.
+      reportHold: null,
     };
     const host = wireIsolatedHost(crewOptions, seatOptions);
     this.supervisor = host.supervisor;
@@ -741,6 +767,9 @@ class Replay {
     this.streamFirstmate = (text) => {
       const event: SessionEvent = { type: "assistant_delta", taskId: FIRSTMATE_SESSION_ID, text };
       for (const listener of listeners) listener(event);
+    };
+    this.foldFirstmate = () => {
+      for (const listener of listeners) listener({ type: "context_compacted" });
     };
     let streaming = false;
     const endTurn = (closing: { text: string; failed: boolean; error: string | null }) => {
@@ -1076,6 +1105,7 @@ class Replay {
       // meant, so the replay exercises today's tool with what the captain
       // actually asked for.
       if (call.name === "spawn_crewmate") recordedShape(args);
+      if (call.name === "create_task") declareRecordedWork(args, args);
       // These recordings predate correlated response expectations, just as
       // their spawns predate care. Preserve that recorded contract instead
       // of inventing questions their fixed model outputs could never answer.
@@ -1190,7 +1220,7 @@ class Replay {
     const pending: PendingApproval[] = [];
     for (const fact of facts) {
       const choice =
-        fact?.kind === "answer-closed"
+        fact?.kind === "answer-closed" || fact?.kind === "answer-chosen"
           ? { card: fact.handoff.card.id, id: fact.handoff.choice.id, task: fact.handoff.task.id }
           : fact?.kind === "card-choice" && fact.card.id
             ? { card: fact.card.id, id: fact.choice.id, task: fact.card.taskId ?? null }
@@ -1287,6 +1317,11 @@ class Replay {
         await this.ensureRepos(event.turn.fleet);
         await this.firstmate.converse(event.turn.user);
         return;
+      case "fold":
+        if (!this.foldFirstmate) return;
+        this.foldFirstmate();
+        this.fidelity.replayed_folds += 1;
+        return;
       case "crew-start": {
         const recording = this.crew.get(event.alias);
         const brief = recording?.segments[0]?.user ?? "";
@@ -1332,6 +1367,12 @@ class Replay {
         await this.supervisor.sessions.interruptCrewmate(taskId, "cancel").catch(() => {});
         return;
       }
+      case "allowance-spent":
+        this.supervisor.reconcileCutOffs();
+        await this.settle();
+        // The Firstmate hears it once the coalescing window passed, before the next recorded input.
+        await this.tick(this.clock.advanceTo(Date.now() + WAKE_COALESCE_MS + 1));
+        return;
       case "card-resolution": {
         const card = this.openCard(event.cardId, event.taskAlias, event.title);
         if (!card) {
@@ -1340,9 +1381,8 @@ class Replay {
         }
         // A note's recorded close is its read, which is now the note's own
         // Got it or Done; the corner only puts a card aside (INF-2794).
-        if (event.action === "close" && cardPresentation(card) === "note")
-          this.supervisor.pressNote(card.id);
-        else if (event.action === "close") this.supervisor.close(card.id);
+        if (event.read && cardPresentation(card) === "note") this.supervisor.pressNote(card.id);
+        else if (event.read) this.supervisor.close(card.id);
         else this.applyChoice(card, event.action, event.source, event.answers);
         return;
       }
@@ -1623,6 +1663,9 @@ class Replay {
           title: record.title,
           deliverable: record.shape?.deliverable ?? null,
           kind: record.shape?.kind ?? null,
+          reasoning: record.shape?.override_persistent
+            ? "persistent"
+            : (record.shape?.override_reasoning ?? null),
         })),
         programs: records.flatMap((record) =>
           record.shape?.program
@@ -1647,13 +1690,6 @@ function refusedMessage(text: string): string | undefined {
   return [...text.matchAll(/the captain's message (\w+) \(ask_id\)/g)].at(-1)?.[1];
 }
 
-/**
- * `firstmateCommands` serves the first mate its tools as commands (docs/axi-commands.md, "The first
- * mate's commands"), and its recorded calls play as those commands' lines.
- */
-export async function replaySession(
-  sources: ReplaySources,
-  firstmateCommands = false,
-): Promise<SessionReport> {
-  return new Replay(sources, firstmateCommands).run();
+export async function replaySession(sources: ReplaySources): Promise<SessionReport> {
+  return new Replay(sources).run();
 }

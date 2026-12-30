@@ -3,11 +3,14 @@ import type { ChangePresentation } from "@shared/changePresentation";
 import type { CheckChangeInput } from "@shared/checkRepair";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { firedTimers } from "../../../tests/helpers/firedTimers";
+import { moment } from "../../../tests/helpers/moment";
 import { BRANCH, HEAD, home, REPO, STORY, TASK } from "../../../tests/helpers/ownBatchChangeHome";
+import { LEFTOVER_LOOK_MS } from "../batches/leftovers";
 import { CREW_WRITE_TURN_MS } from "../batches/turns";
 import { BATCH_TURN_WORDS } from "../batches/words";
 import { type ForgePull, presentationCommitMessage } from "../forge";
 import { currentRequest, RequestLimit } from "../session/requestLimit";
+import { ChangePresentations } from "./changePresentations";
 import { BATCH_OPEN_WORDS } from "./changePublication";
 import { BATCH_DECLARATION_WORDS } from "./checkChangeTool";
 import { MERGE_CARD_WORDS } from "./mergeCardSteps";
@@ -19,6 +22,7 @@ import { MERGE_CARD_WORDS } from "./mergeCardSteps";
 // wrong: show_merge_card read a revised story as confirmed while the batch kept its old words,
 // open_change called the drop a failed pull request opening, and check_change's passed beside
 // a withdrawn fix always left the withdrawal waiting behind the pass its declaration asked for.
+// Since INF-19761 a pass that only reads lets a write in, so the pass here waits on what it sent.
 
 const MINUTE = 60_000;
 const PARSER_HEAD = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
@@ -36,7 +40,25 @@ afterEach(() => vi.restoreAllMocks());
 function crewHome(where: Parameters<typeof home>[0] = {}) {
   const turnTimers = firedTimers();
   const limitTimers = firedTimers();
-  const at = home({ ...where, turns: { request: currentRequest, schedule: turnTimers.schedule } });
+  /** The host's answer to the pass's deletion of leftover branches, while it is slow. */
+  let deleting: Record<"asked" | "answered", ReturnType<typeof moment>> | undefined;
+  /** A crewmate's write begins to wait behind the slow pass. */
+  let waits = moment();
+  const at = home({
+    ...where,
+    turns: {
+      request: currentRequest,
+      schedule: (...timer) => {
+        waits.happened();
+        return turnTimers.schedule(...timer);
+      },
+    },
+    leftovers: async () => {
+      deleting?.asked.happened();
+      await deleting?.answered.comes;
+      return [];
+    },
+  });
   // The working copy has the pushed version checked out; changePublication's tests own
   // reading it with git.
   vi.spyOn(at.service.publication, "presentationHead").mockResolvedValue(HEAD);
@@ -87,11 +109,30 @@ function crewHome(where: Parameters<typeof home>[0] = {}) {
         await passing;
       };
     },
-    /** The request's write waits its turn behind that pass, and its 2 minutes pass. */
-    async twoMinutesLater() {
-      await vi.waitFor(() =>
-        expect(requests.steps(TASK)).toMatchObject([{ step: BATCH_TURN_WORDS.waiting(behind) }]),
-      );
+    /**
+     * The next pass sends the host its deletion of leftover branches, which takes 9 minutes to
+     * answer; the answered function lets it go.
+     */
+    async sendingPass() {
+      // Lets a pass a declaration just asked for end, or this hour would count as its time.
+      await at.pass();
+      at.advance(LEFTOVER_LOOK_MS);
+      const [asked, answered] = [moment(), moment()];
+      deleting = { asked, answered };
+      waits = moment();
+      const passing = at.pass();
+      await asked.comes;
+      at.advance(9 * MINUTE);
+      return async () => {
+        deleting = undefined;
+        answered.happened();
+        await passing;
+      };
+    },
+    /** The write `request` asks for waits its turn behind that pass, and its 2 minutes pass. */
+    async twoMinutesLater(request: Promise<unknown>) {
+      await Promise.race([waits.comes, request]);
+      expect(requests.steps(TASK)).toMatchObject([{ step: BATCH_TURN_WORDS.waiting(behind) }]);
       turnTimers.advance(CREW_WRITE_TURN_MS);
     },
     turnTimers,
@@ -107,6 +148,62 @@ async function heldBatch(crew: ReturnType<typeof crewHome>) {
   await at.pass();
   expect(at.open()?.hold).toMatchObject({ reason: "checks", checks: ["unit-tests"] });
 }
+
+// Intent: INF-17141's proposals A and B, after 48 open_change calls on Dec 23 ended at the home's
+// limit with the step "starting", most for changes no approval had put in any batch.
+describe("open_change for a change no approval put in its project's batches", () => {
+  it("confirms the story at once while a pass runs, and the merge card's walk finds it confirmed", async () => {
+    const crew = crewHome();
+    const { at } = crew;
+    await heldBatch(crew);
+    at.prepare();
+    const before = at.batches.record(REPO);
+
+    const answer = await crew.slowPass();
+    const opened = await crew.open(1);
+    expect(opened).toBe(BATCH_OPEN_WORDS.confirmed(BRANCH));
+    expect(at.batches.record(REPO)).toEqual(before);
+    expect(await crew.walk()).toEqual({
+      branch: BRANCH,
+      did: [],
+      ready: { revision: 1, title: STORY.title, head: HEAD },
+    });
+    await answer();
+  });
+
+  it("names the step it is at while the host or the story's confirmation does not answer", async () => {
+    const crew = crewHome();
+    const { at } = crew;
+    at.prepare();
+    const steps = () => crew.requests.steps(TASK).map(({ step }) => step);
+    const { changeFor } = at.forge;
+    const [reading, answered, confirming, confirmed] = [moment(), moment(), moment(), moment()];
+    at.forge.changeFor = async (...asked: Parameters<typeof changeFor>) => {
+      reading.happened();
+      await answered.comes;
+      return changeFor.apply(at.forge, asked);
+    };
+    const { confirmBranch } = ChangePresentations.prototype;
+    vi.spyOn(ChangePresentations.prototype, "confirmBranch").mockImplementation(async function (
+      this: ChangePresentations,
+      ...asked
+    ) {
+      confirming.happened();
+      await confirmed.comes;
+      return confirmBranch.apply(this, asked);
+    });
+
+    const opened = crew.open(1);
+    await reading.comes;
+    expect(steps()).toEqual(["reading the pull request"]);
+    at.forge.changeFor = changeFor;
+    answered.happened();
+    await confirming.comes;
+    expect(steps()).toEqual(["confirming the story"]);
+    confirmed.happened();
+    expect(await opened).toBe(BATCH_OPEN_WORDS.confirmed(BRANCH));
+  });
+});
 
 describe("a crewmate's write to its project's batches that waited 2 minutes behind a pass", () => {
   it("answers show_merge_card that nothing was recorded, keeps the batch's words, and confirms the revised story on the next call", async () => {
@@ -128,10 +225,11 @@ describe("a crewmate's write to its project's batches that waited 2 minutes behi
       revisions: [STORY, revised],
     }));
 
-    const answer = await crew.slowPass();
+    const answer = await crew.sendingPass();
     const walked = crew.walk();
-    await crew.twoMinutesLater();
+    await crew.twoMinutesLater(walked);
     expect(await walked).toEqual({
+      branch: BRANCH,
       did: [],
       stop: {
         step: "publish",
@@ -145,6 +243,7 @@ describe("a crewmate's write to its project's batches that waited 2 minutes behi
     ]);
 
     expect(await crew.walk()).toEqual({
+      branch: BRANCH,
       did: [MERGE_CARD_WORDS.batchConfirmed(BRANCH)],
       ready: { revision: 2, title: STORY.title, head: HEAD },
     });
@@ -161,9 +260,9 @@ describe("a crewmate's write to its project's batches that waited 2 minutes behi
     expect(await crew.check({ fix: true, evidence })).toBe(BATCH_DECLARATION_WORDS.fix);
     at.prepare();
 
-    const answer = await crew.slowPass();
+    const answer = await crew.sendingPass();
     const opened = crew.open(1);
-    await crew.twoMinutesLater();
+    await crew.twoMinutesLater(opened);
     expect(await opened).toBe(BATCH_TURN_WORDS.dropped(crew.behind, CREW_WRITE_TURN_MS));
     await answer();
     expect(repairTrialOf(at.batches.record(REPO))).toBeUndefined();
@@ -178,9 +277,9 @@ describe("a crewmate's write to its project's batches that waited 2 minutes behi
     const { at } = crew;
     await heldBatch(crew);
 
-    const answer = await crew.slowPass();
+    const answer = await crew.sendingPass();
     const declared = crew.check({ fix: true, evidence });
-    await crew.twoMinutesLater();
+    await crew.twoMinutesLater(declared);
     await expect(declared).rejects.toThrow(
       BATCH_TURN_WORDS.dropped(crew.behind, CREW_WRITE_TURN_MS),
     );

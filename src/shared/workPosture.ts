@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { CUT_OFF_CLASSES } from "./authFailure";
-import * as m from "./i18n/messages.generated.ts";
 
 /**
  * The typed cut-off behind a paused-for-access posture, when one stands on
@@ -61,6 +60,12 @@ export const workPostureSchema = z.object({
    * on once known. Beside the job posture, so older views read background work.
    */
   critique: z.object({ model: z.string().min(1).optional() }).optional(),
+  /**
+   * Another model advises on its reviewer's findings while their card waits
+   * off the stack (docs/delivery-rigor.md, "Advising on review findings"),
+   * on the same terms as `critique`.
+   */
+  advice: z.object({ model: z.string().min(1).optional() }).optional(),
   /** Pending batch status on the offered version; older views keep their checks look. */
   batch: z.enum(["waiting", "in-batch", "paused"]).optional(),
   /**
@@ -90,46 +95,3 @@ export const workPostureSchema = z.object({
     .optional(),
 });
 export type WorkPosture = z.infer<typeof workPostureSchema>;
-
-/** What a crewmate failing at its provider reads, on desktop and phone alike. */
-export const AT_PROVIDER_WORDS = {
-  retrying: "Retrying at its provider",
-  stuck: "Stuck at its provider",
-} as const;
-
-export function workPostureLabel(posture: WorkPosture): string {
-  if (posture.critique)
-    return posture.critique.model
-      ? m.taskPostureCritique({ model: posture.critique.model })
-      : m.taskPostureCritiqueStarting();
-  if (posture.maintainers) return m.taskPostureMaintainers();
-  if (posture.putOff === "event" && posture.outside)
-    return m.taskPosturePutOffEvent({ source: posture.outside });
-  if (posture.putOff === "date") return m.taskPosturePutOffDate();
-  if (posture.putOff === "word") return m.taskPosturePutOffWord();
-  if (posture.review) {
-    const { state, who } = posture.review;
-    if (state === "changes")
-      return who ? m.taskPostureChangesRequested({ who }) : m.taskPostureChangesRequestedUnnamed();
-    return who ? m.taskPostureReview({ who }) : m.taskPostureReviewUnnamed();
-  }
-  if (posture.outside) return m.taskPostureWaitingFor({ who: posture.outside });
-  if (posture.reason === "checks" && posture.batch) return "Waiting for the batch check";
-  if (posture.atProvider) return AT_PROVIDER_WORDS[posture.atProvider];
-  if (posture.crashHeld) return m.taskPostureCrashHeld();
-  const reasons: Record<WorkPosture["reason"], string> = {
-    turn: "Working",
-    job: "Background work continues",
-    checks: "Waiting for checks",
-    guidance: "A reply is queued",
-    settlement: "Finishing the task",
-    "timed-wait": "Waiting to continue automatically",
-    // A supervision hold need not have a ready card; taskStatusOf owns that choice.
-    captain: "Work is paused",
-    inactive: "No continuing work",
-    access: "Paused for access",
-    dependency: "Blocked by another task",
-    unobserved: "Background work is unknown",
-  };
-  return reasons[posture.reason];
-}

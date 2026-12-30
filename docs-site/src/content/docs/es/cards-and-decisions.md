@@ -1,49 +1,4 @@
 ---
-source:
-  start:
-    "9d7e569be61670c2"
-  "#the-stack":
-    "82d05670c5b68780"
-  "#which-project-a-card-is-about":
-    "18593b55bd1241fb"
-  "#the-list":
-    "6996f6c16f6be832"
-  "#side-by-side-on-a-wide-window":
-    "2de24cc20d9b6468"
-  "#notes-and-decisions":
-    "bf6b3aee1900440d"
-  "#answering-a-decision":
-    "27659f570cb7b6b8"
-  "#old-and-new-wording":
-    "c05bed1b00287465"
-  "#the-reply-field-and-the-thread":
-    "67b0cfee6769e562"
-  "#pointing-at-part-of-a-card":
-    "17ae29046cff3be6"
-  "#pointing-at-a-picture":
-    "fcd6ef23f15f740f"
-  "#putting-a-card-aside":
-    "3f369a46eb6e767b"
-  "#maximizing-a-card":
-    "85b900b8ab9b6012"
-  "#when-a-card-no-longer-fits":
-    "2a9d4b6117d1c840"
-  "#finding-words-in-a-card":
-    "e60b2c150ee7b36d"
-  "#links-in-a-card":
-    "385e226415cbfc72"
-  "#copying-text-from-a-card":
-    "5d35743894a1d425"
-  "#sharing-a-card":
-    "763d878c61598082"
-  "#merge-cards":
-    "ca9b40f4c0f82ef9"
-  "#critique-a-plan":
-    "077a735317ee534d"
-  "#things-only-you-can-do":
-    "257cc73a6f13b1cc"
-  "#past-cards":
-    "db44c21a731ab8a2"
 title: Tarjetas y decisiones
 description: Cómo tu primer oficial y tu tripulación te traen respuestas y decisiones como tarjetas, y cómo responderlas.
 ---
@@ -77,7 +32,7 @@ Su parte de proyecto, `WEB`, es más brillante que su número, así que ves de u
 Señala la parte de proyecto, o llega a ella con Tab, para ver el nombre del proyecto, cuántas de sus tareas te esperan, trabajan ahora o están inactivas, y sus repositorios cuando tiene más de uno.
 Señala el número para ver el resumen de la tarea.
 Hacer clic en cualquiera de las dos partes, o pulsar Enter sobre ella, abre la tarea.
-Una clave de tarea en las palabras de una tarjeta, en su conversación o en el panel Actividad se divide igual, y sus partes funcionan igual.
+Una clave de tarea en las palabras de una tarjeta, en su conversación, en las palabras de la conversación con el primer oficial o en el panel Actividad se divide igual, y sus partes funcionan igual.
 Una tarjeta que escribe tu primer oficial no nombra ninguna tarea en su línea superior. En su lugar nombra los proyectos de las tareas sobre las que actúa o que menciona, como `APP · WEB · first mate`, y una cuenta como `+1` para los proyectos después de los dos primeros.
 Señala un proyecto, o llega a él con Tab, para ver su resumen; hacer clic en él abre la tarea de ese proyecto.
 
@@ -165,6 +120,9 @@ Para volver a plegar el hilo en la tarjeta, presiona ⌘\ (Ctrl+\ en Linux y Win
 La tarjeta se queda en su lugar mientras su autor trabaja en tu respuesta.
 Un tripulante vuelve a dibujar su tarjeta una vez, cuando ha terminado.
 
+Antes de que nadie responda bajo la tarjeta de un tripulante, sobre su campo aparece una línea **trabajando** mientras ese tripulante trabaja, con lo que está haciendo ahora.
+Pulsa esa línea para ver las notas del tripulante.
+
 Cuando tus palabras en el hilo deciden lo que pregunta una tarjeta de decisión, su autor puede marcar su respuesta como la que la resuelve.
 Las opciones de la tarjeta desaparecen, y la tarjeta sigue delante de ti marcada «Resuelta por tu respuesta», con lo decidido y un solo **Cerrar**.
 Tus palabras quedan como la respuesta de la tarjeta, así que no se vuelve a hacer la misma pregunta.
@@ -173,6 +131,15 @@ Cuando tus palabras en el hilo piden volver a ver una tarjeta más tarde, por ej
 La tarjeta sale de Esperándote, y la misma tarjeta vuelve sola en ese momento con sus opciones.
 Lo que elegiste y lo que escribiste vuelven con ella.
 Si ya la habías visto, sigue delante de ti marcada «Pospuesta por tu respuesta hasta las 16:30», o lo que la haga volver, con un solo **Cerrar**.
+
+Cuando el autor retira una tarjeta, o su trabajo termina, antes de que respondas, lo que elegiste o escribiste en ella se conserva, incluso tras reiniciar.
+La tarjeta dice cuántas opciones están sin enviar y muestra **Enviar mis respuestas** junto a **Cerrar**.
+**Enviar mis respuestas** las envía a su autor en una sola respuesta; **Cerrar** elimina las opciones sin enviar y envía lo que escribiste como respuesta.
+Puedes apartar esa tarjeta sin perder nada de eso, y una que ya habías apartado sigue apartada, marcada como terminada.
+
+Si el autor hace la misma pregunta con las mismas opciones en una tarjeta nueva mientras la terminada sigue a la vista, la nueva empieza con lo que ya habías elegido.
+Dice cuántas opciones se trajeron, y **Borrar** las quita.
+Su autor no se entera, y no se envía nada hasta que pulsas uno de los botones de la tarjeta o envías una respuesta.
 
 ## Señalar una parte de una tarjeta {#pointing-at-part-of-a-card}
 
@@ -226,6 +193,8 @@ En una decisión, el trabajo que espera esa decisión sigue detenido hasta que r
 - **Apartar la tarjeta**: ⇧⌘M (Ctrl+Shift+M en Linux y Windows).
 - **Apartar todas las tarjetas o traerlas de vuelta**: ⌥⇧⌘M (Ctrl+Alt+Shift+M en Linux y Windows).
 
+Con un proyecto enfocado, **Apartar todas las tarjetas o traerlas de vuelta** trae de vuelta solo las tarjetas de ese proyecto y las de tu primer oficial; elige **Todos los proyectos** para traer de vuelta todas las tarjetas apartadas.
+
 Para traer de vuelta una tarjeta, haz clic en su tarea en Tareas.
 Tu primer oficial aparta una tarjeta solo cuando se lo pides, y puede traer de vuelta una tarjeta o todas.
 Puedes nombrar la tarjeta con tus propias palabras, incluso una cerrada, que vuelve solo para leer; cuando tus palabras encajan con más de una tarjeta, te pregunta a cuál te refieres.
@@ -269,9 +238,11 @@ Funciona igual en una tarjeta anterior, en [toda la conversación](/es/the-first
 
 ## Enlaces en una tarjeta {#links-in-a-card}
 
-Una dirección web en una tarjeta se abre en tu navegador predeterminado cuando haces clic en ella, la tocas o pulsas Intro sobre ella.
+Una dirección web en una tarjeta se abre en tu navegador predeterminado cuando haces clic en ella, haces clic en ella con el botón central, la tocas o pulsas Intro sobre ella.
 Eso incluye una dirección que un tripulante escribió como texto normal, como un paso que dice que abras una página de inicio de sesión, en tu computadora y en tu iPhone o iPad.
 Se aplica a las direcciones que empiezan por https:// y a las direcciones http:// de tu propia computadora.
+También se aplica a una dirección http:// de un sitio de tu lista de [Sitios privados](/es/the-crews-browser/#private-sites), como una vista previa que otra de tus computadoras muestra en `http://macbook:8300/` una vez que `macbook` está en la lista.
+Una dirección escrita con números, como `http://192.168.1.20:8300/`, se queda como texto.
 Una dirección larga se ajusta dentro de la tarjeta.
 Una dirección que la app no puede abrir se queda como texto, en la tarjeta y en su hilo, para que nunca parezca un enlace que no hace nada.
 Una dirección en el hilo de una tarjeta, en tus respuestas y en las de la tripulación, se abre de la misma manera.
@@ -283,6 +254,28 @@ Haz clic o toca **Copiar**, o llega a él con Tab y pulsa Intro, y todo el recua
 El botón muestra **Copiado** un momento.
 No se envía nada: pegas el texto donde lo quieras.
 **Copiar** funciona igual en tu computadora, en una ventana de otra computadora, en tu iPhone, iPad y teléfono Android, y en una tarjeta pasada.
+
+## Una tarjeta que usa tu cámara o tu micrófono {#a-card-that-uses-your-camera-or-microphone}
+
+Algunas tarjetas usan tu cámara o tu micrófono, como un pequeño juego que sigue tus movimientos o un juguete sonoro que te oye.
+La tarjeta pide permiso primero: una fila encima de ella dice qué quiere, con **Permitir** y **Ahora no**.
+No se activa nada hasta que eliges **Permitir**, y después de **Ahora no** la tarjeta no puede volver a pedirlo hasta que la abras de nuevo.
+Mientras está en uso, la fila muestra qué está activado y desde hace cuánto, con **Detener** y, si tienes más de uno, una lista para elegir la cámara o el micrófono.
+Cuando la fila no está a la vista, lo muestra la barra superior, con un botón que lo detiene.
+
+Se desactiva cuando eliges **Detener**, cuando cierras la tarjeta, la apartas o pasas a otra, cuando abres Configuración, cuando la ventana se oculta y cuando tu computadora se bloquea o entra en reposo.
+Nunca se vuelve a activar por sí solo: la próxima vez, la tarjeta vuelve a pedirlo.
+Una llamada con tu primer oficial, o el dictado, le quita el micrófono a la tarjeta, y después la fila ofrece activarlo de nuevo.
+
+Infinitary no guarda imágenes ni sonido de una tarjeta.
+Una vez que lo permites, la tarjeta solo envía algo cuando presionas algo en ella.
+
+En una Mac, macOS también pregunta una vez si Infinitary puede usar la cámara, la primera vez que eliges **Permitir** para una tarjeta que la necesita.
+La misma pregunta puede aparecer cuando permites la cámara a un sitio web en el [navegador de la tripulación](/es/the-crews-browser/).
+Ese sí vale para todos los programas que inicia Infinitary, así que Infinitary detiene el programa de un tripulante que abre la cámara o el micrófono y lo nombra en la Actividad de la tarea.
+Actúa justo después de que el programa los abre, no antes, y solo en una cuenta de administrador.
+
+Una tarjeta en tu teléfono, una tarjeta en un navegador, una tarjeta anterior y una tarjeta compartida como enlace no pueden usar ninguno de los dos.
 
 ## Compartir una tarjeta {#sharing-a-card}
 
@@ -296,7 +289,9 @@ Cuando un cambio está listo, su tripulante trae una tarjeta de fusión.
 Cuenta la historia del cambio: por qué, qué cambió y qué se comprobó.
 
 **Imágenes de Antes y Después.**
-Cada pantalla que toca el cambio muestra cómo se veía antes y cómo se ve después, una junto a otra.
+Cada pantalla que toca el cambio se muestra como una sola imagen dividida por una línea, Antes a la izquierda y Después a la derecha.
+Mueve el puntero sobre ella, o arrástrala de lado con un dedo, y la línea lo sigue; con el teclado, las flechas la mueven.
+**Lado a lado**, sobre una imagen, muestra el Antes y el Después de esa pantalla uno junto al otro.
 Una pantalla nueva solo muestra Después.
 Haz clic en una imagen para verla más grande y para [señalar un lugar en ella](#pointing-at-a-picture).
 En la vista grande, las teclas de flecha o las flechas a sus lados recorren todas las imágenes de la tarjeta, así que el Antes y el Después de una pantalla están a una tecla de distancia.
@@ -316,10 +311,19 @@ Cuando las palabras de la tarjeta necesitan el espacio, dos o más archivos se p
 Un PDF, una grabación, una imagen o un sonido tiene además **Ver**, que lo abre en el visor propio de la app sobre la ventana: pasa páginas o haz zoom en un PDF con las flechas y + o -, reproduce una grabación con Espacio, guárdalo desde ahí y pulsa Esc para cerrar.
 Un archivo del cambio sale de la versión que se ofrece, y la fila indica cuándo un archivo se hizo a partir de una versión anterior.
 
+**La solicitud de incorporación de cambios de otra persona.**
+Una tarjeta de fusión sobre una solicitud de incorporación de cambios que abrió otra persona dice de quién es en su línea superior, como **Solicitud de incorporación de cambios de @octo-crew**.
+Todo lo demás se ve como en las tuyas.
+Si su autor la presentó con la revisión cuidadosa de Infinitary, la línea Revisión muestra su registro, que la app lee de la descripción de la solicitud y no puede confirmar; la revisión de tu propia tripulación siempre va primero.
+Si su propio Infinitary escribió la descripción de la solicitud, también está en la tarjeta, plegada debajo de la de tu tripulación, con el título **La descripción de @octo-crew**.
+Las palabras son suyas y la app no las ha comprobado; los puntos de riesgo y la revisión de la tarjeta siguen siendo los de tu tripulación.
+Si su registro ya cubre la versión ofrecida, **Revisar con cuidado** pregunta otra vez antes de empezar otra revisión.
+
 **Los botones.**
 **Fusionar la solicitud de incorporación de cambios** la fusiona, **Revisar con cuidado** pide primero una revisión independiente, y **Descartar** pide confirmación antes de terminar la tarea sin fusionar los cambios.
 Tu trabajo queda guardado.
-**Revisar con cuidado** también aparece en un proyecto que fusiona por su cuenta cuando el tripulante, siguiendo una de tus directrices, te deja esta fusión a ti.
+**Revisar con cuidado** también aparece en un proyecto que fusiona por su cuenta siempre que una fusión espera tu clic, por ejemplo cuando una de tus directrices te la deja a ti o Infinitary no puede determinar qué dicen tus directrices sobre ella.
+Si después Infinitary fusiona el cambio por su cuenta, los botones de la tarjeta desaparecen.
 Cuando el servidor del proyecto todavía necesita la revisión de una persona, el botón dice **Fusionar cuando se apruebe**: tu clic se guarda, la tarea espera a los revisores que nombra, y el cambio se fusiona en cuanto lo aprueban. Si GitHub permite a tu sesión fusionar sin la revisión, el botón sigue diciendo **Fusionar la solicitud de incorporación de cambios**, la línea **Aprobación** dice que tu sesión puede fusionar sin ella, y tu clic fusiona en el acto.
 Cuando las fusiones de un proyecto necesitan revisión, su solicitud de incorporación de cambios se abre como un borrador, y el botón dice **Enviar a revisión**: tu clic la marca como lista para las personas que nombra la tarjeta, o la tarjeta dice quién puede aprobarla cuando el servicio no pide revisión a nadie, y el cambio se fusiona cuando se aprueba.
 Consulta [Tu primera tarea](/es/your-first-task/) para saber qué hace cada botón mientras las comprobaciones están en curso o después de que fallan.
@@ -327,6 +331,15 @@ Consulta [Tu primera tarea](/es/your-first-task/) para saber qué hace cada bot�
 Si la solicitud de incorporación de cambios de la tarea ya existe como borrador, **Enviar solo para revisión** la marca como lista sin aprobar la fusión, incluso si las comprobaciones omiten los borradores.
 Aunque se envíen más cambios, la solicitud espera a que hagas clic para fusionar su versión actual.
 Nombrar a alguien en una respuesta le pide una revisión; no marca el borrador como listo.
+
+## Elegir qué permiso dar {#choose-which-yes}
+
+Cuando una petición se puede permitir por distintos plazos, como solo esta vez o el resto de una tarea, su tarjeta tiene un único botón **Permitir** con una flecha pequeña.
+La flecha abre un menú con las opciones, la más corta primero, cada una con lo que abarca y cuándo termina.
+Lo que elijas cambia las palabras del botón y la línea encima de los botones, y no ejecuta nada hasta que pulses el botón.
+Vale solo en esa tarjeta, y tus otras ventanas también lo muestran.
+Pulsa Suprimir en la flecha para volver a la opción con la que llegó la tarjeta.
+En las apps para iPhone, iPad y Android, cada opción es su propio botón.
 
 ## Criticar un plan {#critique-a-plan}
 
@@ -337,6 +350,23 @@ La tarjeta sale de tu pila al instante y sube la siguiente; su hilo y el feed di
 La tarjeta vuelve cuando la crítica llega y el planificador la ha respondido, o al instante si la crítica no pudo hacerse; aun así puedes abrirla antes desde la fila o el registro de su tarea, desde la búsqueda de comandos, desde un teléfono, en una llamada o pidiéndoselo al primer oficial, y aprobarla.
 Una línea de crítica al final de la tarjeta, justo encima de sus botones, dice cómo va la crítica: cuenta sus hallazgos según su gravedad, y el planificador revisa la misma tarjeta: cambia el plan donde está de acuerdo, te pregunta donde solo tu elección lo decide y pliega los hallazgos en la tarjeta.
 Después de que el plan cambie, el botón dice **Criticar de nuevo**.
+Decidir automáticamente y deslizar nunca lo pulsan.
+
+**Criticar**, **Aconsejar** y **Revisar con cuidado** tienen cada uno una pequeña flecha junto a sus palabras que elige el modelo que hace la revisión.
+**Auto**, el valor por defecto, deja que la app elija como antes; un nivel o un modelo que elijas aparece en el botón, como **Criticar con Grok 5 Heavy**, y no inicia nada hasta que pulses el botón.
+Elige **Auto** otra vez, o pulsa Suprimir sobre la flecha, para borrarlo.
+
+## Pedir consejo sobre los hallazgos de una revisión {#get-advice-on-a-reviews-findings}
+
+Cuando una revisión independiente necesita tu elección, su tarjeta **Hallazgo de la revisión** tiene un botón **Aconsejar** a la izquierda de su botón principal.
+Púlsalo para que otro modelo sopese los hallazgos antes de que respondas: lee el cambio, la tarjeta, tus palabras y los informes, nunca la conversación del revisor ni la de quien construyó el cambio, y dice para cada pregunta si el hallazgo es correcto, qué opción elegiría y si falta una mejor.
+No se responde ni se cierra nada.
+La tarjeta sale de tu pila y vuelve cuando el revisor ha respondido al consejo, o al instante si el consejo no pudo hacerse; puedes abrirla antes de las mismas formas que un plan que está fuera por su crítica.
+El revisor revisa la misma tarjeta: mueve su recomendación, añade una opción o retira un hallazgo donde está de acuerdo y dice por qué donde no lo está.
+La tarjeta empieza entonces con lo que dijo el asesor: si está de acuerdo, qué opción elige y por qué, y qué cambió el revisor.
+La elección del asesor también aparece marcada en esa opción, y lo que comprobó queda plegado.
+Si la revisión ya se cerró, la tarjeta muestra el consejo tal como se dio.
+Después de que la tarjeta cambie, el botón dice **Aconsejar de nuevo**.
 Decidir automáticamente y deslizar nunca lo pulsan.
 
 ## Cosas que solo tú puedes hacer {#things-only-you-can-do}

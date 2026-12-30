@@ -1,16 +1,17 @@
 import { resolve as resolvePath } from "node:path";
+import { formatDurationShort } from "@shared/durationWords";
 import type { FmEvent } from "@shared/events";
 import { reportSummary } from "@shared/feed";
-import { englishOf, type SaidPart, said, saidPart } from "@shared/i18n/said";
-import { formatDurationShort } from "@shared/quotaSignals";
+import { englishOf, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import { cutText } from "@shared/textCut";
 import { interruptedJobNote } from "../bootRecovery";
 import { OrderTooLongError } from "../connection/orderFrame";
+import { FolderHoldsMount } from "../folderMounts";
 import { unstepped } from "../freeze/passSteps";
 import { crewmateJobEndWake, type JobExit } from "../jobs/jobManager";
 import { capWithOverflow } from "../overflow";
 import { errorText } from "../personal/errorText";
-import { NotOpenThere } from "../placed/crewMachines";
+import { KeptUntilBack, NotOpenThere } from "../placed/crewMachines";
 import { ownInterval, type Repeat } from "../restClock";
 import type { Told } from "../session/conversationRules";
 import type { AnsweredRead } from "../session/openReads";
@@ -24,10 +25,11 @@ import {
 import type { TaskRecord } from "../storage/taskRecords";
 import { carryOnWords } from "../tasks/recordActivity";
 import { TaskService } from "../tasks/taskService";
+import type { WorktreeRetirement } from "../workspace/workspaceService";
 import { recordLocalTip, recordUnpushed } from "./checkedOutHead";
 import { CheckWatcher } from "./checkWatch";
 import type { CrewCore } from "./crewCore";
-import { inTaskWords, SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
+import { SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
 import { IDLE_CLIENT_LOOK_MS } from "./crewSessions";
 import { JOB_BOUND_MS } from "./idleLadder";
 import { retireLeftoverBranches } from "./leftoverBranches";
@@ -51,6 +53,7 @@ import {
   type WakeBody,
   withoutFiles,
 } from "./wakes";
+import { ROUND_FAST_MS } from "./watchGate";
 import { mergesInOwnBatch } from "./workShape";
 
 /**
@@ -97,6 +100,8 @@ export class CrewWatch {
   private sweepingInbox = false;
   /** Serializes the hand-merge reads: a pass of git reads must not overlap itself. */
   private readingLands = false;
+  /** Deliveries a start's job ends wait in until their last page is told (`holdJobDeliveries`). */
+  private heldDeliveries: (() => void)[] | undefined;
   private readonly checkWatch: CheckWatcher | undefined;
   /** Wakes baseline waits when that check's own run on the branch work goes into passes. */
   private readonly mainCheckWake: MainCheckWatcher | undefined;
@@ -118,12 +123,20 @@ export class CrewWatch {
       woken: (ref, once) => options.inbox.woken(ref, once),
       wake: (to, wake, ref) => this.core.steer.cardAuthorWake(to, wake, ref),
     });
+    const round = options.watchRound;
     const readRunWatch = options.readRunWatch;
     this.runWatch = readRunWatch
       ? new RunWatcher({
           tasks: options.tasks,
           inbox: options.inbox,
           read: readRunWatch,
+          ...(options.readNewerRun ? { newerRun: options.readNewerRun } : {}),
+          ...(round
+            ? {
+                ask: round.askRuns.bind(round),
+                joins: round.runsJoin.bind(round),
+              }
+            : {}),
           ...(options.othersRunning ? { othersRunning: options.othersRunning } : {}),
           ...(options.readingTurns ? { turns: options.readingTurns } : {}),
           steer: (taskId, wake) => this.core.steer.steerInternal(taskId, wake, SUPERVISOR_STEER),
@@ -136,6 +149,13 @@ export class CrewWatch {
           tasks: options.tasks,
           inbox: options.inbox,
           read: readCheckWatch,
+          ...(round
+            ? {
+                ask: round.askVersions.bind(round),
+                joins: round.changeJoins.bind(round),
+                held: round.changeHeld.bind(round),
+              }
+            : {}),
           ...(options.othersRunning ? { othersRunning: options.othersRunning } : {}),
           ...(options.readingTurns ? { turns: options.readingTurns } : {}),
           ...(options.readComments ? { readComments: options.readComments } : {}),
@@ -233,25 +253,15 @@ export class CrewWatch {
    * Boot-time fleet reconciliation (WI-7). Closed rows still holding a
    * worktree retire it, and so does every directory under the worktrees
    * area that no record explains - the same rule as a close: the work is
-   * saved on a hidden kept ref first, and only a failed save keeps a tree.
+   * saved on a hidden kept ref first, and only a failed save or something
+   * mounted in a tree keeps it.
    * Every task branch (marked as a task's, or `fm/task-*`) that no live row explains - no record at all,
    * or a row that is closed without a worktree, or open and not yet
    * started - is deleted too, its work saved on the kept ref first
    * (`leftoverBranches.ts`); only one that could not be deleted is named.
    */
   async reconcileFleetHygiene(): Promise<void> {
-    const kept: TaskRecord[] = [];
-    for (const record of this.core.options.tasks.withPresentWorkspace()) {
-      if (record.kind !== "work" || !record.worktreeDir || record.workspaceState !== "present") {
-        continue;
-      }
-      if (record.status !== "done" && record.status !== "dropped") continue;
-      if (
-        (await this.core.settling.closing.retireWorkspace(record.id, { noteKept: false })) ===
-        "kept"
-      )
-        kept.push(record);
-    }
+    const kept = await this.core.settling.closing.retireLeftCopies();
     const orphansKept = await this.retireOrphanWorktrees();
     const branchesKept = await retireLeftoverBranches(this.core);
     const parts: string[] = [];
@@ -281,7 +291,9 @@ export class CrewWatch {
    * between creating a tree and recording it - retires like a closed
    * task's: work saved on the kept ref named for the directory, then
    * removed. A tree a live or dispatching row might own is never touched,
-   * and neither is one whose work cannot be saved. Answers the names kept.
+   * and neither is one whose work cannot be saved. Answers the names kept
+   * for that; one its mounts keep has no record to say so on, so it is said
+   * here.
    */
   private async retireOrphanWorktrees(): Promise<string[]> {
     const explained = (name: string): boolean => {
@@ -299,25 +311,34 @@ export class CrewWatch {
         );
     };
     const kept: string[] = [];
+    const staysMounted = (refusal: FolderHoldsMount): void =>
+      this.core.options.broadcastEvent({ type: "firstmate_note", ...saidLine(refusal.said) });
     for (const name of this.core.options.workspace.listWorktreeDirs()) {
       if (explained(name)) continue;
       const workspace = await this.core.options.workspace.workspaceAt(name);
       // A dispatch may have claimed the name while git was awaited.
       if (explained(name)) continue;
       if (!workspace) {
-        if (!(await this.core.options.workspace.removeEmptyWorktreeDir(name))) {
-          console.warn(`[workspace] kept ${name}: not a working copy of its own`);
-          kept.push(name);
+        try {
+          if (await this.core.options.workspace.removeEmptyWorktreeDir(name)) continue;
+        } catch (caught) {
+          if (!(caught instanceof FolderHoldsMount)) throw caught;
+          staysMounted(caught);
+          continue;
         }
+        console.warn(`[workspace] kept ${name}: not a working copy of its own`);
+        kept.push(name);
         continue;
       }
-      const retired = await this.core.options.workspace
-        .retireTaskWorktree(workspace)
-        .catch((caught): { outcome: "kept"; reason: string } => ({
+      const retired = await this.core.options.workspace.retireTaskWorktree(workspace).catch(
+        (caught): WorktreeRetirement => ({
           outcome: "kept",
           reason: caught instanceof Error ? caught.message : String(caught),
-        }));
-      if (retired.outcome === "kept") kept.push(name);
+        }),
+      );
+      if (retired.outcome === "kept" && retired.mounts)
+        staysMounted(new FolderHoldsMount(retired.mounts, workspace.cwd));
+      else if (retired.outcome === "kept") kept.push(name);
       else if (retired.kept) {
         console.info(`[workspace] removed ${name}; its work is saved at ${retired.kept.ref}`);
       }
@@ -339,7 +360,7 @@ export class CrewWatch {
    * A background job's end becomes the crewmate's next turn (`JobEnds`):
    * its exit, a job a stop or crash of the computer running it cut off,
    * or a Claude client's background task that ended with its client. It is
-   * kept once by the job's id, so an end told again after a lost answer or
+   * kept once by the job's id and start, so an end told again after a lost answer or
    * a restart wakes nobody twice. A task already ended keeps one feed line.
    */
   deliverJobEnd(end: JobExit): Told {
@@ -402,7 +423,7 @@ export class CrewWatch {
       if (lane.row !== null && this.core.facts.keptToTimeline(taskId, lane.row)) return "kept";
       this.afterMoveLooks(taskId, () => {
         void this.core.sessions
-          .resumeTask(taskId)
+          .resumeTask(taskId, "lane-resume")
           .then((resumed) => this.core.turns.deliverPendingToTask(resumed))
           .catch(() => {
             // The row is durable; the tick sweep retries the resume.
@@ -423,12 +444,34 @@ export class CrewWatch {
   }
 
   /**
+   * Holds the deliveries `deliverJobResult` starts until the answer is
+   * called, which starts each in the order it came. A start tells the last
+   * run's job ends a page per turn (`JobEnds.recoverInTurns`): delivered at
+   * once, a crewmate's conversation would open and begin its turn with the
+   * first pages' ends while its later ones wait for another turn, and a
+   * turn would begin before the start's carry-on check reads which tasks
+   * carry on.
+   */
+  holdJobDeliveries(): () => void {
+    const held: (() => void)[] = [];
+    this.heldDeliveries = held;
+    return () => {
+      if (this.heldDeliveries === held) this.heldDeliveries = undefined;
+      for (const deliver of held) deliver();
+    };
+  }
+
+  /**
    * A move waiting for its safe pause looks before a job's exit is delivered,
    * as at a turn's end (`afterTurn`): a heavy run its line refused for the
    * move must not wake the crewmate to run it again on the computer it leaves.
    * The exit waits on the lane and reaches the crewmate on its new computer.
    */
   private afterMoveLooks(taskId: string, deliver: () => void): void {
+    if (this.heldDeliveries) {
+      this.heldDeliveries.push(() => this.afterMoveLooks(taskId, deliver));
+      return;
+    }
     if (this.core.options.tasks.get(taskId)?.shape?.computer_move?.phase === "waiting")
       void this.core.moves.runComputerMove(taskId, deliver);
     else deliver();
@@ -460,6 +503,12 @@ export class CrewWatch {
       // clock a waiting client goes within a quarter minute of its time. It
       // reads the supervisor's clock, which stamped the turn's end it compares.
       repeat(IDLE_CLIENT_LOOK_MS, () => this.core.sessions.letGoIdleClients(this.core.now())),
+      // The ticker passes once a minute, and a round with room goes twice as often.
+      repeat(ROUND_FAST_MS, () =>
+        (this.core.options.step ?? unstepped)("watch-rounds", () =>
+          this.pollRounds(this.core.now()),
+        ),
+      ),
       ticker.register("in-place-folders", WATCHDOG_TICK_MS, () =>
         this.core.inPlaceWork.closeCurrentFolders(),
       ),
@@ -469,6 +518,7 @@ export class CrewWatch {
         this.core.settling.kept.reconcileMergeAuthorizations(now),
       ),
       ticker.register("local-lands", WATCHDOG_TICK_MS, () => this.readLocalLands()),
+      ticker.register("run-card-days", WATCHDOG_TICK_MS, () => this.core.cards.redrawOnNewDay()),
       ticker.register("inbox-sweep", WATCHDOG_TICK_MS, (now) => this.sweepInbox(now)),
       ticker.register("firstmate-inbox", WATCHDOG_TICK_MS, () => this.core.hooks().pokeInbox?.()),
       ticker.register("watchdog-riders", WATCHDOG_TICK_MS, (now) =>
@@ -507,7 +557,7 @@ export class CrewWatch {
       // A started task in the backlog does not carry on (INF-2062).
       if (record.backlogSince != null) continue;
       // Nor does one held after the app stopped under its turn twice.
-      if (this.core.options.inbox.stuck(recipient)?.crashes !== undefined) continue;
+      if (this.core.options.inbox.holds.stuck(recipient)?.crashes !== undefined) continue;
       const cut = this.core.options.inbox.allFor(recipient).some(
         (row) =>
           row.cuts > 0 ||
@@ -521,7 +571,7 @@ export class CrewWatch {
           this.core.restarts.recordRestartOutcome(
             record.id,
             "pending",
-            "automatic recovery has not started a request yet",
+            saidPart("restartWhyNoRequestYet"),
           );
         }
       }
@@ -575,12 +625,7 @@ export class CrewWatch {
     }
   }
 
-  /** Its lane's rows are served in the words its conversation names the app's tools in. */
-  sweepTaskLane(taskId: string, now: number): Promise<void> {
-    return inTaskWords(this.core.tasks.get(taskId), () => this.sweepLaneInWords(taskId, now));
-  }
-
-  private async sweepLaneInWords(taskId: string, now: number): Promise<void> {
+  async sweepTaskLane(taskId: string, now: number): Promise<void> {
     if (this.core.options.inbox.isServiceRecipient(taskId)) return;
     // A steer's copies a quit cut off cross again before its lane is read, once its computer is back.
     this.core.steer.resumeOwed(taskId);
@@ -594,6 +639,7 @@ export class CrewWatch {
     // Words that wait for a yes at its computer go again at this sweep;
     // after Not now they wait for a Start.
     this.core.facts.sweptYesWait(taskId);
+    this.core.reviewSwept(taskId);
     if (
       this.core.restarts.observing(taskId) &&
       this.core.facts.laneHeld(taskId) &&
@@ -603,13 +649,14 @@ export class CrewWatch {
         taskId,
         "waiting",
         this.core.updates.updateWait(taskId) ??
-          (this.core.facts.outOfReach(taskId)
-            ? "its computer is out of reach or still catching up"
+          (this.core.facts.outOfReach(taskId) ||
+          this.core.facts.laneHold(taskId)?.kind === "out-of-reach"
+            ? saidPart("restartWhyOutOfReach")
             : this.core.updates.waitsForUpdateThere(taskId)
-              ? "its computer must be updated first"
+              ? saidPart("restartWhyComputerUpdate")
               : this.core.moves.waitsForModel(taskId)
                 ? this.core.moves.modelWaitWords(taskId)
-                : "its subscription is waiting for its sign-in or allowance"),
+                : saidPart("restartWhySignIn")),
       );
     const due = this.core.facts.deliverableRows(taskId, now, admitted);
     if (due.length === 0) return;
@@ -644,8 +691,10 @@ export class CrewWatch {
         );
         this.core.turns.noteKeptGuidance(taskId, ids);
       } catch (caught) {
+        // Kept for its computer's return, they reach this turn then: given, as a steer taken now.
+        if (caught instanceof KeptUntilBack) this.core.turns.noteKeptGuidance(taskId, ids);
         // A conversation that did not open there again: they go back unspent.
-        if (caught instanceof NotOpenThere) this.core.options.inbox.reparkUndelivered(ids);
+        else if (caught instanceof NotOpenThere) this.core.options.inbox.reparkUndelivered(ids);
         else if (caught instanceof OrderTooLongError) this.releaseTooLong(ids, caught);
         else this.core.options.inbox.release(ids);
       }
@@ -660,11 +709,17 @@ export class CrewWatch {
     // A missing local conversation is not a closed task. A new wake can make
     // this lane due beside older, escalated guidance; keep both until the
     // unfinished task can resume, rather than orphaning its entire lane.
-    if (record.kind !== "work" || !TaskService.isResumable(record) || !record.sessionFile) {
+    // One with none saved opens a new one for its brief or a person's words, never for the host's
+    // own notices, which stay for the turn those bring.
+    if (
+      record.kind !== "work" ||
+      !TaskService.canOpen(record) ||
+      (!record.sessionFile && !this.core.facts.asksForCrewmate(taskId, due))
+    ) {
       this.core.restarts.recordRestartOutcome(
         taskId,
         "stopped",
-        !record.sessionFile ? "its saved conversation is unavailable" : "its task is not resumable",
+        saidPart(!record.sessionFile ? "restartWhyNoConversation" : "restartWhyNotResumable"),
       );
       return;
     }
@@ -675,7 +730,7 @@ export class CrewWatch {
       this.core.restarts.recordRestartOutcome(
         taskId,
         "stopped",
-        "it ran on a subscription Infinitary does not offer now",
+        saidPart("restartWhySubscriptionGone"),
       );
       this.orphanTaskGuidance(taskId, record, saidPart("recordNoteCrewWhySubscriptionGone"));
       return;
@@ -689,7 +744,9 @@ export class CrewWatch {
     // `CrewSteer.handOverEnded` serves them, so a stop while it opens leaves them for Start.
     if (backlog) {
       try {
-        this.core.turns.deliverPendingToTask(await this.core.sessions.resumeTask(taskId));
+        this.core.turns.deliverPendingToTask(
+          await this.core.sessions.resumeTask(taskId, "lane-resume"),
+        );
       } catch {
         // The rows are durable; the next sweep, a send or Start delivers them.
       }
@@ -699,7 +756,7 @@ export class CrewWatch {
     if (pictures.blocked) return;
     const ids = this.core.turns.deliverRows(taskId, due);
     try {
-      const resumed = await this.core.sessions.resumeTask(taskId);
+      const resumed = await this.core.sessions.resumeTask(taskId, "lane-resume");
       const served = this.core.sessions.withStandingNow(taskId, due);
       void this.core.turns.runTurn(resumed, laneTurnText(served), ids, pictures.images, {
         rows: served,
@@ -1190,6 +1247,7 @@ export class CrewWatch {
       laneHeld: (taskId) => this.core.facts.laneHeld(taskId),
       rests: (taskId) => this.core.facts.laneRest(taskId)?.rest.rests === true,
       bypassesSupervision: (taskId) => this.core.bypassesSupervision(taskId),
+      builderWait: (review) => this.core.reviews.builderWait(review),
       steer: (taskId, wake) => this.core.steer.steerInternal(taskId, wake, SUPERVISOR_STEER),
     });
   }
@@ -1197,6 +1255,11 @@ export class CrewWatch {
   /** The idle reconciler over every live idle record (docs/report-sort.md; idleLadder.ts). */
   reconcileIdle(now: number): void {
     this.core.ladder.reconcileIdle(now);
+  }
+
+  /** The start's sweep: the same pass, a page of tasks per turn of the main thread. */
+  reconcileIdleInTurns(now: () => number, nextTurn: () => Promise<void>): Promise<void> {
+    return this.core.ladder.reconcileIdleInTurns(now, nextTurn);
   }
 
   /**
@@ -1224,8 +1287,15 @@ export class CrewWatch {
     // A fix whose return to its reviewer lost its computer goes once it is back.
     void this.core.reviews.resumeLostReturns();
     // Only a sweep with a move to drive yields here, so one with none keeps its order.
-    if (this.core.options.tasks.listWithComputerMove().length > 0)
+    if (this.core.options.tasks.listWithComputerMove().length > 0) {
       await this.core.moves.driveComputerMoves();
+      // The wait ended the sweep's projection, so what follows it takes its own.
+      return this.core.options.tasks.readProjection(() => this.sweepOpenAndGates(now));
+    }
+    return this.sweepOpenAndGates(now);
+  }
+
+  private async sweepOpenAndGates(now: number): Promise<void> {
     // Its own single flight: a slow answer holds no other sweep's work.
     void this.core.hoursEnd?.sweep();
     this.core.watchDeclaredSteps();
@@ -1266,12 +1336,30 @@ export class CrewWatch {
         this.mainCheckWake?.poll(now),
       ]),
     );
-    // The work after the reads come back is outside the pass's own step.
+    this.afterWatchReads();
+  }
+
+  /** The cards' work once a look's reads came back, for `read`'s tasks or every one. */
+  private afterWatchReads(read?: readonly string[]): void {
+    // It runs outside the look's own step, so each part is timed as its own.
     const step = this.core.options.step ?? unstepped;
-    step("settle-facts", () => this.core.cards.refreshSettleFacts());
+    step("settle-facts", () => this.core.cards.refreshSettleFacts(read));
     // A hold whose end writes nothing - a failed read, a lane that can no
-    // longer deliver - ends on the tick (INF-6241).
+    // longer deliver - ends here (INF-6241).
     step("held-recheck", () => this.core.cards.recheckHeld());
+  }
+
+  /**
+   * The standing watches' look between the minute's passes: a round whose
+   * time has come reads them (`WatchGate.joinsRound`), and nothing else is
+   * looked at.
+   */
+  async pollRounds(now: number): Promise<void> {
+    const [read] = await this.core.options.tasks.readProjection(() =>
+      Promise.all([this.checkWatch?.poll(now, "standing"), this.runWatch?.poll(now)]),
+    );
+    if (!read?.length) return;
+    this.afterWatchReads(read);
   }
 
   /**

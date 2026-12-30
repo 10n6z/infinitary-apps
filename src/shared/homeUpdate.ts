@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type UpdateStatus, updateLetGoSchema } from "./update";
-import { UPDATE_PROBLEMS } from "./updateWords";
+import { UPDATE_PROBLEMS, updateWorded } from "./updateWords";
 
 /**
  * The first mate's computer's own update, as a paired phone or Mac reads and
@@ -80,7 +80,8 @@ export const HOME_STOPS_MAX = 200;
  * - `current`: nothing newer to install.
  * - `offered`: `offered` names a newer version, and Update starts it.
  * - `elsewhere`: a newer version is out, and the home installs it only at
- *   that computer (Homebrew, a password, an unconfirmed copy); `problem` says why.
+ *   that computer (Homebrew, a password); or the home cannot read its own
+ *   updates, as an unconfirmed copy; `problem` says why.
  * - `starting`: the update was started and the updater has not moved yet, or the home opens its window to install it.
  * - `downloading`: `percent` says how far.
  * - `saving`: the crew's running work finishes first; `waitingFor` names each task.
@@ -88,7 +89,7 @@ export const HOME_STOPS_MAX = 200;
  * - `resuming`: after the restart, `waitingFor` names each task not started again.
  * - `failed`: `problem` says what happened; Update tries again while `offered` is set.
  *
- * Optional fields an older view ignores: `until` while saving, and `letGo`,
+ * Optional fields an older view ignores: `until` and `words` while saving, and `letGo`,
  * which only a home from before the save's limit cut what still ran sends
  * (`update-save-limit.md`); a view reads it as `offered`.
  */
@@ -137,6 +138,12 @@ export const homeUpdateSchema = z.object({
   problem: z.string().nullable(),
   /** Saving: when the save's limit passes and what still runs is cut, in milliseconds since the epoch. */
   until: z.number().optional(),
+  /**
+   * Saving: the update waits until the words written or dictated in a window
+   * on the home are sent or cleared, with `waitingFor` empty (docs/alpha.md,
+   * "Words not yet sent"; `update-waits-for-words.md`).
+   */
+  words: z.literal(true).optional(),
   /** Sent only by an older home, whose save's limit let the update go; read as its offer. */
   letGo: updateLetGoSchema.optional(),
   /**
@@ -178,14 +185,18 @@ export function homeUpdateOf(
     status.updateAvailable && status.latestVersion && facts.fromAfar && status.install
       ? status.latestVersion
       : null;
-  const said = (step: HomeUpdateStep, extra: Partial<HomeUpdate> = {}): HomeUpdate => ({
+  const said = (
+    step: HomeUpdateStep,
+    { problem, ...extra }: Partial<HomeUpdate> = {},
+  ): HomeUpdate => ({
     version: status.currentVersion,
     channel: status.channel,
     offered,
     step,
     waitingFor: [],
     stops,
-    problem: null,
+    // A view or a phone shows it as it comes, so it leaves here in the home's language.
+    problem: problem ? updateWorded(problem) : null,
     ...(status.checkedAt === undefined ? {} : { checkedAt: status.checkedAt }),
     channelChoice: status.channelChoice === true && status.channelLock === undefined,
     ...extra,
@@ -194,6 +205,7 @@ export function homeUpdateOf(
     return said("saving", {
       waitingFor: work.tasks,
       ...(work.until === undefined ? {} : { until: work.until }),
+      ...(work.words ? { words: true } : {}),
     });
   if (status.phase === "downloading")
     return said("downloading", status.percent === undefined ? {} : { percent: status.percent });
@@ -208,6 +220,10 @@ export function homeUpdateOf(
   if (offered) return said("offered");
   if (status.updateAvailable && status.latestVersion)
     return said("elsewhere", { problem: facts.why ?? status.problem ?? null });
+  // A home that could not read its own updates at all, such as an
+  // unconfirmed copy (#1605), says why rather than that it is up to date.
+  if (status.problem && status.phase === undefined && status.latestVersion === null)
+    return said("elsewhere", { problem: status.problem });
   return said("current");
 }
 

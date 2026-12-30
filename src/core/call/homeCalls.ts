@@ -15,14 +15,16 @@ import { type CallFirstMate, Calls, type CallsOptions } from "./calls";
 import { buildCallTraces, pruneCallTraces } from "./callTrace";
 import { GEMINI_API_URL, liveVoiceKeys } from "./liveVoiceKeys";
 import { LiveVoiceModels, type LiveVoiceModelsOptions } from "./liveVoiceModels";
+import { openAiVoiceKey } from "./openAiVoiceKey";
 import { MOVE_BY_MS, MOVE_LOOK_MS } from "./quietSession";
 import { loadSpeechModel, type SpeechModel, speechModelPath } from "./speechDetector";
 import type { VoiceCardHost } from "./voiceCardActs";
+import { VoiceSamples } from "./voiceSamples";
 
 /**
  * The live voice models list and calls, built at the home (docs/live-voice.md).
- * The Gemini key is a Secrets entry of its own; a Grok call uses the Grok
- * subscription sign-in's own runtime, as Grok pictures do; an OpenAI
+ * The Gemini and OpenAI keys are Secrets entries of their own; a Grok call uses
+ * the Grok subscription sign-in's own runtime, as Grok pictures do; an OpenAI
  * connection opens its own voices, so its key stays with its owner.
  */
 export function openHomeCalls(input: {
@@ -42,23 +44,39 @@ export function openHomeCalls(input: {
   bindAccount(accountId: string, providerId: string): Promise<SessionBinding>;
   firstMate: () => CallFirstMate;
   card(cardId: string): Card | undefined;
+  /** The cards a call's voice can bring up (`callCards.ts`). */
+  cards?: CallsOptions["cards"];
   /** What the voice does on the card in front (`voiceCardActs.ts`). */
   cardActs?: VoiceCardHost;
   onEvent(listener: (event: FmEvent) => void): () => void;
   recordUsage: LiveVoiceModelsOptions["recordUsage"] & CallsOptions["recordUsage"];
+  deviceName: NonNullable<CallsOptions["deviceName"]>;
+  tellViews: NonNullable<CallsOptions["tellViews"]>;
   /** Stand-in addresses and times, honored only in development and journeys (`standIns.ts`). */
   standIns: Pick<
     StandIns,
     | "liveVoiceGrokUrl"
     | "liveVoiceGeminiUrl"
-    | "liveVoiceOpenRouterUrl"
+    | "liveVoiceOpenAiUrl"
     | "bedrockUrl"
     | "liveVoiceQuietMs"
   >;
-}): { liveVoice: LiveVoiceModels; calls: Calls } {
+}): { liveVoice: LiveVoiceModels; voiceSamples: VoiceSamples; calls: Calls } {
   const stand = input.standIns;
   const geminiUrl = stand.liveVoiceGeminiUrl ?? GEMINI_API_URL;
-  const keys = liveVoiceKeys({ secrets: input.keys, settings: input.settings, url: geminiUrl });
+  const openAiKey = openAiVoiceKey({
+    secrets: input.keys,
+    settings: input.settings,
+    standIn: stand.liveVoiceOpenAiUrl,
+    given: () => void liveVoice.openAiKeyGiven().catch(() => undefined),
+  });
+  const keys = liveVoiceKeys({
+    secrets: input.keys,
+    settings: input.settings,
+    url: geminiUrl,
+    given: () => void liveVoice.keyGiven().catch(() => undefined),
+    beside: [openAiKey.slot],
+  });
   const accounts = (providerId: string) =>
     input.vault.list(providerId).map((account) => ({
       id: account.id,
@@ -90,6 +108,7 @@ export function openHomeCalls(input: {
       connect: (place, model) => connectNova(place, model, stand.bedrockUrl),
     },
     openAi: {
+      key: openAiKey,
       accounts: () => input.vault.openAiVoiceAccounts(),
       socket: (accountId, voice) => input.vault.openAiVoiceSocket(accountId, voice),
       miss: () => input.vault.openAiVoiceMiss(),
@@ -100,7 +119,6 @@ export function openHomeCalls(input: {
       key: async (accountId) =>
         (await (await runtime(accountId, OPENROUTER_PROVIDER_ID)).getAuth(OPENROUTER_PROVIDER_ID))
           ?.auth.apiKey,
-      ...(stand.liveVoiceOpenRouterUrl ? { url: stand.liveVoiceOpenRouterUrl } : {}),
     },
     ...(stand.liveVoiceGrokUrl ? { grokUrl: stand.liveVoiceGrokUrl } : {}),
     ...(stand.liveVoiceQuietMs
@@ -119,7 +137,12 @@ export function openHomeCalls(input: {
       return (await speech)?.detector();
     },
   });
-  const tracesDir = appPathsFor(input.build.userDataDir).callTracesDir;
+  const { callTracesDir: tracesDir, voiceSamplesDir } = appPathsFor(input.build.userDataDir);
+  const voiceSamples = new VoiceSamples({
+    voices: liveVoice,
+    dir: voiceSamplesDir,
+    recordUsage: input.recordUsage,
+  });
   void pruneCallTraces(tracesDir);
   const calls = new Calls({
     voices: liveVoice,
@@ -128,10 +151,13 @@ export function openHomeCalls(input: {
       spokenOnCall: (askIds) => input.firstMate().spokenOnCall(askIds),
     },
     card: input.card,
+    ...(input.cards ? { cards: input.cards } : {}),
     ...(input.cardActs ? { cardActs: input.cardActs } : {}),
     onEvent: input.onEvent,
     recordUsage: input.recordUsage,
     traces: buildCallTraces(tracesDir, input.build.version),
+    deviceName: input.deviceName,
+    tellViews: input.tellViews,
   });
-  return { liveVoice, calls };
+  return { liveVoice, voiceSamples, calls };
 }

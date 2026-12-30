@@ -10,6 +10,7 @@ import {
   type ReleaseUpload,
 } from "../../api";
 import { ForgeError, type ForgeFailure, ForgeWriteError, isSignInForgeFailure } from "../../forge";
+import { CallsHeld, gitlabLimitIn } from "../../hostCalls";
 import { RELEASE_UPLOAD_TIMEOUT_MS } from "../../releaseFile";
 import { retryAfterSecondsOf } from "../github/failures";
 import { gitlabReleaseFileCalls } from "./api";
@@ -133,6 +134,7 @@ export class GitLabClient {
     try {
       response = await this.send(token, method, path, body);
     } catch (caught) {
+      if (caught instanceof CallsHeld) throw caught;
       const message = caught instanceof Error ? caught.message : String(caught);
       throw new ForgeError("transient", `could not reach ${this.place}: ${message}`);
     }
@@ -219,6 +221,7 @@ export class GitLabClient {
     try {
       response = await this.send(token, method, path, body, { raw: true, redirect: "manual" });
     } catch (caught) {
+      if (caught instanceof CallsHeld) throw caught;
       const message = caught instanceof Error ? caught.message : String(caught);
       throw new ForgeError("transient", `could not reach ${this.place}: ${message}`);
     }
@@ -334,7 +337,7 @@ export class GitLabClient {
     }
     const remaining = response.headers.get("ratelimit-remaining");
     const reset = Number(response.headers.get("ratelimit-reset"));
-    const limit = Number(response.headers.get("ratelimit-limit"));
+    const limit = gitlabLimitIn(response.headers);
     const answerOf = (body: string): ForgeApiResponse => ({
       status: response.status,
       requestId: response.headers.get("x-request-id"),
@@ -345,7 +348,7 @@ export class GitLabClient {
               remaining: Number(remaining),
               resetAt:
                 Number.isFinite(reset) && reset > 0 ? new Date(reset * 1000).toISOString() : null,
-              ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}),
+              ...(limit ? { limit } : {}),
             },
       retryAfterSeconds: retryAfterSecondsOf(response.headers.get("retry-after"), Date.now()),
       link: response.headers.get("link"),

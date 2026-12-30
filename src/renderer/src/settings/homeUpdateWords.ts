@@ -1,7 +1,6 @@
 import type { HomeFollower, HomeUpdate } from "@shared/homeUpdate";
 import { formatList, formatNumber, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { feedRelativeAge } from "@shared/relativeAge";
 import { updateChannelSchema } from "@shared/update";
 import {
   UPDATE_CHANNEL_NAMES,
@@ -52,6 +51,7 @@ export function homeUpdateLine(update: HomeUpdate, name: string): string {
         ? m.viewHomeUpdateDownloading({ name, version: update.offered })
         : m.viewHomeUpdateStarting({ name });
     case "saving": {
+      if (update.words) return m.viewHomeUpdateWaitingWords({ name });
       return [
         m.viewHomeUpdateSaving({ name }),
         update.waitingFor.length > 0
@@ -181,9 +181,7 @@ export function homeUpdateView(update: HomeUpdate, facts: HomeUpdateFacts): Home
     };
   const offers = homeUpdateOffersUpdate(update);
   const checked =
-    update.checkedAt === undefined
-      ? null
-      : UPDATE_STEP_WORDS.checked(feedRelativeAge(update.checkedAt, facts.now));
+    update.checkedAt === undefined ? null : UPDATE_STEP_WORDS.checked(update.checkedAt, facts.now);
   const check = facts.checks
     ? {
         label: facts.checking ? UPDATE_WORDS.checkingButton : UPDATE_WORDS.check,

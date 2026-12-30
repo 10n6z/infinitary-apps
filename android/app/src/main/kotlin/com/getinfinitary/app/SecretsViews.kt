@@ -52,8 +52,10 @@ import com.getinfinitary.kit.PhoneSecretAsk
 import com.getinfinitary.kit.PhoneSecretBring
 import com.getinfinitary.kit.PhoneSecrets
 import com.getinfinitary.kit.PhoneSession
+import com.getinfinitary.kit.PhoneWords
 import com.getinfinitary.kit.flag
 import com.getinfinitary.kit.get
+import com.getinfinitary.kit.list
 import com.getinfinitary.kit.text
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -161,21 +163,23 @@ internal fun ApprovalFoot(
 ) {
     val palette = LocalPalette.current
     val names = use.secrets.map(use::named)
-    // A title already naming one or two secrets keeps the names, rather than the foot saying them twice.
+    // A title already naming one or two secrets keeps the names, rather than the foot saying them twice. A home that
+    // draws the Allow menu names the title's secrets on its actions instead (`yes.named`).
     val phrases = when (names.size) {
         1 -> listOf("the ${names[0]} secret to ") // i18n-exempt: matched in the computer's own title, not shown
         2 -> listOf("the ${names[0]} and ${names[1]} secrets to ", "the ${names[1]} and ${names[0]} secrets to ") // i18n-exempt: matched in the computer's own title, not shown
         else -> emptyList()
     }
-    val titleNames = phrases.any { card.title.contains(it) }
+    val titled = card.actions.map { action -> action["yes"]["named"].list.mapNotNull { it.text } }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    val titleNames = titled.toSet() == names.toSet() || phrases.any { card.title.contains(it) }
     val choices = card.actions.sortedBy { if (it["variant"].text == "ghost") 0 else if (it["default"].flag) 2 else 1 }
         .map { it to secrets.choice(it["id"].text, use) }
     Column(Modifier.fillMaxWidth().padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         if (!titleNames) for (secret in use.secrets) {
             Column(Modifier.semantics { contentDescription = use.named(secret) }.testTag("approval-secret-${secret.ref}")) {
-                Text(secret.label, style = PhoneFonts.headline, color = palette.text)
+                Text(secret.label, style = PhoneFonts.headline.ownDirectionFromLeading(), color = palette.text)
                 use.detail(secret).takeIf { it.isNotEmpty() }?.let {
-                    Text(it.joinToString(" · "), style = PhoneFonts.mono, color = palette.secondary) // i18n-exempt: a separator between a secret's details
+                    Text(it.joinToString(" · "), style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary) // i18n-exempt: a separator between a secret's details
                 }
             }
         }
@@ -184,7 +188,7 @@ internal fun ApprovalFoot(
         }
         for ((action, choice) in choices.filter { it.second == PhoneSecrets.Choice.OnComputer }) {
             Text(
-                card.label(action) ?: PhoneMessages.`phoneCardsChooseFallback`(), style = PhoneFonts.caption, color = palette.accent,
+                card.label(action) ?: PhoneMessages.`phoneCardsChooseFallback`(), style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.accent,
                 modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { onChoose(action, choice) }
                     .padding(vertical = PhoneTheme.space2).testTag(choice.tag(action["id"].text)),
             )
@@ -215,8 +219,8 @@ internal fun SecretAskFields(ask: PhoneSecretAsk, values: Map<String, String>, e
             val described = (listOf(field.name) + field.details).joinToString(", ")
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column {
-                    Text(field.name, style = PhoneFonts.callout.copy(fontWeight = FontWeight.Medium), color = palette.text)
-                    for (detail in field.details) Text(detail, style = PhoneFonts.caption, color = palette.secondary)
+                    Text(field.name, style = PhoneFonts.callout.copy(fontWeight = FontWeight.Medium).ownDirectionFromLeading(), color = palette.text)
+                    for (detail in field.details) Text(detail, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary)
                 }
                 val last = at + 1 == ask.fields.size
                 val value = values[field.id].orEmpty()
@@ -281,10 +285,10 @@ internal fun BringRows(bring: PhoneSecretBring, ticks: Set<String>, note: String
                 Spacer(Modifier.width(PhoneTheme.space2))
                 Column(Modifier.weight(1f)) {
                     Row {
-                        Text(row.name, style = PhoneFonts.mono, color = if (open) palette.text else palette.secondary)
-                        row.place?.let { Text(" · $it", style = PhoneFonts.callout, color = palette.secondary) } // i18n-exempt: a separator between a name and its place
+                        Text(row.name, style = PhoneFonts.mono.ownDirectionFromLeading(), color = if (open) palette.text else palette.secondary)
+                        row.place?.let { Text(" · ${PhoneWords.apart(it)}", style = PhoneFonts.callout, color = palette.secondary) } // i18n-exempt: a separator between a name and its place
                     }
-                    row.note?.let { Text(it, style = PhoneFonts.caption, color = palette.secondary) }
+                    row.note?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) }
                 }
             }
         }

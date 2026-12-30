@@ -2,11 +2,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 import { encodeClaudeProjectDir } from "../claude/claudeTranscript";
+import { DATABASE_SIDECARS } from "../files/heldTogether";
 import {
   CLAUDE_FOLDERS,
   CLAUDE_PREFIX,
-  DATABASE_SIDECARS,
   RECORD_ROOTS,
+  SIGN_IN_PLACES,
   SKIPPED_IN_TASK,
 } from "../homeMove/record";
 import { hostEnv } from "../hostEnv";
@@ -19,6 +20,8 @@ export type RecordPlaces = {
   claude: readonly { dir: string; path: string }[];
   skippedInTask: readonly string[];
   sidecars: readonly string[];
+  /** `signInStays`'s own expression. */
+  signIns: RegExp;
 };
 
 export function recordPlaces(userData: string, claudeDir: string | null): RecordPlaces {
@@ -37,6 +40,7 @@ export function recordPlaces(userData: string, claudeDir: string | null): Record
       : [],
     skippedInTask: [...SKIPPED_IN_TASK],
     sidecars: DATABASE_SIDECARS,
+    signIns: SIGN_IN_PLACES,
   };
 }
 
@@ -79,7 +83,7 @@ function recordLooks(fs, path, places) {
         return;
       }
       if (facts.isDirectory()) return walk(abs, at);
-      if (!facts.isFile()) return;
+      if (!facts.isFile() || places.signIns.test(at)) return;
       if (places.sidecars.some((suffix) => at.endsWith(suffix))) {
         const base = at.slice(0, at.lastIndexOf("-"));
         if (fs.existsSync(path.join(path.dirname(abs), base.slice(base.lastIndexOf("/") + 1)))) return;

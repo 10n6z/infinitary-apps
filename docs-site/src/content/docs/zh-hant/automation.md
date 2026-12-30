@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "09458f6a717028f5"
-  "#where-automations-live":
-    "4d752cdec814c83c"
-  "#make-an-automation":
-    "668d20d1c7ca55d1"
-  "#when-it-runs":
-    "c772938584093486"
-  "#turn-it-on":
-    "9512d0298783cfe8"
-  "#pause-change-or-delete":
-    "2bb971b7ffeb666a"
-  "#automations-from-a-projects-files":
-    "b5be092a38a745e0"
-  "#when-infinitary-is-closed":
-    "75c517d6a88b9a2d"
-  "#history":
-    "2bf386bd4c89b88d"
-  "#what-its-tasks-bring-you":
-    "d3bb156750640d67"
-  "#notes":
-    "5f18c1eb44373f41"
-  "#kept-running":
-    "573c0cd70aaa461d"
-  "#the-automation-panel":
-    "1b9072414d50d0fb"
 title: 自動化
 description: 給大副一段會依排程或在某件事發生時執行的提示，並在設定裡暫停、修改或查看其中任何一項。
 ---
@@ -159,6 +132,7 @@ Infinitary 從專案的預設分支讀取它們，並在這裡以草稿列出，
 每一列都寫明提問的任務，並已選好船員的選擇。
 依需要修改後選擇 **送出我的選擇**，或選擇 **暫時不要** 對每一列都回答不。
 在你回答之前，之後的執行會把它們的列加到同一張卡片上。
+如果問題來自其中某個任務另外做出的變更，或是任務在你回覆它的卡片之後提出的，它會有自己的卡片。
 卡片一次最多接受八個回答，問題較長時會更少；其餘的摺疊等待，隨後出現。
 
 如果你想以卡片收到某個任務的結果，例如早晨簡報，請在自動化的提示詞裡這樣寫。

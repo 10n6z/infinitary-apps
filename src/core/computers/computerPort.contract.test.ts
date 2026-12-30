@@ -216,6 +216,7 @@ async function homeWorld(prefix: string) {
             : undefined,
         speeds: () => undefined,
         speedExpiresAt: () => undefined,
+        persistentUntil: () => undefined,
         servedSpeed: () => undefined,
         noteServedSpeed: () => {},
       },
@@ -232,6 +233,8 @@ async function homeWorld(prefix: string) {
       },
     },
     firstRun: () => ({ reconcile: () => {} }),
+    // AccountStore.checkAccount's own cases are accountStore.test.ts's; no case here presses it.
+    checkModels: async () => ({ outcome: "none" }),
     now: Date.now,
     copies: copies.side,
     folders: homeFolders(() => folders.reach),

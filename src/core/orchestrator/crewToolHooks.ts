@@ -1,21 +1,16 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CheckChangeInput } from "@shared/checkRepair";
-import { type SpeedSelection, speedNoteSaid } from "@shared/crewSpeed";
+import { type SpeedSelection, speedNoteSaid, tierConfirmsSpeed } from "@shared/crewSpeed";
 import { COMPUTER, HOME } from "@shared/deviceNames";
+import { formatDurationShort } from "@shared/durationWords";
 import type { FmEvent } from "@shared/events";
 import { englishOf, said } from "@shared/i18n/said";
-import { formatDurationShort } from "@shared/quotaSignals";
+import { catalogEntry } from "@shared/providers";
 import type { ConversationWindowInput, ConversationWindowPage } from "@shared/reviewWindow";
-import { isPullRepair } from "@shared/routingPolicy";
 import { planOf } from "@shared/taskPlan";
 import { branchWorkGoesInto, goesIntoOwnBranch } from "@shared/workingBranch";
-import {
-  CARD_AXI_COMMAND,
-  CHANGE_AXI_COMMAND,
-  isBridgedAppTool,
-  TASK_AXI_COMMAND,
-} from "../axi/appToolRegistry";
+import { CARD_AXI_COMMAND, CHANGE_AXI_COMMAND, TASK_AXI_COMMAND } from "../axi/appToolRegistry";
 import { type ContractChangeName, contractChange } from "../connection/contractChanges";
 import { protectedPlaces } from "../files/fileReach";
 import type {
@@ -37,11 +32,13 @@ import {
 } from "../paths";
 import type { PanelPlaceResult } from "../personal/personalExtensions";
 import { renderPlaceText } from "../pi/panelTools";
+import type { CrewFolders } from "../prompts/crewGuides";
 import {
   forOlderComputer,
   withoutAllowedBy,
   withoutFailure,
   withoutFirstInPlace,
+  withoutLibraryNotLoaded,
   withoutRunFiles,
   withoutTaskAllowedBy,
 } from "../secrets/elsewhere";
@@ -52,6 +49,7 @@ import {
   throwIfGivenUp,
   untilLimit,
 } from "../session/requestLimit";
+import type { PersistentSelection } from "../session/session";
 import { LOCAL_MACHINE_ID, type ModelSession, type SessionEvent } from "../session/session";
 import { wrapToolSlots } from "../session/toolCrossing";
 import type { SecretUsesElsewhere } from "../session/tools";
@@ -59,10 +57,11 @@ import {
   queryTasksAsync,
   type TaskQueryInput,
   type TaskQueryReach,
-  type TaskQueryRow,
+  type TaskQueryResult,
 } from "../tasks/taskQuery";
 import type { WebReadInput } from "../web/publicPage";
 import { withCommitName } from "../workspace/commitName";
+import { withCopyReadings } from "../workspace/copyReadings";
 import { cardMutationText } from "./cardMutationText";
 import { declareRunCheck } from "./checkRepair";
 import { servedConversationRounds } from "./conversationWindowRead";
@@ -72,8 +71,11 @@ import type { TaskRuntime } from "./crewRuntime";
 import { hearServedFacts } from "./crewServedFacts";
 import type { CrewmateSpec } from "./crewSession";
 import type { PersonalLiveDelegate } from "./crewSupervisorOptions";
-import { readerReport, readerReportRefusal } from "./readerData";
+import { holdsGithubPair } from "./githubPair";
+import { persistentAskFor, persistentNote, startPersistentBudget } from "./persistentAsk";
+import { READER_HIGH_REFUSED, readerReport, readerReportRefusal } from "./readerData";
 import { servedNewestBody, servedNewestWords, servedResolutionForTask } from "./readerResolution";
+import { reportFromStory } from "./storyReport";
 import { deliverableOf } from "./workShape";
 
 /** A crewmate's query over the record's views, asked of the home there (`agent-sql.md`). */
@@ -87,6 +89,8 @@ const SECRET_RUN_FILES = contractChange("secret-run-files");
 const SECRET_FIRST_RUN_IN_PLACE = contractChange("secret-first-run-in-place");
 /** A failed run's typed reason (`secret-use-failure.md`). */
 const SECRET_USE_FAILURE = contractChange("secret-use-failure");
+/** A receipt's library fact (`secret-library-not-loaded.md`). */
+const SECRET_LIBRARY_NOT_LOADED = contractChange("secret-library-not-loaded");
 /** That the Always allowed setting allowed a run (`secret-always-allowed.md`). */
 const SECRET_ALWAYS_ALLOWED = contractChange("secret-always-allowed");
 /** That the asking task's allowance covered a run (`secret-task-any-program.md`). */
@@ -103,7 +107,8 @@ const SECRET_TASK_ANY_PROGRAM = contractChange("secret-task-any-program");
  * and a failed run's typed reason only where it listed `secret-use-failure`;
  * and that the Always allowed setting allowed a run only where it listed
  * `secret-always-allowed`, and that the task's allowance covered it only
- * where it also listed `secret-task-any-program`.
+ * where it also listed `secret-task-any-program`; and that a library did not
+ * load only where it listed `secret-library-not-loaded`.
  */
 export function usesForComputer<
   T extends Pick<SecretUsesElsewhere, "use"> & Partial<Pick<SecretUsesElsewhere, "take">>,
@@ -119,8 +124,9 @@ export function usesForComputer<
   const failure = machines?.listsChange?.(machine, SECRET_USE_FAILURE) === true;
   const allowedBy = machines?.listsChange?.(machine, SECRET_ALWAYS_ALLOWED) === true;
   const byTask = machines?.listsChange?.(machine, SECRET_TASK_ANY_PROGRAM) === true;
-  if (!inPlace && confirmation && runFiles && firstInPlace && failure && allowedBy && byTask)
-    return uses;
+  const library = machines?.listsChange?.(machine, SECRET_LIBRARY_NOT_LOADED) === true;
+  const current = confirmation && runFiles && firstInPlace && failure && allowedBy && byTask;
+  if (!inPlace && current && library) return uses;
   const take = uses.take;
   return {
     ...uses,
@@ -129,7 +135,8 @@ export function usesForComputer<
       const read = confirmation ? answer : forOlderComputer(answer);
       const shaped = runFiles ? read : withoutRunFiles(read);
       const started = firstInPlace ? shaped : withoutFirstInPlace(shaped);
-      const told = failure ? started : withoutFailure(started);
+      const reasoned = failure ? started : withoutFailure(started);
+      const told = library ? reasoned : withoutLibraryNotLoaded(reasoned);
       if (!allowedBy) return withoutAllowedBy(told);
       return byTask ? told : withoutTaskAllowedBy(told);
     },
@@ -238,17 +245,32 @@ export class CrewToolHooks {
     );
   }
 
+  /** The task's folders on the computer that runs work it runs on; undefined when it runs here. */
+  private foldersThere(taskId: string) {
+    const machine = this.core.facts.machineOf(taskId);
+    return machine === LOCAL_MACHINE_ID
+      ? undefined
+      : this.core.options.machines?.folders(machine, taskId);
+  }
+
+  /** The folders a task writes in, on the computer it runs on: what its tools check and its turns name. */
+  taskFolders(taskId: string): Required<CrewFolders> {
+    const there = this.foldersThere(taskId);
+    const { paths } = this.core.options;
+    return {
+      evidenceDir: there?.evidence ?? crewmateEvidenceDir(paths, taskId),
+      tempDir: there?.temp ?? crewmateTempDir(paths, taskId),
+      cardBodiesDir: there?.cardBodies ?? crewmateCardBodiesDir(paths, taskId),
+    };
+  }
+
   private unlimitedHooks(
     task: TaskRuntime,
     personal: PersonalLiveDelegate | undefined,
   ): Omit<CrewmateSpec, "taskId" | "machineId" | "cwd"> {
-    // On a computer that runs work, its tools write where they run: the
-    // crewmate is told that computer's folders.
     const machine = this.core.facts.machineOf(task.id);
-    const there =
-      machine === LOCAL_MACHINE_ID
-        ? undefined
-        : this.core.options.machines?.folders(machine, task.id);
+    // On a computer that runs work, its tools write where they run.
+    const there = this.foldersThere(task.id);
     // An unsafe data reader holds strangers' words, so it gets no shell and none
     // of the commands that ride it, no program, and no read of the captain's
     // record or saved knowledge (docs/agents-reach.md, "An unsafe data reader").
@@ -261,6 +283,11 @@ export class CrewToolHooks {
       ...(workBranch && goesIntoOwnBranch(record, project) ? { ownBranch: true } : {}),
       ...(reader ? { fenced: true as const } : {}),
       onSpeed: (model, selection) => this.noteSpeed(task.id, model, selection),
+      persistent: (model) => persistentAskFor(this.core, task.id, model),
+      onPersistent: (model, selection) => {
+        task.persistentSent = selection.sent;
+        this.notePersistent(task.id, model, selection);
+      },
       ...(this.core.options.actionGate
         ? {
             actionGate: (action, signal, approval) =>
@@ -285,9 +312,7 @@ export class CrewToolHooks {
         this.core.options.crewSpeed?.(model) ??
         "standard",
       picturesDir: there?.cards ?? crewmateCardPicturesDir(this.core.options.paths, task.id),
-      cardBodiesDir: there?.cardBodies ?? crewmateCardBodiesDir(this.core.options.paths, task.id),
-      evidenceDir: there?.evidence ?? crewmateEvidenceDir(this.core.options.paths, task.id),
-      tempDir: there?.temp ?? crewmateTempDir(this.core.options.paths, task.id),
+      ...this.taskFolders(task.id),
       // A task on another computer keeps its reported files there and sends them home.
       ...(machine === LOCAL_MACHINE_ID
         ? {
@@ -317,10 +342,18 @@ export class CrewToolHooks {
         this.core.closeCard(input.cardId, { kind: "crewmate", taskId: task.id }, input.reason),
       // A reader's follow-up naming an issue is an offer row the captain files
       // (docs/agents-reach.md, "A reader's offer rows"); any other is filed now.
-      onFollowup: (input) =>
-        input.issue !== undefined || input.offer !== undefined || input.startAs !== undefined
+      // A reader's markers would reach agents unmarked (docs/agents-reach.md), so it files none.
+      onFollowup: (input) => {
+        if (reader && input.markers !== undefined)
+          // i18n-exempt: served to the crewmate as a tool answer
+          throw new Error(
+            "Nothing was filed. An unsafe data reader files follow-ups without markers; file it again without them.",
+          );
+        if (reader && input.priority === "high") throw new Error(READER_HIGH_REFUSED);
+        return input.issue !== undefined || input.offer !== undefined || input.startAs !== undefined
           ? this.core.buildRows.keep(task.id, input)
-          : this.core.reportIntake.fileFollowup(task, input),
+          : this.core.reportIntake.fileFollowup(task, input);
+      },
       // Served only where a program can run (docs/programs.md, "Starting a program").
       ...(!reader && this.programs.servedTo(task.id)
         ? { onStartProgram: (input) => this.programs.start(task, input) }
@@ -349,6 +382,9 @@ export class CrewToolHooks {
             ...this.sqlHooks(machine),
             ...this.knowledgeHooks(task, machine),
             ...this.panelToolHooks(task, personal),
+            ...(machine === LOCAL_MACHINE_ID && (personal || !record?.repoId)
+              ? this.panelPreviewHook(task)
+              : {}),
           }),
       ...this.forgeToolHooks(task),
       ...(reader ? this.readerIntegrationHooks(task) : this.taskCommandHooks(task, machine)),
@@ -373,8 +409,16 @@ export class CrewToolHooks {
         return "refused" in shown ? String(shown.text) : JSON.stringify(shown);
       },
       onUseIntegration: async (input) =>
-        (await reach.call(input.name, input.action, input.input ?? {}, undefined, input.reason))
-          .text,
+        (
+          await reach.call(
+            input.name,
+            input.action,
+            input.input ?? {},
+            undefined,
+            input.reason,
+            input.replaces,
+          )
+        ).text,
     };
   }
 
@@ -417,9 +461,12 @@ export class CrewToolHooks {
       secrets,
       stops,
       feedback,
+      share,
     } = this.core.options;
     const browsers = this.core.options.browserDisabled?.(task.id) ? undefined : availableBrowsers;
-    const hasLoad = load?.available(machine) === true;
+    // A container is counted in the line once, as it starts, and no command in it waits there.
+    const hasLoad =
+      load?.available(machine) === true && !this.core.options.tasks.get(task.id)?.runsIn;
     // The command stays for cancel; its words on declaring a run come only with the line on.
     const schedulerOff = hasLoad && load?.scheduled?.(machine) === false;
     if (machine !== LOCAL_MACHINE_ID) {
@@ -458,6 +505,8 @@ export class CrewToolHooks {
     const taskStops = stops?.forTask(task.id);
     // Every crewmate here can draft a /feedback report (docs/feedback.md).
     const taskFeedback = feedback?.forTask(task.id);
+    // And can share a panel or runbook of the captain's (docs/listing-share.md).
+    const taskShare = share?.forTask(task.id);
     if (
       !browserRoute &&
       !reach &&
@@ -465,7 +514,8 @@ export class CrewToolHooks {
       !otherFiles &&
       !secretRequests &&
       !taskStops &&
-      !taskFeedback
+      !taskFeedback &&
+      !taskShare
     )
       return {};
     return {
@@ -484,6 +534,7 @@ export class CrewToolHooks {
         ...(secretRequests ? { secrets: secretRequests } : {}),
         ...(taskStops ? { stops: taskStops } : {}),
         ...(taskFeedback ? { feedback: taskFeedback } : {}),
+        ...(taskShare ? { share: taskShare } : {}),
       }),
     };
   }
@@ -493,7 +544,7 @@ export class CrewToolHooks {
     taskId: string,
     spec: Pick<
       import("../session/session").SessionSpec,
-      "tools" | "appCommands" | "appCommandTool" | "shellCommands" | "shell" | "cwd"
+      "appCommands" | "appCommandTool" | "shell" | "cwd"
     >,
     commitName?: (
       cwd: string,
@@ -504,13 +555,7 @@ export class CrewToolHooks {
     const taskCommands = this.core.options.taskCommands;
     // Commands its command tool runs are granted to no shell.
     if (taskCommands?.grantAppTools && !spec.appCommandTool) {
-      // Served commands, it holds them only in its shell; otherwise its
-      // shell is granted the bridged tools it is also served, and the
-      // command-only ones it holds there alone.
-      const bridged = spec.appCommands ?? [
-        ...spec.tools.filter((tool) => isBridgedAppTool(tool.name)),
-        ...(spec.shellCommands ?? []),
-      ];
+      const bridged = spec.appCommands ?? [];
       if (bridged.length > 0)
         shell = taskCommands.grantAppTools(taskId, bridged, (command) =>
           this.appCommandHome(taskId, command),
@@ -698,7 +743,12 @@ export class CrewToolHooks {
             (event.count ?? 0) > 0 ? (task.clientJobsSince ?? this.core.now()) : undefined;
           task.clientJob = (event.count ?? 0) > 0 ? event.job : undefined;
           if (event.count === undefined) this.clientEnded(task);
-          else this.core.jobEnds.clientNamed(task.id, event.tasks);
+          else
+            this.core.jobEnds.clientNamed(
+              task.id,
+              event.tasks,
+              this.core.updates.heldForUpdate(task.id),
+            );
           this.core.facts.broadcastCrewCounts();
           return;
         }
@@ -799,14 +849,15 @@ export class CrewToolHooks {
     | "onGithubWrite"
     | "onWebRead"
   > {
-    if (this.core.facts.isPersonalTask(task.id)) return {};
+    const record = this.core.options.tasks.get(task.id);
+    if (!holdsGithubPair(record, this.core.options.repos)) return {};
     // An unsafe data reader reaches where its project lives only through the
     // API pair, whose answers the gateway fences and whose writes all wait
     // for the captain: a workflow log or artifact would bring outside words
     // in unfenced (docs/agents-reach.md, "An unsafe data reader").
     // Its one way onto the web is web_read, whose pages come fenced and whose
     // new addresses wait for the captain once it holds something of theirs.
-    if (this.core.options.tasks.get(task.id)?.shape?.unsafe_data_reader === true) {
+    if (record?.shape?.unsafe_data_reader === true) {
       const { githubRead, githubWrite, webRead } = this.core.options;
       return {
         ...(githubRead
@@ -826,12 +877,7 @@ export class CrewToolHooks {
     // A task that works in place ships nothing; the one that closes a pull
     // request an abandoned task left open reads and writes where the project
     // lives, and nothing else (INF-549's sibling).
-    if (
-      this.core.facts.worksInPlace(task.id) &&
-      deliverableOf(this.core.options.tasks.get(task.id)) !== "operation"
-    ) {
-      const inPlace = this.core.options.tasks.get(task.id)?.shape?.in_place;
-      if (!isPullRepair(inPlace)) return {};
+    if (this.core.facts.worksInPlace(task.id) && deliverableOf(record) !== "operation") {
       const { githubRead, githubWrite } = this.core.options;
       return {
         ...(githubRead
@@ -870,27 +916,48 @@ export class CrewToolHooks {
                     input: import("@shared/changePresentation").StagedChangePresentation,
                   ) =>
                     this.core.crewmateCards.afterRedraw(task.id, () =>
-                      prepareChange(task.id, input),
+                      withCopyReadings(() => prepareChange(task.id, input)),
                     ),
                 }
               : {}),
             onOpenChange: (input: import("@shared/changePresentation").OpenChangeInput) =>
-              this.core.crewmateCards.afterRedraw(task.id, () => openChange(task.id, input)),
+              this.core.crewmateCards.afterRedraw(task.id, () =>
+                withCopyReadings(() => openChange(task.id, input)),
+              ),
             ...(prepareChange && mergeCardSteps && canPrepare && canShowMergeCard
               ? {
                   onShowMergeCard: async (
                     input: import("@shared/changePresentation").ShowMergeCardInput,
-                  ) =>
-                    this.core.crewmateCards.whileShowing(task.id, () =>
+                  ) => {
+                    const shown = await this.core.crewmateCards.whileShowing(task.id, () =>
                       // The showing mark is let go at the request's limit,
                       // so a stuck gate never stops the app's redraws.
-                      untilLimit(async () => {
-                        const steps = await mergeCardSteps(task.id, input.story);
-                        // A card written after the home gave up would race the redraw the mark kept apart.
-                        throwIfGivenUp();
-                        return this.core.crewmateCards.showMergeCard(task, steps, input.card);
-                      }),
-                    ),
+                      untilLimit(() =>
+                        withCopyReadings(async () => {
+                          const steps = await mergeCardSteps(task.id, input.story);
+                          // A card written after the home gave up would race the redraw the mark kept apart.
+                          throwIfGivenUp();
+                          return {
+                            branch: steps.branch,
+                            ...(await this.core.crewmateCards.showMergeCard(
+                              task,
+                              steps,
+                              input.card,
+                            )),
+                          };
+                        }),
+                      ),
+                    );
+                    const { said, reported } = await reportFromStory(
+                      this.core.options.tasks,
+                      task.id,
+                      shown,
+                      (text, summary, declared) =>
+                        this.core.turns.recordReportFromCommand(task, text, summary, declared),
+                    );
+                    if (reported) this.core.turns.storyReportedByCommand(task);
+                    return `${shown.answer}${said}`;
+                  },
                 }
               : {}),
             onCheckChange: async (input?: CheckChangeInput) => {
@@ -943,9 +1010,17 @@ export class CrewToolHooks {
     return {
       onLintPanel: (input) => personal.lint(input),
       onPlacePanel: (input) => this.placePanel(task, personal, input.id),
-      onCapturePanel: (input) => personal.capture({ id: input.id, taskId: task.id }),
+      onCapturePanel: (input, signal) =>
+        personal.capture({ id: input.id, taskId: task.id }, task.turn.stopOf(signal)),
       edits: (path) => personal.wrote(task.id, path),
     };
+  }
+
+  /** `capture_panel`'s made-up side, which a share uses (docs/listing-share.md, "A panel's pictures"). */
+  private panelPreviewHook(task: TaskRuntime): Pick<CrewmateSpec, "onPreviewPanel"> {
+    const draw = this.core.options.share?.previewPanel?.(task.id);
+    if (!draw) return {};
+    return { onPreviewPanel: (input, signal) => draw(input, task.turn.stopOf(signal)) };
   }
 
   /**
@@ -973,6 +1048,46 @@ export class CrewToolHooks {
     return result;
   }
 
+  /**
+   * What a crew request went at under Persistent, on the record: the line
+   * also says what the conversation runs at, which the record's reasoning
+   * and crew status read (`TaskDetail.reasoning`).
+   */
+  notePersistent(
+    taskId: string,
+    model: { provider: string; id: string; name?: string },
+    selection: PersistentSelection,
+  ): void {
+    const task = this.core.options.tasks.get(taskId);
+    if (!task) return;
+    startPersistentBudget(this.core, taskId, selection);
+    const text = persistentNote(model, selection);
+    const opened = task.model === `${model.provider}/${model.id}`;
+    this.core.options.tasks.note(taskId, text, {
+      news: true,
+      data: {
+        persistent: { ...selection, model: { provider: model.provider, id: model.id } },
+        ...(opened
+          ? {
+              effortOpened: {
+                model: task.model,
+                reasoning: {
+                  level: "max",
+                  ...(selection.sent === "persistent" ? { persistent: true } : {}),
+                },
+              },
+            }
+          : {}),
+      },
+    });
+    if (selection.reason)
+      this.core.options.broadcastEvent({
+        type: "firstmate_note",
+        taskId,
+        text: `${task.title}: ${text}`,
+      });
+  }
+
   noteSpeed(
     taskId: string,
     model: { provider: string; id: string },
@@ -980,7 +1095,16 @@ export class CrewToolHooks {
   ): void {
     const task = this.core.options.tasks.get(taskId);
     if (!task) return;
-    const fact = speedNoteSaid(model, selection);
+    const provider = catalogEntry(model.provider);
+    // A computer on an older version still sends Codex's `default` as a
+    // confirmation, after the same selection without one, whose line stands.
+    if (
+      selection.confirmed &&
+      provider?.speedOffer &&
+      !tierConfirmsSpeed(provider.speedOffer, selection.confirmed)
+    )
+      return;
+    const fact = speedNoteSaid(model, selection, provider);
     const text = englishOf(fact);
     this.core.options.tasks.note(taskId, fact, {
       news: true,
@@ -1008,8 +1132,10 @@ export class CrewToolHooks {
         task.lastTurnError = event.error;
         task.lastTurnCutOff = event.cutOff;
         task.lastTurnContextOverflow = event.contextOverflow;
+        task.lastTurnWindowTooSmall = event.windowTooSmall;
         task.lastTurnRefused = event.refused;
         task.lastTurnServerReason = event.serverReason;
+        task.lastTurnReplyRefused = event.replyRefused;
         task.lastTurnBypassWithheld = event.bypassWithheld;
         task.lastTurnCut = event.cut;
         task.lastTurnUnexpected = event.unexpected;
@@ -1059,7 +1185,7 @@ export class CrewToolHooks {
    * the same query the Firstmate and supervision read, so a crewmate can
    * search the backlog before filing a follow-up.
    */
-  private queryTasks(input: TaskQueryInput): Promise<{ rows: TaskQueryRow[]; total: number }> {
+  private queryTasks(input: TaskQueryInput): Promise<TaskQueryResult> {
     return queryTasksAsync(
       this.core.options.tasks,
       input,
@@ -1103,8 +1229,11 @@ export class CrewToolHooks {
     return {
       select: this.core.options.taskSelection,
       ...(this.core.options.windowUsage ? { windowUsage: this.core.options.windowUsage } : {}),
+      matches: this.core.options.taskMatches,
+      ...(this.core.options.readBatches ? { batches: this.core.options.readBatches } : {}),
       timeline: this.core.options.taskTimeline,
       time: this.core.options.taskTime,
+      ahead: this.core.options.taskAhead,
       pendingResponses: (taskId) => this.core.options.inbox.pendingResponses(taskId),
       cardWords: (taskId) => servedNewestWords(this.core.cards, taskId),
       projectFolder: (repoId) => this.core.options.repos.get(repoId)?.path,

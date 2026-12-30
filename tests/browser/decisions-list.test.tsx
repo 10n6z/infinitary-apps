@@ -9,7 +9,7 @@ import { DecisionsGroup } from "../../src/renderer/src/settings/DecisionsGroup";
 import { ModelsSection } from "../../src/renderer/src/settings/ModelsSection";
 import { DECISION_USES_WORDS } from "../../src/renderer/src/settings/modelsWords";
 import { type FakeBridge, fakeBridge } from "./bridge";
-import { shown } from "./devicesTab";
+import { button, shown } from "./devicesTab";
 import { freshHome } from "./freshHome";
 
 /**
@@ -121,13 +121,14 @@ test("a Codex subscription alone lists every decision choice, each locked one wi
   ]);
   const openrouter = text('[data-decision-provider="openrouter"]');
   expect(openrouter).toContain(m.settingsDecisionsModelCount({ count: 48 }));
-  expect(openrouter).toContain(m.settingsDecisionsNeedSignIn({ provider: "OpenRouter" }));
+  // What each needs is its step's own description, shown on rest (INF-17677, candidate 23).
+  const needOf = (id: string) =>
+    document.querySelector(`[data-decision-unlock="${id}"]`)?.getAttribute("aria-description");
+  expect(needOf("openrouter")).toBe(m.settingsDecisionsNeedSignIn({ provider: "OpenRouter" }));
   expect(text('[data-decision-provider="opencode-go"]')).toContain(
     m.settingsDecisionsModelCount({ count: 3 }),
   );
-  expect(text('[data-decision-provider="jev"]')).toContain(
-    m.settingsDecisionsNeedKey({ vendor: "TypeSafe" }),
-  );
+  expect(needOf("jev")).toBe(m.settingsDecisionsNeedKey({ vendor: "TypeSafe" }));
   // Nothing locked can be picked: only Auto and A specific model are radios.
   expect(
     [...document.querySelectorAll('[role="radio"]')].map((radio) =>
@@ -187,12 +188,9 @@ test("the key dialog stays open with the refusal until the key is kept, and only
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
   set?.call(field, "made-up-jev-key");
   field.dispatchEvent(new Event("input", { bubbles: true }));
-  const act = () =>
-    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-      (button) => button.textContent === DECISION_USES_WORDS.turnOn,
-    );
-  await expect.poll(() => act()?.disabled).toBe(false);
-  act()?.click();
+  const act = () => button(document.body, DECISION_USES_WORDS.turnOn);
+  await expect.poll(() => act().disabled).toBe(false);
+  act().click();
   await expect
     .poll(() => text("[data-decision-key-problem]"))
     .toBe(m.settingsDecisionsKeyNotKept());
@@ -200,7 +198,7 @@ test("the key dialog stays open with the refusal until the key is kept, and only
   expect(writes).toEqual([]);
 
   keySaved = true;
-  act()?.click();
+  act().click();
   await expect.poll(() => field.isConnected).toBe(false);
   expect(keys).toEqual([
     ["jev", "made-up-jev-key"],

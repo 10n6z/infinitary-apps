@@ -1,29 +1,4 @@
 ---
-source:
-  start:
-    "989446edf4bba757"
-  "#what-you-need":
-    "d78ccea7d31cbdb1"
-  "#1-install-infinitary":
-    "a8986359157edc55"
-  "#2-start-it":
-    "d6ffbe816713fc8e"
-  "#3-let-your-other-computer-in":
-    "c72bf6daf023e320"
-  "#4-make-a-link":
-    "fc29f647be5f206e"
-  "#5-join-from-your-other-computer":
-    "f6f020334a5a6d56"
-  "#6-connect-a-subscription":
-    "303332e2e33e7a8c"
-  "#if-your-other-computer-already-has-a-first-mate":
-    "41015fc5fef7876c"
-  "#update-it":
-    "41575f59aa644820"
-  "#stop-it":
-    "410b23e22dddaa67"
-  "#when-something-goes-wrong":
-    "9db394d22bbb29b6"
 title: Una computadora sin pantalla
 description: Inicia Infinitary con un comando en un servidor Linux u otra computadora frente a la que no se sienta nadie, para que tu primer oficial viva ahí, y contrólalo desde tu Mac, tu computadora Linux o tu PC con Windows.
 ---
@@ -41,6 +16,11 @@ Son cuatro pasos en la computadora sin pantalla y luego dos en tu otra computado
 5. Pega el enlace en Infinitary en tu otra computadora.
 6. Conecta una suscripción desde tu otra computadora.
 
+Infinitary también puede hacer esta configuración por ti.
+En su primer inicio en tu otra computadora, elige **Otra computadora** y escribe la dirección que usas con SSH para la computadora sin pantalla, como `you@vps`.
+Consulta [Configurarlo en otra computadora](/es/first-launch/#set-it-up-on-another-computer).
+Esta página hace la misma configuración a mano, con comandos.
+
 ## Lo que necesitas {#what-you-need}
 
 - **Una computadora Linux con procesador x64 o ARM64 y systemd**, como Ubuntu o Fedora.
@@ -54,7 +34,7 @@ Son cuatro pasos en la computadora sin pantalla y luego dos en tu otra computado
   Si ya configuraste un primer oficial ahí, consulta [Si tu otra computadora ya tiene un primer oficial](#if-your-other-computer-already-has-a-first-mate).
 - **Una suscripción de IA.**
   Inicias sesión en ella desde tu otra computadora al final.
-  Si usas Claude, instala primero Claude Code en la computadora sin pantalla.
+  Puedes instalar Claude Code desde tu otra computadora en Configuración → Inteligencia.
 
 ## 1. Instalar Infinitary {#1-install-infinitary}
 
@@ -69,6 +49,22 @@ sudo apt install ./infinitary-*.deb
 
 En Fedora, instala el .rpm de la misma forma, con `sudo dnf install ./infinitary-*.rpm`.
 El paquete también instala git y Xvfb, que Infinitary necesita para ejecutarse ahí.
+
+En NixOS, instálalo desde la configuración de tu sistema.
+Copia en esa página el enlace de la receta de Nix y guarda la receta junto a tu configuración:
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+Agrega el paquete a esa configuración y luego ejecuta `sudo nixos-rebuild switch`:
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+La receta también trae git y Xvfb.
+Si tu configuración es un flake en un repositorio de git, ejecuta primero `git add` con la receta, porque Nix solo lee los archivos que git conoce.
 
 En otro sistema Linux x64 o ARM64, descarga el AppImage y permite que se ejecute con `chmod +x`.
 Necesita git, Xvfb y FUSE 2 instalados, y bibliotecas que tiene un escritorio y que a un servidor suelen faltarle, como GTK 3.
@@ -128,14 +124,16 @@ Vuelve a ejecutar el comando para obtener uno nuevo.
 ## 5. Unirte desde tu otra computadora {#5-join-from-your-other-computer}
 
 1. Abre Infinitary en tu otra computadora por primera vez.
-2. Elige **Pegar su enlace**, pega el enlace y presiona **Continuar**.
-3. Infinitary pregunta una vez si quieres controlar a tu primer oficial desde ahí.
+   Tu primer oficial pregunta dónde debe vivir.
+2. Elige **Una que ya funciona**.
+3. Elige **Pegar su enlace**, pega el enlace y presiona **Continuar**.
+4. Infinitary pregunta una vez si quieres controlar a tu primer oficial desde ahí.
    Presiona **Controlarlo desde aquí**.
 
 Tu otra computadora ahora muestra a tu primer oficial.
 Sus tarjetas, tareas y conversación se quedan en la computadora sin pantalla.
 
-En lugar de un enlace, puedes elegir **Unirse por su dirección** y escribir la dirección con la que inicias sesión en esa computadora por SSH, como `you@vps`.
+En lugar de un enlace, puedes elegir **Unirse por su dirección**, también en **Una que ya funciona**, y escribir la dirección con la que inicias sesión en esa computadora por SSH, como `you@vps`.
 Infinitary entonces le pide un enlace por sí solo al Infinitary que se ejecuta ahí.
 Desde una PC con Windows, esa computadora debe dejar entrar tu clave SSH, ya que una PC con Windows no pide ninguna contraseña.
 
@@ -148,8 +146,11 @@ Consulta [Primer inicio](/es/first-launch/#connect-a-subscription).
 
 ## Si tu otra computadora ya tiene un primer oficial {#if-your-other-computer-already-has-a-first-mate}
 
-Cuando una suscripción responde en una computadora, esta ya no muestra su primer inicio, así que no puede pegar un enlace.
-En su lugar, conserva ese primer oficial y múdalo a la computadora sin pantalla:
+Cuando una suscripción responde en una computadora, esta ya no muestra su primer inicio.
+Para conservar ese primer oficial y controlar también el de la computadora sin pantalla, abre Configuración → **Dispositivos** y, en **Añadir otro primer oficial**, elige **Pegar su enlace** o **Unirse por su dirección**.
+Consulta [Mantener varios primeros oficiales](/es/your-other-computers/#keep-several-first-mates).
+
+Para tener un solo primer oficial, muda en su lugar el que tienes a la computadora sin pantalla:
 
 1. Agrégale la computadora sin pantalla, como en [Agregar una computadora](/es/your-other-computers/#add-a-computer).
 2. En la fila de esa computadora, activa [Ejecuta a tu primer oficial](/es/your-other-computers/#move-your-first-mate).
@@ -161,6 +162,9 @@ Vuelves a iniciar sesión ahí en tus suscripciones, y los [Secretos](/es/secret
 
 Instala el paquete nuevo de la misma forma que en el paso 1.
 Infinitary ahí nota la versión nueva, se detiene y vuelve a iniciarse con ella por sí solo.
+
+En NixOS, guarda la receta nueva sobre la anterior como en el paso 1 y ejecuta `sudo nixos-rebuild switch`.
+Luego ejecuta `infinitary start-at-boot` otra vez: hasta entonces, ahí sigue funcionando la versión anterior.
 
 Para permitir que un paquete de Ubuntu o Fedora se actualice sin contraseña, elige **Ejecutar por SSH** junto al comando en la fila de actualización del equipo de tu primer oficial.
 Revisa la cuenta, la dirección y el comando, introduce la contraseña de administrador y elige **Ejecutar comando**.
@@ -198,5 +202,8 @@ La tarjeta desaparece de todas las ventanas en cuanto se abre Secretos.
   Comprueba que ambas computadoras estén en la misma red privada y que el puerto 47623 tenga paso, como en el paso 3.
 - **Infinitary se detuvo y no sabes por qué.**
   `infinitary status` dice por qué se detuvo la última vez, y el log que nombró `infinitary start-at-boot` dice el resto.
+- **Una tarea espera a macOS en una Mac que nadie usa en persona.**
+  macOS pregunta en la pantalla de esa Mac, y la tarea nombra la pregunta.
+  Consulta [macOS pregunta por archivos o carpetas](/es/troubleshooting/#macos-asks-about-files-or-folders).
 
 Consulta también [Tus otras computadoras](/es/your-other-computers/) y [Solución de problemas](/es/troubleshooting/).

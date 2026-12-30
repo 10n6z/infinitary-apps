@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { batchRecordSchema } from "./batches";
+import { batchAsksSchema, batchRecordSchema } from "./batches";
 import { contributionDestinationSchema, contributionRouteSchema } from "./contributions";
 import { contributorDisclosureSchema } from "./contributorDisclosure";
 import { costLimitSchema } from "./costLimit";
@@ -11,6 +11,7 @@ import { englishOf, type Said, type SaidPart, said } from "./i18n/said";
 import { placementRequirementsSchema } from "./placement";
 import { repoFileSettingsSchema } from "./projectFiles";
 import { rigorSchema } from "./rigor";
+import { runsInSchema } from "./runsIn";
 import { goesIntoOwnBranch, type WorkingBranchProject, workingBranchSchema } from "./workingBranch";
 
 /**
@@ -117,6 +118,18 @@ export const repoDeliverySchema = z.enum(["direct-pr", "queue-pr", "local-only"]
 export type RepoDelivery = z.infer<typeof repoDeliverySchema>;
 
 export type PullRequestDelivery = Exclude<RepoDelivery, "local-only">;
+
+/**
+ * A project change that moves where its code lives (its address) or where
+ * its changes go (the original project or the fork). The first mate asks
+ * these only on the app's exact-change card, which names the old and the
+ * new target, whatever the captain's words were (INF-5349).
+ */
+export function placeChange(
+  patch: Pick<RepoPolicyPatch, "origin" | "contributionDestination"> | undefined,
+): boolean {
+  return patch?.origin !== undefined || patch?.contributionDestination !== undefined;
+}
 
 export function opensPullRequest(
   delivery: string | null | undefined,
@@ -365,6 +378,18 @@ export const repoPolicyPatchSchema = z
      * a repository's own settings file never does (`PROJECT_FILE_GRANTS`).
      */
     decisionCards: decisionCardsSchema.optional(),
+    /**
+     * Settings → Projects' Show a note when work merges on its own
+     * (docs/card-authoring.md, "Merge notes turned off"): false shows no
+     * note for a merge here that no click of the person's made.
+     */
+    mergeNotes: z.boolean().optional(),
+    /**
+     * Settings → Projects' Runs in (docs/worker-environments.md, "In the
+     * app"): what the crew's commands run in for work that starts from now
+     * on. Null is a working copy, a choice of its own and never "unchanged".
+     */
+    runsIn: runsInSchema.optional(),
     rigor: rigorSchema.nullable().optional(),
     costLimit: costLimitSchema.nullable().optional(),
     scope: z.string().nullable().optional(),
@@ -417,7 +442,7 @@ export const repoPolicyPatchSchema = z
   .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
     // i18n-exempt: a tool answer served to the first mate
     message:
-      "pass delivery, autonomy, decisionCards, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, workingBranch, forgeAccount, or several",
+      "pass delivery, autonomy, decisionCards, mergeNotes, runsIn, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, workingBranch, forgeAccount, or several",
   });
 export type RepoPolicyPatch = z.infer<typeof repoPolicyPatchSchema>;
 
@@ -535,6 +560,19 @@ export const repoViewSchema = z.object({
    */
   decisionCards: decisionCardsSchema.optional(),
   /**
+   * Whether work that merges here with no click of the person's leaves a
+   * note. A home with the setting always sends it; its absence means an
+   * older home, which always leaves one and gets no row.
+   */
+  mergeNotes: z.boolean().optional(),
+  /**
+   * What its crew's commands run in, as saved: null for a working copy, or a
+   * container runtime's name, which a newer build may have added. A home with
+   * the setting always sends it; its absence means an older home, which has
+   * working copies alone and gets no Runs in row.
+   */
+  runsIn: z.string().nullable().optional(),
+  /**
    * The repository's standing delivery rigor (delivery rigor phase 3), set
    * by talking or Settings → Projects; null = the host derives it per task
    * from the posture and the intelligence tier (`rigorFor` in `./rigor.ts`).
@@ -554,6 +592,11 @@ export const repoViewSchema = z.object({
    * while there is either (docs/forge.md, "Batches of your own").
    */
   batch: batchRecordSchema.optional(),
+  /**
+   * Batch controls saved until a turn at the project's batches carries them out, and the last
+   * start that failed (docs/forge.md, "Batch controls").
+   */
+  batchAsks: batchAsksSchema.optional(),
   /**
    * The record that the project runs no pull request checks, while it has
    * one; absent, its changes' checks hold their merge (docs/forge.md, "A
@@ -671,6 +714,12 @@ export const repoSetupResultSchema = z.object({
   created: z.boolean(),
   initializedGit: z.boolean().optional(),
   createdInitialCommit: z.boolean().optional(),
+  /**
+   * The person's git signs commits, and the first commit could not be signed
+   * (`unanswered`: the signer gave no answer in time), so it was written
+   * unsigned under the app's name (`src/core/workspace/firstCommit.ts`).
+   */
+  firstCommitNotSigned: z.object({ unanswered: z.boolean() }).optional(),
   accountAccessFailed: projectAccountChoicesSchema.optional(),
   /**
    * The folder a removed project left in the projects folder, linked where it

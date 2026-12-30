@@ -9,6 +9,9 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { presentationBodyLimit, presentationCommentLimit } from "../../src/core/forge/presentation";
+import { fileAnswer } from "./githubStubFiles";
+import { appLimits } from "./githubStubLimits";
+import { runningRuns } from "./githubStubRuns";
 import {
   type GitHubStub,
   STUB_REVIEW_REFUSAL,
@@ -91,6 +94,7 @@ export async function startGitHubStub(
 ): Promise<GitHubStub> {
   const webHost = options.host ?? "github.com";
   const log: string[] = [];
+  const writes: string[] = [];
   const openedIssues: Array<{ path: string; body: string }> = [];
   /** The open issue's state, which a PATCH closes or opens again. */
   let openIssueState: "open" | "closed" = "open";
@@ -131,18 +135,6 @@ export async function startGitHubStub(
   // The default branch's version follows its check files, as a commit id follows its tree, so
   // two stand-ins with different files never share the app's answer for one version.
   let checkFilesVersion = createHash("sha1").update("{}").digest("hex");
-  const fileAnswer = (text: string | undefined, path: string) =>
-    text === undefined
-      ? { status: 404, json: { message: "Not Found" } }
-      : {
-          status: 200,
-          json: {
-            type: "file",
-            path,
-            encoding: "base64",
-            content: Buffer.from(text).toString("base64"),
-          },
-        };
   const dispatches: StubDispatch[] = [];
   const cancelledRuns = new Set<number>();
   let anyPull: StubPull | null = null;
@@ -164,8 +156,10 @@ export async function startGitHubStub(
     { name: "linux-checks", status: "completed", conclusion: "success" },
   ];
   let evidenceHead: string | undefined;
+  const evidenceRuns = runningRuns();
   let workflowReadFailure: { status: number; message: string } | undefined;
   const pullReadFailures = new Map<number, { status: number; message: string }>();
+  const pullReadHolds = new Map<number, { asked: number; released: Promise<void> }>();
   const measurementZip = readFileSync("tests/fixtures/forge/measurement.zip");
   let rejected = false;
   let device: {
@@ -199,9 +193,12 @@ export async function startGitHubStub(
       refresh_token_expires_in: 15_897_600,
     };
   };
+  /** The projects the person starred on GitHub, `owner/name`. */
+  let starred: readonly string[] = [];
   let projects = [{ fullName: "octo/meterlab", private: true, updatedAt: "2026-09-20T10:00:00Z" }];
   /** Further accounts (`addAccount`), by the token each one's sign-in carries. */
   const accounts = new Map<string, StubAccount>();
+  const limits = appLimits();
   const signedRequests: { request: string; token: string }[] = [];
   const listed = (list: { fullName: string; private?: boolean; updatedAt?: string }[]) =>
     list.map((project) => ({
@@ -217,6 +214,8 @@ export async function startGitHubStub(
   let onBranchDelete: (branch: string) => void = () => {};
   const deletedBranches: string[] = [];
   let openedChecks: StubCheckRun[] | undefined;
+  /** A pushed branch's own checks, by the commit they run at. */
+  const commitChecks = new Map<string, StubCheckRun[]>();
   let openedReview: StubReview | undefined;
   let openedFiles: string[] | undefined;
   const readied: number[] = [];
@@ -295,6 +294,15 @@ export async function startGitHubStub(
 
   const server: Server = createServer((req, res) => {
     void read(req)
+      .then(async (bytes) => {
+        const numbered = /\/pulls\/(\d+)$/.exec(req.url ?? "")?.[1];
+        const hold = req.method === "GET" && numbered && pullReadHolds.get(Number(numbered));
+        if (hold) {
+          hold.asked += 1;
+          await hold.released;
+        }
+        return bytes;
+      })
       .then((bytes) => {
         const raw = bytes.toString("utf8");
         const url = new URL(req.url ?? "/", "http://stub");
@@ -305,6 +313,8 @@ export async function startGitHubStub(
         const enterprise = /^\/api\/v3(?=\/)/.test(url.pathname);
         const method = req.method ?? "GET";
         log.push(`${method} ${url.pathname}`);
+        if (method !== "GET" && !(path === "/graphql" && isGraphqlRead(raw)))
+          writes.push(`${method} ${url.pathname}`);
         const send = (status: number, json: unknown) => {
           res.writeHead(status, { "content-type": "application/json" });
           res.end(JSON.stringify(json));
@@ -401,6 +411,11 @@ export async function startGitHubStub(
         signedRequests.push({ request: `${method} ${url.pathname}`, token });
         /** The further account this request's sign-in is, if it is one. */
         const account = accounts.get(token);
+        const refused = limits.refusal(path, token);
+        if (refused) {
+          send(refused.status, { message: refused.message });
+          return;
+        }
         // INF-285 F4: native evidence uses the same local endpoint override as the API.
         if (webHost === "github.com" && method === "POST" && path === "/user-attachments/assets") {
           const projectId = Number(url.searchParams.get("repository_id"));
@@ -438,6 +453,12 @@ export async function startGitHubStub(
               ? { login: account.login, id: account.id }
               : { login: STUB_LOGIN, id: STUB_USER_ID, name: STUB_NAME },
           );
+          return;
+        }
+        // GitHub answers a star with 204 and no body, and none with 404.
+        if (method === "GET" && path.startsWith("/user/starred/")) {
+          if (starred.includes(path.slice("/user/starred/".length))) res.writeHead(204).end();
+          else send(404, { message: "Not Found" });
           return;
         }
         if (method === "GET" && path === "/user/repos") {
@@ -700,6 +721,7 @@ export async function startGitHubStub(
             conclusion: "failure",
             html_url: `https://${webHost}/${owner}/${name}/actions/runs/10`,
           };
+          if (evidenceRuns.answer(rest, run, send)) return;
           const job = {
             id: 20,
             run_id: 10,
@@ -1001,7 +1023,7 @@ export async function startGitHubStub(
             merge_commit_sha: pull.merged ? mergedShaOf(pull) : null,
             draft: pull.draft === true,
             node_id: `PR_${number}`,
-            user: { login: "octo-crew" },
+            user: pull.author ?? { login: "octo-crew" },
             base: { ref: "main" },
             mergeable: undecided ? null : !conflict,
             mergeable_state: undecided
@@ -1063,7 +1085,8 @@ export async function startGitHubStub(
           });
           // Checks that finished on an earlier head say nothing of this one: its own start again.
           const moved = own?.checksHead !== undefined && own.checksHead !== sha;
-          const runs = own ? (moved ? (openedChecks ?? checkRuns) : own.checks) : checkRuns;
+          const pushed = own ? openedChecks : commitChecks.get(sha);
+          const runs = own && !moved ? own.checks : pushed;
           const listed = (runs ?? checkRuns).map(({ run, ...check }) =>
             run === undefined ? check : { ...check, check_suite: { id: run } },
           );
@@ -1414,6 +1437,7 @@ export async function startGitHubStub(
       INFINITARY_GITHUB_ENTERPRISE_API_URL: `${base}/api/v3`,
     },
     requests: () => [...log],
+    writes: () => [...writes],
     openedIssues: () => [...openedIssues],
     commentsOn: (number) => (issueComments.get(number) ?? []).map((row) => row.body),
     openIssueState: () => openIssueState,
@@ -1474,6 +1498,9 @@ export async function startGitHubStub(
     serveNext: (pull) => {
       queued.push({ ...pull });
     },
+    serveAttachment: (address, { bytes, type }) => {
+      evidence.set(address.split("/").at(-1) as string, { bytes, mediaType: type });
+    },
     serveNumbered(pull: {
       number: number;
       branch: string;
@@ -1487,6 +1514,7 @@ export async function startGitHubStub(
       draft?: boolean;
       files?: string[];
       readyReview?: StubReview;
+      author?: { login: string; id: number };
     }) {
       opened.set(pull.branch, { ...pull });
     },
@@ -1514,10 +1542,23 @@ export async function startGitHubStub(
       if (failure) pullReadFailures.set(number, failure);
       else pullReadFailures.delete(number);
     },
+    holdPullReads: (number) => {
+      let release = () => {};
+      const hold = { asked: 0, released: new Promise<void>((resolve) => (release = resolve)) };
+      pullReadHolds.set(number, hold);
+      return {
+        waiting: () => hold.asked,
+        release: () => {
+          pullReadHolds.delete(number);
+          release();
+        },
+      };
+    },
     reruns: () => [...reruns],
     cancelledCheckRuns: () => [...cancelledCheckRuns],
-    serveWorkflowEvidence: (headSha) => {
+    serveWorkflowEvidence: (headSha, running) => {
       evidenceHead = headSha;
+      evidenceRuns.set(running);
     },
     rejectSignIn: () => {
       rejected = true;
@@ -1559,9 +1600,13 @@ export async function startGitHubStub(
         updatedAt: project.updatedAt ?? "2026-09-20T10:00:00Z",
       }));
     },
+    setStarred: (next) => {
+      starred = next;
+    },
     addAccount: (next) => {
       accounts.set(next.token, { ...next, projects: [...next.projects] });
     },
+    limitApps: limits.set,
     signedRequests: () => signedRequests.map((entry) => ({ ...entry })),
     setOpenChanges: (next) => {
       openChanges = next;
@@ -1585,6 +1630,9 @@ export async function startGitHubStub(
         closed: pull.closed === true,
         draft: pull.draft === true,
       })),
+    setCommitChecks: (sha, runs) => {
+      commitChecks.set(sha, runs);
+    },
     setOpenedChecks: (runs) => {
       openedChecks = runs;
     },
@@ -1617,6 +1665,18 @@ export async function startGitHubStub(
   };
 }
 
+/** Whether a GraphQL request only asks: its operation is a query, named or not. Anything unread counts as a write. */
+function isGraphqlRead(body: string): boolean {
+  try {
+    const { query } = JSON.parse(body) as { query?: unknown };
+    return (
+      typeof query === "string" && /^\s*(?:query\b|\{)/.test(query) && !/\bmutation\b/.test(query)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A workflow run's status from its check runs, as GitHub reads one: finished
  * once every check run is, in progress once a machine runs one, and otherwise
@@ -1638,6 +1698,8 @@ export function seedGitHubSignIn(
   userDataDir: string,
   token = GITHUB_STUB_KEY,
   host = "github.com",
+  /** GitHub's number for the account, as a sign-in made since numbers were kept holds it. */
+  user?: number,
 ): void {
   const dir = join(userDataDir, "forges", host);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -1647,7 +1709,7 @@ export function seedGitHubSignIn(
   const server = host === "github.com" ? {} : { kind: "github", gitUser: "x-access-token" };
   writeFileSync(
     file,
-    `${JSON.stringify({ token, scopes: ["repo"], login: STUB_LOGIN, createdAt: 1, ...server })}\n`,
+    `${JSON.stringify({ token, scopes: ["repo"], login: STUB_LOGIN, createdAt: 1, ...server, ...(user === undefined ? {} : { user: String(user) }) })}\n`,
     { mode: 0o600 },
   );
 }

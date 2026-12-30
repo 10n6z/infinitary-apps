@@ -15,6 +15,7 @@ import { DEFAULT_USAGE_QUERY, USAGE_TASK_PAGE } from "@shared/usage";
 import type { TestProject } from "vitest/node";
 import { absentKeychain } from "../../src/core/host";
 import { type Core, startCore } from "../../src/core/index";
+import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import type { CrewStory, FreshHomeAnswers, StoryPush } from "./browserProvided";
 
@@ -56,40 +57,40 @@ export type HomePolicy = Record<string, unknown>;
 
 /**
  * The reads with arguments the window sends a fresh home, each with the
- * request it sends: what Usage opens on.
+ * request it sends: what Usage and Community open on.
  */
 const ASKED: HomeRead[] = [
   ["inf:usage:summary", [DEFAULT_USAGE_QUERY]],
   ["inf:usage:tasks", [{ ...DEFAULT_USAGE_QUERY, limit: USAGE_TASK_PAGE }]],
   ["inf:usage:task-costs", [{ period: DEFAULT_USAGE_QUERY.period }]],
+  ["inf:settings:listings:find", [{ words: "", each: true, read: "newest" }]],
+  ["inf:settings:listings:find", [{ words: "", each: true }]],
 ];
 
 /**
  * The environment the core reads at boot, as the journeys' launcher sets it:
- * no model catalog download, and an update source that answers nothing, so
- * the boot reaches no network.
+ * no model catalog download, and an update source and a shared list that
+ * answer nothing, so the boot reaches no network.
  */
 const OFFLINE: Record<string, string> = {
   PI_OFFLINE: "1",
   INFINITARY_UPDATE_TARGETS_URL: "http://127.0.0.1:9/targets",
   INFINITARY_UPDATE_RELEASES_URL: "http://127.0.0.1:9/releases",
+  INFINITARY_LISTINGS_URL: "http://127.0.0.1:9/index.json",
 };
 
 /**
  * The environment a boot reads beside `OFFLINE`, as the journeys' launcher
- * gives the app a throwaway HOME and a Claude client of the test's own
- * (tests/e2e/launch.ts): a home folder of its own, `userHome`, so the core
- * reads no Claude login of this computer's (`~/.claude`), and a Claude Code
- * that is not there, which the core takes as no client and never looks past
- * (`resolveClaudeExecutable`). So a home reads the same on a computer with
- * Claude Code as on one without, its Claude chip saying to install it, and
- * no boot runs this computer's own.
+ * gives the app a throwaway HOME (tests/e2e/launch.ts). Both client paths
+ * must be absent: the Subscriptions read checks both programs' versions,
+ * and without explicit overrides it could run this computer's own.
  */
 function bootEnv(userHome: string): Record<string, string> {
   return {
     ...OFFLINE,
     HOME: userHome,
     INFINITARY_CLAUDE_CLI: join(userHome, "no-claude-code", "claude"),
+    INFINITARY_CODEX_CLI: join(userHome, "no-codex-cli", "codex"),
   };
 }
 
@@ -220,6 +221,8 @@ async function bootAndRead<T>(
       await core.dispose();
       await core.services.workspace.poolSettled();
       await core.services.workspace.deletionsSettled();
+      // An account's catalog refresh still running would put the removed home back.
+      await catalogRefreshesSettled();
     }
     return [answers, played];
   } finally {

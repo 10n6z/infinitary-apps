@@ -10,6 +10,7 @@ import {
 } from "@shared/secrets";
 import { placedSecretTakeAnswerSchema, placedSecretUseAnswerSchema } from "@shared/workSecrets";
 import { describe, expect, it, vi } from "vitest";
+import { copyNode } from "../../../tests/helpers/copyNode";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CONTRACT_CHANGES, listsChange } from "../connection/contractChanges";
@@ -26,9 +27,10 @@ import { SecretsSettings } from "./settings";
 // and a Linux computer that run work): Allow for this task covers a task's
 // later runs with the same secrets on the computer that runs work it was
 // pressed for, with no card, passing every saved rule first and running in
-// place so the files beside a script load; another secret, task or computer,
-// a closed task and a restarted home each ask; and a computer without the
-// contract change keeps today's card. Since INF-15946's approved plan, part 2,
+// place so the files beside a script load; another secret, task or computer
+// and a closed task each ask; and a computer without the contract change
+// keeps today's card. Since INF-17050, the captain's choice, it holds through
+// the home's restarts. Since INF-15946's approved plan, part 2,
 // which the captain asked for, any program in the task is covered, not only
 // the program that first ran. The home's
 // Secrets and the work computer's command are the real owners, joined by the
@@ -142,6 +144,10 @@ function workComputer(
     withoutAlwaysAllowed?: boolean;
     /** Lists no `secret-task-any-program`, as a computer on an older build. */
     withoutTaskAnyProgram?: boolean;
+    /** Lists no `secret-library-not-loaded`, as a computer on an older build. */
+    withoutLibrary?: boolean;
+    /** False where the home lists no `secret-library-not-loaded`, so it refuses the fact. */
+    homeReadsLibrary?: boolean;
     /** False where the home lists no `secret-use-failure`, so it refuses a typed reason. */
     homeReadsFailure?: boolean;
     /** Each take answer as it crosses the work route, before that computer parses it. */
@@ -165,6 +171,7 @@ function workComputer(
       (!options.withoutRunFiles || name !== "secret-run-files") &&
       (!options.withoutFirstInPlace || name !== "secret-first-run-in-place") &&
       (!options.withoutFailure || name !== "secret-use-failure") &&
+      (!options.withoutLibrary || name !== "secret-library-not-loaded") &&
       (!options.withoutAlwaysAllowed || name !== "secret-always-allowed") &&
       (!options.withoutTaskAnyProgram || name !== "secret-task-any-program"),
   );
@@ -199,6 +206,7 @@ function workComputer(
     ...(options.homeReadsRunFiles === false ? {} : { takesFilesRemoved: () => true }),
     takesCheckedAgain: () => true,
     takesFailure: () => options.homeReadsFailure !== false,
+    takesLibraryNotLoaded: () => options.homeReadsLibrary !== false,
   });
 }
 
@@ -392,22 +400,39 @@ describe("Allow for this task on a computer that runs work", () => {
     },
   );
 
-  it("ends when its task closes or the home restarts, then asks again", BUDGET, async () => {
+  it("ends when its task closes, then asks again", BUDGET, async () => {
     const h = home();
     await h.settings.put(secret("deploy-key", "Deploy key"));
     const f = await folder();
-    const asks = async (id: string) =>
-      expect(
-        (await workComputer(h, BUILD_MAC).inject(f.use(id, ["/bin/sh", "check.sh"]))).state,
-      ).toBe("waiting");
-
     await allowForTask(h, workComputer(h, BUILD_MAC), f);
     await h.settings.taskClosed(TASK);
-    await asks("after-close");
+    expect(
+      (await workComputer(h, BUILD_MAC).inject(f.use("after-close", ["/bin/sh", "check.sh"])))
+        .state,
+    ).toBe("waiting");
+  });
 
-    await allowForTask(h, workComputer(h, BUILD_MAC), f, "second");
+  it("holds through the home's restart, on that computer alone", BUDGET, async () => {
+    const h = home();
+    await h.settings.put(secret("deploy-key", "Deploy key"));
+    const f = await folder();
+    await allowForTask(h, workComputer(h, BUILD_MAC), f);
     h.restart();
-    await asks("after-restart");
+    const again = await workComputer(h, BUILD_MAC).inject(
+      f.use("after-restart", ["/bin/sh", "check.sh"]),
+    );
+    await h.settled(again.request);
+    expect(await h.state(again.request)).toBe("completed");
+    const other = await workComputer(h, LINUX_BOX).inject(
+      f.use("other-computer", ["/bin/sh", "check.sh"]),
+    );
+    expect(other.state).toBe("waiting");
+    // INF-18859's approved plan: the card says why a task with a yes still asks.
+    expect(h.cards.at(-1)?.body).toContain("Your yes to this task covered another computer.");
+    const here = await h.settings
+      .commandFor({ task: TASK })
+      .inject(f.use("here", ["/bin/sh", "check.sh"]));
+    expect(here.state).toBe("waiting");
   });
 
   it("meets every saved rule first: a Never saved later refuses the run", BUDGET, async () => {
@@ -506,7 +531,7 @@ describe("Allow for this task on a computer that runs work", () => {
       ).toMatchObject({ decision: "allow" });
       // A new file, not one rewritten in place, which macOS would kill for its cached signature.
       await rm(program);
-      await copyFile(process.execPath, program);
+      await copyNode(program);
       await chmod(program, 0o755);
       const cards = h.cards.length;
       const other = await there.inject(f.use("other-content", [program, ...code]));
@@ -553,6 +578,8 @@ describe("Allow for this task on a computer that runs work", () => {
       );
       expect(answers.length).toBeGreaterThan(0);
       for (const answer of answers) expect(answer).not.toHaveProperty("inPlace");
+      // INF-18859's approved plan: the card says why a task with a yes still asks.
+      expect(h.cards.at(-1)?.body).toContain("Your yes to this task did not cover this request.");
       expect(await f.ran()).toEqual(["upload --beta"]);
     },
   );
@@ -652,6 +679,48 @@ describe("Allow for this task on a computer that runs work", () => {
             homeReads ? { reason: "missing-beside" } : undefined,
           );
           expect(await f.ran()).toEqual([]);
+        },
+      );
+
+  // Intent: SCR-394, rebuilt as the captain chose: a run there that the loader
+  // ends for a library says so at home too, and neither side sends the other a
+  // field its build refuses (`secret-library-not-loaded.md`).
+  for (const computerReads of [true, false])
+    for (const homeReads of [true, false])
+      it(
+        `${computerReads && homeReads ? "says a library was not loaded" : "says nothing of a library"} with ${computerReads ? "a current" : "an older"} computer and ${homeReads ? "a current" : "an older"} home`,
+        BUDGET,
+        async () => {
+          const h = home();
+          await h.settings.put(secret("deploy-key", "Deploy key"));
+          const asked: unknown[] = [];
+          const answers: unknown[] = [];
+          const there = workComputer(h, BUILD_MAC, TASK, {
+            withoutLibrary: !computerReads,
+            homeReadsLibrary: homeReads,
+            asked,
+            answers,
+          });
+          const f = await folder();
+          await writeFile(
+            join(f.cwd, "abort.sh"),
+            'echo "dyld[7]: Library not loaded: @rpath/libvendor.dylib" >&2\nkill -ABRT $$\n',
+          );
+          const first = await there.inject(f.use("abort", ["/bin/sh", "abort.sh"]));
+          await h.click(SECRETS_WORDS.once);
+          await vi.waitFor(
+            async () => expect(await h.state(first.request)).toBe("unknown"),
+            BUDGET,
+          );
+          const carried = computerReads && homeReads;
+          expect(await there.status(first.request)).toEqual({
+            request: first.request,
+            state: "unknown",
+            failure: { reason: "signal", signal: "SIGABRT" },
+            ...(carried ? { libraryNotLoaded: true } : {}),
+          });
+          expect(JSON.stringify(asked).includes("libraryNotLoaded")).toBe(homeReads);
+          expect(JSON.stringify(answers).includes("libraryNotLoaded")).toBe(carried);
         },
       );
 
@@ -782,7 +851,9 @@ describe("A secret set to Always allowed, used on a computer that runs work", ()
     async () => {
       const h = home();
       await h.settings.put(secret("deploy-key", "Deploy key"));
-      await h.settings.action({ kind: "always-on", ref: "deploy-key" });
+      const asked = await h.settings.action({ kind: "always-on", ref: "deploy-key" });
+      if (!asked.question) throw new Error("No question on the secret's row.");
+      await h.settings.action({ kind: "answer", pass: asked.question.confirm.pass });
       const there = workComputer(h, BUILD_MAC);
       const f = await folder();
       const run = f.use("check", ["/bin/sh", "check.sh", "--always"]);

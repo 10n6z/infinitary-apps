@@ -16,6 +16,8 @@ const HEAD = "4f1c2a9be07d3c55a1e8b2f06d9c4a7e3b5d1f20";
 const NEWER = "9a8b7c6d5e4f30211203f4e5d6c7b8a9f0e1d2c3";
 const MERGED = "c0ffee00d15ea5e0b16b00b5ca5cade0ddba11ed";
 const BRANCH = "inf/add-field-notes-bb01";
+/** The newest page of the repository's pipelines, with only the fields the app reads. */
+const PIPELINE_LIST = `${REPO}/pipelines?sort=-created_on&pagelen=100&fields=values.uuid,values.build_number,values.state.name,values.state.stage.name,values.target.ref_name,values.target.source,values.target.commit.hash`;
 
 type Sent = { method: string; path: string; body?: unknown };
 
@@ -197,6 +199,29 @@ describe("a Bitbucket Cloud pull request", () => {
     expect(items.find((item) => item.name === "Pipeline #58 elsewhere")?.queued).toBeUndefined();
   });
 
+  // INF-21726's careful note: a hold must not stop a task "from reading the checks they are
+  // waiting for", so a failed check names the pipeline it ran in.
+  it("names the pipeline a failed status ran in, for this repository's pipelines alone", async () => {
+    const statuses = `GET ${REPO}/commit/${HEAD}/statuses?pagelen=100`;
+    const failed = (name: string, url: string) => ({ key: name, name, state: "FAILED", url });
+    const { forge } = standIn({
+      [statuses]: () =>
+        Response.json({
+          values: [
+            failed("Tests", "https://bitbucket.org/field-team/field-notes/pipelines/results/61"),
+            failed("Elsewhere", "https://bitbucket.org/other-team/other/pipelines/results/61"),
+            failed("Lint", "https://ci.example/2"),
+          ],
+        }),
+    });
+    const items = (await forge.checks(change)).items;
+    expect(items.map(({ name, run }) => [name, run])).toEqual([
+      ["Tests", 61],
+      ["Elsewhere", undefined],
+      ["Lint", undefined],
+    ]);
+  });
+
   // The review of the CI queue reading: a rerun keeps the pipeline's first created_on and names
   // no time of its own, so its wait carries no queued time from the first attempt.
   it("reads a rerun pipeline that waits as queued with no time from its first attempt", async () => {
@@ -234,7 +259,7 @@ describe("a Bitbucket Cloud pull request", () => {
 
   it("lists only the pipelines with a step running as the project's running runs", async () => {
     const { forge } = standIn({
-      [`GET ${REPO}/pipelines?sort=-created_on&pagelen=100`]: () =>
+      [`GET ${PIPELINE_LIST}`]: () =>
         Response.json({
           values: [
             {
@@ -256,6 +281,59 @@ describe("a Bitbucket Cloud pull request", () => {
         }),
     });
     expect(await forge.runsRunning()).toEqual([{ id: 59, head: NEWER }]);
+  });
+
+  // Intent: a project whose newest 100 pipelines pass 256 KiB whole still has its running runs
+  // read and a closed change's pipelines stopped; Bitbucket answers only the fields named.
+  it("reads a page of 100 pipelines whose whole answer is too large to read", async () => {
+    const named = new URL(PIPELINE_LIST, API).searchParams.get("fields")?.split(",") ?? [];
+    const pick = (whole: unknown, path: string[]): unknown => {
+      const [key, ...rest] = path;
+      if (key === undefined || whole === null || typeof whole !== "object") return whole;
+      const inner = pick((whole as Record<string, unknown>)[key], rest);
+      return inner === undefined ? undefined : { [key]: inner };
+    };
+    const merge = (into: Record<string, unknown>, from: unknown): Record<string, unknown> => {
+      for (const [key, value] of Object.entries((from ?? {}) as Record<string, unknown>))
+        into[key] =
+          value !== null && typeof value === "object" && !Array.isArray(value)
+            ? merge((into[key] ?? {}) as Record<string, unknown>, value)
+            : value;
+      return into;
+    };
+    const pipelines = Array.from({ length: 100 }, (_, n) => ({
+      uuid: `{pipeline-${n}}`,
+      build_number: 200 - n,
+      state: n < 2 ? { name: "IN_PROGRESS", stage: { name: "RUNNING" } } : { name: "COMPLETED" },
+      target: { ref_name: BRANCH, commit: { hash: n === 0 ? HEAD : NEWER } },
+      creator: { display_name: "x".repeat(3000) },
+    }));
+    const whole = { values: pipelines };
+    expect(JSON.stringify(whole).length).toBeGreaterThan(256 * 1024);
+    const { forge, sent } = standIn({
+      [`GET ${PIPELINE_LIST}`]: () =>
+        Response.json({
+          values: pipelines.map((pipeline) =>
+            named.reduce(
+              (kept, field) => merge(kept, pick(pipeline, field.split(".").slice(1))),
+              {} as Record<string, unknown>,
+            ),
+          ),
+        }),
+      [`POST ${REPO}/pipelines/${encodeURIComponent("{pipeline-0}")}/stopPipeline`]: () =>
+        new Response(null, { status: 204 }),
+    });
+    expect(await forge.runsRunning()).toEqual([
+      { id: 200, head: HEAD },
+      { id: 199, head: NEWER },
+    ]);
+    await expect(forge.cancelChecks(change)).resolves.toBeUndefined();
+    expect(sent.filter((request) => request.method === "POST")).toEqual([
+      {
+        method: "POST",
+        path: `${REPO}/pipelines/${encodeURIComponent("{pipeline-0}")}/stopPipeline`,
+      },
+    ]);
   });
 
   it.each([
@@ -296,6 +374,22 @@ describe("a Bitbucket Cloud pull request", () => {
       ...commits(HEAD),
     });
     expect((await forge.pull(7)).readiness).toBe(readiness);
+  });
+
+  // Intent: INF-16705's approved plan, part 1: each pull request read keeps
+  // who opened it by the host's permanent number and their handle.
+  it("keeps who opened a pull request by Bitbucket's account uuid and nickname", async () => {
+    const uuid = "{4a7e3c1f-9b2d-4e6a-8f1c-2d3b4a5c6e7f}";
+    const { forge } = standIn({
+      [`GET ${REPO}/pullrequests/7`]: () =>
+        Response.json({
+          ...pullRequest({}),
+          author: { type: "user", uuid, nickname: "octo-crew", display_name: "Octo Crew" },
+        }),
+      [`GET ${REPO}/pullrequests/7/mergeability/checks`]: () => Response.json({ values: [] }),
+      ...commits(HEAD),
+    });
+    expect((await forge.pull(7)).author).toEqual({ id: uuid, handle: "octo-crew" });
   });
 
   // INF-8759: a pull request a blocking approval check holds says who it
@@ -1081,7 +1175,7 @@ describe("a Bitbucket Cloud contribution from a fork", () => {
 // running at the stopped batch's version on its own branch, by a push or for its pull request; a
 // completed pipeline, or another branch's, is left alone, and a refusal is said once.
 describe("stopping a stopped batch's Bitbucket pipelines", () => {
-  const LIST = `GET ${REPO}/pipelines?sort=-created_on&pagelen=100`;
+  const LIST = `GET ${PIPELINE_LIST}`;
   const uuid = (n: number) => `{0b5e2c1a-7d3f-4e8a-9c6b-00000000000${n}}`;
   const stop = (n: number) => `POST ${REPO}/pipelines/${encodeURIComponent(uuid(n))}/stopPipeline`;
   const pipeline = (n: number, state: string, target: Record<string, unknown>, sha = HEAD) => ({

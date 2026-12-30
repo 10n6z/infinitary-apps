@@ -22,12 +22,20 @@ import {
   syncDirectory,
   writePrivateFile,
 } from "@core/secrets/custody";
+import { CustodyLine } from "@core/secrets/custodyLine";
 import { keyringCopy, readKeyringCopy } from "@core/secrets/recoveryHome";
 import { canReplaceSeal } from "@shared/secretSeal";
-import { type Credentials, probeCredentials, type TpmProbe } from "./linuxCredentials";
+import { type Credentials, probeCredentials, TPM_DEVICE, type TpmProbe } from "./linuxCredentials";
 import type { LinuxSecretCustody } from "./linuxSecretCustody";
+import { linuxTpmSetup } from "./linuxTpmSetup";
 
-const SLOTS = ["root", "authority-head", "post-quantum", "forge-sign-ins"] as const;
+const SLOTS = [
+  "root",
+  "authority-head",
+  "task-uses-head",
+  "post-quantum",
+  "forge-sign-ins",
+] as const satisfies readonly CustodySlot[];
 const CLOSED = { kind: "unavailable", cause: "seal" } as const;
 
 type Choices = {
@@ -150,15 +158,8 @@ export function linuxSealedCustody(options: Choices): SecretCustody {
   let probe: TpmProbe | undefined;
   let state: SealState | undefined;
   let failure: { slot: CustodySlot; digest: string } | undefined;
-  let queued = Promise.resolve();
-  function serial<T>(work: () => Promise<T>): Promise<T> {
-    const next = queued.then(work);
-    queued = next.then(
-      () => {},
-      () => {},
-    );
-    return next;
-  }
+  const line = new CustodyLine();
+  const serial = <T>(work: () => Promise<T>): Promise<T> => line.run(work);
   const credentials = async () => {
     probe ??= await (options.probe ?? probeCredentials)();
     if (typeof probe === "string") {
@@ -433,6 +434,14 @@ export function linuxSealedCustody(options: Choices): SecretCustody {
   return {
     seal: {
       state: () => state,
+      setup: (verify) =>
+        serial(async () => {
+          if (standby || chosen || (state !== "access" && state !== "libraries")) return;
+          // Polling a locked window must not launch systemd every five seconds. An SSH
+          // offer or grant, unlike the status line, needs fresh evidence of the block.
+          if (verify && (await (options.probe ?? probeCredentials)()) !== state) return;
+          return linuxTpmSetup(state, TPM_DEVICE);
+        }).catch(() => undefined),
       copyLocked: () =>
         serial(async () => {
           if (copyBlocked) copyBlocked = (await copyState()) === "locked";
@@ -441,8 +450,13 @@ export function linuxSealedCustody(options: Choices): SecretCustody {
       recover: (password, stage) =>
         serial(() => recover(password, stage)).catch(() => "unavailable" as const),
     },
-    read: (slot) =>
-      serial(() => read(slot)).catch(() => (chosen ? CLOSED : { kind: "unavailable" as const })),
+    // A sealed home reads its credential; the keyring's silence is not its own.
+    silent: () => !chosen && (keyring.silent?.() ?? false),
+    onSilent: (hear) => keyring.onSilent?.((silent) => hear(silent && !chosen)),
+    read: (slot, leave) =>
+      line
+        .read(slot, () => read(slot), leave)
+        .catch(() => (chosen ? CLOSED : { kind: "unavailable" as const })),
     write: (slot, bytes) =>
       serial(async (): Promise<CustodyWrite> => {
         const selection = await select();

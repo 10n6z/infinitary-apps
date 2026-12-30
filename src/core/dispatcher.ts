@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { ACTIONS, type ActionActor, type ActionName } from "@shared/actions";
 import { APP_FOLLOW_ONLY } from "@shared/appFollow";
+import type { Card } from "@shared/cards";
 import { isCustomApiProvider } from "@shared/customApi";
 import { computerPresenceOf } from "@shared/devices";
-import { settingFrom } from "@shared/envSettings";
 import { isFeedbackRequest } from "@shared/feedback";
 import { forgeOf } from "@shared/forge";
 import {
@@ -28,7 +28,13 @@ import type { RemoteLoginRefusedAnswer } from "@shared/remoteLogin";
 import { opensPullRequest, repoRemovalRefusal } from "@shared/repos";
 import { resolveTakingWork } from "@shared/workComputer";
 import { WORK_SETUP_ONLY } from "@shared/workSetup";
-import { asAView, askedFromAView, askingViewLists } from "./askedFromAView";
+import {
+  asAView,
+  askedFromAView,
+  askingView,
+  askingViewActor,
+  askingViewLists,
+} from "./askedFromAView";
 import { seatTool } from "./axi/appToolWords";
 import { batchesViewOf } from "./batches/viewSources";
 import { browserPolicyResult, withoutBrowserAttachment } from "./browser/browserPolicy";
@@ -51,17 +57,26 @@ import {
   createCatalogDispatch,
 } from "./dispatcher/catalogDispatch";
 import { crewGroupingHandlers } from "./dispatcher/crewGroupingHandlers";
+import { deviceReachHandlers } from "./dispatcher/deviceReachHandlers";
 import { deviceSwitchHandlers } from "./dispatcher/deviceSwitchHandlers";
+import { dictationHandlers } from "./dispatcher/dictationHandlers";
 import { integrationHandlers } from "./dispatcher/integrationHandlers";
 import { knowledgeHandlers } from "./dispatcher/knowledgeHandlers";
 import { localYesHandlers } from "./dispatcher/localYesHandlers";
+import {
+  answerBrowserFrames,
+  answerBrowserPush,
+  pairedBrowserHandlers,
+} from "./dispatcher/pairedBrowserHandlers";
 import { pluginHandlers } from "./dispatcher/pluginHandlers";
+import { saveFollowingFolder } from "./dispatcher/projectFolder";
 import { projectHandlers } from "./dispatcher/projectHandlers";
 import { moveRepositories } from "./dispatcher/repositoryMove";
 import { resetHandlers } from "./dispatcher/resetHandlers";
 import { signInActionHandlers } from "./dispatcher/signInActions";
+import { starHandlers } from "./dispatcher/starHandlers";
 import type { CoreEventSink } from "./events";
-import { SignInRequiredError, signInRefusal } from "./forge";
+import { blockedProjectError, SignInRequiredError, signInRefusal } from "./forge";
 import {
   configureWithAccount,
   setupWithAccount,
@@ -69,10 +84,13 @@ import {
 } from "./forge/projectAccountChoice";
 import { homeMoveHandlers } from "./homeMove/handlers";
 import type { OutgoingHomeMove } from "./homeMove/outgoing";
+import { setAsideHandlers } from "./homeMove/setAsideHome";
 import type { HostCapabilities } from "./host";
 import { isAllowedOpenExternalUrl } from "./openExternal";
 import { CardChoiceUnavailableError } from "./orchestrator/cardActions";
+import { withPlaceQuestion } from "./orchestrator/placeQuestion";
 import { projectFilterOf } from "./orchestrator/projectFilter";
+import { removeOverflowFiles } from "./overflow";
 import type { OwnWindow } from "./ownWindow";
 import { answerPhoneAsk, isPhoneAsk, phoneOnly } from "./phoneAsks";
 import type { CustomApiFileSource } from "./pi/customApiFileSource";
@@ -81,6 +99,7 @@ import { releaseNotesView } from "./releaseNotes/shown";
 import { secretsHandlers } from "./secrets/handlers";
 import { plainSettingsChannels } from "./settingsChannels";
 import type { SignInReturns } from "./signInReturns";
+import { SilencesHeard } from "./silence/heard";
 import { standbyHandlers } from "./standby/handlers";
 import type { Standbys } from "./standby/wiring";
 import { readStartAtLogin, recordStartAtLogin } from "./storage/startAtLoginRecord";
@@ -90,7 +109,9 @@ import { recentFeed } from "./tasks/taskFeed";
 import { taskRowChannels } from "./tasks/taskRowChannels";
 import { dispatcherHomeUpdates } from "./update/homeUpdateWiring";
 import { createUpdateHold } from "./update/updateHold";
-import { homeViewWindows, type ViewWindows } from "./viewWindows";
+import { homeViewWindows, pickerAt, type ViewWindows } from "./viewWindows";
+import { firstCommitNotSignedLine } from "./workspace/firstCommit";
+import { projectRefused } from "./workspace/forgeAuth";
 import { projectPageFile } from "./workspace/projectPage";
 
 /**
@@ -161,6 +182,10 @@ export const VIEWER_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvok
   // open, and holds the crew's saved work while it installs an update.
   "inf:own-window:here",
   "inf:update:hold",
+  // It says whether it holds words not yet sent, on that same connection.
+  "inf:own-window:unsent-words",
+  // A Copy value's value goes to the window that was asked to write it, alone.
+  "inf:own-window:secret-copy",
   // A window in a program of its own, named by its connection, says whether it is in front
   // and whether someone is at its computer.
   "inf:window:front",
@@ -172,6 +197,12 @@ export const VIEWER_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvok
   "inf:call:moved",
   "inf:call:output",
   "inf:call:end",
+  // A paired browser's frames are its own: its key, and the mounts it made (docs/browser-door.md, "Frames").
+  "inf:browsers:frame-mount",
+  "inf:browsers:frame-unmount",
+  // Its notifications too: the subscription is the asking browser's (docs/browser-door.md, "Notifications").
+  "inf:browsers:push-key",
+  "inf:browsers:push",
 ]);
 
 /** A request that names the window asking it, asked by something that is not a window. */
@@ -222,6 +253,9 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     card: T,
   ): T =>
     card.taskId && services.browserDisabled?.(card.taskId) ? withoutBrowserAttachment(card) : card;
+  /** An open card as the captain's screens draw it. */
+  const drawn = (card: Card): Card =>
+    withPlaceQuestion(withoutDisabledBrowser(card), services.tasks);
   const browserViews = new BrowserViews(() => services.browsers);
   const customApiFile = () => {
     if (!options.customApiFile) throw new Error("This computer reads no connection file.");
@@ -229,6 +263,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
   };
   /** The windows the first mate asks their own Settings (`./viewWindows.ts`). */
   const viewWindows = options.viewWindows ?? homeViewWindows(services.workDevices);
+  if (services.browserData) services.browserData.filePicker = pickerAt(viewWindows);
   /** Built-in Tailscale controls across the home and every connected desktop computer. */
   const deviceTailscale = new DeviceTailscaleHub({
     devices: () => services.devices.list(),
@@ -239,6 +274,10 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     emit,
   });
   services.devices?.subscribe?.(() => deviceTailscale.devicesChanged());
+  const silencesHeard = new SilencesHeard({
+    nameOf: (deviceId) => services.devices.list().find((device) => device.id === deviceId)?.name,
+    broadcastEvent: services.broadcastEvent,
+  });
   services.workDevices?.onViewDevice?.(() => deviceTailscale.devicesChanged());
   services.workDevices?.onWorkDevice?.(() => deviceTailscale.devicesChanged());
   // A command's own entry wins even when a window is beside it. Only a
@@ -390,7 +429,16 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:conversation:last-turn": () => services.tasks.capture.lastTurn(),
     "inf:conversation:thread": (request) => services.tasks.capture.conversation(request),
     "inf:pictures:sent": (owner, number) => services.tasks.capture.sentPicture(owner, number),
-    "inf:conversation:state": () => ({ busy: services.firstmate.isBusy() }),
+    "inf:conversation:state": () => ({
+      busy: services.firstmate.isBusy(),
+      turn: services.firstmate.stop.offer.read(),
+    }),
+    "inf:firstmate:interrupt": async ({ turnId }) => ({
+      outcome: await services.firstmate.stop.interrupt(turnId),
+    }),
+    "inf:firstmate:try-again": ({ askId }) => ({
+      outcome: services.firstmate.stop.tryAgain(askId) ? "trying" : "gone",
+    }),
     "inf:task:abort": async (taskId) => {
       await services.supervisor.sessions.abort(taskId);
       return { ok: true as const };
@@ -451,6 +499,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         const result = await setupWithAccount(services, spec);
         if (result.repo.kind === "personal")
           throw new Error("Your personal workspace is already managed and cannot be added here.");
+        if (result.firstCommitNotSigned)
+          services.broadcastEvent({
+            type: "firstmate_note",
+            ...firstCommitNotSignedLine(result.repo.name, result.firstCommitNotSigned),
+          });
         if (result.created) {
           await services.projectContributions.discover(result.repo.id).catch((error: unknown) => {
             services.broadcastEvent({
@@ -498,6 +551,12 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
                 context: `${where.name ?? "This project"} could not be cloned. Sign in, then try again.`,
               }),
             );
+          if (projectRefused(spec.origin, caught, services.forges.knownHosts())) {
+            const block = await services.homeForges.projectBlock(spec.origin, {
+              ...(spec.forgeAccount ? { account: spec.forgeAccount } : {}),
+            });
+            if (block) throw blockedProjectError(block, where.name ?? "This project");
+          }
         }
         throw caught;
       }
@@ -519,8 +578,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:repos:move": (repoIds, target, expected) =>
       moveRepositories(services, repoIds, target, expected),
     "inf:repos:batch-answer": (repoId, answer) => services.batches.answerOrThrow(repoId, answer),
-    "inf:repos:batch-control": (repoId, control) =>
-      services.batches.controlOrThrow(repoId, control),
+    "inf:repos:batch-control": (repoId, control, wake?: boolean) =>
+      services.batches.controlOrThrow(repoId, control, wake),
     "inf:batches:list": () => batchesViewOf(services),
     "inf:repos:configure": async (repoId, changes) => {
       if (changes.contributionDestination !== undefined) {
@@ -533,10 +592,6 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         if (Object.keys(rest).length === 0) return updated;
         changes = rest;
       }
-      if (changes.path !== undefined && services.supervisor.facts.activeTasksOnRepo(repoId).length)
-        throw new Error(
-          "Finish or drop the project’s planned and working tasks before changing its folder.",
-        );
       try {
         const before = services.repos.get(repoId);
         changes = await withMovedAccount(services, before, changes);
@@ -556,7 +611,9 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         const batched = changes.delivery === "queue-pr" && current?.delivery !== "queue-pr";
         if (batched && changes.origin === undefined)
           await services.batches.refuseSquashOnly(repoId);
-        return configureWithAccount(services, before, repoId, changes);
+        return await saveFollowingFolder(services, repoId, changes, () =>
+          configureWithAccount(services, before, repoId, changes),
+        );
       } catch (caught) {
         const text = caught instanceof Error ? caught.message : String(caught);
         services.broadcastEvent({
@@ -625,6 +682,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     // Every build offers them on the Mac where Firstmate lives, + A phone
     // included (docs/devices.md, "Settings -> Devices").
     "inf:devices:shown": () => ({ shown: true }),
+    ...pairedBrowserHandlers(services),
     "inf:devices:stop": (linkId) => {
       services.devices.stop(linkId);
       return { ok: true as const };
@@ -656,17 +714,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         },
         options?.address !== undefined || options?.packageFallback === true,
       ),
-    // Macs nearby while "By its address" is open (docs/devices.md, "Macs nearby").
-    "inf:devices:nearby": (watching) => services.nearbyMacs.ask(watching),
-    // Devices reads where devices find this computer: a Linux home looks at
-    // its firewall again first (docs/devices.md, "A home's firewall").
-    "inf:devices:addresses": () => services.devices.addressesAfterLook(),
-    "inf:devices:address:set": (address) => services.devices.setAddress(address),
-    "inf:devices:added-address:remove": (address) => services.devices.removeAddedAddress(address),
-    // Answered below, where the window that gave it is known.
-    "inf:devices:added-address:add": () => {
-      throw new Error("Only a paired window gives an address.");
-    },
+    ...deviceReachHandlers(services),
     "inf:devices:tailscale:get": () => services.tailscale.status(),
     "inf:devices:tailscale:devices": () => deviceTailscale.list(),
     "inf:devices:tailscale:set": ({ enabled, deviceId }) => {
@@ -740,10 +788,10 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:devices:custom:recheck": (deviceId, accountId) =>
       signInActions["inf:accounts:custom:recheck"](accountId, deviceId),
 
-    "inf:cards:list": () => services.supervisor.cards.ended.stack().map(withoutDisabledBrowser),
+    "inf:cards:list": () => services.supervisor.cards.ended.stack().map(drawn),
     "inf:cards:places": () => {
       const { places, rows } = services.supervisor.cards.places();
-      return { places, rows: rows.map(withoutDisabledBrowser) };
+      return { places, rows: rows.map(drawn) };
     },
 
     // INF-2553: a captain's choice or close goes out to every view before its
@@ -774,13 +822,14 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     },
     "inf:cards:show": (cardId) => {
       const { cards } = services.supervisor;
-      if (cards.has(cardId)) cards.showOpenCard(cardId);
+      const aside = cards.ended.get(cardId)?.minimized === true;
+      if (cards.has(cardId) || aside) cards.showOpenCard(cardId);
       const open = cards.shown(cardId);
-      if (open) return open;
+      if (open) return withPlaceQuestion(open, services.tasks);
       const past = cards.past(cardId);
       if (!past) throw new Error(`No card ${cardId}. Read its id from the task record.`);
-      services.broadcastEvent({ type: "past_card_shown", cardId });
-      return past;
+      if (!aside) services.broadcastEvent({ type: "past_card_shown", cardId });
+      return withPlaceQuestion(past, services.tasks);
     },
     // Pointing, as show-card does (primitives/app-actions.md): the window
     // opens the record or the Settings page, and nothing is stored.
@@ -811,6 +860,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
 
     "inf:cards:thread": (cardId) => services.supervisor.cards.thread(cardId),
     "inf:cards:drafts": () => services.cardDrafts.read(),
+    "inf:cards:review-models": (cardId, actionId) =>
+      services.supervisor.cardActions.reviewModels.read(cardId, actionId),
     "inf:cards:draft": (cardId, change) => services.cardDrafts.change(cardId, change),
 
     ...cardMediaHandlers(services),
@@ -842,7 +893,10 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     },
 
     "inf:cards:file": (cardId, fileId, offset) => services.cardFiles.piece(cardId, fileId, offset),
-    "inf:cards:past": (cardId) => services.supervisor.cards.past(cardId) ?? null,
+    "inf:cards:past": (cardId) => {
+      const past = services.supervisor.cards.past(cardId);
+      return past ? withPlaceQuestion(past, services.tasks) : null;
+    },
     "inf:cards:show-past": (cardId) => {
       const past = services.supervisor.cards.past(cardId);
       if (!past)
@@ -850,7 +904,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
           `No closed card ${cardId}. Read the card id from the task's closing resolution (tasks by key); a card still on the stage is already shown.`,
         );
       services.broadcastEvent({ type: "past_card_shown", cardId });
-      return past;
+      return withPlaceQuestion(past, services.tasks);
     },
 
     // What's new (docs/release-notes.md "Reading a note again"): the notes the
@@ -876,6 +930,14 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return { ...note, open };
     },
 
+    ...starHandlers(services),
+
+    "inf:settings:listings:get": (fresh) => services.listings.view(fresh),
+    "inf:settings:listings:find": (ask) => services.listings.find(ask),
+    "inf:settings:listings:look": (id) => services.listings.look(id),
+    "inf:settings:listings:picture": (ask) => services.listings.picture(ask),
+    "inf:settings:listings:add": (id) => services.listings.add(id),
+
     "inf:cards:seen": (cardId, offerId) => {
       services.supervisor.cards.seen(cardId, offerId);
       return { ok: true as const };
@@ -899,17 +961,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:app:first-run": () => services.firstRun.view(),
     "inf:app:first-run:crew-word": (word) => services.firstRun.noteCrewWord(word),
 
-    "inf:voice:status": async () => ({
-      modelReady:
-        (!host.app.packaged && settingFrom(process.env, "VOICE_MODEL_READY") === "1") ||
-        (await host.voice?.modelReady()) === true,
-      firstUse: !services.settings.getFlag("voice-mic-primed"),
-    }),
-    "inf:voice:ensure-model": async () => {
-      if (!host.voice) throw new Error("Voice download is unavailable on this host.");
-      await host.voice.ensureModel((progress) => emit("inf:voice:progress", progress));
-      return { ok: true as const };
-    },
+    ...dictationHandlers(services.dictation, host.voice, host.app, emit),
     "inf:home-login:get": async () => ({
       startAtLogin: await startAtLogin(),
       platform: host.app.platform,
@@ -947,14 +999,6 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       services.personal.windowFocused();
       return { ok: true as const };
     },
-    "inf:voice:primed": () => {
-      if (
-        services.settings.getDictation().enabled &&
-        !services.settings.getFlag("voice-mic-primed")
-      )
-        services.settings.setFlag("voice-mic-primed", true);
-      return { ok: true as const };
-    },
     "inf:settings:keys:get": () => services.preferences.keymap(),
     "inf:settings:keys:set": (keymap) => {
       services.preferences.setKeymap(keymap);
@@ -969,9 +1013,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       request.kind === "personal"
         ? services.runbooks.personalFolder()
         : services.runbooks.view(request.id, host.temporaryDir?.() ?? tmpdir()),
-    // Both name the window that asks, which only its own connection does (`answerViewer`).
+    // Each names the window that asks, which only its own connection does (`answerViewer`).
     "inf:own-window:here": refuse(OWN_WINDOW_ONLY),
+    "inf:own-window:unsent-words": refuse(OWN_WINDOW_ONLY),
     "inf:update:hold": refuse(OWN_WINDOW_ONLY),
+    "inf:own-window:secret-copy": refuse(OWN_WINDOW_ONLY),
     "inf:window:front": refuse(WINDOW_ONLY),
     "inf:window:someone-here": refuse(WINDOW_ONLY),
     "inf:call:start": refuse(CALL_WINDOW_ONLY),
@@ -979,7 +1025,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:call:card": refuse(CALL_WINDOW_ONLY),
     "inf:call:moved": refuse(CALL_WINDOW_ONLY),
     "inf:call:output": refuse(CALL_WINDOW_ONLY),
-    "inf:call:end": refuse(CALL_WINDOW_ONLY),
+    // The first mate's own end; a window's comes with its viewer (`answerViewer`).
+    "inf:call:end": (callId) => {
+      services.calls.end(callId);
+      return { ok: true };
+    },
     ...localYesHandlers(services),
 
     "inf:update:check": () => services.updateChecker.checkNow(),
@@ -1011,19 +1061,30 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       // to it has stopped; a stable build has none and leaves its folder
       // alone (docs/knowledge.md). Pending reply checks and their cases go
       // too, with the captain's words they hold (docs/decision-models.md).
-      // The Claude client's own copies stay. A task folder that refused
-      // removal fails the purge only after every other part has gone.
+      // The Claude client's own copies stay. A folder or file of any part
+      // that refused removal fails the purge only after every other part has
+      // gone.
       const { purged: purgedTasks, refusal } = await services.supervisor.purgeAllTasks();
+      const refusals: unknown[] = refusal === undefined ? [] : [refusal];
       services.corrections?.cases.purge();
-      await services.firstmate.reset();
+      refusals.push(...(await services.firstmate.reset()));
+      // Right after the reset, which drops every message sent until then: one
+      // sent from here on is kept, and so is the file its long text went to.
+      refusals.push(...(await removeOverflowFiles()));
       services.activity.clear();
-      services.knowledge?.purge();
-      await services.personal.purge();
-      // The captain's purge answer on INF-8658: kept working files go with the tasks.
-      await services.keptFiles.removeAll();
+      refusals.push(...((await services.knowledge?.purge()) ?? []));
+      refusals.push(...(await services.personal.purge()));
       // The links of the cards the purge removed end; the fingerprint stays (docs/card-links.md).
-      await services.cardLinks.endWhereCardGone();
-      if (refusal !== undefined) throw refusal;
+      // Before the waits below, which can be long: a quit during one would leave them open.
+      await services.cardLinks
+        .endWhereCardGone()
+        .catch((refused: unknown) => refusals.push(refused));
+      // The captain's purge answer on INF-8658: kept working files go with the tasks.
+      await services.keptFiles.removeAll().catch((refused: unknown) => refusals.push(refused));
+      // The tasks' working copies went to the trash, where an earlier
+      // delete's leftovers may stand too.
+      refusals.push(...(await services.workspace.emptyTrash()));
+      if (refusals.length > 0) throw refusals[0];
       return { purgedTasks };
     },
 
@@ -1050,6 +1111,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:retention:kept-files:remove": () => services.keptFiles.removeAll(),
     "inf:retention:kept-files:computers": () => services.keptFiles.computers(),
 
+    ...setAsideHandlers(services),
+
     ...knowledgeHandlers(services),
 
     // The feed is a view (task-system P3): the record's own feed-worthy
@@ -1060,7 +1123,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
 
     "inf:tasks:board": (read) => services.taskProtocol.boardRead(read),
 
-    "inf:tasks:detail": (taskId, read) => namedFor(read, services.taskProtocol.detail(taskId)),
+    "inf:tasks:detail": async (taskId, read) =>
+      namedFor(read, await services.taskProtocol.detailRead(taskId)),
 
     // The task card's Crewmate tab (docs/task-card-tabs.md, "The Crewmate tab").
     // The window on this computer applies a tail itself; a paired view or phone only once its hello lists it.
@@ -1079,8 +1143,12 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:tasks:crewmate:picture": (taskId, ref) =>
       services.taskProtocol.crewmatePicture(taskId, ref),
 
+    "inf:tasks:secret": (taskId, ask) =>
+      services.taskProtocol.secret(taskId, ask, services.crewLive.writing(taskId)),
+
     "inf:tasks:search": (query, read) => services.taskProtocol.search(query, read),
     "inf:tasks:keys": (keys) => services.taskProtocol.byKeys(keys),
+    "inf:tasks:asks": () => services.askBoard.read(),
 
     "inf:tasks:opened": (taskId) => ({ opened: services.tasks.markOpened(taskId) }),
 
@@ -1109,8 +1177,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return (await services.allowanceOpened?.()) ?? services.quota.latest() ?? null;
     },
 
-    "inf:models:check": async (accountId) =>
-      (await services.checkModels?.(accountId)) ?? { outcome: "none" },
+    // A computer that runs work checks its own account (`model-check-on-computers`).
+    "inf:models:check": async (accountId, deviceId) =>
+      deviceId
+        ? services.computerPort.at(deviceId).signIns.checkModels(accountId)
+        : ((await services.checkModels?.(accountId)) ?? { outcome: "none" }),
 
     "inf:quota:models": () => services.quota.latestModels() ?? null,
 
@@ -1170,6 +1241,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:card-links:preview": (cardId, choices, look) =>
       services.cardLinks.preview(cardId, choices, look),
 
+    "inf:card-links:post": (cardId, choices, look) =>
+      services.cardLinks.post(cardId, choices, look),
+
+    "inf:card-links:post-switch": (on) => services.cardLinks.postSwitch(on),
+
     "inf:card-links:create": (cardId, choices, look) =>
       services.cardLinks.create(cardId, choices, look),
 
@@ -1187,12 +1263,6 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
 
     "inf:card-link-input:remove": (cardId, noteId) => services.cardLinkInput.remove(cardId, noteId),
 
-    "inf:settings:dictation:get": () => services.settings.getDictation(),
-    "inf:settings:dictation:set": (setting) => {
-      services.settings.setDictation(setting);
-      emit("inf:settings:dictation", services.settings.getDictation());
-      return services.settings.getDictation();
-    },
     ...plainSettingsChannels(services),
     "inf:settings:notifications:get": () => services.settings.getNotificationsEnabled(),
 
@@ -1298,6 +1368,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       emit("inf:models:changed", { ok: true });
       return services.slots.view();
     },
+    "inf:models:reasoning:persistent:set": (key, slot) => {
+      services.slots.setReasoning(key, slot, "persistent");
+      emit("inf:models:changed", { ok: true });
+      return services.slots.view();
+    },
 
     "inf:models:slots:reset": (...args) => {
       services.slots.reset(args[0]);
@@ -1322,9 +1397,14 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return services.liveVoice.view();
     },
     "inf:settings:live-voice:set": (sent) => services.liveVoice.set(sent),
+    "inf:settings:live-voice:style": (sent) => services.liveVoice.setStyle(sent),
+    "inf:live-voice:sample": (pick) => services.voiceSamples.hear(pick),
     "inf:live-voice:key:set": (key) => services.liveVoice.setKey(key),
     "inf:live-voice:key:remove": () => services.liveVoice.removeKey(),
+    "inf:live-voice:openai-key:set": (key) => services.liveVoice.setOpenAiKey(key),
+    "inf:live-voice:openai-key:remove": () => services.liveVoice.removeOpenAiKey(),
     "inf:call:shown": () => ({ shown: true }),
+    "inf:call:now": () => services.calls.now,
 
     "inf:decisions:use:set": (request) => {
       const view = services.decisions.setUse(request);
@@ -1347,8 +1427,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
 
     // The sign-ins where projects live (git integration PR 1.2): the
     // service pushes the whole view as `inf:forges` after every change.
-    "inf:forges:projects": (host) => services.forgeProjects(host),
-    "inf:forges:projects-listed": (host) => services.forgeProjectsListed(host),
+    "inf:forges:projects": (host) => services.homeForges.projects(host),
+    "inf:forges:projects-listed": (host) => services.homeForges.projectsListed(host),
 
     "inf:forges:list": () => services.forges.view(),
 
@@ -1386,10 +1466,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
           `${services.flagship.labelOf(accountId) ?? "That account"} is a ${name} account, and your first mate answers with ${services.flagship.providerNameOf(model.provider)}. Choose a ${name} model for your first mate first.`,
         );
       }
+      const from = services.settings.getFirstmateAccount();
       services.settings.setFirstmateAccount(accountId);
       // An explicit pin is a policy rebind: applied now if idle, else at the
       // next idle boundary.
-      await services.firstmate.applyAccountSetting();
+      await services.firstmate.applyAccountSetting(from);
       // An open Intelligence tab shows the pick, whoever made it.
       emit("inf:models:changed", { ok: true });
       return services.settings.getFirstmateAccount();
@@ -1413,6 +1494,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:usage:tasks": (query) => services.usage.tasks(query),
     "inf:usage:task-costs": (query) => services.usage.taskCosts(query),
     "inf:usage:wrapped": (query) => services.usage.wrapped(query),
+    "inf:usage:wrapped-refusal": (query) => services.usage.wrappedRefusal(query),
     "inf:usage:reporting": () => services.usage.reporting(),
 
     "inf:plugins:fetch": (call) => services.pluginFetch(call),
@@ -1467,6 +1549,10 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       services.saidPolicies.heard(actor.deviceId, request as InvokeRequest<"inf:work:policy">[0]);
       return { ok: true } as InvokeResponse<C>;
     }
+    if (channel === "inf:work:silent") {
+      silencesHeard.from(actor.deviceId, request as InvokeRequest<"inf:work:silent">[0]);
+      return { ok: true } as InvokeResponse<C>;
+    }
     if (channel === "inf:work:tailscale") {
       const [status, network] = parseInvokeRequest("inf:work:tailscale", rawArgs);
       deviceTailscale.reportedFromWork(actor.deviceId, status, network);
@@ -1483,15 +1569,12 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     rawArgs: unknown,
     viewer: BrowserViewer,
   ): Promise<unknown> => {
-    if (channel === "inf:browser:watch") {
-      const [taskId] = parseInvokeRequest("inf:browser:watch", rawArgs);
-      return browserViews.watch(viewer, taskId);
-    }
-    if (channel === "inf:browser:unwatch") {
-      const [taskId] = parseInvokeRequest("inf:browser:unwatch", rawArgs);
-      browserViews.unwatch(viewer, taskId);
-      return { ok: true };
-    }
+    if (channel === "inf:browsers:frame-mount" || channel === "inf:browsers:frame-unmount")
+      return answerBrowserFrames(services, channel, rawArgs, viewer);
+    if (channel === "inf:browsers:push-key" || channel === "inf:browsers:push")
+      return answerBrowserPush(services, channel, rawArgs, viewer);
+    const watched = browserViews.answer(channel, rawArgs, viewer);
+    if (watched) return watched;
     if (channel === "inf:own-window:here") {
       parseInvokeRequest("inf:own-window:here", rawArgs);
       if (ownWindow) {
@@ -1504,6 +1587,16 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         );
       }
       return { ok: true };
+    }
+    if (channel === "inf:own-window:unsent-words") {
+      const [holds] = parseInvokeRequest("inf:own-window:unsent-words", rawArgs);
+      services.unsentWords.hear(viewer, holds);
+      return { ok: true };
+    }
+    if (channel === "inf:own-window:secret-copy") {
+      const [token] = parseInvokeRequest("inf:own-window:secret-copy", rawArgs);
+      if (!ownWindow) throw new Error(OWN_WINDOW_ONLY);
+      return ownWindow.takeSecretCopy(viewer, token);
     }
     if (channel === "inf:update:hold") {
       // An Update now from an older window, its second argument, waits as Update does.
@@ -1519,12 +1612,13 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         onGone: (listener) => viewer.onGone(listener),
         ...callCapabilities(viewer.changes),
         phone: viewer.phone === true,
+        device: viewer.device,
       });
     }
     if (channel === "inf:call:audio") {
       const [callId, pcm] = parseInvokeRequest("inf:call:audio", rawArgs);
       services.calls.audio(callId, pcm);
-      return { ok: true };
+      return { ok: true, heardAt: Math.round(performance.now()) };
     }
     if (channel === "inf:call:card") {
       const [callId, cardId] = parseInvokeRequest("inf:call:card", rawArgs);
@@ -1623,6 +1717,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     const lines = catalogLines(channel, actor ?? { kind: "captain" });
     if (invokeContract[channel].effect !== "change" || lines.length === 0)
       return dispatch(channel, rawArgs, actor);
+    // The microphone stays open until a call ends, so its end waits behind no Settings write.
+    if (channel === "inf:call:end") return dispatch(channel, rawArgs, actor);
     // A sign-in waits on a person for minutes, and nothing in line may hold
     // its first step: it runs at once, in no queue (`waitsOnPerson`).
     if (lines.every((name) => ACTIONS[name].waitsOnPerson))
@@ -1652,14 +1748,6 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       );
       return result;
     }
-    if (channel === "inf:voice:ensure-model") {
-      const result = voiceTail.then(() => dispatch(channel, rawArgs, actor));
-      voiceTail = result.then(
-        () => undefined,
-        () => undefined,
-      );
-      return result;
-    }
     // A change asked of a paired Mac's window, by the first mate or a panel
     // pressed there, waits on that connection, so
     // it holds only that window's other changes, never this computer's.
@@ -1677,6 +1765,14 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       void settled.then(() => {
         if (windowTails.get(window.deviceId) === settled) windowTails.delete(window.deviceId);
       });
+      return result;
+    }
+    if (channel === "inf:voice:ensure-model") {
+      const result = voiceTail.then(() => dispatch(channel, rawArgs, actor));
+      voiceTail = result.then(
+        () => undefined,
+        () => undefined,
+      );
       return result;
     }
     const result = catalogTail.then(() => dispatch(channel, rawArgs, actor));

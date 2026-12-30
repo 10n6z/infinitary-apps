@@ -1,39 +1,4 @@
 ---
-source:
-  start:
-    "db66a3082a8aaf6b"
-  "#where-your-secrets-live":
-    "004ec17021ff1c10"
-  "#keep-a-secret":
-    "8e559d5b98643e7a"
-  "#when-a-crewmate-needs-one-you-have-not-kept":
-    "2d0a0e30b49fc07e"
-  "#copy-a-value":
-    "d116053e95963140"
-  "#allow-a-use":
-    "692c4a07cffad99e"
-  "#when-several-runs-wait":
-    "93db47a9d10cc745"
-  "#saved-decisions":
-    "7da78f952c1c3a02"
-  "#always-allowed":
-    "8d60a801a9ee8e4c"
-  "#approve-from-your-phone":
-    "5a6f3b0d1431ae7a"
-  "#move-secrets-from-another-tool":
-    "7d70b65ca7f3fe05"
-  "#keys-for-your-integrations":
-    "e33fcbf98aab9345"
-  "#use-history-and-backups":
-    "6726f8e21a993e0e"
-  "#when-your-computer-cannot-confirm-you":
-    "c37dafdcde97b615"
-  "#when-secrets-cannot-open":
-    "a294734523c7b55a"
-  "#signed-in-sites":
-    "f344ddb68beb9138"
-  "#when-your-first-mate-moves":
-    "29256653bbb56725"
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -42,8 +7,8 @@ Segredos guarda as senhas e chaves de que sua tripulação precisa para trabalha
 Um tripulante usa um segredo pelo nome, e só depois que você permite esse uso.
 Cada valor vai direto para Segredos no seu computador: nem o imediato nem a tripulação o recebem, e ele fica oculto a menos que você mesmo o copie.
 
-<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Ajustes, seção Segredos: três segredos protegidos, a chave de e-mail da newsletter para Production, a senha do banco de dados da loja para Staging e a chave do serviço de clima para Personal, nenhum usado ainda, a linha da senha do banco de dados da loja aberta em Copiar valor, Substituir e Esquecer, com Buscar segredos, Adicionar segredo, Trazer de outra ferramenta e Acesso, histórico e recuperação, e uma lista vazia de Sites com login abaixo." width="1164" height="596" />
-<img class="picture-light" src="/pictures/secrets-light.webp" alt="Ajustes, seção Segredos: três segredos protegidos, a chave de e-mail da newsletter para Production, a senha do banco de dados da loja para Staging e a chave do serviço de clima para Personal, nenhum usado ainda, a linha da senha do banco de dados da loja aberta em Copiar valor, Substituir e Esquecer, com Buscar segredos, Adicionar segredo, Trazer de outra ferramenta e Acesso, histórico e recuperação, e uma lista vazia de Sites com login abaixo." width="1164" height="596" />
+<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Ajustes, seção Segredos: três segredos protegidos, a chave de e-mail da newsletter para Production, a senha do banco de dados da loja para Staging e a chave do serviço de clima para Personal, nenhum usado ainda, a linha da senha do banco de dados da loja aberta em Uso pela tripulação, com Pergunta a você escolhida ao lado de Sempre permitida, e em Copiar valor, Substituir e Esquecer, com Buscar segredos, Adicionar segredo, Trazer de outra ferramenta e Acesso, histórico e recuperação, e uma lista vazia de Sites com login abaixo." width="1186" height="667" />
+<img class="picture-light" src="/pictures/secrets-light.webp" alt="Ajustes, seção Segredos: três segredos protegidos, a chave de e-mail da newsletter para Production, a senha do banco de dados da loja para Staging e a chave do serviço de clima para Personal, nenhum usado ainda, a linha da senha do banco de dados da loja aberta em Uso pela tripulação, com Pergunta a você escolhida ao lado de Sempre permitida, e em Copiar valor, Substituir e Esquecer, com Buscar segredos, Adicionar segredo, Trazer de outra ferramenta e Acesso, histórico e recuperação, e uma lista vazia de Sites com login abaixo." width="1186" height="667" />
 
 ## Onde seus segredos ficam {#where-your-secrets-live}
 
@@ -62,6 +27,12 @@ O TPM abre os segredos na inicialização.
 A partir daí, os programas executados na sua conta podem lê-los.
 Criptografe o disco para protegê-los em caso de roubo do computador.
 systemd 250–255: Outros membros do grupo tss também podem abri-los.
+
+No Ubuntu 24.04, por exemplo, o cartão de reinicialização pode oferecer o comando `sudo usermod -aG tss` seguido do nome da sua conta.
+Isso dá à sua conta acesso a todo o TPM.
+Escolha **Executar via SSH** em um computador que controla seu imediato ou escolha **Copiar linha**, execute o comando e escolha **Executei por conta própria**.
+Se o comando for concluído com sucesso, reinicie o computador Linux e desbloqueie o chaveiro uma vez para que o TPM possa abrir os segredos nas próximas reinicializações.
+Se o cartão indicar pacotes ausentes em vez do comando, instale-os primeiro.
 
 Os segredos ficam no computador onde seu imediato mora.
 Em um computador que controla seu imediato de outro lugar, **Ajustes** e depois **Segredos** mostra os mesmos segredos.
@@ -122,11 +93,14 @@ Peça um a ele, e ele traz um cartão, como “Abrir Publicação do site em Seg
 
 ## Permitir um uso {#allow-a-use}
 
-Quando um tripulante quer usar um segredo, o Infinitary mostra um cartão, como “Dar a chave do App Store Connect a python3?”, com a tarefa que pediu acima do título.
+Quando um tripulante quer usar um segredo, o Infinitary mostra um cartão com a tarefa que pede no título, como “Permitir que ‘Publicar a versão’ use chave do App Store Connect?”.
 O cartão diz exatamente o que o receberia:
 
+- **Por que pergunta**: por que a pergunta vem agora, como o primeiro uso do segredo nesta tarefa.
 - **Segredo**: cada segredo, e o nome com que o programa o recebe.
 - **Executa**: o comando exato.
+- **Roda em**: o contêiner ou a máquina virtual da própria tarefa, quando os comandos dela [rodam ali](/pt-br/projects/#working-copies).
+  O programa inicia ali, e o segredo não fica protegido dos outros programas que estão ali enquanto ele roda.
 - **Motivo do tripulante**: o motivo do tripulante, com as próprias palavras.
 
 **Tudo o que foi verificado** lista o que o Infinitary verificou sobre o programa, e o que não conseguiu verificar.
@@ -134,7 +108,7 @@ Depois escolha:
 
 - **Só desta vez** dá o segredo só para esta execução.
 - **Permitir nesta tarefa** dá o segredo para esta execução e deixa qualquer programa dessa tarefa usar os mesmos segredos de novo até a tarefa fechar, com quaisquer argumentos ou script.
-  Isso vale até a tarefa fechar, o Infinitary reiniciar, você substituir o segredo ou clicar em **Encerrar acesso** na linha do segredo em Ajustes → Segredos.
+  Isso continua valendo quando o Infinitary reinicia, até a tarefa fechar, você substituir o segredo ou clicar em **Encerrar acesso** na linha do segredo em Ajustes → Segredos.
   Só aparece para a tarefa de um tripulante, e nunca para um segredo configurado para perguntar toda vez.
   Você também pode escolhê-lo em um celular, Mac ou PC com Windows que aprova usos de segredos, para que uma série de execuções de uma tarefa pergunte a você uma vez só.
   Quando o programa roda em outro computador que executa trabalho, vale só para as execuções dessa tarefa nesse computador, e a linha ao lado do botão diz o nome do computador.
@@ -142,7 +116,8 @@ Depois escolha:
   Só aparece no Infinitary do computador onde seu imediato mora.
 - **Agora não** recusa, e a próxima execução pergunta de novo.
 
-Uma linha acima dos botões diz até onde vai cada um.
+As opções que permitem ficam em um único botão **Permitir**, que começa em **Permitir nesta tarefa** quando o cartão oferece essa opção; a seta abre as outras ([Escolher qual permissão dar](/pt-br/cards-and-decisions/#choose-which-yes)).
+A linha acima do botão diz até onde vai a que ele mostra.
 
 Cada permissão pede que você confirme antes: no Mac com Touch ID ou sua senha, no Linux com sua senha, e no Windows com o Windows Hello ou sua senha do Windows.
 Onde o Windows Hello está configurado, o Windows pede seu rosto, sua digital ou seu PIN no lugar da sua senha.
@@ -169,6 +144,30 @@ Um pedido que o Infinitary faz para si mesmo, e não para um tripulante, fica co
 Um celular, Mac ou PC com Windows que aprova pelo computador onde seu imediato mora permite todas as execuções marcadas com um toque e uma confirmação nele, como Face ID, Touch ID ou Windows Hello, desta vez ou em cada tarefa.
 Um aparelho com uma versão mais antiga do Infinitary permite uma execução marcada a cada toque.
 
+### Quando uma conexão precisa de um {#when-a-connection-needs-one}
+
+Um servidor MCP que executa um programa pode precisar de uma chave que você já guarda em Segredos.
+Peça ao seu imediato para dá-la: o Infinitary mostra um cartão com o segredo, a conexão, o programa dela e a variável em que a chave chega.
+**Permitir** pede que você confirme uma vez, e a conexão passa a receber a chave em cada início sem mais perguntas.
+O que você tinha ali em Sempre permitir continua, e você pode adicionar um novo servidor com o mesmo toque.
+Se o programa não iniciar com a chave, nada muda.
+A conexão guarda a própria cópia: **Substituir** a atualiza ali também, enquanto **Esquecer** a deixa ali até você remover a conexão.
+
+### Quando outro serviço precisa de um {#when-another-service-needs-one}
+
+Seu imediato também pode dar um segredo guardado a qualquer outra coisa em Ajustes que peça uma chave, para que você nunca precise colá-la ali:
+
+- um serviço de **Pesquisa na web**, o Gemini ou a OpenAI em **Voz ao vivo**, um modelo de decisão e os **Relatórios de uso**
+- o bot do Discord, seu próprio cliente do Google e seu próprio app para um servidor MCP
+- um host de código, como o GitLab, e uma API personalizada
+
+O cartão mostra o segredo, o que o recebe e cada endereço para onde a chave é enviada.
+**Permitir** pede que você confirme uma vez; depois o Infinitary testa a chave ali e só guarda uma cópia se funcionar.
+A cópia é usada sem mais perguntas até você removê-la em Ajustes.
+O Google e um servidor MCP ainda pedem que você faça login no navegador depois.
+**Substituir** atualiza a cópia ali também, enquanto **Esquecer** a deixa ali e diz onde.
+Você ainda pode digitar uma chave em Ajustes.
+
 ## Decisões salvas {#saved-decisions}
 
 Abra **Acesso, histórico e recuperação** abaixo da lista de segredos e depois **Decisões salvas**.
@@ -183,9 +182,9 @@ Um segredo em **Sempre permitida** é usado sem cartão por qualquer programa qu
 Serve para uma chave cujo provedor limita o quanto ela pode gastar, como uma chave de API com limite de uso, em que aprovar cada uso só atrasa você.
 O que a recebe pode guardá-la ou enviá-la, então escolha isto só para uma chave com limite de gastos no provedor.
 
-Abra a linha do segredo em Ajustes → **Segredos** e pressione **Pergunta a você** para mudar para **Sempre permitida**; seu computador pede que você confirme.
-A linha passa a mostrar “Sempre permitida” antes do último uso.
-Pressione **Sempre permitida** para voltar: a linha pergunta “Perguntar antes de usar?”, e depois seu computador pede que você confirme.
+Abra a linha do segredo em Ajustes → **Segredos** e pressione **Sempre permitida** ao lado de **Uso pela tripulação**: a linha diz qual é o risco, e quando você escolhe **Sempre permitir** seu computador pede que você confirme.
+A linha passa a mostrar “Sempre permitida” antes do último uso e mantém esse aviso abaixo da opção.
+Pressione **Pergunta a você** para voltar: a linha pergunta “Perguntar antes de usar?”, e depois seu computador pede que você confirme.
 Em um Mac ou PC Windows vinculado que aprova usos de segredos, você também pode ativar ou desativar a opção, remover uma decisão salva ou parar as aprovações.
 
 Um uso com vários segredos roda sem cartão só quando todos estão em Sempre permitida.
@@ -234,6 +233,19 @@ Quando você escolhe **Trazer para Segredos**, esse computador executa o comando
 **Ler** envia uma vez cada valor que o arquivo contém, para que o cartão possa listar os nomes, e Segredos continua guardando só o que você marcar.
 Quando esse comando precisa de uma chave que o Segredos guarda, você confirma do mesmo jeito, e o Infinitary envia a chave para esse computador só para essa execução.
 
+## Trazer uma chave de um site {#move-a-key-from-a-website}
+
+Quando você cria uma chave nova em um site no navegador de uma tarefa, o tripulante vê que a página mostra uma chave, nunca a chave em si.
+Ele pode mostrar um cartão que traz a chave para Segredos, e você não copia nada.
+
+1. Leia o cartão: ele diz o site, a página, as palavras ao lado da chave, o nome com que ela será guardada e por quê.
+2. Escolha **Trazer para Segredos**, ou **Não trazer**.
+
+Quando você escolhe, o Infinitary lê a chave na página de novo, e não guarda nada se a página mudou.
+O tripulante recebe o nome da chave, nunca a chave.
+Texto digitado em uma página, como um número de cartão, um código ou uma senha, nunca é trazido assim.
+Quando um site só dá a chave pelo próprio botão Copiar ou dentro de uma caixa de texto, o tripulante pede em um cartão que você a cole em Segredos.
+
 ## Chaves das suas integrações {#keys-for-your-integrations}
 
 Quando você faz login no Google, GitHub, GitLab, Bitbucket ou em um servidor MCP, ou adiciona um servidor MCP com chaves, em Ajustes → **Integrações**, o Infinitary guarda essas chaves em Segredos.
@@ -266,6 +278,7 @@ Em um computador Linux com o pacote .deb, .rpm ou Arch que não tem desktop na p
 Em um PC com Windows assim, o aviso indica definir uma senha nas Configurações do Windows, em Contas → Opções de entrada, onde você também pode configurar o Windows Hello.
 Depois de cada início do Infinitary, ele aparece quando você clica em OK em Segurança do Windows sem digitar uma senha.
 **Adicionar segredo** e **Trazer de outra ferramenta** ficam desativados, assim como **Aprova usos de segredos** em Ajustes → **Dispositivos** nesse computador, **Remover** em **Decisões salvas** e **Parar aprovações**.
+**Salvar backup criptografado** e **Restaurar do backup** também ficam desativados, porque os dois precisam que esse computador confirme que é você.
 Um uso coberto por uma decisão salva, ou cujos segredos estão todos em Sempre permitida, continua rodando.
 Se um celular, Mac ou PC com Windows já aprova usos de segredos, a seção diz o nome dele, assim como cada uso em espera: permita cada uso a partir dele, uma vez ou para a tarefa dele, e **Adicionar segredo** e **Trazer de outra ferramenta** continuam ativados.
 Em um Mac ou PC com Windows configurado para aprovar, você também pode escolher **Sempre permitir** ou **Permitir por 10 minutos** quando o cartão oferecer essas opções, ou ativar ou desativar **Sempre permitida** para uma chave.

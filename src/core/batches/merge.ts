@@ -14,6 +14,7 @@ import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import { type Forge, type ForgeChange, ForgeError, isTransientForgeFailure } from "../forge";
 import { sendMerge } from "../forge/sendMerge";
+import { gitFailure } from "../workspace/git";
 import type { BatchesOptions } from "./batches";
 import { landedCommits, missingCredit } from "./combine";
 import { batchList } from "./description";
@@ -44,7 +45,7 @@ export type MergeOwner = {
   save: (repoId: string, record: BatchRecord) => BatchRecord;
   label: (repo: RepoView, open: OpenBatch) => string;
   atBatchAddress: (repo: RepoView, open: OpenBatch) => boolean;
-  recombine: (repo: RepoView, record: BatchRecord, join: "none" | "line") => Promise<BatchRecord>;
+  recombine: (repo: RepoView, record: BatchRecord, join: "none") => Promise<BatchRecord>;
   withCurrentApprovals: (repo: RepoView, record: BatchRecord) => BatchRecord;
   title: (members: readonly BatchMember[]) => string;
   settleTold: (record: BatchRecord, branch: string) => void;
@@ -141,36 +142,29 @@ export class BatchMerges {
    * finish, and a host whose merge names no version would merge whatever its
    * branch holds then, so no new version goes on its pull request. The pull
    * request is closed first and read again; once it reads closed, it is kept
-   * as closed, its branch goes and its changes combine with the line on a
-   * new branch and pull request, or alone while new batches are paused. A close the host refused or did not take keeps
+   * as closed, its branch goes, and the same save marks its changes as going up
+   * again (`BatchRecord.goesUp`): a turn that can start over combines them with
+   * the line on a new branch and pull request, or alone while new batches are
+   * paused (`Batches.goUp`). A close the host refused or did not take keeps
    * the wait and answers so; a merge that finished meanwhile is recorded as
-   * merged. Answers the refusal, or nothing once the new batch is combined.
+   * merged. Answers the refusal, or nothing once the batch is closed.
    */
   async replaceWaited(repo: RepoView, record: BatchRecord): Promise<string | Said | undefined> {
     const open = record.open as OpenBatch;
-    const closed = await this.closeAndReadBack(repo, record, (at) => reopened(record, at));
+    const closed = await this.closeAndReadBack(repo, record, (at) => ({
+      ...reopened(record, at),
+      goesUp: {
+        join: "line",
+        branch: open.branch,
+        members: open.members.map((member) => member.taskId),
+      },
+    }));
     if (closed === "ended") return BATCH_WORDS.ended;
     if (closed === "still-open")
       return BATCH_WORDS.stillOpen(
         this.host.label(repo, open),
         this.host.options.forgeFor(repo).place,
       );
-    if (!closed.paused) {
-      await this.host.recombine(repo, closed, "line");
-      return undefined;
-    }
-    // While the captain paused new batches, the waited batch's own changes go up again and
-    // the rest of the line keeps waiting behind whatever of them the combine left out.
-    // The line is saved without the rest first, so whatever the combine saves or throws,
-    // the rest goes back exactly once.
-    const waiting = new Set(record.line);
-    const own = closed.line.filter((change) => !waiting.has(change));
-    try {
-      await this.host.recombine(repo, this.host.save(repo.id, { ...closed, line: own }), "line");
-    } finally {
-      const after = this.host.record(repo.id);
-      this.host.save(repo.id, { ...after, line: [...after.line, ...record.line] });
-    }
     return undefined;
   }
 
@@ -536,17 +530,27 @@ export class BatchMerges {
     }
     // Keep accepted delivery durable before a target-branch read can fail.
     const into = await resolvedWorkBranch(repo.workingBranch, () => forge.defaultBranch());
-    const landed =
-      squashed && members.length === 1
-        ? new Map([[(members[0] as BatchMember).taskId, squashed]])
-        : await (this.host.options.landed ?? landedCommits)({
-            repoDir: repo.path,
-            ...(repo.origin ? { remote: repo.origin } : {}),
-            defaultBranch: into,
-            members,
-            ...(mergedSha ? { merged: mergedSha } : {}),
-            ...(open.generated ? { generated: open.generated } : {}),
-          });
+    let landed: Map<string, string | undefined>;
+    try {
+      landed =
+        squashed && members.length === 1
+          ? new Map([[(members[0] as BatchMember).taskId, squashed]])
+          : await (this.host.options.landed ?? landedCommits)({
+              repoDir: repo.path,
+              ...(repo.origin ? { remote: repo.origin } : {}),
+              defaultBranch: into,
+              members,
+              ...(mergedSha ? { merged: mergedSha } : {}),
+              ...(open.generated ? { generated: open.generated } : {}),
+            });
+    } catch (caught) {
+      // Nothing reads a landed commit again once the receipts are saved and the batch is gone,
+      // so the batch stays until its changes' commits can be read: the next pass finishes it.
+      console.warn(
+        `[batches] ${repo.name}: ${this.host.label(repo, open)} merged and its commits could not be read; the next pass reads them again: ${gitFailure(caught)}`,
+      );
+      return record;
+    }
     if (!this.host.atBatchAddress(repo, open)) return record;
     const lost = await (this.host.options.creditLost ?? missingCredit)({
       repoDir: repo.path,

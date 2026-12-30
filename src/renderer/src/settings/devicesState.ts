@@ -1,5 +1,5 @@
 import type { AbilityChoice, DeviceAbility } from "@shared/deviceAbilities";
-import { deviceJoinedLine, deviceJoinedOnlySaid } from "@shared/deviceJoined";
+import { deviceJoinedLine, deviceJoinedSaid } from "@shared/deviceJoined";
 import type { DeviceAddresses, DeviceInvite, DeviceRemoveWhen, DeviceView } from "@shared/devices";
 import { deviceRunsWork } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
@@ -18,6 +18,7 @@ import {
 import type { DeviceSignIns } from "@shared/signIns";
 import type { DeviceTailscale, TailscaleStatus } from "@shared/tailscale";
 import { create } from "zustand";
+import type { DeviceEdits } from "./devicesSave";
 import type { AddingMac, DevicePanelMake } from "./devicesWords";
 import type { Tailnets } from "./deviceTailnet";
 
@@ -122,9 +123,7 @@ export function joinedPanel(
   return {
     state: "joined",
     line: deviceJoinedLine(event),
-    ...(event.can && !event.again
-      ? { said: deviceJoinedOnlySaid({ ...event, can: event.can }) }
-      : {}),
+    said: deviceJoinedSaid(event),
     // One that found this Mac again keeps the projects it ran.
     work: takesWork && !event.again,
     deviceId: event.deviceId,
@@ -372,8 +371,8 @@ export const useAddTry = create<AddTryStore>((set, get) => ({
   shown: () => set({ outcome: null }),
 }));
 
-/** Which click is under way: making a link or a command, or removing a device. */
-export type Busy = "link" | "remove" | "carry" | null;
+/** Which click is under way for the whole tab: making a link or a command. */
+export type Busy = "link" | null;
 
 /**
  * Carry its tasks on's question (docs/devices.md, "Joined again"): asked
@@ -447,6 +446,12 @@ export type DevicesTabViewProps = {
   updating: string[];
   updateCopy?: Record<string, RemoteLoginCopy>;
   busy: Busy;
+  /** A row's presses only the home can judge, while it does: each its act and the device's id. */
+  working?: readonly string[];
+  /** The devices as the home has them, where `devices` draws a press over them. */
+  savedDevices?: readonly DeviceView[];
+  /** What a row saves; absent where the tab is only drawn. */
+  edits?: DeviceEdits;
   problem: string | null;
   onAddMac: () => void;
   onCancelAddress: () => void;

@@ -40,7 +40,7 @@ import { useOverflowTitle } from "../design/core/overflowTitle";
 import { Switch } from "../design/core/Switch";
 import { arrivalOf } from "./accountArrival";
 import { DECISION_USES_WORDS, MODELS_WORDS } from "./modelsWords";
-import { ChoiceProvider, ChoiceRow, LockedChoice } from "./SupportedChoices";
+import { ChoiceProvider, ChoiceRow, ChoiceSection, LockedChoice } from "./SupportedChoices";
 import { SettingError } from "./settingRows";
 
 const CARD_MAX_ROWS_HEIGHT = 232;
@@ -97,8 +97,8 @@ export function DecisionsGroup({
    * own broker in Secrets, so Gemini Decision 1's locked row says so (INF-16350's plan).
    */
   liveVoiceGeminiKept?: boolean;
-  /** Settles once the home answered, a provider pick's test question included. */
-  onSetDecisions: (decisions: DecisionsSettings) => unknown;
+  /** Settles once the home answered; `asks` is a provider's pick, which stands only once its test question was answered. */
+  onSetDecisions: (decisions: DecisionsSettings, asks?: boolean) => unknown;
   onSetDecisionKey: (id: DecisionModelId, key: string) => Promise<boolean>;
   onRemoveDecisionKey: (id: DecisionModelId) => void;
   onSetDecisionUse: (request: DecisionUseRequest) => void;
@@ -122,7 +122,7 @@ export function DecisionsGroup({
   const [keyState, setKeyState] = useState<"saving" | "refused" | null>(null);
 
   const answerer = decisions.settings.answerer;
-  const write = (next: DecisionsSettings) => onSetDecisions(next);
+  const write = (next: DecisionsSettings, asks = false) => onSetDecisions(next, asks);
   const chooseAdapted = (offering: string) =>
     write({ ...decisions.settings, answerer: { kind: "adapted", offering } });
   /**
@@ -163,15 +163,19 @@ export function DecisionsGroup({
    * the list stays open, saying what the question came to, until it did.
    */
   const chooseProvider = (provider: string, model: DecisionOffering, justApproved: boolean) => {
-    const saving = write({
-      ...decisions.settings,
-      answerer: decisionAnswererFor(decisions, provider, model.id),
-      egress: {
-        ...decisions.settings.egress,
-        [provider]: justApproved ? approved(provider) : kept(provider),
+    const again = pick?.provider === provider && pick.model === model.id;
+    const saving = write(
+      {
+        ...decisions.settings,
+        answerer: decisionAnswererFor(decisions, provider, model.id),
+        egress: {
+          ...decisions.settings.egress,
+          [provider]: justApproved ? approved(provider) : kept(provider),
+        },
       },
-    });
-    if (pick?.provider === provider && pick.model === model.id) {
+      !again,
+    );
+    if (again) {
       setPickingProvider(null);
       return;
     }
@@ -228,7 +232,10 @@ export function DecisionsGroup({
     }
     // A placed model that is gone is never named: its id may be all that is left.
     if (pinned === "fallback") return m.settingsDecisionsChosenFallback();
-    if (pinned === "held") return m.settingsDecisionsChosenHeld();
+    if (pinned === "held")
+      return answerer.kind === "adapted" && answerer.offering === "auto"
+        ? m.settingsDecisionsAutoHeld()
+        : m.settingsDecisionsChosenHeld();
     return undefined;
   })();
 
@@ -417,32 +424,21 @@ export function DecisionsGroup({
   };
 
   return (
-    <div
-      data-slot-group="decisions"
-      style={{
-        background: "var(--bg-2)",
-        border: "1px solid var(--line-1)",
-        borderRadius: "var(--radius-m)",
-        padding: "10px 12px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-        minWidth: 0,
-      }}
+    <ChoiceSection
+      group="decisions"
+      heading={m.settingsDecisionsHeading()}
+      intro={m.settingsDecisionsSubtitle()}
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, minWidth: 0 }}>
-        <span style={{ ...LABEL_STYLE }}>{m.settingsDecisionsHeading()}</span>
-        <span style={{ fontSize: "var(--text-xs)", color: "var(--fg-3)", minWidth: 0, flex: 1 }}>
-          {m.settingsDecisionsSubtitle()}
-        </span>
-      </div>
-      <DecisionAnswerer line={line} tone={tone} danger={Boolean(rejected)} lastLine={lastLine} />
+      {/* The picked choice already says who answers; the row is for a problem or a last answer. */}
+      {(waits || rejected || lastLine) && (
+        <DecisionAnswerer line={line} tone={tone} danger={Boolean(rejected)} lastLine={lastLine} />
+      )}
       {consent?.kind !== "native" && <SettingError error={error} surface="decisions" />}
       <div
         role="radiogroup"
         aria-label={m.settingsDecisionsHeading()}
         data-decisions-list=""
-        style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}
+        className="fm-choices-list"
       >
         <ChoiceRow
           checked={answerer.kind === "adapted" && answerer.offering === "auto"}
@@ -481,7 +477,6 @@ export function DecisionsGroup({
           <fieldset
             id="fm-decision-picker"
             aria-label={m.settingsDecisionsPicker()}
-            className="fm-subs-scroll"
             style={{
               borderTop: "1px solid var(--line-1)",
               margin: 0,
@@ -689,7 +684,6 @@ export function DecisionsGroup({
                         })()}
                       />
                       <div
-                        className="fm-subs-scroll"
                         style={{
                           display: "flex",
                           flexDirection: "column",
@@ -792,18 +786,9 @@ export function DecisionsGroup({
       {decisions.uses && (
         <section
           aria-label={DECISION_USES_WORDS.group}
-          style={{
-            borderTop: "1px solid var(--line-1)",
-            paddingTop: 8,
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-            minWidth: 0,
-          }}
+          className="fm-choices-uses"
+          style={{ borderTop: "1px solid var(--line-1)", paddingTop: "var(--space-3)" }}
         >
-          <span aria-hidden="true" style={LABEL_STYLE}>
-            {DECISION_USES_WORDS.group}
-          </span>
           {decisions.uses.map((use) => (
             <DecisionUseRow
               key={use.id}
@@ -815,7 +800,7 @@ export function DecisionsGroup({
         </section>
       )}
       {dialog()}
-    </div>
+    </ChoiceSection>
   );
 }
 
@@ -882,7 +867,7 @@ function DecisionUseRow({
             lineHeight: "var(--leading-body)",
           }}
         >
-          {readsOf(use)}
+          {doesOf(use)}
         </div>
         {approvalFor && (
           <div style={{ fontSize: "var(--text-xs)", color: "var(--fg-3)" }}>
@@ -895,7 +880,7 @@ function DecisionUseRow({
         onChange={onSwitch}
         aria-label={nameOf(use)}
         off={locked}
-        note={locked ? DECISION_USES_WORDS.locked : undefined}
+        note={locked ? `${DECISION_USES_WORDS.locked} ${readsOf(use)}` : readsOf(use)}
       />
     </div>
   );
@@ -985,27 +970,41 @@ function DecisionAnswerer({
  */
 const USE_WORDS: Record<
   DecisionUseId,
-  { name: () => string; reads: () => string; disclosure?: () => readonly string[] }
+  {
+    name: () => string;
+    does: () => string;
+    reads: () => string;
+    disclosure?: () => readonly string[];
+  }
 > = {
-  kind: { name: m.settingsDecisionUseKindName, reads: m.settingsDecisionUseKindReads },
+  kind: {
+    name: m.settingsDecisionUseKindName,
+    does: m.settingsDecisionUseKindDoes,
+    reads: m.settingsDecisionUseKindReads,
+  },
   "reply-checks": {
     name: m.settingsDecisionUseReplyChecksName,
+    does: m.settingsDecisionUseReplyChecksDoes,
     reads: m.settingsDecisionUseReplyChecksReads,
   },
   computer: {
     name: m.settingsDecisionUseComputerName,
+    does: m.settingsDecisionUseComputerDoes,
     reads: m.settingsDecisionUseComputerReads,
   },
   awake: {
     name: m.settingsDecisionUseAwakeName,
+    does: m.settingsDecisionUseAwakeDoes,
     reads: m.settingsDecisionUseAwakeReads,
   },
   reviewer: {
     name: m.settingsDecisionUseReviewerName,
+    does: m.settingsDecisionUseReviewerDoes,
     reads: m.settingsDecisionUseReviewerReads,
   },
   "event-screen": {
     name: m.settingsDecisionUseEventScreenName,
+    does: m.settingsDecisionUseEventScreenDoes,
     reads: m.settingsDecisionUseEventScreenReads,
     disclosure: () => [
       m.settingsDecisionUseEventScreenShared(),
@@ -1015,6 +1014,7 @@ const USE_WORDS: Record<
   },
   "card-reader": {
     name: m.settingsDecisionUseCardReaderName,
+    does: m.settingsDecisionUseCardReaderDoes,
     reads: m.settingsDecisionUseCardReaderReads,
     disclosure: () => [
       m.settingsDecisionUseCardReaderShared(),
@@ -1024,11 +1024,17 @@ const USE_WORDS: Record<
   },
   "saved-reset": {
     name: m.settingsDecisionUseSavedResetName,
+    does: m.settingsDecisionUseSavedResetDoes,
     reads: m.settingsDecisionUseSavedResetReads,
   },
-  tags: { name: m.settingsDecisionUseTagsName, reads: m.settingsDecisionUseTagsReads },
+  tags: {
+    name: m.settingsDecisionUseTagsName,
+    does: m.settingsDecisionUseTagsDoes,
+    reads: m.settingsDecisionUseTagsReads,
+  },
   "inside-job": {
     name: m.settingsDecisionUseInsideJobName,
+    does: m.settingsDecisionUseInsideJobDoes,
     reads: m.settingsDecisionUseInsideJobReads,
     disclosure: () => [
       m.settingsDecisionUseInsideJobShared(),
@@ -1036,9 +1042,14 @@ const USE_WORDS: Record<
       m.settingsDecisionUseInsideJobCost(),
     ],
   },
-  merge: { name: m.settingsDecisionUseMergeName, reads: m.settingsDecisionUseMergeReads },
+  merge: {
+    name: m.settingsDecisionUseMergeName,
+    does: m.settingsDecisionUseMergeDoes,
+    reads: m.settingsDecisionUseMergeReads,
+  },
   "action-review": {
     name: m.settingsDecisionUseActionReviewName,
+    does: m.settingsDecisionUseActionReviewDoes,
     reads: m.settingsDecisionUseActionReviewReads,
   },
 };
@@ -1049,6 +1060,11 @@ function wordsOf(id: string) {
 
 function nameOf(use: Pick<DecisionUseView, "id" | "name">): string {
   return wordsOf(use.id)?.name() ?? use.name;
+}
+
+/** What the use does in a few words; a use from a newer first mate has only its whole sentence. */
+function doesOf(use: Pick<DecisionUseView, "id" | "reads">): string {
+  return wordsOf(use.id)?.does() ?? use.reads;
 }
 
 function readsOf(use: Pick<DecisionUseView, "id" | "reads">): string {

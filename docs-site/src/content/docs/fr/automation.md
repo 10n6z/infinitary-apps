@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "09458f6a717028f5"
-  "#where-automations-live":
-    "4d752cdec814c83c"
-  "#make-an-automation":
-    "668d20d1c7ca55d1"
-  "#when-it-runs":
-    "c772938584093486"
-  "#turn-it-on":
-    "9512d0298783cfe8"
-  "#pause-change-or-delete":
-    "2bb971b7ffeb666a"
-  "#automations-from-a-projects-files":
-    "b5be092a38a745e0"
-  "#when-infinitary-is-closed":
-    "75c517d6a88b9a2d"
-  "#history":
-    "2bf386bd4c89b88d"
-  "#what-its-tasks-bring-you":
-    "d3bb156750640d67"
-  "#notes":
-    "5f18c1eb44373f41"
-  "#kept-running":
-    "573c0cd70aaa461d"
-  "#the-automation-panel":
-    "1b9072414d50d0fb"
 title: Automatisation
 description: Donnez à votre second une consigne qui s’exécute selon un horaire ou quand quelque chose se produit, et mettez en pause, modifiez ou relisez chacune dans les Réglages.
 ---
@@ -158,6 +131,7 @@ Une automatisation montre les questions de ses tâches sur une seule carte, nomm
 Chaque ligne nomme la tâche qui demande, avec le choix de votre équipage déjà marqué.
 Modifiez ce que vous voulez, puis choisissez **Envoyer mes choix**, ou **Pas maintenant** pour répondre non à chaque ligne.
 Une exécution suivante ajoute ses lignes à la même carte tant que vous n’y avez pas répondu.
+Une question issue d’une modification distincte faite par l’une de ses tâches, ou qu’une tâche pose après votre réponse sur sa carte, a sa propre carte.
 La carte prend jusqu'à huit réponses à la fois, moins quand les questions sont longues ; les autres attendent repliées et viennent ensuite.
 
 Si vous voulez le résultat d’une tâche sous forme de carte, comme un point du matin, dites-le dans le prompt de l’automatisation.

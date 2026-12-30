@@ -6,10 +6,11 @@ import {
   INTEGRATIONS_MCP_WORDS,
   INTEGRATIONS_SIGN_IN_HOST,
   type IntegrationView,
+  integrationIsPanel,
 } from "@shared/integrations";
 import { useRef } from "react";
 import { menuItemForUseOn, type UseOnProject, UseOnTag } from "../accounts/UseOnPanel";
-import { Badge, Button, RowMenu, StatusDot, type StatusDotTone } from "../design";
+import { Badge, Button, RowMenu, StatusDot, type StatusDotTone, WorkingMark } from "../design";
 import { forgeRowView } from "./ForgeSection";
 import { type GoogleClientState, googleNextWords } from "./GoogleClientSetup";
 
@@ -93,6 +94,10 @@ function integrationRowView(
     const held = integration.blocked ? m.integrationsMcpBlocked() : m.integrationsMcpHeld();
     return { tone: "danger", label: held, reauth: false, badge: held, problem: held };
   }
+  if (integrationIsPanel(integration.kind)) {
+    const panel = m.settingsIntegrationsYourPanel();
+    return { tone: "ok", label: panel, reauth: false, badge: panel, problem: null };
+  }
   if (integration.kind !== "mcp") {
     const row = forgeRowView({ name: integration.name, state: integration.health });
     return {
@@ -105,9 +110,11 @@ function integrationRowView(
         : null,
     };
   }
-  // A server whose sign-in ended signs in again from its row.
+  // A server whose sign-in ended, or that asked for its first, signs in from its row.
   if (integration.signIn && integration.health === "needs_reauth") {
-    const signedOut = m.integrationsMcpNeedsSignIn();
+    const signedOut = integration.firstSignIn
+      ? m.integrationsMcpNeedsFirstSignIn()
+      : m.integrationsMcpNeedsSignIn();
     return {
       tone: "danger",
       label: signedOut,
@@ -135,6 +142,7 @@ export function IntegrationRow({
   way,
   open,
   busy,
+  working = false,
   onToggle,
   onSignIn,
   onCheck,
@@ -156,6 +164,8 @@ export function IntegrationRow({
   way?: "cli" | undefined;
   open: boolean;
   busy: boolean;
+  /** A press from its menu is with the first mate's computer, which alone can answer it. */
+  working?: boolean;
   onToggle: () => void;
   onSignIn: () => void;
   onCheck: () => void;
@@ -170,7 +180,14 @@ export function IntegrationRow({
   useOn?: { projects: readonly UseOnProject[]; onOpen: () => void } | undefined;
 }) {
   const row = integrationRowView(integration, way);
+  // A panel has no sign-in to check or end: it leaves the list with its offer.
+  const fromPanel = integrationIsPanel(integration.kind);
+  const signInWords = integration.firstSignIn
+    ? m.settingsIntegrationsSignIn()
+    : m.settingsIntegrationsSignInAgain();
   const menu = useRef<HTMLSpanElement>(null);
+  // A button in the row already says it is working.
+  const onButton = client ? busy || clientChecking : row.reauth && (way === "cli" || busy);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the pointer's way to open the row; the arrow at its end is the keyboard's.
     <div
@@ -252,7 +269,7 @@ export function IntegrationRow({
           </Button>
         )}
         {!client && row.reauth && way === "cli" && (
-          <Button variant="primary" size="sm" onClick={onCheck}>
+          <Button variant="primary" size="sm" pending={working} onClick={onCheck}>
             {m.settingsIntegrationsCheckNow()}
           </Button>
         )}
@@ -264,9 +281,10 @@ export function IntegrationRow({
             pendingLabel={m.settingsIntegrationsStarting()}
             onClick={onSignIn}
           >
-            {m.settingsIntegrationsSignInAgain()}
+            {signInWords}
           </Button>
         )}
+        {working && !onButton && <WorkingMark />}
       </span>
       <span className="fm-forges-menu" ref={menu}>
         <RowMenu
@@ -290,11 +308,13 @@ export function IntegrationRow({
                     : menuItemForUseOn(integration.useOn, useOn.onOpen),
                 ]
               : []),
-            { separator: true },
+            ...(fromPanel ? [] : [{ separator: true as const }]),
             ...(integration.kind === "mcp" && integration.signIn
-              ? [{ id: "sign-in", label: m.settingsIntegrationsSignInAgain(), onSelect: onSignIn }]
+              ? [{ id: "sign-in", label: signInWords, onSelect: onSignIn }]
               : []),
-            { id: "check", label: m.settingsIntegrationsCheckNow(), onSelect: onCheck },
+            ...(fromPanel
+              ? []
+              : [{ id: "check", label: m.settingsIntegrationsCheckNow(), onSelect: onCheck }]),
             ...(onEditCommand
               ? [
                   {
@@ -309,16 +329,20 @@ export function IntegrationRow({
                   },
                 ]
               : []),
-            { separator: true },
-            {
-              id: "remove",
-              label:
-                integration.kind === "mcp"
-                  ? INTEGRATIONS_MCP_WORDS.remove
-                  : m.settingsIntegrationsSignOutRemove(),
-              tone: "danger",
-              onSelect: onRemove,
-            },
+            ...(fromPanel
+              ? []
+              : [
+                  { separator: true as const },
+                  {
+                    id: "remove",
+                    label:
+                      integration.kind === "mcp"
+                        ? INTEGRATIONS_MCP_WORDS.remove
+                        : m.settingsIntegrationsSignOutRemove(),
+                    tone: "danger" as const,
+                    onSelect: onRemove,
+                  },
+                ]),
           ]}
         />
       </span>

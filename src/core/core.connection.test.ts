@@ -25,6 +25,7 @@ import {
   VIEW_INVOKE_CHANNELS,
 } from "@shared/ipc";
 import { presetKeymap, type SavedKeymap } from "@shared/keymap";
+import type { CallLive, CallNow } from "@shared/liveVoice";
 import { OWN_WINDOW_WORDS, type OwnWindowAsked } from "@shared/ownWindow";
 import type { AppPanels } from "@shared/personal/appPanels";
 import type { PersonalSnapshot } from "@shared/personal/manifest";
@@ -375,6 +376,19 @@ describe("the connection serves the core to paired devices", () => {
     });
     for (const asked of [typeface, `task-pic-${"8".repeat(32)}.json`, "../task-pic/cards/x.json"])
       await expect(view.invoke("inf:cards:data", [asked])).rejects.toThrow(/data file/);
+    // A card's own library and engine (INF-17658's plan, section 3), a piece at a time by their minted names alone.
+    for (const kind of ["js", "bin"] as const) {
+      const library = `task-pic-${"7".repeat(32)}.${kind}`;
+      writeFileSync(join(core.paths.crewmatesDir, "task-pic", "cards", library), recorded);
+      expect(await view.invoke("inf:cards:library", [library, 38, 5])).toEqual({
+        size: 40,
+        data: recorded.subarray(38).toString("base64"),
+      });
+    }
+    for (const asked of [dataFile, `task-pic-${"6".repeat(32)}.bin`, "../task-pic/cards/x.js"])
+      await expect(view.invoke("inf:cards:library", [asked, 0, 1])).rejects.toThrow(
+        /card('s)? library/,
+      );
 
     view.sendRaw(JSON.stringify({ t: "leave" }));
     expect(await view.closed).toBe(CONNECTION_CLOSE.unpaired);
@@ -733,11 +747,10 @@ describe("the connection serves the core to paired devices", () => {
         abilities: { control: { on: false, fixed: "another-user" }, work: { on: true } },
       },
     ]);
-    const look = JSON.parse((await state.run({ area: "general" })).text) as {
-      action: string;
+    const look = JSON.parse((await state.run({ action: "device-remove" })).text) as {
       current: unknown;
-    }[];
-    expect(look.find((line) => line.action === "device-remove")?.current).toEqual({
+    };
+    expect(look.current).toEqual({
       devices: [{ id: grant.deviceId, kind: "work", name: "Mini" }],
     });
 
@@ -937,6 +950,17 @@ describe("a first mate started by a command, controlled from another computer", 
     await expect(core.dispatch("inf:update:hold", ["status"])).rejects.toThrow(
       "Only this computer's own window",
     );
+    await expect(core.dispatch("inf:own-window:unsent-words", [true])).rejects.toThrow(
+      "Only this computer's own window",
+    );
+    // Outside issue #873: a Copy value's value goes to the window asked to write it, alone.
+    await expect(core.dispatch("inf:own-window:secret-copy", ["token-1"])).rejects.toThrow(
+      "Only this computer's own window",
+    );
+    const stranger: BrowserViewer = { show: () => {}, onGone: () => {} };
+    await expect(
+      core.dispatch("inf:own-window:secret-copy", ["token-1"], { kind: "captain" }, stranger),
+    ).rejects.toThrow("No copy waits for this window.");
     const { link } = await core.dispatch("inf:devices:invite", [{ kind: "mac", at }]);
     await connection.settled();
     const view = await connectClient(
@@ -951,6 +975,30 @@ describe("a first mate started by a command, controlled from another computer", 
       await expect(view.invoke(channel, [])).rejects.toThrow(
         "answered only on the computer where your first mate lives",
       );
+    await expect(view.invoke("inf:own-window:secret-copy", ["token-1"])).rejects.toThrow(
+      "answered only on the computer where your first mate lives",
+    );
+    await expect(view.invoke("inf:own-window:unsent-words", [true])).rejects.toThrow(
+      "answered only on the computer where your first mate lives",
+    );
+  });
+
+  // Intent (#3530): the update of a first mate that runs in another program
+  // ends its window too, so it waits for the words that window holds; a
+  // window that is gone holds none.
+  it("keeps the words its own window holds for an update to wait on, until they are sent or it is gone", async () => {
+    const gone: (() => void)[] = [];
+    const viewer: BrowserViewer = { show: () => {}, onGone: (listener) => gone.push(listener) };
+    const say = (holds: boolean) =>
+      core.dispatch("inf:own-window:unsent-words", [holds], { kind: "captain" }, viewer);
+    const { unsentWords } = core.services;
+    await say(true);
+    expect(unsentWords.left()).toBe(true);
+    await say(false);
+    expect(unsentWords.left()).toBe(false);
+    await say(true);
+    for (const listener of gone) listener();
+    expect(unsentWords.left()).toBe(false);
   });
 
   // The captain's answers look_here=follow and extras=same-piece: the first
@@ -1043,6 +1091,111 @@ describe("a first mate with its window, asked from another computer", () => {
 
     await core.dispatch("inf:update:open-release", []);
     expect(shell.opened).toHaveLength(1);
+  });
+
+  // The outside report: a call left on at one computer showed nowhere else, and nothing but its own window ended it.
+  it("tells every device which one a call is on, and ends it for any of them and for the first mate", async () => {
+    const paired = async (name: string) => {
+      const { link } = await core.dispatch("inf:devices:invite", [{ kind: "mac", at }]);
+      await connection.settled();
+      return connectClient(await claimLink(link, { ...AT_FIRST_LAUNCH, name }));
+    };
+    const air = await paired("MacBook Air");
+    const ipad = await paired("Mia's iPad");
+    const told = async (client: typeof air, callId: string, state: "on" | "ended") =>
+      (
+        await client.push(({ channel, payload }) => {
+          const now = payload as CallNow;
+          return (
+            channel === "inf:call:now" &&
+            (state === "on" ? now.call?.callId : now.ended?.callId) === callId
+          );
+        })
+      ).payload;
+    const heard: CallLive[] = [];
+    const window: BrowserViewer = {
+      show: () => {},
+      onGone: () => {},
+      hear: (live) => heard.push(live),
+    };
+    const change = createAppTools({
+      dispatch: core.dispatch,
+      actor: () => ({ kind: "firstmate", wake: "captain" }),
+    }).find((tool) => tool.name === "app_change");
+    if (!change) throw new Error("Missing app_change");
+    const endCall = () =>
+      change.run({ action: "call-end", value: {}, evidence: "Hang up the call I left on." });
+    const lines = async () =>
+      (await core.dispatch("inf:feed:recent", []))
+        .map((entry) => entry.text)
+        .filter((text) => text.includes("ended the call"));
+
+    // The voice never answers, so each call stays connecting until something ends it.
+    const voice = vi
+      .spyOn(core.services.liveVoice, "open")
+      .mockImplementation(() => new Promise(() => {}));
+    try {
+      expect(await air.invoke("inf:call:now", [])).toEqual({ call: null });
+      expect((await endCall()).text).toContain("No call is on.");
+
+      void core.dispatch("inf:call:start", [{}], undefined, window);
+      const own = heard[0]?.callId ?? "";
+      const home = {
+        callId: own,
+        device: core.services.devices.names.own() ?? core.services.ownComputerName,
+      };
+      expect(await told(air, own, "on")).toEqual({ call: home });
+      expect(await ipad.invoke("inf:call:now", [])).toEqual({ call: home });
+      await ipad.invoke("inf:call:end", [own]);
+      expect(await told(air, own, "ended")).toEqual({
+        call: null,
+        ended: { callId: own, reason: "hung-up" },
+      });
+      expect(heard.at(-1)).toEqual({
+        kind: "state",
+        callId: own,
+        state: "ended",
+        ended: "hung-up",
+      });
+      expect(await lines()).toEqual([]);
+
+      void ipad.invoke("inf:call:start", [{}]);
+      const { call } = (
+        await air.push(
+          ({ channel, payload }) =>
+            channel === "inf:call:now" && (payload as CallNow).call?.device === "Mia's iPad",
+        )
+      ).payload as CallNow;
+      expect(JSON.parse((await endCall()).text).current).toEqual({ on: false });
+      expect(await told(ipad, call?.callId ?? "", "ended")).toMatchObject({ call: null });
+      expect(await lines()).toHaveLength(1);
+      expect((await lines())[0]).toContain("ended the call on Mia's iPad");
+    } finally {
+      voice.mockRestore();
+    }
+  });
+
+  // A phone reads a slow upload from the time between two of these (docs/live-voice/phone-speech.md). A step of the wall
+  // clock between them would read as speech heard late.
+  it("tells a view when it heard each piece of a call's speech, on a clock that only runs forward", async () => {
+    const { link } = await core.dispatch("inf:devices:invite", [{ kind: "mac", at }]);
+    await connection.settled();
+    const view = await connectClient(await claimLink(link, { ...AT_FIRST_LAUNCH, name: "Phone" }));
+    const hear = async () =>
+      invokeContract["inf:call:audio"].response.parse(
+        await view.invoke("inf:call:audio", ["call-1", "AAAA"]),
+      ).heardAt ?? Number.NaN;
+    const began = performance.now();
+    const first = await hear();
+    const wallClock = vi.spyOn(Date, "now").mockReturnValue(0);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const between = (await hear()) - first;
+      expect(between).toBeGreaterThanOrEqual(98);
+      expect(between).toBeLessThanOrEqual(performance.now() - began + 1);
+    } finally {
+      wallClock.mockRestore();
+    }
   });
 });
 
@@ -1298,7 +1451,7 @@ describe("a development run keeps the connection to loopback at its own port", (
   afterEach(async () => {
     await connection?.close();
     connection = undefined;
-    core?.dispose();
+    await core?.dispose();
     core = undefined;
     await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
@@ -1360,7 +1513,7 @@ describe("a core a unit test boots announces only to the run's own dns-sd stand-
   let core: Core | undefined;
 
   afterEach(async () => {
-    core?.dispose();
+    await core?.dispose();
     core = undefined;
     await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });

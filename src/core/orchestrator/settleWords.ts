@@ -317,6 +317,14 @@ export function mergedDirection(record: TaskRecord, head: string | undefined, ca
   return source?.head === head && (!cardId || source.cardId === cardId) ? source : undefined;
 }
 
+/** Whether neither a merge's receipt nor the close that merged names the captain: what "on its own" says. */
+export function mergedWithoutClick(
+  receipt: { by?: "captain" | undefined },
+  close: { actor?: string } | undefined,
+): boolean {
+  return receipt.by !== "captain" && close?.actor !== "captain";
+}
+
 /**
  * A story note's merge line once its change's receipt says merged
  * (INF-2678): when, who, its pull request, that the task continues while it
@@ -328,6 +336,7 @@ export function receiptMergedLine(
   close: { actor?: string; sentence?: string } | undefined,
   cardId: string,
 ): string {
+  const onItsOwn = mergedWithoutClick(receipt, close);
   const delivery = record.delivery;
   const label =
     delivery?.prNumber !== undefined
@@ -335,10 +344,8 @@ export function receiptMergedLine(
       : delivery?.changeLabel;
   return mergedLine({
     at: receipt.at,
-    ...(receipt.by !== "captain" && close?.actor !== "captain"
-      ? mergedSource(record, receipt.head, cardId)
-      : {}),
-    onItsOwn: receipt.by !== "captain" && close?.actor !== "captain",
+    ...(onItsOwn ? mergedSource(record, receipt.head, cardId) : {}),
+    onItsOwn,
     ...(label ? { change: { label, ...(delivery?.prUrl ? { url: delivery.prUrl } : {}) } } : {}),
     ...(close?.sentence ? { sentence: close.sentence } : {}),
     ...(close ? {} : { continues: true }),
@@ -379,6 +386,32 @@ export function contributionStatusLine(record: TaskRecord): string {
 
 export function withMergeLine(body: string, line: string): string {
   return hasMergeLine(body) ? body.replace(MERGE_LINE, () => line) : `${line}${body}`;
+}
+
+/** A card's body with its merging line taken out, as it was before the app took its merge. */
+export function withoutMergeLine(body: string): string {
+  return body.replace(MERGE_LINE, "");
+}
+
+const APPROVAL_ENDED_MARK = "data-approval-ended";
+const APPROVAL_ENDED_LINE = new RegExp(`<p [^>]*${APPROVAL_ENDED_MARK}[^>]*>[\\s\\S]*?</p>`);
+
+/**
+ * The line a merge card ends with once it has its buttons back because the
+ * app's own approval of its merge ended (`CrewmateCardMerges.giveBack`): why,
+ * muted at the end as the card's reason for asking is, since the buttons
+ * already ask. The merging line drops it if the app takes the card again.
+ */
+export function approvalEndedLine(why: string | SaidPart): string {
+  return saidMark(
+    said("mergeApprovalEnded", { why }),
+    "p",
+    `class="inf-muted" style="margin-top: var(--space-4)" ${APPROVAL_ENDED_MARK}`,
+  );
+}
+
+export function withoutApprovalEndedLine(body: string): string {
+  return body.replace(APPROVAL_ENDED_LINE, "");
 }
 
 /**

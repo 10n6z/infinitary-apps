@@ -1,49 +1,4 @@
 ---
-source:
-  start:
-    "9d7e569be61670c2"
-  "#the-stack":
-    "82d05670c5b68780"
-  "#which-project-a-card-is-about":
-    "18593b55bd1241fb"
-  "#the-list":
-    "6996f6c16f6be832"
-  "#side-by-side-on-a-wide-window":
-    "2de24cc20d9b6468"
-  "#notes-and-decisions":
-    "bf6b3aee1900440d"
-  "#answering-a-decision":
-    "27659f570cb7b6b8"
-  "#old-and-new-wording":
-    "c05bed1b00287465"
-  "#the-reply-field-and-the-thread":
-    "67b0cfee6769e562"
-  "#pointing-at-part-of-a-card":
-    "17ae29046cff3be6"
-  "#pointing-at-a-picture":
-    "fcd6ef23f15f740f"
-  "#putting-a-card-aside":
-    "3f369a46eb6e767b"
-  "#maximizing-a-card":
-    "85b900b8ab9b6012"
-  "#when-a-card-no-longer-fits":
-    "2a9d4b6117d1c840"
-  "#finding-words-in-a-card":
-    "e60b2c150ee7b36d"
-  "#links-in-a-card":
-    "385e226415cbfc72"
-  "#copying-text-from-a-card":
-    "5d35743894a1d425"
-  "#sharing-a-card":
-    "763d878c61598082"
-  "#merge-cards":
-    "ca9b40f4c0f82ef9"
-  "#critique-a-plan":
-    "077a735317ee534d"
-  "#things-only-you-can-do":
-    "257cc73a6f13b1cc"
-  "#past-cards":
-    "db44c21a731ab8a2"
 title: Karten und Entscheidungen
 description: Wie dein erster Offizier und deine Crew dir Antworten und Entscheidungen als Karten bringen und wie du sie beantwortest.
 ---
@@ -77,7 +32,7 @@ Sein Projektteil, `WEB`, ist heller als seine Nummer, damit du auf einen Blick s
 Zeig auf den Projektteil oder geh mit Tab zu ihm, um den Namen des Projekts zu sehen, wie viele seiner Aufgaben auf dich warten, gerade arbeiten oder untätig sind, und seine Repositorys, wenn es mehr als eins hat.
 Zeig auf die Nummer, um die Zusammenfassung der Aufgabe zu sehen.
 Ein Klick auf einen der beiden Teile oder Enter darauf öffnet die Aufgabe.
-Ein Aufgabenschlüssel in den Worten einer Karte, in ihrem Verlauf oder im Bereich Aktivität teilt sich genauso, und seine Teile funktionieren genauso.
+Ein Aufgabenschlüssel in den Worten einer Karte, in ihrem Verlauf, in den Worten der Unterhaltung oder im Bereich Aktivität teilt sich genauso, und seine Teile funktionieren genauso.
 Eine Karte, die dein erster Offizier schreibt, nennt in ihrer obersten Zeile keine Aufgabe. Stattdessen nennt sie die Projekte der Aufgaben, auf die sie wirkt oder die sie erwähnt, etwa `APP · WEB · first mate`, und eine Zahl wie `+1` für die Projekte nach den ersten beiden.
 Zeig auf ein Projekt oder geh mit Tab zu ihm, um seine Zusammenfassung zu sehen; ein Klick darauf öffnet die Aufgabe aus diesem Projekt.
 
@@ -165,6 +120,9 @@ Um den Verlauf wieder in die Karte einzuklappen, drück ⌘\ (Ctrl+\ unter Linux
 Die Karte bleibt an ihrem Platz, während ihr Verfasser an deiner Antwort arbeitet.
 Ein Crewmitglied zeichnet seine Karte einmal neu, wenn es fertig ist.
 
+Bevor jemand unter der Karte eines Crewmitglieds antwortet, steht über ihrem Feld eine Zeile **arbeitet**, solange das Crewmitglied arbeitet, mit dem, was es gerade tut.
+Drück diese Zeile, um die Unterhaltung des Crewmitglieds zu sehen.
+
 Wenn deine Worte im Verlauf entscheiden, was eine Entscheidungskarte fragt, kann ihr Verfasser seine Antwort so markieren, dass sie die Karte erledigt.
 Die Wahlmöglichkeiten der Karte verschwinden, und sie bleibt vor dir, markiert mit „Durch deine Antwort entschieden“, dem Entschiedenen und einem **Schließen**.
 Deine Worte bleiben als Antwort der Karte erhalten, sodass dieselbe Frage nicht noch einmal gestellt wird.
@@ -173,6 +131,15 @@ Wenn deine Worte im Verlauf darum bitten, eine Karte später wiederzusehen, etwa
 Die Karte verlässt „Wartet auf dich“, und dieselbe Karte kommt zu diesem Zeitpunkt von selbst mit ihren Wahlmöglichkeiten zurück.
 Deine Auswahl und alles, was du getippt hast, kommen mit ihr zurück.
 Hattest du sie gesehen, bleibt sie vor dir, markiert mit „Durch deine Antwort verschoben bis 16:30“ oder dem, was sie zurückbringt, und einem **Schließen**.
+
+Wenn der Verfasser eine Karte zurückzieht oder ihre Arbeit endet, bevor du geantwortet hast, bleibt erhalten, was du darauf ausgewählt oder getippt hast, auch nach einem Neustart.
+Die Karte sagt, wie viele Auswahlen nicht gesendet sind, und zeigt **Meine Antworten senden** neben **Schließen**.
+**Meine Antworten senden** schickt sie dem Verfasser als eine Antwort; **Schließen** löscht die nicht gesendeten Auswahlen und sendet, was du getippt hast, als Antwort.
+Du kannst eine solche Karte mit allem darauf beiseitelegen, und eine, die du schon beiseitegelegt hattest, bleibt dort und ist als beendet markiert.
+
+Stellt der Verfasser dieselbe Frage mit denselben Antworten auf einer neuen Karte, während die beendete noch da ist, beginnt die neue Karte mit deiner früheren Auswahl.
+Sie sagt, wie viele Auswahlen übernommen wurden, und **Löschen** entfernt sie.
+Der Verfasser erfährt davon nichts, und nichts wird gesendet, bis du eine Schaltfläche der Karte drückst oder eine Antwort sendest.
 
 ## Auf einen Teil einer Karte zeigen {#pointing-at-part-of-a-card}
 
@@ -226,6 +193,8 @@ Bei einer Entscheidung bleibt die Arbeit, die auf diese Entscheidung wartet, ang
 - **Karte beiseitelegen**: ⇧⌘M (Ctrl+Shift+M unter Linux und Windows).
 - **Alle Karten beiseitelegen oder zurückholen**: ⌥⇧⌘M (Ctrl+Alt+Shift+M unter Linux und Windows).
 
+Ist ein Projekt ausgewählt, holt **Alle Karten beiseitelegen oder zurückholen** nur die Karten dieses Projekts und die deines ersten Offiziers zurück; wähl **Alle Projekte**, um jede beiseitegelegte Karte zurückzuholen.
+
 Um eine Karte zurückzuholen, klick in „Aufgaben“ auf ihre Aufgabe.
 Dein erster Offizier legt eine Karte nur beiseite, wenn du ihn darum bittest, und kann eine Karte oder alle Karten zurückholen.
 Du kannst die Karte mit deinen eigenen Worten nennen, auch eine geschlossene, die dann nur zum Lesen zurückkommt; passen deine Worte zu mehr als einer Karte, fragt er, welche du meinst.
@@ -269,9 +238,11 @@ Sie funktioniert genauso in einer früheren Karte, in [der ganzen Unterhaltung](
 
 ## Links in einer Karte {#links-in-a-card}
 
-Eine Webadresse in einer Karte öffnet sich in deinem Standardbrowser, wenn du sie anklickst, antippst oder auf ihr Enter drückst.
+Eine Webadresse in einer Karte öffnet sich in deinem Standardbrowser, wenn du sie anklickst, mit der mittleren Maustaste anklickst, antippst oder auf ihr Enter drückst.
 Das gilt auch für eine Adresse, die ein Crewmitglied als einfachen Text geschrieben hat, etwa in einem Schritt, der eine Anmeldeseite nennt, auf deinem Computer und auf deinem iPhone oder iPad.
 Das betrifft Adressen, die mit https:// beginnen, und http://-Adressen auf deinem eigenen Computer.
+Das betrifft auch eine http://-Adresse zu einer Website auf deiner Liste [Private Websites](/de/the-crews-browser/#private-sites), etwa eine Vorschau, die ein anderer deiner Computer unter `http://macbook:8300/` zeigt, sobald `macbook` eingetragen ist.
+Eine Adresse aus Zahlen, etwa `http://192.168.1.20:8300/`, bleibt als Text stehen.
 Eine lange Adresse bricht innerhalb der Karte um.
 Eine Adresse, die die App nicht öffnen kann, bleibt als Text stehen, in der Karte und in ihrem Verlauf, damit sie nie wie ein Link aussieht, der nichts tut.
 Eine Adresse im Verlauf einer Karte, in deinen Antworten und in denen der Crew, öffnet sich genauso.
@@ -283,6 +254,28 @@ Klicke oder tippe auf **Kopieren**, oder erreiche es mit Tab und drücke Enter, 
 Die Schaltfläche zeigt kurz **Kopiert**.
 Nichts wird gesendet: Du fügst den Text dort ein, wo du ihn brauchst.
 **Kopieren** funktioniert genauso auf deinem Computer, in einem Fenster auf einem anderen Computer, auf deinem iPhone, iPad und Android-Telefon und auf einer früheren Karte.
+
+## Eine Karte, die deine Kamera oder dein Mikrofon verwendet {#a-card-that-uses-your-camera-or-microphone}
+
+Manche Karten verwenden deine Kamera oder dein Mikrofon, etwa ein kleines Spiel, das deinen Bewegungen folgt, oder ein Klangspielzeug, das dich hört.
+Die Karte fragt zuerst: Eine Zeile über ihr sagt, was sie möchte, mit **Erlauben** und **Nicht jetzt**.
+Nichts geht an, bis du **Erlauben** wählst, und nach **Nicht jetzt** kann die Karte erst wieder fragen, wenn du sie erneut öffnest.
+Solange es läuft, zeigt die Zeile, was an ist und wie lange schon, mit **Stoppen** und, wenn du mehr als ein Gerät hast, einer Auswahl von Kamera oder Mikrofon.
+Ist die Zeile nicht zu sehen, zeigt es die obere Leiste, mit einer Taste zum Stoppen.
+
+Es geht aus, wenn du **Stoppen** wählst, wenn du die Karte schließt, beiseitelegst oder zu einer anderen wechselst, wenn du die Einstellungen öffnest, wenn das Fenster ausgeblendet ist und wenn dein Computer gesperrt wird oder in den Ruhezustand geht.
+Es geht nie von selbst wieder an: Beim nächsten Mal fragt die Karte erneut.
+Ein Anruf mit deinem ersten Offizier oder das Diktat nimmt der Karte das Mikrofon, und danach bietet die Zeile an, es wieder einzuschalten.
+
+Infinitary behält keine Bilder und keinen Ton aus einer Karte.
+Sobald du es erlaubt hast, sendet die Karte nur etwas, wenn du etwas in ihr drückst.
+
+Auf einem Mac fragt zusätzlich macOS einmal, ob Infinitary die Kamera verwenden darf, wenn du zum ersten Mal **Erlauben** für eine Karte wählst, die sie braucht.
+Dieselbe Frage kann erscheinen, wenn du einer Website im [Browser der Crew](/de/the-crews-browser/) die Kamera erlaubst.
+Dieses Ja gilt für jedes Programm, das Infinitary startet. Deshalb beendet Infinitary ein Programm eines Crewmitglieds, das Kamera oder Mikrofon öffnet, und nennt es in der Aktivität der Aufgabe.
+Das geschieht kurz nach dem Öffnen, nicht davor, und nur in einem Administratorkonto.
+
+Eine Karte auf deinem Telefon, eine Karte in einem Browser, eine frühere Karte und eine als Link geteilte Karte können keines von beiden verwenden.
 
 ## Eine Karte teilen {#sharing-a-card}
 
@@ -296,7 +289,9 @@ Wenn eine Änderung bereit ist, bringt ihr Crewmitglied eine Karte zum Zusammenf
 Sie erzählt die Geschichte der Änderung: warum, was sich geändert hat und was geprüft wurde.
 
 **Bilder Vorher und Nachher.**
-Jeder Bildschirm, den die Änderung berührt, zeigt nebeneinander, wie er vorher aussah und wie er nachher aussieht.
+Jeder Bildschirm, den die Änderung berührt, erscheint als ein Bild, das eine Linie teilt: Vorher links, Nachher rechts.
+Bewege den Zeiger darüber oder ziehe mit dem Finger seitlich, und die Linie folgt; mit der Tastatur bewegen die Pfeiltasten sie.
+**Nebeneinander** über einem Bild zeigt Vorher und Nachher dieses Bildschirms stattdessen nebeneinander.
 Ein neuer Bildschirm zeigt nur Nachher.
 Klick auf ein Bild, um es größer zu sehen und um [auf eine Stelle darin zu zeigen](#pointing-at-a-picture).
 In der großen Ansicht gehen die Pfeiltasten oder die Pfeile an ihren Seiten durch alle Bilder der Karte, sodass Vorher und Nachher eines Bildschirms nur eine Taste auseinanderliegen.
@@ -316,10 +311,19 @@ Brauchen die Worte der Karte den Platz, klappen zwei oder mehr Dateien zu einer 
 Ein PDF, eine Aufnahme, ein Bild oder ein Ton hat außerdem **Ansehen**, das die Datei im eigenen Betrachter der App über dem Fenster öffnet: Blättere oder zoome in einem PDF mit den Pfeiltasten und + oder -, spiel eine Aufnahme mit der Leertaste ab, sichere sie von dort und drück Esc zum Schließen.
 Eine Datei in der Änderung stammt aus der angebotenen Version, und die Zeile sagt, wenn eine Datei aus einer früheren Version erstellt wurde.
 
+**Der Pull Request eines anderen.**
+Eine Merge-Karte zu einem Pull Request, den jemand anderes geöffnet hat, nennt in ihrer obersten Zeile, wessen er ist, etwa **Pull Request von @octo-crew**.
+Alles andere sieht aus wie bei deinen eigenen.
+Hat die Person ihn mit Infinitarys sorgfältigem Review eingereicht, zeigt die Review-Zeile ihren Eintrag, den die App aus der Beschreibung des Pull Requests liest und nicht bestätigen kann; das eigene Review deiner Crew geht immer vor.
+Hat das Infinitary dieser Person die Beschreibung des Pull Requests geschrieben, steht sie ebenfalls auf der Karte, eingeklappt unter der deiner Crew, mit dem Titel **Eigene Beschreibung von @octo-crew**.
+Die Worte sind ihre, und die App hat sie nicht geprüft; Risikopunkte und Review der Karte bleiben die deiner Crew.
+Deckt ihr Eintrag die angebotene Version schon ab, fragt **Sorgfältig prüfen** noch einmal nach, bevor ein weiteres Review beginnt.
+
 **Die Schaltflächen.**
 **Pull Request zusammenführen** führt ihn zusammen, **Sorgfältig prüfen** bittet zuerst um ein unabhängiges Review, und **Verwerfen** bittet um Bestätigung, bevor die Aufgabe ohne Zusammenführen endet.
 Deine Arbeit bleibt gespeichert.
-**Sorgfältig prüfen** erscheint auch in einem Projekt, das von selbst zusammenführt, wenn das Crewmitglied dir diese Zusammenführung nach einer deiner Vorgaben überlässt.
+**Sorgfältig prüfen** erscheint auch in einem Projekt, das von selbst zusammenführt, sobald eine Zusammenführung auf deinen Klick wartet, etwa wenn eine deiner Vorgaben sie dir überlässt oder Infinitary nicht erkennen kann, was deine Vorgaben dazu sagen.
+Führt Infinitary die Änderung danach selbst zusammen, verschwinden die Schaltflächen der Karte.
 Wenn der Host des Projekts noch das Review einer Person braucht, heißt die Schaltfläche **Zusammenführen, sobald genehmigt**: Dein Klick bleibt bestehen, die Aufgabe wartet auf die genannten Reviewer, und die Änderung wird zusammengeführt, sobald sie zustimmen. Wenn GitHub deiner Anmeldung erlaubt, ohne das Review zusammenzuführen, bleibt die Schaltfläche **Pull Request zusammenführen**, die Zeile **Genehmigung** sagt, dass deine Anmeldung ohne sie zusammenführen darf, und dein Klick führt sofort zusammen.
 Wenn das Zusammenführen in einem Projekt ein Review braucht, öffnet sich sein Pull Request als Entwurf, und die Schaltfläche lautet **Zum Review senden**: Dein Klick markiert ihn als bereit für die Reviewer, die die Karte nennt, oder die Karte sagt, wer zustimmen darf, wenn der Host niemanden fragt, und die Änderung wird zusammengeführt, sobald sie genehmigt ist.
 Unter [Deine erste Aufgabe](/de/your-first-task/) steht, was jede Schaltfläche tut, während die Überprüfungen laufen oder nachdem sie fehlgeschlagen sind.
@@ -327,6 +331,15 @@ Unter [Deine erste Aufgabe](/de/your-first-task/) steht, was jede Schaltfläche 
 Besteht der Pull Request der Aufgabe bereits als Entwurf, markiert **Nur zum Review senden** ihn als bereit, ohne das Zusammenführen zu genehmigen. Das gilt auch, wenn Überprüfungen Entwürfe überspringen.
 Auch nach einem weiteren Push wartet dieser Pull Request darauf, dass du die aktuelle Version per Klick zum Zusammenführen freigibst.
 Nennst du in einer Antwort eine Person für das Review, wird sie angefragt. Der Entwurf bleibt ein Entwurf.
+
+## Die Erlaubnis wählen {#choose-which-yes}
+
+Wenn sich eine Anfrage unterschiedlich lange erlauben lässt, etwa nur dieses Mal oder für den Rest einer Aufgabe, hat ihre Karte einen einzigen Knopf zum **Erlauben** mit einem kleinen Pfeil.
+Der Pfeil öffnet ein Menü der Möglichkeiten, die kürzeste zuerst, jede mit dem, was sie abdeckt und wann sie endet.
+Deine Wahl ändert die Worte auf dem Knopf und die Zeile über den Knöpfen und startet nichts, bis du den Knopf drückst.
+Sie gilt nur auf dieser Karte, und deine anderen Fenster zeigen sie auch.
+Drück Entf auf dem Pfeil, um zu der Wahl zurückzukehren, mit der die Karte kam.
+In den Apps für iPhone, iPad und Android ist jede Möglichkeit ein eigener Knopf.
 
 ## Einen Plan kritisieren lassen {#critique-a-plan}
 
@@ -337,6 +350,23 @@ Die Karte verlässt deinen Stapel sofort, und die nächste Karte kommt nach oben
 Die Karte kommt zurück, sobald die Kritik da ist und der Planer darauf geantwortet hat, oder sofort, wenn die Kritik nicht laufen konnte; du kannst sie trotzdem vorher öffnen, aus der Zeile oder dem Verlauf ihrer Aufgabe, aus der Befehlssuche, von einem Handy, in einem Anruf oder mit einer Bitte an deinen ersten Offizier, und freigeben.
 Eine Kritik-Zeile am Ende der Karte, direkt über ihren Knöpfen, sagt, wie es um die Kritik steht: Sie zählt die Befunde nach Ernst, und der Planer überarbeitet dieselbe Karte: Er ändert den Plan, wo er zustimmt, fragt dich, wo nur deine Wahl entscheidet, und nimmt die Befunde zusammengeklappt in die Karte auf.
 Nachdem sich der Plan geändert hat, heißt der Knopf **Erneut kritisieren**.
+Automatisch entscheiden und Wischen drücken ihn nie.
+
+**Kritik**, **Beraten** und **Sorgfältig prüfen** haben neben ihren Worten je einen kleinen Pfeil, der das Modell wählt, das prüft.
+**Auto**, die Voreinstellung, lässt die App wie bisher wählen; eine Stufe oder ein Modell, das du wählst, steht im Knopf, etwa **Kritik mit Grok 5 Heavy**, und startet nichts, bis du den Knopf drückst.
+Wähl wieder **Auto** oder drück Entf auf dem Pfeil, um die Wahl zu löschen.
+
+## Rat zu den Befunden eines Reviews holen {#get-advice-on-a-reviews-findings}
+
+Wenn ein unabhängiges Review deine Wahl braucht, hat seine Karte **Befund im Review** links neben ihrem Hauptknopf einen Knopf **Beraten**.
+Drück ihn, damit ein anderes Modell die Befunde abwägt, bevor du antwortest: Es liest die Änderung, die Karte, deine Worte und die Berichte, nie das Gespräch des Prüfers oder des Erbauers, und sagt zu jeder Frage, ob der Befund stimmt, welche Option es wählen würde und ob eine bessere fehlt.
+Nichts wird beantwortet oder geschlossen.
+Die Karte verlässt deinen Stapel und kommt zurück, sobald der Prüfer auf den Rat geantwortet hat, oder sofort, wenn die Beratung nicht laufen konnte; du kannst sie auf denselben Wegen vorher öffnen wie einen Plan, der für seine Kritik weg ist.
+Der Prüfer überarbeitet dieselbe Karte: Wo er zustimmt, verschiebt er seine Empfehlung, ergänzt eine Option oder zieht einen Befund zurück, wo nicht, sagt er warum.
+Die Karte beginnt dann mit dem, was der Berater gesagt hat: ob er zustimmt, welche Option er wählt und warum, und was der Prüfer geändert hat.
+Die Wahl des Beraters ist auch an dieser Option markiert, und was er geprüft hat, ist eingeklappt.
+Ist das Review schon geschlossen, zeigt die Karte den Rat so, wie er gegeben wurde.
+Nachdem sich die Karte geändert hat, heißt der Knopf **Erneut beraten**.
 Automatisch entscheiden und Wischen drücken ihn nie.
 
 ## Dinge, die nur du tun kannst {#things-only-you-can-do}

@@ -24,13 +24,15 @@ import { scratchDir } from "./scratchDirs";
  * reason; `directions` are the project directions a named yes is read from.
  * Every task works under the crew's mode `setMode` last set, Full access
  * at first, and the action gate's reviewer answers with `setVerdict`'s
- * verdict, counting each reading in `reviews`.
+ * verdict, counting each reading in `reviews`. `over` serves another
+ * harness's record (`fixture`).
  */
 export async function oneCard(
   takesReason = true,
   directions?: Pick<StandingDirections, "standing">,
+  over?: NonNullable<Parameters<typeof fixture>[0]>["over"],
 ) {
-  const built = await fixture(directions ? { directions } : {});
+  const built = await fixture({ ...(directions ? { directions } : {}), ...(over ? { over } : {}) });
   const { service, tasks } = built;
   const presented: IntegrationAsk[] = [];
   const audits: IntegrationCallAudit[] = [];
@@ -48,6 +50,7 @@ export async function oneCard(
         gateway: {
           read: (task, input, through) => service.read(task, input, through),
           write: (task, input, through) => service.write(task, input, through, true),
+          ownCall: (task, input, through) => service.ownCall(task, input, through),
           readAsSeat: (input) => service.readAsSeat(input),
           writeAsSeat: (input) => service.writeAsSeat(input),
         },

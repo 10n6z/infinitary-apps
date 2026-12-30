@@ -23,6 +23,11 @@
       "about": "Serves the frames that cards, panels and the file viewer draw in"
     },
     {
+      "name": "linkPreview",
+      "path": "src/main/linkPreview",
+      "about": "Draws a shared link's preview picture in a hidden window with no network"
+    },
+    {
       "name": "view",
       "path": "src/main/view",
       "about": "The window as a view of this Mac or another, over the connection"
@@ -61,7 +66,7 @@
     },
     {
       "name": "the system",
-      "about": "Native password stores, systemd credentials, notifications, the login item, the clipboard and the microphone"
+      "about": "Native password stores, systemd credentials, notifications, the login item, the clipboard, the microphone and the camera"
     },
     {
       "name": "Hugging Face",
@@ -144,6 +149,21 @@
       "why": "listens through the microphone"
     },
     {
+      "from": "host",
+      "to": "linkPreview",
+      "why": "hands the core the drawer of a link's preview"
+    },
+    {
+      "from": "linkPreview",
+      "to": "frames",
+      "why": "draws with the typeface files cards use"
+    },
+    {
+      "from": "linkPreview",
+      "to": "core",
+      "why": "takes the words to draw, in the core's own shape"
+    },
+    {
       "from": "frames",
       "to": "shared",
       "why": "builds frame documents and their content rules"
@@ -197,6 +217,16 @@
       "from": "ipc",
       "to": "view",
       "why": "keeps administrator input local to the controlling window and its SSH session"
+    },
+    {
+      "from": "view",
+      "to": "the system",
+      "why": "reads just the files chosen for a task browser"
+    },
+    {
+      "from": "ipc",
+      "to": "the system",
+      "why": "opens Screen Sharing on the first mate’s Mac through its address"
     }
   ],
   "machines": [

@@ -2,12 +2,16 @@ import { z } from "zod";
 import {
   callAudioSchema,
   callMovedSchema,
+  callNowSchema,
   callOutputSchema,
   callStartedSchema,
   callStartSchema,
+  liveVoicePickSchema,
   liveVoiceSetSchema,
   liveVoiceViewSchema,
 } from "../liveVoice";
+import { liveVoiceSampleSchema } from "../liveVoiceSample";
+import { liveVoiceStyleSetSchema } from "../liveVoiceStyle";
 import { type ChannelDeclaration, okSchema } from "./common";
 
 const callIdSchema = z.string().min(1).max(64);
@@ -17,6 +21,7 @@ const callIdSchema = z.string().min(1).max(64);
  * As with Decisions, the Gemini key has its own write-only call and no
  * answer ever carries it. A call's channels are a window's own: its pushes
  * go back to the window or connection that started it (`inf:call:live`).
+ * Which call is on (`inf:call:now`) and ending it are every window's.
  */
 export const callChannels = {
   "inf:settings:live-voice": {
@@ -34,6 +39,31 @@ export const callChannels = {
     request: z.tuple([liveVoiceSetSchema]),
     response: liveVoiceViewSchema,
   },
+  /**
+   * How calls sound: the pace, the wait or one model's speaker
+   * (`src/shared/contract-changes/live-voice-style.md`). It changes no pick or
+   * approval, so it holds no test call; a call open now moves to it at its next pause.
+   */
+  "inf:settings:live-voice:style": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([liveVoiceStyleSetSchema]),
+    response: liveVoiceViewSchema,
+  },
+  /**
+   * Hear it: the voice reading the app's own line at the voice and pace saved
+   * for it, whole, to the window that asked
+   * (`src/shared/contract-changes/live-voice-sample.md`). The first press of a
+   * voice and pace opens a paid session, and later ones play the kept copy.
+   */
+  "inf:live-voice:sample": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([liveVoicePickSchema]),
+    response: liveVoiceSampleSchema,
+  },
   /** The person's own Gemini key, write-only: the answer is the list as it now stands. */
   "inf:live-voice:key:set": {
     effect: "change",
@@ -49,6 +79,24 @@ export const callChannels = {
     request: z.tuple([]),
     response: liveVoiceViewSchema,
   },
+  /**
+   * The person's own OpenAI key for Live voice, write-only as the Gemini key
+   * is (`src/shared/contract-changes/live-voice-openai-key.md`).
+   */
+  "inf:live-voice:openai-key:set": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(512)]),
+    response: liveVoiceViewSchema,
+  },
+  "inf:live-voice:openai-key:remove": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: liveVoiceViewSchema,
+  },
   /** Whether the first mate's computer offers calls: every build does but a stable build from before calls left alpha. */
   "inf:call:shown": {
     effect: "read",
@@ -56,6 +104,14 @@ export const callChannels = {
     reach: "views",
     request: z.tuple([]),
     response: z.object({ shown: z.boolean() }),
+  },
+  /** The call on now and the device it is on, whichever window started it; each change is a push of the same name. */
+  "inf:call:now": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: callNowSchema,
   },
   /** Starts a call on the picked model; its window hears it on `inf:call:live`. */
   "inf:call:start": {
@@ -65,13 +121,16 @@ export const callChannels = {
     request: z.tuple([callStartSchema]),
     response: callStartedSchema,
   },
-  /** A piece of the captain's speech, 16 kHz 16-bit mono as base64; never kept. */
+  /**
+   * A piece of the captain's speech, 16 kHz 16-bit mono as base64; never kept. `heardAt` is when the home heard it, in
+   * ms on the home's own clock, so only the time between two answers means anything (`call-speech-heard-at.md`).
+   */
   "inf:call:audio": {
     effect: "change",
     surface: "core",
     reach: "views",
     request: z.tuple([callIdSchema, callAudioSchema]),
-    response: okSchema,
+    response: okSchema.extend({ heardAt: z.number().optional() }),
   },
   /** The card now in front, or none, which the voice knows from then on. */
   "inf:call:card": {
@@ -97,6 +156,7 @@ export const callChannels = {
     request: z.tuple([callIdSchema, z.string().min(1).max(128), callMovedSchema]),
     response: okSchema,
   },
+  /** Ends the call, asked by any window or phone that controls the first mate or by the first mate itself. */
   "inf:call:end": {
     effect: "change",
     surface: "core",

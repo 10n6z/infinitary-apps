@@ -2,12 +2,14 @@ package com.getinfinitary.app
 
 import android.app.Application
 import com.getinfinitary.kit.PhoneFormats
+import com.getinfinitary.kit.PhoneGlanceSaves
 import com.getinfinitary.kit.PhoneWords
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
 
 /**
  * The process: the kit reads its words from the app's resources and its dates' patterns from Android's, and one
@@ -32,6 +34,8 @@ class PhoneApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before anything else here can fail, so a crash while the app starts is still counted against this build.
+        val run = PhoneRunRecord(this, PreferencesSaved(this)).facts()
         PhoneWords.source = ResourceWords(resources, packageName)
         // Every copy an opened card file left when the app was last closed over its viewer.
         CardFileViewer.store(this).sweep()
@@ -41,10 +45,11 @@ class PhoneApp : Application() {
         alerts = CardAlerts(this)
         val scope = MainScope()
         // Each write of the widget's record redraws the widget and offers its waiting cards as app shortcuts.
-        glance = PhoneGlanceWriter(PhoneGlanceStore(noBackupFilesDir)) {
+        val line = Executors.newSingleThreadExecutor { work -> Thread(work, "widget-record") }
+        glance = PhoneGlanceWriter(PhoneGlanceSaves(PhoneGlanceStore(noBackupFilesDir), run = { work -> line.execute(work) }, redraw = {
             scope.launch { InfinitaryWidget.redraw(this@PhoneApp) }
             scope.launch { CardShortcuts.follow(this@PhoneApp) }
-        }
+        }))
         alerts.glanced = glance::pushed
         val colors = combine(appearance.look, appearance.ownThemes) { look, _ -> PhoneGlanceWriter.colors(appearance, look) }
             .stateIn(scope, SharingStarted.Eagerly, PhoneGlanceWriter.colors(appearance, appearance.look.value))
@@ -52,7 +57,7 @@ class PhoneApp : Application() {
         scope.launch { InfinitaryWidget.publishPreview(this@PhoneApp, version) }
         home = PhoneHome(
             this, scope, version,
-            alerts = alerts, prompt = approvalPrompt, approvals = approvalKeys, glance = glance, glanceColors = colors,
+            alerts = alerts, prompt = approvalPrompt, approvals = approvalKeys, glance = glance, glanceColors = colors, run = run,
         )
     }
 }

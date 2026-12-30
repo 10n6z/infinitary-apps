@@ -13,12 +13,15 @@ import {
 import { httpSecretBroker } from "@core/secrets/httpBroker";
 import { ProtectedSecrets } from "@core/secrets/protected";
 import { SecretsSettings } from "@core/secrets/settings";
-import type { Card } from "@shared/cards";
+import { allowButtonWords, allowMenu } from "@shared/allowMenu";
+import type { Card, CardAction } from "@shared/cards";
+import { wordSaid } from "@shared/i18n/said";
 import {
   type SecretBringAnswer,
   type SecretBringInput,
   secretBringRows,
 } from "@shared/secretBring";
+import { SECRET_GIVE_WORDS } from "@shared/secretGive";
 import {
   SECRET_COPY_WORDS,
   SECRET_DEVICE_WORDS,
@@ -74,6 +77,8 @@ function world(signedSettings = false) {
   const feed: unknown[] = [];
   const cards: Raised[] = [];
   const sent: string[] = [];
+  /** Each variable a give reached, and whether Secrets kept its copy. */
+  const given: string[] = [];
   let homeConfirms = 0;
   let homeCanConfirm = true;
   const settings = new SecretsSettings({
@@ -103,6 +108,21 @@ function world(signedSettings = false) {
     approvingMac: (device) =>
       signedSettings && enabled && (device === PAIRED || device === "office-pc"),
     changedElsewhere: (change) => feed.push(change),
+    connections: () => ({
+      target: () => ({
+        name: "Notes",
+        program: "npx notes-server",
+        at: { id: "mcp-notes", ref: "c-notes", revision: "1" },
+        keeps: { actions: [], groups: [] },
+        keyed: [],
+      }),
+      stands: () => true,
+      give: async (_target, key) => {
+        given.push(`${key.variable} ${(await key.keep("Notes")) !== undefined}`);
+      },
+      holding: () => [],
+      restart: async () => {},
+    }),
     homeName: () => "MacBook Pro",
   });
   const brings: SecretBrings = new SecretBrings({
@@ -242,6 +262,7 @@ function world(signedSettings = false) {
     },
     cards,
     sent,
+    given,
     invoke,
     approver,
     pass,
@@ -327,7 +348,12 @@ describe("a Mac that approves Secrets uses for another computer", () => {
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
     ]);
-    expect(useShown.body).toContain(SECRET_MAC_WORDS.saveOnHome("MacBook Pro"));
+    // The menu keeps each wider yes in its place, dim (INF-18859), so no line repeats it.
+    const menu = allowMenu(useShown.actions as CardAction[]);
+    expect(menu?.without.map(({ why }) => wordSaid(why))).toContain(
+      "Only MacBook Pro can give this yes",
+    );
+    expect(useShown.body).not.toContain(SECRET_MAC_WORDS.saveOnHome("MacBook Pro"));
     expect(useShown.body).not.toContain(SECRET_MAC_WORDS.notSetUp("MacBook Pro"));
     const homeConfirms = w.homeConfirms();
     const allow = w.pass(SECRETS_WORDS.once);
@@ -565,11 +591,17 @@ describe("a Mac that approves Secrets uses for another computer", () => {
     const card = w.cards.at(-1);
     const [shown] = mac.shown([card]) as [Raised];
     expect(shown.actions.map((action) => action.label)).toEqual([
+      SECRETS_WORDS.task,
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
-      SECRETS_WORDS.task,
     ]);
-    expect(shown.body).toContain(SECRET_MAC_WORDS.saveOnHomeTask("MacBook Pro"));
+    // The menu keeps Always in its place, dim, naming the computer that can give it (INF-18859), so no line repeats it.
+    const menu = allowMenu(shown.actions as CardAction[]);
+    expect(menu && allowButtonWords(menu.drawn)).toBe("Allow for this task");
+    expect(menu?.without.map(({ kind, why }) => [kind, wordSaid(why)])).toEqual([
+      ["always", "Only MacBook Pro can give this yes"],
+    ]);
+    expect(shown.body).not.toContain(SECRET_MAC_WORDS.saveOnHomeTask("MacBook Pro"));
     const always = w.pass(SECRETS_WORDS.always, card);
     expect(await mac.act(always.card, always.action)).toEqual({
       reason: "older",
@@ -596,6 +628,35 @@ describe("a Mac that approves Secrets uses for another computer", () => {
     expect((await other.run(1)).state).toBe("waiting");
   });
 
+  // INF-17632 ("the user should only need to grant permissions"): a give's one
+  // Allow works from every window that approves, under words saying it lasts.
+  it("gives a secret to a connection with its one Allow, and offers none where it does not approve", async () => {
+    const w = world();
+    await w.settings.put(INPUT);
+    const mac = w.approver();
+    await (await setUp(w, mac)).confirm();
+    const homeConfirms = w.homeConfirms();
+    const macConfirms = w.macConfirms();
+    await w.settings.commandFor({ task: "task-a" }).give?.({
+      id: "notes",
+      reason: "The notes service needs its key",
+      secret: "calendar",
+      to: { connection: "Notes", variable: "NOTES_API_KEY" },
+    });
+    await mac.refresh();
+    const card = w.cards.at(-1);
+    const labels = (one: MacApprover) =>
+      (one.shown([card]) as [Raised])[0].actions.map((action) => action.label).sort();
+    expect(labels(mac)).toEqual([SECRET_GIVE_WORDS.allow, SECRETS_WORDS.deny].sort());
+    expect(labels(w.approver(false))).toEqual([SECRETS_WORDS.deny]);
+    const allow = w.pass(SECRET_GIVE_WORDS.allow, card);
+    expect(await mac.act(allow.card, allow.action)).not.toHaveProperty("refusal");
+    await vi.waitFor(() => expect(w.given).toEqual(["NOTES_API_KEY true"]));
+    expect(w.reasons.at(-1)).toBe(SECRET_GIVE_WORDS.confirm);
+    expect(w.macConfirms()).toBe(macConfirms + 1);
+    expect(w.homeConfirms()).toBe(homeConfirms);
+  });
+
   it("keeps Allow for this task on a home that reads no task decision", async () => {
     const w = world();
     await w.settings.put(INPUT);
@@ -616,7 +677,9 @@ describe("a Mac that approves Secrets uses for another computer", () => {
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
     ]);
-    expect(shown.body).toContain(SECRET_MAC_WORDS.saveOnHome("MacBook Pro"));
+    const menu = allowMenu(shown.actions as CardAction[]);
+    expect(menu && allowButtonWords(menu.drawn)).toBe("Allow only this time");
+    expect(menu?.without.map(({ kind }) => kind)).toEqual(["task", "always"]);
     const allow = w.pass(SECRETS_WORDS.task, card);
     expect(await mac.act(allow.card, allow.action)).toEqual({
       reason: "older",
@@ -987,7 +1050,12 @@ describe("a Windows PC that approves Secrets uses for another computer", () => {
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
     ]);
-    expect(useShown.body).toContain(SECRET_PC_WORDS.saveOnHome("MacBook Pro"));
+    // The menu keeps each wider yes in its place, dim (INF-18859), so no line repeats it.
+    const menu = allowMenu(useShown.actions as CardAction[]);
+    expect(menu?.without.map(({ why }) => wordSaid(why))).toContain(
+      "Only MacBook Pro can give this yes",
+    );
+    expect(useShown.body).not.toContain(SECRET_PC_WORDS.saveOnHome("MacBook Pro"));
     const homeConfirms = w.homeConfirms();
     const allow = w.pass(SECRETS_WORDS.once);
     expect(await pc.act(allow.card, allow.action)).toEqual({});
@@ -1066,11 +1134,15 @@ describe("a Windows PC that approves Secrets uses for another computer", () => {
     const card = w.cards.at(-1);
     const [shown] = pc.shown([card]) as [Raised];
     expect(shown.actions.map((action) => action.label)).toEqual([
+      SECRETS_WORDS.task,
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
-      SECRETS_WORDS.task,
     ]);
-    expect(shown.body).toContain(SECRET_PC_WORDS.saveOnHomeTask("MacBook Pro"));
+    const menu = allowMenu(shown.actions as CardAction[]);
+    expect(menu?.without.map(({ kind, why }) => [kind, wordSaid(why)])).toEqual([
+      ["always", "Only MacBook Pro can give this yes"],
+    ]);
+    expect(shown.body).not.toContain(SECRET_PC_WORDS.saveOnHomeTask("MacBook Pro"));
     const always = w.pass(SECRETS_WORDS.always, card);
     expect(await pc.act(always.card, always.action)).toEqual({
       reason: "older",

@@ -32,6 +32,8 @@ export type BridgeToolSpec = {
   readonly name: string;
   readonly description: string;
   readonly parameters: JsonSchema;
+  /** Fields a call may still give that help and templates no longer name (`retiredFields`). */
+  readonly retired?: Readonly<Record<string, JsonSchema>>;
 };
 
 export type AppToolOp = "app.call" | "app.home";
@@ -76,6 +78,8 @@ type FieldDescriptor = {
   readonly required: boolean;
   readonly schema: JsonSchema;
   readonly description?: string;
+  /** The schema's own short label, which a template shows when the description is too long for it. */
+  readonly title?: string;
   readonly values?: readonly string[];
   /** A small object's fields, each also taken as a flag of its own (`flatFields`). */
   readonly flat?: readonly FlatField[];
@@ -88,6 +92,7 @@ type FlatField = {
   readonly kind: "string" | "integer" | "number" | "boolean";
   readonly required: boolean;
   readonly description?: string;
+  readonly title?: string;
   readonly values?: readonly string[];
 };
 
@@ -378,10 +383,32 @@ function flatFields(
       kind,
       required: required.has(name),
       ...(typeof child.description === "string" ? { description: child.description } : {}),
+      ...(typeof child.title === "string" ? { title: child.title } : {}),
       ...(values ? { values } : {}),
     });
   }
   return flat;
+}
+
+/** The fields a tool's own check still reads and its served schema does not list, for its command. */
+export function retiredFields(tool: {
+  parameters: { properties?: Record<string, unknown> };
+  validationFields?: Record<string, unknown>;
+}): Pick<BridgeToolSpec, "retired"> {
+  const retired = Object.entries(tool.validationFields ?? {}).filter(
+    ([name]) => !Object.hasOwn(tool.parameters.properties ?? {}, name),
+  );
+  return retired.length
+    ? { retired: Object.fromEntries(retired) as Record<string, JsonSchema> }
+    : {};
+}
+
+/** Every field a call may give: the served ones, then the retired ones. */
+function readFieldDescriptors(tool: BridgeToolSpec, files: boolean): FieldDescriptor[] {
+  const { parameters, retired } = tool;
+  if (!retired) return buildFieldDescriptors(parameters, files);
+  const properties = isRecord(parameters.properties) ? parameters.properties : {};
+  return buildFieldDescriptors({ ...parameters, properties: { ...properties, ...retired } }, files);
 }
 
 function buildFieldDescriptors(parameters: JsonSchema, files = true): FieldDescriptor[] {
@@ -404,6 +431,7 @@ function buildFieldDescriptors(parameters: JsonSchema, files = true): FieldDescr
     const flag = fieldToFlag(name);
     const { kind, itemKind, oneOrMany } = classifyField(schema);
     const description = typeof schema.description === "string" ? schema.description : undefined;
+    const title = typeof schema.title === "string" ? schema.title : undefined;
     const values = allowedValues(schema);
     let noFlag: string | undefined;
     let fileFlag: string | undefined;
@@ -449,6 +477,7 @@ function buildFieldDescriptors(parameters: JsonSchema, files = true): FieldDescr
       required: requiredSet.has(name),
       schema,
       ...(description ? { description } : {}),
+      ...(title ? { title } : {}),
       ...(values ? { values } : {}),
       ...(flat ? { flat } : {}),
     });
@@ -660,7 +689,8 @@ function parseScalar(
  * for `user_words`), and any other key refuses the call, naming where the key
  * belongs when it is a field inside one of the verb's fields. A model that
  * has read a verb's flags writes a whole call in their spelling, and without
- * this the call runs with those fields missing.
+ * this the call runs with those fields missing. On a verb with a JSON field
+ * named input, an object naming none of the verb's fields is that field.
  */
 export function parseAppToolParams(
   _commandName: string,
@@ -670,8 +700,8 @@ export function parseAppToolParams(
   cwd: string,
   files = true,
 ): Record<string, unknown> {
-  const fields = buildFieldDescriptors(tool.parameters, files);
-  const flagLines = verbFlagLines(fields, files);
+  const fields = readFieldDescriptors(tool, files);
+  const flagLines = verbFlagLines(buildFieldDescriptors(tool.parameters, files), files);
   const lead = positionalField(fields);
   const positional = lead && args.positional.length === 1 ? args.positional[0] : undefined;
   if (args.positional.length > 0 && positional === undefined) {
@@ -715,14 +745,30 @@ export function parseAppToolParams(
       // i18n-exempt: served to the crew in English
       invalid(`${source} must be one JSON object`, shapeHelp);
     }
+    // A refusal names no retired field: what a call should give is read off the served ones.
+    const offered = buildFieldDescriptors(tool.parameters, files);
+    const inputField = fields.find((entry) => entry.name === "input" && entry.kind === "json");
+    const knownKey = (k: string) =>
+      fields.some((entry) => entry.name === k || entry.kebab === k || entry.flag === `--${k}`);
+    const keys = Object.keys(parsed);
+    // A model reads `--input` as the action's input on a verb with a field named
+    // input, such as use-integration, far more often than as the whole call. An
+    // object that names none of the verb's fields cannot be the whole call, so it
+    // is that field's value; one naming any field stays the whole call.
+    const asInputField =
+      inputField !== undefined &&
+      keys.length > 0 &&
+      !keys.some(knownKey) &&
+      !Object.hasOwn(args.flags, inputField.flag);
+    if (asInputField) params[inputField.name] = parsed;
     const writtenAs = new Map<string, string>();
-    for (const [k, v] of Object.entries(parsed)) {
+    for (const [k, v] of asInputField ? [] : Object.entries(parsed)) {
       if (v === undefined) continue;
       const field =
         fields.find((entry) => entry.name === k) ??
         fields.find((entry) => entry.kebab === k || entry.flag === `--${k}`);
       if (!field) {
-        const home = nestedHome(fields, k);
+        const home = nestedHome(offered, k);
         if (home) {
           const [first = "", ...rest] = home.path;
           const flat = home.field.flat?.find((entry) => entry.name === first);
@@ -741,7 +787,7 @@ export function parseAppToolParams(
         }
         const inner = isRecord(v) ? Object.keys(v) : [];
         const atTop = inner.flatMap((name) =>
-          fields.filter((entry) => entry.name === name || entry.kebab === name),
+          offered.filter((entry) => entry.name === name || entry.kebab === name),
         );
         if (inner.length > 0 && atTop.length === inner.length)
           invalid(
@@ -991,6 +1037,8 @@ function answerOutput(
     return encodeWithHelp(answer.data, help);
   }
   const text = answer.text ?? "";
+  if (appToolCommandSpec(commandName)?.verbs.find((entry) => entry.verb === verb)?.answersProse)
+    return `${text}\n`;
   if (context) {
     const shaped = shapeAppToolAnswer(commandName, verb, context.toolName, context.params, text);
     return encodeWithHelp(shaped.data, shaped.help);
@@ -1219,11 +1267,13 @@ export const TEMPLATE_SHAPE_MAX = 200;
  * `TEMPLATE_PLACEHOLDER_MAX` characters. A text or number placeholder is the field's own
  * description, word for word, when it fits in `TEMPLATE_PLACEHOLDER_MAX` characters and has no
  * character the double-quoted shell word or the angle brackets around it would change; otherwise
- * the field's name. A tools session reads that description in the schema, and a commands session
- * shown only `<text>` wrote progress's first note at three times the tools length (INF-13677).
+ * the field's schema title when that fits, or else the field's name. A tools session reads that
+ * description in the schema, and a commands session shown only `<text>` wrote progress's first note
+ * at three times the tools length (INF-13677); shown `<origin>`, a Pi first mate named a card the
+ * captain had replied under, which origin refuses (INF-16711).
  */
 function templatePlaceholder(
-  field: Pick<FieldDescriptor, "kind" | "name" | "description" | "values">,
+  field: Pick<FieldDescriptor, "kind" | "name" | "description" | "title" | "values">,
   files = true,
   dropped?: (drop: Omit<TemplateDrop, "command" | "verb">) => void,
 ): string {
@@ -1231,13 +1281,13 @@ function templatePlaceholder(
   const values = field.kind !== "json" ? field.values?.join("|") : undefined;
   if (values && values.length <= TEMPLATE_PLACEHOLDER_MAX) return `<${values}>`;
   if (field.kind === "json") return files ? "<json|@file>" : "<json>";
+  const fits = (text: string | undefined): text is string =>
+    !!text && text.length <= TEMPLATE_PLACEHOLDER_MAX && !/["<>$`\\\n\r]/.test(text);
   const description = field.description?.trim();
-  const fits =
-    description &&
-    description.length <= TEMPLATE_PLACEHOLDER_MAX &&
-    !/["<>$`\\\n\r]/.test(description);
-  if (description && !fits) dropped?.({ field: field.name, length: description.length });
-  const words = description && fits ? description : field.name;
+  const title = field.title?.trim();
+  const words = fits(description) ? description : fits(title) ? title : field.name;
+  if (description && words === field.name)
+    dropped?.({ field: field.name, length: description.length });
   return field.kind === "string" || field.kind === "scalar-array" ? `"<${words}>"` : `<${words}>`;
 }
 
@@ -1281,7 +1331,8 @@ export function firstSentence(text: string): string {
 
 /** A flag's type in a help row: its allowed values, its JSON shape, or its type with limits. */
 function helpType(field: FieldDescriptor): string {
-  if (field.kind === "json") return shapeText(field.schema);
+  // Only the whole shape carries the limits of a field that takes one item or a list.
+  if (field.kind === "json" || field.oneOrMany) return shapeText(field.schema);
   const values = field.values?.join("|");
   if (values) return field.kind === "scalar-array" ? `(${values})[]` : values;
   return typeWords(field.schema);
@@ -1332,6 +1383,7 @@ function depth(value: unknown): number {
 function exampleValue(schema: JsonSchema, name: string): unknown {
   if (Object.hasOwn(schema, "const")) return schema.const;
   if (Array.isArray(schema.enum) && schema.enum.length > 0) return schema.enum[0];
+  if (Array.isArray(schema.examples) && schema.examples.length > 0) return schema.examples[0];
   const members = unionMembers(schema);
   if (members?.[0]) return exampleValue(members[0], name);
   const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
@@ -1420,8 +1472,8 @@ function verbExamples(
  * A verb's help, concise or whole. Concise: every flag with its type or JSON
  * shape, whether it is required and its allowed values, required first; the
  * first sentence of the tool's description and of each field's; the forms
- * its flags use and a few examples; and `--full` named once at its end when
- * a description was cut. Whole (`--full`): the same rows with every
+ * its flags use and a few examples; and `--full` named at its end when a
+ * description was cut, with the way to one option's help where the seat has it. Whole (`--full`): the same rows with every
  * description word for word.
  */
 function verbHelpAnswer(
@@ -1430,6 +1482,7 @@ function verbHelpAnswer(
   tool: BridgeToolSpec,
   fields: readonly FieldDescriptor[],
   files: boolean,
+  optionHelp = false,
 ): (full: boolean) => Record<string, unknown> {
   const nested = collectFieldDescriptions(tool.parameters).filter(
     (entry) => entry.path.includes(".") || entry.path.includes("[") || entry.path.includes("|"),
@@ -1467,9 +1520,106 @@ function verbHelpAnswer(
       examples,
     };
     // i18n-exempt: served to the crew in English
-    if (cut) answer.help = [`Run \`${commandName} ${verb} --help --full\` for every word`];
+    if (cut)
+      answer.help = [
+        `Run \`${commandName} ${verb} --help --full\` for every word`,
+        ...(optionHelp ? [`Run \`${commandName} ${verb} --help <option>\` for one option's`] : []),
+      ];
     return answer;
   };
+}
+
+/**
+ * The words of a help call that may name options: those after `--help`, and those before it when
+ * none of them is a flag, as in `update hold --help`. A flag before `--help` belongs to a call its
+ * writer had begun, which asks for the whole help.
+ */
+function askedWords(words: readonly string[]): string[] {
+  const at = words.indexOf("--help");
+  const before = words.slice(0, at < 0 ? words.length : at);
+  const after = at < 0 ? [] : words.slice(at + 1);
+  return [...(before.some((word) => word.startsWith("-")) ? [] : before), ...after].filter(
+    (word) => word !== "--help" && word !== "--full",
+  );
+}
+
+/** How a model points at an option in a help call: `--field hold`, `--option hold`. */
+const OPTION_POINTERS = new Set(["field", "flag", "option"]);
+
+/**
+ * A verb's help for the options a help call names, by flag or by field name, a key inside a JSON
+ * flag naming that flag: each one's type and every word of its description and of its own fields'. It names
+ * the verb's other options and the whole help, and answers nothing when no word names an option, so
+ * the call gets the whole help.
+ */
+function verbOptionHelp(
+  commandName: string,
+  verb: string,
+  tool: BridgeToolSpec,
+  fields: readonly FieldDescriptor[],
+  files: boolean,
+): (words: readonly string[]) => Record<string, unknown> | undefined {
+  return (words) => {
+    const asked = new Set<FieldDescriptor>();
+    const unknown: string[] = [];
+    const spoken = askedWords(words).map((word) => {
+      const names = word
+        .split("=")
+        .map((part) => part.replace(/^-+/, "").replaceAll("_", "-"))
+        .filter((part) => /^[a-z][a-z0-9-]*$/i.test(part));
+      const found = names.flatMap(
+        (name) =>
+          fields.find((entry) => ownsFlag(entry, `--${name}`)) ??
+          nestedHome(fields, name)?.field ??
+          [],
+      );
+      return { word, name: names[0], found };
+    });
+    for (const [at, { word, name, found }] of spoken.entries()) {
+      const pointer = name !== undefined && OPTION_POINTERS.has(name);
+      // `tasks` has a --field of its own, and `--field project` still asks for --project.
+      if (pointer && (spoken[at + 1]?.found.length ?? 0) > 0) continue;
+      for (const field of found) asked.add(field);
+      const before = spoken[at - 1];
+      const value =
+        before?.word.startsWith("--") && before.found.length > 0 && !word.startsWith("-");
+      if (found.length === 0 && name && !pointer && !value) unknown.push(word);
+    }
+    if (asked.size === 0) return undefined;
+    const nested = collectFieldDescriptions(tool.parameters).filter(({ path }) =>
+      [...asked].some(({ name }) =>
+        [".", "[", "|"].some((mark) => path.startsWith(`${name}${mark}`)),
+      ),
+    );
+    const { input: _input, ...forms } = verbForms([...asked], nested.length > 0, true, files);
+    const others = fields.filter((field) => !asked.has(field)).map((field) => field.flag);
+    // i18n-exempt: served to the first mate in English
+    return {
+      options: [...asked].map((field) => ({
+        flag: field.flag,
+        required: field.required,
+        type: helpType(field),
+        description: field.description ?? "",
+      })),
+      ...(nested.length > 0 ? { fields: nested } : {}),
+      ...(Object.keys(forms).length > 0 ? { forms } : {}),
+      ...(unknown.length > 0 ? { not_options: unknown.join(" ") } : {}),
+      ...(others.length > 0 ? { other_options: others.join(" ") } : {}),
+      help: [`Run \`${commandName} ${verb} --help --full\` for ${verb}'s whole help`],
+    };
+  };
+}
+
+/** Whether `flag` is one the field is given with, in any of its forms. */
+function ownsFlag(field: FieldDescriptor, flag: string): boolean {
+  return [
+    field.flag,
+    `--${field.kebab}`,
+    field.noFlag,
+    field.fileFlag,
+    field.jsonFlag,
+    ...(field.flat ?? []).map((entry) => entry.flag),
+  ].includes(flag);
 }
 
 function buildVerbCommand(
@@ -1477,7 +1627,7 @@ function buildVerbCommand(
   verb: string,
   tool: BridgeToolSpec,
   cwd: string,
-  { files }: AppToolTable,
+  { files, optionHelp }: AppToolTable,
 ): AxiCommand<AppToolConnection> {
   const fields = buildFieldDescriptors(tool.parameters, files);
   const flags: Record<string, AxiFlagKind> = { [WHOLE_CALL_FLAG]: "value" };
@@ -1488,20 +1638,24 @@ function buildVerbCommand(
       : "The whole call's parameters as one inline JSON object.",
   };
 
-  for (const field of fields) {
+  for (const field of readFieldDescriptors(tool, files)) {
     flags[field.flag] =
       field.kind === "boolean" ? "boolean" : field.kind === "scalar-array" ? "values" : "value";
-    if (field.description) flagHelp[field.flag] = field.description;
+    // A retired field is read by every flag it had, and no flag of it is explained.
+    const explained: Record<string, string> = fields.some(({ name }) => name === field.name)
+      ? flagHelp
+      : {};
+    if (field.description) explained[field.flag] = field.description;
     if (field.noFlag) {
       flags[field.noFlag] = "switch";
       if (field.description)
         // i18n-exempt: served to the crew in English
-        flagHelp[field.noFlag] = `Set ${field.name} to false. ${field.description}`;
+        explained[field.noFlag] = `Set ${field.name} to false. ${field.description}`;
     }
     if (field.fileFlag) {
       flags[field.fileFlag] = "value";
       // i18n-exempt: served to the crew in English
-      flagHelp[field.fileFlag] =
+      explained[field.fileFlag] =
         field.kind === "string"
           ? `Read ${field.name} from a UTF-8 file.`
           : `Read ${field.name} JSON from a file.`;
@@ -1509,7 +1663,7 @@ function buildVerbCommand(
     if (field.jsonFlag) {
       flags[field.jsonFlag] = "value";
       // i18n-exempt: served to the crew in English
-      flagHelp[field.jsonFlag] =
+      explained[field.jsonFlag] =
         field.kind === "json" && field.schema.type !== "array"
           ? `Supply ${field.name} as JSON.`
           : `Supply ${field.name} as a JSON array.`;
@@ -1517,7 +1671,7 @@ function buildVerbCommand(
     for (const entry of field.flat ?? []) {
       flags[entry.flag] = entry.kind === "boolean" ? "boolean" : "value";
       // i18n-exempt: served to the crew in English
-      flagHelp[entry.flag] =
+      explained[entry.flag] =
         `${field.name}.${entry.name}${entry.description ? `: ${entry.description}` : ""}`;
     }
   }
@@ -1529,7 +1683,8 @@ function buildVerbCommand(
     description: tool.description,
     flags,
     flagHelp,
-    helpAnswer: verbHelpAnswer(commandName, verb, tool, fields, files),
+    helpAnswer: verbHelpAnswer(commandName, verb, tool, fields, files, optionHelp),
+    ...(optionHelp ? { optionHelp: verbOptionHelp(commandName, verb, tool, fields, files) } : {}),
     parse: { underscores: true, refusalHelp: flagLines },
     run: async (args, connection) => {
       const params = parseAppToolParams(commandName, verb, tool, args, cwd, files);

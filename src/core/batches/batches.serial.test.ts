@@ -4,6 +4,7 @@ import { failed, REPO, setup } from "../../../tests/helpers/batchesHarness";
 import { firedTimers } from "../../../tests/helpers/firedTimers";
 import type { ForgePull } from "../forge";
 import { currentRequest, RequestLimit, requestAbort } from "../session/requestLimit";
+import { LEFTOVER_LOOK_MS } from "./leftovers";
 import { CREW_WRITE_TURN_MS } from "./turns";
 
 // Intent: the captain's ask after INF-17002, "once we understood it, we should figure out a
@@ -15,7 +16,12 @@ import { CREW_WRITE_TURN_MS } from "./turns";
 // write names what it waits behind; one that has not started 2 minutes after it was asked, or
 // whose request the home gave up on, leaves unrun and says nothing was recorded; a write no
 // crewmate asked for, such as the captain's approval, is never dropped; and a pass of 60 s or
-// more logs its phases' times. The project and its host are `batchesHarness.ts`; the request
+// more logs its phases' times. "a confirmed story while a pass runs" is INF-17141's proposal A: a
+// story confirmed for a change the batch record names nowhere waits for no turn. "a write while a
+// pass reads" is INF-19761's ask, "while a batch pass runs long, a crewmate's batch write
+// (publishing a story, showing a merge card, declaring a held batch's repair) still goes through
+// in minutes": a write waits only while the pass sends something, here its look for leftover
+// branches, which deletes them. The project and its host are `batchesHarness.ts`; the request
 // limit is the home's own.
 
 const PARSER: BatchChange = {
@@ -55,17 +61,31 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
  * waiting each time until the test lets it go, as GitHub answering slowly does, and the
  * request limit a crewmate's tool asks through.
  */
-async function heldWithSlowHost() {
+async function heldWithSlowHost(
+  arrange: {
+    /** Before the batch forms, such as another change approved or one that clashes. */
+    first?: (home: ReturnType<typeof setup>) => void;
+    /** Once the batch is held, before the host slows. */
+    held?: (home: ReturnType<typeof setup>) => Promise<unknown>;
+    rebuilding?: true;
+  } = {},
+) {
   const turnTimers = firedTimers();
   const limitTimers = firedTimers();
-  const home = setup(undefined, { request: currentRequest, schedule: turnTimers.schedule });
+  const home = setup(undefined, {
+    request: currentRequest,
+    schedule: turnTimers.schedule,
+    ...(arrange.rebuilding ? { rebuilding: true } : {}),
+  });
   home.approve(PARSER);
   home.approve(EXPORT);
+  arrange.first?.(home);
   await home.pass();
   home.host.report([failed("build")]);
   await home.pass();
   expect(home.open()).toMatchObject({ number: 31, hold: { reason: "checks" } });
   const held = home.open().head;
+  await arrange.held?.(home);
 
   /** What the record held as each pass read the pull request: the repair's fix, LEGEND in line. */
   const reads: { fix: boolean; legend: boolean }[] = [];
@@ -85,6 +105,8 @@ async function heldWithSlowHost() {
     if (holding) await new Promise<void>((resolve) => waiting.push(resolve));
     return pull(number);
   };
+  /** Lets the pass that sends something go on, while one does. */
+  let sent: (() => void) | undefined;
   const limited: string[] = [];
   const requests = new RequestLimit({
     now: limitTimers.now,
@@ -96,9 +118,16 @@ async function heldWithSlowHost() {
     requests.run(REPAIR, "check_change", "inf:work:check-change", () =>
       home.batches.declareFix(REPO, REPAIR, undefined, held),
     );
+  /** A change's story confirmed on its pushed branch, as `open_change` sends it. */
+  const offer = (change: BatchChange, words: Partial<BatchChange> = {}) =>
+    requests.run(change.taskId, "open_change", "inf:work:open-change", () => {
+      const { taskId, branch, head, title, body } = { ...change, ...words };
+      return home.batches.revise(REPO, { taskId, branch, head, title, body });
+    });
   return {
     home,
     held,
+    offer,
     reads,
     signals,
     requests,
@@ -106,15 +135,32 @@ async function heldWithSlowHost() {
     turnTimers,
     limitTimers,
     declare,
-    /** The pass held at its read goes on. */
-    async letGo() {
+    /** A pass at the effect that ends it: it read the pull request, and keeps its turn now. */
+    async passSending() {
+      home.advance(LEFTOVER_LOOK_MS);
+      const looks = home.heard.leftoverLooks.length;
+      const letLook = home.holdPasses();
+      const running = home.pass();
       await settle();
       waiting.shift()?.();
       await settle();
+      expect(home.heard.leftoverLooks).toHaveLength(looks + 1);
+      sent = letLook;
+      return { running };
     },
-    /** Every pass held now and any that follows reads at once, each read still counted. */
+    /** The pass held at its read, or at what it sends, goes on. */
+    async letGo() {
+      await settle();
+      if (sent) sent();
+      else waiting.shift()?.();
+      sent = undefined;
+      await settle();
+    },
+    /** Every pass held now and any that follows goes on at once, each read still counted. */
     async letAllGo() {
       holding = false;
+      sent?.();
+      await settle();
       while (waiting.length) {
         waiting.shift()?.();
         await settle();
@@ -142,8 +188,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("a write to a project's batches while passes run and wait", () => {
   it("runs a crewmate's declaration as soon as the running pass ends, ahead of the passes asked for meanwhile, which run once", async () => {
     const at = await heldWithSlowHost();
-    const running = at.home.pass();
-    await settle();
+    const { running } = await at.passSending();
     expect(at.reads).toEqual([{ fix: false, legend: false }]);
     // The minute pass and two more asks while it runs, as the tick and earlier writes ask them.
     const asked = [at.home.pass(), at.home.batches.sweep(), at.home.pass()];
@@ -172,8 +217,7 @@ describe("a write to a project's batches while passes run and wait", () => {
 
   it("names the writes still ahead of a crewmate's waiting write", async () => {
     const at = await heldWithSlowHost();
-    const running = at.home.pass();
-    await settle();
+    const { running } = await at.passSending();
     at.home.advance(45_000);
     const approved = at.home.approve(LEGEND);
     const declared = heard(at.declare());
@@ -193,8 +237,7 @@ describe("a write to a project's batches while passes run and wait", () => {
 
   it("drops a crewmate's write that has not started 2 minutes after it was asked, saying nothing was recorded", async () => {
     const at = await heldWithSlowHost();
-    const running = at.home.pass();
-    await settle();
+    const { running } = await at.passSending();
     at.home.advance(9 * MINUTE);
     const declared = heard(at.declare());
     await settle();
@@ -219,8 +262,7 @@ describe("a write to a project's batches while passes run and wait", () => {
 
   it("never runs a crewmate's waiting write once the home gave up on its request", async () => {
     const at = await heldWithSlowHost();
-    const running = at.home.pass();
-    await settle();
+    const { running } = await at.passSending();
     at.home.advance(9 * MINUTE);
     const declared = heard(at.declare());
     await settle();
@@ -238,8 +280,7 @@ describe("a write to a project's batches while passes run and wait", () => {
 
   it("keeps the captain's approval waiting however long the pass runs, and puts it in line ahead of the waiting pass", async () => {
     const at = await heldWithSlowHost();
-    const running = at.home.pass();
-    await settle();
+    const { running } = await at.passSending();
     const asked = at.home.pass();
     const approved = heard(at.home.approve(LEGEND));
     at.turnTimers.advance(10 * CREW_WRITE_TURN_MS);
@@ -254,6 +295,220 @@ describe("a write to a project's batches while passes run and wait", () => {
     expect(at.reads.at(-1)).toEqual({ fix: false, legend: true });
     await at.letAllGo();
     await asked;
+  });
+});
+
+describe("a write while a pass reads", () => {
+  it("records a crewmate's declaration at once while a pass follows the open batch on a slow host, and the pass goes on from the record with it, asking the host nothing twice", async () => {
+    const at = await heldWithSlowHost();
+    const running = at.home.pass();
+    await settle();
+    const declared = heard(at.declare());
+    await settle();
+    expect(declared).toEqual({ value: undefined, done: true });
+    expect(repairFixesOf(at.home.record())).toEqual([REPAIR]);
+
+    await at.letAllGo();
+    await running;
+    // The pass the declaration asked for reads the host again; the one it went ahead of does not.
+    await at.home.pass();
+    expect(at.reads).toEqual([
+      { fix: false, legend: false },
+      { fix: true, legend: false },
+      { fix: true, legend: false },
+    ]);
+    expect(repairFixesOf(at.home.record())).toEqual([REPAIR]);
+  });
+
+  it("records approvals and a confirmed story at once while a batch combines, which goes up once, with the changes it began with", async () => {
+    const home = setup();
+    const letGo = home.slowRead("combine");
+    void home.approve(PARSER);
+    await settle();
+    expect(home.heard.combinedOn).toHaveLength(1);
+
+    const writes = [home.approve(EXPORT), home.approve(LEGEND)];
+    const { taskId, branch, head, body } = EXPORT;
+    const title = "feat(export): add a CSV export of every report";
+    writes.push(
+      home.batches.revise(REPO, { taskId, branch, head, title, body }).then(() => undefined),
+    );
+    const written = heard(Promise.all(writes));
+    await settle();
+    expect(written.done).toBe(true);
+    expect(home.record().open).toBeUndefined();
+
+    letGo();
+    await home.pass();
+    expect(home.heard.combinedOn).toHaveLength(1);
+    expect(home.heard.pushes).toHaveLength(1);
+    expect(home.members()).toEqual([PARSER.taskId]);
+    expect(home.record().line).toMatchObject([{ taskId, title }, { taskId: LEGEND.taskId }]);
+  });
+
+  it("leaves a change withdrawn while its batch combines out of that batch", async () => {
+    const home = setup();
+    void home.approve(PARSER);
+    void home.approve(EXPORT);
+    const letGo = home.slowRead("combine");
+    await settle();
+    expect(home.heard.combinedOn).toHaveLength(1);
+    const withdrawn = heard(home.batches.withdraw(REPO, EXPORT.taskId));
+    await settle();
+    expect(withdrawn.done).toBe(true);
+
+    letGo();
+    await home.pass();
+    expect(home.heard.combinedOn).toHaveLength(2);
+    expect(home.heard.pushes).toHaveLength(1);
+    expect(home.members()).toEqual([PARSER.taskId]);
+  });
+
+  it("records an approval at once while a pass reads which waiting changes were rebuilt on the open batch, and keeps what each pass found", async () => {
+    const home = setup();
+    await home.approve(PARSER);
+    await home.pass();
+    const { head: batch } = home.open();
+    home.builtOn.set(EXPORT.head, batch);
+    const letGo = home.slowRead("builtOnVersion");
+    void home.approve(EXPORT);
+    await settle();
+    const approved = heard(home.approve(LEGEND));
+    await settle();
+    expect(approved.done).toBe(true);
+
+    letGo();
+    await home.pass();
+    expect(home.record().line).toMatchObject([
+      { taskId: EXPORT.taskId, onBatch: { head: batch } },
+      { taskId: LEGEND.taskId },
+    ]);
+  });
+
+  it("describes the batch from a story confirmed again in the same words while a pass was reading it", async () => {
+    const home = setup();
+    await home.approve(PARSER);
+    await home.pass();
+    const confirm = () => {
+      const { taskId, branch, head, title, body } = PARSER;
+      return home.batches.revise(REPO, { taskId, branch, head, title, body });
+    };
+    const letGo = home.slowRead("story");
+    home.retold.set(PARSER.taskId, "Dates near midnight landed on the wrong day.");
+    await confirm();
+    await settle();
+    home.retold.set(PARSER.taskId, "Dates near midnight landed a day early.");
+    const confirmed = heard(confirm());
+    await settle();
+    expect(confirmed.done).toBe(true);
+
+    letGo();
+    await home.pass();
+    expect(home.host.pulls.get(31)?.body).toContain("Dates near midnight landed a day early.");
+  });
+});
+
+describe("a confirmed story while a pass runs", () => {
+  const retitled = { title: "fix(chart): keep a long legend inside the chart" };
+
+  it("answers at once for a change no approval put in the record, and changes nothing there", async () => {
+    const at = await heldWithSlowHost();
+    const { running } = await at.passSending();
+    const before = at.home.record();
+    const offered = heard(at.offer(LEGEND));
+    await settle();
+    expect(offered).toEqual({ value: {}, done: true });
+    expect(at.home.record()).toEqual(before);
+    await at.letAllGo();
+    await running;
+  });
+
+  it("waits its turn behind an approval of the same change asked just before, whose place then says the story's words", async () => {
+    const at = await heldWithSlowHost();
+    const { running } = await at.passSending();
+    const approved = at.home.approve(LEGEND);
+    const offered = heard(at.offer(LEGEND, retitled));
+    await settle();
+    expect(offered.done).toBe(false);
+    await at.letGo();
+    await Promise.all([running, approved]);
+    await settle();
+    expect(offered).toEqual({ value: {}, done: true });
+    expect(at.home.record().line).toMatchObject([{ taskId: LEGEND.taskId, ...retitled }]);
+    await at.letAllGo();
+  });
+
+  it("waits its turn behind the same task's declaration of a held batch's fix", async () => {
+    const at = await heldWithSlowHost();
+    const { running } = await at.passSending();
+    const declared = at.home.batches.declareFix(REPO, LEGEND.taskId, undefined, at.held);
+    const offered = heard(at.offer(LEGEND));
+    await settle();
+    expect(offered.done).toBe(false);
+    await at.letAllGo();
+    await Promise.all([running, declared]);
+    await settle();
+    expect(offered.done).toBe(true);
+  });
+
+  it.each<[string, BatchChange, Parameters<typeof heldWithSlowHost>[0]]>([
+    ["in line", LEGEND, { held: (home) => home.approve(LEGEND) }],
+    ["in the open batch", EXPORT, {}],
+    [
+      "left out",
+      LEGEND,
+      {
+        first: (home) => {
+          home.conflicting.add(LEGEND.taskId);
+          home.approve(LEGEND);
+        },
+      },
+    ],
+    [
+      "sent back",
+      LEGEND,
+      {
+        first: (home) => void home.approve(LEGEND),
+        held: (home) =>
+          home.batches.answer(REPO, {
+            action: "send-back",
+            head: home.open().head,
+            changes: [{ taskId: LEGEND.taskId, reason: "The legend covers the bars." }],
+          }),
+      },
+    ],
+    [
+      "told to rebuild",
+      LEGEND,
+      {
+        rebuilding: true,
+        first: (home) => {
+          home.clashing.set(LEGEND.taskId, PARSER.taskId);
+          home.approve(LEGEND);
+        },
+        // Approved again and withdrawn, it keeps no place but the rebuild it was told.
+        held: async (home) => {
+          await home.approve(LEGEND);
+          await home.batches.withdraw(REPO, LEGEND.taskId);
+        },
+      },
+    ],
+    ["a declared fix", LEGEND, { held: (home) => home.batches.declareFix(REPO, LEGEND.taskId) }],
+    [
+      "at the commit another task declared as its fix",
+      LEGEND,
+      { held: (home) => home.batches.declareFix(REPO, REPAIR, LEGEND.head) },
+    ],
+  ])("waits its turn for a change the record names %s", async (_place, change, arrange) => {
+    const at = await heldWithSlowHost(arrange);
+    const { running } = await at.passSending();
+    const offered = heard(at.offer(change));
+    await settle();
+    expect(offered.done).toBe(false);
+    await at.letAllGo();
+    await running;
+    await settle();
+    expect(offered.done).toBe(true);
   });
 });
 
@@ -316,7 +571,23 @@ describe("a slow pass", () => {
     await slow;
     expect(warn.mock.calls).toEqual([
       [
-        "[batches] repo-meter: a pass took 61.0s: read 0.0s, rebuilt 0.0s, follow 61.0s, standing 0.0s, combine 0.0s, excluded 0.0s, line 0.0s, practice 0.0s",
+        "[batches] repo-meter: a pass took 61.0s: read 0.0s, asks 0.0s, rebuilt 0.0s, follow 61.0s, standing 0.0s, combine 0.0s, excluded 0.0s, line 0.0s, leftovers 0.0s",
+      ],
+    ]);
+  });
+
+  it("adds up the phases of a pass that started over for a write, and names the time that cost", async () => {
+    const at = await heldWithSlowHost();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const slow = at.home.pass();
+    await settle();
+    at.home.advance(61_000);
+    await at.declare();
+    await at.letAllGo();
+    await slow;
+    expect(warn.mock.calls).toEqual([
+      [
+        "[batches] repo-meter: a pass took 61.0s: read 0.0s, asks 0.0s, rebuilt 0.0s, restarted 61.0s, follow 0.0s, standing 0.0s, combine 0.0s, excluded 0.0s, line 0.0s, leftovers 0.0s",
       ],
     ]);
   });

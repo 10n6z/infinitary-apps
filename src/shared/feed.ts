@@ -1,21 +1,13 @@
 import { cutText } from "@shared/textCut";
-import { z } from "zod";
-import { deviceJoinedLine, deviceJoinedOnlySaid } from "./deviceJoined";
+import { deviceJoinedSaid } from "./deviceJoined";
+import { PLACE_SAID } from "./deviceNames";
 import type { FmEvent } from "./events";
-import {
-  englishOf,
-  type Said,
-  type SaidPart,
-  said,
-  saidPart,
-  saidPartSchema,
-  saidSchema,
-} from "./i18n/said";
-import { FIRSTMATE_SESSION_ID } from "./observe";
-import { plainProblem } from "./plainProblem";
+import type { FeedLine } from "./feedLine";
+import { isFeedEvent, writesFeedLine } from "./feedRule.ts";
+import { englishOf, type Said, type SaidPart, said, saidPart, saidPartSchema } from "./i18n/said";
+import { plainProblem, plainProblemSaid } from "./plainProblem";
 import { withoutIntentLead } from "./rigor";
 import { deviceSignedOutLine } from "./signIns";
-import { taskEventKindSchema } from "./tasks";
 
 /**
  * The one mapping from FmEvents to activity-feed lines, shared by the
@@ -32,36 +24,7 @@ import { taskEventKindSchema } from "./tasks";
  * each is derived from the record, so it cannot disagree with it.
  */
 
-export const feedLineSchema = z.object({
-  // The kind supplies the activity line's semantic dot color and accessible label.
-  kind: z.enum(["info", "ok", "warn", "danger", "you"]),
-  text: z.string(),
-  at: z.number(),
-  /** The task the line is about, by key; a task-less line has none. */
-  taskKey: z.string().optional(),
-  /**
-   * The timeline event a task line was authored from (`report`,
-   * `dispatched`, `landed`, ...); a task-less line has none. A typed fact,
-   * so a reader finds a line by what happened, never by its words.
-   */
-  event: taskEventKindSchema.optional(),
-  /**
-   * The line is the first mate's computer's own words, so its "this
-   * computer" (`HERE`) is that computer: a computer that controls it shows
-   * the line naming that computer instead (`hereAs`; docs/view.md, "The
-   * first mate's own words"). A line of the captain's or a crewmate's
-   * words has none, and neither does one from a home built before it.
-   */
-  saidHere: z.literal(true).optional(),
-  /**
-   * The line as a fact, worded where it is shown (docs/i18n.md, "Saved
-   * facts"); `text` is its English, for a reader that words nothing itself.
-   * A line said as it was written, such as a crewmate's, has none.
-   */
-  said: saidSchema.optional(),
-});
-export type FeedLine = z.infer<typeof feedLineSchema>;
-
+export { type FeedLine, feedLineSchema } from "./feedLine";
 export { feedRelativeAge } from "./relativeAge";
 
 /** The semantic trail a timeline event paints (shared by the core's authoring). */
@@ -88,36 +51,6 @@ export function reportSummary(text: string, limit = FEED_REPORT_LIMIT): string {
   return sentence.length <= limit ? sentence : cutText(sentence, limit).trimEnd();
 }
 
-/** Event types that can change Activity; also generates the native reader's refresh filter. */
-export const FEED_EVENT_TYPES = [
-  "task_event",
-  "firstmate_note",
-  "memory_noted",
-  "personalized",
-  "user_turn",
-  "repo_setup",
-  "repo_configured",
-  "repo_runs_on",
-  "repo_unregistered",
-  "device_joined",
-  "device_setup",
-  "device_update",
-  "device_connection",
-  "device_left",
-  "device_ability",
-  "device_scheduler",
-  "device_reset_removal",
-  "device_signed_in",
-  "device_signed_out",
-  "turn_failed",
-] as const satisfies readonly FmEvent["type"][];
-
-type FeedEvent = Extract<FmEvent, { type: (typeof FEED_EVENT_TYPES)[number] }>;
-const feedTypes: ReadonlySet<string> = new Set(FEED_EVENT_TYPES);
-function isFeedEvent(event: FmEvent): event is FeedEvent {
-  return feedTypes.has(event.type);
-}
-
 /**
  * The panel a captain's change came from, as a line's fill: the saved fact of
  * one of the app's own panels' title, worded where the line is shown, or the
@@ -126,6 +59,27 @@ function isFeedEvent(event: FmEvent): event is FeedEvent {
  */
 function panelFill(panel: string, panelSaid: SaidPart | undefined): string | SaidPart {
   return panelSaid ?? panel;
+}
+
+/**
+ * A change's whole Activity line, led by who made it and, for the captain's,
+ * the panel it was made in (docs/ui-plugins.md, "Changing settings"): `text`
+ * is the change's English, or its fact (`donePart` on the action), so the
+ * change's words follow the reader's language beside the panel's title.
+ */
+export function changeLineSaid(
+  actor: string | undefined,
+  text: string | SaidPart,
+  panel?: string,
+  panelSaid?: SaidPart,
+): Said {
+  return actor === "captain"
+    ? panel
+      ? said("feedCaptainSetInPanel", { text, panel: panelFill(panel, panelSaid) })
+      : said("feedCaptainSet", { text })
+    : actor
+      ? said("feedFirstMateSet", { text })
+      : said("feedPersonalized", { text });
 }
 
 /**
@@ -147,7 +101,8 @@ function inPanel(panel: string | SaidPart, text: string, fact?: Said): Omit<Feed
 /**
  * Who set a fact, as a line's lead ("Captain · "); none when the app did. The
  * lead fills a blank of the line's own fact, and a fill holds one level, so
- * the panel it names is the title as written, never the title's fact.
+ * the panel it names is the title as written, never the title's fact; a line
+ * whose fact fills the lead's blank instead names it (`changeLineSaid`).
  */
 export function byWho(actor: string | undefined, panel?: string): string | SaidPart {
   return actor === "captain"
@@ -191,33 +146,6 @@ function deviceAbilityLine(
   );
 }
 
-/**
- * Whether an event writes an Activity line (`feedLineFrom`). It words
- * nothing, so code that only asks whether - the read catalog's re-run check,
- * which the preload bundles too - carries no message catalog with it.
- */
-function writesFeedLine(event: FeedEvent): boolean {
-  switch (event.type) {
-    case "task_event":
-      // Already authored by the core from the record; the line is in
-      // task_events, so the persistence seam must not record it again.
-      return event.feed;
-    case "personalized":
-      // A settled run that came back where it started leaves no line.
-      return !event.run?.withdrawn;
-    case "turn_failed":
-      // The Firstmate's own failed turn has no task record, so it is the one
-      // failed turn still authored here; a crewmate's lands on its timeline
-      // (`failed` event) and reaches the feed as a task_event.
-      // A cut-off the seat paused on is a designed path, not a problem: the
-      // seat's own line says what stopped it and what is kept ("Firstmate
-      // paused: ..."). One that paused nothing is an ordinary failure.
-      return event.taskId === FIRSTMATE_SESSION_ID && !event.paused;
-    default:
-      return true;
-  }
-}
-
 export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
   if (!isFeedEvent(event) || !writesFeedLine(event)) return null;
   switch (event.type) {
@@ -243,19 +171,7 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
     case "personalized":
       if (event.said) return line("info", event.said);
       // Tier A of talk-to-personalize: the change is the line, no card.
-      return line(
-        "info",
-        event.actor === "captain"
-          ? event.panel
-            ? said("feedCaptainSetInPanel", {
-                text: event.text,
-                panel: panelFill(event.panel, event.panelSaid),
-              })
-            : said("feedCaptainSet", { text: event.text })
-          : event.actor
-            ? said("feedFirstMateSet", { text: event.text })
-            : said("feedPersonalized", { text: event.text }),
-      );
+      return line("info", changeLineSaid(event.actor, event.text, event.panel, event.panelSaid));
     case "user_turn": {
       const preview = reportSummary(event.text);
       return line("you", preview ? said("feedCaptainSaid", { preview }) : said("feedCaptainImage"));
@@ -315,12 +231,10 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
         said("feedProjectRemoved", { who: byWho(event.actor), name: event.name }),
       );
     case "device_joined":
-      if (event.can && !event.again)
-        return line("info", deviceJoinedOnlySaid({ ...event, can: event.can }));
-      return { kind: "info", text: deviceJoinedLine(event) };
+      return line("info", deviceJoinedSaid(event));
     case "device_update":
-      return { kind: event.tone, text: event.text, ...(event.said ? { said: event.said } : {}) };
     case "device_setup":
+      return { kind: event.tone, text: event.text, ...(event.said ? { said: event.said } : {}) };
     case "device_connection":
       return { kind: event.tone, text: event.text };
     case "device_left":
@@ -335,6 +249,16 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
           where: event.changedOn ? saidPart("feedChangedOn", { name: event.changedOn }) : "",
         }),
       );
+    case "server_silent":
+      return line(
+        "warn",
+        said(event.outcome === "woken" ? "feedServerWoken" : "feedServerRestarted", {
+          computer: event.name ?? PLACE_SAID.this,
+          minutes: Math.max(1, Math.round(event.silentMs / 60_000)),
+        }),
+      );
+    case "stop_unasked":
+      return line("warn", said(event.held ? "feedStopUnaskedHeld" : "feedStopUnasked"));
     case "device_reset_removal":
       return event.outcome === "removed"
         ? line("info", said("feedResetRemovalRemoved", { name: event.name }))
@@ -349,7 +273,14 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
     case "turn_failed":
       // The raw error stays on the Firstmate's failure card and in Observe;
       // the feed says what it means (the vocabulary's error row).
-      return line("danger", said("feedFirstMateProblem", { problem: plainProblem(event.error) }));
+      return line(
+        "danger",
+        said("feedFirstMateProblem", {
+          problem: event.replyRefused
+            ? plainProblemSaid(event.error, { replyRefused: event.replyRefused })
+            : plainProblem(event.error),
+        }),
+      );
     default: {
       // Adding a listed type without its author, or an author without its type, fails typecheck.
       const unhandled: never = event;
@@ -359,24 +290,9 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
 }
 
 /**
- * The run of lines an event's line belongs to, when it declares one
- * (`feedRunSchema`): the captain's settled run on one setting
- * (docs/orchestrator-contract.md, "Settled runs"), or a copy's count of what
- * it sent so far (docs/devices.md, "How far the copy has gone").
+ * The contract change whose home stamps each numbered `inf:event` push that
+ * changes Activity with `changesFeed: true`, from `changesFeed`, so a phone
+ * reads Activity again on the stamp and keeps no list of event types
+ * (`src/shared/contract-changes/feed-push-stamp.md`).
  */
-export function feedRunOf(event: FmEvent): { id: string; withdrawn?: boolean } | undefined {
-  return event.type === "personalized" ||
-    event.type === "device_setup" ||
-    event.type === "device_update"
-    ? event.run
-    : undefined;
-}
-
-/**
- * Whether an event changes what Activity holds: a line written or rewritten
- * in place (`feedLineFrom`), or a run's line withdrawn
- * (docs/orchestrator-contract.md, "Settled runs").
- */
-export function changesFeed(event: FmEvent): boolean {
-  return (isFeedEvent(event) && writesFeedLine(event)) || feedRunOf(event)?.withdrawn === true;
-}
+export const FEED_PUSH_STAMP = "feed-push-stamp";

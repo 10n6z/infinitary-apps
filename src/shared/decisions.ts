@@ -380,6 +380,23 @@ export function decisionConsent(row: DecisionModelCatalogRow): DecisionConsentTe
   ];
 }
 
+/** The approval screen's row names, in the order `DecisionConsentText` holds their text. */
+export function decisionDisclosureLabels(): readonly [string, string, string] {
+  return [
+    m.settingsDecisionsDisclosureShared(),
+    m.settingsDecisionsDisclosureChoice(),
+    m.settingsDecisionsDisclosureCost(),
+  ];
+}
+
+/** A native model's whole approval screen as named rows. */
+export function decisionConsentRows(
+  row: DecisionModelCatalogRow,
+): { name: string; value: string }[] {
+  const text = decisionConsent(row);
+  return decisionDisclosureLabels().map((name, index) => ({ name, value: text[index] ?? "" }));
+}
+
 /** A native model's row state on the Models board (report section 5.2). */
 export const decisionRowStateSchema = z.enum(["absent", "off", "ready", "key-rejected"]);
 export type DecisionRowState = z.infer<typeof decisionRowStateSchema>;
@@ -595,7 +612,8 @@ export const decisionsViewSchema = z.strictObject({
   uses: z.array(decisionUseViewSchema).optional(),
   /**
    * Whether the pinned offering is the model answering, so the row names
-   * it only while it is. Absent unless a specific model is pinned.
+   * it only while it is. On Auto it is only ever `held`, while no placed
+   * model can answer; otherwise absent.
    */
   pinned: decisionPinStateSchema.optional(),
   /**

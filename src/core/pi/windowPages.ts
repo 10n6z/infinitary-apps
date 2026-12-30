@@ -1,4 +1,5 @@
-import { type ReviewWindow, reviewWindowWords } from "@shared/reviewWindow";
+import { setImmediate as nextTurn } from "node:timers/promises";
+import { type ReviewWindow, reviewWindowWords, WINDOW_SEARCH_ORDER } from "@shared/reviewWindow";
 import { windowPagePrintsWhole } from "../axi/appToolAnswers";
 import { TASK_AXI_COMMAND } from "../axi/appToolRegistry";
 import { ANSWER_WHOLE_MAX_CHARACTERS } from "../session/answerFiles";
@@ -23,20 +24,24 @@ export function fitsWindowPage(text: string): boolean {
 /**
  * The most leading items whose page fits, at least one: `render(count)`
  * draws the page of the first `count`. Pages grow with their items, so the
- * largest count that fits is found by halving.
+ * largest count that fits is found by halving, each page tried in a turn of
+ * its own, since a draw prints its rows both ways a crewmate reads them.
  */
-export function packWindowPage(
+export async function packWindowPage(
   count: number,
   render: (count: number) => string,
-): { count: number; text: string } {
+  fits: (text: string) => boolean = fitsWindowPage,
+): Promise<{ count: number; text: string }> {
   if (count === 0) return { count: 0, text: render(0) };
   let low = 1;
   let high = count;
   while (low < high) {
+    await nextTurn();
     const mid = Math.ceil((low + high) / 2);
-    if (fitsWindowPage(render(mid))) low = mid;
+    if (fits(render(mid))) low = mid;
     else high = mid - 1;
   }
+  await nextTurn();
   return { count: low, text: render(low) };
 }
 
@@ -62,9 +67,14 @@ export function windowRowThatFits(row: TaskQueryRow, around: (row: unknown) => s
   return { ...kept, omitted };
 }
 
-/** A window page of tasks: the window, the summary on its first page, then its rows. */
+/**
+ * A window page of tasks: the window, the summary on its first page, then its
+ * rows. A window searched with text orders its rows as a text search does
+ * (`selectTasks`), so its heading says that order instead of newest first.
+ */
 export function renderWindowTasks(input: {
   window: ReviewWindow;
+  searched?: boolean;
   total: number;
   from: number;
   rows: readonly unknown[];
@@ -79,7 +89,7 @@ export function renderWindowTasks(input: {
         `, rows ${input.from + 1} to ${input.from + input.rows.length}`;
   return [
     // i18n-exempt: served to the crew in English
-    `${input.total} task${input.total === 1 ? "" : "s"} updated from ${since} to ${until}${shown}, newest first:`,
+    `${input.total} task${input.total === 1 ? "" : "s"} updated from ${since} to ${until}${shown}, ${input.searched ? WINDOW_SEARCH_ORDER : "newest first"}:`,
     ...(input.summary ? [`summary: ${JSON.stringify(input.summary, null, 2)}`] : []),
     JSON.stringify(input.rows, null, 2),
     ...(input.more ? [input.more] : []),

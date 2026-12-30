@@ -12,10 +12,9 @@ import { RUN_EVENT, RUN_NUMBER, RUN_RULE } from "./runTasks";
 export { hasQueryIndex, indexedBy };
 
 import { savedWorkNote } from "./savedWork";
-import { UNFILED_CHAIN, UNRESOLVED_SEND } from "./taskDeliveryStore";
-import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
-import { ORIGIN_EVENT, START_GO_LINE } from "./taskEventStore";
-import { EVERY_STATUS, MISSING_INVARIANTS } from "./taskInvariants";
+import { OUTSIDE_ASK, UNFILED_CHAIN, UNRESOLVED_SEND, UNTOLD_PRESS } from "./taskDeliveryStore";
+import { ORIGIN_EVENT, START_GO_LINE, STEER_READS } from "./taskEventStore";
+import { EVERY_STATUS, everyTask, MISSING_INVARIANTS } from "./taskInvariants";
 import { STOP_LINE } from "./taskStopLine";
 
 /**
@@ -39,6 +38,7 @@ export const WARM_TABLE_COLUMNS = {
   card_messages: "rowid",
   task_placement_requests: "value_json",
   task_contracts: "value_json",
+  change_versions: "rowid",
 } as const;
 
 export type WarmableTable = keyof typeof WARM_TABLE_COLUMNS;
@@ -57,7 +57,15 @@ export type PendingQueryIndexes = {
 
 const WARM_CHUNK_ROWS = 25_000;
 
-const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
+/**
+ * Dropped by this build where an older one made them. The two timeline
+ * indexes became tables filled in steps (taskEventSets.ts).
+ */
+const OBSOLETE_QUERY_INDEXES = [
+  "task_contracts_issue",
+  "task_events_compaction",
+  "task_events_outside",
+] as const;
 
 /**
  * An optional query index adds no saved-data format or migration version.
@@ -121,6 +129,12 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
  * passes over closed tasks' files, so those reads never walk the long rows
  * of a record not yet in the system's cache; it is partial so those reads
  * alone use it (taskInvariants.ts). The
+ * selection index covers what a `tasks` list or a review window selects by
+ * (`selectTasks`), and the lineage index the project and parent a window's
+ * token use reads of each task (windowUsage.ts), both partial the same way.
+ * No index held a task's update time, so a window read every task row: 82 MB
+ * in 20,000 scattered pages of a real record, 3.1 to 8.1 s with none of them
+ * in the system's cache, close to the record process's limit (INF-17287). The
  * invariants index holds only the rows missing a key, project or update
  * time, which the start's record check counts without reading every row.
  * The conversation's read (conversationRead.ts) pages the captain's own
@@ -145,6 +159,16 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
  * task's work was saved as and the tasks that left a copy on another
  * computer, which each launch reads to name again a save whose ref is gone
  * (`savedWorkPage`), instead of every event of the record.
+ *
+ * The version index seeks the changes that recorded a commit, which each
+ * card's line count asks of every commit under its change in the minute
+ * pass (`ChangeStore.recordedAt`), instead of reading every version of
+ * the project once for each card.
+ *
+ * The outside index holds only the kept calls with words from outside in
+ * them, which the pass that replaces those past their days reads each hour
+ * (`rewriteOutsideAsks`). The timeline's own such lines, and the lines
+ * compaction may fold, are sets of their own (taskEventSets.ts).
  *
  * The reader index holds only the unsafe data readers, which each agent's
  * query over the record's views reads to know whose words to hold
@@ -223,11 +247,6 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     sql: "CREATE INDEX task_references_name ON task_references (kind, upper(trim(ref)))",
   },
   {
-    name: "task_events_compaction",
-    table: "task_events",
-    sql: `CREATE INDEX task_events_compaction ON task_events (task_id, at) WHERE ${COMPACTION_CANDIDATE}`,
-  },
-  {
     name: "task_events_actor_at",
     table: "task_events",
     sql: "CREATE INDEX task_events_actor_at ON task_events (actor, at DESC, id DESC)",
@@ -256,6 +275,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "task_events_task_kind_at",
     table: "task_events",
     sql: "CREATE INDEX task_events_task_kind_at ON task_events (task_id, kind, at DESC, id DESC)",
+  },
+  {
+    name: "task_events_steer_reads",
+    table: "task_events",
+    sql: `CREATE INDEX task_events_steer_reads ON task_events (task_id, at, id, (${STEER_READS})) WHERE kind = 'steered'`,
   },
   {
     name: "task_events_escalated",
@@ -328,6 +352,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     sql: `CREATE INDEX task_events_saved_work ON task_events (id) WHERE ${savedWorkNote()}`,
   },
   {
+    name: "task_permissions_outside",
+    table: "task_permissions",
+    sql: `CREATE INDEX task_permissions_outside ON task_permissions (task_id) WHERE ${OUTSIDE_ASK}`,
+  },
+  {
     name: "task_permissions_unresolved_send",
     table: "task_permissions",
     sql: `CREATE INDEX task_permissions_unresolved_send ON task_permissions ((${UNRESOLVED_SEND}), task_id) WHERE (${UNRESOLVED_SEND}) = 1`,
@@ -336,6 +365,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "task_permissions_unfiled_chain",
     table: "task_permissions",
     sql: `CREATE INDEX task_permissions_unfiled_chain ON task_permissions ((${UNFILED_CHAIN}), task_id) WHERE (${UNFILED_CHAIN}) = 1`,
+  },
+  {
+    name: "task_permissions_untold_press",
+    table: "task_permissions",
+    sql: `CREATE INDEX task_permissions_untold_press ON task_permissions ((${UNTOLD_PRESS}), task_id) WHERE (${UNTOLD_PRESS}) = 1`,
   },
   {
     name: "tasks_specification",
@@ -361,6 +395,16 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "tasks_status_reads",
     table: "tasks",
     sql: `CREATE INDEX tasks_status_reads ON tasks (closed_at, id, status) WHERE ${EVERY_STATUS}`,
+  },
+  {
+    name: "tasks_selection",
+    table: "tasks",
+    sql: `CREATE INDEX tasks_selection ON tasks (status, updated_at, project_id, priority, created_at, seq, id) WHERE ${everyTask()}`,
+  },
+  {
+    name: "tasks_lineage",
+    table: "tasks",
+    sql: `CREATE INDEX tasks_lineage ON tasks (id, parent_id, project_id) WHERE ${everyTask()}`,
   },
   {
     name: "tasks_missing_invariants",
@@ -391,6 +435,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "captain_asks_unanswered",
     table: "captain_asks",
     sql: "CREATE INDEX captain_asks_unanswered ON captain_asks (followed, answered_at, at)",
+  },
+  {
+    name: "captain_asks_followed_newest",
+    table: "captain_asks",
+    sql: "CREATE INDEX captain_asks_followed_newest ON captain_asks (at, id) WHERE followed = 1 AND taken_back_at IS NULL",
   },
   {
     name: "captain_asks_typed",
@@ -431,6 +480,16 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "task_placement_requests_away_copies",
     table: "task_placement_requests",
     sql: "CREATE INDEX task_placement_requests_away_copies ON task_placement_requests (json_type(value_json, '$.away_copies'))",
+  },
+  {
+    name: "task_placement_requests_line_places",
+    table: "task_placement_requests",
+    sql: "CREATE INDEX task_placement_requests_line_places ON task_placement_requests (json_type(value_json, '$.line_places'))",
+  },
+  {
+    name: "change_versions_head",
+    table: "change_versions",
+    sql: "CREATE INDEX change_versions_head ON change_versions (head, change_id)",
   },
 ];
 

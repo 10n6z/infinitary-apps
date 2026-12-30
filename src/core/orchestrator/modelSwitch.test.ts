@@ -7,7 +7,7 @@
  */
 
 import type { ModelSession, SessionSpec } from "@core/session/session";
-import { parseOfferingKey, type ReasoningChoice } from "@shared/modelSlots";
+import { parseOfferingKey, type ReasoningChoice, type ReasoningPick } from "@shared/modelSlots";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it, vi } from "vitest";
@@ -25,6 +25,7 @@ import type { Router } from "../routing/router";
 import { TaskService } from "../tasks/taskService";
 import { CONTEXT_CONTINUE_TEXT } from "./crewRenewals";
 import type { CrewSupervisor } from "./crewSupervisor";
+import { persistentBefore } from "./effortSwitches";
 
 fakeCrewTimersEachTest();
 
@@ -274,7 +275,7 @@ describe("a switch to another model asked mid-turn", () => {
     const h = await busyTask();
     await h.supervisor.moves.requestMove(h.taskId, { by: "captain", model: key(CODEX) });
     await h.supervisor.disposeAll();
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     expect(h.tasks.get(h.taskId)?.shape?.model_switch).toMatchObject({ model: key(CODEX) });
     const after = restart(h);
     await after.steer.steerCrewmate(h.taskId, "carry on");
@@ -383,6 +384,8 @@ describe("a switch beside a move to another computer", () => {
 
   it("is refused while the task crosses to another computer", async () => {
     const h = await busyTask();
+    // As the app saves it: a move takes the task's stay before its work crosses.
+    expect(h.tasks.stays.take(h.taskId, "move")).toBe(true);
     h.tasks.placement.setComputerMove(h.taskId, move("moving"));
     const asked = await h.supervisor.moves.requestMove(h.taskId, {
       by: "captain",
@@ -413,13 +416,14 @@ function effortLines(h: Busy): string[] {
 function askEffort(
   supervisor: CrewSupervisor,
   h: Busy,
-  level: ReasoningChoice | null,
+  level: ReasoningPick | null,
   by: "captain" | "firstmate" = "firstmate",
 ) {
-  const before = h.tasks.get(h.taskId)?.shape?.override_reasoning;
+  const shape = h.tasks.get(h.taskId)?.shape;
+  const before = shape?.override_reasoning;
   h.tasks.updateFields(h.taskId, { reasoning: level }, by);
   if (h.tasks.get(h.taskId)?.shape?.override_reasoning === before) return undefined;
-  return supervisor.moves.efforts.asked(h.taskId, by, before);
+  return supervisor.moves.efforts.asked(h.taskId, by, before, persistentBefore(shape));
 }
 
 /** Holds the task's next open until the returned release runs. */
@@ -515,6 +519,33 @@ describe("a change of effort asked mid-turn", () => {
       "your first mate asked for Medium reasoning when its turn ends",
       "you kept Extra high reasoning; the change to Medium ended",
     ]);
+  });
+
+  // INF-16723 review finding F3: Keep puts back the effort before, Persistent included.
+  it("puts back Persistent with its time budget's start when Keep ends a change from it", async () => {
+    const h = await busyTask();
+    h.tasks.updateFields(h.taskId, { reasoning: "persistent" }, "captain");
+    h.tasks.placement.persistentSince(h.taskId, 5_000);
+    askEffort(h.supervisor, h, "low");
+    expect(h.tasks.get(h.taskId)?.shape).toMatchObject({ override_reasoning: "low" });
+    expect(h.tasks.get(h.taskId)?.shape?.override_persistent).toBeUndefined();
+    expect(h.supervisor.moves.efforts.keep(h.taskId, "captain").ok).toBe(true);
+    expect(h.tasks.get(h.taskId)?.shape).toMatchObject({
+      override_reasoning: "max",
+      override_persistent: true,
+      persistent_since: 5_000,
+    });
+  });
+
+  it("clears the Persistent mark when Keep puts back an effort that was not Persistent", async () => {
+    const h = await busyTask();
+    h.tasks.updateFields(h.taskId, { reasoning: "high" }, "captain");
+    askEffort(h.supervisor, h, "persistent");
+    expect(h.tasks.get(h.taskId)?.shape?.override_persistent).toBe(true);
+    expect(h.supervisor.moves.efforts.keep(h.taskId, "captain").ok).toBe(true);
+    const shape = h.tasks.get(h.taskId)?.shape;
+    expect(shape?.override_reasoning).toBe("high");
+    expect(shape?.override_persistent).toBeUndefined();
   });
 
   it("changes nothing when asked for the effort it runs at, and ends a change still waiting", async () => {
@@ -619,7 +650,7 @@ describe("a change of effort asked mid-turn", () => {
     const h = await busyTask();
     askEffort(h.supervisor, h, "low");
     await h.supervisor.disposeAll();
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     expect(h.tasks.get(h.taskId)?.shape?.effort_switch).toMatchObject({ running: "xhigh" });
     const after = restart(h);
     await after.steer.steerCrewmate(h.taskId, "carry on");
@@ -807,7 +838,7 @@ async function play(order: Event[]): Promise<void> {
       await nextTurn(h, () => supervisor.steer.steerCrewmate(h.taskId, "next turn"));
     } else {
       await supervisor.disposeAll();
-      h.inbox.resetInFlight();
+      h.inbox.holds.resetInFlight();
       supervisor = restart(h);
       await nextTurn(h, () => supervisor.steer.steerCrewmate(h.taskId, "carry on"));
       turnEnds();
@@ -988,7 +1019,7 @@ async function playEffort(order: EffortEvent[]): Promise<void> {
       await nextTurn(h, () => supervisor.steer.steerCrewmate(h.taskId, "next turn"));
     } else {
       await supervisor.disposeAll();
-      h.inbox.resetInFlight();
+      h.inbox.holds.resetInFlight();
       supervisor = restart(h);
       await nextTurn(h, () => supervisor.steer.steerCrewmate(h.taskId, "carry on"));
       if (modelWaits === undefined && !effortWaits) opens += 1;

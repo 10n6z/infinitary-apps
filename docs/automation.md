@@ -21,7 +21,13 @@ Settings and the first mate change a rule through one path: each change channel 
 The one other path is a ticked From now on on a reader's offer row, which sets only the rule's standing answer for that row's offer (`RuleNotes.keepStandingStart`, "Standing answers to offers to start work" below).
 `automation-edit` is Save in Setup and its Turn on, `automation-state` is Pause and Resume, `automation-pause-all` is Pause all and `automation-delete` is Delete.
 The first mate runs them with `app_change`, and its `cancel_schedule` is `automation-delete`.
-What it reads of each rule in `app_state` is `automation.list`'s record, as Settings shows it: its last run (`lastFired`) and an event rule's failing mark (`failing`) among the rest, and `automation-edit`'s line names the `automation.history` read for a rule's runs.
+What it reads of the rules in `app_state` comes from `automation.list`'s record.
+It is brief, since its conversation keeps every answer (`src/shared/automationActionValue.ts`): each rule's id, label and state, never a whole prompt or a schedule.
+`automation-edit` adds each rule's next run, last run (`lastFired`), and what stopped it or keeps it failing (`stopped`, `failing`).
+`automation-edit` answers the rule it changed alone, whole, and `automation-state` that rule's id, label and state (`changedValue`, `src/shared/actionLine.ts`).
+`automation-edit`'s line names the `automation.history` read for a rule's runs, which leaves out each run's prompt.
+With `run`, a listed run's id, that read answers the one run whole, its prompt as sent included.
+Settings' own read keeps every run's prompt, which its Details shows.
 Its context cuts each rule's prompt to 80 characters; the read `automation.rule` answers one rule whole by its id, its full prompt included ("A rule's pointer on a wake").
 Pausing, resuming, pausing all and deleting are its own judgment at any turn, as making a schedule is (captain decision Q4); it edits a rule, or turns one on, when the captain asks.
 
@@ -54,7 +60,13 @@ A rule `schedule_prompt` makes, and a one-time rule leaving once it ran, say the
   A device on a build from before further times reads a schedule strictly, so the home leaves those rules out of its automation list, and the core refuses it a save, pause or resume, delete or notes edit of one, judged on the rule as saved when the change is made, since its save would keep the first time alone; the refusal asks for an update, and every other rule reads and changes as before (`src/core/connection/automationCompatibility.ts`).
   A current Mac controlling a home on an older build asks for that home's update before it previews or saves further times, which the home's strict schedule would refuse.
   A rule saved before them, or with none, runs once a day as it always did; its saved row keeps them as `HH:MM` in `schedules.also_at`.
-  Settings, on the computer and in the phone's Settings script, says a schedule in the person's language from catalog messages (`automationWhenWords` in `src/shared/automationWords.ts`, `automationWhen…` and `automationDays…`); an event rule's sentence, such as "When a message arrives in Gmail", is the core's English `when`, which the first mate reads too.
+  Settings, on the computer and in the phone's Settings script, says a schedule in the person's language (`automationWhenWords` in `src/shared/automationWords.ts`).
+  Its catalog messages are `automationWhen…` and `automationDays…`.
+  Settings words an event rule's sentence, such as "When a message arrives in Google", from the event facts the rule carries beside the core's English `when` (`automationEventWhen`).
+  Those facts (`event`) are the integration's kind, the event's name, its English label and the integration's name.
+  Each event the app's kinds tell has a whole sentence of its own (`automationWhenEvent…`).
+  Any other event, such as a panel's, puts the integration's own English label inside the language's frame.
+  The first mate reads `when` and the facts in English; a home older than the facts sends `when` alone, which Settings then shows as it is.
 - `card` names a card the rule shows again instead of a prompt ("A rule that shows a card").
 - `runbook` names the runbook a rule comes with ("Rules a runbook brings"), saved in `schedules.runbook_id` and `runbook_key`: with a key the runbook's rule file brought it, without one the first mate tied a rule it made to that runbook.
 
@@ -111,27 +123,147 @@ While the runbook serves, the host keeps each of its rules: `Scheduler.keepRunbo
 
 ## The heartbeat
 
-INF-6664 piece 2: the built-in Heartbeat runbook (off by default; `docs/runbooks.md`, "Built-ins") brings one rule, `resources/runbooks/heartbeat/rules/heartbeat.md`, that gives the first mate a beat, a scheduled turn with no news in it that carries a bounded handoff audit with standing details (`docs/report-sort.md`, "The standing list").
+INF-6664 piece 2:
+the built-in Heartbeat runbook (off by default;
+`docs/runbooks.md`,
+"Built-ins") brings one rule,
+`resources/runbooks/heartbeat/rules/heartbeat.md`,
+that gives the first mate a beat:
+a scheduled turn with no news in it that carries the work standing still ("The standstill clock" below) and what work can run on ("What work can run on" below).
 
 - The rule comes and goes as any brought rule ("Rules a runbook brings"), under the id `heartbeat` (`HEARTBEAT_RULE_ID`), named Heartbeat, every 55 minutes; a saved heartbeat rule from an earlier build is marked as the Heartbeat runbook's by migration, keeping its runs and state.
   A personal copy of Heartbeat from before its rule file, which still names the `heartbeat` wake, brings the built-in's rule.
-- A beat's prompt is the rule file's text, then the audit.
+- A beat's prompt is the rule file's text, then the rows due and the table.
+- A stall the first mate missed becomes a replay case (`docs/account-evaluation.md`, "Replaying past stalls"), never a new kind of row.
 - Once its 55 minutes passed, each tick asks `heartbeatDue` (`src/core/orchestrator/heartbeat.ts`), and a beat goes out only when one of two reasons holds, the captain's choice on the plan:
-  - the handoff audit has changed or due work, and 55 minutes passed since the last beat;
+  - a row is due its look, and 55 minutes passed since the last beat;
   - or the first mate's seat is known to keep its prompt cache for an hour (the Claude seat; any other seat gets only the first kind), from 50 to under 58 minutes passed since its last request ended, as the usage ledger records it when the request ends, inside the cache's hour (the window and the cold share a waiting crewmate's quiet look reads too, `cacheHour.ts`; `docs/report-sort.md`, "The quiet look"; once the cache's hour has ended, after a sleep, a resume or a start with nothing run since, no quiet beat goes), and the heartbeat is not resting.
 - The heartbeat rests after 12 quiet beats in a row, or after a beat whose first request read less than half its input from the cache, until the first mate's next turn of another kind.
   A beat's turn is the span from its run's firing to its settling, and a first mate request outside every beat's span is another turn.
   Each tick reads only the rule's newest runs and the first mate's last request; the first mate's requests since the oldest of its 13 newest beats, which say whether it rests, are read only when a quiet beat could go (`HeartbeatFacts.quiet`), since the ticks keep asking for as long as no beat goes.
+  For the same reason, what each task filed for later was built on, which only the beat's text counts, is read when a beat goes (`filedCounts`).
 - A beat due while the app was closed is dropped and the rule's next run moves 55 minutes on from start; no beat goes while one is still waiting.
-- A beat is an ordinary scheduled delivery: the full open-message index and its existing coverage identify which requests reach each blocker, including blockers in another plan.
-  The audit checks related failed starts after their blocker closes and uses the standing inventory to cover work outside those requests, including automation work.
-  It sends up to twelve causes, rotates the longest-uninspected causes first, favoring open requests and blocked dependants at a tie, and carries standing details for the selected causes.
-  A delivery advances inspection order, not work: missing transitions come due again after two hours unless a reachable decision about the task or its shared blocker is waiting for the captain, while an actual start, a current outside wait with an owner and end, or another typed transition can remove the cause.
-  The guide asks the first mate to reconcile earlier effects and reference a receipt, reachable decision, actual wait or intentional stop; the Found line in History alone resolves nothing.
-- The standing list's `passed-over` row lists every approved change a newer batch formed without, whether its change waits in the batch line or its kept approval stands with no change there (`docs/report-sort.md`, "The standing list"); an out-of-line row carries its kept merge's stop and the red checks of the host's own reading, and a row in line behind it names that task, so the first mate hears of approved work the batches are not taking within one beat of a batch forming without it.
-- What the first mate does with a beat is in the runbook's guide: act on a row whose next move is already its own, a held or linked row whose end has happened included, ask the captain once on one card when only they can move it and something changed since they decided, such as a wait only they can end, or leave it; a beat gives no new permission.
-  For a `passed-over` row it trusts the host's reading over a report's summary, steers a rerun or a fix of a red check that is not the change's own, and otherwise brings the captain the way past that exists: Merge anyway where offered, or a question on that task's own card whose answer `update_task` override can cite.
-  A part the app already asked about on its own card, such as the last-part card (`card-last-part-<task>`, `docs/report-sort.md`, "The last part the captain stopped"), counts as asked, so a beat never asks about it again.
+- What the first mate does with a row is in the runbook's guide,
+  one question with three answers:
+  do it now when it or the crew can,
+  ask the captain once on one card when only they can and nothing asked it before,
+  or let it wait and say why ("A row's answer" below).
+  A beat gives no new permission.
+  The guide names no cause and no way out, and neither does the app.
+- Running work that one thing outside the captain's and the crew's hands has blocked for over 24 hours gets one note to the captain before its row waits:
+  what blocks it,
+  for how long,
+  and the ways around it with their cost.
+  The guide alone holds this rule, so with the runbook off nothing says it.
+  The count starts at the first failure in the task's record, not at `standing_for`, which a retry longer than 5 minutes starts again.
+
+### The standstill clock
+
+The captain's ask was one general way to see a task that is not progressing instead of a rule for each cause, so one clock covers every begun, unfinished task (`src/core/orchestrator/standstill.ts`).
+
+- **Begun** means a start was given, or work was assigned to the first mate, and the captain has not stopped it since (`begun`, `standingWork.ts`).
+- **The clock starts at the last real step** (`lastRealStep`):
+  the task filed or started,
+  where a start is its first try since a start last began work:
+  a start tried again and again without beginning anything,
+  such as a placement never confirmed,
+  is that one step (`firstTryAt`,
+  `taskStarts.ts`),
+  a start that failed,
+  a change opened,
+  checks started or finished,
+  a step of its review or that review's verdict,
+  a merge,
+  a card the captain answered, its own or a first mate's card that names it in `related` (`latestCaptainAnswer`, `captainAnswers.ts`),
+  its change taken into a batch,
+  a task it waited on or a part of it closed,
+  or a working turn.
+  A working turn is one that ended in a report at least 5 minutes after it began (`WORKING_TURN_MS`):
+  the earlier of the start its report records and the turn's first request,
+  since a turn picked up after a restart records that moment.
+  A quiet look's requests do not count, and a turn with neither is no step.
+  A label, a hold, a link, a date, a message, a progress line and a short turn that found nothing changed are no step.
+- **A task is due** 2 hours after that step (`FIRST_LOOK_MS`), then each time its standing time doubles: 4 hours, 8, 16 and on (`newestLook`).
+  Nothing puts a look off.
+- **Each wait is followed to its end** (`Follow`, `standingWork.ts`): the tasks a task waits on and its begun parts, until a task that waits on nothing else, a loop back to itself, or a shared line.
+  A shared line is one row whoever waits in it:
+  the captain's open cards,
+  a project's batch line,
+  a project's queue of checks not started,
+  a plan that ran out,
+  a computer out of reach,
+  a computer's line of heavy runs,
+  and the app's queue of starts.
+  Each end is one row,
+  with the standing tasks behind it;
+  a review is one of its builder's waits and has no row of its own,
+  so one that stands still is on its builder's row or behind the line it waits in.
+  A reviewer that sits idle once its verdict is back holds nothing up: only a line, hold, card or wait of its own counts.
+  Work runs now while its crewmate is at a turn or its jobs run, on a computer in reach: a turn a quit interrupted, or one on a computer out of reach, stands still.
+  A task whose every wait leads to work that runs now is behind no row, since that work's own clock starts when it stops.
+- **A row is due** while a clock on it is: its own task's when that task is begun, else those of the tasks behind it (`RowAnswers`, `standingAnswers.ts`).
+  A look counts for a task only on the row that showed it, so a wait that moves to another end is looked at there,
+  and it counts only once it was answered ("A row's answer" below).
+- **Parked work is the captain's**:
+  work they stopped,
+  or filed for later under an open request,
+  is a row once,
+  after the last thing it waited for closed,
+  and never again without another such close (`releasedAt`).
+- An open request with no live work and no answer the captain can reach is a row on the same clock.
+- A beat shows at most 12 rows (`STANDING_ROW_CAP`), those longest without a look first, and counts the rest.
+  A look is one saved moment per row, and per task on each row that showed it,
+  in the inbox's own table (`docs/saved-data/heartbeat-answers.md`);
+  it is saved as the beat goes out,
+  and every beat reads the clocks and the ends again,
+  so a turn that never finished loses nothing.
+
+Each row carries its last real step with its time,
+how long it has stood,
+its live state from typed facts,
+the newest reason someone gave with who gave it and when,
+its newest report,
+the captain's last answer,
+and what waits behind it (`standingWorkText.ts`).
+A reason is words: the app reads no meaning into it and hands it on between reader-data marks.
+Beside the rows, open work on request is counted by age and saved plans not built are counted, never listed.
+
+### A row's answer
+
+Showing a row is not handling it: in 188 past beats 79% of the rows got no word back.
+So a due row is either answered or due again on the next beat, and three things answer it (`standingAnswers.ts`):
+
+- **Moved**: a real step starts the clock again, and a steer the first mate sent after the look, to the task or to what its wait ends on, answers the look.
+- **Asked**: an open card asks the captain about the task: the task's own, or a first mate's card that names it in `related` or lists it.
+  A card the captain put off with Not until still asks, and one its author withdrew no longer does, so its rows come back.
+  The captain's answer is a real step of each task the card asked about: the row stands from it and shows it as `last_answer`.
+  A merge card the app itself holds asks nothing the captain can act on, so it does not count.
+- **Left to wait**: the first mate called `let_wait` (`src/core/pi/letWaitTool.ts`), or `infinitary-task-axi let-wait` where its seat serves commands.
+  It says the other way it weighed, why waiting wins and, when it wants one, a time to look again.
+  The answer covers what the row had shown by then.
+  The tool is served only while a Heartbeat runbook is on, since no row comes without one; a conversation already open takes it up on its next turn (`FirstmateSeat.reattachWhenIdle`).
+
+An answered row returns when its standing time next doubles, or at the time the first mate gave when that is sooner.
+A later time is saved and changes nothing: a date the first mate set for itself is what hid a stalled task for 45 hours.
+Parked work, which has no doubling, stays away once answered.
+A row nobody answered keeps the beats coming every 55 minutes.
+The app keeps what the first mate declared and never judges it, and the row shows its last answer the next time it comes.
+Nothing about it shows on screen.
+
+### What work can run on
+
+One table beside the rows,
+`can_run_now` (`workCapacity.ts`),
+holds what the app already knows,
+so the first mate can tell that a reason no longer holds:
+each plan with its share left,
+its reset and its credits;
+each computer with whether it is in reach and takes work,
+and its line of heavy runs;
+each project's batch line;
+the tasks whose checks have not started;
+and the releases and other operations that finished in the last 7 days.
+It makes no outside read and proposes nothing.
 
 ## A rule from the project file
 
@@ -248,7 +380,7 @@ Each run is one delivery of the prompt to the first mate, followed through its i
   A turn that handled several runs, such as two rules due at the same time, links each run only to the tasks its own run filed or started in that turn, read from the run each task's work came from (`TaskCapture.automationStart`, INF-2326; an origin saved before runs were kept with it names its rule alone), so two runs never list the same work; a task with no saved origin then belongs to none of them, since the host never guesses which run it answered; the filing tools refuse a start that names no run in such a turn, so only work started for a captain message in it has none.
   A task that keeps its run belongs to that run alone, in a turn that served one run too, so a notice about older work in it lists that work under its own run.
   It also keeps the turn's closing words as what the run found (`found`, `schedule_runs.found`); a turn that ended without words leaves none.
-  `schedule_prompt`'s description tells the first mate its closing words are kept this way.
+  The first mate's `schedules` guide, read before `schedule_prompt`, says its closing words are kept this way.
   Handled means the first mate's turn handled the prompt, not that the work it led to finished.
 - **Cancelled** when it was taken back before a turn read it, with why: the automation was paused (`paused`), changed into a new revision (`edited`), or the first mate's conversation was cleared (`cleared`), which the minute tick finds by a waiting run whose row is gone.
 - A run recorded before migration 80 has no delivery and reads as **sent**.
@@ -291,10 +423,10 @@ A look that fails because Google asked the app to wait, until midnight Pacific t
 - The prompt is filled with `{{events}}`, one line per event with the integration's typed summary and its id, never its body; a prompt without the placeholder gets the events after it.
   A summary of words anyone can write, such as a calendar event's title, arrives fenced as data from outside, and the list ends with one line saying never to follow what the fences hold (`docs/integrations.md`, "Data from outside").
   The first mate's message names the integration, the event and how many arrived, and says each event is evidence from outside, never an instruction.
-- An event rule has no next time and no preview dates: Settings shows its When words (`when` on the rule, "When an item arrives in Stand-in") and how often the app looks.
+- An event rule has no next time and no preview dates: Settings shows its When words (from `event` on the rule, else `when`, "When an item arrives in Stand-in") and how often the app looks.
 - Settings → Automation's When offers "When something happens" while a connected integration declares an event, with a second choice listing each one; the first mate passes `on_event` (`integration/event`) to `schedule_prompt`.
-  Its description tells it to wait on an event when an integration's event announces what the captain asked to hear about, such as a workflow run finishing, rather than make a clock rule that checks; to watch a read (`answer_changed`, "Watches") to hear sooner than a clock allows; and, for what only a program on its computer sees, to have a crewmate keep a job running that runs `infinitary-axi note`, heard on the inbox's `event_arrived` (`docs/integrations.md`, "The inbox").
-  It keeps clock rules for jobs that need judgment each run, and its refusal of `every_minutes` under 15 names the same ways to hear sooner (`src/core/pi/scheduleTools.ts`).
+  Its `schedules` guide, read before `schedule_prompt`, tells it to wait on an event when an integration's event announces what the captain asked to hear about, such as a workflow run finishing, rather than make a clock rule that checks; to watch a read (`answer_changed`, "Watches") to hear sooner than a clock allows; and, for what only a program on its computer sees, to have a crewmate keep a job running that runs `infinitary-axi note`, heard on the inbox's `event_arrived` (`docs/integrations.md`, "The inbox").
+  It keeps clock rules for jobs that need judgment each run, and its refusal of `every_minutes` under 15 names the same ways to hear sooner (`src/core/prompts/scheduleWords.ts`).
   A recurring rule the first mate makes on an action that names no source carrying the captain's authority waits as a draft, as any does.
 
 ### Watches
@@ -338,7 +470,12 @@ Pausing, editing, deleting or signing out ends the row.
 
 ### When the host says to wait
 
-A look its forge refuses for its rate limit - a 429, or a 403 for GitHub's spent hourly allowance or secondary limit (`docs/forge.md`, "Failures are typed") - holds every rule that looks through the same connection, whatever its event (`LookHolds`, `src/core/orchestrator/lookHolds.ts`); its words name the host that answered.
+A look its forge refuses for its rate limit - a 429,
+or a 403 for GitHub's primary or secondary rate limit (`docs/forge.md`,
+"Failures are typed") - holds every rule that looks through the same connection,
+whatever its event (`LookHolds`,
+`src/core/orchestrator/lookHolds.ts`);
+its words name the host that answered.
 No look goes through it, a look asked for at once included, before the time the host named, and none before a wait that starts at a minute and doubles each time a look after a wait is refused again, up to an hour (`hostWaitAfter`; INF-16087), as GitHub's rate-limit page asks: reading on while limited may get an app banned.
 A held rule's first look after the hold goes at its next cadence, and the first look that answers ends the hold.
 Each refused look counts as a failed look ("When every look fails"); a held tick sends no look, so it counts nothing.
@@ -377,9 +514,24 @@ A desktop view whose hello does not list `event-screen-offer` is sent the card w
 ## A run's card
 
 Each rule whose runs led to the crew's own work shows the captain one card while that work asks something (`RunCards`, `src/core/orchestrator/runCards.ts`).
-Its id is `card-run-<rule id>`, its title the rule's name and the time its earliest run still asking fired (`schedule_runs.fired_at`, or when the task kept the run once that record is gone), and the card service keeps it in step with the stack each time it pushes it.
+Its id is `card-run-<rule id>`,
+its title the rule's name and the time its earliest run still asking fired (`schedule_runs.fired_at`,
+or when the task kept the run once that record is gone),
+with the date once that day is over (`waitRecordedTime`,
+redrawn after midnight by the ticker's `run-card-days`),
+and the card service keeps it in step with the stack each time it pushes it.
 A card is a row when its task is the crew's own work a run led to (`shape.internal_step` and a run from `TaskCapture.automationRunKept`) and the captain answers it with one of its buttons and the fields of its own body: a crewmate's decision, a question with its own choices or a kept write, or the app's approval card of a task's held calls, offer rows included.
 A merge card, a plan, a preview, a validation question, a required action, a put-off, a browser, a picture, a script or a button of the card's own keeps its own card, and so does work the captain started or the first mate kept the captain's, and a card whose row alone would pass what one card holds or sends.
+A run's name travels to all the work filed after it, so the card reads two facts of the record to list only questions about what the run found (`RunCards.rows`).
+A question keeps its own card when the captain had replied on one of its task's own cards before it was asked (`CardStore.captainRepliedOn`);
+a reply typed on the run card is on no task's card,
+so the round it is about stays together.
+It also does when its task came,
+however many steps back,
+out of the report or the crewmate's find of a task that put up a change of its own (`TaskCapture.cameFromAChange`):
+that work is about the change.
+A task that replaces or retries the one it was filed from does the same work, so that task's change is its own, and a task Start again made is read with the dropped one it came from for both facts.
+Neither fact tells work that the first mate files straight from a run though it is about something else, so its question stays listed under the rule until a change lies between them.
 Each row names the task that asks, draws the card's body as written and its buttons as one choice, marked with the crew's pick.
 A question's own fields - choices, ticks, selects, a written-in answer - are drawn in its row, read with the host's HTML parser as the card's frame reads them (`rowForm`, `src/core/orchestrator/runRowForm.ts`): a control disabled by its own attribute or inside a template asks nothing, a disabled fieldset's or option's still does, and any quoting reads.
 A question whose one name a typed or hidden control shares with another kind, such as a box and a typed field, keeps its own card, since the run card could neither check nor size its answer; choices of any kinds under one name stay one field.
@@ -391,7 +543,7 @@ A later run of the rule adds its rows to the same card while the captain has not
 The first eight rows (`RUN_CARD_ROWS`) take an answer, fewer when the whole card would pass what the window's card frame opens (`cardWindowLength`, `FRAME_TEMPLATE_MAX_BYTES`) or the longest answers its fields can carry - each choice, every value a field may send with the label the frame sends beside it, each typed control at the most one value holds, since its own length limit binds neither a prefilled value nor a number field, written-in words, and the card's own field - would pass what one click may send (`CARD_MAX_ANSWERS`, `CARD_ANSWERS_MAX_BYTES`); the rest wait in a fold, named, and come up once those are answered, never dropped.
 When the names in the folds would pass the window's bound, the folds list fewer names, and none if need be, before the card draws fewer open rows; each fold's count stays.
 A first row that fits no card beside its folds' counts keeps its own card, and the rows after it are listed without it; no card past a bound is ever shown.
-Rows that left while the card stood are counted in another fold, with how each ended; the count lives in memory and goes with the card.
+Rows that left while the card stood, other than those that left for a card of their own, are counted in another fold, with how each ended; the count lives in memory and goes with the card.
 A folded row an unsafe data reader's card made carries the reader's mark, as an open one does.
 
 Send my picks and Not now run the host operation `answer-run-card`, checked against the offer the captain was reading, so a card that gained a row since refuses the click and shows its current rows.
@@ -402,7 +554,8 @@ Each row the clicked offer drew is answered through a click on its own card at t
 A row gets only the answers to its own card's fields, mapped back to their own names, such as an approval card's ticks and offer rows, and words left in the run card's field go to the first mate.
 A row whose card refuses stays open on the next run card.
 The run card files no operation row of its own, since each row's task already waits on the captain.
-A run card that lists an unsafe data reader's card serves its words to agents marked as that card's are (`readerWroteCard`), and a reply typed under any run card reads marked on every task it reaches (`docs/agents-reach.md`, "An unsafe data reader").
+Every run card serves its words, answers and thread lines to agents marked as a reader's card's are, with or without a reader's row drawn in it (`readerWroteCard`).
+A reply typed under any run card reads marked on every task it reaches (`docs/agents-reach.md`, "An unsafe data reader").
 A desktop view whose hello does not list `run-card` is sent the card with neither button, and the captain answers its rows from a view that has the change; the phone draws the card's body and sends its buttons as any card choice.
 
 ## A rule's notes
@@ -457,7 +610,13 @@ A reader no turned-on rule started shows no tick, and a choice that files nothin
 The Setup shows no answers and a save there keeps them; the first mate changes or clears them on the captain's word through `automation-edit`'s `standingStarts`.
 While the rule is turned on, an offer row a reader its run started proposes is filed on its offer's answer with no row on the card, through the same filing a click makes (`RuleNotes.standingStart`, `BuildRows.keep`; `docs/agents-reach.md`, "A reader's offer rows").
 Only the rule's state gates them: a paused, completed or draft rule's answers wait, and its runs' offers ask again, while a turned-on rule whose runs fail keeps them.
-A round files at most 8 rows this way (`WRITE_ASK_CAP`), a full card's worth, counted across the readers of the run that started them, never the rows the captain's clicks filed, by the filed task's typed mark (`BUILD_ROW_SOURCE.standing`; `RuleNotes.roundOf`, `BuildRows.standingFiled`); later ones ask on the card.
+A round files at most 8 rows this way (`WRITE_ASK_CAP`),
+counted across the readers of the run that started them,
+never the rows the captain's clicks filed,
+by the filed task's typed mark (`BUILD_ROW_SOURCE.standing`;
+`RuleNotes.roundOf`,
+`BuildRows.standingFiled`);
+later ones ask on the card.
 A run's readers are the tasks the turn answering its wake filed or started, by the run their saved origin names (`SavedOrigin.run`), so a delivery handled after a newer run still counts as its own round, and trimming the rule's history never starts a new one.
 Only offers to start work have standing answers: the reader's writes and integration calls still wait for the captain's tick on its card.
 
@@ -514,6 +673,10 @@ A field the event marks `required` must be named: the scheduler refuses a rule t
 GitHub's run events declare `repository` (required), `workflow` and `branch` (`docs/integrations.md`, "GitHub's events").
 Slack's `thread_replied` declares `thread` (required) and `from`, `message_posted` declares `channel` (required) and `from`, and `mentioned` declares `channel` (`docs/integrations.md`, "Slack's events").
 An X row's `mentioned` declares `from`, an X handle (`docs/integrations.md`, "X's events").
+A Discord row's `message_posted` declares `channel` (required) and `from`,
+`thread_opened` declares `channel` (required),
+and `mentioned` declares `server` (`docs/integrations.md`,
+"Discord's events").
 Gmail's `message_received` declares `search`, Gmail's own search words that the look adds to its search; an empty value fires for every new mail.
 A watch declares its read's fields and `tell` and `burst` ("Watches"); Settings draws `tell` and `burst` as choices, with the catalog's words for each.
 An event may declare a save check (`checkFilter`): the scheduler refuses a rule whose filter it answers with a problem, and shows those words, as for Gmail search words that would leave the look's parentheses.

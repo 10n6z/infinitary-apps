@@ -21,9 +21,10 @@ export type TaskUse = {
 };
 
 /**
- * Volatile task allowances, owned by ProtectedSecrets as ReadAccess owns
+ * The task allowances held now, owned by ProtectedSecrets as ReadAccess owns
  * bounded reads. Each one was granted by a fresh confirmation of the person on
- * this computer; nothing here survives a restart. The task is the app's own
+ * this computer. This answers from memory; its owner saves each change
+ * (`SavedTaskUses`) and starts with the saved ones. The task is the app's own
  * channel's word for who asked, never the request's, and it organizes no
  * other authority: a same-user program holding that task's channel can use it
  * (docs/secrets.md, "Threat model and the accepted boundary").
@@ -35,7 +36,12 @@ export type TaskUse = {
 export class TaskUses {
   private readonly allowances = new Map<string, TaskUse>();
 
-  constructor(private readonly now: () => number) {}
+  constructor(
+    private readonly now: () => number,
+    saved: readonly TaskUse[] = [],
+  ) {
+    for (const kept of saved) this.allowances.set(kept.id, structuredClone(kept));
+  }
 
   grant(facts: Omit<TaskUse, "id" | "since">): string {
     const kept = this.kept(facts.task, facts.computer?.id);
@@ -90,8 +96,43 @@ export class TaskUses {
     return this.allowances.has(id);
   }
 
+  /** The secrets among these that the task's allowance on that computer does not name. */
+  lacks(task: string, computer: string | undefined, refs: readonly string[]): string[] {
+    const kept = this.kept(task, computer);
+    return refs.filter((ref) => !kept?.secrets.some((one) => one.ref === ref));
+  }
+
+  /**
+   * Which of the task's allowances comes near a use it does not cover, for the
+   * card's Why it asks: the same secrets at a record since replaced, these
+   * exact ones for a run it cannot cover (its computer now runs a build
+   * without in-place runs), other secrets on that computer, or the same
+   * secrets on another one.
+   */
+  misses(
+    task: string,
+    computer: string | undefined,
+    secrets: readonly TaskUseSecret[],
+  ): "replaced" | "other-request" | "other-secret" | "other-computer" | undefined {
+    const refs = secrets.map((one) => one.ref);
+    if (this.find(task, computer, secrets)) return "other-request";
+    if (this.holds(task, refs, computer)) return "replaced";
+    if (this.kept(task, computer)) return "other-secret";
+    const elsewhere = [...this.allowances.values()].some(
+      (kept) => kept.task === task && refs.every((ref) => kept.secrets.some((o) => o.ref === ref)),
+    );
+    return elsewhere ? "other-computer" : undefined;
+  }
+
   list(): TaskUse[] {
     return [...this.allowances.values()].map((kept) => structuredClone(kept));
+  }
+
+  /** The tasks whose allowances name this secret, on any computer. */
+  naming(ref: string): string[] {
+    return [...this.allowances.values()]
+      .filter((kept) => kept.secrets.some((one) => one.ref === ref))
+      .map((kept) => kept.task);
   }
 
   /**

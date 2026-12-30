@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "09458f6a717028f5"
-  "#where-automations-live":
-    "4d752cdec814c83c"
-  "#make-an-automation":
-    "668d20d1c7ca55d1"
-  "#when-it-runs":
-    "c772938584093486"
-  "#turn-it-on":
-    "9512d0298783cfe8"
-  "#pause-change-or-delete":
-    "2bb971b7ffeb666a"
-  "#automations-from-a-projects-files":
-    "b5be092a38a745e0"
-  "#when-infinitary-is-closed":
-    "75c517d6a88b9a2d"
-  "#history":
-    "2bf386bd4c89b88d"
-  "#what-its-tasks-bring-you":
-    "d3bb156750640d67"
-  "#notes":
-    "5f18c1eb44373f41"
-  "#kept-running":
-    "573c0cd70aaa461d"
-  "#the-automation-panel":
-    "1b9072414d50d0fb"
 title: 자동화
 description: 정해진 일정에, 또는 무언가 일어날 때 실행되는 메시지를 일등항해사에게 주고, 설정에서 일시 정지하거나 바꾸거나 다시 읽어 보세요.
 ---
@@ -160,6 +133,7 @@ Infinitary는 이 파일들을 프로젝트의 기본 브랜치에서 읽어 여
 각 행에는 묻는 작업이 나오고, 크루의 선택이 미리 골라져 있어요.
 원하는 대로 바꾼 뒤 **내 선택 보내기**를 고르거나, **나중에**를 골라 모든 행에 아니요라고 답해요.
 선장님이 아직 답하지 않았다면 다음 실행의 행도 같은 카드에 더해져요.
+작업 하나가 따로 만든 변경에서 나온 질문이나, 선장님이 작업의 카드에 답장한 뒤에 그 작업이 묻는 질문은 따로 카드 한 장으로 나와요.
 카드는 한 번에 답을 여덟 개까지 받고, 질문이 길면 더 적게 받아요. 나머지는 접혀서 기다리다 다음에 나타나요.
 
 아침 요약처럼 어떤 작업의 결과를 카드로 받고 싶다면, 자동화의 프롬프트에 그렇게 적어 주세요.

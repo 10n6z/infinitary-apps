@@ -6,17 +6,19 @@
  *   check-bundle   the signed bundle's own facts, before Play sees it
  *   check-listing  the listing under packaging/play-store/ against Play's limits
  *   internal       Play's internal track holds the uploaded build
- *   move           a build already on the internal track goes to the closed test or production
+ *   commit         Play commits the upload, in the edit Gradle Play Publisher left open
+ *   move           a build already on the internal track goes to the closed test or production, committed together
+ *                  with the listing Gradle Play Publisher left in its open edit
  *   tag            the source of a build Play confirmed is tagged android-v<version>
  *
- * Gradle Play Publisher uploads the bundle and the listing; this script reads and moves through
- * the Android Publisher API with the service account in ANDROID_PUBLISHER_CREDENTIALS. Plain Node
+ * Gradle Play Publisher uploads the bundle and the listing into an edit it leaves open; this script
+ * commits that edit, reads and moves through the Android Publisher API with the service account in ANDROID_PUBLISHER_CREDENTIALS. Plain Node
  * type stripping, no install.
  */
 import { execFileSync } from "node:child_process";
 import { createSign } from "node:crypto";
-import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { releaseVersion, tagRelease } from "./phone-release.ts";
@@ -237,6 +239,17 @@ export async function playToken(credentials: string, request: typeof fetch = fet
 
 export type PlayCall = (method: string, path: string, body?: unknown) => Promise<unknown>;
 
+/** Play's refusal of one call, with its HTTP status and the reason Play gave. */
+export class PlayRefusal extends Error {
+  readonly status: number;
+  readonly reason: string;
+  constructor(status: number, reason: string, what: string) {
+    super(`Play answered HTTP ${status} to ${what}${reason ? `: ${reason}` : ""}.`);
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
 /** Calls under one app's Android Publisher API; Play's answer about what was asked fails the call. */
 export function playCaller(token: string, request: typeof fetch = fetch): PlayCall {
   return async (method, path, body) => {
@@ -255,7 +268,7 @@ export function playCaller(token: string, request: typeof fetch = fetch): PlayCa
           return "";
         }
       })();
-      throw new Error(`Play answered HTTP ${response.status} to ${method} ${path}${reason ? `: ${reason}` : ""}.`);
+      throw new PlayRefusal(response.status, reason, `${method} ${path}`);
     }
     return text ? JSON.parse(text) : null;
   };
@@ -287,28 +300,88 @@ export async function confirmInternal(call: PlayCall, versionCode: string): Prom
 }
 
 /**
- * Sends a build the internal track holds to the closed test or production, in one committed edit
- * that replaces the target track's releases with this one. Only a build testers already had moves.
+ * Every commit asks Play to refuse it while Google reviews earlier changes: without this, Play cancels that review
+ * and sends everything for review again (edits.commit, changesInReviewBehavior). The refusal leaves the review running.
  */
-export async function moveBuild(call: PlayCall, mode: "closed" | "production", versionCode: string, version: string): Promise<string> {
-  const target = MOVE_TRACKS[mode];
-  const edit = (await call("POST", "/edits", {})) as { id: string };
-  let committed = false;
+export const IN_REVIEW_BEHAVIOR = "ERROR_IF_IN_REVIEW";
+
+/**
+ * Where Gradle Play Publisher keeps the id of the edit it opened, from the repository root. android/app/build.gradle.kts
+ * sets play.commit false, so the plugin leaves that edit open here and `commit` commits it: the plugin's own commit
+ * cannot name changesInReviewBehavior (it sets only changesNotSentForReview, up to its 4.1.2).
+ */
+export const PUBLISHER_EDIT_FILE = `android/app/build/gpp/${ANDROID_PACKAGE}.txt`;
+
+/**
+ * Commits an open edit with IN_REVIEW_BEHAVIOR; a refused commit deletes the edit, so Play keeps nothing of it.
+ * `what` names the edit's change for the refusal's message.
+ */
+export async function commitEdit(call: PlayCall, editId: string, what: string): Promise<void> {
+  const commit = `/edits/${editId}:commit?changesInReviewBehavior=${IN_REVIEW_BEHAVIOR}`;
   try {
-    const internal = (await call("GET", `/edits/${edit.id}/tracks/internal`)) as Track;
+    try {
+      await call("POST", commit);
+    } catch (error) {
+      // Gradle Play Publisher's rule, kept from before its commit moved here: Play refuses to send some changes for
+      // review by itself and names this parameter, which leaves them for Send for review in Play Console.
+      if (!(error instanceof PlayRefusal && error.status === 400 && error.reason.includes("changesNotSentForReview"))) throw error;
+      await call("POST", `${commit}&changesNotSentForReview=true`);
+    }
+  } catch (error) {
+    await call("DELETE", `/edits/${editId}`).catch(() => undefined);
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Play did not commit ${what}, and kept nothing of it. ${reason} The commit never cancels a review Google is running (${IN_REVIEW_BEHAVIOR}): if Google is reviewing earlier changes, start a new request once it decides.`,
+    );
+  }
+}
+
+/** The id of the edit Gradle Play Publisher left open, from its edit file. */
+export function openEdit(file: string): string {
+  const id = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+  if (!/^[\w-]+$/.test(id)) {
+    throw new Error(`Gradle Play Publisher left no open edit in ${file}, so nothing was committed; android/app/build.gradle.kts must set play.commit to false.`);
+  }
+  return id;
+}
+
+/**
+ * Runs `finish` with the edit Gradle Play Publisher left open, then removes the plugin's folder: the plugin reopens an
+ * edit its folder still names, so a later publish task opens a new one only without it.
+ */
+async function finishOpenEdit(finish: (editId: string) => Promise<string>): Promise<string> {
+  const file = resolve(PUBLISHER_EDIT_FILE);
+  const id = openEdit(file);
+  try {
+    return await finish(id);
+  } finally {
+    rmSync(dirname(file), { recursive: true, force: true });
+  }
+}
+
+/**
+ * Sends a build the internal track holds to the closed test or production, in the open edit that already holds the
+ * listing. One commit sends both: a listing committed first would be in review, and Play would refuse the build's
+ * commit after it. The build replaces the target track's releases. Only a build testers already had moves; any other
+ * drops the edit, listing included.
+ */
+export async function moveBuild(call: PlayCall, editId: string, mode: "closed" | "production", versionCode: string, version: string): Promise<string> {
+  const target = MOVE_TRACKS[mode];
+  try {
+    const internal = (await call("GET", `/edits/${editId}/tracks/internal`)) as Track;
     if (holds(internal, versionCode)?.status !== "completed") {
       throw new Error(`Play's internal track holds no completed release with version code ${versionCode}; only a build testers already had moves.`);
     }
-    await call("PUT", `/edits/${edit.id}/tracks/${target}`, {
+    await call("PUT", `/edits/${editId}/tracks/${target}`, {
       track: target,
       releases: [{ name: version, versionCodes: [versionCode], status: "completed" }],
     });
-    await call("POST", `/edits/${edit.id}:commit`);
-    committed = true;
-  } finally {
-    if (!committed) await call("DELETE", `/edits/${edit.id}`).catch(() => undefined);
+  } catch (error) {
+    await call("DELETE", `/edits/${editId}`).catch(() => undefined);
+    throw error;
   }
-  return `Play's ${target} track now offers version code ${versionCode} (${version}); Play reviews it before people get it.`;
+  await commitEdit(call, editId, `the listing and the move of version code ${versionCode} to the ${target} track`);
+  return `Play committed the listing and version code ${versionCode} (${version}) on its ${target} track together; Play reviews them before people get them.`;
 }
 
 async function main() {
@@ -333,6 +406,13 @@ async function main() {
     // tagRelease reads PHONE_VERSION; the Android tags keep their own prefix.
     return say(await tagRelease({ ...env, PHONE_VERSION: env.ANDROID_VERSION }, fetch, "android-v"));
   }
+  if (command === "commit") {
+    if (process.argv[3] !== "upload") throw new Error("Commit the upload; a move commits the listing together with its build.");
+    return say(await finishOpenEdit(async (id) => {
+      await commitEdit(playCaller(await playToken(env.ANDROID_PUBLISHER_CREDENTIALS ?? "")), id, "the upload");
+      return `Play committed the upload in edit ${id}.`;
+    }));
+  }
   const versionCode = env.VERSION_CODE ?? "";
   if (!/^[1-9]\d*$/.test(versionCode)) throw new Error("Missing VERSION_CODE.");
   const call = playCaller(await playToken(env.ANDROID_PUBLISHER_CREDENTIALS ?? ""));
@@ -344,9 +424,10 @@ async function main() {
   if (command === "move") {
     const mode = env.MODE;
     if (mode !== "closed" && mode !== "production") throw new Error("Set MODE to closed or production.");
-    return say(await moveBuild(call, mode, versionCode, releaseVersion(env.ANDROID_VERSION ?? "")));
+    const version = releaseVersion(env.ANDROID_VERSION ?? "");
+    return say(await finishOpenEdit((id) => moveBuild(call, id, mode, versionCode, version)));
   }
-  throw new Error("Use resolve, check-bundle, check-listing, internal, move or tag.");
+  throw new Error("Use resolve, check-bundle, check-listing, commit, internal, move or tag.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

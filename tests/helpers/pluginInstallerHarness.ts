@@ -6,7 +6,8 @@ import { agreedGrant } from "@core/personal/framedPanels";
 import { PanelPresses } from "@core/personal/panelPresses";
 import { PersonalExtensions } from "@core/personal/personalExtensions";
 import { PersonalStore } from "@core/personal/personalStore";
-import { PluginInstaller } from "@core/plugins/pluginInstaller";
+import type { ListingIndex } from "@core/plugins/listingIndex";
+import { PluginInstaller, type PluginInstallerOptions } from "@core/plugins/pluginInstaller";
 import { PluginRecords } from "@core/plugins/pluginRecords";
 import type { PluginFetcher } from "@core/plugins/pluginSource";
 import { Runbooks } from "@core/runbooks/runbooks";
@@ -54,9 +55,18 @@ export type InstallerHarness = {
  * aside path without granting or declining. Wired as services.ts wires them.
  */
 export async function harness(
-  options: { locks?: () => PolicyLocks; policy?: () => ManagedPolicy; fetch?: PluginFetcher } = {},
+  options: {
+    locks?: () => PolicyLocks;
+    policy?: () => ManagedPolicy;
+    fetch?: PluginFetcher;
+    listings?: ListingIndex;
+    counted?: PluginInstallerOptions["counted"];
+    gitAddress?: (address: string) => Promise<string>;
+    /** Makes the folder everything here lives in: `checkoutScratchDir` for a test on hosted Windows. */
+    scratch?: (prefix: string) => string;
+  } = {},
 ): Promise<InstallerHarness> {
-  const root = realpathSync(scratchDir("infinitary-plugin-install-"));
+  const root = realpathSync((options.scratch ?? scratchDir)("infinitary-plugin-install-"));
   const paths = appPathsFor(join(root, "user-data"));
   const db: Database.Database = freshDatabase();
   const store = new PersonalStore(db);
@@ -74,6 +84,7 @@ export async function harness(
     () => true,
     options.locks,
     (computer) => records.blocked(computer),
+    { stopped: () => records.stopped(), view: (id) => records.view(id) },
   );
   const tasks = new TaskService({ db, strict: true });
   const events: FmEvent[] = [];
@@ -145,6 +156,9 @@ export async function harness(
     panelsOn: () => personal.isEnabled,
     ...(options.policy ? { policy: options.policy } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
+    ...(options.listings ? { listings: options.listings } : {}),
+    ...(options.counted ? { counted: options.counted } : {}),
+    ...(options.gitAddress ? { gitAddress: options.gitAddress } : {}),
   });
   supervisor.hostOps.setPluginConsent({
     add: (id) => void installer.add(id),

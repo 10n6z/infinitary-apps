@@ -153,11 +153,9 @@ describe("protected Secrets owner", () => {
   )(
     "restarts $layout authority after $interruption without replay",
     // Integration budget (docs/test-cohorts.md): each case starts two Node
-    // processes that load the owner through the module runner. A case took
-    // 1.5-1.9 s on an Apple silicon Mac and 3.0-5.9 s beside three other
-    // integration workers on the pull request's Linux check, past the 5 s
-    // default an in-memory test keeps.
-    { timeout: 15_000 },
+    // processes that load the owner through the module runner, 5.6 s for the
+    // slowest case's fastest run on the Linux check machine.
+    { timeout: 30_000 },
     async ({ layout, interruption }, { signal }) => {
       const dir = scratchDir("secrets-authority-restart-");
       const custody = disposableCustody();
@@ -349,6 +347,40 @@ describe("protected Secrets owner", () => {
       if (file.endsWith(".json") || file.endsWith(".jsonl"))
         expect(leaks(readFileSync(join(dir, file), "utf8"))).toBe(false);
     }
+  });
+
+  // Intent: SCR-394, rebuilt as the captain chose: a run the loader ends for a
+  // library says so, with none of the run's output, and still after a restart.
+  it("says a library was not loaded, keeps that across a restart and keeps the output", async () => {
+    const cwd = project();
+    const abort = [
+      "#!/bin/sh",
+      'echo "key is $STAGING_DEPLOY_TOKEN" >&2',
+      'echo "dyld[612]: Library not loaded: @rpath/libvendor.dylib" >&2',
+      "kill -ABRT $$",
+    ].join("\n");
+    writeFileSync(join(cwd, "scripts", "abort.sh"), `${abort}\n`);
+    const { dir, custody, backend, requests } = await owner();
+    const receipt = await requests.inject({
+      ...deploy(cwd),
+      argv: ["/bin/sh", "scripts/abort.sh"],
+    });
+    await requests.approve(
+      receipt.request,
+      await approveLocally(backend, requests, receipt.request),
+    );
+    const ended = {
+      request: receipt.request,
+      state: "unknown",
+      failure: { reason: "signal", signal: "SIGABRT" },
+      libraryNotLoaded: true,
+    };
+    expect(requests.status(receipt.request)).toEqual(ended);
+
+    const restarted = await open({ dir, custody, initialize: false });
+    expect(new SecretRequests(restarted).status(receipt.request)).toEqual(ended);
+    const journal = readFileSync(join(dir, "history.jsonl"), "utf8");
+    expect(leaks(journal) || journal.includes("libvendor")).toBe(false);
   });
 
   /** A tool the crewmate installed on the search path: a script this user can change. */

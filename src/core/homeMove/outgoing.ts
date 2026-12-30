@@ -27,6 +27,7 @@ import {
 } from "@shared/homeMove";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { isHalfKey, isLockKey } from "../standby/sealedSecrets";
+import type { KeptJobs } from "../tasks/keptJobs";
 import { git } from "../workspace/git";
 import { ARRIVE_STEPS_ASK_MS, askArriveSteps } from "./arriveSteps";
 import { type DialFound, devicesDialAt, devicesLines } from "./devicesReach";
@@ -55,7 +56,10 @@ export type LocalTask = {
   id: string;
   /** Its key and title, as a line names it. */
   handle: string;
-  /** Whether it moves to the move's destination now; otherwise `refusal` says why, naming it. */
+  /**
+   * Whether it moves to the move's destination now; otherwise `refusal` says
+   * why, naming it, in the language this home speaks when it is read.
+   */
   movable: boolean;
   refusal?: string;
   /**
@@ -159,6 +163,21 @@ export type OutgoingHost = {
   ) => { deviceId: string; key: string; cert: string };
   removeMovedHome: (deviceId: string) => void;
   /**
+   * The home's record of kept jobs (`KeptJobs`): at the stop the jobs this
+   * computer runs itself are named under the entry `addMovedHome` made, and
+   * a move that does not finish names them its own again
+   * (docs/leftover-programs.md, "A first mate's move").
+   */
+  keptJobs?: Pick<KeptJobs, "leave" | "stay">;
+  /**
+   * Names the unresolved close reports recorded on one computer (null for
+   * this one) under another (`TaskService.moveLeftoverNotes`): at the stop
+   * those of this computer go under the entry `addMovedHome` made, whose
+   * work keeps their leftovers (`takeStopsLeftHere`), and a move that does
+   * not finish names them its own again.
+   */
+  moveLeftoverNotes?: (from: string | null, to: string | null) => void;
+  /**
    * What the window `addMovedHome` added keeps on once the first mate runs
    * at the destination (`MoveLeave`, `src/shared/firstMateRoles.ts`): named
    * to keep a copy when `run`, and its Can control off when not `control`.
@@ -232,7 +251,6 @@ export type OutgoingHost = {
    * program its command starts and the search path the command sets, if any.
    */
   localServers?: () => { name: string; program: string; path?: string }[];
-  dictationOn: () => boolean;
   /** Stops everything the first mate does but its connection to its devices. */
   quiesce: () => Promise<void>;
   /** Refuses each change a device asks, with these words, or takes them again with null. */
@@ -372,11 +390,11 @@ export class OutgoingHomeMove {
     const gaps: HomeMoveGap[] = [];
     const words = HOME_MOVE_WORDS;
     if (!computer?.runsWork) {
-      gaps.push({ id: "not-work", level: "blocks", text: words.notWork(name) });
+      gaps.push({ id: "not-work", level: "blocks", text: words.notWork(shown) });
       return { deviceId, name: name.slice(0, 160), gaps, secrets };
     }
     if (!this.host.speaksMove(deviceId)) {
-      gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(name) });
+      gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(shown) });
       return { deviceId, name, gaps, secrets };
     }
     let facts: HomeMoveFacts;
@@ -384,7 +402,7 @@ export class OutgoingHomeMove {
     try {
       facts = homeMoveFactsSchema.parse(await this.host.ask(deviceId, HOME_READY_ORDER, []));
     } catch {
-      gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(name) });
+      gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(shown) });
       return { deviceId, name, gaps, secrets };
     }
     if (this.running) gaps.push({ id: "moving", level: "blocks", text: words.alreadyMoving });
@@ -392,17 +410,17 @@ export class OutgoingHomeMove {
       gaps.push({
         id: "version",
         level: "blocks",
-        text: words.version(name, facts.appVersion, this.host.appVersion),
+        text: words.version(shown, facts.appVersion, this.host.appVersion),
       });
     if (facts.firstMateRunning)
-      gaps.push({ id: "first-mate-there", level: "blocks", text: words.firstMateThere(name) });
+      gaps.push({ id: "first-mate-there", level: "blocks", text: words.firstMateThere(shown) });
     if (!facts.background)
-      gaps.push({ id: "background", level: "blocks", text: words.noBackground(name) });
+      gaps.push({ id: "background", level: "blocks", text: words.noBackground(shown) });
     const canGiveAddress = this.host.speaksAddedAddress?.(deviceId) === true;
     const given = canGiveAddress ? address : undefined;
     let addressCheck: HomeMoveReady["addressCheck"];
     if (facts.addresses.length === 0)
-      gaps.push({ id: "addresses", level: "blocks", text: words.noAddresses(name) });
+      gaps.push({ id: "addresses", level: "blocks", text: words.noAddresses(shown) });
     let reached: string | undefined;
     let devices: DialFound[] | undefined;
     if (facts.addresses.length) {
@@ -418,7 +436,7 @@ export class OutgoingHomeMove {
         ));
         if (given) addressCheck = checkedAddress(reach, given);
       } catch {
-        gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(name) });
+        gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(shown) });
         return { deviceId, name, gaps, secrets };
       }
       [reached] = reach.answered;
@@ -467,16 +485,34 @@ export class OutgoingHomeMove {
     // Where the devices go first is the first note, after every line that blocks.
     if (reached && addressCheck !== "reached")
       gaps.push({ id: "reached", level: "notes", text: words.reached(shown, reached) });
+    const overSsh = this.host.sshComputers();
     // What your other devices found follows and never blocks: the captain's answer was to warn.
-    if (devices) gaps.push(...devicesLines(shown, devices));
+    // A computer only this computer's SSH reaches stays out of reach whatever it dialed,
+    // so its own SSH note below is its only line.
+    if (devices) {
+      const sshOnly = new Set(overSsh.map((computer) => computer.id));
+      gaps.push(
+        ...devicesLines(
+          shown,
+          devices.filter((device) => !sshOnly.has(device.id)),
+        ),
+      );
+    }
     const moving = tasks.filter((task) => task.movable);
     if (moving.length)
-      gaps.push({ id: "tasks", level: "notes", text: words.tasksMoveFirst(moving.length, name) });
+      gaps.push({ id: "tasks", level: "notes", text: words.tasksMoveFirst(moving.length, shown) });
     if (facts.ownRecord)
-      gaps.push({ id: "own-record", level: "notes", text: words.ownRecord(name) });
-    const signIns = await signInsLine(this.host, deviceId, name);
+      gaps.push({ id: "own-record", level: "notes", text: words.ownRecord(shown) });
+    if (facts.selfUpdate === false)
+      gaps.push({
+        id: "self-update",
+        level: "notes",
+        tone: "warn",
+        text: words.noSelfUpdate(shown),
+      });
+    const signIns = await signInsLine(this.host, deviceId, shown);
     gaps.push(...signIns.gaps);
-    for (const computer of this.host.sshComputers())
+    for (const computer of overSsh)
       gaps.push({
         id: `ssh-${computer.id}`.slice(0, 64),
         level: "notes",
@@ -503,7 +539,7 @@ export class OutgoingHomeMove {
         level: "notes",
         text:
           secrets === "copy"
-            ? words.secretsGo(name)
+            ? words.secretsGo(shown)
             : secrets === "move" || secrets === "sign"
               ? words.secretsMove(
                   shown,
@@ -513,7 +549,7 @@ export class OutgoingHomeMove {
                 )
               : stay
                 ? words.secretsStay(shown, stay)
-                : words.secrets(name),
+                : words.secrets(shown),
       });
     }
     // An integration that is a host's own sign-in, as GitHub's is, is named
@@ -529,7 +565,7 @@ export class OutgoingHomeMove {
       gaps.push({
         id: "integrations",
         level: "notes",
-        text: words.integrations(name, integrations),
+        text: words.integrations(shown, integrations),
       });
     gaps.push(...(await programsMissing(this.host, deviceId, name)));
     for (const project of await this.uncommitted())
@@ -538,8 +574,6 @@ export class OutgoingHomeMove {
         level: "notes",
         text: words.uncommitted(project.path),
       });
-    if (this.host.dictationOn())
-      gaps.push({ id: "dictation", level: "notes", text: words.dictation(name) });
     return {
       deviceId,
       name,
@@ -794,7 +828,7 @@ export class OutgoingHomeMove {
     running.startedHere = true;
     this.host.moveSecrets?.drop(pending.move, pending.to);
     this.host.raiseHomeNumber(pending.homeNumber + 1);
-    this.host.removeMovedHome(pending.movedHome.deviceId);
+    this.takeBackMovedHome(pending.movedHome.deviceId);
     rmSync(this.host.stagingDir, { recursive: true, force: true });
     running.steps.failed();
     this.say(running, "failed", HOME_MOVE_WORDS.startedHere(running.name));
@@ -897,6 +931,8 @@ export class OutgoingHomeMove {
       await this.host.quiesce();
       const ownName = await this.host.ownName();
       movedHome = this.host.addMovedHome(ownName, running.to);
+      this.host.keptJobs?.leave(movedHome.deviceId);
+      this.host.moveLeftoverNotes?.(null, movedHome.deviceId);
       this.host.leaveBehind?.(movedHome.deviceId, running.leave);
       await this.host.sealSignIns?.().catch(() => {});
       if (typeof running.secrets === "object")
@@ -953,7 +989,7 @@ export class OutgoingHomeMove {
             { move: running.move, ...(cancelled && running.resumes ? { cancelled } : {}) },
           ])
           .catch(() => {});
-      if (movedHome) this.host.removeMovedHome(movedHome.deviceId);
+      if (movedHome) this.takeBackMovedHome(movedHome.deviceId);
       rmSync(join(this.host.stagingDir, running.move), { recursive: true, force: true });
       // A cancel before the stop ends the pass too, which nothing sealed with yet.
       this.host.moveSecrets?.drop(running.move, running.to);
@@ -1057,7 +1093,7 @@ export class OutgoingHomeMove {
     }
     if (!arrived) {
       this.host.moveSecrets?.drop(pending.move, pending.to);
-      this.host.removeMovedHome(pending.movedHome.deviceId);
+      this.takeBackMovedHome(pending.movedHome.deviceId);
       rmSync(this.host.stagingDir, { recursive: true, force: true });
       running.steps.failed();
       // The first mate stopped: it starts again whole, here.
@@ -1183,6 +1219,27 @@ export class OutgoingHomeMove {
         running.asking = false;
       }
     }
+  }
+
+  /** A move that did not finish: the entry `addMovedHome` made goes, and the kept jobs and close reports named under it are this computer's again. */
+  private takeBackMovedHome(deviceId: string): void {
+    // A list that cannot be written must not stop the rest of the undo,
+    // which starts the first mate here again.
+    try {
+      this.host.keptJobs?.stay(deviceId);
+    } catch (caught) {
+      console.warn(
+        `[home-move] the kept jobs stay named under the entry this move made: ${String(caught)}`,
+      );
+    }
+    try {
+      this.host.moveLeftoverNotes?.(deviceId, null);
+    } catch (caught) {
+      console.warn(
+        `[home-move] the close reports stay named under the entry this move made: ${String(caught)}`,
+      );
+    }
+    this.host.removeMovedHome(deviceId);
   }
 
   /** Every started task here moves to the destination first, keeping its key, branch and files. */

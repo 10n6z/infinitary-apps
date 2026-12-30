@@ -54,6 +54,7 @@ import { pinnedReach, pinnedReachThrough } from "./reach";
 import { HOME_MOVING } from "./record";
 import { moveSecretsHost } from "./secrets";
 import { askSignInsAgain, forgeAccountId } from "./signInAgain";
+import { taskMoveRefusal } from "./taskRefusal";
 
 /**
  * Stops everything the first mate does but its connection to its devices,
@@ -64,10 +65,12 @@ import { askSignInsAgain, forgeAccountId } from "./signInAgain";
 async function quiesce(services: CoreServices, stopCopies: () => void): Promise<void> {
   // The copies on other computers stop following before the last copy.
   stopCopies();
+  services.stopContainerAsks();
   services.jobs.disposeAll();
   services.ticker.stop();
   services.corrections?.stop();
   services.stopWorkPresentation();
+  services.stopAsks();
   services.scheduler.stop();
   const firstmate = services.firstmate.dispose();
   const crew = services.supervisor.disposeAll();
@@ -78,11 +81,21 @@ async function quiesce(services: CoreServices, stopCopies: () => void): Promise<
   services.taskProtocol.dispose();
   services.quota.stop();
   const usageSent = services.stopLivenessSweep();
-  services.personal.dispose();
+  const panels = services.personal.dispose();
   services.sql.dispose();
   services.automaticPlacement.dispose();
-  await Promise.all([firstmate, crew, placedCopies, services.recordReader.dispose(), usageSent]);
-  services.stopGitRoute();
+  const records = services.recordReader.dispose();
+  await Promise.all([firstmate, crew, placedCopies, records, usageSent, panels]);
+  // After the last turn and crewmate, which may still close a task as they
+  // end: each close's sweep records the jobs it kept as this computer's,
+  // which the stop then names under the entry it makes.
+  await services.leftovers.allSettled();
+  // Each closed task's save and removal waits for its sweep, and the record
+  // that crosses must say how it ended: this computer's folders stay behind.
+  await services.supervisor.settling.closing.workspacesRetired();
+  // After the crew too, whose last callbacks may still keep an answer.
+  await services.placed.answersWritten();
+  await services.stopGitRoute();
 }
 
 /**
@@ -271,6 +284,8 @@ export function outgoingHomeMove(
     homeKey: () => services.devices.identity().pin,
     addMovedHome: (name, destinationId) => services.devices.addMovedHome(name, destinationId),
     removeMovedHome: (deviceId) => services.devices.removeMovedHome(deviceId),
+    keptJobs: services.leftovers.keptJobs,
+    moveLeftoverNotes: (from, to) => services.tasks.moveLeftoverNotes(from, to),
     leaveBehind: (deviceId, leave) =>
       leaveBehind(userData, services.devices, deviceId, leave, (line) =>
         console.warn(`[home-move] ${line}`),
@@ -289,25 +304,11 @@ export function outgoingHomeMove(
           : undefined;
         signal?.throwIfAborted();
         const options = await services.supervisor.moves.readMoveOptions(record.id, new Set([to]));
-        // Movable means movable to this computer: its own refusal shows before the click.
-        const destination = options.ok
-          ? options.destinations.find((each) => each.id === to)
-          : undefined;
-        const unavailable = options.ok
-          ? (destination?.unavailable ??
-            (destination ? undefined : "that computer cannot take it."))
-          : undefined;
         found.push({
           id: record.id,
           handle,
           ...(moving ? { moving } : {}),
-          ...(options.ok && !unavailable
-            ? { movable: true }
-            : {
-                movable: false,
-                refusal: options.ok ? `${handle} cannot move: ${unavailable}` : options.text,
-                ...(destination?.unanswered ? { unanswered: true as const } : {}),
-              }),
+          ...taskMoveRefusal(handle, options, to),
         });
       }
       return found;
@@ -446,7 +447,6 @@ export function outgoingHomeMove(
           },
         ];
       }),
-    dictationOn: () => services.settings.getDictation().enabled,
     quiesce: () => quiesce(services, stopCopies),
     hold: (why) => services.workDevices.hold(why),
     tellMoved: (moved) => services.workDevices.tellMoved(moved),

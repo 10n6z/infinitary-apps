@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import type { AllowWhy } from "@shared/allowMenu";
 import { canReplaceSeal } from "@shared/secretSeal";
 import type { PairedCopyAnswer, PairedCopyInput } from "@shared/secrets";
 import { secretAllowsWhere } from "./approvalCard";
@@ -17,23 +17,25 @@ import {
   type AuthorityChange,
   type Evaluation,
   ProtectedAuthority,
+  type StandbyLockEntry,
 } from "./authority";
 import type { SourceOutput } from "./bringOutput";
 import { BrokeredUses, type BrokerUseDescription } from "./brokeredUses";
 import type { BrokeredUse, SecretBroker } from "./brokers";
 import type { MoveSeal, StandbyFiles } from "./carriedApprovers";
 import { type CustodyRefusal, canonical, RootKeys, type SecretCustody, sha256 } from "./custody";
+import { countedCustody } from "./custodyWait";
+import { prepareInside, type RunEnvironment } from "./insideRecipient";
 import { type HistoryItem, type JournalEntry, UseJournal } from "./journal";
 import type { DecisionEntries } from "./keptDecisions";
-import { ReadAccess, type ReadPermission, SHORT_READ_SECONDS, SHORT_READ_USES } from "./readAccess";
+import { ReadAccess, type ReadPermission } from "./readAccess";
 import {
-  copiedSlots,
   elsewhereOperations,
+  leavesComputers,
   type PreparedRecipient,
   prepareRecipient,
   type RecipientFacts,
   type RecipientRefusal,
-  runsFromPrivateCopy,
   type WorkingCopy,
 } from "./recipient";
 import type { RecoveryFiles } from "./recoveryArchive";
@@ -66,9 +68,15 @@ import {
   type UseState,
   validInjection,
 } from "./requests";
+import { homeSecretRunsLeft, runsDirOf } from "./runFolder";
+import { SavedTaskUses } from "./savedTaskUses";
 import { SecretCopies } from "./secretCopies";
+import { putWithCopies, sourceCurrent } from "./secretGiveCopies";
+import { SecretWrites } from "./secretWrites";
 import { checkSignedUses } from "./signedUses";
 import { type TaskUse, type TaskUseSecret, TaskUses } from "./taskUses";
+import { UseChecks } from "./useChecks";
+import { UseConfirmations } from "./useConfirmations";
 import {
   type PreparedSecret,
   preparedSecret,
@@ -76,8 +84,14 @@ import {
   SecretVault,
   type VaultEntry,
 } from "./vault";
+import { PastYeses, whySecretAsks } from "./whyAsks";
 
 export type { BrokerUseDescription, PreparedSecret, RecoveryBackup, RecoverySave };
+
+/** How long a use goes on asking a store that gives no answer, before it ends unused. */
+const CUSTODY_PATIENCE_MS = 5 * 60_000;
+/** Between two of those questions, so other work gets its turn on the store. */
+const CUSTODY_RETRY_MS = 1_000;
 
 /** Whether this owner can serve uses, or why not. Every state but `available` refuses every use. */
 export type SecretsAvailability = "available" | CustodyRefusal | "tampered";
@@ -85,6 +99,8 @@ export type SecretsAvailability = "available" | CustodyRefusal | "tampered";
 export type ProtectedSecretsOptions = {
   /** The owner's private folder, outside every project: `<userData>/secrets`. */
   dir: string;
+  /** Where each use's private folder is made (`homeSecretRunsDir`); absent, inside `dir`. */
+  runsDir?: string;
   custody: SecretCustody;
   /** Absent on a computer that cannot confirm the person (a headless start): human Allow waits. */
   authentication?: FreshAuthentication;
@@ -97,6 +113,14 @@ export type ProtectedSecretsOptions = {
    * a saved decision follows the project (docs/secrets.md, "A decision that follows the project"). */
   workingCopy?: (task: string) => WorkingCopy | undefined;
   placedCopy?: (task: string, computer: string) => WorkingCopy | undefined;
+  /** Whether two tasks are of one project, for how many others were allowed the same today (`whySecretAsks`). */
+  sameProject?: (task: string, other: string) => boolean;
+  /**
+   * The environment a task's programs run in here, none for a task in a
+   * working copy (docs/secrets.md, "In a task's environment"). It throws for
+   * one that is not open, so its run never starts on the computer instead.
+   */
+  environmentOf?: (task: string) => Promise<RunEnvironment | undefined>;
   /**
    * Infinitary's own command folders (`axi-bin`, `load-bin`), which a crew
    * use may never run (`task-command`, docs/secrets.md, "The crew's pre-check").
@@ -116,6 +140,8 @@ export type ProtectedSecretsOptions = {
    * one applies to nothing. Absent, it applies.
    */
   standing?: () => boolean;
+  /** The connection copies a replaced secret was written into (`putWithCopies`); it returns at once, inside the write. */
+  copiesReplaced?: (refs: readonly string[]) => void;
   /**
    * Create the root key when nothing was ever sealed here. Only the trusted
    * controller's first Add sets it; an ordinary start never creates custody.
@@ -143,6 +169,8 @@ export type UseDescription = {
    * no saved Ask covers the run.
    */
   forTask?: string;
+  /** The task whose use waits on a card, and why it does. */
+  asks?: { task: string; why: AllowWhy };
   /** The task allowance this use ran under, with no card. */
   allowance?: string;
   /** Program and interpreter paths that run in place although the person could change them (`PreparedRecipient.checkedAgain`). */
@@ -157,6 +185,7 @@ type Ready = {
   journal: UseJournal;
   local: LocalApprovals;
   remote: RemoteApprovals;
+  taskUses: { saved: SavedTaskUses; loaded: TaskUse[] };
 };
 
 type Ended = Exclude<UseState, "waiting" | "executing" | "completed">;
@@ -203,6 +232,7 @@ export class ProtectedSecrets implements SecretsBackend {
    * in place, and a computer that runs work hears so with its values.
    */
   private readonly firstInPlace = new Set<string>();
+  private readonly pastYeses = new PastYeses();
   private readonly now: () => number;
   private readonly brokered: BrokeredUses;
   private readonly readAccess: ReadAccess;
@@ -210,14 +240,17 @@ export class ProtectedSecrets implements SecretsBackend {
   private readonly taskUses: TaskUses;
   private readEpoch = 0;
   private materialEpoch = 0;
-  /** Each secret's own count of writes and removals, so a use bound to it sees one at once, even one that reuses a version. */
-  private readonly secretWrites = new Map<string, number>();
+  private readonly secretWrites = new SecretWrites();
+  /** How many recoveries or start-overs began, one that failed included. */
+  private recoveries = 0;
   private mutation: Promise<unknown> = Promise.resolve();
   private recovering = false;
   private retired = false;
   /** A native authority write threw, so only the next start can read whether it took. */
   private unsettled = false;
   private readonly sealing: RecoverySealing;
+  private readonly checks: UseChecks;
+  private readonly confirmations: UseConfirmations;
 
   private constructor(
     private readonly options: ProtectedSecretsOptions,
@@ -232,16 +265,16 @@ export class ProtectedSecrets implements SecretsBackend {
       current: () => this.custodyCurrent(),
       change: (work) => this.change(work),
     });
-    this.taskUses = new TaskUses(this.now);
+    this.taskUses = new TaskUses(this.now, ready?.taskUses.loaded);
     this.brokered = new BrokeredUses(ready, {
       now: this.now,
       stopped: () => this.recovering || this.retired,
-      materialEpoch: () => this.materialEpoch,
+      writes: (refs) => this.secretWrites.of(refs),
+      recoveries: () => this.recoveries,
       readEpoch: () => this.readEpoch,
       readAccess: this.readAccess,
-      current: () => this.custodyCurrent(),
-      authorizationCurrent: (materialEpoch, authorityRevision) =>
-        this.authorizationCurrent(materialEpoch, authorityRevision),
+      current: () => this.custodyCurrent({ waits: true }),
+      authorizationCurrent: (authorityRevision) => this.authorizationCurrent(authorityRevision),
       standing: () => this.standing(),
     });
     this.sealing = new RecoverySealing(ready, {
@@ -251,6 +284,22 @@ export class ProtectedSecrets implements SecretsBackend {
       current: () => this.custodyCurrent(),
       change: (write) => this.change(write),
       canConfirm: () => this.canConfirm(),
+    });
+    this.checks = new UseChecks(ready, {
+      options,
+      stopped: () => this.recovering || this.retired,
+      // A pre-check records and runs nothing, so one whose asker stopped waiting is dropped.
+      current: (leave) => this.custodyCurrent({ leave }),
+      canConfirm: () => this.canConfirm(),
+      approvers: () => this.approvers(),
+      crewEntries: (from, env) => this.crewEntries(from, env),
+      evaluate: (from, refs, run) => this.evaluate(from, refs, run),
+      allowanceFor: (...run) => this.allowanceFor(...run),
+    });
+    this.confirmations = new UseConfirmations(ready, {
+      forTask: (request) => this.described.get(request)?.forTask,
+      shortReadEligible: (request) => this.brokered.get(request)?.description.shortReadEligible,
+      readEpoch: () => this.readEpoch,
     });
     for (const broker of options.brokers ?? []) this.registerBroker(broker);
   }
@@ -267,7 +316,8 @@ export class ProtectedSecrets implements SecretsBackend {
   static async open(options: ProtectedSecretsOptions): Promise<ProtectedSecrets> {
     const now = options.now ?? Date.now;
     await mkdir(options.dir, { recursive: true, mode: 0o700 });
-    await rm(join(options.dir, "runs"), { recursive: true, force: true });
+    for (const left of homeSecretRunsLeft(options.dir, runsDirOf(options)))
+      await rm(left, { recursive: true, force: true });
     const home = await openSecretHome(options.dir, options.custody);
     if (typeof home === "string") return new ProtectedSecrets(options, home);
     const keys = await RootKeys.open(home.custody, {
@@ -282,6 +332,7 @@ export class ProtectedSecrets implements SecretsBackend {
       keys.destroy();
       return new ProtectedSecrets(options, authority);
     }
+    const saved = new SavedTaskUses(home.dir, keys, home.custody);
     return new ProtectedSecrets(options, "available", {
       home,
       keys,
@@ -290,6 +341,7 @@ export class ProtectedSecrets implements SecretsBackend {
       journal: await UseJournal.open(home.dir, keys, now),
       local: new LocalApprovals(options.authentication, now),
       remote: new RemoteApprovals(now),
+      taskUses: { saved, loaded: await saved.load() },
     });
   }
 
@@ -332,21 +384,27 @@ export class ProtectedSecrets implements SecretsBackend {
     return refs.length > 0 && this.standing() && refs.every((ref) => allowed.includes(ref));
   }
 
-  /** The saved decisions a use meets, with Always allowed only while the policy lets it apply. */
+  /**
+   * The saved decisions a run meets, with Always allowed only while the policy
+   * lets it apply. The one reading every use and check takes.
+   */
   private evaluate(
     ready: Pick<Ready, "authority">,
     refs: string[],
-    operations: string | readonly string[],
+    run: Pick<PreparedRecipient, "facts" | "operations">,
   ): Evaluation {
-    return ready.authority.evaluate(refs, operations, this.standing());
+    const saved = ready.authority.evaluate(refs, run.operations, this.standing());
+    // No allow saved before covers a run whose secrets leave the person's computers; a Never still does.
+    return saved.effect === "allow" && leavesComputers(run.facts)
+      ? { effect: "ask", matched: [] }
+      : saved;
   }
 
   /** Live owner facts, rechecked synchronously at delivery after all awaited validation. */
-  private authorizationCurrent(materialEpoch: number, authorityRevision: number): boolean {
+  private authorizationCurrent(authorityRevision: number): boolean {
     return (
       !this.recovering &&
       !this.retired &&
-      materialEpoch === this.materialEpoch &&
       this.ready?.authority.authority.revision === authorityRevision
     );
   }
@@ -378,26 +436,29 @@ export class ProtectedSecrets implements SecretsBackend {
   ): Promise<Prepared> {
     if (this.recovering || this.retired) return undefined;
     const ready = this.ready;
-    if (!ready || !input.cwd || !(await this.custodyCurrent())) return undefined;
+    if (!ready || !input.cwd || !(await this.custodyCurrent({ waits: true }))) return undefined;
     const entries = await this.crewEntries(ready, input.env);
     if (!entries) return undefined;
-    const runDir = join(this.options.dir, "runs", request);
+    const runDir = join(runsDirOf(this.options), request);
     const base = this.options.environment();
     const place = asker ? this.options.workingCopy?.(asker.task) : undefined;
     const commands = this.options.commandFolders?.() ?? [];
+    let environment: RunEnvironment | undefined;
+    try {
+      environment = asker ? await this.options.environmentOf?.(asker.task) : undefined;
+    } catch {
+      return undefined;
+    }
+    const run = {
+      argv: input.argv,
+      cwd: input.cwd as string,
+      env: input.env,
+      ...(place ? { place } : {}),
+    };
     const recipientFor = (inPlace: boolean, dir = runDir) =>
-      prepareRecipient(
-        {
-          argv: input.argv,
-          cwd: input.cwd as string,
-          env: input.env,
-          ...(place ? { place } : {}),
-          commands,
-        },
-        dir,
-        base.PATH ?? "",
-        capture,
-        inPlace,
+      (environment
+        ? prepareInside(run, environment, dir, inPlace)
+        : prepareRecipient({ ...run, commands }, dir, base.PATH ?? "", capture, inPlace)
       ).catch(() => undefined);
     // A task whose allowance names these secrets runs in place when it covers
     // their records and no saved decision meets the run; otherwise the run is
@@ -414,14 +475,16 @@ export class ProtectedSecrets implements SecretsBackend {
     // allowed"); one a saved Never refuses is prepared again as an exact run.
     const refs = entries.map((entry) => entry.ref);
     const always = !capture && this.setForEvery(ready, refs);
-    let recipient = await recipientFor(holds || always);
+    // Neither covers a run at a provider, which is bound once, as an exact run.
+    const covers = (holds || always) && environment?.provider === undefined;
+    let recipient = await recipientFor(covers);
     let allowance: TaskUse | undefined;
     const bySetting =
       always &&
       !!recipient &&
       !("refused" in recipient) &&
-      this.evaluate(ready, refs, recipient.operations).allowedBy === "setting";
-    if ((holds || always) && !bySetting && recipient && !("refused" in recipient)) {
+      this.evaluate(ready, refs, recipient).allowedBy === "setting";
+    if (covers && !bySetting && recipient && !("refused" in recipient)) {
       allowance = holds
         ? this.allowanceFor(ready, asker, entries, recipient, undefined)
         : undefined;
@@ -458,17 +521,17 @@ export class ProtectedSecrets implements SecretsBackend {
    * recipient's facts, checked again right before it starts.
    */
   private allowanceFor(
-    ready: Ready,
+    ready: Pick<Ready, "authority">,
     asker: UseAsker | undefined,
     entries: VaultEntry[],
     recipient: Pick<PreparedRecipient, "facts" | "operations">,
     computer: string | undefined,
   ): TaskUse | undefined {
-    if (!asker) return undefined;
+    if (!asker || leavesComputers(recipient.facts)) return undefined;
     const saved = this.evaluate(
       ready,
       entries.map((entry) => entry.ref),
-      recipient.operations,
+      recipient,
     );
     if (saved.effect !== "ask" || saved.matched.length > 0) return undefined;
     return this.taskUses.find(
@@ -498,7 +561,7 @@ export class ProtectedSecrets implements SecretsBackend {
     if (this.recovering || this.retired) return undefined;
     const ready = this.ready;
     const input = elsewhereInjection(use);
-    if (!ready || !input || !(await this.custodyCurrent())) return undefined;
+    if (!ready || !input || !(await this.custodyCurrent({ waits: true }))) return undefined;
     const entries = await this.crewEntries(ready, input.env);
     if (!entries) return undefined;
     const facts = structuredClone(use.facts);
@@ -543,7 +606,12 @@ export class ProtectedSecrets implements SecretsBackend {
     const ready = this.ready;
     const input = elsewhereInjection(use);
     // A bring reads only what the program prints: no file argument is bound.
-    if (!ready || !input || use.facts.inputs.length > 0 || !(await this.custodyCurrent()))
+    if (
+      !ready ||
+      !input ||
+      use.facts.inputs.length > 0 ||
+      !(await this.custodyCurrent({ waits: true }))
+    )
       return undefined;
     const entries = await this.crewEntries(ready, input.env);
     if (!entries) return undefined;
@@ -561,9 +629,31 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.offerUse(ready, request, input, entries, recipient, {}, use.computer, true);
   }
 
+  /** Why a task's use waits, from the evaluation that decided it does. */
+  private whyAsks(
+    ready: Pick<Ready, "journal">,
+    task: string,
+    secrets: readonly TaskUseSecret[],
+    evaluation: Evaluation,
+    request: string,
+    computer?: string,
+  ): AllowWhy {
+    return whySecretAsks({
+      task,
+      secrets,
+      ...(computer ? { computer } : {}),
+      ruled: evaluation.matched.length > 0,
+      allowances: this.taskUses,
+      past: this.pastYeses,
+      history: ready.journal.history().filter((use) => use.request !== request),
+      sameProject: (other) => this.options.sameProject?.(task, other) ?? false,
+      now: this.now(),
+    });
+  }
+
   /** Every secret a crew request names, each one the crew may use; nothing when any is not. */
   private async crewEntries(
-    ready: Ready,
+    ready: Pick<Ready, "vault">,
     env: Record<string, string>,
   ): Promise<VaultEntry[] | undefined> {
     const entries: VaultEntry[] = [];
@@ -595,7 +685,7 @@ export class ProtectedSecrets implements SecretsBackend {
   ): Promise<Prepared> {
     const refs = entries.map((entry) => entry.ref);
     const authority = ready.authority.authority;
-    const saved = this.evaluate(ready, refs, recipient.operations);
+    const saved = this.evaluate(ready, refs, recipient);
     // Only a run that no saved decision covers can be allowed for its task:
     // here, or on a computer that binds a covered run again in place. One
     // without that change keeps today's card, since it would run the next
@@ -604,6 +694,7 @@ export class ProtectedSecrets implements SecretsBackend {
       asker &&
       (!computer || computer.inPlace) &&
       !freshOnly &&
+      !leavesComputers(recipient.facts) &&
       saved.effect === "ask" &&
       saved.matched.length === 0
         ? asker.task
@@ -661,6 +752,14 @@ export class ProtectedSecrets implements SecretsBackend {
       secrets: entries.map(preparedSecret),
       reason: input.reason,
       evaluation,
+      ...(asker && evaluation.effect === "ask"
+        ? {
+            asks: {
+              task: asker.task,
+              why: this.whyAsks(ready, asker.task, versions, saved, request, computer?.id),
+            },
+          }
+        : {}),
       ...(forTask && !covered ? { forTask } : {}),
       ...(covered ? { allowance: covered.id } : {}),
       ...(recipient.checkedAgain?.length ? { checkedAgain: [...recipient.checkedAgain] } : {}),
@@ -671,7 +770,7 @@ export class ProtectedSecrets implements SecretsBackend {
     let recorded = false;
     const end = async (
       state: Ended,
-      removed: { filesRemoved?: number; failure?: UseFailure } = {},
+      removed: { filesRemoved?: number; failure?: UseFailure; libraryNotLoaded?: true } = {},
     ) => {
       if (recorded) return;
       recorded = true;
@@ -684,20 +783,20 @@ export class ProtectedSecrets implements SecretsBackend {
     // start-over retires this owner. A run under a task allowance stops if that
     // allowance ended, or no longer names one of its secrets, before it started.
     const decided = canonical(saved);
-    const writes = () => refs.map((ref) => this.secretWrites.get(ref) ?? 0).join();
+    const writes = () => this.secretWrites.of(refs);
     const written = writes();
     const authorized = () =>
       !this.recovering &&
       !this.retired &&
       this.ready === ready &&
       writes() === written &&
-      canonical(this.evaluate(ready, refs, recipient.operations)) === decided &&
+      canonical(this.evaluate(ready, refs, recipient)) === decided &&
       (!covered || this.taskUses.stillCovers(covered.id, versions));
     // The run that starts: the card's, or the same run bound again in place
     // once its task's allowance was granted on that card.
     let running = recipient;
     const current = async (): Promise<boolean> => {
-      if (!(await this.custodyCurrent()) || !authorized()) return false;
+      if (!(await this.custodyCurrent({ waits: true })) || !authorized()) return false;
       for (const { ref, version, revision } of versions) {
         const entry = await ready.vault.entry(ref);
         if (
@@ -780,8 +879,12 @@ export class ProtectedSecrets implements SecretsBackend {
             ...(launched.failure ? { failure: launched.failure } : {}),
           };
           if ("signal" in launched) {
-            await end("unknown", removed);
-            return { state: "unknown", ...removed };
+            const ended = {
+              ...removed,
+              ...(launched.libraryNotLoaded ? { libraryNotLoaded: true as const } : {}),
+            };
+            await end("unknown", ended);
+            return { state: "unknown", ...ended };
           }
           recorded = true;
           await ready.journal
@@ -837,12 +940,8 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.firstInPlace.has(request);
   }
 
-  prepareBrokered(
-    input: BrokeredUse,
-    request: string,
-    expires: number,
-  ): Promise<PreparedUse | undefined> {
-    return this.brokered.prepareBrokered(input, request, expires);
+  prepareBrokered(...use: Parameters<BrokeredUses["prepareBrokered"]>) {
+    return this.brokered.prepareBrokered(...use);
   }
 
   async authenticate(
@@ -858,11 +957,19 @@ export class ProtectedSecrets implements SecretsBackend {
     const broker = this.brokered.get(request);
     const localRead =
       broker?.description.shortReadEligible === true &&
-      ready.local.consume(proof, `short-read:${request}`, this.shortReadDigest(digest));
+      ready.local.consume(
+        proof,
+        `short-read:${request}`,
+        this.confirmations.shortReadDigest(digest),
+      );
     const script = this.described.get(request);
     const eligible = !localRead && script?.forTask !== undefined;
     const localTask = eligible
-      ? ready.local.consume(proof, `task-use:${request}`, this.taskUseDigest(request, digest))
+      ? ready.local.consume(
+          proof,
+          `task-use:${request}`,
+          this.confirmations.taskUseDigest(request, digest),
+        )
       : false;
     const local = localRead || localTask || ready.local.consume(proof, `use:${request}`, digest);
     // A device's signed task yes is the same grant as this computer's own
@@ -899,6 +1006,11 @@ export class ProtectedSecrets implements SecretsBackend {
     } catch {
       return false;
     }
+    if (script?.asks) {
+      const refs = script.secrets.map((one) => one.ref);
+      if (forTask) this.pastYeses.lasting(script.asks.task, refs);
+      else this.pastYeses.once(script.asks.task, refs);
+    }
     if (shortRead && broker) {
       if (epoch !== this.readEpoch || this.now() >= expires) return false;
       broker.permission = this.readAccess.grant({
@@ -922,6 +1034,8 @@ export class ProtectedSecrets implements SecretsBackend {
         program: program.path,
         secrets: records,
       });
+      // A yes that could not be saved still holds until Infinitary stops.
+      await this.saveTaskUses();
       // The captain's choice on INF-7917's plan: the run on the card starts
       // where it is too, as the later runs this allowance covers do.
       this.firstInPlace.add(request);
@@ -961,71 +1075,71 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.readAccess.list();
   }
 
-  /** The task allowances held now, for Settings; volatile like bounded reads. */
+  /** The task allowances held now, for Settings. */
   taskAllowances(): TaskUse[] {
     return this.taskUses.list();
   }
 
-  /** Ends one task allowance by its id, or every allowance one task holds; true when one ended. */
-  endTaskAllowance(which: { id: string } | { task: string }): boolean {
-    return this.taskUses.end(which);
+  /**
+   * Ends one task allowance by its id, or every allowance one task holds, and
+   * tells whether one ended. It covers nothing from the call on. Only with
+   * `saved` is the end sure to outlast a restart: an end custody refused can
+   * come back, so a caller the person asked tells them.
+   */
+  async endTaskAllowance(
+    which: { id: string } | { task: string },
+  ): Promise<{ ended: boolean; saved: boolean }> {
+    const going = this.taskUses.list().filter((kept) => "id" in which && kept.id === which.id);
+    const ended = this.taskUses.end(which);
+    for (const { task, secrets } of going)
+      this.pastYeses.endedInSettings(
+        task,
+        secrets.map((one) => one.ref),
+      );
+    return { ended, saved: await this.saveTaskUses() };
   }
 
-  /**
-   * Ask the system to confirm the person for this use and for its task's
-   * allowance (docs/secrets.md, "Allow for this task"); the proof passes
-   * `approve` once, which runs this use and grants the allowance.
-   */
-  async confirmTaskUse(
+  /** Ends each allowance whose task closed at or after the time it was given, as at a start after tasks closed meanwhile. */
+  async endClosedTaskAllowances(closed: (task: string, since: number) => boolean): Promise<void> {
+    let ended = false;
+    for (const { id, task, since } of this.taskUses.list())
+      if (closed(task, since)) ended = this.taskUses.end({ id }) || ended;
+    // A start that could not read them holds none, and must not save that over them.
+    if (ended) await this.saveTaskUses();
+  }
+
+  /** Takes a secret being replaced or removed out of every allowance naming it, and remembers whose. */
+  private endReplaced(ref: string): void {
+    this.pastYeses.replaced(this.taskUses.naming(ref), ref);
+    this.taskUses.end({ ref });
+  }
+
+  /** Saves the allowances held now, retrying what an earlier save could not write; false when custody refused them. */
+  private async saveTaskUses(): Promise<boolean> {
+    return (await this.ready?.taskUses.saved.save(() => this.taskUses.list())) ?? true;
+  }
+
+  confirmTaskUse(
     request: string,
     digest: string,
     expires: number,
-    reason: string,
+    reason: string | { reason: string; asked: () => boolean },
   ): Promise<LocalProof | undefined> {
-    if (this.described.get(request)?.forTask === undefined) return undefined;
-    return this.ready?.local.confirm(
-      `task-use:${request}`,
-      this.taskUseDigest(request, digest),
-      expires,
-      reason,
-    );
+    return this.confirmations.confirmTaskUse(request, digest, expires, reason);
   }
 
-  /** What a task allowance's confirmation binds: the use's digest and the task it covers. */
-  private taskUseDigest(request: string, digest: string): string {
-    return sha256(
-      canonical({ digest, kind: "task-use", task: this.described.get(request)?.forTask ?? null }),
-    );
-  }
   endReadAccess(id?: string): void {
     this.readEpoch += 1;
     this.readAccess.end(id);
   }
 
-  async confirmShortRead(
+  confirmShortRead(
     request: string,
     digest: string,
     expires: number,
-    reason: string,
+    reason: string | { reason: string; asked: () => boolean },
   ): Promise<LocalProof | undefined> {
-    if (!this.brokered.get(request)?.description.shortReadEligible) return undefined;
-    return this.ready?.local.confirm(
-      `short-read:${request}`,
-      this.shortReadDigest(digest),
-      expires,
-      reason,
-    );
-  }
-
-  private shortReadDigest(digest: string): string {
-    return sha256(
-      canonical({
-        digest,
-        epoch: this.readEpoch,
-        seconds: SHORT_READ_SECONDS,
-        uses: SHORT_READ_USES,
-      }),
-    );
+    return this.confirmations.confirmShortRead(request, digest, expires, reason);
   }
 
   /** The checked facts of a waiting use, for the trusted approval screen. */
@@ -1056,6 +1170,11 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.unsettled;
   }
 
+  /** Whether this computer's store gave no answer the last time anything asked it. */
+  silent(): boolean {
+    return this.options.custody.silent?.() ?? false;
+  }
+
   /** Report a lock or a replaced root without opening a new owner or changing system locking. */
   async status(): Promise<SecretsAvailability> {
     if (this.recovering || this.retired) return "unavailable";
@@ -1084,73 +1203,30 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.options.custody.setup().catch(() => undefined);
   }
 
-  /** Ask the system to confirm the person for this exact use; the proof passes `approve` once. */
-  async confirmUse(
+  confirmUse(
     request: string,
     digest: string,
     expires: number,
-    reason: string,
+    reason: string | { reason: string; asked: () => boolean },
   ): Promise<LocalProof | undefined> {
-    return this.ready?.local.confirm(`use:${request}`, digest, expires, reason);
+    return this.confirmations.confirmUse(request, digest, expires, reason);
   }
 
-  /**
-   * One confirmation for Always allow: a proof for this exact use and a
-   * proof for the exact next authority that saves it, each spent once by its
-   * own owner (`approve`, then `saveAuthority`).
-   */
-  async confirmUseAndAuthority(
+  confirmUseAndAuthority(
     use: { request: string; digest: string; expires: number },
     authority: { digest: string; expires: number },
-    reason: string,
+    reason: string | { reason: string; asked: () => boolean },
   ): Promise<{ use: LocalProof; authority: LocalProof } | undefined> {
-    const proofs = await this.ready?.local.confirmEach(
-      [
-        { subject: `use:${use.request}`, digest: use.digest, expires: use.expires },
-        { subject: "authority", digest: authority.digest, expires: authority.expires },
-      ],
-      reason,
-    );
-    const [usable, saving] = proofs ?? [];
-    return usable && saving ? { use: usable, authority: saving } : undefined;
+    return this.confirmations.confirmUseAndAuthority(use, authority, reason);
   }
 
-  /**
-   * One confirmation for the ticked rows of a Secrets card listing several
-   * uses (docs/secrets.md, "Uses that wait together"): a proof for each use,
-   * in order, bound to that use's own digest as `confirmUse` binds it, or as
-   * `confirmTaskUse` does for `task`, and with `authority` one more for the
-   * exact next authority that saves them. Each is spent once by its own
-   * owner, and none is made unless every one is still live once the system
-   * confirmed the person. A use not eligible for its task's allowance makes
-   * nothing.
-   */
-  async confirmUses(
+  confirmUses(
     uses: readonly { request: string; digest: string; expires: number }[],
     kind: "once" | "task",
-    reason: string,
+    reason: string | { reason: string; asked: () => boolean },
     authority?: { digest: string; expires: number },
   ): Promise<{ uses: LocalProof[]; authority?: LocalProof } | undefined> {
-    if (uses.length === 0) return undefined;
-    if (
-      kind === "task" &&
-      uses.some(({ request }) => this.described.get(request)?.forTask === undefined)
-    )
-      return undefined;
-    const subjects = uses.map(({ request, digest, expires }) =>
-      kind === "task"
-        ? { subject: `task-use:${request}`, digest: this.taskUseDigest(request, digest), expires }
-        : { subject: `use:${request}`, digest, expires },
-    );
-    const proofs = await this.ready?.local.confirmEach(
-      authority ? [...subjects, { subject: "authority", ...authority }] : subjects,
-      reason,
-    );
-    if (!proofs) return undefined;
-    return {
-      uses: proofs.slice(0, uses.length),
-      ...(authority ? { authority: proofs[uses.length] } : {}),
-    };
+    return this.confirmations.confirmUses(uses, kind, reason, authority);
   }
 
   /**
@@ -1184,7 +1260,8 @@ export class ProtectedSecrets implements SecretsBackend {
         (current) =>
           current === ready &&
           this.standing() &&
-          this.authorizationCurrent(epoch, authority.revision) &&
+          epoch === this.materialEpoch &&
+          this.authorizationCurrent(authority.revision) &&
           ready.remote.launchedAlways(proofs),
       );
     return { proofs, refs, save };
@@ -1304,183 +1381,46 @@ export class ProtectedSecrets implements SecretsBackend {
       if (!ready || !(await this.custodyCurrent())) return "unavailable";
       if (!(await authorize(ready))) return "refused";
       try {
+        const allowed = ready.authority.authority.alwaysAllowed ?? [];
         const saved = await ready.authority.save(authority);
-        if (saved === "stored") this.endReadAccess();
+        if (saved === "stored") {
+          this.endReadAccess();
+          for (const ref of ready.authority.authority.alwaysAllowed ?? [])
+            if (!allowed.includes(ref)) this.pastYeses.always(ref);
+        }
         return saved;
       } catch (error) {
-        // The native head may have moved; reopening must reconcile the pending record.
-        this.retired = true;
-        this.unsettled = true;
-        this.endReadAccess();
-        this.taskUses.end();
+        this.uncertainWrite();
         throw error;
       }
     });
   }
 
-  /**
-   * The crew's pre-check (docs/secrets.md, "The crew's pre-check"): the same
-   * checks `prepare` makes before any card - every named secret, the working
-   * folder, the program, its interpreter and file arguments - and the saved
-   * decision the exact run meets, without journaling, approving or running
-   * anything. A failure names which check, never a path or a value; an
-   * unknown and a hidden secret answer alike. `asker` is the task whose
-   * channel asked, so the decision it reads is the one its request would meet.
-   * It refuses what `offerUse` would.
-   */
-  async check(input: UseCheckInput, asker?: UseAsker): Promise<UseCheck> {
-    if (this.recovering || this.retired) return { problem: "unavailable" };
-    const ready = this.ready;
-    if (!ready || !(await this.custodyCurrent())) return { problem: "unavailable" };
-    if (!input.cwd) return { problem: "folder" };
-    if (!validInjection({ ...input, id: "check", reason: "Check before asking" }))
-      return { problem: "variable" };
-    const entries = await this.crewEntries(ready, input.env);
-    if (!entries) return { problem: "secret" };
-    const runDir = join(this.options.dir, "runs", `check-${randomUUID()}`);
-    const place = asker ? this.options.workingCopy?.(asker.task) : undefined;
-    try {
-      const recipient = await prepareRecipient(
-        {
-          argv: input.argv,
-          cwd: input.cwd,
-          env: input.env,
-          ...(place ? { place } : {}),
-          commands: this.options.commandFolders?.() ?? [],
-        },
-        runDir,
-        this.options.environment().PATH ?? "",
-      ).catch(() => undefined);
-      if (!recipient) return { problem: "unavailable" };
-      if ("refused" in recipient) return { problem: recipient.refused };
-      const { facts } = recipient;
-      const refs = entries.map((entry) => entry.ref);
-      const evaluated = this.evaluate(ready, refs, recipient.operations);
-      const saved = evaluated.effect;
-      // A run the asking task's allowance covers answers allow, as its use runs with no card.
-      const covered =
-        saved === "ask" &&
-        this.allowanceFor(ready, asker, entries, recipient, undefined) !== undefined;
-      const decision = covered ? "allow" : saved;
-      if (decision === "ask" && (await secretAllowsWhere(this)) === "nowhere")
-        return { problem: "confirmation" };
-      // A run the setting allows starts where it is, as a covered one does.
-      const bySetting = evaluated.allowedBy === "setting";
-      const inPlace = covered || bySetting;
-      const copies = inPlace ? [] : copiedSlots(facts);
-      // Run in place, only a script and file arguments leave their copies.
-      const leavesCopies = copies.some((slot) => slot === "script" || slot === "files");
-      return {
-        decision,
-        ...(bySetting
-          ? { allowedBy: "setting" as const }
-          : covered
-            ? { allowedBy: "task" as const }
-            : {}),
-        program: facts.executable.path,
-        ...(facts.interpreter ? { interpreter: facts.interpreter.path } : {}),
-        files: facts.inputs.map((file) => file.path),
-        folder: facts.cwd,
-        ...(!inPlace && runsFromPrivateCopy(facts) ? { privateCopy: true as const } : {}),
-        ...(copies.length > 0 ? { copies } : {}),
-        // Allow for this task on its card starts this run where it is.
-        ...(decision === "ask" && evaluated.matched.length === 0 && asker && leavesCopies
-          ? { firstInPlace: true as const }
-          : {}),
-      };
-    } finally {
-      await rm(runDir, { recursive: true, force: true });
-    }
+  /** A record write that threw: the native head may have moved, so reopening must reconcile the pending record. */
+  private uncertainWrite(): void {
+    this.retired = true;
+    this.unsettled = true;
+    // Retired, this owner runs nothing more; no one ended the task
+    // allowances, so the next start finds them saved.
+    this.endReadAccess();
   }
 
-  /**
-   * The crew's pre-check for a run on a computer that runs work: that
-   * computer checked the folder, program and files and bound their facts;
-   * this owner checks each named secret and the saved decision the exact run
-   * there meets, without journaling, approving or running anything. A run
-   * the asking task's allowance covers there answers allow, as its use would
-   * run with no card, where that computer runs a covered run in place.
-   */
-  async checkElsewhere(
+  check(input: UseCheckInput, asker?: UseAsker, leave?: AbortSignal): Promise<UseCheck> {
+    return this.checks.check(input, asker, leave);
+  }
+
+  checkElsewhere(
     computer: UseComputer,
     facts: RecipientFacts,
     asker?: UseAsker,
-    checkedAgain: readonly string[] = [],
+    checkedAgain?: readonly string[],
+    leave?: AbortSignal,
   ): Promise<ElsewhereCheck> {
-    if (this.recovering || this.retired) return { problem: "unavailable" };
-    const ready = this.ready;
-    if (!ready || !(await this.custodyCurrent())) return { problem: "unavailable" };
-    const input = elsewhereInjection({
-      id: "check",
-      reason: "Check before asking",
-      facts,
-      computer,
-      hand: async () => "undeliverable",
-    });
-    if (!input) return { problem: "unavailable" };
-    const refs = [...new Set(Object.values(input.env))].sort();
-    const entries: VaultEntry[] = [];
-    for (const ref of refs) {
-      const entry = await ready.vault.entry(ref);
-      if (!entry?.discoverable) return { problem: "secret" };
-      entries.push(entry);
-    }
-    const place = asker ? this.options.placedCopy?.(asker.task, computer.id) : undefined;
-    const { operations } = elsewhereOperations(computer.id, facts, place, checkedAgain);
-    const evaluated = this.evaluate(ready, refs, operations);
-    const decision = evaluated.effect;
-    // A run the setting allows runs in place there, where that computer binds one so.
-    if (evaluated.allowedBy === "setting")
-      return {
-        decision,
-        allowedBy: "setting",
-        ...(computer.inPlace ? { inPlace: true as const } : {}),
-      };
-    if (
-      decision === "ask" &&
-      computer.inPlace &&
-      this.allowanceFor(ready, asker, entries, { facts, operations }, computer.id)
-    )
-      return { decision: "allow", inPlace: true, allowedBy: "task" };
-    // The card offers Allow for this task as `offerUse` decides it.
-    return decision === "ask" && evaluated.matched.length === 0 && asker && computer.inPlace
-      ? { decision, firstInPlace: true }
-      : { decision };
+    return this.checks.checkElsewhere(computer, facts, asker, checkedAgain, leave);
   }
 
-  /**
-   * Metadata-only rehearsal for the `inf:secrets:rehearse` request: which rules
-   * a use would meet and its checked facts, without journaling, approving or
-   * running anything. No surface calls it since the crew's pre-check (`check`)
-   * took its place; the request goes with the contract's next major.
-   */
-  async rehearse(
-    input: UseCheckInput,
-  ): Promise<{ evaluation: Evaluation; operation: string; facts: RecipientFacts } | undefined> {
-    const ready = this.ready;
-    if (
-      !ready ||
-      !input.cwd ||
-      !validInjection({ ...input, id: "rehearsal", reason: "Check rules without running" })
-    )
-      return undefined;
-    const runDir = join(this.options.dir, "runs", `rehearsal-${randomUUID()}`);
-    try {
-      const recipient = await prepareRecipient(
-        { argv: input.argv, cwd: input.cwd, env: input.env },
-        runDir,
-        this.options.environment().PATH ?? "",
-      ).catch(() => undefined);
-      if (!recipient || "refused" in recipient) return undefined;
-      const refs = [...new Set(Object.values(input.env))].sort();
-      return {
-        evaluation: this.evaluate(ready, refs, recipient.operations),
-        operation: recipient.operation,
-        facts: recipient.facts,
-      };
-    } finally {
-      await rm(runDir, { recursive: true, force: true });
-    }
+  rehearse(input: UseCheckInput): ReturnType<UseChecks["rehearse"]> {
+    return this.checks.rehearse(input);
   }
 
   /** Trusted secure entry's write. Never an agent operation, and there is no reveal. */
@@ -1494,8 +1434,9 @@ export class ProtectedSecrets implements SecretsBackend {
     } = {},
   ): Promise<VaultEntry | undefined> {
     return this.change(async () => {
-      if (!(await this.custodyCurrent())) return undefined;
-      const previous = await this.ready?.vault.entry(ref);
+      const vault = this.ready?.vault;
+      if (!(await this.custodyCurrent()) || !vault) return undefined;
+      const previous = await vault.entry(ref);
       if (
         (options.expectedVersion !== undefined &&
           options.expectedVersion !== (previous?.version ?? 0)) ||
@@ -1503,13 +1444,17 @@ export class ProtectedSecrets implements SecretsBackend {
           options.expectedRevision !== (previous?.revision ?? null))
       )
         return undefined;
-      // Invalidate already-prepared uses even if a remove/add would reuse a version number.
+      if (!(await sourceCurrent(vault, options.source))) return undefined;
+      // The epoch voids an approval being saved; secretWrites ends uses of this secret, even at a reused version.
       this.materialEpoch += 1;
-      this.secretWrites.set(ref, (this.secretWrites.get(ref) ?? 0) + 1);
       this.endReadAccess();
       // Only this secret leaves the allowances naming it; another secret's write, such as a sign-in renewing its token, leaves them.
-      this.taskUses.end({ ref });
-      return this.ready?.vault.put(ref, label, value, options);
+      this.endReplaced(ref);
+      return this.secretWrites.write(ref, async () => {
+        await this.saveTaskUses();
+        const put = { ref, label, value, options, previous };
+        return putWithCopies(vault, put, this.secretWrites, this.options.copiesReplaced);
+      });
     });
   }
 
@@ -1527,11 +1472,13 @@ export class ProtectedSecrets implements SecretsBackend {
       )
         return false;
       this.materialEpoch += 1;
-      this.secretWrites.set(ref, (this.secretWrites.get(ref) ?? 0) + 1);
       this.endReadAccess();
-      this.taskUses.end({ ref });
-      await this.ready?.vault.remove(ref);
-      return true;
+      this.endReplaced(ref);
+      return this.secretWrites.write(ref, async () => {
+        await this.saveTaskUses();
+        await this.ready?.vault.remove(ref);
+        return true;
+      });
     });
   }
 
@@ -1580,8 +1527,31 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.sealing.sealedState();
   }
 
-  sealForStandbys<T>(seal: (files: RecoveryFiles, home: string) => T): Promise<T | "unavailable"> {
+  sealForStandbys<T>(
+    seal: (files: RecoveryFiles, home: string, locks: StandbyLockEntry[]) => T,
+  ): Promise<T | "unavailable"> {
     return this.sealing.sealForStandbys(seal);
+  }
+
+  standbyLocks(): StandbyLockEntry[] | "unset" | undefined {
+    return this.sealing.standbyLocks();
+  }
+
+  /**
+   * The copies' confirmed locks replaced, in turn with the other writes; true
+   * once saved. No read access ends: the rules and devices stay as they were.
+   */
+  saveStandbyLocks(locks: readonly StandbyLockEntry[]): Promise<boolean> {
+    return this.change(async () => {
+      const ready = this.ready;
+      if (!ready || this.recovering || this.retired || !(await this.custodyCurrent())) return false;
+      try {
+        return (await ready.authority.saveStandbyLocks(locks)) === "stored";
+      } catch (error) {
+        this.uncertainWrite();
+        throw error;
+      }
+    });
   }
 
   confirmMove(
@@ -1688,6 +1658,7 @@ export class ProtectedSecrets implements SecretsBackend {
         busy: () => this.brokered.holdsResults(),
         begin: () => {
           this.recovering = true;
+          this.recoveries += 1;
           this.materialEpoch += 1;
           this.endReadAccess();
           this.taskUses.end();
@@ -1702,6 +1673,8 @@ export class ProtectedSecrets implements SecretsBackend {
       });
     } finally {
       this.recovering = false;
+      // A replacement that did not happen still ended them (`begin`).
+      if (!this.retired) await this.saveTaskUses();
     }
   }
 
@@ -1742,12 +1715,30 @@ export class ProtectedSecrets implements SecretsBackend {
     });
   }
 
-  /** Custody is read again at every consumption: a locked or replaced root stops the use. */
-  private async custodyCurrent(): Promise<boolean> {
+  /**
+   * Custody is read again at every consumption: a locked or replaced root stops the use.
+   * `waits` is for a use: a store that gives no answer has refused nothing, so it
+   * is asked again for up to CUSTODY_PATIENCE_MS.
+   */
+  private custodyCurrent(
+    options: { waits?: boolean; leave?: AbortSignal | undefined } = {},
+  ): Promise<boolean> {
+    return countedCustody(async () => {
+      const until = this.now() + CUSTODY_PATIENCE_MS;
+      while (!(await this.custodyReads(options.leave))) {
+        const over = this.recovering || this.retired || this.now() >= until;
+        if (!options.waits || !this.silent() || over) return false;
+        await new Promise((resolve) => setTimeout(resolve, CUSTODY_RETRY_MS));
+      }
+      return true;
+    });
+  }
+
+  private async custodyReads(leave?: AbortSignal): Promise<boolean> {
     const ready = this.ready;
     if (!ready || this.recovering || this.retired) return false;
     try {
-      const read = await ready.home.custody.read("root");
+      const read = await ready.home.custody.read("root", leave);
       if (read.kind !== "value") return false;
       const same = sha256(read.bytes).slice(0, 16) === ready.keys.fingerprint;
       read.bytes.fill(0);

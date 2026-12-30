@@ -1,12 +1,16 @@
 /**
  * Reads one batch's items for the shadow's reader, with no model (docs/outside-intake.md, "What a
- * round reads"). Only the reader ever sees this file: the drafter and the checker run in other jobs
- * that never download it.
+ * round reads"). Only the reader ever sees this file: the drafter, the judge and the checker run in
+ * other jobs that never download it.
  */
 
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { discordAuthor, relayedFor } from "../discord-mark.mjs";
+import { readMethodTemplates } from "../draft-check.mjs";
+import { isBotCrewReply } from "../outside.mjs";
+import { newestOutsideAct } from "./gate.mjs";
 import { gitHubReader } from "./github.mjs";
 
 export const REQUIRED_STATUSES = ["Contributor License Agreement", "PR raised with Infinitary's Careful review"];
@@ -23,7 +27,12 @@ const clip = (text, size) => {
 };
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
 
-/** Reads every item of `numbers` as "What a round reads" says; an item it cannot read is named. */
+/**
+ * Reads every item of `numbers` as "What a round reads" says; an item it cannot read is named.
+ * `actAt` is the newest outside act among everything read, older comments than the reader gets too.
+ * An issue filed from Discord names that person as its author, and so does each comment that carries
+ * their words over ("Filed from Discord").
+ */
 export async function fetchItems(gh, numbers) {
   const permissions = new Map();
   const canWrite = async (user) => {
@@ -34,18 +43,24 @@ export async function fetchItems(gh, numbers) {
     }
     return permissions.get(user.login);
   };
+  const { crewmateLine } = readMethodTemplates();
   const items = [];
   const unread = [];
   for (const number of numbers) {
     try {
       const issue = await gh.read(`/{repo}/issues/${number}`);
       const all = await gh.readAll(`/{repo}/issues/${number}/comments?per_page=100`, { maxPages: 10 });
+      const onDiscord = discordAuthor(issue);
+      const writes = async (comment) => !relayedFor(comment, onDiscord) && (await canWrite(comment.user));
+      const facts = [];
+      for (const comment of all) facts.push({ bot: isBot(comment.user), canWrite: await writes(comment), createdAt: comment.created_at });
       const comments = [];
       for (const comment of all.slice(-NEWEST_COMMENTS)) {
         comments.push({
-          author: comment.user?.login ?? "",
+          author: relayedFor(comment, onDiscord) ?? comment.user?.login ?? "",
           bot: isBot(comment.user),
-          canWrite: await canWrite(comment.user),
+          canWrite: await writes(comment),
+          ...(isBotCrewReply(comment, crewmateLine) ? { crewReply: true } : {}),
           createdAt: comment.created_at,
           body: clip(comment.body, COMMENT_CHARS),
         });
@@ -55,10 +70,12 @@ export async function fetchItems(gh, numbers) {
         kind: issue.pull_request ? "pull" : "issue",
         state: issue.state,
         title: clip(issue.title, 500),
-        author: issue.user?.login ?? "",
-        authorCanWrite: await canWrite(issue.user),
+        author: onDiscord ?? issue.user?.login ?? "",
+        authorCanWrite: !onDiscord && (await canWrite(issue.user)),
+        ...(onDiscord ? { fromDiscord: true } : {}),
         labels: (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label.name)),
         createdAt: issue.created_at,
+        actAt: newestOutsideAct({ createdAt: issue.created_at, comments: facts }),
         body: clip(issue.body, BODY_CHARS),
         commentCount: all.length,
         comments,
@@ -72,6 +89,17 @@ export async function fetchItems(gh, numbers) {
   return { items, unread, reads: gh.calls };
 }
 
+/**
+ * Whether GitHub says a pull request conflicts with its base: null when it has not worked it out or
+ * will not say, as for a draft. The first read of a changed pull request only starts that work, so
+ * an unknown one is read once more, after the pull request's other reads.
+ */
+async function conflictsOf(gh, number, pull) {
+  const known = (state) => state !== undefined && state !== "unknown";
+  const { mergeable_state: state } = known(pull.mergeable_state) ? pull : await gh.read(`/{repo}/pulls/${number}`);
+  return !known(state) || state === "draft" ? null : state === "dirty";
+}
+
 /** A pull request's facts; its words only once both required statuses pass. */
 async function readPull(gh, number, comments) {
   const pull = await gh.read(`/{repo}/pulls/${number}`);
@@ -81,13 +109,15 @@ async function readPull(gh, number, comments) {
     REQUIRED_STATUSES.map((context) => [context, status.statuses?.find((s) => s.context === context)?.state ?? "missing"]),
   );
   const facts = { head, statuses, maintainerCanModify: Boolean(pull.maintainer_can_modify) };
-  if (!REQUIRED_STATUSES.every((context) => statuses[context] === "success")) return { ...facts, read: false };
+  if (!REQUIRED_STATUSES.every((context) => statuses[context] === "success")) return { ...facts, conflicts: await conflictsOf(gh, number, pull), read: false };
   const files = await gh.readAll(`/{repo}/pulls/${number}/files?per_page=100`, { maxPages: FILE_PAGES });
   const checkRuns = await gh.read(`/{repo}/commits/${head}/check-runs?per_page=100`);
   const waiting = await gh.read(`/{repo}/actions/runs?head_sha=${head}&status=action_required&per_page=100`);
   const note = [...comments].reverse().find((c) => /^<!-- failed-checks /.test(c.body ?? ""));
+  const conflicts = await conflictsOf(gh, number, pull);
   return {
     ...facts,
+    conflicts,
     read: true,
     description: clip(pull.body, BODY_CHARS),
     files: files.map((file) => ({

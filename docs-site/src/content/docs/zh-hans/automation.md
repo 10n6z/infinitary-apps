@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "09458f6a717028f5"
-  "#where-automations-live":
-    "4d752cdec814c83c"
-  "#make-an-automation":
-    "668d20d1c7ca55d1"
-  "#when-it-runs":
-    "c772938584093486"
-  "#turn-it-on":
-    "9512d0298783cfe8"
-  "#pause-change-or-delete":
-    "2bb971b7ffeb666a"
-  "#automations-from-a-projects-files":
-    "b5be092a38a745e0"
-  "#when-infinitary-is-closed":
-    "75c517d6a88b9a2d"
-  "#history":
-    "2bf386bd4c89b88d"
-  "#what-its-tasks-bring-you":
-    "d3bb156750640d67"
-  "#notes":
-    "5f18c1eb44373f41"
-  "#kept-running":
-    "573c0cd70aaa461d"
-  "#the-automation-panel":
-    "1b9072414d50d0fb"
 title: 自动化
 description: 给你的大副一条按计划或在某事发生时运行的提示，并在设置中暂停、更改或回看其中任何一项。
 ---
@@ -159,6 +132,7 @@ Infinitary 从项目的默认分支读取它们，并在这里以草稿列出，
 每一行都写明提问的任务，并已选好船员的选择。
 按需修改后选择“**发送我的选择**”，或选择“**暂不**”对每一行都回答不。
 在你回答之前，之后的运行会把它们的行加到同一张卡片上。
+如果问题来自其中某个任务另外做出的更改，或是任务在你回复它的卡片之后提出的，它会有自己的卡片。
 卡片一次最多接受八个回答，问题较长时会更少；其余的折叠等待，随后出现。
 
 如果你想把某个任务的结果作为卡片收到，例如早间简报，请在自动化的提示词里这样写。

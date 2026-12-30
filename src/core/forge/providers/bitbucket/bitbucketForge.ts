@@ -2,6 +2,7 @@ import type { MergeWay, MergeWays } from "@shared/batches";
 import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { branchComparePage, forgePlace } from "@shared/forge";
 import type { ForgeProject } from "@shared/forges";
+import { pullAuthor, withAuthor } from "@shared/mergeReview";
 import type { PresentationDestination } from "@shared/presentationDestination";
 import type { PullReviewer } from "@shared/pullReview";
 import type { ForgeApi } from "../../api";
@@ -11,6 +12,7 @@ import {
   type Forge,
   ForgeAllowanceSpent,
   ForgeBaseMoved,
+  ForgeBranchMissing,
   type ForgeChange,
   type ForgeCheck,
   type ForgeCheckState,
@@ -105,7 +107,7 @@ type PullRequestJson = {
   merge_commit?: { hash?: string } | null;
   links?: { html?: { href?: string } };
   participants?: CloudParticipantJson[];
-  author?: { nickname?: string; username?: string } | null;
+  author?: { nickname?: string; username?: string; uuid?: string } | null;
 };
 
 type StatusJson = {
@@ -130,8 +132,22 @@ type MergeabilityJson = {
 
 /** Bitbucket's largest page of a list read. */
 const PAGE_LENGTH = 100;
-/** Bitbucket Pipelines' largest page. */
-const PIPELINE_PAGE_LENGTH = 100;
+/**
+ * The newest pipelines, Bitbucket Pipelines' largest page, with only the fields
+ * `PipelineListJson` reads: a whole page of 100 can pass `API_RESPONSE_MAX_BYTES`,
+ * and these fields keep it near a tenth of that.
+ */
+const NEWEST_PIPELINES_QUERY = `sort=-created_on&pagelen=100&fields=${[
+  "uuid",
+  "build_number",
+  "state.name",
+  "state.stage.name",
+  "target.ref_name",
+  "target.source",
+  "target.commit.hash",
+]
+  .map((field) => `values.${field}`)
+  .join(",")}`;
 
 /** A pipeline as the repository's list gives it: a push's names its branch, a pull request's its source. */
 type PipelineListJson = {
@@ -176,6 +192,7 @@ export class BitbucketForge implements Forge {
       () => this.repositoryPath(),
       () =>
         `https://${this.host}/${encodeURIComponent(location.owner ?? "")}/${encodeURIComponent(location.name ?? "")}`,
+      () => this.defaultBranch(),
     );
     const project =
       location.owner && location.name ? { owner: location.owner, name: location.name } : null;
@@ -317,11 +334,9 @@ export class BitbucketForge implements Forge {
         `${this.sourcePath()}/refs/branches/${encodeURIComponent(branch)}?fields=target.hash`,
       );
     } catch (caught) {
-      if (caught instanceof ForgeError && caught.failure !== "not-found") throw caught;
-      throw new ForgeError(
-        "refused",
-        `The story's branch has not been confirmed on ${this.place}. Push the reviewed version first.`,
-      );
+      if (caught instanceof ForgeError && caught.failure === "not-found")
+        throw new ForgeBranchMissing(this.place);
+      throw caught;
     }
     const sha = found?.target?.hash;
     if (typeof sha !== "string" || !isFullCommitId(sha))
@@ -408,10 +423,19 @@ export class BitbucketForge implements Forge {
     for (let page = 0; link && page < 5; page++) {
       const read: { values?: StatusJson[]; next?: string } | null = await this.read(link);
       if (!Array.isArray(read?.values)) throw unreadableError(this.place, `the checks on ${head}`);
-      for (const status of read.values) items.push(await this.withQueue(statusCheck(status)));
+      for (const status of read.values)
+        items.push(await this.withQueue(this.inPipeline(statusCheck(status))));
       link = typeof read.next === "string" && read.next ? read.next : undefined;
     }
     return { items, complete: link === undefined };
+  }
+
+  /** The check with the run it names, where its link is one of this repository's pipelines. */
+  private inPipeline(check: ForgeCheck): ForgeCheck {
+    const build = PIPELINE_RESULT.exec(check.link ?? "");
+    const own = `/${this.location.owner}/${this.location.name}/`.toLowerCase();
+    if (!build || !check.link?.toLowerCase().includes(own)) return check;
+    return { ...check, run: Number(build[1]) };
   }
 
   /**
@@ -421,13 +445,10 @@ export class BitbucketForge implements Forge {
    * A pipeline the app cannot read leaves the status running, as before.
    */
   private async withQueue(check: ForgeCheck): Promise<ForgeCheck> {
-    if (check.state !== "pending" || !check.link) return check;
-    const build = PIPELINE_RESULT.exec(check.link);
-    const own = `/${this.location.owner}/${this.location.name}/`.toLowerCase();
-    if (!build || !check.link.toLowerCase().includes(own)) return check;
+    if (check.state !== "pending" || check.run === undefined) return check;
     let waiting: { queuedAt?: number } | undefined;
     try {
-      waiting = await this.workflows.waiting(Number(build[1]));
+      waiting = await this.workflows.waiting(check.run);
     } catch (caught) {
       if (isSignInForgeFailure(caught)) throw caught;
       return check;
@@ -785,6 +806,9 @@ export class BitbucketForge implements Forge {
       ...(request.title ? { title: request.title } : {}),
       ...(options?.recipients ? { requestedReviewers: cloudReviewers(request.participants) } : {}),
       ...(headRepo ? { headRepo } : {}),
+      ...withAuthor(
+        pullAuthor(request.author?.uuid, request.author?.nickname ?? request.author?.username),
+      ),
       readiness,
       ...(review ? { review } : {}),
       mergeable: null,
@@ -828,7 +852,7 @@ export class BitbucketForge implements Forge {
    */
   async runsRunning(): Promise<{ id: number; head: string }[]> {
     const listed = await this.read<{ values?: PipelineListJson[] } | null>(
-      `${this.repositoryPath()}/pipelines?sort=-created_on&pagelen=${PIPELINE_PAGE_LENGTH}`,
+      `${this.repositoryPath()}/pipelines?${NEWEST_PIPELINES_QUERY}`,
     );
     if (!Array.isArray(listed?.values)) throw unreadableError(this.place, "its pipelines");
     return listed.values.flatMap((pipeline) =>
@@ -848,7 +872,7 @@ export class BitbucketForge implements Forge {
    */
   async cancelChecks(change: ForgeChange): Promise<void> {
     const listed = await this.read<{ values?: PipelineListJson[] } | null>(
-      `${this.repositoryPath()}/pipelines?sort=-created_on&pagelen=${PIPELINE_PAGE_LENGTH}`,
+      `${this.repositoryPath()}/pipelines?${NEWEST_PIPELINES_QUERY}`,
     );
     if (!Array.isArray(listed?.values)) throw unreadableError(this.place, "its pipelines");
     const refused: string[] = [];

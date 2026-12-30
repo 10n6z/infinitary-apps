@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "09458f6a717028f5"
-  "#where-automations-live":
-    "4d752cdec814c83c"
-  "#make-an-automation":
-    "668d20d1c7ca55d1"
-  "#when-it-runs":
-    "c772938584093486"
-  "#turn-it-on":
-    "9512d0298783cfe8"
-  "#pause-change-or-delete":
-    "2bb971b7ffeb666a"
-  "#automations-from-a-projects-files":
-    "b5be092a38a745e0"
-  "#when-infinitary-is-closed":
-    "75c517d6a88b9a2d"
-  "#history":
-    "2bf386bd4c89b88d"
-  "#what-its-tasks-bring-you":
-    "d3bb156750640d67"
-  "#notes":
-    "5f18c1eb44373f41"
-  "#kept-running":
-    "573c0cd70aaa461d"
-  "#the-automation-panel":
-    "1b9072414d50d0fb"
 title: Automatisierung
 description: Gib deinem ersten Offizier eine Nachricht, die nach Zeitplan oder bei einem Ereignis läuft, und pausiere, ändere oder lies jede davon in den Einstellungen nach.
 ---
@@ -158,6 +131,7 @@ Eine Automatisierung zeigt die Fragen ihrer Aufgaben auf einer Karte, benannt na
 Jede Zeile nennt die Aufgabe, die fragt, und die Wahl deiner Crew ist schon markiert.
 Ändere, was du willst, und wähle dann **Meine Wahl senden**, oder **Nicht jetzt**, um zu jeder Zeile Nein zu sagen.
 Ein späterer Lauf fügt seine Zeilen derselben Karte hinzu, solange du sie nicht beantwortet hast.
+Eine Frage, die aus einer eigenen Änderung einer ihrer Aufgaben entstanden ist oder die eine Aufgabe nach deiner Antwort auf ihrer Karte stellt, bekommt eine eigene Karte.
 Die Karte nimmt bis zu acht Antworten auf einmal, weniger bei langen Fragen; der Rest wartet eingeklappt und kommt als Nächstes.
 
 Wenn du das Ergebnis einer Aufgabe als Karte willst, etwa eine Morgenübersicht, sag es im Prompt der Automatisierung.

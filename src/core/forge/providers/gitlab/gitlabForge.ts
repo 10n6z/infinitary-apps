@@ -2,10 +2,12 @@ import type { MergeWay, MergeWays } from "@shared/batches";
 import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { branchComparePage, forgePlace } from "@shared/forge";
 import type { ForgeProject } from "@shared/forges";
+import { pullAuthor, withAuthor } from "@shared/mergeReview";
 import type { ForgeApi } from "../../api";
 import {
   checkTimes,
   type Forge,
+  ForgeBranchMissing,
   type ForgeChange,
   type ForgeCheck,
   type ForgeCheckState,
@@ -30,7 +32,7 @@ import { GITLAB_READ_MAX_BYTES, GitLabClient, type GitLabOptions } from "./clien
 import { GitLabContributions } from "./contributions";
 import { GitLabProjects } from "./projects";
 import { gitlabDraftAsks, gitlabReview, gitlabRulesRequire } from "./reviews";
-import { GitLabWorkflows } from "./workflows";
+import { GitLabWorkflows, MERGE_REQUEST_REF } from "./workflows";
 
 /**
  * GitLab over its REST API (`docs/forge.md`, "GitLab merge requests"), on
@@ -103,7 +105,7 @@ type MergeRequestJson = {
   merge_error?: string | null;
   /** The people asked to review it. */
   reviewers?: { username?: string }[];
-  author?: { username?: string } | null;
+  author?: { username?: string; id?: number } | null;
 };
 
 type PipelineJson = {
@@ -154,9 +156,6 @@ const TEAM_QUEUE_FILES: Record<string, readonly string[]> = {
 /** A pipeline's statuses past cancelling: finished, or already being cancelled. */
 const PIPELINE_ENDED = new Set(["success", "failed", "canceled", "canceling", "skipped"]);
 
-/** A merge request's own refs: its head, its merged result, its merge train. */
-const MERGE_REQUEST_REF = /^refs\/merge-requests\/(\d+)\/(head|merge|train)$/;
-
 /**
  * The pipeline sources GitLab counts toward a ref's status (its `ci_sources`):
  * a ref's own pipelines, which alone stand for their ref and are set aside by
@@ -203,7 +202,11 @@ export class GitLabForge implements Forge {
     this.place = forgePlace({ kind: "gitlab", host: this.host }) ?? this.host;
     this.client = new GitLabClient(this.host, options);
     this.projects = new GitLabProjects(this.host, options);
-    this.workflows = new GitLabWorkflows(this.client, () => this.projectPath());
+    this.workflows = new GitLabWorkflows(
+      this.client,
+      () => this.projectPath(),
+      () => this.defaultBranch(),
+    );
     const project = location.owner && location.name ? `${location.owner}/${location.name}` : null;
     this.api = {
       place: this.place,
@@ -213,6 +216,7 @@ export class GitLabForge implements Forge {
       call: (method, path, body) => this.client.call(method, path, body),
       releaseUpload: (raw) => gitLabReleaseUpload(raw, project),
       upload: (route, file) => this.client.upload(route.path, file),
+      repositoryById: (id) => this.repositoryById(id),
     };
     if (this.host === "gitlab.com" && project) {
       this.attachments = new GitLabAttachments({
@@ -222,6 +226,9 @@ export class GitLabForge implements Forge {
         readProject: () => this.read(this.projectPath()),
         fetch: options.fetch,
         unauthorized: () => this.client.unauthorized(),
+        readFile: (path, maxBytes) =>
+          // i18n-exempt: names what a refusal is about, read by no person: the picture shows as its words
+          this.client.download(`${this.projectPath()}${path}`, maxBytes, "The picture"),
       });
     }
   }
@@ -273,6 +280,22 @@ export class GitLabForge implements Forge {
     return project.default_branch;
   }
 
+  private async repositoryById(id: string) {
+    const project = (await this.read(`/projects/${encodeURIComponent(id)}`)) as {
+      path_with_namespace?: string;
+      default_branch?: string | null;
+    } | null;
+    const path = project?.path_with_namespace ?? "";
+    const slash = path.lastIndexOf("/");
+    if (slash < 1 || !project?.default_branch)
+      throw new ForgeError("not-found", `${this.place} named no project or no default branch`);
+    return {
+      owner: path.slice(0, slash),
+      name: path.slice(slash + 1),
+      defaultBranch: project.default_branch,
+    };
+  }
+
   async openChange(input: {
     branch: string;
     title: string;
@@ -313,11 +336,9 @@ export class GitLabForge implements Forge {
         `${this.sourcePath()}/repository/branches/${encodeURIComponent(branch)}`,
       )) as { commit?: { id?: unknown } } | null;
     } catch (caught) {
-      if (caught instanceof ForgeError && caught.failure === "sign-in") throw caught;
-      throw new ForgeError(
-        "refused",
-        `The story's branch has not been confirmed on ${this.place}. Push the reviewed version first.`,
-      );
+      if (caught instanceof ForgeError && caught.failure === "not-found")
+        throw new ForgeBranchMissing(this.place);
+      throw caught;
     }
     const sha = found?.commit?.id;
     if (typeof sha !== "string" || !/^[0-9a-f]{40,64}$/.test(sha))
@@ -693,6 +714,7 @@ export class GitLabForge implements Forge {
             headRepoId: request.source_project_id,
           }
         : {}),
+      ...withAuthor(pullAuthor(request.author?.id, request.author?.username)),
       readiness,
       ...(review ? { review } : {}),
       mergeable: null,

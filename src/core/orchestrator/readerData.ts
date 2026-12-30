@@ -3,6 +3,7 @@ import type { CardNote } from "@shared/cardNotes";
 import {
   ANYTHING_ELSE_ANSWER,
   type Card,
+  type CardAction,
   type CardAnswer,
   type CardMessage,
   type CardObservation,
@@ -23,6 +24,7 @@ import type { TimelineEntry } from "@shared/timeline";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TimelineRecord } from "../tasks/taskTimeline";
 import type { ReportDeclaration } from "../tasks/taskTurns";
+import { threadLineSummary } from "../tasks/threadLineSummary";
 import { cardEmitter, RUN_CARD_PREFIX } from "./cardIds";
 
 /**
@@ -88,34 +90,23 @@ export function readerSavedLine(key: string, words: string): string {
 
 type Origin = { shape?: { unsafe_data_reader?: boolean } | null };
 
-/** The mark a run card's row carries when an unsafe data reader's card is drawn in it. */
-export const RUN_READER_ROW = "data-inf-run-reader";
-
 /**
- * Whether an unsafe data reader wrote this card, or a run card drew a
- * reader's card among its rows (`RUN_READER_ROW`, docs/automation.md, "A run's card").
+ * Whether an unsafe data reader's words reach this card: a reader wrote it,
+ * or it is an automation run's card (docs/automation.md, "A run's card").
+ * A run card counts whole, not only while a reader's row is drawn in it:
+ * a row leaves its body once answered, at the tightest fold and when a
+ * restart redraws it without the rows that finished, while the card's
+ * answers, thread lines and the replies typed under it keep that row's
+ * words. The record's views hold run cards by the same rule (`RUN_CARD`
+ * in `src/core/storage/views.ts`).
  */
 export function readerWroteCard(
   tasks: { get(id: string): Origin | undefined },
-  card: Pick<Card, "author" | "taskId"> & Partial<Pick<Card, "body">>,
+  card: Pick<Card, "id" | "author" | "taskId">,
 ): boolean {
-  if (card.author === "host" && card.body?.includes(RUN_READER_ROW)) return true;
+  if (card.id.startsWith(RUN_CARD_PREFIX)) return true;
   if (card.author !== "crewmate" || !card.taskId) return false;
   return tasks.get(card.taskId)?.shape?.unsafe_data_reader === true;
-}
-
-/**
- * Whether a captain's reply typed under this card carries a reader's words:
- * its notes' excerpts and places, and the labels and proposals in its
- * answers. A reader's card does (`readerWroteCard`), and so does every
- * automation run's card, since a reader's row leaves the run card's body
- * once answered while a reply typed under it keeps that row's words.
- */
-export function readerWroteReplyCard(
-  tasks: { get(id: string): Origin | undefined },
-  card: Pick<Card, "id" | "author" | "taskId"> & Partial<Pick<Card, "body">>,
-): boolean {
-  return card.id.startsWith(RUN_CARD_PREFIX) || readerWroteCard(tasks, card);
 }
 
 /**
@@ -186,12 +177,58 @@ export function answersWithAuthorWordsMarked(
   });
 }
 
+/** Strings in a choice's effect or put-off that are the app's own names, or an id it looked up. */
+const APP_NAMED: ReadonlySet<string> = new Set([
+  "kind",
+  "mode",
+  "after",
+  "target",
+  "section",
+  "op",
+  "task",
+]);
+
+/**
+ * A card's choice with its author's words passed through `mark`: its label,
+ * and every string of its effect and put-off but `APP_NAMED`, so a field
+ * added to either is marked until it is named there. The id stays, since an
+ * agent and the record name the choice by it.
+ */
+export function choiceWithAuthorWordsMarked<
+  T extends Pick<CardAction, "label" | "effect" | "until">,
+>(choice: T, mark: (words: string) => string): T {
+  return {
+    ...choice,
+    label: mark(choice.label),
+    ...(choice.effect ? { effect: stringsMarked(choice.effect, mark) } : {}),
+    ...(choice.until ? { until: stringsMarked(choice.until, mark) } : {}),
+  };
+}
+
+/** Every string in it, an inner record's keys too since an event filter's are free, but the top fields `APP_NAMED` holds. */
+function stringsMarked<T extends object>(value: T, mark: (words: string) => string): T {
+  const marked = (inner: unknown): unknown => {
+    if (typeof inner === "string") return mark(inner);
+    if (Array.isArray(inner)) return inner.map(marked);
+    if (typeof inner === "object" && inner !== null)
+      return Object.fromEntries(
+        Object.entries(inner).map(([key, item]) => [mark(key), marked(item)]),
+      );
+    return inner;
+  };
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, APP_NAMED.has(key) ? item : marked(item)]),
+  ) as T;
+}
+
 /**
  * The captain's notes on a card with its author's words passed through
  * `mark`: each excerpt, the line, question, heading and run card row it sits
- * in, and the page it marks. What the captain wrote on each note and the
- * part's kind, which the app names, stay as written. `mark` must give the
- * same words the same marks, as `answersWithAuthorWordsMarked` asks.
+ * in, the page it marks, and the keys naming its parts, which hold the
+ * parts' markup and reach an agent wherever a read serves the notes as
+ * saved. What the captain wrote on each note and the part's kind, which the
+ * app names, stay as written. `mark` must give the same words the same
+ * marks, as `answersWithAuthorWordsMarked` asks.
  */
 export function notesWithAuthorWordsMarked(
   notes: readonly CardNote[],
@@ -202,6 +239,8 @@ export function notesWithAuthorWordsMarked(
     const { where, page } = note;
     return {
       ...note,
+      key: marked(note.key),
+      ...(note.endKey !== undefined ? { endKey: marked(note.endKey) } : {}),
       excerpt: marked(note.excerpt),
       ...(page
         ? {
@@ -314,6 +353,11 @@ function shownValue(value: unknown): unknown {
   return shown ?? value;
 }
 
+/** An unsafe data reader's filing at high: a stranger's words must not raise a task (`filedPriority`). */
+export const READER_HIGH_REFUSED =
+  // i18n-exempt: a refusal served to the crewmate, never shown to a person
+  "Nothing was filed. An unsafe data reader sets no priority: file it again without priority. The first mate reads each of your filings with your report and sets its priority.";
+
 /**
  * Why an unsafe data reader's report is refused when it declares free text
  * the host would pass on unmarked: its recovery ways, work wait, typed
@@ -416,7 +460,8 @@ export function readerReport(
  * A reader's task history as an agent reads it (the `tasks` read's
  * `decisions` and `timeline` field): its own cards' words - offers, its
  * thread lines, the labels, names and proposals in the captain's answers,
- * their resolution lines and the summaries naming them - between the same
+ * the excerpts and places in the captain's notes, their resolution lines and
+ * the summaries naming them - between the same
  * saved marks the card read uses, and the captain's own words as written.
  * A card on its task that it did not emit, such as the first mate's, keeps
  * its words.
@@ -440,18 +485,22 @@ export function readerTimeline<T extends { entry: TimelineEntry; record: Timelin
     if (record.source === "card-message") {
       const message = record.message;
       if (crewmateWriterOf({ taskId }, message) !== taskId) {
-        return message.answers
-          ? {
-              ...source,
-              record: {
-                ...record,
-                message: {
-                  ...message,
-                  answers: answersWithAuthorWordsMarked(message.answers, mark),
-                },
-              },
-            }
-          : source;
+        if (!message.answers && !message.notes?.length) return source;
+        const typedOnly = threadLineSummary({ ...message, notes: undefined });
+        return {
+          ...source,
+          entry: entry.summary === typedOnly ? entry : { ...entry, summary: mark(entry.summary) },
+          record: {
+            ...record,
+            message: {
+              ...message,
+              ...(message.notes && { notes: notesWithAuthorWordsMarked(message.notes, mark) }),
+              ...(message.answers && {
+                answers: answersWithAuthorWordsMarked(message.answers, mark),
+              }),
+            },
+          },
+        };
       }
       return {
         ...source,

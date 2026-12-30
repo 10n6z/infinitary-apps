@@ -188,6 +188,8 @@ export async function observeSecretHome(
  * home is selected by its native root item alone: root, authority head and
  * generation are committed in one native write, never an agent-writable file.
  * Older apps see a non-root-sized item and refuse rather than misreading it.
+ * The saved task allowances' head stays its own item in both layouts: it
+ * names one home's sealed file, so in any other home it matches nothing.
  */
 export async function openSecretHome(
   base: string,
@@ -212,10 +214,11 @@ export async function openSecretHome(
     identity(current) === expectedRoot &&
     (current.kind === "recovered" ? current.envelope.generation : undefined) === generation;
   const custody: SecretCustody = {
-    async read(slot): Promise<CustodyRead> {
+    silent: () => native.silent?.() ?? false,
+    async read(slot, leave): Promise<CustodyRead> {
       let read: CustodyRead | undefined;
       try {
-        read = await native.read("root");
+        read = await native.read("root", leave);
         if (read.kind !== "value") return read;
         const current = layout(read.bytes);
         // A different home never lends its root or head to this old directory.
@@ -229,8 +232,8 @@ export async function openSecretHome(
                 : Buffer.from(current.envelope.root, "base64"),
           };
         }
-        return current.kind === "legacy"
-          ? await native.read(slot)
+        return current.kind === "legacy" || slot !== "authority-head"
+          ? await native.read(slot, leave)
           : {
               kind: "value",
               bytes: Buffer.from(canonical(current.envelope.head)),
@@ -258,7 +261,9 @@ export async function openSecretHome(
           if (read.kind !== "value") return "unavailable";
           const current = layout(read.bytes);
           if (!current || !matches(current)) return "unavailable";
-          if (current.kind === "legacy") return await native.write(slot, bytes);
+          // The root item carries the authority head alone; any other slot keeps its own item.
+          if (current.kind === "legacy" || slot !== "authority-head")
+            return await native.write(slot, bytes);
           const head = headSchema.safeParse(JSON.parse(bytes.toString("utf8")));
           if (!head.success) return "unavailable";
           const updated = Buffer.from(canonical({ ...current.envelope, head: head.data }));

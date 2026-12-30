@@ -1,7 +1,9 @@
 import { wordedChangeSpan } from "../changeSpan.ts";
+import { HERE } from "../deviceNames.ts";
 import type { TaskActivityLine, TaskDetail } from "../tasks.ts";
 import type { TimelineReading } from "../timeline.ts";
 import { timelineActorWords, timelineSummaryLine } from "../timelineWords.ts";
+import * as m from "./messages.generated.ts";
 import { wordedLine, wordSaid } from "./said.ts";
 
 /** Only the reader's copy changes; the same entries are served to models in English. */
@@ -63,4 +65,29 @@ export function wordedCardEndings(detail: TaskDetail): TaskDetail {
       : card,
   );
   return { ...detail, cards };
+}
+
+/**
+ * A record's Runs on worded in the process's language from the facts the
+ * home saved beside its English: Automatic or the first mate's own
+ * computer, and why it runs there. A window that controls that computer
+ * reads its name there already (docs/view.md, "The first mate's own words");
+ * an older home sends no facts, and its this computer is still worded.
+ */
+export function wordedRunsOn(detail: TaskDetail): TaskDetail {
+  if (!detail.runsOn) return detail;
+  const { labelSaid, reasonSaid, ...runsOn } = detail.runsOn;
+  const label = labelSaid
+    ? wordedLine({ text: runsOn.label, said: labelSaid })
+    : runsOn.label === HERE.This
+      ? m.recordRunsOnThisComputer()
+      : runsOn.label;
+  const reason =
+    runsOn.reason !== undefined && reasonSaid
+      ? wordedLine({ text: runsOn.reason, said: reasonSaid })
+      : runsOn.reason;
+  return {
+    ...detail,
+    runsOn: { ...runsOn, label, ...(reason === undefined ? {} : { reason }) },
+  };
 }

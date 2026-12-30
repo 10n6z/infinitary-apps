@@ -1,21 +1,25 @@
 import type { DirectionCitation } from "@shared/actions";
 import type { CaptainAllowance } from "@shared/captainAllowances";
-import { anythingElseOf, type Card, mergeEffectOf, requestWriteEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import { anythingElseOf, type Card, requestWriteEffectOf } from "@shared/cards";
 import {
   choiceWords,
   type HoldOverride,
   holdNames,
+  holdNamesSaid,
+  holdsSaid,
   mergeClickRefusal,
   type OverridableHold,
   overrideSpan,
   STANDING_WORDS_FROM,
   standingOverride,
 } from "@shared/holds";
-import { type Said, type SaidPart, said, saidLine, saidList } from "@shared/i18n/said";
+import { type Said, said, saidLine } from "@shared/i18n/said";
 import type { KnowledgeDirectionHeard } from "@shared/knowledge";
 import { CREWMATE_TAB_VIA } from "@shared/provenance";
 import { formatRefusalList } from "@shared/refusalList";
 import { appTool } from "../axi/appToolWords";
+import type { HeardDirection } from "../pi/appTools";
 import type { TaskRecord } from "../storage/taskRecords";
 import { allowedLineage, alreadyAllowed, inheritedOverride } from "../tasks/alreadyAllowed";
 import { TaskService } from "../tasks/taskService";
@@ -61,47 +65,6 @@ export function captainWordsIn(
 
 /** A direction an override cites, at the revision cited (`HoldOverride.direction`). */
 type CitedDirection = NonNullable<HoldOverride["direction"]>;
-
-/**
- * Each hold an override can pass, as the captain reads it on the task's
- * record in their own language (INF-7021); `HOLDS`' names stay the words the
- * crew is served. A kind a later version retired, still on a saved
- * override, reads as a retired hold.
- */
-const HOLD_SAID = {
-  "asks-first": "taskHoldAsksFirst",
-  decisions: "taskHoldDecisions",
-  waits: "taskHoldWaits",
-  parts: "taskHoldParts",
-  checks: "taskHoldChecks",
-  proof: "taskHoldProof",
-  story: "taskHoldStory",
-  "load-line": "taskHoldLoadLine",
-  "cost-limit": "taskHoldCostLimit",
-} as const satisfies Record<OverridableHold, string>;
-const RETIRED_HOLD_SAID = "taskHoldRetired";
-
-/** The holds an override passes, as one list the record words where it is shown. */
-function holdsSaid(holds: readonly string[]): SaidPart {
-  const named = holds.map((kind) =>
-    Object.hasOwn(HOLD_SAID, kind) ? HOLD_SAID[kind as OverridableHold] : RETIRED_HOLD_SAID,
-  );
-  const [first = RETIRED_HOLD_SAID, ...rest] = [...new Set(named)];
-  return saidList([first, ...rest]);
-}
-
-/**
- * `holdNames` as one list the record words where it is shown, while every
- * hold is one an override passes now; none for a saved override holding a
- * hold since retired, whose line `holdNames` words without it.
- */
-function holdNamesSaid(holds: readonly string[]): SaidPart | undefined {
-  const named = holds.flatMap((kind) =>
-    Object.hasOwn(HOLD_SAID, kind) ? [HOLD_SAID[kind as OverridableHold]] : [],
-  );
-  const [first, ...rest] = named;
-  return first && named.length === holds.length ? saidList([first, ...rest]) : undefined;
-}
 
 /** Why an override citing a direction is refused, after `OVERRIDE_REFUSED`. */
 // i18n-exempt: refusals served to the first mate, never shown to a person
@@ -193,17 +156,28 @@ function directionRefused(why: string): { ok: false; text: string } {
  * does not hold is refused, so nothing is saved under a mark it lacks.
  */
 export function heardDirection(
-  turn: { canCreate: boolean; asked: readonly string[]; typed: boolean; spoken?: true },
+  turn: {
+    canCreate: boolean;
+    asked: readonly string[];
+    askedAt?: number;
+    typed: boolean;
+    spoken?: true;
+  },
   change: DirectionCitation & { id?: string; text?: string; scope?: string },
   overrides: Pick<CaptainOverrides, "directionWords">,
-): { ok: true; heard?: KnowledgeDirectionHeard } | { ok: false; text: string } {
+): HeardDirection | { ok: false; text: string } {
   const from = change.from?.trim();
   if (!from) return change.task ? directionRefused(DIRECTION_WHY.taskAlone) : { ok: true };
   if (from === "turn") {
     // Words spoken on a call are a transcript, never the captain's own typed
     // words, so they cite nothing a crewmate may take as the captain's yes.
     if (turn.spoken) return directionRefused(DIRECTION_WHY.spoken);
-    if (turn.typed && turn.asked.join("\n").trim()) return { ok: true, heard: { from: "turn" } };
+    if (turn.typed && turn.asked.join("\n").trim())
+      return {
+        ok: true,
+        heard: { from: "turn" },
+        ...(turn.askedAt === undefined ? {} : { heardAt: turn.askedAt }),
+      };
     return directionRefused(
       turn.asked.length > 0 ? DIRECTION_WHY.choiceOnly : DIRECTION_WHY.noTurnWords,
     );
@@ -739,16 +713,18 @@ export class CaptainOverrides {
     taskRef: string | undefined,
     id: string | undefined,
     saved: { text?: string; scope?: string } = {},
-  ): { ok: true; heard: KnowledgeDirectionHeard } | { ok: false; text: string } {
+  ): { ok: true; heard: KnowledgeDirectionHeard; heardAt: number } | { ok: false; text: string } {
     if (cited === CREWMATE_TAB_VIA || cited === STANDING_WORDS_FROM) {
       if (!taskRef) return directionRefused(DIRECTION_WHY.taskNeeded(cited));
       const record = this.options.tasks.resolve(taskRef);
       if (!record) return directionRefused(DIRECTION_WHY.noTask(taskRef));
       const handle = record.key || record.id;
-      if (cited === CREWMATE_TAB_VIA)
-        return this.typedWords(record.id, CREWMATE_TAB_VIA).ok
-          ? { ok: true, heard: { from: "crewmate-tab", task: handle } }
+      if (cited === CREWMATE_TAB_VIA) {
+        const typed = this.typedWords(record.id, CREWMATE_TAB_VIA);
+        return typed.ok
+          ? { ok: true, heard: { from: "crewmate-tab", task: handle }, heardAt: typed.at }
           : directionRefused(DIRECTION_WHY.noTabWords(handle));
+      }
       const standing = standingOverride(record.delivery, record.delivery?.headSha);
       if (!standing) return directionRefused(DIRECTION_WHY.noStanding(handle));
       if (standing.mergeClick) return directionRefused(DIRECTION_WHY.mergeClick);
@@ -756,7 +732,7 @@ export class CaptainOverrides {
       // direction could confirm itself.
       if (standing.direction)
         return directionRefused(DIRECTION_WHY.standingDirection(handle, standing.direction.id));
-      return { ok: true, heard: { from: "standing", task: handle } };
+      return { ok: true, heard: { from: "standing", task: handle }, heardAt: standing.at };
     }
     // A start of a direction's id names it as the change itself will (`StandingDirections.resolveId`).
     const resolved = id ? this.options.knowledge?.directions.resolveId(id) : undefined;
@@ -816,7 +792,11 @@ export class CaptainOverrides {
         return directionRefused(DIRECTION_WHY.unticked(card.title, named, bare));
     }
     // The mark keeps at most 400 characters of the title, as its schema reads it back.
-    return { ok: true, heard: { from: "card", card: card.id, title: card.title.slice(0, 400) } };
+    return {
+      ok: true,
+      heard: { from: "card", card: card.id, title: card.title.slice(0, 400) },
+      heardAt: words.at,
+    };
   }
 
   /**

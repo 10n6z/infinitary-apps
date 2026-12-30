@@ -17,6 +17,7 @@ import type {
   IntegrationLook,
 } from "./binding";
 import type { InsideJobModels } from "./insideJob";
+import type { KeysReady } from "./keysReady";
 import type { IntegrationSettingsStore } from "./store";
 
 /**
@@ -49,11 +50,12 @@ export type IntegrationsServiceOptions = {
    */
   asks?: IntegrationAskStore;
   /**
-   * Which conversation received fenced words, and when (`OutsideReads`):
-   * a call's caller, and the first mate for a rule's events.
+   * Which conversation received fenced words, when, and of which kind, by
+   * the fence's label (`OutsideReads`): a call's caller, and the first mate
+   * for a rule's events.
    */
   reads?: {
-    note: (reader: string, at: number) => void;
+    note: (reader: string, at: number, label: string) => void;
     /** A file from outside a task's call saved, by its kept name, so it goes when due. */
     saved?: (reader: string, file: string, label: string, at: number) => void;
   };
@@ -93,12 +95,18 @@ export type IntegrationsServiceOptions = {
    * Settings delete covers every kept kind.
    */
   deleteOutside?: (label: string) => Promise<unknown>;
+  /**
+   * Waited for before a call, a look or an approved ask reaches its
+   * connection, and ended as the service is disposed. Absent, nothing waits.
+   */
+  keysReady?: Pick<KeysReady, "wait" | "end">;
   now?: () => number;
   /**
    * A request inside a job the captain allowed (INF-7339 piece 6,
    * `insideJob.ts`): the decision models, read only once a crewmate's call
    * would raise a card, and the task's timeline, which names each call a
-   * model placed inside a job. Absent, every such call raises its card.
+   * model placed inside a job and each send held back with no click to say
+   * so. Absent, every such call raises its card.
    */
   jobs?: {
     models: () => InsideJobModels;
@@ -128,6 +136,12 @@ export type IntegrationsServiceOptions = {
    * reads it, so its card is drawn again (`IntegrationAsks.redrawQuestions`).
    */
   ruleChanged?: () => void;
+  /**
+   * The connection references kept changed, as when a connection is removed,
+   * its command edited or it answers for another account: the asks kept for
+   * one no longer kept are withdrawn (`IntegrationAsks.withdrawReplaced`).
+   */
+  connectionsChanged?: () => void;
 };
 
 /** What the one check reads of the crew's mode for a task's write (`IntegrationsServiceOptions.crew`). */
@@ -157,6 +171,8 @@ export type TaskIntegrations = {
     input: unknown,
     signal?: AbortSignal,
     reason?: string,
+    /** The task's own waiting ask this call takes the place of. */
+    replaces?: string,
   ) => Promise<IntegrationAnswer>;
   /** Ask ahead (docs/integrations.md, "Asking ahead"); absent where the computer holding the sign-ins predates it. */
   ahead?: (rows: unknown, signal?: AbortSignal) => Promise<AheadAnswer>;
@@ -196,6 +212,8 @@ export type IntegrationListen = {
   name: string;
   event: string;
   label: string;
+  /** The connection's kind (`IntegrationBinding.kind`). */
+  kind: string;
   /** How often the app looks, in the tick's minutes. */
   every: number;
   /** `IntegrationEventSpec.shared`. */

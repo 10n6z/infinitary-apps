@@ -29,7 +29,7 @@ import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { otherMac, shown, stopEachTest } from "../../tests/helpers/shellStandIns";
 import { viewShell as shell } from "../../tests/helpers/viewShell";
 import type { ShellOptions } from "./shell";
-import { VIEW_TAKE_OVER_WORDS } from "./view/viewTakeOver";
+import { viewTakeOverWords } from "./view/viewTakeOver";
 
 /**
  * Several first mates kept on one computer (docs/view.md, "Several first
@@ -53,6 +53,33 @@ describe("several first mates on one computer", () => {
     );
     return air;
   }
+
+  // Several first mates share one computer's dictation, not the one currently shown (docs/view.md).
+  it("keeps the microphone and model with the running local first mate while showing another", async () => {
+    const pro = await otherMac({}, { joinsFromAnotherMac: true });
+    const air = used();
+    await air.shell.start();
+    await air.shell.join(await pro.link("mac"));
+    await air.until(() => air.view().contact === "in-reach");
+    expect(air.shell.showsAnother()).toBe(true);
+    expect(air.shell.dictationEnabled()).toBe(true);
+    for (const channel of [
+      "inf:voice:status",
+      "inf:voice:ensure-model",
+      "inf:voice:primed",
+      "inf:settings:dictation:get",
+      "inf:settings:dictation:set",
+    ] as const) {
+      const args =
+        channel === "inf:settings:dictation:set" ? [{ enabled: false, key: "ControlRight" }] : [];
+      await air.shell.dispatch(channel, args);
+      expect(
+        air.own.dispatch.mock.calls.some(([asked]) => asked === channel),
+        channel,
+      ).toBe(true);
+      expect(pro.asked).not.toContain(channel);
+    }
+  });
 
   it("joins another first mate beside its own, which keeps running, and switches between them", async () => {
     const pro = await otherMac({}, { joinsFromAnotherMac: true });
@@ -521,8 +548,8 @@ describe("several first mates on one computer", () => {
       joinedDir,
       { dataDir: workDir },
       {
-        // Off a Windows PC, Take over confirms with the approver's Touch ID or password, never
-        // this computer's own confirmation (docs/devices.md, "Taking over").
+        // The approver's Touch ID or password confirms Take over: always on a Mac, and on
+        // another system that has no confirmation of its own (docs/devices.md, "Taking over").
         approver: () => ({
           custody: disposableCustody(),
           authentication: { available: async () => true, confirm: async () => true },
@@ -562,7 +589,10 @@ describe("several first mates on one computer", () => {
     await air.until(() => readTakeOverAsk(workDir) !== null);
     expect(air.shell.firstMatesView().shown).toBe(studioId);
     await air.shell.dispose();
-    await expect(click).resolves.toEqual({ ok: false, text: VIEW_TAKE_OVER_WORDS.stoppedWaiting });
+    await expect(click).resolves.toEqual({
+      ok: false,
+      text: viewTakeOverWords(process.platform).stoppedWaiting,
+    });
   });
 
   // The review of INF-9962 (F16), from docs/devices.md, "Taking over": the row of the first mate
@@ -607,7 +637,10 @@ describe("several first mates on one computer", () => {
     const click = air.shell.takeOver(PRIMARY);
     await air.until(() => readTakeOverAsk(workDir) !== null);
     await air.shell.dispose();
-    await expect(click).resolves.toEqual({ ok: false, text: VIEW_TAKE_OVER_WORDS.stoppedWaiting });
+    await expect(click).resolves.toEqual({
+      ok: false,
+      text: viewTakeOverWords(process.platform).stoppedWaiting,
+    });
   });
 
   // The captain's choice on INF-9801's review (F10): Update app pressed on this computer's row

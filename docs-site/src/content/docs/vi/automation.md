@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "09458f6a717028f5"
-  "#where-automations-live":
-    "4d752cdec814c83c"
-  "#make-an-automation":
-    "668d20d1c7ca55d1"
-  "#when-it-runs":
-    "c772938584093486"
-  "#turn-it-on":
-    "9512d0298783cfe8"
-  "#pause-change-or-delete":
-    "2bb971b7ffeb666a"
-  "#automations-from-a-projects-files":
-    "b5be092a38a745e0"
-  "#when-infinitary-is-closed":
-    "75c517d6a88b9a2d"
-  "#history":
-    "2bf386bd4c89b88d"
-  "#what-its-tasks-bring-you":
-    "d3bb156750640d67"
-  "#notes":
-    "5f18c1eb44373f41"
-  "#kept-running":
-    "573c0cd70aaa461d"
-  "#the-automation-panel":
-    "1b9072414d50d0fb"
 title: Tự động hóa
 description: Giao cho thuyền phó một yêu cầu chạy theo lịch hoặc khi có sự kiện xảy ra, và tạm dừng, thay đổi hoặc xem lại bất kỳ yêu cầu nào trong Cài đặt.
 ---
@@ -158,6 +131,7 @@ Một tự động hóa hiện câu hỏi của các tác vụ của nó trên m
 Mỗi hàng nêu tên tác vụ đang hỏi, với lựa chọn của thủy thủ đoàn đã được đánh dấu sẵn.
 Thay đổi bất kỳ lựa chọn nào, rồi chọn **Gửi các lựa chọn của tôi**, hoặc **Để sau** để trả lời không cho mọi hàng.
 Một lần chạy sau sẽ thêm các hàng của nó vào cùng thẻ đó khi bạn chưa trả lời.
+Câu hỏi nảy sinh từ một thay đổi riêng do một tác vụ thực hiện, hoặc được tác vụ hỏi sau khi bạn trả lời trên thẻ của nó, sẽ có thẻ riêng.
 Thẻ nhận tối đa tám câu trả lời mỗi lần, ít hơn khi câu hỏi dài; phần còn lại chờ trong một phần thu gọn và hiện lên tiếp theo.
 
 Nếu bạn muốn kết quả của một tác vụ hiện thành thẻ, chẳng hạn một bản tóm tắt buổi sáng, hãy nói điều đó trong yêu cầu của tự động hóa.

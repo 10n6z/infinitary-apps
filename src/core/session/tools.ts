@@ -1,4 +1,5 @@
 import type { AfterMergeShown } from "@shared/afterMerge";
+import type { AllowsMark } from "@shared/captainAllowances";
 import type { CardFile } from "@shared/cardFiles";
 import type { CardEffect, CardMutation, CardPicture, LiveAttachment } from "@shared/cards";
 import type { CheckChangeInput } from "@shared/checkRepair";
@@ -13,6 +14,7 @@ import type { RequiredAction, RequiredActionRevisionInput } from "@shared/requir
 import type { ConversationWindowInput, ConversationWindowPage } from "@shared/reviewWindow";
 import type { Rigor } from "@shared/rigor";
 import type { RiskAssessment, RiskDeclaration } from "@shared/risk";
+import type { VideoGenerationChoice } from "@shared/videoGeneration";
 import type {
   SearchService,
   ServiceSearchOutcome,
@@ -45,13 +47,17 @@ import type { TaskIntegrations } from "../integrations";
 import type { RecordInput } from "../knowledge/writes";
 import type { PanelCaptureResult, PanelPlaceResult } from "../personal/personalExtensions";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
+import type { BatchLine } from "../prompts/batchLines";
 import type { SecretsCatalog, UseComputer } from "../secrets/requests";
 import type { AgentSqlInput } from "../sql/agentSql";
 import type { CardRefusal, CardRefusalReason } from "../storage/taskRecords";
+import type { FilingPriority } from "../tasks/filingPriority";
 import type { TaskQueryInput, TaskQueryProject, TaskQueryRow } from "../tasks/taskQuery";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import type { TaskWindowSummary } from "../tasks/taskWindow";
+import type { GenerateVideoInput } from "../video/videoService";
 import type { WebReadInput } from "../web/publicPage";
+import type { PersistentAsk, PersistentSelection } from "./session";
 
 /**
  * One tool spec for every seat and both runtimes (primitives P7). A tool is
@@ -94,9 +100,10 @@ export type EmittedAction = {
   declines?: true;
   /** The care the captain's click sets on the task; the host's own, never declared. */
   care?: Rigor;
-  confirmDiscard?: true;
   /** Critique on a ready plan card; the host's own, never declared. */
   critique?: true;
+  /** Advise on a reviewer's own Review finding card; the host's own, never declared. */
+  advise?: true;
   /** A put-off choice ("Not until…"): the host keeps the card and raises it again then. */
   until?: PutOffUntil;
 };
@@ -175,14 +182,14 @@ export type EmittedCardInput = {
     signIn?: true;
   };
   /** Bind the shown ordinary action to a recorded validation request. */
-  validationDecision?: { request: string; action: string; gaps?: string[] };
+  validationDecision?: { request: string; action: string; gaps?: string[]; checks?: string[] };
   /**
    * The ordinary action whose click the app keeps as the captain's yes, and
    * what that yes covers (`allows`, INF-3170 piece 2); `gate` names the
    * action key of a call the action gate stopped, which the yes lets run
-   * once (docs/action-gate.md).
+   * once (docs/action-gate.md), and `when` the answers that mean yes.
    */
-  allows?: { action: string; covers: string; gate?: string };
+  allows?: AllowsMark;
   /**
    * The standing yes the host offers beside a kept write's send, and the
    * project direction's words it asks the first mate to keep (`standing`,
@@ -243,10 +250,7 @@ export type EmittedCardInput = {
  * is told to declare no labels and its schema asks for none (FI3-249); the
  * host refuses any action it keeps that has no words.
  */
-export type DeclaredAction = Omit<
-  EmittedAction,
-  "label" | "care" | "critique" | "confirmDiscard"
-> & {
+export type DeclaredAction = Omit<EmittedAction, "label" | "care" | "critique" | "advise"> & {
   label?: string;
 };
 
@@ -316,6 +320,8 @@ export type FollowupInput = {
   why: string;
   /** The crewmate's own task cannot finish until this lands. */
   blocksMe?: boolean;
+  /** How serious its crewmate judged it; normal when left out (`filedPriority`). */
+  priority?: FilingPriority;
   /** The follow-up is a test failure, so testPath is required. */
   testFailure?: boolean;
   /** The failing test's path. The host dedupes open rows on it. */
@@ -326,6 +332,8 @@ export type FollowupInput = {
   offer?: string;
   /** An older reader's word for `offer`, naming one of the built-in offers. */
   startAs?: "reproduce" | "plan";
+  /** Strings later work finds the follow-up by (docs/task-record.md, "A task's markers"). */
+  markers?: string[];
 };
 
 /**
@@ -380,6 +388,8 @@ export type KnowledgeBinding = {
  * one; a refusal record is not that request.
  */
 export type CrewmateToolDelegate = {
+  /** An unsafe data reader's session (`CrewmateSpec.fenced`), whose tools leave out what it may not set. */
+  fenced?: true;
   /**
    * The home's action gate for this crewmate's calls (docs/action-gate.md):
    * a computer that runs work asks it over `inf:work:action-gate`.
@@ -391,6 +401,12 @@ export type CrewmateToolDelegate = {
     selection: SpeedSelection,
   ) => void;
   requestedSpeed?: (model: { provider: string; id: string }) => CrewSpeed | Promise<CrewSpeed>;
+  /** The task's Persistent reasoning, read from the home before each request (`SessionSpec.persistent`). */
+  persistent?: (model: { provider: string; id: string }) => PersistentAsk | Promise<PersistentAsk>;
+  onPersistent?: (
+    model: { provider: string; id: string; name?: string },
+    selection: PersistentSelection,
+  ) => void;
   /**
    * Its provider's own search with the coding set: false takes it away, and
    * a function is asked before each Claude WebSearch here; a computer that
@@ -421,6 +437,12 @@ export type CrewmateToolDelegate = {
   }) => void;
   taskId?: string;
   cwd?: string;
+  /**
+   * Its prompt names the crewmate's guides and leaves their text to the
+   * `guide` command (`crewGuides.ts`). Absent, the prompt carries each text
+   * whole and the command is not bound.
+   */
+  guides?: true;
   /** The task's temporary folder, where a tool may write a file the crewmate asked for (`sql`'s `out`). */
   tempDir?: string;
   /**
@@ -438,7 +460,7 @@ export type CrewmateToolDelegate = {
   cardBodiesDir?: string;
   /**
    * This task's evidence folder (`crewmates/<taskId>/evidence`), named in the
-   * crewmate's instructions; a card may name a picture inside it by absolute
+   * crewmate's messages; a card may name a picture inside it by absolute
    * path.
    */
   evidenceDir?: string;
@@ -555,6 +577,7 @@ export type CrewmateToolDelegate = {
     rows: TaskQueryRow[];
     total: number;
     projects?: TaskQueryProject[];
+    batches?: BatchLine[];
     order?: string[];
     /** A review window's first page (`TaskQueryInput.since`). */
     summary?: TaskWindowSummary;
@@ -583,7 +606,16 @@ export type CrewmateToolDelegate = {
    */
   onLintPanel?: (input: { id?: string }) => Promise<string>;
   onPlacePanel?: (input: { id?: string }) => Promise<PanelPlaceResult>;
-  onCapturePanel?: (input: { id: string }) => Promise<PanelCaptureResult>;
+  onCapturePanel?: (input: { id: string }, signal?: AbortSignal) => Promise<PanelCaptureResult>;
+  /**
+   * `capture_panel`'s other side, for a share (docs/listing-share.md, "A panel's pictures"): a copied
+   * panel drawn from made-up answers alone. Handed on this computer to a task with no project, and to one
+   * on the personal workspace.
+   */
+  onPreviewPanel?: (
+    input: { folder: string; samples: string },
+    signal?: AbortSignal,
+  ) => Promise<import("../listings/panelPreview").PanelPreviewResult>;
   /**
    * The pair where the project lives (git integration PR 1.2), handed to a
    * crewmate whose task ships a change: offer the branch as a proposed
@@ -625,6 +657,8 @@ export type CrewmateToolDelegate = {
       action: string;
       input?: Record<string, unknown>;
       reason?: string;
+      /** The task's own waiting ask this call takes the place of. */
+      replaces?: string;
     },
     signal?: AbortSignal,
   ) => Promise<string>;
@@ -659,6 +693,23 @@ export type CrewmateToolDelegate = {
   };
   /** A picture a computer that runs work made, booked at the home on the account it ran on there. */
   onImageUsage?: (input: {
+    accountId: string;
+    model: { provider: string; id: string };
+    usage: FmUsage;
+  }) => void;
+  /**
+   * A short video from a Grok subscription, run on the crewmate's own
+   * computer with the Video generation switch and the meter read at the call
+   * (docs/video-generation.md). Bound only where its words name it.
+   */
+  onGenerateVideo?: (
+    input: GenerateVideoInput,
+    signal?: AbortSignal,
+  ) => Promise<ToolOutput & { isError?: true }>;
+  /** The home's Video generation switch and model, which a computer that runs work asks (`inf:work:video-choice`). */
+  videoChoice?: () => VideoGenerationChoice;
+  /** What a video a computer that runs work made cost, booked at the home. */
+  onVideoUsage?: (input: {
     accountId: string;
     model: { provider: string; id: string };
     usage: FmUsage;
@@ -750,6 +801,13 @@ export type BoundTool<N extends string = string, T extends TObject = TObject> = 
   label: string;
   description: string;
   parameters: T;
+  /**
+   * Fields the argument check reads and the served schema leaves as it is: a
+   * host-only constraint on a served field, or a retired field that work begun
+   * before still sends, which no schema, help or template names. A constraint
+   * must leave fields added by tool wrappers intact.
+   */
+  validationFields?: TObject["properties"];
   run: ToolRun;
   /**
    * Words a schema refusal adds, by top-level parameter, when the check
@@ -773,6 +831,7 @@ export function boundTool<const N extends string, T extends TObject>(spec: {
   label: string;
   description: string;
   parameters: T;
+  validationFields?: TObject["properties"];
   run: (params: Static<T>, signal?: AbortSignal) => ToolOutput | Promise<ToolOutput>;
   refusalHints?: Readonly<Record<string, string>>;
 }): BoundTool<N, T> {
@@ -781,6 +840,7 @@ export function boundTool<const N extends string, T extends TObject>(spec: {
     label: spec.label,
     description: spec.description,
     parameters: spec.parameters,
+    ...(spec.validationFields ? { validationFields: spec.validationFields } : {}),
     ...(spec.refusalHints ? { refusalHints: spec.refusalHints } : {}),
     run: async (params, signal) => {
       try {
@@ -901,6 +961,7 @@ export function crewmateTool<const N extends string, T extends TObject>(spec: {
   label: string;
   description: string;
   parameters: T;
+  validationFields?: TObject["properties"];
   bind: (
     delegate: CrewmateToolDelegate,
   ) => ((params: Static<T>, signal?: AbortSignal) => ToolOutput | Promise<ToolOutput>) | undefined;
@@ -983,6 +1044,7 @@ export const FIRSTMATE_TOOLS: readonly { name: string; module: string }[] = [
   { name: "schedule_prompt", module: "src/core/pi/scheduleTools.ts" },
   { name: "cancel_schedule", module: "src/core/pi/scheduleTools.ts" },
   { name: "open_work", module: "src/core/pi/openWorkTool.ts" },
+  { name: "let_wait", module: "src/core/pi/letWaitTool.ts" },
   { name: "supervision_log", module: "src/core/pi/supervisionTools.ts" },
   { name: "flag_missed_escalation", module: "src/core/pi/supervisionTools.ts" },
   { name: "flag_duplicate", module: "src/core/pi/supervisionTools.ts" },
@@ -991,6 +1053,7 @@ export const FIRSTMATE_TOOLS: readonly { name: string; module: string }[] = [
   { name: "integrations", module: "src/core/pi/integrationTools.ts" },
   { name: "use_integration", module: "src/core/pi/integrationTools.ts" },
   { name: "ask_secret", module: "src/core/pi/secretTools.ts" },
+  { name: "give_secret", module: "src/core/pi/secretTools.ts" },
   { name: "say_on_call", module: "src/core/pi/callTool.ts" },
   { name: "correction_case", module: "src/core/pi/correctionTool.ts" },
   { name: "app_state", module: "src/core/pi/appTools.ts" },

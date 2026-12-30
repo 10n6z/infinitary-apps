@@ -43,6 +43,10 @@ const CARD_CLICKS: ActionException = ["consent", "Captain card clicks"];
 /** Operations which are not app settings, with the reason they stay outside the table. */
 // i18n-exempt: coverage reasons, read by the coverage check and its tests, never shown
 export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionException>> = {
+  "inf:models:reasoning:persistent:set": [
+    "ruling",
+    "The captain ruled that only they choose Persistent reasoning, in Settings or by naming it for one task",
+  ],
   "inf:secrets:entry": [
     "credential",
     "The captain's trusted secure entry; never a first mate operation or an agent-authored form",
@@ -71,6 +75,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "credential",
     "The captain's ticks on a bring card the app drew, sent with its one-time pass; it carries no value and is never a first mate operation",
   ],
+  "inf:auth:install-client": [
+    "consent",
+    "Only the person's own Install on the named computer starts its vendor installer",
+  ],
   "inf:accounts:allowance-reader": [
     "consent",
     "Sets the command Infinitary runs every five minutes; only the person's own Save after seeing the whole command sets it, and the first mate may only open the sheet",
@@ -91,19 +99,19 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "destructive",
     "Deletes every kept working file for good, on the captain's Remove in Settings → General",
   ],
-  "inf:automation:kept-forget": [
+  "inf:retention:set-aside:remove": [
     "destructive",
-    "Takes a kept job whose remove did not finish off the list on the captain's click in Settings, running nothing",
+    "Deletes for good what a move of the first mate set aside, on the captain's Remove in Settings → General",
   ],
   "inf:settings:usage-connection:save": [
     "credential",
     // i18n-exempt: an inventory reason the channel parity test reads, never shown
-    "The person's reporting connection carries header values typed into Settings and kept in Secrets; never a first mate operation, since no value may pass through an agent",
+    "The person's reporting connection carries header values typed into Settings and kept in Secrets, where no value passes through an agent; the first mate hands over a kept one by its reference with give_secret",
   ],
   "inf:settings:web-search:add": [
     "credential",
     // i18n-exempt: an inventory reason the channel parity test reads, never shown
-    "Adds a search service with the key the person typed into Settings, kept in Secrets; never a first mate operation, since no key may pass through an agent",
+    "Adds a search service with the key the person typed into Settings, kept in Secrets, where no key passes through an agent; the first mate hands over a kept one by its reference with give_secret",
   ],
   "inf:settings:web-search:remove": [
     "destructive",
@@ -114,11 +122,6 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "destructive",
     // i18n-exempt: an inventory reason the channel parity test reads, never shown
     "Stops reporting and forgets the connection's kept headers on the captain's click in Settings",
-  ],
-  "inf:devices:set-scheduler": [
-    "consent",
-    // i18n-exempt: an inventory reason the channel parity test reads, never shown
-    "Turns a computer's System resource scheduler on the captain's click in Settings -> Devices; turning it off while runs wait starts them only on the captain's answer to the question there",
   ],
   "inf:devices:tailscale:logout": [
     "consent",
@@ -163,6 +166,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "destructive",
     "Ends a shared card's link; the service deletes its copy and the link stops opening",
   ],
+  "inf:card-links:post-switch": [
+    "consent",
+    "The person's choice to let apps and our server read a shared card's preview picture and title",
+  ],
   "inf:card-link-input:remove": [
     "destructive",
     "Removes a viewer's note and its replies from a shared card's page and from the app",
@@ -178,6 +185,14 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:task:interrupt": [
     "consent",
     "The captain's own key or click in a task's Crewmate tab; nothing is set",
+  ],
+  "inf:firstmate:interrupt": [
+    "consent",
+    "The captain's own key or click on the first mate's turn, which no agent may end; nothing is set",
+  ],
+  "inf:firstmate:try-again": [
+    "consent",
+    "The captain's own click on a message whose turn they interrupted; nothing is set",
   ],
   "inf:task:switch-model": [
     "consent",
@@ -367,6 +382,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   ],
   "inf:browser:stop": ["window", "The captain's click in a task's browser view; nothing is set"],
   "inf:browser:reopen": ["window", "The captain's click in a task's browser view; nothing is set"],
+  "inf:devices:stop-command": [
+    "window",
+    "Stops only the command waiting on the task's live macOS question",
+  ],
   "inf:browser:take": ["window", "The captain's click in a task's browser view; nothing is set"],
   "inf:browser:ask": [
     "consent",
@@ -380,6 +399,38 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:browser:input": [
     "window",
     "The captain's own presses and typing in a task's browser while they have control; nothing is set",
+  ],
+  "inf:browsers:invite": [
+    "credential",
+    "A browser's one-use link is a credential the first mate never holds; only Settings -> Devices shows it",
+  ],
+  "inf:browsers:stop": [
+    "credential",
+    "Ends the one-use link Settings -> Devices opened, which the first mate never holds",
+  ],
+  "inf:browsers:remove": [
+    "destructive",
+    "Cuts a paired browser off at once, and it needs a new link to come back",
+  ],
+  "inf:browsers:tailscale-certificate": [
+    "consent",
+    "The captain's press after the notice that this computer's Tailscale name appears in public certificate logs",
+  ],
+  "inf:browsers:frame-mount": [
+    "window",
+    "A paired browser's own window drawing a card or panel; nothing is set",
+  ],
+  "inf:browsers:frame-unmount": [
+    "window",
+    "A paired browser's own window closing a card or panel it drew; nothing is set",
+  ],
+  "inf:browsers:push-key": [
+    "window",
+    "A paired browser's own page asking the computer's public push key before it subscribes",
+  ],
+  "inf:browsers:push": [
+    "consent",
+    "The browser's own answer after the captain allowed or stopped its notifications there",
   ],
   "inf:update:install": [
     "consent",
@@ -440,6 +491,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "other-computer",
     "A paired phone sending the report the person read and pressed Send on; not an app setting",
   ],
+  "inf:star:opened": [
+    "not-a-setting",
+    "The stamp the first mate's computer keeps when the person opens the project's page; nothing is set",
+  ],
   "inf:app:first-run:crew-word": ["not-a-setting", "First-run view stamp"],
   "inf:plugins:fetch": ["crew-only", "Panel internal operation"],
   "inf:plugins:invoke": ["crew-only", "Panel internal operation"],
@@ -464,9 +519,29 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "consent",
     "The status mark's Allow on a project panel whose newer version asks for more: it puts up the add card, whose click alone grants the new reads",
   ],
+  "inf:settings:listings:add": [
+    "consent",
+    "The captain's own Add on a listed item in Community puts up its consent card, whose click alone adds it; the first mate starts the same add through install_plugin",
+  ],
   "inf:settings:runbooks:remove": [
     "destructive",
     "Deletes an added runbook's files and its panels' saved data on the captain's Remove in Settings → Runbooks; the first mate removes one through the runbook installer's remove action",
+  ],
+  "inf:settings:share": [
+    "not-a-setting",
+    "The captain's Share, or Take back, on their own panel or runbook starts the task the first mate starts itself when asked to (the Share runbook)",
+  ],
+  "inf:settings:added-panels:remove": [
+    "destructive",
+    "Deletes an added panel's files and saved data on the captain's Remove in Settings → Panels; the first mate removes one through personalize",
+  ],
+  "inf:settings:added:update": [
+    "consent",
+    "The captain's Update on an added panel or runbook's row; the first mate asks for the same version through install_plugin",
+  ],
+  "inf:settings:added:turn-on": [
+    "consent",
+    "The captain's Turn back on for an added panel or runbook withdrawn as harmful: only their own click serves it again",
   ],
   "inf:plugins:remove": [
     "destructive",
@@ -506,9 +581,18 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "window",
     "This computer's window saying it is open beside a first mate a command started; nothing is set",
   ],
+  "inf:own-window:unsent-words": [
+    "window",
+    // i18n-exempt: a channel's coverage reason, read by the coverage check, never shown
+    "This computer's window saying whether it holds words not yet sent, which holds an update of the first mate's program; nothing is set",
+  ],
   "inf:own-window:answer": [
     "window",
     "This computer's window answering what its first mate asked of it; nothing is set",
+  ],
+  "inf:own-window:secret-copy": [
+    "credential",
+    "This computer's own window takes the value of a Copy value the person confirmed, once, to write it; no agent or renderer receives the value",
   ],
   "inf:window:front": [
     "window",
@@ -540,6 +624,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "consent",
     "The captain's own yes to the crew making pictures on their Codex plan, sent to an outside company; a model cannot grant it",
   ],
+  "inf:settings:video-generation:set": [
+    "consent",
+    "The captain's own yes to the crew making videos on their Grok subscription, sent to an outside company, and the model that sets what each costs; a model cannot grant it",
+  ],
   "inf:runbooks:folder": [
     "window",
     "The captain's click on a runbook's folder button; it makes the folder ready and answers its path, and nothing is set",
@@ -555,6 +643,7 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:work:start-program": WORK_REQUEST,
   "inf:work:progress": WORK_REQUEST,
   "inf:work:speed-note": WORK_REQUEST,
+  "inf:work:persistent-note": WORK_REQUEST,
   "inf:work:report": WORK_REQUEST,
   "inf:work:reply": WORK_REQUEST,
   "inf:work:revise-required-action": WORK_REQUEST,
@@ -584,6 +673,7 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:work:secret-ask": WORK_REQUEST,
   "inf:work:web-search-usage": WORK_REQUEST,
   "inf:work:image-usage": WORK_REQUEST,
+  "inf:work:video-usage": WORK_REQUEST,
   "inf:work:secret-bring": WORK_REQUEST,
   "inf:work:sign-in": [
     "other-computer",
@@ -592,6 +682,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:work:sign-ins": [
     "other-computer",
     "A computer's own sign-ins, told to its home; not an app setting",
+  ],
+  "inf:work:silent": [
+    "other-computer",
+    "A computer's own server woken or restarted by its guard, told to its home; no one asks it in the app",
   ],
   "inf:work:policy": [
     "other-computer",
@@ -608,13 +702,24 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "window",
     "Where the phone that started a call plays the voice, as it reads its own sound",
   ],
-  "inf:call:end": ["window", "Hangs up the call this window started"],
   "inf:settings:live-voice:set": [
     "consent",
     "Picks the model a call's speech goes to; only the person's own approval screen and test call keep a pick",
   ],
-  "inf:live-voice:key:set": ["credential", "Keeps the person's Gemini key in Secrets for calls"],
+  "inf:live-voice:sample": [
+    "window",
+    "Plays a voice reading the app's own line through this window's speakers, which only the person at it asks for",
+  ],
+  "inf:live-voice:key:set": [
+    "credential",
+    "Keeps the Gemini key the person typed in Secrets for calls; the first mate hands over a kept one by its reference with give_secret",
+  ],
   "inf:live-voice:key:remove": ["credential", "Forgets the Gemini key kept for calls"],
+  "inf:live-voice:openai-key:set": [
+    "credential",
+    "Keeps the OpenAI key the person typed in Secrets for calls; the first mate hands over a kept one by its reference with give_secret",
+  ],
+  "inf:live-voice:openai-key:remove": ["credential", "Forgets the OpenAI key kept for calls"],
 };
 
 /** Field exceptions name state inside a claimed request that no action changes, with their ground. */
@@ -754,6 +859,10 @@ export const ACTION_FIELD_EXCEPTIONS: Partial<
  */
 // i18n-exempt: coverage reasons, read by the coverage check and its tests, never shown
 export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionException>> = {
+  "inf:browsers:notify-here": [
+    "consent",
+    "The captain's press that has their browser ask to show notifications",
+  ],
   "inf:devices:join": [
     "credential",
     `Joins the first mate on another ${COMPUTER.one} with the link its person pasted; the link is a credential`,
@@ -871,6 +980,10 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
     "credential",
     "Writes the Secrets' recovery file where the person chose; it holds what unlocks every secret",
   ],
+  "inf:devices:screen-sharing": [
+    "window",
+    "Opens Screen Sharing from the window the person is using",
+  ],
   "inf:app:open-external": [
     "window",
     "Opens a page in the browser of the computer whose window asked; the first mate puts a link on a card",
@@ -927,6 +1040,10 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
   "inf:keyboard:letter-ran": ["window", "The window confirms it ran a single-letter shortcut"],
   "inf:keyboard:record": ["window", "Keyboard settings recording the person's own presses"],
   "inf:window:control": ["window", "The window's own minimize, maximize and close buttons"],
+  "inf:window:solid": [
+    "window",
+    "The window drops its see-through material under a page that covers it; Window wash is the setting behind it",
+  ],
   "inf:window:browser-menu": [
     "window",
     "The window's own Copy, Paste and Select all for a right click on a task's page; only the person's pick acts",
@@ -965,6 +1082,14 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
     "window",
     "Whether the pointer is over the overlay's card, so clicks elsewhere reach the app behind it",
   ],
+  "inf:call:share": [
+    "window",
+    "The page holding a call telling this program's other pages how it stands, so each draws it",
+  ],
+  "inf:call:ask": [
+    "window",
+    "A page asking the page that holds the call to mute, end it or know the card it shows, and the holder passing a voice move or browser hand-off to the page whose card is in front",
+  ],
   "inf:overlay:shape": [
     "window",
     "On Windows, the boxes the overlay's page draws, so clicks beside them reach the app behind it",
@@ -982,6 +1107,11 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
     "The system's picker for one file on the computer the person is at",
   ],
   "inf:files:choose": ["window", "The system's file picker on the computer the person is at"],
+  "inf:capture:begin": [
+    "window",
+    "Opens this computer's camera or microphone for the card whose Allow the person pressed here",
+  ],
+  "inf:capture:end": ["window", "Closes the camera or microphone this window opened for a card"],
   "inf:voice:mic-access": ["window", "Whether this computer lets the app use its microphone"],
   "inf:cards:take-notified": [
     "window",
@@ -989,6 +1119,10 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
   ],
   "inf:voice:open-mic-settings": ["window", "Opens this computer's own microphone settings"],
   "inf:voice:warm-up": ["window", "Loads this computer's voice model while the person talks"],
+  "inf:voice:window-failure": [
+    "window",
+    "Keeps a failure of the window's own recognizer in the voice log",
+  ],
   "inf:voice:transcribe": [
     "window",
     "One recording of the person's voice and its words, held in memory only",

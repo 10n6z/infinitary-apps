@@ -19,6 +19,7 @@ import { forgeSignInTitle } from "../../src/shared/forges";
 import { INTEGRATIONS_WORDS } from "../../src/shared/integrations";
 import { signInPlace } from "../../src/shared/signIns";
 import { scratchDir } from "../helpers/scratchDirs";
+import { turnDownDeviceSetup } from "./deviceSetupCard";
 import { cardBody } from "./frames";
 import { type GitHubStub, STUB_USER_CODE, startGitHubStub } from "./githubStub";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
@@ -26,6 +27,7 @@ import { type HelperRun, startHelper } from "./helperRun";
 import { type LaunchedApp, launchApp } from "./launch";
 import { openProject } from "./projects";
 import { feedLine } from "./rails";
+import { unlessReplaced } from "./replacedPage";
 import { expectNoCard, shownCard } from "./stack";
 
 /**
@@ -123,32 +125,24 @@ async function homeAndComputer() {
   return { page, deviceId: joined.grant.deviceId, work: await startWork(), startWork };
 }
 
-/** Playwright's words for a read whose page was replaced before it answered. */
-const PAGE_REPLACED = /Execution context was destroyed/;
-
 /**
  * Read and compare all row states from one snapshot of the shown card body.
  * The host revises the card while the computer connects and reports its
- * sign-ins, and each revision loads a new page into the body's frame. A read
- * that page replaces fails, and `expect.poll` does not look again after its
- * callback throws, so that read answers the failure's words and the poll
- * reads the next page.
+ * sign-ins, and each revision loads a new page into the body's frame.
  */
 async function expectRows(page: Page, expected: readonly string[]): Promise<void> {
   const items = cardBody(shownCard(page, CARD), CARD).locator("[data-setup-row]");
   await expect
     .poll(() =>
-      items
-        .evaluateAll((elements) =>
+      unlessReplaced(
+        items.evaluateAll((elements) =>
           elements.map(
             (element) =>
               `${element.getAttribute("data-setup-row")}:${element.getAttribute("data-done")}`,
           ),
-        )
-        .catch((error: unknown) => {
-          if (error instanceof Error && PAGE_REPLACED.test(error.message)) return [error.message];
-          throw error;
-        }),
+        ),
+        ["the body's page was replaced"],
+      ),
     )
     .toEqual(expected);
 }
@@ -270,6 +264,12 @@ test("an answered setup card stays closed across reconnect until a setup need ch
   if (before?.asOf === undefined) throw new Error("The computer has not reported its sign-ins");
   await shownCard(page, CARD).getByRole("button", { name: label, exact: true }).click();
   await expectNoCard(page, CARD);
+  // The card leaves on the press, but Settings opens only once the press is answered:
+  // an Escape sent before then lands on the home view, and Settings then stays open.
+  await expect(page.getByRole("tab", { name: "Intelligence", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await page.keyboard.press("Escape");
 
   await work.stop();
@@ -286,9 +286,7 @@ test("an answered setup card stays closed across reconnect until a setup need ch
 
 test("Not now takes the setup card down for good, and a GitHub project set to run there then raises the GitHub card until the computer signs in", async () => {
   const { page, deviceId } = await homeAndComputer();
-  await expect(shownCard(page, CARD)).toBeVisible();
-  await page.getByRole("button", { name: "Not now", exact: true }).click();
-  await expectNoCard(page, CARD);
+  await turnDownDeviceSetup(page, CARD);
 
   await runProjectThere(page, deviceId);
   await expect(feedLine(page, deviceForgeWaitLine("website's next task", PLACE.who))).toBeVisible();

@@ -6,6 +6,7 @@ import { PULL_REQUEST_COMMENTS_WAKE } from "@shared/pullComments";
 import { fileSettingsSaid, noChecksSaid, repoConfiguredEvent } from "@shared/repos";
 import { pushBatch } from "../batches/combine";
 import { batchesViewOf } from "../batches/viewSources";
+import type { GitEndpoint } from "../forge/gitEndpoint/gitEndpoint";
 import type { StepRunner } from "../freeze/passSteps";
 import type { StandingDirections } from "../knowledge/directions";
 import {
@@ -55,7 +56,14 @@ export function startHomeChangeDelivery({
   step,
   holdUpdates,
   boardRows,
+  forgeAccounts,
+  theirStories,
+  gitCreated,
 }: {
+  forgeAccounts: NonNullable<ChangeDeliveryOptions["forgeAccounts"]>;
+  theirStories: NonNullable<ChangeDeliveryOptions["theirStories"]>;
+  /** The branches each task created through this computer's git endpoint. */
+  gitCreated: Pick<GitEndpoint, "createdBranchesOf">;
   tasks: TaskService;
   repos: RepoRegistry;
   forgeFor: ConstructorParameters<typeof WorkflowEvidenceService>[0]["forgeFor"];
@@ -78,8 +86,8 @@ export function startHomeChangeDelivery({
   holdUpdates: () => () => void;
   broadcastEvent: (event: FmEvent) => void;
   beforeAct: () => Promise<void>;
-  /** The board's rows, which the stuck rule reads of a held batch's repair (`batchHoldFactsOf`). */
-  boardRows: () => readonly BatchHoldRow[];
+  /** The board's rows, which the stuck rule reads of a held batch's repair (`batchHoldFactsOf`); null before the board is built. */
+  boardRows: () => readonly BatchHoldRow[] | null;
   /** Owners built after this one, read when a callback runs. */
   later: {
     supervisor: () => Pick<CrewSupervisor, "settling" | "reportIntake" | "mergeDirections">;
@@ -99,6 +107,7 @@ export function startHomeChangeDelivery({
     filesElsewhere: (deviceId) => placed.copies.writesEvidenceFiles(deviceId),
     fileElsewhere: (taskId, deviceId, name, file) =>
       placed.copies.writeEvidenceFile(taskId, deviceId, name, file),
+    createdBranches: (taskId) => gitCreated.createdBranchesOf(taskId),
   });
   const presentations: ChangePresentations = new ChangePresentations({
     tasks,
@@ -126,6 +135,9 @@ export function startHomeChangeDelivery({
     }),
     mergeDecision: (record, review, head) =>
       later.supervisor().mergeDirections?.current(record, review, head),
+    mergeOutdated: (record, review, head) =>
+      later.supervisor().mergeDirections?.outdated(record, review, head) ?? false,
+    approvalsRead: () => later.supervisor().mergeDirections?.approvalsRead(),
     firstmate: () => later.firstmate(),
     note: (fact) => broadcastEvent({ type: "firstmate_note", ...saidLine(fact) }),
     // The Batches panel reads the project again (docs/forge.md, "The Batches panel").
@@ -149,6 +161,8 @@ export function startHomeChangeDelivery({
     workspace,
     presentations,
     prepareContribution,
+    forgeAccounts,
+    theirStories,
     // The forge seam (git integration PR 1.1): GitHub is the REST forge with
     // the app's own GitHub sign-in (PR 1.2), read at each request. A 401
     // asks the sign-in service to look again; its health read is the proof.

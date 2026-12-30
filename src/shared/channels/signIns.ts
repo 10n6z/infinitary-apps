@@ -8,6 +8,7 @@ import {
   allowanceReaderOffersSchema,
 } from "../allowanceReader";
 import { accountBudgetSchema } from "../budget";
+import { missingClientsSchema, setupClient } from "../clientSetup";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -32,8 +33,8 @@ import {
   forgeSignInFlowSchema,
   forgesViewSchema,
 } from "../forges";
+import { integrationActionNameSchema } from "../integrationActionName";
 import {
-  integrationActionNameSchema,
   integrationAddHowSchema,
   integrationClientFileSchema,
   integrationConfigureSchema,
@@ -54,6 +55,7 @@ import {
 import { slotSchema } from "../modelSlots";
 import { providerViewSchema } from "../providers";
 import { savedResetResultSchema, useSavedResetOptionsSchema } from "../savedResets";
+import { SIGN_IN_ADDRESS_MAX } from "../signInAddress";
 import { signInIdSchema } from "../signIns";
 import { spentStartChoiceSchema, spentStartsViewSchema } from "../spentStartAnswer";
 import { type ChannelDeclaration, okSchema } from "./common";
@@ -68,6 +70,20 @@ const signInStartedSchema = z.object({ signInId: signInIdSchema });
 const FORGE_SIGN_IN_KEY = z.string().min(1).max(300);
 
 export const signInChannels = {
+  "inf:auth:missing-clients": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([DEVICE]),
+    response: missingClientsSchema,
+  },
+  "inf:auth:install-client": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([setupClient, DEVICE]),
+    response: z.boolean(),
+  },
   "inf:auth:providers": {
     effect: "read",
     surface: "core",
@@ -665,7 +681,12 @@ export const signInChannels = {
     surface: "core",
     reach: "views",
     request: z.tuple([
-      z.object({ id: z.string().min(1).max(64), address: z.string().min(1).max(4096) }).strict(),
+      z
+        .object({
+          id: z.string().min(1).max(64),
+          address: z.string().min(1).max(SIGN_IN_ADDRESS_MAX),
+        })
+        .strict(),
     ]),
     response: z
       .object({ status: z.number().int().min(100).max(599), page: z.string().max(16_384) })

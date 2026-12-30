@@ -1,6 +1,6 @@
 import { z } from "zod";
 import * as m from "./i18n/messages.generated.ts";
-import { englishOf, type Said, type SaidPart, said, saidPart, wordSaid } from "./i18n/said.ts";
+import { englishOf, type Said, said } from "./i18n/said.ts";
 import { type PlanEvent, planEventSchema } from "./planEvent.ts";
 import type { PlanChain } from "./planParts";
 import { type RequiredActionTerminal, requiredActionTerminalSchema } from "./terminalStep.ts";
@@ -278,28 +278,6 @@ export const stepWayBackSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("none") }),
 ]);
 export type StepWayBack = z.infer<typeof stepWayBackSchema>;
-
-/** What brings a step's card up, in the reader's language; undefined when nothing is set to. */
-export function stepWayBackWords(wayBack: StepWayBack): string | undefined {
-  const back = stepWayBackSaid(wayBack);
-  return back && wordSaid(back);
-}
-
-/** `stepWayBackWords` as a fact, worded where it is shown; undefined when nothing is set to. */
-export function stepWayBackSaid(wayBack: StepWayBack): SaidPart | undefined {
-  switch (wayBack.kind) {
-    case "event":
-      return saidPart("taskStatusStepBackOnEvent", { event: wayBack.event });
-    case "work":
-      return saidPart("taskStatusStepBackOnWork", { tasks: wayBack.work.join(", ") });
-    case "tag":
-      return wayBack.tag
-        ? saidPart("taskStatusStepBackOnTag", { tag: wayBack.tag })
-        : saidPart("taskStatusStepBackOnAnyTag");
-    case "none":
-      return undefined;
-  }
-}
 
 export const requiredActionStatusSchema = z.object({
   cardId: z.string(),

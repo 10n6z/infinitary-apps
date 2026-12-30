@@ -12,6 +12,7 @@ import {
   homeNoticeParts,
   homeUpdateView,
 } from "../settings/homeUpdateWords";
+import { WorkingButton } from "../settings/PressedButton";
 import {
   askHomeUpdate,
   checkHomeUpdate,
@@ -173,7 +174,14 @@ export function HomeUpdateIndicator({ mac }: { mac: ViewMac }) {
                   style={{ width: "100%", accentColor: "var(--accent)" }}
                 />
               )}
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  justifyContent: "flex-end",
+                  gap: "var(--space-2)",
+                }}
+              >
                 {view.check && (
                   <Button
                     variant={view.check.beside ? "ghost" : "secondary"}
@@ -185,17 +193,17 @@ export function HomeUpdateIndicator({ mac }: { mac: ViewMac }) {
                   </Button>
                 )}
                 {view.primary && (
-                  <Button
+                  <WorkingButton
                     variant={view.primary.action === "later" ? "secondary" : "primary"}
                     size="sm"
-                    onClick={() =>
+                    onPress={() =>
                       view.primary?.action === "later"
-                        ? void window.infinitary.update.home.later().then(heardHomeUpdate)
+                        ? window.infinitary.update.home.later().then(heardHomeUpdate)
                         : toRow()
                     }
                   >
                     {view.primary.label}
-                  </Button>
+                  </WorkingButton>
                 )}
               </div>
             </>

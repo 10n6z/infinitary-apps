@@ -9,11 +9,9 @@ import {
   type SystemPackageKind,
   UPDATE_SAVE_LIMIT_MS,
   WORK_PACKAGE_ORDER,
-  WORK_PROGRESS_ORDER,
 } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
-import { keepCrewGroupsOff } from "../../../tests/helpers/crewGroupsOff";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   type Account,
@@ -28,8 +26,6 @@ import * as platform from "../platform";
 import { PACKAGE_TYPE_FILE } from "../update/linuxInstall";
 import * as dial from "./dial";
 import { RemoteLoginRefusedError } from "./remoteLogin";
-
-keepCrewGroupsOff();
 
 /**
  * A joined Linux computer that runs Infinitary from its Ubuntu package, with
@@ -288,18 +284,24 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(there.installed()?.equals(bytes)).toBe(true);
   });
 
-  it("refuses an account that cannot install software with the line for someone who can", async () => {
-    const { at, there } = await ubuntuComputer("not-a-sudoer");
-    const answer = at.computers.update(at.deviceId, {
-      password: PASSWORD,
-      packageFallback: true,
-      connection: true,
-    });
-    await expect(answer).rejects.toThrow(m.devicesPackageAdminLine({ line: LINE }));
-    await expect(answer).rejects.toThrow(m.devicesPackageCannotInstall({ device: "Mac mini" }));
-    expect(there.installed()).toBeNull();
-    expect(at.work.version(at.deviceId)?.app).toBe(OLD);
-  });
+  it.each([
+    ["classic sudo, after the password", "not-a-sudoer"],
+    ["sudo-rs, before any prompt", "sudo-rs-refused"],
+  ] as const)(
+    "refuses an account that cannot install software with the line for someone who can, as %s refuses it",
+    async (_sudo, account) => {
+      const { at, there } = await ubuntuComputer(account);
+      const answer = at.computers.update(at.deviceId, {
+        password: PASSWORD,
+        packageFallback: true,
+        connection: true,
+      });
+      await expect(answer).rejects.toThrow(m.devicesPackageAdminLine({ line: LINE }));
+      await expect(answer).rejects.toThrow(m.devicesPackageCannotInstall({ device: "Mac mini" }));
+      expect(there.installed()).toBeNull();
+      expect(at.work.version(at.deviceId)?.app).toBe(OLD);
+    },
+  );
 
   it("leaves an older computer to Remote Login, and with none reaching it names the line that updates it there", async () => {
     const { at, there } = await ubuntuComputer("password", {

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { SecretUseFailure } from "@shared/secretUseFailure";
 import type { SecretAskAnswer, SecretAskInput, SecretAskStatus } from "./asks";
 import { type BrokeredUse, brokerInputDigest, validBrokeredUse } from "./brokers";
+import { CustodyWait } from "./custodyWait";
 import {
   type CopiedSlot,
   keepsHostVariable,
@@ -31,6 +32,13 @@ export type UseState =
   | "unavailable"
   | "unknown";
 /**
+ * Why a host consumer's use (`AppServices.use`) answered unavailable:
+ * Secrets not attached yet as the app starts, locked, a named secret no
+ * longer kept, a store that gave no answer in time, or one that could not be
+ * read or written.
+ */
+export type KeyUnavailable = "not-ready" | "locked" | "gone" | "silent" | "unreadable";
+/**
  * A use's receipt. `reason` says why an unavailable use asked nothing when
  * that is a typed fact: no allow can be carried out where Secrets is kept
  * (docs/secrets.md, "On a computer that cannot confirm you"). `filesRemoved`
@@ -44,6 +52,8 @@ export type UseReceipt = {
   state: UseState;
   exitCode?: number;
   filesRemoved?: number;
+  /** A signal end where the system's loader reported a library it could not load. */
+  libraryNotLoaded?: true;
   reason?: UseRefused["refused"];
   failure?: UseFailure;
 };
@@ -193,6 +203,7 @@ export type PreparedUse = {
         state: "invalidated" | "unavailable" | "unknown";
         filesRemoved?: number;
         failure?: UseFailure;
+        libraryNotLoaded?: true;
       }
   >;
   /** Dispose snapshots and private output, recording how the use ended; failure makes the outcome unknown. */
@@ -204,6 +215,8 @@ export type PreparedUse = {
  * out where Secrets is kept (docs/secrets.md, "On a computer that cannot confirm you").
  */
 export type UseRefused = { refused: "confirmation" };
+/** A brokered use refused because a secret it names is no longer kept (`SecretRequests.gone`). */
+export type UseGone = { gone: true };
 /** What a backend's prepare answers: the checked use, a typed refusal, or a refusal naming nothing. */
 export type Prepared = PreparedUse | UseRefused | undefined;
 export interface SecretsBackend {
@@ -216,7 +229,7 @@ export interface SecretsBackend {
    */
   prepare(input: Injection, request: string, expires: number, asker?: UseAsker): Promise<Prepared>;
   /** The same checks `prepare` makes, and nothing recorded, approved or run. */
-  check?(input: UseCheckInput, asker?: UseAsker): Promise<UseCheck>;
+  check?(input: UseCheckInput, asker?: UseAsker, leave?: AbortSignal): Promise<UseCheck>;
   /** A use whose program runs on a computer that runs work, bound there; `asker` as for `prepare`. */
   prepareElsewhere?(
     use: ElsewhereUse,
@@ -234,13 +247,14 @@ export interface SecretsBackend {
     facts: RecipientFacts,
     asker?: UseAsker,
     checkedAgain?: readonly string[],
+    leave?: AbortSignal,
   ): Promise<ElsewhereCheck>;
   /** A registered trusted adapter, not an arbitrary value getter. */
   prepareBrokered?(
     input: BrokeredUse,
     request: string,
     expires: number,
-  ): Promise<PreparedUse | undefined>;
+  ): Promise<PreparedUse | UseGone | undefined>;
   /** Trusted controller checks fresh authentication, nonce, expiry and exact digest. Not an agent operation. */
   authenticate(request: string, digest: string, expires: number, proof: unknown): Promise<boolean>;
   /**
@@ -265,8 +279,14 @@ type Kept = {
   inputDigest: string;
   prepared?: PreparedUse;
   receipt: UseReceipt;
-  /** When a waiting use ends unanswered; null while it waits for the captain however long. */
+  /** Refused because a secret it names is no longer kept. */
+  gone?: true;
+  /**
+   * When a waiting use ends unanswered, its waits on custody left out (`endOf`);
+   * null while it waits for the captain however long.
+   */
   expires: number | null;
+  custody: CustodyWait;
   disposing?: boolean;
   notified?: UseReceipt;
 };
@@ -280,6 +300,7 @@ type Kept = {
 export class SecretRequests {
   private readonly intents = new Map<string, Promise<Kept>>();
   private readonly requests = new Map<string, Kept>();
+  private readonly earlier = new Set<string>();
   private paused = false;
   private readonly active = new Set<Promise<unknown>>();
 
@@ -335,14 +356,21 @@ export class SecretRequests {
         receipt: { ...receipt },
         notified: { ...receipt },
         expires: 0,
+        custody: new CustodyWait(this.now),
       };
       this.requests.set(receipt.request, kept);
+      this.earlier.add(receipt.request);
       this.intents.set(intent, Promise.resolve(kept));
     }
   }
 
   async list(): Promise<SecretReference[]> {
     return this.backend.list();
+  }
+
+  /** Whether this use ended before the app last started, so its receipt says how it ended and nothing was refused now. */
+  settledEarlier(request: string): boolean {
+    return this.earlier.has(request);
   }
 
   receipts(): UseReceipt[] {
@@ -373,14 +401,15 @@ export class SecretRequests {
   /**
    * The crew's pre-check: what asking for this exact run would meet, before a
    * reason or an intent is spent on it. It records, approves and runs nothing.
+   * `leave` ends its wait on custody, once nobody waits for the answer.
    */
-  async check(input: UseCheckInput, asker?: UseAsker): Promise<UseCheck> {
+  async check(input: UseCheckInput, asker?: UseAsker, leave?: AbortSignal): Promise<UseCheck> {
     const copied: UseCheckInput = JSON.parse(JSON.stringify(input));
     if (!validInjection({ ...copied, id: "check", reason: "Check before asking" }))
       throw new Error("Invalid check request.");
     if (this.paused || !this.backend.check) return { problem: "unavailable" };
     try {
-      return await this.backend.check(copied, asker);
+      return await this.backend.check(copied, asker, leave);
     } catch {
       // Backend errors may contain values; never serialize their text.
       return { problem: "unavailable" };
@@ -437,6 +466,7 @@ export class SecretRequests {
     facts: RecipientFacts,
     asker?: UseAsker,
     checkedAgain: readonly string[] = [],
+    leave?: AbortSignal,
   ): Promise<ElsewhereCheck> {
     if (this.paused || !this.backend.checkElsewhere) return { problem: "unavailable" };
     try {
@@ -445,6 +475,7 @@ export class SecretRequests {
         structuredClone(facts),
         asker ? { task: asker.task } : undefined,
         [...checkedAgain],
+        leave,
       );
     } catch {
       // Backend errors may contain values; never serialize their text.
@@ -452,8 +483,12 @@ export class SecretRequests {
     }
   }
 
-  /** Trusted consumers submit brokered operations; AXI still exposes no raw result reader. */
-  async broker(input: BrokeredUse): Promise<UseReceipt> {
+  /**
+   * Trusted consumers submit brokered operations; AXI still exposes no raw
+   * result reader. `waits` is a use an agent asked for, which waits for the
+   * captain however long, as a task's run does.
+   */
+  async broker(input: BrokeredUse, waits = false): Promise<UseReceipt> {
     if (!validBrokeredUse(input)) throw new Error("Invalid brokered request.");
     const copied = structuredClone(input);
     return this.submit(
@@ -461,13 +496,14 @@ export class SecretRequests {
       brokerInputDigest(copied),
       (request, expires) =>
         this.backend.prepareBrokered?.(copied, request, expires) ?? Promise.resolve(undefined),
+      waits,
     );
   }
 
   private async submit(
     intent: string,
     digest: string,
-    prepare: (request: string, expires: number) => Promise<Prepared>,
+    prepare: (request: string, expires: number) => Promise<Prepared | UseGone>,
     waits = false,
   ): Promise<UseReceipt> {
     if (this.paused) return { request: randomUUID(), state: "unavailable" };
@@ -482,19 +518,23 @@ export class SecretRequests {
   }
 
   private async prepare(
-    prepare: (request: string, expires: number) => Promise<Prepared>,
+    prepare: (request: string, expires: number) => Promise<Prepared | UseGone>,
     inputDigest: string,
     waits: boolean,
   ): Promise<Kept> {
     const kept: Kept = {
       inputDigest,
       expires: waits ? null : this.now() + SECRET_REQUEST_LIFETIME_MS,
+      custody: new CustodyWait(this.now),
       receipt: { request: randomUUID(), state: "unavailable" },
     };
     this.requests.set(kept.receipt.request, kept);
     try {
-      const prepared = await prepare(kept.receipt.request, this.window(kept));
-      if (prepared && "refused" in prepared) kept.receipt.reason = prepared.refused;
+      const prepared = await kept.custody.run(() =>
+        prepare(kept.receipt.request, this.window(kept)),
+      );
+      if (prepared && "gone" in prepared) kept.gone = true;
+      else if (prepared && "refused" in prepared) kept.receipt.reason = prepared.refused;
       else kept.prepared = prepared;
       if (kept.prepared) {
         kept.receipt.state = kept.prepared.rule === "never" ? "denied" : "waiting";
@@ -524,12 +564,26 @@ export class SecretRequests {
    * fresh window from when it is asked; any other use's window is its own end.
    */
   private window(kept: Kept): number {
-    return kept.expires ?? this.now() + SECRET_REQUEST_LIFETIME_MS;
+    return this.endOf(kept) ?? this.now() + SECRET_REQUEST_LIFETIME_MS;
+  }
+
+  private endOf(kept: Kept): number | null {
+    return kept.expires === null ? null : kept.expires + kept.custody.ms();
+  }
+
+  private over(kept: Kept): boolean {
+    const end = this.endOf(kept);
+    return end !== null && this.now() >= end;
   }
 
   status(request: string): UseReceipt | undefined {
     const kept = this.requests.get(request);
     return kept ? this.view(kept) : undefined;
+  }
+
+  /** Whether a use was refused because a secret it names is no longer kept. */
+  gone(request: string): boolean {
+    return this.requests.get(request)?.gone === true;
   }
 
   /** Why a use was allowed with no card, when its secrets' Always allowed setting allowed it. */
@@ -546,12 +600,7 @@ export class SecretRequests {
   }
 
   private view(kept: Kept): UseReceipt {
-    if (
-      !this.paused &&
-      kept.receipt.state === "waiting" &&
-      kept.expires !== null &&
-      this.now() >= kept.expires
-    ) {
+    if (!this.paused && kept.receipt.state === "waiting" && this.over(kept)) {
       kept.receipt.state = "expired";
       void this.dispose(kept).then(() => this.notify(kept));
     }
@@ -604,7 +653,8 @@ export class SecretRequests {
   private async recheckNow(request: string): Promise<boolean> {
     const kept = this.requests.get(request);
     if (!kept?.prepared || this.view(kept).state !== "waiting") return false;
-    if (await kept.prepared.current()) return true;
+    const { prepared } = kept;
+    if (await kept.custody.run(() => prepared.current())) return true;
     if (this.view(kept).state !== "waiting") return false;
     kept.receipt.state = "invalidated";
     await this.dispose(kept);
@@ -682,26 +732,31 @@ export class SecretRequests {
     this.notify(kept);
     try {
       await this.beforeUse();
-      const current = await kept.prepared.current();
-      if ((kept.expires !== null && this.now() >= kept.expires) || !current) {
+      const { prepared } = kept;
+      if (!(await kept.custody.run(() => prepared.current())) || this.over(kept)) {
         kept.receipt.state = "invalidated";
       } else {
         let begun = false;
-        const result = await kept.prepared.execute(() => {
-          launched?.();
-          if (begun) return;
-          begun = true;
-          try {
-            this.began(kept.receipt.request);
-          } catch {
-            /* Observers cannot alter the effect's outcome. */
-          }
-        });
+        const result = await kept.custody.run(() =>
+          prepared.execute(() => {
+            launched?.();
+            if (begun) return;
+            begun = true;
+            try {
+              this.began(kept.receipt.request);
+            } catch {
+              /* Observers cannot alter the effect's outcome. */
+            }
+          }),
+        );
         const removed = {
           ...("filesRemoved" in result && result.filesRemoved !== undefined
             ? { filesRemoved: result.filesRemoved }
             : {}),
           ...("failure" in result && result.failure ? { failure: result.failure } : {}),
+          ...("libraryNotLoaded" in result && result.libraryNotLoaded
+            ? { libraryNotLoaded: result.libraryNotLoaded }
+            : {}),
         };
         if ("state" in result) kept.receipt = { ...kept.receipt, state: result.state, ...removed };
         else if ("completed" in result)
@@ -825,6 +880,13 @@ export function validInjection(input: Injection): boolean {
   );
 }
 
+/** Whether a program can receive a secret in this variable: a valid name nothing else controls. */
+export function mayHoldKey(name: string): boolean {
+  return (
+    /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !controlVariable(name) && !keepsHostVariable(name)
+  );
+}
+
 /** Interpreter and launcher controls cannot be credential delivery variables. */
 function controlVariable(name: string): boolean {
   return (
@@ -861,7 +923,8 @@ export type SecretsCommand = Pick<SecretRequests, "list" | "receipts" | "check" 
   cancelAsk?: (id: string) => boolean | Promise<boolean>;
   /** This task's ask by its id: waiting, or how it ended; none for an id it never asked with. */
   askStatus?: (id: string) => SecretAskStatus | undefined | Promise<SecretAskStatus | undefined>;
-} & Partial<SecretBringCommand>;
+} & Partial<SecretBringCommand> &
+  Partial<SecretGiveCommand>;
 /**
  * Discovery alone, for a task on another computer (docs/secrets.md, "Current
  * command seam"): the same metadata a local task lists, asked of the home.
@@ -871,3 +934,4 @@ export type SecretsCatalog = Pick<SecretsCommand, "list">;
 export { SECRETS_COMMAND } from "./commandWords";
 
 import type { SecretBringCommand } from "./bring";
+import type { SecretGiveCommand } from "./give";
