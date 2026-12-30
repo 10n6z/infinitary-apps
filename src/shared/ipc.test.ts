@@ -772,6 +772,7 @@ describe("ipc contract", () => {
       "inf:integrations:add",
       "inf:integrations:check",
       "inf:integrations:client",
+      "inf:integrations:cloud",
       "inf:integrations:configure",
       "inf:integrations:discord",
       // Issue 2439: the client file is removed from a window on another computer too.
@@ -904,8 +905,10 @@ describe("ipc contract", () => {
       "inf:settings:image-generation:set",
       "inf:settings:layout:get",
       "inf:settings:listings:add",
+      "inf:settings:listings:copies",
       "inf:settings:listings:find",
       "inf:settings:listings:get",
+      "inf:settings:listings:link",
       "inf:settings:listings:look",
       "inf:settings:listings:mine",
       "inf:settings:listings:picture",
