@@ -50,6 +50,7 @@ export function eventListen(
     name,
     event: spec.name,
     label: spec.label,
+    kind: row.binding.kind,
     every: spec.every,
     ...(spec.shared ? { shared: true } : {}),
     ...(spec.filters ? { filters: [...spec.filters] } : {}),
