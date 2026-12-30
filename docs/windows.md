@@ -190,8 +190,9 @@ It runs `src/main/crashFile.windows.integration.test.ts` too, where a run in a r
 It runs `src/core/helper/windowsHeldTask.windows.integration.test.ts` too, the PowerShell that starts a PC's work while Windows holds the start back (`docs/helper/a-start-windows-holds-back.md`).
 It runs `src/core/placed/loadCancel.windows.integration.test.ts` too, which cancels a heavy run of a native program and one of a Git Bash script by its id through the real launcher under Git Bash and expects each to exit 143 with the ended line ([heavy runs](heavy-runs.md), "Cancelling a run").
 It runs `src/core/browser/pageStarts.windows.integration.test.ts` too,
-which stops a task page's Node listener started by `--start` during a crewmate's turn and after its shell exits,
-and starts fresh content on reopening ([task browser](task-browser.md),
+which keeps a task page's Node listener started by `--start` serving through a crewmate's turn when its browser stops during the turn,
+then ends its job at the turn's end,
+and also ends it after its shell exits ([task browser](task-browser.md),
 "Starting a page again").
 Every job first unpacks Git for Windows' portable build, pinned by its SHA-256, and put it first on their own steps' search path, so the job's bash, git and curl are that release's: the places' own Git 2.45.2 has a curl that refuses a plain download (exit 43), and the fresh machine has no Git.
 A checkout GitHub refuses or leaves hanging then waits and checks out once more,

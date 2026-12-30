@@ -166,8 +166,8 @@ export const browserOrders = {
   },
   /**
    * A turn of the task's crewmate began or ended at the home (`page-start`):
-   * a computer on an older build defers a started build's stop until the
-   * turn's end, while this build stops it at once.
+   * a build Infinitary started there lives through the turn, and stops at its
+   * end if the browser is still stopped.
    */
   "inf:task-browser:turn": {
     effect: "change",

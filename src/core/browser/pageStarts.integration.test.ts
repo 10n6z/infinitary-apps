@@ -48,25 +48,6 @@ function serverCommand(port: number): string {
   return `echo building; ${JSON.stringify(process.execPath)} -e ${JSON.stringify(script)}`;
 }
 
-/** A path as both /bin/sh and Git Bash read it on the machine's command line. */
-function shellPath(path: string): string {
-  return path.replaceAll("\\", "/");
-}
-
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
-}
-
-/** A command that serves text the page file holds when it starts, as a dev server reads its source once. */
-function contentServerCommand(folders: string, port: number, page: string): string {
-  const script = join(folders, `content-server-${port}.cjs`);
-  writeFileSync(
-    script,
-    `const body = require("node:fs").readFileSync(${JSON.stringify(page)}, "utf8");\nsetTimeout(() => require("node:http").createServer((q, s) => s.end(body)).listen(${port}, "127.0.0.1", () => console.log("listening")), 300);\n`,
-  );
-  return `echo building; ${shellQuote(shellPath(process.execPath))} ${shellQuote(shellPath(script))}`;
-}
-
 function startFor(port: number, command: string, withinMs: number, folder: string): PageStart {
   return { command, folder, origin: `http://127.0.0.1:${port}`, withinMs };
 }
@@ -192,27 +173,27 @@ describe("a page's saved start", () => {
     expect(readFileSync(log, "utf8")).toContain("the container is not open");
   });
 
-  it("stops its listener at once when its browser stops during its crewmate's turn, and starts fresh content when reopened", async () => {
+  it("lives through its crewmate's turn when its browser stops, and stops at the turn's end", async () => {
     const folders = scratchDir("infinitary-page-starts-");
     const starts = startsIn(folders);
     const port = await freePort();
     const target = answerTarget(`http://127.0.0.1:${port}/`);
     if (!target) throw new Error("no target");
-    const page = join(folders, "page.txt");
-    writeFileSync(page, "preview v1");
-    const start = startFor(port, contentServerCommand(folders, port, page), 20_000, folders);
+    const start = startFor(port, serverCommand(port), 20_000, folders);
     expect((await starts.run("t1", start, target)).kind).toBe("answered");
-    // The browser stops while the crewmate's turn runs: the build stops with it.
+    // The browser stops while a turn runs: the build is left alone.
     starts.turn("t1", true, true);
     starts.stopWithBrowser("t1");
-    await expect.poll(() => probeLoopback("127.0.0.1", port), { timeout: 5_000 }).toBe("refused");
-    // The browser opens again after the source changed: the old listener is gone,
-    // so the saved start runs a fresh build that serves the new content.
-    writeFileSync(page, "preview v2");
+    expect(await probeLoopback("127.0.0.1", port)).toBe("answered");
+    // The browser opened again before the turn ended: the build keeps running.
     starts.turn("t1", false, true);
-    expect((await starts.run("t1", start, target)).kind).toBe("answered");
-    const body = await fetch(`http://127.0.0.1:${port}/`).then((response) => response.text());
-    expect(body).toBe("preview v2");
+    expect(await probeLoopback("127.0.0.1", port)).toBe("answered");
+    // Stopped again during the next turn, and still stopped at its end: it stops then.
+    starts.turn("t1", true, true);
+    starts.stopWithBrowser("t1");
+    expect(await probeLoopback("127.0.0.1", port)).toBe("answered");
+    starts.turn("t1", false, false);
+    await expect.poll(() => probeLoopback("127.0.0.1", port), { timeout: 5_000 }).toBe("refused");
   });
 
   it("stops at once when its browser stops with no turn running, or when its task closes mid-turn", async () => {

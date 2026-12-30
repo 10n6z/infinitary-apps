@@ -95,6 +95,10 @@ export type PageStartsOptions = {
 
 export class PageStarts {
   private readonly running = new Map<string, Running>();
+  /** Tasks whose crewmate's turn runs now: a build started for them is left alone. */
+  private readonly turns = new Set<string>();
+  /** Tasks whose browser stopped during that turn: the build stops at its end. */
+  private readonly afterTurn = new Set<string>();
 
   constructor(private readonly options: PageStartsOptions) {}
 
@@ -242,6 +246,7 @@ export class PageStarts {
 
   /** Stop the program the host started for this task, if one runs; never anything else. */
   stop(taskId: string, signal: NodeJS.Signals = "SIGTERM"): void {
+    this.afterTurn.delete(taskId);
     const run = this.running.get(taskId);
     if (!run) return;
     run.stopped = true;
@@ -251,26 +256,32 @@ export class PageStarts {
   }
 
   /**
-   * The task's browser stopped: the build stops with it at once, even while
-   * its crewmate's turn runs, so a reopened page never meets the old listener
-   * (docs/task-browser.md, "Starting a page again").
+   * The task's browser stopped: the build stops with it, unless its
+   * crewmate's turn runs now, when it stops at that turn's end instead.
    */
   stopWithBrowser(taskId: string): void {
-    this.stop(taskId);
+    if (this.turns.has(taskId) && this.running.has(taskId)) this.afterTurn.add(taskId);
+    else this.stop(taskId);
   }
 
   /**
-   * A turn of the task's crewmate began or ended. No stop waits for a turn's
-   * end now: a start stops with its browser at once, and the order is kept
-   * for computers on an older build of the same protocol.
+   * A turn of the task's crewmate began or ended. At its end, a build whose
+   * browser stopped during it stops, unless the browser is open again.
    */
-  turn(_taskId: string, _running: boolean, _browserOpen: boolean): void {
-    // Accepted for callers and older computers on the same protocol; a stop no longer waits for a turn.
+  turn(taskId: string, running: boolean, browserOpen: boolean): void {
+    if (running) {
+      this.turns.add(taskId);
+      return;
+    }
+    this.turns.delete(taskId);
+    if (!this.afterTurn.delete(taskId)) return;
+    if (!browserOpen) this.stop(taskId);
   }
 
   /** The task closed: its program stops and its kept start goes. */
   forget(taskId: string): void {
     this.stop(taskId);
+    this.turns.delete(taskId);
     const folder = this.options.folderOf(taskId);
     if (!folder) return;
     try {

@@ -997,7 +997,7 @@ export class TaskBrowsers {
     return !served && startMissing(this.options.starts, taskId, this.fact(taskId)?.url);
   }
 
-  /** A turn of the task's crewmate began or ended, still told to older computers on the same protocol. */
+  /** A turn of the task's crewmate began or ended: a build the host started lives through it. */
   turn(taskId: string, running: boolean): void {
     if (!this.disabled()) this.options.starts?.turn(taskId, running, this.browsers.has(taskId));
   }
@@ -1484,7 +1484,7 @@ export class TaskBrowsers {
       if (browser.saved.size === 0) this.allowed.delete(taskId);
       else this.allowed.set(taskId, new Map(browser.saved));
     }
-    // A build the host started stops with its browser at once; a crewmate's own never does.
+    // A build the host started stops with its browser, after a running turn; a crewmate's own never does.
     this.options.starts?.stopWithBrowser(taskId);
     browser.cancelIdle?.();
     browser.feed?.end();

@@ -1115,48 +1115,20 @@ A crewmate may save the command that starts its page with `open <url> --start '<
 The host keeps the command, the folder the command's shell was in, the page's origin and the wait in one owner-only file, `page-start.json`, in the task's own folder on the computer that runs its browser, beside its kept page; one for each task, the newest replacing the last, removed at the task's close, and never part of a card or of a fact a view or phone reads.
 At that open, if the address answers, the start is only kept; if nothing answers, the host runs it at once and opens the page once it answers, and the answer says which happened.
 That wait for the build is outside the task's command queue, so the captain's moves on the browser and every other command still answer within 30 seconds; only the crewmate's open waits, its answer kept for its next command once its shell's limit passes, and the open itself then joins the queue.
-The host runs it with the person's environment (`hostEnv`),
-below the window's priority (`atUtilityQos`),
-in the kept folder,
-in a process group of its own that counts to the task (on Windows a Windows job of its own outside the crew job,
-`docs/windows.md`,
-"Task programs under one memory ceiling"),
-with its output in `temp/page-start.log` in the task's folder.
+The host runs it with the person's environment (`hostEnv`), below the window's priority (`atUtilityQos`), in the kept folder, in a process group of its own that counts to the task, with its output in `temp/page-start.log` in the task's folder.
+On Windows the start also leads a Windows job of its own outside the crew job (`docs/windows.md`, "Task programs under one memory ceiling").
 It is not a crewmate's job: its exit wakes nobody by itself, and it is no proof of life for the idle ladder.
 The task's shell is not laid over it, since that shell is lent to a crewmate's conversation and a restart may have none, so a start command cannot reach the task's own commands.
 When a check during an outage finds a start kept for that origin, the host runs it instead of waking the crewmate: the open fact carries `starting` beside `unanswered`, the view's line reads `Nothing answers at <site>, so Infinitary is starting it again. The page shows here once it answers.`, and the page loads once the address answers, with no model asked; the check that started it loads it, once, and only while the page is still on that origin, so a page moved on meanwhile stays where it is.
 When the program exits before the address answers, or the wait runs out (the host then stops it), the outage's one wake goes to the crewmate with the command, its exit code or that the wait ran out, and the log's path, and the view says the crewmate was asked; the same outage runs it no more.
-A build the host started stops at once when its task's browser stops,
-for any reason (the captain's Stop browser,
-the crewmate's stop,
-or 30 minutes unused),
-even while a turn of its crewmate runs:
-no stop waits for a turn's end,
-so opening the page again after the source changed starts a fresh build once nothing answers and never loads stale content from the old listener (`PageStarts.stopWithBrowser`).
-On Windows the build leads a Windows job of its own,
-so stopping it ends exactly the programs it started,
-even after the shell that started them exited,
-without `taskkill /T` reaching an unrelated program that reused a PID (`docs/windows.md`,
-"Task programs under one memory ceiling").
-On other systems the host drops its record when the shell exits,
-as before,
-so a stop signals only a process group whose shell it still holds and never a process-group id the system reused for an unrelated program.
-The crew's turn owner still tells the task's browsers when each turn begins and wherever it goes idle,
-an ongoing personal turn included (`CrewTurns`,
-through the supervisor's `browsers.turn`),
-so a computer on an older build of the same protocol still ends its own deferred stop (`PageStarts.turn`).
+A build the host started stops when its task's browser stops, for any reason (the captain's Stop browser, the crewmate's stop, or 30 minutes unused), unless a turn of its crewmate is running: then it is left alone, and it stops at that turn's end if the browser is still stopped (`PageStarts.stopWithBrowser`, `PageStarts.turn`).
+On Windows the build leads a Windows job of its own, so that stop ends exactly the programs it started, even after the shell that started them exited, without `taskkill /T` reaching an unrelated program that reused a PID (`docs/windows.md`, "Task programs under one memory ceiling").
+On other systems the host drops its record when the shell exits, so a stop signals only a process group whose shell it still holds and never a process-group id the system reused for an unrelated program.
+The crew's turn owner tells the task's browsers when each turn begins and wherever it goes idle, an ongoing personal turn included (`CrewTurns`, through the supervisor's `browsers.turn`).
 It always stops at the task's close and when Infinitary quits, whatever turn runs; the host never stops a program it did not start, and it cannot tell whose program answers at an address, so if anything answers, the page loads and nothing is started.
 A crewmate's `emit_card` with `browser_button` on a page this computer serves, with no start saved for that page's origin, goes up as asked, and its answer adds one line saying a stopped server will wake the crewmate and how to save a start instead (`startWords.missing`); a page Infinitary serves from the project and every other address add nothing.
 For a task on a computer that runs work, that computer says so beside each browser fact it sends (`unstarted`, never part of the fact a view reads), and the home reads it there.
-On a computer that runs work the start is kept and run there,
-the failure travels with the `unanswered` event,
-and the home still tells it of each turn with `inf:task-browser:turn` (`page-start.md`):
-a turn's end is always sent,
-even when the home forgot the turn across a restart,
-and each time that computer comes back in reach the home says again whether each of its tasks' turns runs,
-so an older build on that computer ends its deferred stop while this build stops at once;
-a computer on an older build refuses the flag,
-and its crewmate starts its server itself.
+On a computer that runs work the start is kept and run there, the failure travels with the `unanswered` event, and the home tells it of each turn with `inf:task-browser:turn` (`page-start.md`): a turn's end is always sent, even when the home forgot the turn across a restart, and each time that computer comes back in reach the home says again whether each of its tasks' turns runs; a computer on an older build refuses the flag, and its crewmate starts its server itself.
 
 ### The crewmate beside the page
 
@@ -2225,45 +2197,11 @@ and a page nothing answers at:
 one wake name for each outage,
 ended once the address answers,
 and only an address the crewmate opened on this computer checked.
-`taskBrowsers.starts.test.ts` holds a page's saved start against a stand-in:
-the open with `--start` keeping it and running it when nothing answers,
-only keeping it when something does,
-its wait for the build outside the task's queue so the captain's press answers meanwhile,
-its failure's words,
-its refusal off this computer;
-the captain's press running it instead of waking the crewmate and loading the page once it answers,
-once and only while the page is still on that address,
-a failure waking the crewmate once with how it failed,
-and the build stopped with the browser,
-forgotten at the close and stopped at the quit;
-each turn's begin and end still told to the start owner with whether the browser is open again;
-and `emit_card`'s line said for a page this computer serves until a start is saved for it,
-and never for another site or on a computer that keeps no starts.
+`taskBrowsers.starts.test.ts` holds a page's saved start against a stand-in: the open with `--start` keeping it and running it when nothing answers, only keeping it when something does, its wait for the build outside the task's queue so the captain's press answers meanwhile, its failure's words, its refusal off this computer; the captain's press running it instead of waking the crewmate and loading the page once it answers, once and only while the page is still on that address, a failure waking the crewmate once with how it failed, and the build stopped with the browser, forgotten at the close and stopped at the quit; each turn's begin and end told to the start owner with whether the browser is open again; and `emit_card`'s line said for a page this computer serves until a start is saved for it, and never for another site or on a computer that keeps no starts.
 `cardActions.browser.test.ts` holds that the crew's turn owner tells the task's browsers when a turn begins and ends, and that `emit_card` puts the card up with that one line.
-`pageStarts.integration.test.ts` runs a start through a real shell:
-the owner-only kept file read again by a new run,
-a loopback server in the saved folder answering and stopped on request,
-a start that exits first with its code,
-and a wait that runs out stopping its group,
-and a start whose folder is gone failing at once with the reason in its log,
-the corrected start then running;
-a build stopped at once when its browser stops during a turn and a fresh build serving changed content when it starts again,
-and one stopped at once with no turn running or at a close mid-turn.
-`pageStarts.windows.integration.test.ts` runs the same start on Windows in the Windows check's tests job:
-a real Node loopback listener under Git Bash,
-its Windows job and Windows' own process table,
-a stop during a crewmate's turn ending only that job,
-a listener still ended after its shell exits,
-and fresh content on reopening.
-`browsers.starts.integration.test.ts` runs a start on a computer that runs work,
-heard at the home:
-the crewmate's open running it there,
-the captain's Stop browser stopping it,
-Try it starting it again with the home's view reading it as starting,
-a stop during the crewmate's turn at the home stopping the build at once,
-a turn's end reaching that computer after the home forgot the turn and when it comes back in reach,
-the home reading that a page served there has no saved start,
-and a start that fails reaching the crewmate's wake at the home with its exit code.
+`pageStarts.integration.test.ts` runs a start through a real shell: the owner-only kept file read again by a new run, a loopback server in the saved folder answering and stopped on request, a start that exits first with its code, and a wait that runs out stopping its group, and a start whose folder is gone failing at once with the reason in its log, the corrected start then running; a build left alone when its browser stops during a turn, kept when the browser opened again by the turn's end and stopped at the end of a turn it is still stopped at, and one stopped at once with no turn running or at a close mid-turn.
+`pageStarts.windows.integration.test.ts` runs the same start on Windows in the Windows check's tests job: a real Node loopback listener under Git Bash, its Windows job and Windows' own process table, a stop during a crewmate's turn leaving the listener until the turn ends and then ending only that job, a shell exiting before the turn ends and the listening job still ending at the turn's end, and a listener still ended after its shell exits.
+`browsers.starts.integration.test.ts` runs a start on a computer that runs work, heard at the home: the crewmate's open running it there, the captain's Stop browser stopping it, Try it starting it again with the home's view reading it as starting, a stop during the crewmate's turn at the home leaving the build until that turn ends, a turn's end reaching that computer after the home forgot the turn and when it comes back in reach, the home reading that a page served there has no saved start, and a start that fails reaching the crewmate's wake at the home with its exit code.
 `tests/e2e/task-browser-start.spec.ts` has a crewmate open its build's page with `--start` while nothing answers, the captain's Stop browser stop the build, and the captain's Try it start it again by keys, the view saying Infinitary is starting it until the page loads, with no wake reaching the crewmate.
 `cardActions.browser.test.ts` holds the `page-unanswered` wake,
 once for an outage and queued while a turn runs,
