@@ -203,17 +203,23 @@ export function recipientsScope(input: unknown): IntegrationScope {
 }
 
 /**
- * A place in a yes's words, by its id and the name someone in the service
- * gave it. The words are read on the card and by the agents, so the name is
- * one line inside quotes it cannot close.
+ * A name in a yes's words. It is whatever someone in the service wrote, and
+ * the words are read on the card and by the agents, so it is one line inside
+ * quotes it cannot close; undefined when nothing of it is left to show.
  */
-export function namedPlace(id: string, name?: string): string {
+export function quotedName(name: string | undefined): string | undefined {
   const shown = name
     ?.replace(/[\p{C}\p{Z}\s]+/gu, " ")
     .replace(/["“”„«»<>`]/g, "'")
     .trim()
     .slice(0, 100);
-  return shown ? `"${shown}" (${id})` : id;
+  return shown ? `"${shown}"` : undefined;
+}
+
+/** A place in a yes's words, by its id and the name someone in the service gave it. */
+export function namedPlace(id: string, name?: string): string {
+  const shown = quotedName(name);
+  return shown ? `${shown} (${id})` : id;
 }
 
 /**
