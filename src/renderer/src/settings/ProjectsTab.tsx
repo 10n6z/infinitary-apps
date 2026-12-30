@@ -443,23 +443,12 @@ export function ProjectsTab() {
           overflow: "hidden",
         }}
       >
-        {listing.error && (
-          <div style={{ padding: "0 18px 12px", borderBottom: "1px solid var(--line-1)" }}>
-            <SettingError error={listing.error} surface="projects" />
-          </div>
-        )}
-        {repos.length === 0 && !listing.error && (
-          <div
-            style={{
-              padding: "12px 18px",
-              borderBottom: "1px solid var(--line-1)",
-              fontSize: "var(--text-sm)",
-              color: "var(--fg-3)",
-            }}
-          >
-            {m.settingsProjectsEmpty()}
-          </div>
-        )}
+        <ProjectsListStatus
+          listed={listing.value !== null}
+          empty={repos.length === 0}
+          error={listing.error}
+          onReadAgain={refresh}
+        />
         {entries.map((entry) => (
           <ProjectLine
             key={entry.kind === "several" ? entry.project.id : entry.repo.id}
@@ -483,6 +472,67 @@ export function ProjectsTab() {
           foot={<ProjectsFolderLine folder={folder} />}
         />
       </div>
+    </div>
+  );
+}
+
+const quietLine = {
+  padding: "12px 18px",
+  borderBottom: "1px solid var(--line-1)",
+  fontSize: "var(--text-sm)",
+  color: "var(--fg-3)",
+} as const;
+
+/**
+ * What the list says above its lines: that it is still reading until the
+ * first answer, why that read failed with Try again, and "No projects yet"
+ * only once an answer said there are none. A press's own refusal after the
+ * list is read shows here too, without Try again.
+ */
+export function ProjectsListStatus({
+  listed,
+  empty,
+  error,
+  onReadAgain,
+}: {
+  /** Whether the list has been read at least once. */
+  listed: boolean;
+  empty: boolean;
+  error: string | null;
+  onReadAgain: () => Promise<unknown>;
+}) {
+  if (error)
+    return (
+      <div style={{ padding: "0 18px 12px", borderBottom: "1px solid var(--line-1)" }}>
+        <SettingError error={error} surface="projects" />
+        {!listed && <ReadAgain marker="data-projects-retry" onPress={onReadAgain} />}
+      </div>
+    );
+  if (!listed)
+    return (
+      <div data-projects-reading style={quietLine}>
+        {m.settingsSharingReading()}
+      </div>
+    );
+  return empty ? <div style={quietLine}>{m.settingsProjectsEmpty()}</div> : null;
+}
+
+/** Try again for a first read that failed, pending while the read is under way. */
+function ReadAgain({ marker, onPress }: { marker: string; onPress: () => Promise<unknown> }) {
+  const [reading, setReading] = useState(false);
+  return (
+    <div style={{ marginTop: "var(--space-2)" }} {...{ [marker]: "" }}>
+      <Button
+        variant="secondary"
+        size="sm"
+        pending={reading}
+        onClick={() => {
+          setReading(true);
+          void onPress().finally(() => setReading(false));
+        }}
+      >
+        {m.shellTryAgain()}
+      </Button>
     </div>
   );
 }
@@ -705,6 +755,14 @@ function ProjectsFolderLine({ folder }: { folder: ReturnType<typeof useProjectsF
           <span style={{ color: "var(--fg-3)", whiteSpace: "nowrap" }}>
             {m.settingsProjectsFolderLine()}
           </span>
+          {!folder.value && !folder.error && (
+            <span
+              data-projects-folder-reading
+              style={{ color: "var(--fg-3)", whiteSpace: "nowrap" }}
+            >
+              {m.settingsSharingReading()}
+            </span>
+          )}
           {folder.value && (
             <>
               <span
@@ -755,6 +813,9 @@ function ProjectsFolderLine({ folder }: { folder: ReturnType<typeof useProjectsF
         </div>
       )}
       <SettingError error={pickError ?? folder.error} />
+      {!folder.value && folder.error && (
+        <ReadAgain marker="data-projects-folder-retry" onPress={folder.refresh} />
+      )}
     </div>
   );
 }
