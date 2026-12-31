@@ -1,10 +1,9 @@
 import { SECRETS_WORDS } from "@shared/secrets";
 import { afterEach, describe, expect, it } from "vitest";
-import { openEnvironmentHere } from "../../../tests/helpers/containersHere";
+import { closeHere, openEnvironmentHere } from "../../../tests/helpers/containersHere";
 import { saveEarlierAllow } from "../../../tests/helpers/earlierDecision";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { TaskEnvironments } from "../environments/taskEnvironments";
-import { configureGitRoute } from "../hostEnv";
 import { SECRET_REQUEST_LIFETIME_MS } from "./requests";
 import {
   ask,
@@ -37,10 +36,7 @@ const TASK = "report-task";
 const SIGNER = "approving-mac";
 
 const opened: TaskEnvironments[] = [];
-afterEach(() => {
-  for (const one of opened.splice(0)) one.dispose();
-  configureGitRoute(undefined);
-});
+afterEach(() => closeHere(opened));
 
 async function environmentsAt(provider: string | null) {
   const environments = await openEnvironmentHere(scratchDir("secrets-cloud-"), TASK, provider);
@@ -112,6 +108,27 @@ describe.skipIf(process.platform === "win32")("a protected run on a provider's m
       expect(await cloud.f.state(asked.request)).toBe("completed");
       expect(await cloud.w.ran()).toEqual(["report"]);
       expect((await run(cloud.f, cloud.w, "again")).state).toBe("waiting");
+    },
+  );
+
+  // The review of INF-18860: the card said "Your yes to this project did not
+  // cover this request." though the person never gave that project a yes.
+  it(
+    "names no yes to its project where only Always allowed covers its secret",
+    BUDGET,
+    async () => {
+      const environments = await environmentsAt(PROVIDER);
+      const f = fixture({
+        environmentOf: (task) => environments.insideOf(task),
+        projectOf: () => ({ id: "reports", name: "Reports" }),
+      });
+      await f.put("release-key");
+      const w = await scriptFolder();
+      await YESES["Always allowed"](f);
+      const { request } = await run(f, w, "cloud");
+      expect(useCard(f, request)?.body).toContain(
+        "<dt>Why it asks</dt><dd>This task has not asked for this before.</dd>",
+      );
     },
   );
 

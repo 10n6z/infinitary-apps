@@ -13,6 +13,7 @@ import {
   type ForgeCheckState,
   type ForgeComment,
   ForgeError,
+  type ForgeJob,
   type ForgeLocation,
   type ForgePull,
   type ForgePullOptions,
@@ -32,7 +33,7 @@ import { GITLAB_READ_MAX_BYTES, GitLabClient, type GitLabOptions } from "./clien
 import { GitLabContributions } from "./contributions";
 import { GitLabProjects } from "./projects";
 import { gitlabDraftAsks, gitlabReview, gitlabRulesRequire } from "./reviews";
-import { GitLabWorkflows } from "./workflows";
+import { GitLabWorkflows, MERGE_REQUEST_REF } from "./workflows";
 
 /**
  * GitLab over its REST API (`docs/forge.md`, "GitLab merge requests"), on
@@ -155,9 +156,6 @@ const TEAM_QUEUE_FILES: Record<string, readonly string[]> = {
 
 /** A pipeline's statuses past cancelling: finished, or already being cancelled. */
 const PIPELINE_ENDED = new Set(["success", "failed", "canceled", "canceling", "skipped"]);
-
-/** A merge request's own refs: its head, its merged result, its merge train. */
-const MERGE_REQUEST_REF = /^refs\/merge-requests\/(\d+)\/(head|merge|train)$/;
 
 /**
  * The pipeline sources GitLab counts toward a ref's status (its `ci_sources`):
@@ -424,13 +422,15 @@ export class GitLabForge implements Forge {
       newestOnEachRef: true,
     });
     const items: ForgeCheck[] = [];
+    const jobs: ForgeJob[] = [];
     let complete = ofRequest.length < 100 && onHead.length < 100 && !unopened;
     for (const pipeline of counted) {
       const read = await this.pipelineChecks(pipeline, counted.length > 1);
       items.push(...read.items);
+      jobs.push(...read.jobs);
       complete &&= read.complete;
     }
-    return { items, complete };
+    return { items, complete, ...(change.batch ? { jobs } : {}) };
   }
 
   /** The project's pipelines GitLab reads running now, one read for the project. */
@@ -973,12 +973,16 @@ export class GitLabForge implements Forge {
     }
   }
 
-  /** A pipeline as checks: the pipeline itself, then each of its jobs (latest attempts only). */
+  /**
+   * A pipeline as checks: the pipeline itself, then each of its jobs (latest attempts only).
+   * `jobs` names the same jobs without the kind of pipeline a check's name may carry.
+   */
   private async pipelineChecks(
     pipeline: PipelineJson,
     several: boolean,
-  ): Promise<{ items: ForgeCheck[]; complete: boolean }> {
+  ): Promise<{ items: ForgeCheck[]; jobs: ForgeJob[]; complete: boolean }> {
     const what = pipelineKind(pipeline.ref);
+    const named: ForgeJob[] = [];
     const items: ForgeCheck[] = [
       {
         name: `pipeline #${pipeline.id} (${what})`,
@@ -1006,11 +1010,12 @@ export class GitLabForge implements Forge {
           event: pipeline.source,
           ref: pipeline.ref,
         };
+        named.push({ name: check.name, state: check.manual ? "pending" : check.state });
         items.push(several ? { ...check, name: `${check.name} [${what}]` } : check);
       }
-      if (jobs.length < 100) return { items: pipelineQueue(items), complete: true };
+      if (jobs.length < 100) return { items: pipelineQueue(items), jobs: named, complete: true };
     }
-    return { items: pipelineQueue(items), complete: false };
+    return { items: pipelineQueue(items), jobs: named, complete: false };
   }
 
   private read(path: string): Promise<unknown> {
