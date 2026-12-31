@@ -305,7 +305,7 @@ describe("the isolated task AXI runtime", () => {
       commands?: { command: string; description: string }[];
     };
     expect(parsed.description).toContain(
-      "The line never kills, pauses or slows running work; only cancel stops a run, and only one of this task's own.",
+      "The line never kills, pauses or slows running work; cancel stops only a run of this task's own.",
     );
     const run = parsed.commands?.find((entry) => entry.command === "run")?.description;
     expect(run).toContain("Wait in this computer's line, which this task shows,");
@@ -315,7 +315,7 @@ describe("the isolated task AXI runtime", () => {
     // A simulator the run boots runs outside the run's process group, so the peak leaves
     // it out and the help says the declaration covers it.
     expect(run).toContain(
-      "That figure leaves out programs outside the group, such as a simulator the run boots or a virtual machine or container the system starts for it, and except on a Mac, memory the system compressed or swapped out, so a later declaration of the same work may start from it but must cover those too.",
+      "That figure leaves out programs outside the group, such as a simulator the run boots or a virtual machine or container the system starts for it, and on Linux, memory the system compressed or swapped out, so a later declaration of the same work may start from it but must cover those too.",
     );
     expect(CREWMATE_LOAD_LINE).toContain(
       "`infinitary-load-axi --help` says how a run waits and what stays reserved.",
