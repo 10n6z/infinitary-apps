@@ -149,6 +149,9 @@ export function ProjectsTab() {
   const pagePanel = useRef<HTMLDivElement>(null);
   const previousBack = useRef<HTMLButtonElement | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  // Add project stays on screen through both first reads, so either Try again hands it the focus.
+  const addProjectButton = () =>
+    list.current?.querySelector<HTMLButtonElement>("[data-add-project-open]");
   // Eligible projects expose Automatic even before another computer is added.
   const computers = useWorkComputers();
   const folder = useProjectsFolder();
@@ -448,6 +451,7 @@ export function ProjectsTab() {
           empty={repos.length === 0}
           error={listing.error}
           onReadAgain={refresh}
+          focusTo={addProjectButton}
         />
         {entries.map((entry) => (
           <ProjectLine
@@ -469,7 +473,8 @@ export function ProjectsTab() {
           repos={repos}
           first={listing.value !== null && repos.every((repo) => repo.kind === "personal")}
           onAdded={added}
-          foot={<ProjectsFolderLine folder={folder} />}
+          folder={folderPath}
+          foot={<ProjectsFolderLine folder={folder} focusTo={addProjectButton} />}
         />
       </div>
     </div>
@@ -485,27 +490,32 @@ const quietLine = {
 
 /**
  * What the list says above its lines: that it is still reading until the
- * first answer, why that read failed with Try again, and "No projects yet"
- * only once an answer said there are none. A press's own refusal after the
- * list is read shows here too, without Try again.
+ * first answer, why that first read failed with Try again, and "No projects
+ * yet" only once an answer said there are none. A press's own refusal shows
+ * on its project's line or page, never here.
  */
 export function ProjectsListStatus({
   listed,
   empty,
   error,
   onReadAgain,
+  focusTo,
 }: {
   /** Whether the list has been read at least once. */
   listed: boolean;
   empty: boolean;
   error: string | null;
   onReadAgain: () => Promise<unknown>;
+  /** Where Try again hands the keyboard's focus as it turns pending. */
+  focusTo?: () => HTMLElement | null | undefined;
 }) {
   if (error)
     return (
       <div style={{ padding: "0 18px 12px", borderBottom: "1px solid var(--line-1)" }}>
         <SettingError error={error} surface="projects" />
-        {!listed && <ReadAgain marker="data-projects-retry" onPress={onReadAgain} />}
+        {!listed && (
+          <ReadAgain marker="data-projects-retry" onPress={onReadAgain} focusTo={focusTo} />
+        )}
       </div>
     );
   if (!listed)
@@ -517,8 +527,20 @@ export function ProjectsListStatus({
   return empty ? <div style={quietLine}>{m.settingsProjectsEmpty()}</div> : null;
 }
 
-/** Try again for a first read that failed, pending while the read is under way. */
-function ReadAgain({ marker, onPress }: { marker: string; onPress: () => Promise<unknown> }) {
+/**
+ * Try again for a first read that failed, pending while the read is under way.
+ * A pending button is disabled and would drop the keyboard's focus, so the
+ * press hands it on first, as Community's Try again does.
+ */
+function ReadAgain({
+  marker,
+  onPress,
+  focusTo,
+}: {
+  marker: string;
+  onPress: () => Promise<unknown>;
+  focusTo?: () => HTMLElement | null | undefined;
+}) {
   const [reading, setReading] = useState(false);
   return (
     <div style={{ marginTop: "var(--space-2)" }} {...{ [marker]: "" }}>
@@ -527,6 +549,8 @@ function ReadAgain({ marker, onPress }: { marker: string; onPress: () => Promise
         size="sm"
         pending={reading}
         onClick={() => {
+          const to = focusTo?.();
+          if (to) focusWithRing(to);
           setReading(true);
           void onPress().finally(() => setReading(false));
         }}
@@ -678,7 +702,14 @@ function ProjectLine({
  * the line and the line reads the saved folder again. Projects already set
  * up never move.
  */
-function ProjectsFolderLine({ folder }: { folder: ReturnType<typeof useProjectsFolder> }) {
+function ProjectsFolderLine({
+  folder,
+  focusTo,
+}: {
+  folder: ReturnType<typeof useProjectsFolder>;
+  /** Where Try again hands the keyboard's focus as it turns pending. */
+  focusTo?: () => HTMLElement | null | undefined;
+}) {
   const { save } = folder;
   // The button whose folder the first mate's computer is judging, while it does.
   const [pressed, setPressed] = useState<"choose" | "default">("choose");
@@ -814,7 +845,7 @@ function ProjectsFolderLine({ folder }: { folder: ReturnType<typeof useProjectsF
       )}
       <SettingError error={pickError ?? folder.error} />
       {!folder.value && folder.error && (
-        <ReadAgain marker="data-projects-folder-retry" onPress={folder.refresh} />
+        <ReadAgain marker="data-projects-folder-retry" onPress={folder.refresh} focusTo={focusTo} />
       )}
     </div>
   );
@@ -828,6 +859,10 @@ function useProjectsFolder() {
   // whether its folder sits outside this one.
   useEffect(() => {
     void refresh();
+    // The first mate can change the folder; Add project's words read it from here.
+    return window.infinitary.events.on((event) => {
+      if (event.type === "personalized") void refresh();
+    });
   }, [refresh]);
   return folder;
 }
