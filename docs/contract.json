@@ -173357,7 +173357,8 @@
                 "type": "string",
                 "enum": [
                   "share",
-                  "take-back"
+                  "take-back",
+                  "bring"
                 ]
               },
               "card": {
@@ -173497,6 +173498,10 @@
                 "share",
                 "take-back"
               ]
+            },
+            "bringing": {
+              "type": "boolean",
+              "const": true
             }
           },
           "required": [
@@ -173588,6 +173593,10 @@
                     "share",
                     "take-back"
                   ]
+                },
+                "bringing": {
+                  "type": "boolean",
+                  "const": true
                 },
                 "copy": {
                   "type": "object",
