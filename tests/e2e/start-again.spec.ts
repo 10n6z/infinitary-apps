@@ -25,7 +25,8 @@ import { focusOn, pressKey, untilFocused } from "./windowKeys";
 test("keyboard Start again carries the usable attachment, moves waits and leaves dropped work closed", async () => {
   // The stale-path request and contribution review preserve read-first instructions, precedence and saved replies.
   const userDataDir = scratchDir("infinitary-start-again-");
-  initOverflowDir(scratchDir("infinitary-start-again-attachments-"));
+  // The app reads a kept text only from its own home's folder.
+  initOverflowDir(join(userDataDir, "overflow"));
   const content =
     "Entry 42: Harbour chart\nKeep the western approach off the chart until it is surveyed.\n";
   const instruction =
