@@ -53,8 +53,8 @@ struct PhoneProjectFocusTests {
     @Test func tasksWaitingForATimeCountIdle() throws {
         let tallied = try fixture().tallied
         let pills = PhoneProjectFocus.pills(tallied.board)
-        #expect([pills.waiting, pills.working, pills.idle] == [tallied.pills.waiting, tallied.pills.working, tallied.pills.idle])
-        #expect([pills.waiting, pills.working, pills.idle] == [0, 0, 2])
+        #expect([pills.waiting, pills.working, pills.idle] as [Int] == [tallied.pills.waiting, tallied.pills.working, tallied.pills.idle])
+        #expect([pills.waiting, pills.working, pills.idle] as [Int] == [0, 0, 2])
     }
 
     /// INF-9261, the captain's "Split by color: ember counts crew working now, cyan the rest": each task reads working
