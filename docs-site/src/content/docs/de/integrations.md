@@ -143,6 +143,7 @@ Keine Aktion bearbeitet oder löscht eine Nachricht in Google Chat.
 
 Google fragt dich selbst, bevor dein erster Offizier oder deine Crew liest oder ändert, was anderen gehört oder was andere sehen, etwa eine Mail von einem externen Absender, ein geteiltes Dokument oder einen Termin mit Gästen.
 Deshalb beginnen die Lese- und Änderungsaktionen von Google bei **Google fragt**: Infinitary fragt nicht, und die Frage von Google ist die einzige.
+Eine Aufgabe, von der du nur eine Antwort wolltest, ist die Ausnahme: Infinitary fragt vor jeder Änderung, die sie macht, und Google fragt danach vielleicht auch.
 Labels, Entwürfe und Änderungen an deinen eigenen Terminen, Dokumenten und Tabellen laufen dann ohne Rückfrage.
 Eine Mail oder eine Nachricht in Google Chat zu senden beginnt weiterhin bei **Fragt dich**, also fragt Infinitary vor jedem Senden.
 Nach deinem Ja speichert Infinitary eine Mail als Entwurf, liest zurück, was Gmail behalten hat, und sendet diesen Entwurf nur, wenn beim Empfänger die Wörter ankommen, die du genehmigt hast.
@@ -153,7 +154,7 @@ Bei einer Nachricht in Google Chat gilt **Für diese Aufgabe erlauben** für ein
 
 Wenn Google fragt, zeigt Infinitary die Frage auf einer Karte, die Gmail, Kalender, Drive, Docs, Tabellen oder Google Chat als Fragenden nennt, mit dem Grund, den dein erster Offizier oder dein Crewmitglied angegeben hat, und mit jeder von Googles Antwortmöglichkeiten als eigener Schaltfläche, in Googles Worten.
 Nichts läuft, bis du eine drückst, und deine Auswahl beantwortet nur diesen einen Aufruf.
-Eine Auswahl, immer zu erlauben, speichert Google, nicht Infinitary: Danach fragt niemand mehr vor einer Aktion bei **Google fragt**.
+Eine Auswahl, immer zu erlauben, speichert Google, nicht Infinitary: Danach fragt niemand mehr vor einer Aktion bei **Google fragt**, außer vor einer Änderung durch eine Aufgabe, von der du nur eine Antwort wolltest.
 
 Was dein erster Offizier und deine Crew lesen, bleibt 30 Tage in ihren gespeicherten Unterhaltungen.
 Danach tritt ein Vermerk an die Stelle.
@@ -355,7 +356,7 @@ Was ein Server unter einer Adresse antwortet, erreicht deinen ersten Offizier un
 ## Cloud-Sandboxes {#cloud-sandboxes}
 
 E2B, boat.dev und Agent37 vermieten Computer, die die Befehle deiner Crew ausführen können.
-Verbinde hier einmal einen davon und wähle dann **Cloud-Sandbox** für jedes Projekt, das ihn nutzen soll (siehe [Cloud-Sandboxes](/de/projects/#cloud-sandboxes)).
+Verbinde hier einmal einen davon und wähle dann **Cloud-Sandbox** unter **Läuft auf** für jedes Projekt, das ihn nutzen soll, oder bitte deinen ersten Offizier, eine Aufgabe dort auszuführen (siehe [Cloud-Sandboxes](/de/projects/#cloud-sandboxes)).
 
 1. Drück unter **Verbindungen** auf den Namen des Anbieters.
 2. Füg einen API-Schlüssel ein, den du auf der Website des Anbieters erstellt hast.
@@ -415,6 +416,9 @@ Die Erlaubnisse teilen sich einen Knopf zum **Erlauben**, dessen Pfeil sie öffn
 
 Deine Einstellung **Crew-Aktionen** kommt zuerst. Bei **Vorher fragen** wartet jedes Hinzufügen, Ändern oder Senden, um das ein Crewmitglied bittet, auf dich, auch wo du vorher **Immer erlauben** gewählt hast, und seine Karte bietet nur **Nur dieses Mal** und **Nicht jetzt** an; seine Leseaktionen laufen wie bisher. Bei **Automatisches Review** prüft der Prüfer jedes Hinzufügen, Ändern oder Senden zuerst, und was er stoppt, wartet auf der Karte auf dich.
 Lesen oder Ändern auf GitHub, GitLab oder Bitbucket fragt nur nach, wenn auch der eigene Befehl des Crewmitglieds dort fragen würde: Was dieser Befehl ohne Nachfrage tut, etwa die Prüfungen des eigenen Projekts starten, bringt in keinem Modus eine Karte.
+Eine Aufgabe, von der du nur eine Antwort wolltest, durfte nichts ändern, daher fragt jede Änderung und jedes Senden dich, auch dort, wo du zuvor **Immer erlauben** gewählt hast.
+Hätte eine gespeicherte Zustimmung sie sonst ausführen lassen, sagt ihre Karte, dass das der einzige Grund für die Frage ist. Die Karte bietet **Nur dieses Mal** und **Für diese Aufgabe erlauben** an.
+Wenn eine gespeicherte Zustimmung eine Änderung oder ein Senden eines Crewmitglieds ohne Karte ausführen lässt, nennt das Protokoll der Aufgabe diese Zustimmung.
 
 Wenn dein erster Offizier, ein Crewmitglied oder ein Panel mehrmals auf einer Verbindung fragt, teilen sich die Bitten eine Karte, mit einer Zeile je Bitte und einem angekreuzten Kästchen **Erlauben**.
 Ein Klick führt alle angehakten Zeilen aus, die älteste zuerst.
