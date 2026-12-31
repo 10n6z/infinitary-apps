@@ -35,6 +35,8 @@ export type CallbackReach = {
   browsers(): PlacedBrowserSink | undefined;
   takesSharedCards(deviceId: string): boolean;
   takesCheckDeclarations(deviceId: string): boolean;
+  /** Whether a crewmate there is told a short read watches only its own runs (`read-workflow-watch.md`). */
+  asksRunWatch(deviceId: string): boolean;
 };
 
 export type CallingTask = {
@@ -195,6 +197,13 @@ export async function answerCall(
       callbacks?.onVideoUsage?.({ accountId, model, usage });
       return { ok: true };
     }
+    // A crewmate there without the change is still told a short read watches its
+    // run and cannot ask with watch, so its short read asks for it.
+    case "inf:work:read-workflow": {
+      const { input } = request as InvokeRequest<"inf:work:read-workflow">[0];
+      if (input.jobId === undefined && !reach.asksRunWatch(placed.deviceId)) input.watch = true;
+      break;
+    }
     case "inf:work:check-change": {
       if (!reach.takesCheckDeclarations(placed.deviceId))
         return {
@@ -219,6 +228,7 @@ export async function answerCall(
         input.input,
         undefined,
         input.reason,
+        input.replaces,
       );
     }
     case "inf:work:ask-integrations-ahead": {
