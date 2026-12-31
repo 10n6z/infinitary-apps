@@ -1,4 +1,5 @@
 import type {
+  PanelFoundTask,
   PanelProject,
   PanelSummaryPart,
   PanelTaskBoard,
@@ -82,7 +83,8 @@ export const OPEN_BY_DEFAULT: ReadonlySet<PanelGroup> = new Set([
 export const MAX_DEPTH = 3;
 
 export type NowRow = {
-  task: PanelTaskRow;
+  /** Under `earlier`, with where the typed words matched it. */
+  task: PanelFoundTask;
   group: PanelGroup;
   depth: number;
   /** Where a row in Pinned would list otherwise (INF-3127): its Start and wait line follow it. */
@@ -276,7 +278,7 @@ const groupsByBoard = new WeakMap<PanelTaskBoard, ReadonlyMap<string, NowGroup |
 function groupsOf(board: PanelTaskBoard): ReadonlyMap<string, NowGroup | null> {
   let groups = groupsByBoard.get(board);
   if (!groups) {
-    // Work closed before the board's week lists in no done · 7d group, such
+    // Work closed before the board's week lists in no done group, such
     // as a plan the board holds as the parent of open parts (`closedPastWeek`).
     const grouped = nowGroupsOf(board);
     for (const task of board.tasks)
@@ -493,10 +495,11 @@ function pinnedRowsOf(
 /**
  * The `earlier` rows for typed words: what the app found (closed beyond the
  * board's window, or dropped), minus any row the panel already lists,
- * narrowed by the project chip, newest closed first. Nothing without words.
+ * narrowed by the project chip, in the search's own order, best first.
+ * Nothing without words.
  */
 export function earlierRowsOf(
-  found: readonly PanelTaskRow[],
+  found: readonly PanelFoundTask[],
   listed: ReadonlyMap<PanelGroup, NowRow[]>,
   filter: NowFilter,
 ): NowRow[] {
@@ -509,7 +512,6 @@ export function earlierRowsOf(
         (!filter.projectId || task.projectId === filter.projectId) &&
         carriesTag(task, filter.tag),
     )
-    .sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0))
     .map((task) => ({ task, group: "earlier" as const, depth: 0 }));
 }
 

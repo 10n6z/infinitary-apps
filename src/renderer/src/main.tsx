@@ -1,3 +1,4 @@
+import { followScrollBars } from "@shared/scrollBars";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { followAmbientMusic } from "./ambient/ambient";
@@ -12,6 +13,7 @@ import { startPrivateOnScreen } from "./app/privateOnScreen";
 import { useShellStore } from "./app/store";
 import { followUnsentWords } from "./app/unsentWords";
 import { CallChipPage, isCallChipPage } from "./call/CallChipPage";
+import { followWindowParked } from "./character/parkedWindow";
 import { registerDesignFixtures } from "./design/fixtures";
 import { OverlayRoot } from "./overlay/OverlayRoot";
 import { isCardOverlayPage } from "./overlay/overlayPage";
@@ -30,6 +32,8 @@ if (!container) throw new Error("Renderer root element missing");
 countPresses();
 // The text cursor blinks only for a while after the last key or press (app/caretBlink.ts).
 followCaretBlink();
+// The shared scroll bar draws only where the system's bars take room (@shared/scrollBars).
+followScrollBars();
 // Personal details are hidden from the first frame, the window and the card
 // overlay alike, until the saved look says to show them (docs/private-details.md).
 startPrivateOnScreen(
@@ -51,6 +55,8 @@ const chip = isCallChipPage();
 if (!overlay && !chip) startWindow();
 
 function startWindow(): void {
+  // The figures stop while the window is parked past a display's edge (character/motion.ts).
+  followWindowParked();
   // The core's snapshot mounts the captain's own panels and the ones he
   // added through the same host, each drawn in a frame of its own.
   // The app's own panels that wait on a gate - Knowledge, in an alpha or

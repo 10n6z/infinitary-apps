@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
-import { shareMarker, startShare } from "./shareFromApp";
+import type { LinkedShare } from "./sharedCopies";
+import { shareMarker, startShare, TAKE_BACK_MARKER } from "./shareFromApp";
 
 /**
  * Share on a row in Settings (the approved registry plan, part
@@ -20,7 +21,7 @@ const OWN = {
 };
 const GUIDE = { id: "share", name: "Share", description: "", enabled: true } as RunbookView;
 
-function world(enabled = true) {
+function world(enabled = true, linked?: LinkedShare) {
   const tasks = new TaskService({ db: freshDatabase() });
   const commission = vi.fn(async ({ title }: { title: string }) => {
     const taskId = `task-${commission.mock.calls.length}`;
@@ -33,6 +34,7 @@ function world(enabled = true) {
       runbooks: { list: () => [{ ...GUIDE, enabled }] },
       tasks,
       intake: { commission: commission as never },
+      linkedShare: () => linked,
     });
   return { tasks, commission, press };
 }
@@ -51,6 +53,45 @@ describe("Share on a row in Settings", () => {
     expect(brief).toContain("share-item skill");
   });
 
+  // The approved plan for linked copies: "Share never starts a second listing", and a later version leaves out what was kept.
+  it("names the listing an item is already shared as, and what its new version minds", async () => {
+    const linked: LinkedShare = {
+      listing: "octo-tokyo-clock",
+      repository: "octo/clocks",
+      kept: [
+        {
+          at: 1,
+          from: "a",
+          to: "b",
+          files: ["panel.tsx"],
+          changes: [{ words: "The clock shows my office hours.", at: 1 }],
+        },
+      ],
+      theirs: {
+        files: ["manifest.json"],
+        moreFiles: 3,
+        changes: [],
+        moreChanges: 0,
+        compare: "https://github.com/octo/clocks/compare/a1...b2",
+      },
+    };
+    const first = world(true, linked);
+    await first.press();
+    const brief = JSON.stringify(first.commission.mock.calls[0]?.[0]);
+    for (const words of [
+      "octo-tokyo-clock, from octo/clocks",
+      `--item ${OWN.id}`,
+      "The clock shows my office hours. (panel.tsx)",
+      "on GitHub that the captain's copy lacks, in manifest.json and 3 more. https://github.com/octo/clocks/compare/a1...b2 shows them whole.",
+    ])
+      expect(brief).toContain(words);
+    const second = world(true, linked);
+    await second.press({ kind: OWN.kind, id: OWN.id, ask: "take-back" });
+    expect(JSON.stringify(second.commission.mock.calls[0]?.[0])).toContain(
+      "infinitary-share-axi withdraw octo-tokyo-clock",
+    );
+  });
+
   it("answers a second press with the task still open, and starts another once it closed", async () => {
     const { tasks, commission, press } = world();
     await press();
@@ -58,6 +99,31 @@ describe("Share on a row in Settings", () => {
     expect(commission).toHaveBeenCalledTimes(1);
     tasks.close("task-1", { status: "dropped", reason: "discarded", actor: "captain" });
     expect(await press()).toMatchObject({ taskId: "task-2", already: false });
+  });
+
+  // The approved plan for Community's tabs: Take back is "a second ask on the same share task".
+  it("starts a take back that asks first, and is the item's one share task until it closes", async () => {
+    const { tasks, commission, press } = world();
+    const item = { kind: OWN.kind, id: OWN.id };
+    expect(await press({ ...item, ask: "take-back" })).toEqual({
+      started: true,
+      taskId: "task-1",
+      title: "Take back Tokyo",
+      already: false,
+    });
+    const brief = JSON.stringify(commission.mock.calls[0]?.[0]);
+    expect(brief).toContain("ask on your card before anything changes");
+    expect(brief).toContain(`infinitary-share-axi withdraw ${OWN.id}`);
+    expect(tasks.markersOf("task-1")).toEqual(
+      expect.arrayContaining([shareMarker(item), TAKE_BACK_MARKER]),
+    );
+    expect(await press({ ...item, ask: "share" })).toMatchObject({
+      taskId: "task-1",
+      already: true,
+    });
+    tasks.close("task-1", { status: "dropped", reason: "discarded", actor: "captain" });
+    expect(await press({ ...item, ask: "share" })).toMatchObject({ taskId: "task-2" });
+    expect(tasks.markersOf("task-2")).not.toContain(TAKE_BACK_MARKER);
   });
 
   it("starts one task for two presses at once", async () => {

@@ -469,11 +469,13 @@ describe("the earlier group (FI3-579 piece 3)", () => {
     expect(earlierRowsOf([old, dropped], listed, { query: "  ", projectId: null })).toEqual([]);
   });
 
-  it("lists what was found, newest closed first, under the earlier group", () => {
+  // INF-8383's approved plan, part 2: the Tasks search uses the word index's
+  // order, best first, whenever each task closed.
+  it("lists what was found in the search's own order, under the earlier group", () => {
     const rows = earlierRowsOf([old, dropped], listed, { query: "fi3", projectId: null });
     expect(rows.map((row) => [row.task.id, row.group, row.depth])).toEqual([
-      ["dropped", "earlier", 0],
       ["old", "earlier", 0],
+      ["dropped", "earlier", 0],
     ]);
   });
 
@@ -1076,7 +1078,7 @@ describe("where a task that could not start lists (INF-8181)", () => {
 
   // INF-13309's finding 3: a failed start says why on its row, in Backlog too.
   it("says why under its row in Backlog, where a waiting row stays one line", () => {
-    const line = "Could not start. its working copy could not be made · since Nov 6, 8:10 AM";
+    const line = "Could not start. its working copy could not be made\u2003since Nov 6, 8:10 AM";
     const queueWait = { line, since: 0 };
     expect(rowWaitLine(failed({ queueWait }), "backlog", "backlog")).toBe(line);
     expect(rowWaitLine(failed({ queueWait }), "pinned", "backlog")).toBe(line);

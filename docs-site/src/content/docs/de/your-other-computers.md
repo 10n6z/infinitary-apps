@@ -109,6 +109,43 @@ Um aufzuhören, öffne auf diesem Computer die Einstellungen → **Geräte** und
 Um einen Computer vom Computer deines ersten Offiziers abzutrennen, öffne sein Menü, die drei Punkte in seiner Zeile, und wähl **Entfernen**.
 Ein Computer, der deinen ersten Offizier nur steuert, braucht einen neuen Link, um zurückzukommen.
 
+## Über einen Webbrowser steuern {#control-from-a-web-browser}
+
+Ein Browser, den du koppelst, zeigt dasselbe Fenster wie Infinitary, mit deinen Karten, Aufgaben und deiner Unterhaltung.
+Er steuert deinen ersten Offizier wie ein anderer Computer.
+
+1. Öffne in Infinitary die Einstellungen → **Geräte**.
+2. Drück unter **Browser** auf **Über einen Webbrowser steuern**.
+3. Wenn du danach gefragt wirst, drück **Bei Tailscale anmelden** und melde dich auf der Seite an, die sich öffnet, oder erstell dort ein Konto.
+   Tailscale gibt dem Computer, auf dem dein erster Offizier lebt, eine Webadresse, die nur deine eigenen Geräte öffnen können.
+4. Wenn du danach gefragt wirst, drück **Tailscale öffnen** und erlaub dort sichere Webadressen.
+   Das machst du nur einmal.
+5. Sobald deine Adresse erscheint, scann ihren Code mit deinem Handy oder öffne sie in einem aktuellen Chrome, Edge, Firefox oder Safari auf einem deiner Geräte.
+
+Läuft auf diesem Computer schon die Tailscale-App, drück **Meine Adresse holen**, statt dich anzumelden.
+Ein Handy oder Computer, der die Adresse nicht öffnen kann, braucht ebenfalls die Tailscale-App, angemeldet mit demselben Konto.
+
+Um einen Browser auf dem Computer zu nutzen, auf dem dein erster Offizier lebt, drück dort unten im selben Bereich **Öffnen**.
+Dafür brauchst du kein Tailscale.
+
+Jede Adresse funktioniert einmal, zehn Minuten lang.
+Der Browser behält einen Schlüssel, der ihn nie verlässt, und braucht deshalb keine neue Adresse.
+Den Namen in deiner Adresse kann jeder in öffentlichen Listen finden, aber ohne einen Link von dir öffnet er nichts.
+
+Auf einem Handy oder in jedem Browserfenster, das schmaler als 960 Pixel ist, bekommst du die Bildschirme von Infinitary auf dem iPhone: **Übersicht**, **Aufgaben**, **Aktivität** und **Panels**, mit den Einstellungen oben.
+Wisch über eine Karte, um die nächste zu sehen.
+
+Ein Browser hat kein Diktat, keine Taste, die Karten über anderen Apps zeigt, und keine eigenen Updates.
+
+Ein Browser kann dich über neue Karten und über Antworten auf deine Nachrichten benachrichtigen, auch wenn seine Seite geschlossen ist.
+Öffne in diesem Browser die Einstellungen → **Geräte**, drück **Benachrichtigungen einschalten** und erlaube sie, wenn der Browser fragt.
+Auf einem Handy findest du das in den Einstellungen → **Dieses Telefon** → **Mitteilungen**.
+In der Zeile jedes Browsers steht, ob seine Benachrichtigungen an sind und wann zuletzt eine angezeigt wurde.
+Nichts wird gesendet, solange du an einem Computer oder einer Seite bist, die deinen ersten Offizier zeigt.
+Leg die Seite auf einem iPhone oder iPad zuerst über das Menü **Teilen** in Safari auf deinen Home-Bildschirm und kopple sie dort mit einem neuen Link aus **Über einen Webbrowser steuern**.
+
+Um einen Browser abzutrennen, drück **Entfernen** in seiner Zeile; jeder Tab, den er offen hat, hält sofort an.
+
 ## Mehrere erste Offiziere behalten {#keep-several-first-mates}
 
 Ein Computer kann mehrere erste Offiziere behalten, etwa seinen eigenen und einen auf einem anderen Computer, und sein Fenster zeigt jeweils einen.
@@ -248,6 +285,7 @@ Sie zieht am Ende ihres Zugs um, ihr Lauf behält seinen Platz in der Warteschla
 
 Die Aktivität warnt einmal, wenn ein Datenträger voraussichtlich innerhalb von zwei Stunden voll ist oder weniger als 20 GiB frei hat, auch wenn die Crew gerade nicht arbeitet.
 Dein Erster Offizier wendet sich an das Crewmitglied, dessen Aufgabe die Datei schreibt, oder fragt dich, wenn die Crew nicht helfen kann.
+Bevor er dir ein Aufräumen anbietet, bittet er auch die Crewmitglieder, deren offene Aufgaben am meisten von diesem Datenträger belegen, ihre eigenen Dateien zu löschen, die sie neu erzeugen können; Infinitary löscht nichts von selbst.
 Eine Warnung verhindert nicht, dass neue Aufgaben starten.
 Solange das Laufwerk mit der Arbeit einer Aufgabe weniger als 10 GiB frei hat, startet ihr Computer, wenn sein Systemressourcen-Planer an ist, auf diesem Laufwerk nur einen rechenintensiven Lauf nach dem anderen, etwa eine Installation, einen Build oder eine Prüfung, damit auch ein kleines Laufwerk seine Arbeit schafft; laufende Läufe laufen weiter.
 Der Aufgabeneintrag zeigt einen Lauf, der auf seine Reihe wartet, als wartend auf Speicherplatz, mit dem freien Speicher, und er startet von selbst, sobald der Lauf davor endet oder das Laufwerk mehr frei hat.
@@ -273,6 +311,7 @@ Ist der andere Computer wieder da, hört er auf, an der Aufgabe zu arbeiten, und
 
 Ein Crewmitglied kann eine Datei von einem anderen deiner Computer in seine Aufgabe kopieren, um sie zu lesen.
 Es liest nur: Auf einen anderen Computer wird nichts geschrieben.
+Ein Crewmitglied, das als anderer Benutzer auf dem Computer arbeitet, auf dem dein erster Offizier lebt, kopiert Dateien nur von diesem Computer und bittet deinen ersten Offizier um eine Datei auf einem anderen.
 Jede Kopie fügt der Aktivität der Aufgabe eine Zeile hinzu, die die Datei und den Computer nennt, von dem sie kam.
 
 ## Deinen ersten Offizier umziehen {#move-your-first-mate}
@@ -307,7 +346,7 @@ Wenn der Computer, auf dem dein erster Offizier lebt, dann verloren geht oder la
 2. Schalte in seiner Zeile **Kann deinen ersten Offizier ausführen** ein.
 
 Er legt eine vollständige Kopie an, dann jede Änderung, die dein erster Offizier speichert.
-Unter diesem Schalter sagt seine Zeile, wo die Kopie steht, etwa **Kopie aktuell** oder **Kopie holt auf · 3 Änderungen**, und solange er außer Reichweite ist, **Kopie von** einer Uhrzeit.
+Unter diesem Schalter sagt seine Zeile, wo die Kopie steht, etwa **Kopie aktuell** oder **Kopie holt auf 3 Änderungen**, und solange er außer Reichweite ist, **Kopie von** einer Uhrzeit.
 Du kannst auf mehr als einem Computer eine Kopie behalten.
 
 Die Kopie enthält die Aufgaben, Karten, Unterhaltung, das Wissen und die Automatisierungen deines ersten Offiziers.
@@ -340,7 +379,7 @@ Wenn eine neuere Kopie in Reichweite ist, holt der Computer, den du gerade nutzt
 
 1. Drück **Übernehmen**.
 2. Drück zur Bestätigung noch einmal **Übernehmen**, oder **Bleiben**, damit alles bleibt, wie es ist.
-3. Bestätige auf einem Mac mit Touch ID oder deinem Passwort, auf einem Windows-PC mit Windows Hello oder deinem Windows-Passwort.
+3. Bestätige auf einem Mac mit Touch ID oder deinem Passwort, auf einem Windows-PC mit Windows Hello oder deinem Windows-Passwort, unter Linux mit deinem Passwort.
 
 Dein erster Offizier startet dann auf dem Computer, den du gerade nutzt, der deinen ersten Offizier nun ausführt.
 Deine anderen Computer und dein Telefon finden ihn dort von selbst, ohne neuen Link.

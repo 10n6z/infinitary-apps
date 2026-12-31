@@ -109,6 +109,43 @@ Trong Cài đặt → **Chung**, bạn có thể đổi **Khởi chạy khi đă
 Để cắt một máy tính khỏi máy tính nơi thuyền phó của bạn sống, mở menu của nó, ba dấu chấm trên hàng của nó, và chọn **Gỡ bỏ**.
 Một máy tính chỉ dùng để điều khiển thuyền phó cần một liên kết mới để quay lại.
 
+## Điều khiển từ trình duyệt web {#control-from-a-web-browser}
+
+Một trình duyệt bạn ghép nối hiển thị cùng cửa sổ như Infinitary, với các thẻ, tác vụ và cuộc trò chuyện của bạn.
+Nó điều khiển thuyền phó của bạn như một máy tính khác.
+
+1. Trong Infinitary, mở Cài đặt → **Thiết bị**.
+2. Trong **Trình duyệt**, nhấn **Điều khiển từ trình duyệt web**.
+3. Nếu được yêu cầu, nhấn **Đăng nhập Tailscale**, rồi đăng nhập hoặc tạo tài khoản trên trang vừa mở.
+   Tailscale cho máy tính nơi thuyền phó của bạn sống một địa chỉ web mà chỉ thiết bị của bạn mới mở được.
+4. Nếu được yêu cầu, nhấn **Mở Tailscale** và cho phép địa chỉ web an toàn ở đó.
+   Bạn chỉ làm việc này một lần.
+5. Khi địa chỉ của bạn hiện ra, quét mã của nó bằng điện thoại, hoặc mở nó trong một bản Chrome, Edge, Firefox hoặc Safari mới trên bất kỳ thiết bị nào của bạn.
+
+Nếu ứng dụng Tailscale đã chạy trên máy tính đó, hãy nhấn **Nhận địa chỉ của tôi** thay vì đăng nhập.
+Điện thoại hoặc máy tính không mở được địa chỉ cũng cần ứng dụng Tailscale, đăng nhập bằng cùng tài khoản.
+
+Để dùng trình duyệt trên máy tính nơi thuyền phó của bạn sống, nhấn **Mở** ở cuối chính bảng đó trên máy ấy.
+Cách này không cần Tailscale.
+
+Mỗi địa chỉ chỉ dùng được một lần, trong mười phút.
+Trình duyệt giữ một khóa không bao giờ rời khỏi nó, nên không cần địa chỉ mới.
+Ai cũng tìm được tên trong địa chỉ của bạn trong các danh sách công khai, nhưng không có liên kết của bạn thì không mở được gì.
+
+Trên điện thoại, hoặc trong bất kỳ cửa sổ trình duyệt nào hẹp hơn 960 pixel, bạn thấy các màn hình của Infinitary trên iPhone: **Trang chủ**, **Tác vụ**, **Hoạt động** và **Bảng**, với Cài đặt ở trên cùng.
+Vuốt một thẻ để xem thẻ tiếp theo.
+
+Trình duyệt không có đọc chính tả, phím hiện thẻ phía trên ứng dụng khác hay bản cập nhật riêng.
+
+Trình duyệt có thể thông báo cho bạn về thẻ mới và câu trả lời cho phản hồi của bạn, ngay cả khi trang của nó đã đóng.
+Trong trình duyệt đó, mở Cài đặt → **Thiết bị**, nhấn **Bật thông báo** và cho phép khi trình duyệt hỏi.
+Trên điện thoại, nút đó nằm trong Cài đặt → **Điện thoại này** → **Thông báo**.
+Hàng của mỗi trình duyệt cho biết thông báo của nó có đang bật không và lần gần nhất một thông báo hiển thị.
+Không có gì được gửi khi bạn đang dùng một máy tính hoặc trang hiển thị thuyền phó của bạn.
+Trên iPhone hoặc iPad, trước tiên thêm trang vào Màn hình chính từ menu **Chia sẻ** của Safari, rồi ghép nối trang ở đó bằng một liên kết mới từ **Điều khiển từ trình duyệt web**.
+
+Để cắt một trình duyệt, nhấn **Gỡ bỏ** trên hàng của nó; mọi thẻ mục nó đang mở dừng ngay lập tức.
+
 ## Giữ nhiều thuyền phó {#keep-several-first-mates}
 
 Một máy tính có thể giữ nhiều thuyền phó, chẳng hạn thuyền phó của chính nó và một thuyền phó trên máy tính khác, và cửa sổ của nó hiển thị từng thuyền phó một.
@@ -248,6 +285,7 @@ Tác vụ chuyển khi hết lượt, lượt chạy của nó giữ nguyên ch�
 
 Hoạt động cảnh báo một lần khi một ổ đĩa đầy nhanh đến mức sẽ hết chỗ trong vòng hai giờ hoặc còn trống dưới 20 GiB, ngay cả khi thủy thủ đoàn đang nghỉ.
 Thuyền phó liên hệ với thủy thủ có tác vụ đang ghi tệp đó, hoặc hỏi bạn khi thủy thủ đoàn không xử lý được.
+Trước khi đề nghị bạn dọn dẹp, thuyền phó cũng nhờ các thủy thủ có tác vụ đang mở chiếm nhiều chỗ nhất trên ổ đĩa đó xóa những tệp của chính họ mà họ có thể tạo lại; Infinitary không tự xóa gì cả.
 Một cảnh báo không ngăn các tác vụ mới bắt đầu.
 Khi đĩa chứa công việc của một tác vụ còn trống dưới 10 GiB, máy tính của nó, nếu đã bật Bộ điều phối tài nguyên hệ thống, chỉ chạy một lượt chạy nặng mỗi lần trên đĩa đó, như cài đặt, build hoặc kiểm tra, để đĩa nhỏ vẫn làm xong việc; các lượt đang chạy vẫn tiếp tục.
 Hồ sơ tác vụ cho thấy lượt chạy đang chờ đến lượt là đang chờ dung lượng đĩa, kèm dung lượng trống, và nó tự bắt đầu khi lượt chạy trước kết thúc hoặc đĩa có thêm chỗ.
@@ -273,6 +311,7 @@ Khi máy tính kia trở lại, nó ngừng làm tác vụ đó và lưu công v
 
 Một thủy thủ có thể sao chép một tệp từ một máy tính khác của bạn vào tác vụ của mình, để đọc.
 Thủy thủ chỉ đọc: không có gì được ghi lên máy tính khác.
+Một thủy thủ chạy dưới tên một người dùng khác trên máy tính nơi thuyền phó của bạn sống chỉ sao chép tệp từ máy tính đó, và nhờ thuyền phó của bạn lấy tệp trên máy tính khác.
 Mỗi bản sao thêm một dòng vào Hoạt động của tác vụ, nêu tên tệp và máy tính mà tệp đến từ đó.
 
 ## Chuyển thuyền phó của bạn {#move-your-first-mate}
@@ -307,7 +346,7 @@ Nếu sau đó máy tính nơi thuyền phó của bạn sống bị mất, ho�
 2. Bật **Có thể chạy thuyền phó của bạn** trên hàng của nó.
 
 Máy đó tạo một bản sao đầy đủ, rồi nhận từng thay đổi mà thuyền phó lưu.
-Dưới công tắc đó, hàng của nó cho biết bản sao đang ở đâu, chẳng hạn **Bản sao đã đồng bộ** hoặc **Bản sao đang bắt kịp · 3 thay đổi**, và khi máy ở ngoài tầm với, **Bản sao từ** một thời điểm.
+Dưới công tắc đó, hàng của nó cho biết bản sao đang ở đâu, chẳng hạn **Bản sao đã đồng bộ** hoặc **Bản sao đang bắt kịp 3 thay đổi**, và khi máy ở ngoài tầm với, **Bản sao từ** một thời điểm.
 Bạn có thể giữ bản sao trên nhiều máy tính.
 
 Bản sao chứa các tác vụ, thẻ, cuộc trò chuyện, kiến thức và tự động hóa của thuyền phó.
@@ -340,7 +379,7 @@ Nếu có một bản sao mới hơn trong tầm với, máy tính bạn đang d
 
 1. Nhấn **Tiếp quản**.
 2. Nhấn **Tiếp quản** lần nữa để xác nhận, hoặc **Ở lại** để giữ mọi thứ như cũ.
-3. Trên máy Mac, xác nhận bằng Touch ID hoặc mật khẩu của bạn; trên PC Windows, bằng Windows Hello hoặc mật khẩu Windows của bạn.
+3. Trên máy Mac, xác nhận bằng Touch ID hoặc mật khẩu của bạn; trên PC Windows, bằng Windows Hello hoặc mật khẩu Windows của bạn; trên Linux, bằng mật khẩu của bạn.
 
 Thuyền phó của bạn sau đó khởi động trên máy tính bạn đang dùng, và giờ máy này chạy thuyền phó của bạn.
 Các máy tính khác và điện thoại của bạn tự tìm thấy thuyền phó ở đó, không cần liên kết mới.

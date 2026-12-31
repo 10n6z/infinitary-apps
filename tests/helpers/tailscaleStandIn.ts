@@ -14,6 +14,8 @@ export type StandInTailscaleConfig = {
   magicDnsEnabled?: boolean;
   httpsEnabled?: boolean;
   certDomains?: string[];
+  /** The certificate and key a cert request answers, as PEM text; absent, words no server can load. */
+  certificate?: { cert: string; key: string };
   /** Optional TCP port on 127.0.0.1 where the stand-in listens to simulate incoming Tailscale peer connections. */
   peerListenFile?: string;
   /** Caller metadata attached to every simulated incoming peer connection. */
@@ -24,9 +26,18 @@ export type StandInTailscaleConfig = {
     displayName?: string;
     tailscaleIP?: string;
   };
-  /** Optional file path; once created (or when signInAfterMs elapses), stand-in transitions from NeedsLogin to Running. */
+  /**
+   * Optional file path; once created (or when signInAfterMs elapses), the sign-in ends: the
+   * stand-in goes from NeedsLogin through Starting to Running, as Tailscale does.
+   */
   signInTriggerFile?: string;
   signInAfterMs?: number;
+  /** Optional file path; until it is created, a sign-in that ended waits at Starting. */
+  startedTriggerFile?: string;
+  /** The page a `permission` request answers while `httpsEnabled` is false; absent, none. */
+  permissionPage?: string;
+  /** Optional file path; once created, a network with `httpsEnabled` false has HTTPS certificates on. */
+  httpsTriggerFile?: string;
   /** Optional target redirect map for outgoing dial proxy: target -> "127.0.0.1:port". */
   dialMap?: Record<string, string>;
   /** Optional file path where the stand-in writes its own process PID on startup. */
@@ -43,6 +54,12 @@ export type StandInTailscaleConfig = {
    * own status.
    */
   statusLines?: string[];
+  /**
+   * Crashes as the helper's Go runtime does, once for each time `triggerFile`
+   * is created: writes `dumpBytes` of goroutine stacks to stderr in one
+   * blocking write, then exits with code 2.
+   */
+  crash?: { triggerFile: string; dumpBytes: number };
 };
 
 /**
@@ -64,6 +81,10 @@ export function writeTailscaleStandIn(dir: string, config: StandInTailscaleConfi
     magicDnsEnabled: config.magicDnsEnabled ?? true,
     httpsEnabled: config.httpsEnabled ?? true,
     certDomains: config.certDomains ?? ["infinitary-studio.tail1234.ts.net"],
+    certificate: config.certificate ?? {
+      cert: "-----BEGIN CERTIFICATE-----\nSTANDIN\n-----END CERTIFICATE-----\n",
+      key: "-----BEGIN PRIVATE KEY-----\nSTANDIN\n-----END PRIVATE KEY-----\n",
+    },
     peerListenFile: config.peerListenFile ?? "",
     caller: config.caller ?? {
       nodeName: "alex-iphone",
@@ -74,19 +95,33 @@ export function writeTailscaleStandIn(dir: string, config: StandInTailscaleConfi
     },
     signInTriggerFile: config.signInTriggerFile ?? "",
     signInAfterMs: config.signInAfterMs ?? 0,
+    startedTriggerFile: config.startedTriggerFile ?? "",
+    permissionPage: config.permissionPage ?? "",
+    httpsTriggerFile: config.httpsTriggerFile ?? "",
     dialMap: config.dialMap ?? {},
     pidFile: config.pidFile ?? "",
     listenMap: config.listenMap ?? {},
     statusLines: config.statusLines ?? [],
+    crash: config.crash ?? null,
   });
 
-  const source = `import { existsSync, writeFileSync } from "node:fs";
+  const source = `import { existsSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import { createInterface } from "node:readline";
 
 const cfg = ${cfgJson};
 if (cfg.pidFile) {
   writeFileSync(cfg.pidFile, String(process.pid), "utf8");
+}
+
+if (cfg.crash) {
+  setInterval(() => {
+    if (!existsSync(cfg.crash.triggerFile)) return;
+    rmSync(cfg.crash.triggerFile);
+    const dump = Buffer.alloc(cfg.crash.dumpBytes, "goroutine 1 [running]:\\n");
+    for (let at = 0; at < dump.length; ) at += writeSync(2, dump, at);
+    process.exit(2);
+  }, 50);
 }
 
 function emit(obj) {
@@ -100,6 +135,7 @@ let forwardAddr = "";
 let dialServer = null;
 let peerServer = null;
 let pollTimer = null;
+let httpsTimer = null;
 
 function statusEvent() {
   const running = state === "Running";
@@ -119,6 +155,23 @@ function statusEvent() {
       certDomains: cfg.httpsEnabled ? cfg.certDomains : [],
     } : {}),
   };
+}
+
+function signedIn() {
+  state = "Starting";
+  emit(statusEvent());
+  if (!cfg.startedTriggerFile) return started();
+  pollTimer = setInterval(() => {
+    if (!existsSync(cfg.startedTriggerFile)) return;
+    clearInterval(pollTimer);
+    pollTimer = null;
+    started();
+  }, 50);
+}
+
+function started() {
+  state = "Running";
+  emit(statusEvent());
 }
 
 // A listen held open by its proxy connection, as the helper's own: each
@@ -218,27 +271,34 @@ function startServers(cmd) {
       });
     }
 
+    // Tailscale tells each device of its network's change as it happens.
+    if (!cfg.httpsEnabled && cfg.httpsTriggerFile) {
+      httpsTimer = setInterval(() => {
+        if (!existsSync(cfg.httpsTriggerFile)) return;
+        clearInterval(httpsTimer);
+        cfg.httpsEnabled = true;
+        emit(statusEvent());
+      }, 50);
+    }
+
     if (state === "NeedsLogin") {
       if (cfg.signInTriggerFile) {
         pollTimer = setInterval(() => {
           if (existsSync(cfg.signInTriggerFile)) {
             clearInterval(pollTimer);
             pollTimer = null;
-            state = "Running";
-            emit(statusEvent());
+            signedIn();
           }
         }, 50);
       } else if (cfg.signInAfterMs > 0) {
-        pollTimer = setTimeout(() => {
-          state = "Running";
-          emit(statusEvent());
-        }, cfg.signInAfterMs);
+        pollTimer = setTimeout(signedIn, cfg.signInAfterMs);
       }
     }
   });
 }
 
 function shutdown() {
+  if (httpsTimer) clearInterval(httpsTimer);
   if (pollTimer) { clearInterval(pollTimer); clearTimeout(pollTimer); }
   try { dialServer?.close(); } catch {}
   try { peerServer?.close(); } catch {}
@@ -260,10 +320,12 @@ rl.on("line", (line) => {
         event: "cert",
         id: cmd.id,
         domain: cmd.domain || cfg.certDomains[0] || cfg.dnsName,
-        certPem: "-----BEGIN CERTIFICATE-----\\nSTANDIN\\n-----END CERTIFICATE-----\\n",
-        keyPem: "-----BEGIN PRIVATE KEY-----\\nSTANDIN\\n-----END PRIVATE KEY-----\\n",
+        certPem: cfg.certificate.cert,
+        keyPem: cfg.certificate.key,
       });
     }
+  } else if (cmd.cmd === "permission") {
+    emit({ event: "permission", id: cmd.id, url: cfg.httpsEnabled ? "" : cfg.permissionPage });
   } else if (cmd.cmd === "logout") {
     state = "NeedsLogin";
     emit({ event: "logout", id: cmd.id, ok: true });

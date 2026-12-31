@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Listing, listingSchema } from "./listings";
+import { type Listing, listedAddsSchema, listingSchema } from "./listings";
 
 /**
  * Sharing a panel or runbook of the person's own from the app
@@ -29,6 +29,45 @@ export const shareItemSchema = z.strictObject({
 });
 export type ShareItem = z.infer<typeof shareItemSchema>;
 
+/** What a press asks of the item's one share task: to share it, or a new version of it, or to take its listing back. */
+export const SHARE_ASKS = ["share", "take-back"] as const;
+export type ShareAskKind = (typeof SHARE_ASKS)[number];
+
+/** A press on an item of the person's own; one with no `ask` shares it. */
+export const shareRequestSchema = shareItemSchema.extend({ ask: z.enum(SHARE_ASKS).optional() });
+export type ShareRequest = z.infer<typeof shareRequestSchema>;
+
+/**
+ * How an item the person made stands in the public list: `unshared`, not
+ * listed as theirs; `shared`; `taken-back` by them; withdrawn as `harmful`, or
+ * because its files are `gone`; `signed-out`, listed under its id while no
+ * github.com sign-in says whose it is; `unread`, no list was ever read.
+ */
+export const MINE_STANDS = [
+  "unshared",
+  "shared",
+  "taken-back",
+  "harmful",
+  "gone",
+  "signed-out",
+  "unread",
+] as const;
+export type MineStands = (typeof MINE_STANDS)[number];
+
+export const mineItemSchema = shareItemSchema.extend({
+  name: z.string(),
+  stands: z.enum(MINE_STANDS),
+  /** The newest version listed as theirs. */
+  version: z.string().optional(),
+  /** How many times a shared one was added; absent when the totals were never read. */
+  adds: listedAddsSchema.optional(),
+  /** Its listing's id, which may differ from the item's own. */
+  listing: z.string().optional(),
+  /** What the item's open share task was asked for. */
+  open: z.enum(SHARE_ASKS).optional(),
+});
+export type MineItem = z.infer<typeof mineItemSchema>;
+
 /** The answer to Share in Settings: the task that prepares it, or why none started. */
 export const shareStartSchema = z.discriminatedUnion("started", [
   z.object({
@@ -57,12 +96,22 @@ export type SharedFile = {
   picture?: string;
 };
 
+/** One item's files as the personal workspace held them: a tree in its git, and each file's hash. */
+export type CopyState = { commit: string; tree: string; files: Record<string, string> };
+
 /**
  * A share kept on its task until the captain's click (`ForgeWriteAsk.share`).
  * The files wait in `dir`, a folder of the app's, as one git commit whose id
  * the listing names; nothing here has left the computer.
  */
 export type ShareAskFacts = {
+  /**
+   * The person's own item it was made from, and how their copy stood then
+   * (`sharedCopyStore.ts`), null in a workspace that has no commit yet.
+   */
+  own?: { item: ShareItem; state: CopyState | null };
+  /** The changes kept to themself that the person said may go out after all and these files hold, each by its `keptId`. */
+  sharesKept?: string[];
   /** `list` publishes a new item or version; `withdraw` only takes a listing back. */
   change: "list" | "withdraw";
   /** The GitHub account it is published under, as its login. */
