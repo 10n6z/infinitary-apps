@@ -88,6 +88,7 @@ import {
 import type { MacApproverHost } from "../../core/secrets/approverKey";
 import type { SecretClipboard } from "../../core/secrets/clipboard";
 import { CallsOverLink } from "../callsHere";
+import type { FollowedWaits, WindowWaits } from "../windowWaits";
 import { BrowserPicks } from "./browserPicks";
 import { BrowserWatches, isBrowserWatchChannel } from "./browserWatches";
 import { skippedAnswersFor } from "./cardAnswerSkipped";
@@ -110,9 +111,10 @@ import { FollowedLook, ViewLook } from "./viewLook";
 import type { ViewNetworkOptions } from "./viewNetworkOptions";
 import { ViewNotices } from "./viewNotices";
 import { type TakeOverOutcome, ViewTakeOver, viewTakeOverWords } from "./viewTakeOver";
+import { ViewWorkHere } from "./viewWorkHere";
 import { OWN_LOOK, settingsNowWithLook } from "./windowLook";
 
-const COMMUNITY_LISTS = contractChange("community-lists");
+const COMMUNITY_FIND = contractChange("community-find");
 const COMMUNITY_TABS = contractChange("community-tabs");
 const MOVE_FROM_A_VIEW = contractChange("move-from-a-view");
 /** Settings -> Secrets from a view (`secrets-from-a-view.md`). */
@@ -217,6 +219,8 @@ export type ViewBackendOptions = ViewNetworkOptions & {
    * and the window carries on as the other.
    */
   fold?: DeviceFold;
+  /** This window's record of its own slow waits (docs/freeze-recorder.md, "A window's own waits"). */
+  waits?: Pick<WindowWaits, "follow">;
   /** Opens the link to the other Mac; tests stand in their own. */
   link?: (options: HomeLinkOptions) => Link;
   /**
@@ -230,8 +234,9 @@ export type ViewBackendOptions = ViewNetworkOptions & {
   /**
    * The controlling computer confirms the first device with Touch ID or a
    * Mac's password, Windows Hello or a Windows password.
-   * A Windows PC also confirms Take over with it, since a copy there approves no
-   * other computer's uses (docs/devices.md, "Taking over"); elsewhere Take over
+   * A Windows PC and a Linux computer also confirm Take over with it (Windows
+   * Hello or the Windows password, polkit), since no approver of theirs
+   * confirms the person (docs/devices.md, "Taking over"); a Mac's Take over
    * asks the approver's Touch ID or password.
    */
   ownAuthentication?: () => FreshAuthentication | undefined;
@@ -262,11 +267,12 @@ export type ViewBackendOptions = ViewNetworkOptions & {
    */
   workDir?: string;
   /**
-   * Each time the link to the other Mac is caught up, at the start too: a
-   * Mac that runs work checks its work half then (docs/view.md, "A Mac that
-   * runs work").
+   * Each time the other Mac answers this one as a computer on its list, at
+   * the start too: the link is caught up, or only its window was refused for
+   * Can control being off. A Mac that runs work checks its work half then
+   * (docs/view.md, "Setting its work up again").
    */
-  onConnected?: () => void;
+  onListed?: () => void;
   /** The other Mac's Fix it on this Mac's row: check the work half again. */
   onSetUpWork?: () => void;
   chooseBrowserFiles?: import("@core/host").HostTaskBrowser["chooseFiles"];
@@ -355,6 +361,7 @@ export class ViewBackend {
   private caughtUp = 0;
   /** The times the link came back after a drop, replayed or not (`ThisMac`'s `linkBack`). */
   private linkBack = 0;
+  private readonly whenLanded: (() => void)[] = [];
   /** Whether the link was welcomed before, so the next welcome is a return. */
   private welcomedOnce = false;
   /** A return counted that the window has not been told yet. */
@@ -383,6 +390,12 @@ export class ViewBackend {
   private readonly taking: ViewTakeOver | null;
   /** What this Mac's own check last found of its work half (`workSetupFound`). */
   private workFound: WorkSetupReport | null = null;
+  /** The work beside a window refused for Can control being off, which hears no list. */
+  private readonly workHere: ViewWorkHere | null;
+  /** The other Mac answered this launch as to a computer on its list (`listed`). */
+  private heardListed = false;
+  /** The link's last word was that Can control is off, so only a new refusal is heard. */
+  private controlRefused = false;
   /** What the other Mac's list says of this Mac's work: whether it is in reach, and why not. */
   private workThere: { inReach: boolean; workSetup?: DeviceWorkSetup } | null = null;
   /** This app catching up with the other Mac's version (docs/view.md, "Following the home's version"). */
@@ -391,6 +404,7 @@ export class ViewBackend {
   private homeSaid: string | null = null;
   /** The window shows another first mate (`ViewBackendOptions.background`). */
   private background: boolean;
+  private readonly waits: FollowedWaits | undefined;
 
   private picks: BrowserPicks;
 
@@ -424,7 +438,10 @@ export class ViewBackend {
     );
     this.pictures = new HomePictures((channel, args) => this.link.invoke(channel, args));
     this.pages = new HomePages({
-      invoke: (channel, args) => this.link.invoke(channel, args),
+      invoke: async (channel, args) => {
+        refusedForOlderHome(channel, args, this.link.state(), () => this.homeName());
+        return this.link.invoke(channel, args);
+      },
       ...(options.openPage ? { openPage: options.openPage } : {}),
       ...(options.returnHost ? { returnHost: options.returnHost } : {}),
       background: () => this.background,
@@ -469,15 +486,25 @@ export class ViewBackend {
             workDir: options.workDir,
             deviceId: options.record.grant.deviceId,
             authentication: () =>
-              ((options.platform ?? hostPlatform()) === "win32"
-                ? options.ownAuthentication?.()
-                : undefined) ?? macAuthentication(options.approver?.()),
+              ((options.platform ?? hostPlatform()) === "darwin"
+                ? undefined
+                : options.ownAuthentication?.()) ?? macAuthentication(options.approver?.()),
             words: viewTakeOverWords(options.platform ?? hostPlatform()),
             started: () => options.onMovedHere?.(),
             changed: () => this.changed(),
           })
         : null;
     this.taking?.watchReach();
+    this.workHere =
+      options.workDir && options.record.grant.kind === "mac"
+        ? new ViewWorkHere({
+            workDir: options.workDir,
+            deviceId: options.record.grant.deviceId,
+            host: () => this.homeAddress(),
+            platform: options.platform ?? hostPlatform(),
+            changed: () => this.changed(),
+          })
+        : null;
     this.follows = new AppFollowsHome({
       updates: options.updates,
       homeVersion: () => this.homeAppVersion(),
@@ -500,8 +527,10 @@ export class ViewBackend {
       (callId) => this.link.invoke("inf:call:end", [callId]),
     );
     const open = options.link ?? ((linkOptions) => new HomeLink(linkOptions));
+    this.waits = options.waits?.follow(!this.background);
     this.link = open({
       grant: options.record.grant,
+      ...(this.waits ? { slowAnswers: this.waits.answers } : {}),
       // A Mac that also runs this home's work says this connection controls it.
       as: "view",
       ...(options.appVersion ? { appVersion: options.appVersion } : {}),
@@ -564,6 +593,7 @@ export class ViewBackend {
       onMoved: (moved) => {
         if (moved.to === options.record.grant.deviceId) options.onMovedHere?.();
       },
+      onSaveUnconfirmed: () => options.broadcast("inf:save:unconfirmed", {}),
       onPush: (channel, pushed, replayed) => {
         // The first mate's own cards name its computer where they say this computer.
         const payload =
@@ -573,6 +603,7 @@ export class ViewBackend {
         // A use or the captain's switch for this Mac changed there.
         if (channel === "inf:secrets:changed") void this.approver.refresh();
         if (channel === "inf:cards") this.notices.observe(payload);
+        if (channel === "inf:call:now") this.calls.heardNow(payload);
         if (channel === "inf:app:open-page") this.pages.openPage(payload, replayed);
         if (channel === "inf:window:captain-on-phone" && !replayed) options.phoneActed?.();
         if (channel === "inf:app:sign-in-page") void this.pages.openSignInPage(payload, replayed);
@@ -677,7 +708,7 @@ export class ViewBackend {
         void this.approver.refresh();
         // A new connection: the other Mac forgot every watch with the last one.
         this.browsers.again();
-        options.onConnected?.();
+        this.heardAsListed();
         // A home on a newer version has this app follow it, while the window shows it.
         if (!this.background) this.follows.connected();
         if (options.localTailscale) this.sayTailscale(options.localTailscale.status());
@@ -764,10 +795,20 @@ export class ViewBackend {
     return splitDialAddress(at)?.host ?? at;
   }
 
-  /** The other Mac's name: as it says it, as it was saved when this Mac joined, or its address. */
+  /**
+   * The other Mac's name: as it says it, as it was saved when this Mac
+   * joined, as its welcome told this computer's work, or its address. A
+   * window refused for Can control is never welcomed, so it learns the name
+   * only from its work, once that work was let in (docs/view.md, "A computer
+   * that cannot control").
+   */
   private homeName(): string {
     return (
-      this.link.state().name ?? this.joined.read()?.name ?? this.record.name ?? this.homeAddress()
+      this.link.state().name ??
+      this.joined.read()?.name ??
+      this.record.name ??
+      this.workHere?.homeName() ??
+      this.homeAddress()
     );
   }
 
@@ -791,6 +832,7 @@ export class ViewBackend {
       caughtUp: this.caughtUp,
       ...(this.linkBack > 0 ? { linkBack: this.linkBack } : {}),
       ...(this.replaying ? { replaying: true as const } : {}),
+      ...(state.behind ? { behind: true as const } : {}),
       ...(this.record.grant.kind === "mac" ? { runsWork: true } : {}),
       ...(state.controlOff || this.record.grant.via === "ssh"
         ? {}
@@ -798,17 +840,14 @@ export class ViewBackend {
       ...(this.options.carriedOn !== undefined
         ? { carriedOn: { at: this.options.carriedOn } }
         : {}),
-      ...(() => {
-        const workSetup = this.workSetup();
-        return workSetup ? { workSetup } : {};
-      })(),
+      ...(state.controlOff ? this.workHere?.reading() : this.workSetup()),
       ...(this.homeLacks(EVERY_VIEW_ASKS) ? { needsUpdateThere: true as const } : {}),
       ...(this.homeLacks(BROWSER_FROM_ANY_VIEW) ? { browserNeedsUpdateThere: true as const } : {}),
       ...(this.homeLacks(DEVICES_FROM_A_VIEW) ? { devicesNeedUpdateThere: true as const } : {}),
       ...(state.homeChanges !== null && !listsChange(state.homeChanges, SECRETS_FROM_A_VIEW)
         ? { secretsNeedUpdateThere: true as const }
         : {}),
-      ...(state.homeChanges !== null && !listsChange(state.homeChanges, COMMUNITY_LISTS)
+      ...(state.homeChanges !== null && !listsChange(state.homeChanges, COMMUNITY_FIND)
         ? { communityNeedsUpdateThere: true as const }
         : {}),
       ...(state.homeChanges !== null && !listsChange(state.homeChanges, COMMUNITY_TABS)
@@ -833,7 +872,7 @@ export class ViewBackend {
 
   /**
    * The captain's Take over (docs/devices.md, "Taking over"), confirmed with
-   * Touch ID or the password, then asked of this Mac's own work.
+   * this computer's own confirmation, then asked of its own work.
    */
   async takeOver(): Promise<TakeOverOutcome> {
     if (!this.taking)
@@ -893,6 +932,9 @@ export class ViewBackend {
       typeof rawArgs[1] === "string"
     ) {
       const answered = await this.approver.act(rawArgs[0], rawArgs[1], rawArgs[3]);
+      // A refusal said here brings the card back, and rests on the home's approvals, whose answer
+      // may have gone ahead of the very push that took the card down.
+      if (answered?.refusal) await this.passedLanded();
       // A stale button can survive reconnecting to a home that no longer lists its format.
       if (answered?.reason === "older") {
         void this.approver.refresh();
@@ -906,6 +948,12 @@ export class ViewBackend {
       const signed = await this.approver.bring(rawArgs[0] as SecretBringInput);
       if ("answer" in signed) return signed.answer as InvokeResponse<C>;
       forwarded = [signed.input];
+    }
+    if (channel === "inf:integrations:sign-in-return") {
+      const [{ id, address }] = rawArgs as [{ id: string; address: string }];
+      return this.pages.paste(id, address).catch((caught: unknown) => {
+        throw namedHereError(caught, () => this.homeName());
+      }) as Promise<InvokeResponse<C>>;
     }
     const refused = refusedForOlderHome(channel, rawArgs, this.link.state(), () => this.homeName());
     if (refused) return refused as InvokeResponse<C>;
@@ -1068,9 +1116,11 @@ export class ViewBackend {
     this.pairedClipboard?.close();
     if (this.disposed) return;
     this.disposed = true;
+    for (const landed of this.whenLanded.splice(0)) landed();
     this.unsubLocalTailscale?.();
     this.unfollowNetwork?.();
     this.taking?.dispose();
+    this.workHere?.rest();
     // Only the shown link's follow is the updater's; one in the background stepped aside already.
     this.follows.dispose(!this.background);
     this.notices.stop();
@@ -1078,6 +1128,7 @@ export class ViewBackend {
     this.calls.dropped();
     this.pages.dispose();
     this.link.close();
+    this.waits?.close();
   }
 
   /**
@@ -1088,6 +1139,17 @@ export class ViewBackend {
   private homeHas(name: FoldedInto16): boolean {
     const state = this.link.state();
     return hasSince16(state.homeVersion, state.homeChanges, name);
+  }
+
+  private awaitsPassed(): boolean {
+    const { behind, contact } = this.link.state();
+    return !this.disposed && behind === true && contact === "in-reach";
+  }
+
+  /** Settles once every push an answer went ahead of was handed to the window, or the home is out of reach. */
+  private passedLanded(): Promise<void> {
+    if (!this.awaitsPassed()) return Promise.resolve();
+    return new Promise((landed) => this.whenLanded.push(landed));
   }
 
   /**
@@ -1112,6 +1174,7 @@ export class ViewBackend {
   showing(shown: boolean): void {
     if (this.background !== shown || this.disposed) return;
     this.background = !shown;
+    this.waits?.showing(shown);
     if (!shown) {
       this.releasePicks();
       this.follows.stepAside();
@@ -1193,6 +1256,7 @@ export class ViewBackend {
    */
   workSetupFound(report: WorkSetupReport | null): void {
     this.workFound = report;
+    this.workHere?.checked(report);
     this.changed();
     const changes = this.link.state().homeChanges;
     if (!report || !listsChange(changes, WORK_SETUP)) return;
@@ -1208,12 +1272,26 @@ export class ViewBackend {
    * Mac has it in reach; otherwise why this Mac's own check could not set it
    * up, or why the other Mac finds it has not reached it.
    */
-  private workSetup(): DeviceWorkSetup | undefined {
-    if (this.record.grant.kind !== "mac" || this.workThere?.inReach) return undefined;
+  private workSetup(): { workSetup?: DeviceWorkSetup } {
+    if (this.record.grant.kind !== "mac" || this.workThere?.inReach) return {};
     if (this.workFound?.state === "blocked")
-      return { state: "blocked", reason: this.workFound.reason ?? "not-reached" };
-    if (this.workThere?.workSetup) return this.workThere.workSetup;
-    return this.workFound?.state === "starting" ? { state: "starting" } : undefined;
+      return { workSetup: { state: "blocked", reason: this.workFound.reason ?? "not-reached" } };
+    if (this.workThere?.workSetup) return { workSetup: this.workThere.workSetup };
+    return this.workFound?.state === "starting" ? { workSetup: { state: "starting" } } : {};
+  }
+
+  /**
+   * Whether the other Mac has this one on its list, as it said this launch:
+   * it welcomed the window, or refused it for Can control alone, which it
+   * does only to a computer it admitted.
+   */
+  listed(): boolean {
+    return this.heardListed && !this.link.state().removed;
+  }
+
+  private heardAsListed(): void {
+    this.heardListed = true;
+    this.options.onListed?.();
   }
 
   private heardDevices(payload: unknown): void {
@@ -1247,6 +1325,7 @@ export class ViewBackend {
   }
 
   private followed(state: HomeLinkState): void {
+    if (!this.awaitsPassed()) for (const landed of this.whenLanded.splice(0)) landed();
     if (state.removed) {
       this.options.onRemoved();
       return;
@@ -1254,7 +1333,12 @@ export class ViewBackend {
     if (state.contact === "in-reach") this.foldOnce(state);
     // A replay cut short ends with the connection; the next welcome says again.
     if (state.contact === "lost" || state.contact === "closed") this.replaying = false;
+    const refused = state.controlOff === true && !this.controlRefused;
+    this.controlRefused = state.controlOff === true;
+    if (this.controlRefused) this.workHere?.watch();
+    else this.workHere?.rest();
     this.changed();
+    if (refused) this.heardAsListed();
   }
 
   /** Asks the fold once per view, of a home that lists it; a refusal leaves both entries as they are. */

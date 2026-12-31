@@ -10,14 +10,15 @@ import {
 } from "@shared/integrations";
 import { NO_MCP_POLICY, serverAllowed, toolDenied } from "@shared/mcpPolicy";
 import { ANSWER_CHANGED, actionWatchEvent, lookAtAction } from "../../answerWatch";
-import type {
-  IntegrationActionSpec,
-  IntegrationAnswer,
-  IntegrationCaller,
-  IntegrationConfirmed,
-  IntegrationConnection,
-  IntegrationEventSpec,
-  IntegrationLook,
+import {
+  type IntegrationActionSpec,
+  type IntegrationAnswer,
+  type IntegrationCaller,
+  type IntegrationConfirmed,
+  type IntegrationConnection,
+  type IntegrationEventSpec,
+  type IntegrationLook,
+  PlaceError,
 } from "../../binding";
 import { serverBlockedWords, toolDeniedWords } from "../../heldWords";
 import { REDACTED } from "../../secrets";
@@ -431,6 +432,11 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
         refuse();
         return inner.lists(name);
       };
+      tool.fresh = async (name, args) => {
+        refuse(name);
+        return inner.fresh(name, args);
+      };
+      if (inner.lost) tool.lost = inner.lost;
       return tool;
     },
     close: server.close,
@@ -533,12 +539,14 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       if (response.status === 429)
         // i18n-exempt: a product name
         throw new Error(waits.slowed("gmail", "Gmail", response.headers.get("retry-after"), body));
+      const said = errorOf(body).message;
       // i18n-exempt: words served to the crew, which stay English
-      const said = errorOf(body).message ?? `status ${response.status}`;
+      const why = said ?? `status ${response.status}`;
       // i18n-exempt: words served to the crew, which stay English
       if (response.ok || response.status < 500)
-        throw new GoogleToolRefused(`Gmail refused the file: ${said}`);
-      throw new Error(`Gmail failed (${said}).`);
+        throw new GoogleToolRefused(`Gmail refused the file: ${why}`, said);
+      // i18n-exempt: words served to the crew, which stay English
+      throw new PlaceError(`Gmail failed: ${why}`, said);
     },
   };
 
@@ -671,7 +679,12 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
           confirm: { ...confirm, tool: call.tool, ...(step ? { step: call.tool } : {}) },
         };
       }
-      if (error instanceof GoogleToolRefused) return { text: error.message, refused: "refused" };
+      if (error instanceof GoogleToolRefused)
+        return {
+          text: error.message,
+          refused: "refused",
+          ...(error.said ? { said: error.said } : {}),
+        };
       throw error;
     }
   };
@@ -765,6 +778,18 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     const signedIn = store.read();
     if (signedIn && !renewingClient(signedIn)) setHealth("needs_reauth");
     options.changed();
+  };
+
+  const forgetClient = async () => {
+    const own = clients.read();
+    // The file goes last: it alone names the secret.
+    if (
+      own &&
+      !shared.secretKept(own.secret, self) &&
+      !(await options.keys.forgetHidden(own.secret))
+    )
+      throw new Error(SECRETS_LOCKED);
+    clients.remove();
   };
 
   /**
@@ -983,6 +1008,7 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       return record?.key === ref ? renewingClient(record) : undefined;
     },
     keepClient,
+    forgetClient,
     signIn,
     adopt,
     /** Everything the policy refuses, before a sign-in opens the browser. */
