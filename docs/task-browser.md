@@ -726,7 +726,8 @@ A late response to a request from the captain's time cannot recreate that reques
 
 The network list contains only method, address, resource type and pending, response status or failed outcome.
 Every network address omits credentials, query and fragment, even before a handback; non-web addresses are not quoted.
-Once the browser has been returned or uses a signed-in site, a key in a known format in an address reads as `[key hidden]` ("A signed-in page").
+Once the browser has been returned or uses a signed-in site, a key in a known format in an address, and any value the browser's pages have hidden, reads as `[key hidden]` ("A signed-in page").
+An address is kept up to 4,096 characters and shown up to 300.
 Neither the host event seam nor the list carries request or response bodies, headers, cookies or failure text.
 These observations do not retry a request or change the connection guard, final-submission rule, hidden-input rule or captain-control refusal.
 The command still exposes no page script execution.
@@ -989,12 +990,20 @@ The host reads that from typed facts - the captain returned control, the browser
   A link's address is hidden once it is read without its query, so an address that only looks like it holds a key still loses its query.
   A search or a wait for words never finds it, and an answer that hid one says what reads `[key hidden]` and how to bring that key into Secrets when the task needs it.
   The formats are an explicit list of issuers' own prefixes and frames, shared with the diagnostics redaction (`KEY_FORMATS`): a key in another format still reads, so the list is a floor, never a claim that nothing else is a key (`docs/secrets.md`), and adding a format is a decision of its own.
-- Words shaped like a key read as `[key hidden]` too, in the same places but an address the browser reports (`hidePageKeys` in `src/core/browser/keyShapes.ts`), since a site may show a key it just made as plain text in no issuer's format, such as a developer console's new app keys.
+  A format may be told by what stands before it:
+  a Healthchecks hosted ping address is `hc-ping.com/` and a UUID,
+  and the UUID alone is hidden,
+  in one piece of text or in two that touch (`hostedPings` in `src/core/browser/keyShapes.ts`).
+  A UUID by itself is no format, so a document's or an account's id reads.
+- Words shaped like a key read as `[key hidden]` too,
+  in the page's words (`hidePageKeys` in `src/core/browser/keyShapes.ts`),
+  since a site may show a key it just made as plain text in no issuer's format,
+  such as a developer console's new app keys.
   A run of letters, digits and a key's own punctuation (`+ / = _ - . % ~`) is shaped like a key when it has 20 characters or more, capitals and small letters, under 70% of its letters in words (three small letters or more, after a capital or not), and no file's extension at its end; so `getElementsByTagName2`, `Q3Report_Final_v2.pdf`, a date, an order number, an email address, a commit's hash and an id of only capitals and digits still read.
   Just after a key's label - one of the last two pieces of text read names a key, secret, token, password, passcode, credential or bearer, or the words themselves do, as in `API key: ...` - 16 characters are enough, letters with digits count as well as capitals with small letters, a hexadecimal run with a digit and a letter always counts, and only a run with 90% of its letters in words reads, such as a token's own name.
   A container passes no label down, so a label reaches only what follows it closely (`labelledNodes`).
   An address written in the page's words is judged piece by piece between its slashes and query marks, so a webhook's secret path or a code in its query reads hidden and the rest of the address reads.
-  The page's own address, a link's and the network list's keep the address rule above (bare, and a known format hidden), since they name pages the crewmate moves between and reports, such as a document's id.
+  No shape is judged in the page's own address, a link's or the network list's, since they name pages the crewmate moves between and reports, such as a document's id.
   A shape tells no key from an id shaped like one,
   so an id such as an OAuth client's reads hidden too,
   and the crewmate brings it into Secrets or asks the captain for it;
@@ -1002,6 +1011,38 @@ The host reads that from typed facts - the captain returned control, the browser
   or a short or hexadecimal one under no label,
   still reads,
   so the shape is a floor as the formats are.
+- A value the page's words hid,
+  by any of these rules,
+  is hidden everywhere the browser's pages reach the crewmate from then on (`HiddenValues`,
+  `src/core/browser/hiddenValues.ts`):
+  the rest of the page's words,
+  a link's address,
+  the page's own,
+  its title,
+  the pages list,
+  the Also open line,
+  the network list,
+  a frame's or a refused site's host,
+  the one-time notice after the captain opens or returns the browser,
+  and the browser's own notes about a page that moved,
+  opened or closed.
+  Each page is judged whole before any of it is answered (`pageKeyRule`),
+  and an answer that names a page it does not read,
+  as the pages list does,
+  judges that page first (`judgeNamedPages`,
+  `src/core/browser/crewmateCommands.ts`).
+  A page that cannot be read within 2 seconds has its address judged as words after a key's label are, for that answer alone, so an id in it reads hidden until the page is read.
+  A value is matched whole, in any letter case, with or without the spaces between its groups of digits, and under up to five layers of percent escapes.
+  What lies past five layers, and the path of an address over 16,384 characters, reads hidden.
+  A `data:` address, which holds its own content, is given by its kind alone.
+  Neither counts as a key by itself, so neither refuses a picture.
+  A value over 256 characters,
+  or past 16 lengths with the same first 6 characters,
+  is known by its own first 16 to 256 characters,
+  and what follows them reads hidden too;
+  one under 16 characters is always kept whole.
+  The browser keeps a digest of each value, keyed by a secret of its own, never the value, and forgets them when it ends; past 20,000 values the oldest goes.
+  The crewmate follows a link whose address reads hidden by its ref, and cannot quote the address.
 - Recovery codes read as `[key hidden]` too, though they are far shorter than a key (`PageCodes` in `src/core/browser/recoveryCodes.ts`), in the same places as words shaped like a key.
   Only words naming them tell a code, such as recovery, backup, emergency or one-time codes, and those words may stand anywhere on the page, its title and buttons included, before the codes or after.
   Then a line of nothing but codes, with their numbers and bullets, reads hidden, and so does each of its codes wherever else the page shows it, as on a button that copies one.
@@ -1039,6 +1080,7 @@ The host reads that from typed facts - the captain returned control, the browser
   When the browser gives no page snapshot, or another site's frame that is still on the page could not be read, nothing tells,
   so the picture is refused with words to try once more.
   Nor is a page that shows a hidden key or recovery code, element pictures included.
+  A value the browser has hidden before counts as one wherever a later page draws it.
   That includes a key the page draws as text and the accessibility tree leaves out,
   in the same places as such a field.
   The host keeps every word a page draws, in reading order, on the page's first node (`drawnText`, `BrowserNode.drawnText`),
@@ -1239,9 +1281,19 @@ A revision without `browser_button` takes the door away, and the attachment is p
 The card's chrome draws the door between the body and the buttons (`CardAttachment`, `src/renderer/src/cards/`; the design skill's ResponseCard, "A live attachment"): the micro label, the site and who is driving or what stopped it, read off the task's detail as the record's Browser line reads them, and the label as a button.
 On a request card ("Asking for help") it draws no button.
 The click opens the task's browser view at the front of the stack, so it never answers the card, runs no effect and leaves its merge where it was; the body's frame never sees it, and the card docks beside the page ("A card beside the page").
-When the task's browser has stopped and may be opened again (`canOpenAgain`), and its task is open, the same click also asks what Open again asks (`inf:browser:reopen`, `pressReopens` in `CardAttachment.tsx`), so one press brings the page back; a refusal shows when the captain presses Open again in the view, and a view whose changes are off only opens the view.
+When the task's browser has stopped and may be opened again (`canOpenAgain`),
+and its task is open,
+the same click also asks what Open again asks (`inf:browser:reopen`,
+`pressReopens` in `CardAttachment.tsx`),
+so one press brings the page back,
+or the view it opened says why not,
+and a view whose changes are off only opens the view.
 The view compares the door's browser with the task's (`attachmentStanding`): the same one, open or stopped, opens as the record's Open would; one that stopped and was followed by a newer one (`replaced`), or ended by the app's quit (`restarted`), opens with a line under the row saying so, above whatever the task's browser is now.
 The card's line says `this card's browser has stopped` in both cases.
+
+Stop, Open again, Back, Forward and Reload read as working from the press until the browser's computer answers, and say a refusal under the row (`askBrowser`, `src/renderer/src/cards/browserAsks.ts`).
+The refusal stays until the browser shows another page or state than the one it was refused on, which the window reads as the refusal comes, since news of a page's move can come after it.
+A press other than Open again that is refused because the browser there had stopped says nothing of its own: the view says why the browser stopped.
 
 ### After a restart
 
@@ -2097,6 +2149,7 @@ It uses its installed browser identity and does not suppress its automation indi
 - A page another page opened shares its opener's context, so the opener's sign-ins reach it.
   Chrome holds it at its start until the core lets it in; a page the core refuses runs with every request it makes held, and closes.
   Chrome opens such a page as a tab in its opener's window, or in a window of its own when the site asks for a size, and shows that window while it opens; the host minimizes the window again.
+  On a Mac the front goes back to the app the person is in ("The person's own browser on a Mac").
   The host sends every command that prepares a page without waiting for its answer, then lets the page run: Chrome answers some only once the page runs, as for a page a form opens with its answer.
 - The page commands both engines share - the outline,
   input at a point,
@@ -2161,6 +2214,46 @@ On a Mac, the installed engine's Chrome or Edge is the person's own app run from
   The question is never drawn ("A page's dialog"), so this is only for one that gets past that.
   A Dock click in that time puts the window back and opens nothing either.
   No other dialog of a page brings its window out, so a Dock click just after one still opens the person's own browser.
+- Chrome comes to the front by itself when a page of its opens another,
+  and takes what the person types in the app they are in:
+  at once for a page that gets a window of its own,
+  such as a sign-in window a site opens with a size,
+  a link followed with Shift held or a picture-in-picture page,
+  and about half a second later,
+  once the window is out of the Dock,
+  for one that opens as a tab in its opener's window.
+  Neither Chrome nor macOS has a way to refuse it;
+  macOS turns only the second kind down,
+  while the person types without a pause and until that Chrome was in front once.
+  So the engine hears from macOS which app comes to the front (`createFrontWatch`, `src/main/host/chrome/chromeFront.ts`),
+  and when it is a task browser's Chrome with a page opening, until 1.5 s after the page settles, or with a leave question just told,
+  it brings the app the person had there back at once.
+  It also reads which app is in front every 0.1 s while the page opens (`LOOK_MS`),
+  since macOS can tell of a change before the front reads so,
+  or let an ask for the front pass with no effect,
+  and Chrome would keep the keys then.
+  It asks AppKit (`src/main/host/darwinFront.ts`), with no permission from the person:
+  from its own process when the app itself was in front,
+  and for any other app through macOS's `osascript`,
+  since macOS refuses that to an app in the background.
+  That program starts with the first task browser and waits for each ask, since starting it takes longer than the time between two keys.
+  Chrome is in front for that moment, and a key pressed just then goes to it:
+  some 1 to 40 ms when the app itself was in front,
+  some 10 to 70 ms when another app was,
+  and longer while a very busy computer keeps the app itself from running (0.7 s was seen), by macOS's own log in a virtual Mac.
+  An app in full screen has a Space of its own, and a window with a size opens on the desktop's:
+  macOS slides there, gives Chrome the front again as it arrives, some 0.4 s after the first time, and slides back to the app given the front after that, some 0.6 s in all.
+  Given the front within about 25 ms of arriving, the app is active but stays off screen, and asking again does not bring it back.
+  So Chrome keeps that second front for 40 ms (`SLIDE_ENDS_MS`), and a key pressed then goes to it too.
+  The engine cannot see a slide, so a page that opens 0.25 to 1 s after another waits those 40 ms too, over any app.
+  No setting of Chrome's own stops the slide, and macOS's (`AppleSpacesSwitchOnActivate`) is the person's.
+  The card overlay has the keys over an app that stays in front, so it takes them again itself (`docs/card-overlay.md`, "A task browser's page that opens").
+  A passkey's window the host brings out keeps the front while a page opens too, from the ask until 1.5 s after (`SHOWING_MS`).
+  A click that brings Chrome to the front just after a page opened is given back like the rest,
+  and a Dock click then still opens the person's own copy.
+  At any other time Chrome keeps a front it comes to:
+  with its windows in the Dock, nothing else a page does takes it,
+  whether it focuses, moves or closes a window, raises an alert, goes to another address or opens one in the same window again.
 - With Stage Manager on,
   macOS answers a minimize and leaves a window that came out in its side strip,
   reading `normal`,
@@ -2545,7 +2638,8 @@ the title and address,
 the pages list,
 a dialog,
 a refused choice's options,
-a link's address and the network list,
+a link's address, which its ref still opens, and the network list,
+a page that cannot be read listed with no id,
 never found by a search or a wait,
 refusing every picture,
 a link whose host looks like a key still read without its query,
@@ -2561,6 +2655,7 @@ with a picture refused for the key alone;
 and a page of recovery codes the same way,
 with a button beside each that copies it.
 It also holds which lines name a ref for a key they hide.
+`hiddenValues.bounded.test.ts` checks that a value the page's words hid reads hidden in every answer that names an address, over nine kinds of value and nine ways an address holds one.
 `src/core/secrets/bringPage.test.ts` holds a press moving such a key into Secrets:
 a bounded check of every kind of place,
 every change between the card and the press,
