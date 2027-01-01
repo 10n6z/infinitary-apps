@@ -360,7 +360,7 @@ test("guarded browser actions use real input and photograph one element", async 
       outline = (await call("act", input)).text;
     };
     await typeAt("Message", "Hi @Am");
-    expect(outline).toContain("Amara Ekhator, Amina Rao");
+    expect(outline).toMatch(/option "Amara Ekhator" .*\n.*option "Amina Rao" /);
     await call("capture", { name: "mention-list" });
     await call("act", { action: "press", key: "ArrowDown" });
     await call("act", { action: "press", key: "Enter" });
